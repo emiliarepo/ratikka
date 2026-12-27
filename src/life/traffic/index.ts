@@ -6,9 +6,9 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
-interface Tram extends Axis {stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
+interface Tram extends Axis {clearing?:number;stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
-type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
+type TimedTram=Pick<Tram,'clearing'|'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
 type TramInput=Tram|TimedTram
 type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 type Look='car'|'van'|'lorry'|'artic'|'bus'
@@ -40,6 +40,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
+  cyclists(focus:Planar,range:number,seconds:number,visit:(bike:Foreign,ahead?:Box)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -71,7 +72,7 @@ interface Actor extends RouteState {
 type Grid<T>=Map<number,T[]>
 type Draining=Map<Tram,Set<Box>>
 type Contact=(p:Box,margin:number)=>boolean
-type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
+type Reservation=(p:Box,committed?:boolean,id?:number)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
 const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
 /** The way a driver signals: from thirty metres before a turn until its end. */
@@ -298,7 +299,7 @@ export interface RoadStart {
 // at the junction or a tram on a bridge still leaves the straight route open.
 function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
   const [h,w]=sizes.cycle
-  function shared({dest}:Turn){
+  function shared(dest:Road){
     if(dest.length<20)return false
     const path=[dest],a={h,w,path,s:0}
     return [5,15].every(d=>{
@@ -306,10 +307,26 @@ function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
       return rail.occupied(p)&&!rail.crosses(p)
     })
   }
-  for(const road of roads)if(road.exits.length>1){
-    const clear=road.exits.filter(exit=>!shared(exit))
-    if(clear.length)road.exits=clear
+  // A short connector can commit the rider to a whole block on the rails.
+  // Stop looking at the next fork, where they can choose again.
+  function leadsToTrack({dest}:Turn){
+    const seen=new Set<Road>()
+    for(let d=0;d<furthest&&!seen.has(dest);){
+      if(shared(dest))return true
+      if(dest.exits.length!==1)break
+      seen.add(dest)
+      const turn=dest.exits[0]
+      d+=dest.length+turn.length
+      dest=turn.dest
+    }
+    return false
   }
+  const forks=new Map<Road,Turn[]>()
+  for(const road of roads)if(road.exits.length>1){
+    const clear=road.exits.filter(exit=>!leadsToTrack(exit))
+    if(clear.length)forks.set(road,clear)
+  }
+  for(const [road,clear] of forks)road.exits=clear
 }
 // Only geometry and connectivity survive begin(). Drop each decoded mode
 // once packed, without modifying the caller's bundle.
@@ -553,7 +570,7 @@ function* railIndexSteps(routes:Routes){
     const lines=nearbyLines(key(actor.x,actor.z))
     if(!lines)return
     for(const t of trams){
-      if(!timed(t)||t.parked)continue
+      if(!timed(t)||t.parked||!t.speed&&t.clearing!==undefined&&t.clearing===a.actor.id)continue
       // Check the opposing turn before granting entry. Waiting until the
       // driver is on the adjacent track can strand it across that track.
       const turning=!t.speed&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
@@ -687,7 +704,7 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,independentLimit:Infinity,solidLimit:Infinity,exit:placing?1:0}
   const horizon=brakingRange(actor.speed)
   for(let i=0;i<locks.length;i++){
-    const test=locks[i](actor.p,actor.crossing&&actor.lease>0)
+    const test=locks[i](actor.p,actor.crossing&&actor.lease>0,actor.id)
     if(test)a.rails.push({test,train:trams[i]})
   }
   const opposed=near.some(b=>actor.p.tx*b.p.tx+actor.p.tz*b.p.tz<-.4)
@@ -1772,6 +1789,12 @@ function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draini
     if(timed(t)){
       const protect=clearance.protect(t)
       const queue=draining?.get(t)
+      if(!t.speed&&t.clearing!==undefined){
+        // Only the rider holding the car in front can use the space beyond
+        // this stopped tram. Its actual body always stays protected.
+        const body=clearance.protect({...t,parked:true})
+        return (p,leaving,id)=>id===t.clearing?body(p):protect(p,leaving||queue?.has(p))
+      }
       return queue?(p,leaving)=>protect(p,leaving||queue.has(p)):protect
     }
     const box=tramBox(t,2.4)
@@ -1788,12 +1811,27 @@ function besides(p:RoadSample,b:Foreign,wait:number){
   const dot=p.tx*b.tx+p.tz*b.tz
   return Math.abs(p.y-b.y)<2.6&&dot>-.7&&(dot>.7||wait<20)
 }
+// A cyclist returning at the edge of the view must leave room for a
+// moving driver to brake. The previous position is one traffic tick old.
+function blocksReturn(p:RoadSample,b:Foreign){
+  const dx=p.x-b.x,dz=p.z-b.z
+  if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
+  if(!b.speed||dx*b.tx+dz*b.tz<=0||Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
+  const half=(step*b.speed+brakingTravel(b.speed))/2
+  return overlaps(p,{...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half},.35)
+}
+// A rider already beside a stopped car can pass within the usual safety
+// margin. Keep five centimetres clear of the actual body at every step.
+function alongside(p:RoadSample,b:Foreign){
+  return !b.speed&&p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35)
+}
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
   a.actor.outside=undefined
   for(const b of others){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,.35)){
+    const margin=alongside(p,b)?.05:.35
+    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,margin)){
       a.limit=d<=a.exit?0:d
       a.solidLimit=a.independentLimit=a.limit
       a.reason='body'
@@ -1871,7 +1909,10 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
-      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)&&overlaps(p,b,.15)&&!overlaps(a.p,b,.15))speed=0
+      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)){
+        const margin=alongside(a.p,b)?.05:.15
+        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
+      }
       for(const {test,train} of rails)if(test(p,.1)&&
         (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){
         a.blockedBy=train
@@ -2065,7 +2106,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     let locks:Reservation[]|undefined,tracks:Tracks|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
-      if(near.some(b=>conflict(a,b,true))||others.some(b=>(b.x-a.p.x)**2+(b.z-a.p.z)**2<20**2&&overlaps(a.p,b,2))||
+      if(near.some(b=>conflict(a,b,true))||others.some(b=>blocksReturn(a.p,b))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
       a.prev=a.p
       a.lease=0
@@ -2129,7 +2170,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     const trains=trams.map(t=>{
       if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
-      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,claim:priority(t,moving)}
+      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,clearing:t.clearing,claim:priority(t,moving)}
     })
     claims.clear()
     departing=moving
@@ -2167,6 +2208,13 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     begin(){work=counters();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=0;part=1;clearance.refresh([]);clearance.hold(new Map())},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
+    cyclists(focus,range,seconds,visit){
+      for(const a of active??[]){
+        const {id,p,speed}=a
+        if(a.kind!=='cycle'||(p.x-focus.x)**2+(p.z-focus.z)**2>range**2||!shown(p))continue
+        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed},speed?sample(a,speed*seconds):undefined)
+      }
+    },
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)

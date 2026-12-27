@@ -1,0 +1,106 @@
+[
+  {
+    "name": "a class estimate counts twice on a one-way street",
+    "file": "life/traffic/flow/index.js",
+    "from": "const split = net.back[f] || net.daily[f] === estimatedDaily[net.rank[f] - 1];",
+    "to": "const split = net.back[f];",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "an estimated one-way street"
+  },
+  {
+    "name": "a cyclist looks only at the first street after a fork",
+    "file": "life/traffic/index.js",
+    "from": "if (shared(dest))",
+    "to": "if (d > 0) return false; if (shared(dest))",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "cyclists take the last fork"
+  },
+  {
+    "name": "a driver sees a crossing bike only when it reaches the lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const q = o.ahead, turn =",
+    "to": "const q = undefined, turn =",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver brakes for a cyclist"
+  },
+  {
+    "name": "a car drives into a frozen tram during startup",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.bodies = live.map(body => ({ ...body, speed: 0, ahead: undefined }));",
+    "to": "this.bodies = live;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "cars settling behind a tram"
+  },
+  {
+    "name": "a driver already on a short merge waits for the tram behind",
+    "file": "life/traffic/flow/index.js",
+    "from": "const shared = z.hits.filter(h => h.same && h.in <= rear && h.out >= front);",
+    "to": "const shared = [];",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car already on a short shared track"
+  },
+  {
+    "name": "a driver takes the square root of a negative distance behind the car",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (d <= 0)",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car already on a short shared track"
+  },
+  {
+    "name": "a rider returns without checking the braking distance of passing cars",
+    "file": "life/traffic/index.js",
+    "from": "const half = (step * b.speed + brakingTravel(b.speed)) / 2;",
+    "to": "const half = 0;",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a returning cyclist leaves a moving driver braking room"
+  },
+  {
+    "name": "a driver ignores the swing of an oncoming tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (along < -.75 && o.h > 1 && !o.tram)",
+    "to": "if (along < -.75 && o.h > 1)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a van waits for the overhang"
+  },
+  {
+    "name": "a driver ignores the first leg of a bicycle turn",
+    "file": "life/traffic/flow/index.js",
+    "from": "const sweep = o.cycle && Math.abs(along) < .7 ? o.speed * reaction / 2 : 0;",
+    "to": "const sweep = 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver brakes for a cyclist"
+  },
+  {
+    "name": "a stationary car reserves the clear space beside it",
+    "file": "life/traffic/index.js",
+    "from": "function alongside(p, b) {",
+    "to": "function alongside(p, b) { return false;",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a cyclist beside a stopped car"
+  },
+  {
+    "name": "a tram claims the exit of a cyclist holding a car across its track",
+    "file": "life/traffic/flow/streets.js",
+    "from": "const clearing = car && this.flow.cyclistAhead(Math.floor(car.id / 2));",
+    "to": "const clearing = undefined;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the car"
+  },
+  {
+    "name": "a tram ignores the cyclist holding up the head of its queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "let i = this.id.indexOf(id);",
+    "to": "return this.waitingForCycle.get(id);",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the head"
+  },
+  {
+    "name": "a rider takes the gap a tram left for another cyclist",
+    "file": "life/traffic/index.js",
+    "from": "t.clearing !== undefined && t.clearing === a.actor.id",
+    "to": "t.clearing !== undefined",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
+  }
+]

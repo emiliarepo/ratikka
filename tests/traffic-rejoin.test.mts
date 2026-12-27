@@ -268,3 +268,58 @@ test('at a fork a cyclist can leave a long shared track for a side street',()=>{
   assert.equal(ride(5),2,'a tram on a bridge leaves the straight road free')
   assert.equal(ride(0),3)
 })
+
+test('cyclists take the last fork before a chain of streets leads onto rails',()=>{
+  const points=Array.from({length:101},(_,i):Point=>[80+i,0,0])
+  const rail=new Route('1-0',{length:100,first:0,last:100,points,speed:points.map(()=>40),stops:[]})
+  const cycle:Edge[]=[
+    {w:1,p:[[-30,0,0],[0,0,0]],v:4,next:[[1,[[0,0,0],[2,0,0]]],[2,[[0,0,0],[0,0,2]]]]},
+    {w:2,p:[[2,0,0],[68,0,0]],v:4,next:[[3,[[68,0,0],[70,0,0]]]]},
+    lane(3,[[0,0,2],[0,0,100]],2,4),
+    {w:4,p:[[70,0,0],[78,0,0]],v:4,next:[[4,[[78,0,0],[80,0,0]]]]},
+    lane(5,[[80,0,0],[180,0,0]],4,4),
+  ]
+  const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{'1-0':rail},
+    [{id:1,kind:'cycle',edge:0,s:20,speed:4}])
+  const focus={x:0,z:0}
+  for(let i=0;i<80;i++)sim.advance(.1,[],focus)
+  assert.equal(sim.inspect(focus,80)[0].way,3)
+})
+
+test('a returning cyclist leaves a moving driver braking room',()=>{
+  function join(x:number,z:number,speed:number){
+    const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4),lane(2,[[5000,10,6000],[56000,10,6000]],1,4)]
+    const starts:RoadStart[]=[{id:1,kind:'cycle',edge:0,s:100,speed:3}]
+    for(let i=0;i<319;i++)starts.push({id:i+2,kind:'cycle',edge:1,s:10+9*i,speed:0})
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},starts)
+    const focus={x:0,z:330},visible=()=>sim.inspect({x:0,z:0},30).length
+    sim.advance(0,[],{x:0,z:500})
+    sim.around([{id:444,x,y:10,z,tx:1,tz:0,h:2.25,w:.95,speed}])
+    sim.advance(.1,[],focus)
+    const first=visible()
+    sim.around([])
+    sim.advance(.1,[],focus)
+    assert.equal(visible(),1,'the cyclist joins as soon as the car clears')
+    return first
+  }
+  assert.equal(join(-6,1.25,9.35),0,'too close to stop')
+  assert.equal(join(-6,1.25,0),1,'standing car')
+  assert.equal(join(-16,1.25,9.35),1,'room to stop')
+  assert.equal(join(6,1.25,9.35),1,'moving away')
+  assert.equal(join(-6,4,9.35),1,'separate path')
+})
+
+test('a cyclist beside a stopped car can pass without cutting through its body',()=>{
+  function ride(offset:number){
+    const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:100,speed:0}])
+    const focus={x:0,z:0}
+    sim.advance(0,[],focus)
+    sim.around([{id:444,x:0,y:10,z:offset,tx:1,tz:0,h:2.25,w:.95,speed:0}])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    return sim.inspect(focus,40)[0].x
+  }
+  assert.ok(ride(1.45)>5,'the cycle path clears the parked car')
+  assert.equal(ride(1.36),0,'too close for the rider to pass')
+})

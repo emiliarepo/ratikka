@@ -1,5 +1,5 @@
 import {awake,peak,share} from './day.js'
-import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -125,6 +125,8 @@ export class Flow{
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
+  // A tram stopped by a driver must leave that driver's cyclist an exit.
+  private waitingForCycle=new Map<number,number>()
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
@@ -253,7 +255,9 @@ export class Flow{
         const straight=Math.abs(angle)<.5?2.4:1
         // A street for buses alone is there for their routes.
         const own=bus&&!(this.rights[f]&pass(b))?20:1
-        result.push({f,back:b,angle,weight:net.daily[f]/(net.back[f]?2:1)*straight*own})
+        // Class estimates cover both directions even on a one-way street, as in slots().
+        const split=net.back[f]||net.daily[f]===estimatedDaily[net.rank[f]-1]
+        result.push({f,back:b,angle,weight:net.daily[f]/(split?2:1)*straight*own})
       }
     }
     result.sort((a,b)=>b.angle-a.angle)     // rightmost first
@@ -868,6 +872,8 @@ export class Flow{
   }
   // Seconds until a car has driven this far, at no more than this speed.
   private takes(i:number,d:number,top:number){
+    // When renewing a crossing, the rear can already be past the first rail.
+    if(d<=0)return 0
     const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }
@@ -1006,7 +1012,14 @@ export class Flow{
   private shares(i:number){
     const c=this.cars,k=c.link[i],front=c.s[i]+c.half[i]
     const zone=this.under(i,k).find(z=>z.along&&z.from<front-1&&z.to>front-2*c.half[i]+1.5)??(this.kind[k]===TURN?this.zones[k].find(z=>z.hits.some(h=>h.same)):undefined)
-    return zone&&new Set(zone.hits.filter(h=>h.same).map(h=>h.key))
+    if(zone)return new Set(zone.hits.filter(h=>h.same).map(h=>h.key))
+    // A short merge stays a crossing for entrants. Once the whole car is on
+    // the same track it must be able to leave before the tram behind it.
+    const rear=c.s[i]-c.half[i]
+    for(const z of this.under(i,k))if(z.from<=rear&&z.to>=front){
+      const shared=z.hits.filter(h=>h.same&&h.in<=rear&&h.out>=front)
+      if(shared.length)return new Set(shared.map(h=>h.key))
+    }
   }
   // A tram behind somebody who waits at a junction cannot come before they have gone.
   private stops(){
@@ -1419,7 +1432,26 @@ export class Flow{
     }
     return this.halt[t]===this.now
   }
+  // The head of a queue can already be in the turn while the last
+  // car still blocks the tram on the approach.
+  cyclistAhead(id:number){
+    const c=this.cars
+    let i=this.id.indexOf(id)
+    for(let n=0;i>=0&&n<this.high&&c.link[i]>=0&&c.v[i]<.05;n++){
+      const rider=this.waitingForCycle.get(this.id[i])
+      if(rider!==undefined)return rider
+      const k=c.link[i]
+      if(c.ahead[i]>=0)i=c.ahead[i]
+      else{
+        const next=this.kind[k]===TURN?this.goal[k]:this.goalOf(i)
+        if(next<0)return
+        i=this.tail[next]
+      }
+    }
+  }
+  get waitingForRider(){return !!this.waitingForCycle.size}
   private obstacles(){
+    this.waitingForCycle.clear()
     const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
@@ -1427,6 +1459,7 @@ export class Flow{
       if(!first)continue
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
+      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1)this.waitingForCycle.set(this.id[i],first.id)
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
   }
@@ -1450,14 +1483,24 @@ export class Flow{
         const width=o.w*along+o.h*Math.abs(o.tx*tz-o.tz*tx)
         if(ahead<c.half[i]&&o.speed===0&&Math.abs(dx*tz-dz*tx)>flanks[this.make[i]]+width+.15)continue
       }
-      if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
+      // An oncoming tram can swing into this lane on a bend.
+      if(along<-.75&&o.h>1&&!o.tram)continue
+      // A bike alongside the car can turn across its lane. Project the approach
+      // onto the final heading to cover the crossing back to the bike's current side.
+      // If the rider turns again after crossing, the final heading alone
+      // misses the strip they cover while the driver reacts.
+      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
+      const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
+      const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
-        if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+        const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
+          &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
+        if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           const free=d-c.half[i]
-          if(free<gap){gap=free;lead=Math.max(0,o.speed*along);first=o}
+          if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
         s+=1.4;d+=1.4
@@ -1572,11 +1615,15 @@ export class Flow{
   private* restarting(clock:number,x:number,z:number):Work{
     this.empty()
     this.started=true
-    // A few settled seconds sort out the junctions before anyone sees them.
+    // Only the cars move during these five seconds. A tram's reported speed
+    // must not let a following car drive through its stationary tail.
+    const live=this.bodies
+    this.bodies=live.map(body=>({...body,speed:0,ahead:undefined}))
     this.now=Math.floor(clock/tick+1e-6)-50;this.settle=1;this.focus={x,z}
     yield* this.refreshing()
     for(let i=0;i<50;i++){yield;this.step()}
     this.settle=0
+    this.bodies=live
     this.last={clock,x,z}
   }
   /** For a player underground who will soon see the street: gets the traffic going in some milliseconds of each
