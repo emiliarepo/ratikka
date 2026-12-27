@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.35.0',
+    date:'2026-12-27',
+    notes:[
+      'The streets are busier. More cars drive on the main roads, and a queue in one place no longer empties the rest.',
+      'About 150 shops outside the centre now have glazed fronts, signs and entrances, with lights on in the evening. Maunula has its supermarket.',
+      'In the evening, offices in Viikki and the shopping centre in Leppävaara light up room by room.',
+      'The desk in the Metro cab is easier to look at in bright sunlight.'
+    ]
+  },
+  {
     version:'2.34.0',
     date:'2026-12-27',
     notes:[
