@@ -79,7 +79,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[]
   const contacts=new Set<string>(),nearby=new Map<string,Hold>()
-  let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
+  let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
   for(let i=0;game.clock<limit&&game.ride;i++){
     if(!(i%10))loadTiles(city,ground,game.pose.x,game.pose.z)
     game.advance(.1)
@@ -114,9 +114,11 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     const users=new Map<Id,User>(rows.map(a=>[a.id,a]))
     const waits=new Map<Id,Id>(),now=new Set<string>()
     for(const a of rows)if(Math.hypot(a.x-focus.x,a.z-focus.z)<215){
+      if(arrived===undefined&&a.type==='car'&&a.speed>=.05)moving++
       metres+=a.speed
       standing+=Number(a.speed<.05)
     }
+    if(arrived===undefined)samples++
     seconds++
     for(const {id,by,x,z} of traffic.flow.waits()){
       waits.set(id,by)
@@ -173,12 +175,13 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   }
   const sum=(rows:readonly {seconds:number}[])=>rows.reduce((sum,h)=>sum+h.seconds,0),most=(rows:readonly {seconds:number}[])=>Math.max(0,...rows.map(h=>h.seconds))
   const locks=all.filter(c=>c.seconds>=least),drove=(metres*60/seconds).toFixed(0),stood=(standing/seconds).toFixed(2)
+  const cars=(moving/Math.max(1,samples)).toFixed(2)
   console.log(key,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | road users drove',drove,'m a minute,',stood,'stood |',all.length,'circles, longest',most(all),'s | held for',sum(holds),
-    's | contacts',contacts.size)
+    's | contacts',contacts.size,'| moving cars within 215 m',cars)
   console.log('  HELD at one-second samples',sum(holds),'s on the ride,',nearbyHeld,'s nearby including the turnaround')
   if(longest)console.log('  LONGEST',longest.seconds,'s at',longest.x,longest.z,'clock',longest.clock,longest.who)
-  const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.length,most(all),contacts.size,longest?.seconds??0]
+  const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.length,most(all),contacts.size,longest?.seconds??0,cars]
   return {locks,holds:holds.filter(h=>h.seconds>=5),failed:arrived===undefined||contacts.size>0||(longest?.seconds??0)>=300,row}
 }
 
@@ -194,7 +197,7 @@ for(const key of keys){
 }
 const summary=process.env.GITHUB_STEP_SUMMARY
 if(summary){
-  const heads=['Ride','Time','Arrived after, s','Late at most, s','Tram held, s','Road users drove, m a minute','Stood',`Locks of ${least} s`,'Longest circle, s','Contacts','Longest nearby hold, s']
+  const heads=['Ride','Time','Arrived after, s','Late at most, s','Tram held, s','Road users drove, m a minute','Stood',`Locks of ${least} s`,'Longest circle, s','Contacts','Longest nearby hold, s','Moving cars within 215 m before arrival']
   appendFileSync(summary,'\n'+[heads,heads.map(()=>'---'),...table].map(row=>'| '+row.join(' | ')+' |').join('\n')+'\n')
 }
 if(failed)process.exitCode=1

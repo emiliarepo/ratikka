@@ -18,8 +18,8 @@
   {
     "name": "a driver sees a crossing bike only when it reaches the lane",
     "file": "life/traffic/flow/index.js",
-    "from": "const q = o.ahead, turn =",
-    "to": "const q = undefined, turn =",
+    "from": "const q = o.ahead?.(2 * reaction);",
+    "to": "const q = undefined;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"
   },
@@ -64,9 +64,25 @@
     "fails": "a van waits for the overhang"
   },
   {
+    "name": "a driver turns without allowing for an approaching bicycle",
+    "file": "life/traffic/flow/index.js",
+    "from": "const sweep = along > -.7 ? travel / 2 : travel;",
+    "to": "const sweep = along > -.7 ? travel / 2 : 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a turning car leaves room for an oncoming bicycle"
+  },
+  {
+    "name": "a late road connection admits a car without a rail crossing permit",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (next >= 0 && this.kind[k] === LANE && this.held[i] !== next",
+    "to": "if (false && this.kind[k] === LANE && this.held[i] !== next",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a crossing inside braking distance"
+  },
+  {
     "name": "a driver ignores the first leg of a bicycle turn",
     "file": "life/traffic/flow/index.js",
-    "from": "const sweep = o.cycle && along > -.7 ? o.speed * reaction / 2 : 0;",
+    "from": "const sweep = along > -.7 ? travel / 2 : travel;",
     "to": "const sweep = 0;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"
@@ -78,6 +94,14 @@
     "to": "function alongside(p, b) { return false;",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a cyclist beside a stopped car"
+  },
+  {
+    "name": "a tram takes the exit back as soon as the first rider starts",
+    "file": "life/traffic/index.js",
+    "from": "if (!next || !('id' in next) || next.kind !== 'cycle')",
+    "to": "if (!next || !('id' in next) || next.kind !== 'cycle' || next.speed)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the rider behind another cyclist"
   },
   {
     "name": "a tram claims the exit of a cyclist holding a car across its track",
@@ -94,6 +118,14 @@
     "to": "return this.waitingForCycle.get(id);",
     "check": "tests/one-network.test.mjs",
     "fails": "a stopped tram lets the cyclist clear the head"
+  },
+  {
+    "name": "a tram blocks the cyclist ahead of the rider it is waiting for",
+    "file": "life/traffic/index.js",
+    "from": "let rider = actors.find(a => a.id === t.clearing);",
+    "to": "let rider = undefined;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the rider"
   },
   {
     "name": "a rider takes the gap a tram left for another cyclist",
