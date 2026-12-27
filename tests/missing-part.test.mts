@@ -55,33 +55,52 @@ test('a page whose game does not start says so, and more the second time, but ne
   assert.equal(device.getItem('ratikka.v1.unopened'),'2')
   const quick=open(tab,device)
   quick.arrive()
+  quick.fail('SCRIPT')
   quick.wait()
   assert.deepEqual(quick.state,[0,true,''])
 })
 
-test('a part that loads later is fetched again before the game starts, and only told after that',async()=>{
+test('missing chunks share a bounded retry and never reload a running game',async t=>{
   let reloads=0,told=0
   const tab=memory(),{sessionStorage,location}=globalThis
   Object.assign(globalThis,{location:{reload(){reloads++}}})
   Object.defineProperty(globalThis,'sessionStorage',{configurable:true,writable:true,value:tab})
   const gone=()=>Promise.reject(TypeError('Importing a module script failed.'))
-  /** A new page, with a memory of its own but the same tab. */
   const visit=async(n:number)=>await import('../web/core/part.js?'+n) as typeof import('../web/core/part.js')
+  t.mock.timers.enable({apis:['setTimeout']})
   try{
-    const first=await visit(1)
-    assert.equal(await first.part(Promise.resolve(7)),7)
-    // Two parts are missing. The page goes away once, and neither goes on or fails before that.
-    const ended=await Promise.race([first.part(gone()).then(()=>'on',()=>'failed'),first.part(gone()).then(()=>'on',()=>'failed'),
-      new Promise(resolve=>setTimeout(resolve,5,'waits'))])
-    assert.deepEqual([ended,reloads],['waits',1])
-    const second=await visit(2)
-    await assert.rejects(second.part(gone()),{message:second.MISSING})
-    assert.equal(reloads,1)
-    // The next page has everything until the trip is under way.
-    const third=await visit(3)
-    third.started(()=>{told++})
-    await assert.rejects(third.part(gone()),{message:third.MISSING})
-    assert.deepEqual([reloads,told,tab.getItem('ratikka.refetched')],[1,1,null])
+    for(const [index,seconds] of [3,6,12,24,32,40].entries()){
+      const page=await visit(index)
+      assert.equal(await page.part(Promise.resolve(7)),7)
+      void page.part(gone())
+      void page.part(gone())
+      await Promise.resolve()
+      t.mock.timers.tick(seconds*1000-1)
+      assert.equal(reloads,index)
+      t.mock.timers.tick(1)
+      assert.equal(reloads,index+1)
+    }
+    const last=await visit(6)
+    await assert.rejects(last.part(gone()),{message:last.MISSING})
+    last.started(()=>{told++})
+    await assert.rejects(last.part(gone()),{message:last.MISSING})
+    assert.deepEqual([reloads,told,tab.getItem('ratikka.refetched')],[6,1,null])
+    const racing=await visit(7)
+    void racing.part(gone())
+    await Promise.resolve()
+    racing.started(()=>{told++})
+    t.mock.timers.tick(120000)
+    assert.equal(reloads,6)
+    const full=await visit(9)
+    full.recovering(()=>{},()=>({pending:'continue'}))
+    const stopped=assert.rejects(full.part(gone()),{message:full.MISSING})
+    await Promise.resolve()
+    Object.assign(globalThis,{sessionStorage:memory(true)})
+    t.mock.timers.tick(3000)
+    await stopped
+    assert.equal(reloads,6)
+    const blocked=await visit(8)
+    await assert.rejects(blocked.part(gone()),{message:blocked.MISSING})
   }finally{
     Object.defineProperty(globalThis,'sessionStorage',{configurable:true,writable:true,value:sessionStorage})
     Object.assign(globalThis,{location})

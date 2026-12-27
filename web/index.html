@@ -100,13 +100,15 @@
       }
       // Safari can also leave a script waiting without an error. A slow connection looks the same, so never reload for that.
       const wait=setTimeout(say,20000,'The game has not started yet. The connection may be slow.')
+      let arrived=false
       addEventListener('ratikka-arrived',()=>{
+        arrived=true
         clearTimeout(wait)
         document.getElementById('problem').hidden=true
       })
       // A script is gone when a new version has just replaced it. A fresh page names the new ones, so fetch it once.
       document.addEventListener('error',event=>{
-        if(event.target.tagName!=='SCRIPT')return
+        if(arrived||event.target.tagName!=='SCRIPT')return
         clearTimeout(wait)
         try{
           if(!sessionStorage.getItem('ratikka.refetched')){

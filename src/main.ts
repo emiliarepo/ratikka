@@ -1,4 +1,5 @@
 import './core/arrived.js'
+import {part,recovering} from './core/part.js'
 import {liveTitle} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import type {MetroStart} from './travel/metro/journey.js'
@@ -80,6 +81,7 @@ function shouldBypass(){
   return false
 }
 
+const journeyMode=(value:unknown)=>value==='ride'||value==='drive'||value==='walk'
 function mountShell():BootShell{
   let started=false,release:()=>void=()=>{}
   const launch=!liveTitle?new Promise<void>(resolve=>{release=resolve}):undefined
@@ -256,7 +258,7 @@ function mountShell():BootShell{
     get dialogs(){return pages?.dialogs},
     get graphicsChanged(){return graphicsChanged},
     preload(){
-      void import('./ui/early.js').then(({earlyPages})=>{
+      void part(import('./ui/early.js')).then(({earlyPages})=>{
         if(!active)return
         pages=earlyPages(today,(s,key)=>{
           if(key==='graphics')graphicsChanged=true
@@ -311,14 +313,27 @@ function mountShell():BootShell{
       setTimeout(clearStill,1900)
     },
   }
+  const savedChoice=recovering(()=>loading('A new version is arriving. One moment.',true,false),
+    ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip'}))
+  if(plain(savedChoice)){
+    const {pending,departure,metroDeparture,trip}=savedChoice
+    if(pending==='depart'&&plain(departure)&&typeof departure.key==='string'&&journeyMode(departure.mode))
+      shell.depart({...departure,key:departure.key,mode:departure.mode})
+    else if(pending==='metro'&&plain(metroDeparture)&&journeyMode(metroDeparture.mode)&&
+      typeof metroDeparture.index==='number'&&typeof metroDeparture.time==='number'&&
+      (metroDeparture.direction===0||metroDeparture.direction===1))
+      shell.departMetro({...metroDeparture,mode:metroDeparture.mode,index:metroDeparture.index,time:metroDeparture.time,direction:metroDeparture.direction})
+    else if(pending==='continue'||pending==='film-ride'||pending==='film-lights')start(pending)
+    else if(trip)open('trip')
+  }
   const film=new URLSearchParams(location.search).get('screensaver')
-  if(launch&&(film==='ride'||film==='lights'))start('film-'+film)
+  if(!pending&&launch&&(film==='ride'||film==='lights'))start('film-'+film)
   return shell
 }
 
 async function boot(shell?:BootShell){
   try{
-    const app=await import('./app.js')
+    const app=await part(import('./app.js'))
     await app.start(shell)
   }catch(error){
     if(shell?.failed(error))return
