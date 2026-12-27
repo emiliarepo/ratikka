@@ -5,14 +5,31 @@ const LIST=0,ROWS=1,FLAT=2,DOUBLES=3,OTHER=4
 const UNITS=[1,1e2,1e3,1e4] as const
 
 const plain=(value:unknown):value is unknown[]=>Array.isArray(value)
-const numeric=(value:unknown):value is number[]=>plain(value)&&value.length>0&&value.every(v=>typeof v==='number')
-
+function numeric(value:unknown):value is number[]{
+  if(!plain(value)||!value.length)return false
+  for(let i=0;i<value.length;i++)if(typeof value[i]!=='number')return false
+  return true
+}
+/** Lists of numbers that are all as long as the first. */
+function table(value:unknown):value is number[][]{
+  if(!plain(value)||!value.length)return false
+  for(let i=0;i<value.length;i++){
+    const row=value[i]
+    if(!numeric(row)||row.length!==(value[0] as unknown[]).length)return false
+  }
+  return true
+}
+/** Whether these numbers are whole ones of 32 bits over the unit. Those have no negative zero. */
+function fits(row:readonly number[],unit:number){
+  for(let i=0;i<row.length;i++)if(!Object.is((Math.round(row[i]*unit)|0)/unit,row[i]))return false
+  return true
+}
 function unitOf(rows:readonly (readonly number[])[]){
-  return UNITS.findIndex(unit=>rows.every(row=>row.every(v=>{
-    // As a whole number of 32 bits, which has no negative zero.
-    const whole=Math.round(v*unit)|0
-    return Object.is(whole/unit,v)
-  })))
+  let at=0
+  // What did not fit a coarse unit is tried again from the start, as a finer one need not hold the rows before.
+  for(let i=0;i<rows.length&&at<UNITS.length;)if(fits(rows[i],UNITS[at]))i++
+  else{at++;i=0}
+  return at<UNITS.length?at:-1
 }
 
 /** A growing block of whole numbers, and what is not a list of numbers beside it. */
@@ -39,11 +56,11 @@ class Store {
   }
   private write(value:unknown){
     if(numeric(value))this.numbers(FLAT,[value])
-    else if(plain(value)&&value.length>0&&value.every(numeric)&&value.every(row=>row.length===value[0].length))this.numbers(ROWS,value)
+    else if(table(value))this.numbers(ROWS,value)
     else if(plain(value)){
       this.put(LIST)
       this.put(value.length)
-      for(const item of value)this.write(item)
+      for(let k=0;k<value.length;k++)this.write(value[k])
     }else{
       let at=this.known.get(value)
       if(at===undefined){
@@ -62,10 +79,10 @@ class Store {
     this.put(rows[0].length)
     if(unit<0){
       this.put(this.doubles.length)
-      for(const row of rows)for(const v of row)this.doubles.push(v)
+      for(const row of rows)for(let k=0;k<row.length;k++)this.doubles.push(row[k])
     }else{
       this.put(unit)
-      for(const row of rows)for(const v of row)this.put(Math.round(v*UNITS[unit]))
+      for(const row of rows)for(let k=0;k<row.length;k++)this.put(Math.round(row[k]*UNITS[unit]))
     }
   }
   /** Nothing is added after this. */
@@ -81,8 +98,8 @@ class Store {
     let kind=whole[cursor.at++]
     if(kind===OTHER)return this.others[whole[cursor.at++]]
     if(kind===LIST){
-      const list:unknown[]=[]
-      for(let n=whole[cursor.at++];n>0;n--)list.push(this.take(cursor))
+      const list=new Array<unknown>(whole[cursor.at++])
+      for(let k=0;k<list.length;k++)list[k]=this.take(cursor)
       return list
     }
     const doubled=kind===DOUBLES
@@ -91,11 +108,11 @@ class Store {
     const source=doubled?this.exact:whole,unit=doubled?1:UNITS[head]
     let from=doubled?head:cursor.at
     if(!doubled)cursor.at+=count*width
-    const rows:number[][]=[]
+    const rows=new Array<number[]>(count)
     for(let i=0;i<count;i++){
-      const row:number[]=[]
-      for(let k=0;k<width;k++)row.push(source[from++]/unit)
-      rows.push(row)
+      const row=new Array<number>(width)
+      for(let k=0;k<width;k++)row[k]=source[from++]/unit
+      rows[i]=row
     }
     return kind===FLAT?rows[0]:rows
   }
