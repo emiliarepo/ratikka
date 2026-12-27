@@ -2273,7 +2273,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
         if(a.kind!=='cycle'||!shown(p))continue
         visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed,waitingFor:a.outside},
           (time,accelerate)=>{
-            if(!speed&&!accelerate)return p
+            if(!speed&&(!accelerate||a.blockedBy))return p
             const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
             return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
           })

@@ -1670,6 +1670,12 @@ export class Flow{
     }
     return this.halt[t]===this.now
   }
+  private conflictingDriver(i:number,t:number){
+    for(const u of this.clash[t]){
+      const claim=this.claims.get(u)??this.tail[u]
+      if(claim>=0&&claim!==i)return {turn:u,driver:claim}
+    }
+  }
   // The head of a queue can already be in the turn while the last
   // car still blocks the tram on the approach.
   cyclistAhead(id:number){
@@ -1683,7 +1689,11 @@ export class Flow{
       else{
         const next=this.kind[k]===TURN?this.goal[k]:this.goalOf(i)
         if(next<0)return
-        i=this.tail[next]
+        // An empty turn can still be reserved across another approach.
+        // A rider holding its owner must clear before this queue can move.
+        if(this.tail[next]>=0)i=this.tail[next]
+        else if(this.kind[k]===LANE)i=this.conflictingDriver(i,next)?.driver??-1
+        else return
       }
     }
   }
@@ -1824,10 +1834,8 @@ export class Flow{
       const last=this.tail[next]
       if(last>=0&&last!==i&&c.v[last]<.05)return {why:'queue on '+(next===t?'turn ':'exit ')+next,by:this.id[last]}
     }
-    for(const u of this.clash[t]){
-      const claim=this.claims.get(u)??this.tail[u]
-      if(claim>=0&&claim!==i)return {why:'conflicting turn '+u,by:this.id[claim]}
-    }
+    const conflict=this.conflictingDriver(i,t)
+    if(conflict)return {why:'conflicting turn '+conflict.turn,by:this.id[conflict.driver]}
     if(this.following(i,b)<0)return {why:'no loaded way beyond exit '+this.owner[b]}
     return {why:['junction priority','receiving lane','tram reservation','blocked exit'][this.barred[i]]+
       ' at link '+k+' turn '+t+' exit '+this.owner[b]+' after '+this.wait[i].toFixed(1)+' s'}

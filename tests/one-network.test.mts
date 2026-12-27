@@ -361,6 +361,20 @@ test('a cyclist waiting behind a car leaves a crossing free for another cyclist'
   assert.ok(cyclist(1).x>10)
 })
 
+test('a cyclist queued behind another rider cannot start into a turn',()=>{
+  const p:Point[]=[[-100,10,0],[100,10,0]],next:[number,Point[]][]=[[0,[p[1],[100,10,100],[-100,10,100],p[0]]]]
+  const sim=createTraffic({version:1,modes:{cycle:[{p,next,v:4,w:1}]}},flat,{},[
+    {kind:'cycle',id:1,edge:0,s:95,speed:2},{kind:'cycle',id:2,edge:0,s:88,speed:2}])
+  const focus={x:0,z:0}
+  sim.around([{id:444,x:3,y:10,z:0,tx:1,tz:0,h:2.25,w:.95,speed:0}])
+  for(let i=0;i<80;i++)sim.advance(.1,[],focus,at+i/10)
+  const rear=sim.inspect(focus,200).find(a=>a.id===2)!
+  assert.equal(rear.blockedBy,1)
+  let projected:number|undefined
+  sim.cyclists((bike,ahead)=>{if(bike.id===2)projected=ahead?.(4,true).x})
+  assert.equal(projected,rear.x)
+})
+
 test('fitting new paving moves an occupied lane only if it stays clear of the track',()=>{
   for(const z of [5,8]){
     let loaded=false
