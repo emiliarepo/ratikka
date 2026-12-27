@@ -1,5 +1,5 @@
 import {awake,peak,share} from './day.js'
-import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
@@ -125,6 +125,8 @@ export class Flow{
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
+  // A tram stopped by a driver must leave that driver's cyclist an exit.
+  readonly waitingForCycle=new Map<number,number>()
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
@@ -1431,6 +1433,7 @@ export class Flow{
     return this.halt[t]===this.now
   }
   private obstacles(){
+    this.waitingForCycle.clear()
     const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
@@ -1438,6 +1441,7 @@ export class Flow{
       if(!first)continue
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
+      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1)this.waitingForCycle.set(this.id[i],first.id)
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
   }
@@ -1465,6 +1469,9 @@ export class Flow{
       if(along<-.75&&o.h>1&&!o.tram)continue
       // A bike alongside the car can turn across its lane. Project the approach
       // onto the final heading to cover the crossing back to the bike's current side.
+      // If the rider turns again after crossing, the final heading alone
+      // misses the strip they cover while the driver reacts.
+      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
       const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
@@ -1473,7 +1480,7 @@ export class Flow{
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
         const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
           &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
-        if(crossing||Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+        if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           const free=d-c.half[i]
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break

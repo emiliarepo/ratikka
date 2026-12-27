@@ -62,5 +62,29 @@
     "to": "if (along < -.75 && o.h > 1)",
     "check": "tests/one-network.test.mjs",
     "fails": "a van waits for the overhang"
+  },
+  {
+    "name": "a driver ignores the first leg of a bicycle turn",
+    "file": "life/traffic/flow/index.js",
+    "from": "const sweep = o.cycle && Math.abs(along) < .7 ? o.speed * reaction / 2 : 0;",
+    "to": "const sweep = 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver brakes for a cyclist"
+  },
+  {
+    "name": "a stationary car reserves the clear space beside it",
+    "file": "life/traffic/index.js",
+    "from": "function alongside(p, b) {",
+    "to": "function alongside(p, b) { return false;",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a cyclist beside a stopped car"
+  },
+  {
+    "name": "a tram claims the exit of a cyclist holding a car across its track",
+    "file": "life/traffic/flow/streets.js",
+    "from": "const clearing = car && waiting.get(Math.floor(car.id / 2));",
+    "to": "const clearing = undefined;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist"
   }
 ]

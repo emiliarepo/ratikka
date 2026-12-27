@@ -488,15 +488,16 @@ test('a driver waiting for a crossing takes the side street when a tram catches 
 test('a driver brakes for a cyclist about to cross and both get through',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
   const focus={x:0,z:0}
-  for(const turn of [false,true])for(const distance of [3,5,7,9,12])for(const speed of [4,5,6,7,8]){
+  for(const path of ['across','into','out'])for(const distance of [3,5,7,9,12])for(const speed of [4,5,6,7,8]){
     const flow=new Flow(net([main]),flat,undefined,0)
     flow.advance(at,0,0)
     assert.ok(flow.accept(0,123,'car',860,speed))
     const {x,z}=flow.visible(at,0,0)[0]
     // The car's nose reaches the crossing just after the cyclist.
-    const cross=x+speed*distance/4+(turn?4:3)
-    const p:Point[]=turn?[[cross-100,10,z-2],[cross,10,z-2],[cross+1,10,z-1],[cross+1,10,100]]:[[cross,10,-100],[cross,10,100]]
-    const next:[number,Point[]][]=[[0,[p[p.length-1],[cross+100,10,0],p[0]]]]
+    const turn=path==='into',cross=x+speed*distance/4+(turn?4:3)
+    const p:Point[]=turn?[[cross-100,10,z-2],[cross,10,z-2],[cross+1,10,z-1],[cross+1,10,100]]:
+      path==='out'?[[cross,10,-100],[cross,10,z+2],[cross+100,10,z+2]]:[[cross,10,-100],[cross,10,100]]
+    const next:[number,Point[]][]=[[0,[p[p.length-1],[cross+100,10,-100],p[0]]]]
     const cycles=createTraffic({version:1,modes:{cycle:[{p,next,v:4,w:1}]}},flat,{},
       [{kind:'cycle',id:10,edge:0,s:100+(turn?0:z)-distance,speed:4}])
     const streets=new Streets(flow,{},cycles)
@@ -504,7 +505,7 @@ test('a driver brakes for a cyclist about to cross and both get through',()=>{
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0),[bike]=cycles.inspect(focus,200)
       assert.ok(!overlaps(covers(car)[0],{...bike,h:.9,w:.4,y:10}),`contact at ${distance} m and ${speed} m/s`)
-      if(i===120)assert.ok(car.x>cross+5&&bike.z>z+5)
+      if(i===120)assert.ok(car.x>cross+5&&(path==='out'?bike.x>cross+5:bike.z>z+5))
     }
   }
 })
@@ -560,5 +561,26 @@ test('a van waits for the overhang of an oncoming tram on a bend',()=>{
     }
     for(let i=111;i<=180;i++)flow.advance(at+i/10,0,0)
     assert.ok(flow.visible(at+18,0,0)[0].x>10,'the van leaves once the tram clears')
+  }
+})
+
+test('a stopped tram lets the cyclist holding the car on its track clear that lane',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  const routes={'1-0':line('1-0',[[0,-300],[0,300]],[0,600])}
+  const p:Point[]=[[3.8,10,-100],[3.8,10,3.6],[-100,10,3.6]]
+  const next:[number,Point[]][]=[[0,[p[2],[100,10,-100],p[0]]]]
+  const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,routes,
+    [{kind:'cycle',id:10,edge:0,s:101.675,speed:0}])
+  const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,routes,bikes),focus={x:0,z:0}
+  const tram={uid:'behind',key:'1-0',s:281.675,speed:0,stock:'x54' as const,doors:0}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(flow.accept(0,34,'car',892,0))
+  for(let i=1;i<=100;i++){
+    streets.room.claim!(tram,1)
+    streets.advance(.1,[tram],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,200)
+    assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
+    if(i===2)assert.equal(streets.blocker(tram),34)
+    if(i===100)assert.ok(car.x>10&&bike.z>3,'the cyclist leaves the lane and the car clears the tracks')
   }
 })

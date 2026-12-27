@@ -6,9 +6,9 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
-interface Tram extends Axis {stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
+interface Tram extends Axis {clearing?:number;stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
-type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
+type TimedTram=Pick<Tram,'clearing'|'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
 type TramInput=Tram|TimedTram
 type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 type Look='car'|'van'|'lorry'|'artic'|'bus'
@@ -72,7 +72,7 @@ interface Actor extends RouteState {
 type Grid<T>=Map<number,T[]>
 type Draining=Map<Tram,Set<Box>>
 type Contact=(p:Box,margin:number)=>boolean
-type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
+type Reservation=(p:Box,committed?:boolean,id?:number)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
 const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
 /** The way a driver signals: from thirty metres before a turn until its end. */
@@ -704,7 +704,7 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,independentLimit:Infinity,solidLimit:Infinity,exit:placing?1:0}
   const horizon=brakingRange(actor.speed)
   for(let i=0;i<locks.length;i++){
-    const test=locks[i](actor.p,actor.crossing&&actor.lease>0)
+    const test=locks[i](actor.p,actor.crossing&&actor.lease>0,actor.id)
     if(test)a.rails.push({test,train:trams[i]})
   }
   const opposed=near.some(b=>actor.p.tx*b.p.tx+actor.p.tz*b.p.tz<-.4)
@@ -1789,6 +1789,12 @@ function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draini
     if(timed(t)){
       const protect=clearance.protect(t)
       const queue=draining?.get(t)
+      if(!t.speed&&t.clearing!==undefined){
+        // Only the rider holding the car in front can use the space beyond
+        // this stopped tram. Its actual body always stays protected.
+        const body=clearance.protect({...t,parked:true})
+        return (p,leaving,id)=>id===t.clearing?body(p):protect(p,leaving||queue?.has(p))
+      }
       return queue?(p,leaving)=>protect(p,leaving||queue.has(p)):protect
     }
     const box=tramBox(t,2.4)
@@ -1814,12 +1820,18 @@ function blocksReturn(p:RoadSample,b:Foreign){
   const half=(step*b.speed+brakingTravel(b.speed))/2
   return overlaps(p,{...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half},.35)
 }
+// A rider already beside a stopped car can pass within the usual safety
+// margin. Keep five centimetres clear of the actual body at every step.
+function alongside(p:RoadSample,b:Foreign){
+  return !b.speed&&p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35)
+}
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
   a.actor.outside=undefined
   for(const b of others){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,.35)){
+    const margin=alongside(p,b)?.05:.35
+    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,margin)){
       a.limit=d<=a.exit?0:d
       a.solidLimit=a.independentLimit=a.limit
       a.reason='body'
@@ -1897,7 +1909,10 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
-      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)&&overlaps(p,b,.15)&&!overlaps(a.p,b,.15))speed=0
+      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)){
+        const margin=alongside(a.p,b)?.05:.15
+        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
+      }
       for(const {test,train} of rails)if(test(p,.1)&&
         (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){
         a.blockedBy=train
@@ -2155,7 +2170,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     const trains=trams.map(t=>{
       if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
-      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,claim:priority(t,moving)}
+      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,clearing:t.clearing,claim:priority(t,moving)}
     })
     claims.clear()
     departing=moving

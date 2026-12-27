@@ -308,3 +308,18 @@ test('a returning cyclist leaves a moving driver braking room',()=>{
   assert.equal(join(6,1.25,9.35),1,'moving away')
   assert.equal(join(-6,4,9.35),1,'separate path')
 })
+
+test('a cyclist beside a stopped car can pass without cutting through its body',()=>{
+  function ride(offset:number){
+    const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:100,speed:0}])
+    const focus={x:0,z:0}
+    sim.advance(0,[],focus)
+    sim.around([{id:444,x:0,y:10,z:offset,tx:1,tz:0,h:2.25,w:.95,speed:0}])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    return sim.inspect(focus,40)[0].x
+  }
+  assert.ok(ride(1.45)>5,'the cycle path clears the parked car')
+  assert.equal(ride(1.36),0,'too close for the rider to pass')
+})
