@@ -16,16 +16,20 @@ export interface Coachwork {
   nose:number,deck:number
   axles:readonly [number,number],r:number,clear:number
   /** Lamps across the whole width, rails on the roof, dark plastic round the arches, or a taxi light. */
-  bar?:true,rails?:true,clad?:true,taxi?:true
+  bar?:true,rails?:true,clad?:true,taxi?:true,van?:true
 }
-const estate:Coachwork={l:2.39,w:.92,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
+// Four colours, five whites and seven shades from silver to charcoal.
+export const carColours=[0x18202b,0xe3e4df,0x454954,0x620e12,0x235786,0xf5f4ec,0x184637,0xf0f0ec,
+  0xb9935e,0x686f76,0xb7babe,0xe3e2da,0x20344a,0x767d82,0x222428,0xe3e4df]
+const estate:Coachwork={l:2.33,w:.89,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
 export const coachworks:readonly Coachwork[]=[
-  {l:2.13,w:.89,belt:.9,roof:1.47,foot:-1.24,front:-.44,back:1.3,tail:1.98,nose:.71,deck:.92,axles:[-1.34,1.31],r:.32,clear:.19},
-  {l:2.36,w:.94,belt:1,roof:1.63,foot:-1.36,front:-.5,back:1.72,tail:2.22,nose:.86,deck:1.01,axles:[-1.47,1.41],r:.37,clear:.25,rails:true,clad:true},
-  {l:2.36,w:.92,belt:.91,roof:1.44,foot:-1.24,front:-.36,back:.78,tail:1.74,nose:.67,deck:.98,axles:[-1.46,1.42],r:.34,clear:.18,bar:true},
+  {l:1.93,w:.84,belt:.87,roof:1.49,foot:-1.13,front:-.49,back:1.37,tail:1.77,nose:.66,deck:.89,axles:[-1.22,1.21],r:.31,clear:.19},
+  {l:2.28,w:.9,belt:1.06,roof:1.74,foot:-1.36,front:-.5,back:1.72,tail:2.22,nose:.86,deck:1.01,axles:[-1.47,1.41],r:.37,clear:.25,rails:true,clad:true},
+  {l:2.31,w:.89,belt:.91,roof:1.39,foot:-1.24,front:-.36,back:.69,tail:1.62,nose:.67,deck:.98,axles:[-1.46,1.42],r:.34,clear:.18,bar:true},
   estate,
-  {l:2.25,w:.95,belt:.84,roof:1.28,foot:-1.02,front:-.14,back:.62,tail:1.86,nose:.6,deck:.88,axles:[-1.33,1.32],r:.35,clear:.15,bar:true},
+  {l:2.29,w:.89,belt:1.02,roof:1.96,foot:-1.51,front:-.91,back:2.02,tail:2.17,nose:.85,deck:1.05,axles:[-1.46,1.43],r:.34,clear:.21,van:true},
   {...estate,taxi:true},
+  {l:2.16,w:.86,belt:.86,roof:1.455,foot:-1.09,front:-.71,back:.93,tail:1.24,nose:.78,deck:.91,axles:[-1.36,1.31],r:.31,clear:.2},
 ]
 
 /** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
@@ -42,8 +46,8 @@ export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean
 
 export const carWheels=({axles,w,r}:Coachwork):Wheels=>({axles,x:w-.012,r,steel:false})
 
-/** Which body a car has, by chance. Hatchbacks and estates are common, and a sports car is not. */
-const common=[0,3,1,2,0,3,1,2,5,4,0,1]
+/** Which body a car has, by chance. Hatchbacks and estates are common, with occasional taxis, tall vans and older saloons. */
+const common=[0,3,1,2,0,3,1,2,6,4,0,1,3,6,4,5]
 export const bodyOf=(chance:number)=>common[chance%common.length]
 
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u
@@ -105,7 +109,7 @@ export class Press {
     }),color)
   }
   wheel(z:number,x:number,r:number,side:number){
-    const ring=(q:number,out:number,n=24):P[]=>Array.from({length:n},(_,i)=>{
+    const ring=(q:number,out:number,n=20):P[]=>Array.from({length:n},(_,i)=>{
       const a=i*Math.PI*2/n
       return [side*(x+out),r+q*Math.sin(a),z-side*q*Math.cos(a)]
     })
@@ -113,7 +117,7 @@ export class Press {
     this.sheet([closed(ring(r,-.2)),closed(ring(r,-.034)),closed(ring(r*.93,0))],rubber)
     this.face(ring(r*.94,0),dark)
     // The lip sits proud of the tyre, with the brake disc behind the spokes.
-    this.sheet([closed(ring(r*.74,.003,26)),closed(ring(r*.67,.009,26))],alloy)
+    this.sheet([closed(ring(r*.74,.003,18)),closed(ring(r*.67,.009,18))],alloy)
     for(let i=0;i<5;i++){
       const at=(a:number,q:number,d:number):P=>[side*(x+d),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)],m=i*Math.PI*.4
       this.face([at(m-.28,.14,.016),at(m-.085,.7,.006),at(m+.14,.7,.006),at(m+.28,.14,.016)],alloy)
@@ -155,10 +159,10 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
 /** Half the outline of the cabin at a share of its height, from the middle of the windscreen to the middle of the rear window. */
 function cabin(car:Coachwork,u:number,inset=0,lift=0):P[]{
   const {w,belt,roof,foot,front,back,tail}=car,y=mix(belt-.056,roof-.045,u)+lift
-  const x=mix(w-.1,w-(car.rails?.205:.265),u**1.24)-inset,a=mix(foot-.03,front,u)+inset*1.6-.046*Math.sin(u*Math.PI),b=mix(tail+.03,back,u)-inset*1.6+.055*Math.sin(u*Math.PI),m=(a+b)/2
+  const x=mix(w-.1,w-(car.van?.134:car.rails?.205:.265),u**1.24)-inset,a=mix(foot-.03,front,u)+inset*1.6-.046*Math.sin(u*Math.PI),b=mix(tail+.03,back,u)-inset*1.6+.055*Math.sin(u*Math.PI),m=car.van?.08:(a+b)/2
   // The sill kicks up at the quarter window and the roof rolls down at the corners.
   const kick=car.rails?.038:car.bar?.079:.056
-  return [[0,a-.105],[x*.55,a-.072],[x-.083,a+.044],[x-.039,a+.112],[x+.009,m-.036],[x+.009,m+.052],[x-.009,b-.34],[x-.038,b-.13],[x-.13,b-.015],[x*.55,b+.052],[0,b+.078]]
+  return [[0,a-.105],[x*.55,a-.072],[x-.083,a+.044],[x-.039,a+.112],[x+.009,m-.036],[x+.009,m+.052],[x-.009,b-.34],[x-.038,b-.13],[x-.13,b-.015],[car.van?.085:x*.55,b+.052],[0,b+.078]]
     .map(([q,z]):P=>{
       const end=clamp((z-m)/(b-m)),roll=clamp(Math.abs((z-m)/(b-m)))
       const crown=(.039*roll**3+.026*(q/x)**3)*u*clamp(1-lift/.056)
@@ -167,25 +171,29 @@ function cabin(car:Coachwork,u:number,inset=0,lift=0):P[]{
 }
 
 const cabinRows=(car:Coachwork)=>[1,.75,.5,.25,0].map(u=>cabin(car,u))
-const pillars=(car:Coachwork)=>(k:number)=>k===2||k===7||k===6&&!car.rails
+// Both the steel and its complementary glass use this grid. The van's
+// two rear lights occupy the middle half of each cargo door.
+const pillars=(car:Coachwork)=>(k:number,row:number)=>car.van?
+  k===2||k>=5&&!(k===8&&(row===1||row===2)):k===2||k===7||k===6&&!car.rails
 /** The narrow strip between the side windows. */
 const DOOR=4
-/** The windows of a driven car, to see through. */
+/** The windows of a car, to see through. */
 export function coachGlass(car:Coachwork){
   const m=new Press(),pillar=pillars(car)
-  m.pair(cabinRows(car),white,k=>k!==DOOR&&!pillar(k))
+  m.pair(cabinRows(car),white,(k,row)=>k!==DOOR&&!pillar(k,row))
   return m.geometry()
 }
 /** What the windows show: the dashboard, the seats, and the driver on the left. */
-function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
+function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:boolean){
   const seat=Math.max(foot+.98,front+.4),low=belt+.05,high=Math.min(.42,roof-belt-.14),x=w*.44
-  m.box(0,low,(foot+tail)/2,2*w-.49,.03,tail-foot-.36,dark)
-  m.box(0,roof-.07,(front+back)/2,2*w-.72,.02,back-front-.26,0x8d8f8c)
+  m.box(0,low,(foot+tail)/2,2*w-.49,.03,tail-foot-.36,0x101217)
+  m.box(0,roof-.07,(front+back)/2,2*w-.72,.02,back-front-.26,0x36393b)
   m.box(0,low+.05,foot+.39,2*w-.52,.075,.29,dark)
   for(const s of [-1,1])for(const z of back-seat>.5?[seat,Math.min(seat+.86,back-.1)]:[seat]){
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }
+  if(!driven)return
   const shirt=driverShirts[roof>1.5?0:roof<1.46?1:2],skin=driverSkin
   m.ball(-x,low+high*.21,seat-.16,.225,high*.4,.135,shirt)
   const hub=low+Math.min(.055,high*.71-.2)
@@ -224,7 +232,7 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
   m.sheet([rim(.18),rim(.155)],rubber)
 }
 
-/** `driven` leaves out the glass and the wheels, which are drawn apart, and shows who sits inside. */
+/** `driven` leaves out the wheels, which are drawn apart, and shows who sits inside. */
 export function coachwork(car:Coachwork,driven=false){
   const m=new Press(),{l,w,belt,roof,foot,front,back,tail,nose,deck,axles,r,clear}=car,R=r+.055
   // Sides, bonnet and boot. The lower edge runs over the wheels.
@@ -266,16 +274,19 @@ export function coachwork(car:Coachwork,driven=false){
   }
   // Glass all round, with painted pillars at the corners.
   const rows=cabinRows(car),pillar=pillars(car)
-  if(driven){
-    inside(m,car)
-    m.pair(rows,dark,k=>k===DOOR)
-  }else{
-    m.pair(rows,glazing,k=>k!==DOOR&&!pillar(k))
-    m.pair(rows,dark,k=>k===DOOR)
-  }
+  inside(m,car,driven)
+  m.pair(rows,dark,k=>k===DOOR)
   m.pair(rows,white,pillar)
+  if(car.van){
+    const seam=rows.map(row=>{
+      const [,y,z]=row[10]
+      return [[-.012,y,z+.004],[.012,y,z+.004]] as P[]
+    })
+    m.sheet(seam,dark)
+    m.box(.084,belt+.15,tail+.104,.116,.044,.02,dark)
+  }
   // Window seals follow the curvature of the glass, including the rear quarter.
-  for(const u of [.101,.935])m.pair([cabin(car,u+.032,-.004),cabin(car,u,-.004)],rubber,k=>k>=3&&k<=6)
+  for(const u of [.101,.935])m.pair([cabin(car,u+.032,-.004),cabin(car,u,-.004)],rubber,k=>k>=3&&k<=(car.van?3:6))
   // The roof is a little wider than the glass.
   const crown=[cabin(car,1,Math.min(.2,(back-front-.5)*.25),.056),cabin(car,1,.05,.043),cabin(car,1,.004,.022),cabin(car,.965,-.006)]
   m.pair(crown,white)
@@ -315,9 +326,11 @@ export function coachwork(car:Coachwork,driven=false){
       return [s*x,y,z+offset] as P
     })
     m.sheet([pillar(-.019),pillar(.007)],rubber)
-    m.box(s*(w-.02),belt+.045,foot+.3,.14,.03,.06,dark)
+    m.box(s*(w-.025),belt+.045,foot+.3,driven?.14:.09,.03,.06,dark)
     const mirror=(scale:number,z:number)=>Array.from({length:9},(_,i):P=>{
       const a=i*Math.PI/4,u=.099*Math.sin(a)*scale
+      // Fold the mirrors against the side glass when parked.
+      if(!driven)return [s*(w+.015-(z-.24)*.74),belt+.095+.063*Math.cos(a)*scale,foot+.4+u]
       return [s*(w+.074+u),belt+.095+.063*Math.cos(a)*scale+.1*u,foot+z-.18*u]
     })
     m.sheet([mirror(0,.211),mirror(.87,.24),mirror(1,.31)],white)
