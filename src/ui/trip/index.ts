@@ -22,6 +22,7 @@ import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
 import type {TrafficEntry} from '../../travel/separation.js'
 import {Onward} from '../../travel/onward.js'
+import {placed} from '../../travel/metro/service.js'
 import type {MetroJourney} from '../../travel/metro/journey.js'
 import type {Session,StartOptions,JourneyMode} from '../../travel/session.js'
 import type {DutyTable} from '../../travel/duties.js'
@@ -146,7 +147,11 @@ export class Trip{
     this.offered??=new Set(this.pages.directions.flatMap(d=>d.ride?[d.key]:[]))
     return this.onward.at(time).filter(t=>t.active&&this.offered!.has(lineKey(this.g.routes,t.key)))
   }
-  private get metro(){return this.pages.app.trains?.onward(this.time)??[]}
+  private get metro(){
+    const {app,transit}=this.pages
+    // A phone knows the timetable before it has built the Metro.
+    return app.trains?.onward(this.time)??(transit?placed(transit.service,this.time):[])
+  }
   private get sky():Sky{return this.draft??this.pages.settings}
   /** Time, season and weather all follow Helsinki. */
   private get now(){return this.form.real&&this.sky.live}

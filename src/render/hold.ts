@@ -30,7 +30,7 @@ export function shapeKey(o:Drawn){
 }
 
 /** The pictures of a material that are not on the graphics chip yet. */
-function missing(display:Pick<Display,'holds'>,material:T.Material){
+export function missing(display:Pick<Display,'holds'>,material:T.Material){
   const maps:T.Texture[]=[]
   for(const value of Object.values(material) as unknown[]){
     if(!(value instanceof T.Texture)||value.isRenderTargetTexture||!value.version)continue

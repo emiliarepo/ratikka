@@ -1,5 +1,26 @@
-import type {Scene} from 'three'
+import {Frustum,Matrix4,type Camera,type Object3D,type Scene,type Texture} from 'three'
+import {drawable,missing} from '../render/hold.js'
+import {paintAhead} from '../render/drawn.js'
 import type {Display} from '../render/gpu/display.js'
+
+/** Bytes of pictures that go to the graphics card together. */
+const LOAD=8<<20
+const bytes=({image}:Texture)=>{
+  const {width=1,height=1,depth=1}=(image??{}) as {width?:number;height?:number;depth?:number}
+  return width*height*Math.max(1,depth)*4
+}
+/** The pictures of what this eye sees that are not on the graphics card yet. */
+export function picturesFor(display:Pick<Display,'holds'>,root:Object3D,eye:Camera){
+  const maps=new Set<Texture>()
+  root.updateMatrixWorld()
+  const {coordinateSystem,reversedDepth}=eye as Camera&{reversedDepth:boolean}
+  const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),coordinateSystem,reversedDepth)
+  root.traverseVisible(o=>{
+    if(!drawable(o)||!o.layers.test(eye.layers)||o.frustumCulled&&!view.intersectsObject(o))return
+    for(const material of [o.material].flat())if(material.visible)for(const map of missing(display,material))maps.add(map)
+  })
+  return maps
+}
 
 /** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
@@ -29,10 +50,35 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void){
     try{frame()}finally{display.render=render}
     return ready
   }
+  /** Safari sends nothing to the graphics card before the shaders that were ordered earlier are done. All pictures of the
+   * street would then arrive at once at the end, with a copy of each on its way, which is more than a phone has room for.
+   * So they go first, a few at a time. */
+  async function send(frame:()=>void){
+    const {render}=display
+    let maps:Set<Texture>|undefined
+    display.render=(root,eye)=>{
+      if(root===scene)maps??=picturesFor(display,root,eye)
+      else if(root.name!=='Rainlight')render.call(display,root,eye)
+    }
+    try{frame()}finally{display.render=render}
+    let load=0
+    for(const map of maps??[]){
+      const steps=paintAhead(map)
+      while(!steps.next().done);
+      display.initTexture(map)
+      load+=bytes(map)
+      if(load<LOAD)continue
+      load=0
+      await display.drawn()
+    }
+    await display.drawn()
+  }
   return async function warm(frame:()=>void,note:(step:string)=>void=()=>{}){
     if(document.hidden)return
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
+    note('pictures')
+    await send(frame)
     let view=0
     const next=()=>display.alone(async()=>{
       const ready=collect(view++,frame,note)

@@ -120,9 +120,9 @@ function bests():Record<string,unknown>{
   return record(saved)?saved:{}
 }
 const NOTHING={mesh:0,picture:0,canvas:0}
-/** On a phone the trains, crowds and screens of the Metro wait until a tram has been under way for this many seconds.
- * Loading a city takes nearly all the memory that a page may have. */
-const METRO_LATER=6
+/** On a phone the trains, crowds and screens of the Metro wait until somebody on foot is this near to a way in, in metres.
+ * They cannot be seen from the street, and with the city they take nearly all the memory that a page may have. */
+const METRO_NEAR=200
 /** A trip that starts on board, and without saved doings of the Metro. */
 const isTramTrip=(options:{readonly mode:string;readonly metroHolds?:unknown}|undefined)=>
   !!options&&(options.mode==='drive'||options.mode==='ride')&&options.metroHolds===undefined
@@ -199,6 +199,12 @@ export class Player{
   get trains(){return this.subway?.cityJourney}
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
+  private metroNear(){
+    const w=this.game.walker,{metro}=this.stage
+    if(!w||!this.game.walking||!metro)return false
+    const near=(x:number,z:number)=>Math.abs(x-w.x)<METRO_NEAR&&Math.abs(z-w.z)<METRO_NEAR
+    return metro.stations.some(({entrances,platform})=>entrances.some(e=>near(e.x,e.z))||platform.some(([x,,z])=>near(x,z)))
+  }
   private connectMetro(){
     return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
@@ -1114,7 +1120,7 @@ export class Player{
       if(!this.playing&&g.mode==='menu')this.idle(dt)
       if(this.playing){
         this.riding+=dt
-        if(this.hasMetro&&!this.connecting&&!this.metroFailed&&(g.walking||this.riding>METRO_LATER&&!this.stage.hold.busy))void this.connectMetro()
+        if(this.hasMetro&&!this.connecting&&!this.metroFailed&&this.metroNear())void this.connectMetro()
         if(now>this.nextSky){this.nextSky=now+60e3;void this.askWeather()}
         this.follow()
         this.track()
