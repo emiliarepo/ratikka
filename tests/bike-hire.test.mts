@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BikeHire} from '../web/life/bike-hire.js'
+import {BikeHire,bikeTrial} from '../web/life/bike-hire.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
@@ -60,6 +60,11 @@ test('the street prompt and transfer action move only the bike nearest the playe
   p.x=row.x-row.docks*.375*Math.cos(row.yaw)
   p.z=row.z+row.docks*.375*Math.sin(row.yaw)
   const prompt=()=>surfacePrompt(game,{served:false,departing:false})
+  assert.equal(game.bikeOffer(),undefined)
+  assert.notEqual(prompt()?.label,'Take a bike')
+  journeyCommand('transfer',game)
+  assert.equal(game.bicycle,undefined)
+  game.bikesEnabled=true
   assert.deepEqual(prompt(),{action:'transfer',label:'Take a bike'})
   journeyCommand('transfer',game)
   assert.ok(game.bicycle)
@@ -80,6 +85,7 @@ test('the street prompt and transfer action move only the bike nearest the playe
 
 test('one press after a fall restores the same heading',()=>{
   const game=tramSession('walk'),row=stations[0],p=game.walker!
+  game.bikesEnabled=true
   Object.assign(p,{x:row.x,z:row.z,bearing:.7})
   journeyCommand('transfer',game)
   const bike=game.bicycle!
@@ -108,4 +114,14 @@ test('passing a tram door cannot board the rider or take a bike aboard',()=>{
   assert.equal(game.boardable(),null)
   game.hire.use({label:'Return bike',station,near:0},p)
   assert.ok(game.board())
+})
+
+test('only an explicit trial address on beta or a local server opens bike hire',()=>{
+  for(const hostname of ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]']){
+    assert.ok(bikeTrial({hostname,search:'?stage&bike=1'}))
+    for(const search of ['','?bike','?bike=0','?bike=true','?bikes=1'])
+      assert.equal(bikeTrial({hostname,search}),false)
+  }
+  for(const hostname of ['ratikka.pages.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
+    assert.equal(bikeTrial({hostname,search:'?bike=1'}),false)
 })

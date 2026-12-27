@@ -514,7 +514,7 @@ export class Neighbours{
     const {traffic,extra}=this
     if(traffic){
       const others:(Foreign&{cycle?:boolean})[]=[...extra.boxes]
-      for(const a of this.people)if(a.id!==playerId&&!a.aboard&&a.pose!=='cycle')
+      for(const a of this.people)if((!game.bicycle||a.id!==playerId)&&!a.aboard&&a.pose!=='cycle')
         others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed})
       if(game.mode==='walk'&&game.walker){
         const bike=game.bicycle

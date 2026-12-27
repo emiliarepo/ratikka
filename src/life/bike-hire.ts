@@ -9,6 +9,10 @@ export type BikeOffer=
   | {label:'Take a bike'|'Return bike';station:Station;near:number}
   | {label:'Get off'|'Ride bike'|'Get up'}
 
+export function bikeTrial({hostname,search}:Pick<Location,'hostname'|'search'>){
+  return ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]'].includes(hostname)&&new URLSearchParams(search).get('bike')==='1'
+}
+
 export class BikeHire{
   private bike:Bicycle|'walking'|undefined
   get active(){return this.bike!==undefined}

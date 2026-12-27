@@ -291,13 +291,14 @@ export class Session{
   view:JourneyView
   train:Train|Cab
   walker:Pedestrian|null
+  bikesEnabled=false
   readonly hire=new BikeHire()
   grooves?:Grooves
   snowy=false
   wetSetts=false
   get bicycle(){return this.hire.ride}
   bikeOffer(){
-    if(this.walking&&this.walker&&this.ground&&!this.aside.active)return this.hire.offer(this.walker,this.ground)
+    if(this.bikesEnabled&&this.walking&&this.walker&&this.ground&&!this.aside.active)return this.hire.offer(this.walker,this.ground)
   }
   declare rider?:Rider|null
   declare lastBellTime?:number
