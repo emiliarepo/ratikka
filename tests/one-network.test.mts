@@ -627,3 +627,26 @@ test('drivers follow an active cyclist even at the edge of the street simulation
     }
   }
 })
+
+test('a cyclist stops short of an angled crossing and both road users get through',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  const focus={x:0,z:0}
+  for(const tx of [-.68,-.5,-.35,0])for(const speed of [5,7,9])for(const distance of [8,11,14]){
+    const flow=new Flow(net([main]),flat,undefined,0),tz=Math.sqrt(1-tx*tx)
+    // The driver reaches the intersection first. The front wheel must stay out of the lane.
+    const x=-32+speed+1
+    const p:Point[]=[[x-100*tx,10,1.675-100*tz],[x+100*tx,10,1.675+100*tz]]
+    const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
+    const cycles=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4.6,next}]}},flat,{},
+      [{kind:'cycle',id:10,edge:0,s:100-distance,speed:4.6}])
+    const streets=new Streets(flow,{},cycles)
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,34,'car',860,speed))
+    for(let i=1;i<=120;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0),[bike]=cycles.inspect(focus,210)
+      assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
+      if(i===120)assert.ok(bike.z>4&&car.x>x+5,'neither waits for the other')
+    }
+  }
+})

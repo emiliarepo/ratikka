@@ -118,5 +118,21 @@
     "to": "if (a.kind !== 'cycle' || !shown(p) || (centre && Math.hypot(p.x-centre.x,p.z-centre.z)>340))",
     "check": "tests/one-network.test.mjs",
     "fails": "drivers follow an active cyclist even at the edge"
+  },
+  {
+    "name": "a rider waits with a wheel already in the crossing lane",
+    "file": "life/traffic/index.js",
+    "from": "const stop = across ? d - 2 * p.h - 1 : d;",
+    "to": "const stop = d;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist stops short of an angled crossing"
+  },
+  {
+    "name": "a rider crosses a moving car’s braking path",
+    "file": "life/traffic/index.js",
+    "from": "const body = across && b.speed ? brakingPath(b) : b;",
+    "to": "const body = b;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist stops short of an angled crossing"
   }
 ]

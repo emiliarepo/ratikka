@@ -1817,8 +1817,11 @@ function blocksReturn(p:RoadSample,b:Foreign){
   const dx=p.x-b.x,dz=p.z-b.z
   if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
   if(!b.speed||dx*b.tx+dz*b.tz<=0||Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
+  return overlaps(p,brakingPath(b),.35)
+}
+function brakingPath(b:Foreign){
   const half=(step*b.speed+brakingTravel(b.speed))/2
-  return overlaps(p,{...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half},.35)
+  return {...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half}
 }
 // A rider already beside a stopped car can pass within the usual safety
 // margin. Keep five centimetres clear of the actual body at every step.
@@ -1831,8 +1834,13 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   for(const b of others){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
     const margin=alongside(p,b)?.05:.35
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,margin)){
-      a.limit=d<=a.exit?0:d
+    const across=a.actor.kind==='cycle'&&Math.abs(p.tx*b.tx+p.tz*b.tz)<.7
+    const body=across&&b.speed?brakingPath(b):b
+    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
+      // At an angle the front wheel can already be in the lane before
+      // the rider reaches the bonnet. Leave one bicycle and one path sample.
+      const stop=across?d-2*p.h-1:d
+      a.limit=stop<=a.exit?0:stop
       a.solidLimit=a.independentLimit=a.limit
       a.reason='body'
       a.blocker=undefined
