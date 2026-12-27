@@ -676,11 +676,10 @@ export class Flow{
       if(!this.active.has(from>>1))missing+=daily[from>>1]
     }
     const l=this.links,p=l.first[link],end=p+l.count[link]
-    // Supply local trips on an estimated side street only when all
-    // approaches together carry at most that street's own estimate.
-    // A busier junction already feeds it from the surrounding roads.
+    // An unmeasured side street can also have only local trips, with
+    // all its approaches inside the active circle. Start them out of view.
     const inbound=!this.zones[link].length&&this.unseen(l.x[p],l.z[p],e)&&!this.unseen(l.x[end],l.z[end],e)&&
-      (this.arterial(e)||total<=daily[e]&&this.net.rank[e]<=2&&daily[e]===estimatedDaily[this.net.rank[e]-1]&&
+      (this.arterial(e)||this.net.rank[e]<=2&&daily[e]===estimatedDaily[this.net.rank[e]-1]&&
         this.rights[e]&pass(!!(lane&4))&&this.tracks?.nearby(l.x[end],l.z[end]))
     const {rate,part}=this.slots(link),share=(total&&!inbound?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
@@ -1651,6 +1650,7 @@ export class Flow{
       const q=o.ahead?.(2*reaction)
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
+      const interval=1.4
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
@@ -1663,12 +1663,14 @@ export class Flow{
           // On a bend the rider's front wheel can still point into the
           // driver's lane after both have stopped. Leave one bicycle length
           // for the rider to finish crossing in front of the bonnet.
-          const space=oncoming?2*o.h:0
+          // Between junctions only the sampled path protects the rider.
+          // Stop before the interval containing the first conflict.
+          const space=oncoming?2*o.h+(this.kind[k]===LANE?interval:0):0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
-        s+=1.4;d+=1.4
+        s+=interval;d+=interval
         if(s>l.length[link]){
           s-=l.length[link]
           const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
