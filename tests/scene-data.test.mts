@@ -81,3 +81,17 @@ test('packed pedestrian index round-trip and off-thread fallbacks match direct d
   const tDecoded=await execWorker<typeof roads>(trafficWorkerMain,trafficBuf)
   assert.deepEqual(tDecoded,roads)
 })
+
+test('the planner road worker checks the source and transfers the same lanes with only cycle and kerb data',async()=>{
+  const {readRoads}=await import('../web/life/traffic/flow/roads.js')
+  const {flatWays}=await import('../web/life/traffic/flow/map.js')
+  const roads=bundle()[2],cycle=roads.modes.car,kerbs=[[1,2,3]]
+  const data={...roads,modes:{...roads.modes,cycle},kerbs,ways:[[5,3,2,0,80,40000,0,0,1000,0,500,20]]}
+  const bounds=[0,0,192,192] as const
+  const pack=(value:unknown)=>new Uint8Array(gzipSync(JSON.stringify(value))).buffer
+  const expected=await readRoads({ways:flatWays(data,true)!,bounds})
+  const planned=await readRoads({bytes:pack(data),bounds})
+  assert.deepEqual(planned.net,expected.net)
+  assert.deepEqual(planned.traffic,{version:1,modes:{cycle},kerbs})
+  await assert.rejects(readRoads({bytes:pack({...data,modes:{cycle,car:[null]}}),bounds}),/Invalid traffic/)
+})

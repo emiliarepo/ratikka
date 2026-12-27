@@ -23,6 +23,7 @@ export interface BootShell {
   readonly today:Today
   readonly light:ReturnType<typeof menuLight>
   readonly launch?:Promise<void>
+  readonly planning?:Promise<void>
   readonly metroDeparture?:MetroStart&{shift?:boolean}
   departMetro(options:MetroStart&{shift?:boolean}):void
   readonly pending:string|undefined
@@ -82,6 +83,8 @@ function shouldBypass(){
 function mountShell():BootShell{
   let started=false,release:()=>void=()=>{}
   const launch=!liveTitle?new Promise<void>(resolve=>{release=resolve}):undefined
+  let prepared=()=>{}
+  const planning=launch?new Promise<void>(resolve=>{prepared=resolve}):undefined
   const begin=()=>{
     if(!launch||started)return
     started=true
@@ -151,6 +154,8 @@ function mountShell():BootShell{
       }
       root.hidden=true
       trip.show('trip')
+      // Give the planner its first paint before starting shared street work.
+      if(planning)requestAnimationFrame(()=>requestAnimationFrame(prepared))
       return
     }
     if(!pages){
@@ -179,6 +184,7 @@ function mountShell():BootShell{
     root.hidden=true
     loading(action==='continue'?'Resuming your journey':'Preparing Helsinki',true,true,shell.share)
     begin()
+    prepared()
     release()
   }
   const onClick=(e:MouseEvent)=>{
@@ -231,7 +237,7 @@ function mountShell():BootShell{
     still.hidden=true
   }
   const shell:BootShell={
-    today,light,share:0,launch,
+    today,light,share:0,launch,planning,
     get metroDeparture(){return metroDeparture},
     departMetro(options){
       if(!active||pending)return

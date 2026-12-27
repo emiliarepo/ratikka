@@ -1,3 +1,4 @@
+import {roads,decodeTraffic} from '../life/traffic/flow/roads.js'
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
 import {finite,list,numbers,record} from '../core/rc.js'
@@ -60,18 +61,6 @@ function localGeometry(value:unknown):value is StagePaths {
     list(value.crossings)&&value.crossings.every(coping)&&(value.yard==null||stationYard(value.yard))&&
     (value.kaisa===undefined||list(value.kaisa)&&value.kaisa.every(part=>fixed(part,8)))&&
     (value.pasila===undefined||record(value.pasila)&&(value.pasila.rows===undefined||list(value.pasila.rows)&&value.pasila.rows.every(numbers)))
-}
-function edge(value:unknown):value is NonNullable<RoadNetwork['modes']['car']>[number] {
-  return record(value)&&list(value.p)&&value.p.every(point)&&finite(value.v)&&finite(value.w)&&list(value.next)&&
-    value.next.every(link=>list(link)&&link.length===2&&Number.isInteger(link[0])&&list(link[1])&&link[1].every(point))
-}
-export function roads(value:unknown):value is RoadNetwork {
-  if(!record(value)||value.version!==1||!record(value.modes))return false
-  const edges=value.modes
-  return ['car','bus','cycle'].every(kind=>{
-    const entries=edges[kind]
-    return entries===undefined||list(entries)&&entries.every(edge)
-  })
 }
 const mark=(x:unknown)=>x===undefined||typeof x==='boolean'||finite(x)
 function loopPoint(value:unknown):boolean {
@@ -151,15 +140,6 @@ export async function decodeWalkers(bytes:ArrayBuffer):Promise<ReturnType<typeof
     append(text)
     return index
   }finally{await reader.cancel()}
-}
-
-export async function decodeTraffic(bytes:ArrayBuffer):Promise<RoadNetwork>{
-  const source=new Uint8Array(bytes)
-  const value:unknown=source[0]===31
-    ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
-    :JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  if(!roads(value))throw Error('Invalid traffic.rc road network')
-  return value
 }
 
 function runStreetWorker<R>(name:string,fn:string,bytes:ArrayBuffer):Promise<R>|null{

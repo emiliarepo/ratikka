@@ -1222,7 +1222,7 @@ async function boot(shell?:BootShell){
         pages.installMetro({service:metroService(metro),launch:options=>shell.departMetro(options)},pages.map.setMetro(metro,points))
       }
       return pages
-    }),shell?.launch,shell?.light)
+    }),shell,shell?.light)
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0

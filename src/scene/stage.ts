@@ -90,12 +90,12 @@ import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import type {TrafficData} from '../life/traffic/index.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
-import {allRoads} from '../life/traffic/flow/roads.js'
+import {allRoads,roads,decodeTraffic} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
-import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTraffic,decodeTrafficOffThread,roads} from './scene-data.js'
+import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread} from './scene-data.js'
 
 setPassengerPainter(paintPassengers)
 
@@ -186,7 +186,8 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,departure?:{planning?:Promise<void>;launch?:Promise<void>},opening?:Pick<SkyTime,'hour'|'season'|'weather'>){
+  const {launch,planning=launch}=departure??{}
   deferAdverts(true)
   try{
   // Do not keep a GPU context resident while large mobile startup bundles
@@ -236,8 +237,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stored=(name:string)=>activeP.then(r=>r?r.checked(name):getBytes(name))
   const read=(name:string)=>activeP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
   const bulkLoad=queueMobileStartup(limitedMemory,nextPaint)
-  // The phone planner needs routes, not street meshes or a graphics device.
-  const atLaunch=<T>(read:()=>Promise<T>)=>launch?launch.then(read):read()
+  // Common files can follow the planner. Keep synchronous room builders and the device behind Ride.
+  const atPlanner=<T>(read:()=>Promise<T>)=>planning?planning.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
   const extrasP=cityP.then(cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
@@ -249,7 +250,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('The released Metro pair could not be verified')
     }
     return {
-      street:atLaunch(()=>Promise.all([
+      street:atPlanner(()=>Promise.all([
         has('piers.rc')?trackLoad(read('piers.rc'),.5):undefined,
         has('signals.rc')?trackLoad(read('signals.rc'),.5):null,
         has('marine.rc')?trackLoad(read('marine.rc'),.5):undefined,
@@ -279,7 +280,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return read('paths.rc')
   }
   const pathsP=trackLoad(bulkLoad(loadPaths),4)
-  const farP=atLaunch(()=>trackLoad(read('horizon.rc'),.5))
+  const farP=atPlanner(()=>trackLoad(read('horizon.rc'),.5))
   // The planner needs the checked routes and timetable. Street traffic, facades
   // and a graphics device can finish independently while someone chooses a line.
   const routesP=Promise.all([
@@ -318,7 +319,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       })():undefined
       if(launch){
         onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
-        await launch
+        await planning
       }
       return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
     })
@@ -326,8 +327,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     routesP,displayP,extrasP.then(e=>e.street),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:read('traffic.rc')),2),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:loadWalkers()),3),
-    atLaunch(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
-    atLaunch(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
+    atPlanner(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
+    atPlanner(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
   ])
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -357,6 +358,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
   const modules=await Promise.all(stationList.filter(station=>installed||!station.regional).map(async({id,load})=>({id,...await fetched(load())})))
+  // No stop or line owns these networks. Keep the two large decodes serial
+  // and transfer the motor lanes instead of cloning an entire road graph.
+  let background=launch&&installed&&limitedMemory?{
+    roads:bulkLoad(async()=>allRoads(await installed.checked('traffic.rc'),meta.bounds)),
+    walkers:bulkLoad(loadWalkers),
+  }:undefined
+  // Report errors when the first street journey actually needs these files.
+  background?.roads.catch(()=>{})
+  background?.walkers.catch(()=>{})
+  if(launch)await launch
   let westRooms:readonly StationRoom[]=[]
   if(installed){
     // The railway supplement owns both tracks and the deck. The generic
@@ -571,7 +582,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   async function loadStreets(data:TrafficData){
-    return createStreets(await allRoads(data,meta.bounds),data,routes,city.ground,far.land)
+    return createStreets((await allRoads(data,meta.bounds)).net,data,routes,city.ground,far.land)
   }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
@@ -606,15 +617,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // the second copy under the phone loading cover. During a ride the
       // worker still keeps the street download from blocking the controls.
       const decode=limitedMemory&&!sliced?decodeTraffic:decodeTrafficOffThread
-      const trafficP=bulkLoad(()=>region?region.checked('traffic.rc').then(decode):read('traffic.rc').then(value=>{
+      const trafficP=background?.roads??bulkLoad(()=>region?region.checked('traffic.rc').then(decode):read('traffic.rc').then(value=>{
         if(!roads(value))throw Error('Invalid traffic.rc road network')
         return value
-      }))
-      const walkersP=bulkLoad(loadWalkers)
-      const streetsP=trafficP.then(async data=>{
-        if(!sliced)return loadStreets(data)
+      })).then(data=>allRoads(data,meta.bounds))
+      const walkersP=background?.walkers??bulkLoad(loadWalkers)
+      background=undefined
+      const streetsP=trafficP.then(async({net,traffic:data})=>{
+        if(!sliced)return createStreets(net,data,routes,city.ground,far.land)
         if(!hurryStreet)await nextPaint()
-        const net=await allRoads(data,meta.bounds)
         return paceStreet(createStreetsSteps(net,data,routes,city.ground,far.land))
       })
       const [streets,walkers]=await Promise.all([streetsP,walkersP])
