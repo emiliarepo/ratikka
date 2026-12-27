@@ -89,3 +89,17 @@ def test_leftover_landing_goes_and_the_railing_closes():
     assert lost == ['w9'] and landing not in paths['crossings']
     rim = decks[2]['rim']
     assert [a[3] for a, b in zip(rim, rim[1:]) if sh.LineString([a[:3:2], b[:3:2]]).distance(sh.Point(0, 4)) < 2.1] == [1]
+
+
+def test_stair_landing_stays_over_the_train_and_the_last_tread_follows():
+    from compiler.bridge_stairs import flight
+    from compiler.over_tracks import lift
+    landing = slab('landing', -8., 2., 5., 5., depth=.55)
+    steps = flight('stair', sh.LineString([(14, 0), (1.9, 0)]), 0., 5., 2., ['steps']).p
+    moved, ramps = lift([landing, steps], np.array([[0., 0., 0.]]), bank(0.))
+    assert moved == {'landing', 'stair'} and [end for _, end, _ in ramps] == [0]
+    assert min(landing['axis'][5:7]) >= ROOM+landing['depth']
+    assert steps['axis'][5:7] == [0., landing['axis'][6]]
+    tread = np.reshape(steps['faces'][0][2], (-1, 4, 3, 3))[:, :2, :, 1]
+    assert (np.ptp(tread, axis=(1, 2)) == 0).all()
+    assert tread[-1, 0, 0] == landing['axis'][6]

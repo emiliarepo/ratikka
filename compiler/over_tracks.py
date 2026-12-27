@@ -143,10 +143,25 @@ def drop_lost(rows, rails):
     return [d['way'] for d, _ in lost]
 
 
+def raise_stair(stair, top):
+    """Raise the last tread to the landing, keeping the foot fixed and each tread horizontal."""
+    low, high = stair['axis'][5:7]
+    stair['axis'][6] = round(float(top), 3)
+
+    def level(y):
+        return round(float(low+(y-low)*(top-low)/(high-low)), 3)
+    for _, _, face in stair['faces']:
+        face[1::3] = [level(y) for y in face[1::3]]
+    for p in stair['rim']:
+        p[1] = level(p[1])
+
+
 def lift(rows, rails, height):
     """Raise the slabs over the trains. Returns the raised ways and the ends left above their banks."""
     decks = [d for d in rows if d.get('source') == 'road' and not d.get('meshLevels')]
     shapes = [sh.Polygon(d['outline']).buffer(0) for d in decks]
+    stairs = [d for d in rows if d.get('source') == 'stair' and d['axis'][6] > d['axis'][5]]
+    tops = sh.STRtree([sh.Point(tips(d)[1]) for d in stairs])
     changed, high = set(), []
     for group in joined(decks, shapes):
         road = any(ROAD in decks[n]['kinds'] for n in group)
@@ -171,7 +186,20 @@ def lift(rows, rails, height):
             on = height(tips(decks[n])) > old-LIP
             loose = [end for end in (0, 1) if not any(m != n and shapes[m].distance(ahead(decks[n], end)) < .3 for m in group)]
             loose = sorted({*loose, *np.nonzero(on)[0].tolist()})
+            # A landing at the head of a stair has no bank to meet. Keep it level over the rails.
+            landings = defaultdict(list)
+            if n in low_slabs and ROAD not in decks[n]['kinds']:
+                ends = tips(decks[n])
+                for m in tops.query(shapes[n], predicate='dwithin', distance=.2):
+                    stair = stairs[m]
+                    distance = np.linalg.norm(ends-tips(stair)[1], axis=1)
+                    end = int(distance.argmin())
+                    if end in loose and distance[end] < 2 and abs(old[end]-stair['axis'][6]) < SEAM:
+                        landings[end].append(stair)
             for end in loose:
+                if end in landings:
+                    new[end] = max(new)
+                    continue
                 # A little steeper, and the end stays on its bank.
                 if (len(loose) == 1 or n not in low_slabs) and abs(new[1-end]-old[end]) <= STEEP[road]*decks[n]['axis'][4]:
                     new[end] = old[end]
@@ -179,7 +207,11 @@ def lift(rows, rails, height):
                 continue
             raise_to(decks[n], new)
             changed.add(decks[n]['way'])
-            high += [(decks[n], end, fall) for end in loose if new[end]-old[end] > STEP]
+            for end, flights in landings.items():
+                for stair in flights:
+                    raise_stair(stair, new[end])
+                    changed.add(stair['way'])
+            high += [(decks[n], end, fall) for end in loose if end not in landings and new[end]-old[end] > STEP]
     return changed, high
 
 

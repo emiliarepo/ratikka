@@ -50,6 +50,16 @@ def upward(w, node):
     return line, w.get('incline') == ('up' if line is w.g else 'down')
 
 
+def from_ground(ways, stair, top):
+    """The mapped ascent starts on an ordinary path below a bridge."""
+    if not is_stair(stair) or top not in (key(stair.g.coords[0]), key(stair.g.coords[-1])):
+        return False
+    line, up = upward(stair, top)
+    bottom = key(line.coords[0])
+    return up and any(b.get('highway') in ('footway', 'pedestrian', 'cycleway', 'path') and not traversable(b)
+                      and bottom in (key(b.g.coords[0]), key(b.g.coords[-1])) for b in ways.near(sh.Point(bottom), .02))
+
+
 def foot(land, line):
     """The ground in front of the lowest step."""
     p, q = (np.array(line.interpolate(s).coords[0]) for s in (0, min(2., line.length)))
@@ -173,6 +183,14 @@ def flights(ways, land, decks):
             on = [d for d in decks.near(sh.Point(node), ONTO) if d.get('axis')]
             y = max((height(d, node) for d in on), default=None)
             found.append((y, on) if y is not None and y-float(land.height([node])[0]) > AIR else None)
+        # A flight can start under the main bridge and rise to a landing beside it.
+        # Only the landing shares a mapped end with the stair.
+        if all(found) and w.get('incline') in ('up', 'down'):
+            top = int(w.get('incline') == 'up')
+            if from_ground(ways, w, ends[top]) and any(
+                    traversable(b) and not is_stair(b) and ends[top] in (key(b.g.coords[0]), key(b.g.coords[-1]))
+                    for b in ways.near(sh.Point(ends[top]), .02)):
+                found[1-top] = None
         if found.count(None) != 1:
             continue
         node, (high, on) = next(q for q in zip(ends, found) if q[1] is not None)
