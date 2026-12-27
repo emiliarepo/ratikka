@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../../render/levels.js'
 import {shopGlazing} from '../../../render/rainlight/shaders.js'
 import {showing,streetSeen} from '../../streets/furniture/shader.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
@@ -57,11 +58,14 @@ const reflectedStreet=Fn(()=>{
   If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
     image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
   })
-  return image.mul(paneEdge.mul(.6).add(.29)).mul(step(0,place.w))
+  // Above the display the transom catches the sky. At eye level keep
+  // the grazing reflection but leave the merchandise visible head on.
+  const sky=smoothstep(1.48,2.4,place.y).mul(.17)
+  return image.mul(paneEdge.mul(.53).add(sky).add(.105)).mul(step(0,place.w))
 })()
 // The street already carries its own light. Only the room behind the
 // glass takes the diffuse light of this side of the street.
-const glassOver=(back:Node<'vec3'>)=>back.mul(float(.91).sub(paneEdge.mul(.72)))
+const glassOver=(back:Node<'vec3'>)=>back.mul(float(.42).sub(paneEdge.mul(.31)))
 // A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
 const shut=number(),shining=number()
 const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
@@ -118,6 +122,7 @@ function display(kind:string,i:number,seed:number){
 }
 
 function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
+  const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
@@ -145,14 +150,19 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
     const {x,y,width:w,kind,name}=shop
     const seed=Number(shop.id.slice(1))%5
     const food=eatery(kind),code=tradeOf(kind,seed)+(Number(shop.id.slice(1))*.618)%1*.98
-    const awning=kind==='cafe'||kind==='restaurant'&&seed!==2
+    const awning=kind==='cafe'||kind==='restaurant'&&seed!==2||
+      detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[seed]
-    const frame=food?0x49332b:iron
-    const count=Math.max(1,Math.round(w/2.5)),bay=w/count
+    // Wood mullions divide cafés and bookshops into narrow bays. A
+    // dress window needs a wider, uninterrupted view of the display.
+    const timber=food||kind==='books'||kind==='bakery'
+    const frame=timber?0x49332b:iron
+    const span=initialLevel.compact?2.5:timber?2.28:3.26
+    const count=Math.max(1,Math.round(w/span)),bay=w/count
     const left=x-w/2
     const own=frontLights(row,shop),shuts=own[0][1]
     lights.push(...own)
-    box(x,y+1.49,.085,w,3.54,.095,frame)
+    panel(x,y+1.49,.085,w,3.54,frame)
     box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
       const u=left+bay*(i+.5)
@@ -165,8 +175,8 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
       if(near){
         box(u,y+2.28,.157,bay,.057,.06,frame)
         box(u,y+.32,.185,bay,.085,.10,bronze)
-        box(u,y+2.64,.125,bay,.12,.026,iron)
-        box(u,y+2.43,.17,.044,.31,.06,frame)
+        panel(u,y+2.64,.125,bay,.12,iron)
+        panel(u,y+2.43,.17,.044,.31,frame)
       }
     }
     for(let i=0;i<=count;i++){
@@ -174,49 +184,72 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
       box(u,y+1.51,.19,.115,2.51,.115,frame)
       if(near)panel(u,y+1.51,.195,.022,2.47,bronze)
     }
+    // Set a glass entrance into one end of an unsurveyed shop. The
+    // display and the door look into the same room through the transom.
+    if(detailed&&shop.id.startsWith('v')&&bay>1.55){
+      const side=seed%2?1:-1,u=x+side*(w*.5-.66)
+      box(u-side*.55,y+1.14,.24,.093,2.28,.14,frame)
+      panel(u,y+2.25,.25,1.1,.11,frame)
+      box(u,y+.19,.21,1.13,.38,.12,frame)
+      box(u,y+.045,.31,1.14,.09,.22,stone)
+      box(u-side*.39,y+1.13,.25,.056,.64,.15,bronze)
+      panel(u,y+1.53,.125,.31,.16,ivory)
+      for(let j=0;j<3;j++)panel(u,y+1.57-j*.039,.13,.21,.012,iron)
+    }
     const sign=name.toLocaleUpperCase('fi')
     box(x,y+3.01,.26,w,.59,.22,paint)
     panel(x,y+3.27,.266,w,.029,bronze)
     panel(x,y+2.75,.266,w,.029,bronze)
     text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
     if(near&&awning){
-      const stripes=Math.round(w/.32)|1
+      const stripes=seed===3?1:Math.round(w/.44)|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
-        solid.quad(pt(a,y+2.50,.88),pt(b,y+2.50,.88),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
-        panel((a+b)/2,y+2.43,.88,b-a,.14,col)
+        solid.quad(pt(a,y+2.49,1.21),pt(b,y+2.49,1.21),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
+        panel((a+b)/2,y+2.38,1.21,b-a,.22,col)
       }
-      box(x,y+2.48,.875,w,.06,.07,iron)
+      panel(x,y+2.48,1.215,w,.06,iron)
+      panel(x,y+2.28,1.22,w,.035,bronze)
+      if(detailed)for(const side of [-1,1]){
+        const end=x+side*(w*.5-.09)
+        solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
+      }
     }
-    if(near&&w>4){
+    if(near&&w>(detailed?2.25:4)){
       // A double-sided projecting blade, high enough for the pavement below.
       const u=x+w/2-.48,h=y+3.03
-      box(u,h+.39,.94,.055,.056,.76,iron)
-      box(u,h,.90,.075,.65,.58,paint)
+      box(u,h+.41,1.24,.055,.056,1.06,iron)
+      box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,food)
       for(const side of [-1,1]){
-        const v=u+side*.041,a=.61+side*.26,b=.61-side*.26
-        const rise=Math.min(.14,.28/s.aspect)
+        const v=u+side*.041,a=.75+side*.41,b=.75-side*.41
+        const rise=Math.min(.21,.41/s.aspect)
         s.ink.quad(pt(v,h-rise,a),pt(v,h-rise,b),pt(v,h+rise,b),pt(v,h+rise,a),0xffffff,s.uv)
       }
     }
   }
   for(const {x,y,label} of row.doors){
-    box(x,y+1.22,.195,1.67,2.66,.19,iron)
-    panel(x,y+1.28,.201,1.39,2.26,0xffffff,atlas.panes[8])
-    box(x,y+2.20,.238,1.48,.077,.05,bronze)
-    box(x,y+1.11,.234,.072,2.15,.05,iron)
-    box(x,y+.145,.234,1.48,.23,.05,stone)
+    box(x,y+1.22,.092,1.67,2.66,.09,iron)
+    panel(x,y+1.28,.103,1.39,2.26,0xffffff,atlas.panes[8])
+    if(detailed){
+      // A recessed door, with dark returns and a bright stone threshold.
+      for(const side of [-1,1])box(x+side*.77,y+1.21,.34,.14,2.48,.26,plinthColor)
+      box(x,y+2.44,.37,1.7,.12,.3,plinthColor)
+      box(x,y+.045,.37,1.68,.09,.3,stone)
+    }
+    box(x,y+2.20,.145,1.48,.077,.05,bronze)
+    box(x,y+1.11,.145,.072,2.15,.05,iron)
+    box(x,y+.145,.145,1.48,.23,.05,stone)
     if(near){
       for(const s of [-1,1]){
-        box(x+s*.74,y+1.15,.255,.073,2.27,.066,bronze)
-        box(x+s*.13,y+1.08,.295,.042,.53,.065,bronze)
+        box(x+s*.71,y+1.15,.35,.048,2.27,.26,bronze)
+        box(x+s*.13,y+1.08,.196,.042,.53,.095,bronze)
       }
-      box(x-.66,y+1.38,.272,.115,.245,.04,iron)
-      for(let j=0;j<4;j++)panel(x-.66,y+1.3+j*.046,.276,.066,.015,ivory)
+      box(x-.61,y+1.38,.143,.115,.245,.04,iron)
+      for(let j=0;j<4;j++)panel(x-.61,y+1.3+j*.046,.148,.066,.015,ivory)
     }
-    box(x,y+2.37,.253,.54,.27,.055,ivory)
-    text(label,x,y+2.37,.263,.50,.23,ivory)
+    box(x,y+2.37,.382,.54,.27,.28,ivory)
+    text(label,x,y+2.37,.388,.50,.23,ivory)
   }
   const sign=streetSign(row)
   if(row.street&&sign){
@@ -303,7 +336,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
       shut.value=closedShops(hour)
       intensity=.31+.55*night
       shining.value=night
-      print.emissiveIntensity=.31+1.55*night
+      print.emissiveIntensity=.88+.98*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

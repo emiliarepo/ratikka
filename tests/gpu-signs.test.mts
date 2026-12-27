@@ -1,7 +1,7 @@
 import './fixtures/halves.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CanvasTexture,DirectionalLight,Mesh,PerspectiveCamera,Scene} from 'three'
+import {CanvasTexture,DirectionalLight,Mesh,PerspectiveCamera,Raycaster,Scene,Vector3} from 'three'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {createFronts} from '../web/town/buildings/shopfronts/index.js'
@@ -35,4 +35,25 @@ test('a shop reads its name from its own row of the sheet of the tile',async()=>
   assert.ok(two.length>0)
   assert.deepEqual(picture(2),two)
   assert.notDeepEqual(picture(8),two)
+})
+
+test('the canopy clears the door and leaves both faces of the projecting sign visible',()=>{
+  const fronts=createFronts({b1:[{wall:[0,0,10,0],shops:[{id:'n1',x:4,y:0,width:6,kind:'cafe',name:'Kahvila'}],
+    doors:[{x:8.5,y:0,label:'12'}]}]})
+  const group=fronts.makeTile({key:'0_0',buildings:[{id:'b1'}]} as unknown as Parameters<typeof fronts.makeTile>[0],0)
+  assert.ok(group)
+  group.updateMatrixWorld(true)
+  const ray=new Raycaster()
+  for(const side of [-1,1]){
+    ray.set(new Vector3(6.5+side*2,3.03,1),new Vector3(-side,0,0))
+    const [sign]=ray.intersectObject(group)
+    assert.ok(sign.object instanceof Mesh&&sign.object.material.sheet instanceof CanvasTexture)
+  }
+  ray.set(new Vector3(4,0,1.1),new Vector3(0,1,0))
+  const [canvas]=ray.intersectObject(group)
+  assert.ok(canvas.distance>2.2&&canvas.distance<2.8)
+  ray.set(new Vector3(8.5,0,1.1),new Vector3(0,1,0))
+  assert.equal(ray.intersectObject(group).length,0)
+  group.userData.dispose()
+  fronts.dispose()
 })
