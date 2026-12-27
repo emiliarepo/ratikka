@@ -47,6 +47,7 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [musi
 | Cut the full map of a finished bake into squares, after the line above | `.venv/bin/python -m compiler.map_squares CITY` |
 | List the street lamps of a finished bake, for the light of far streets | `.venv/bin/python -m compiler.lamp_places CITY` |
 | Cut the far view of a finished bake into squares. The game reads no other form | `.venv/bin/python -m compiler.far_view CITY` |
+| Add optional regional relief after the last edit to the far squares. Updates `CITY/horizon.rc` and the adjacent stage’s `release.json` if present. Add `--out FOLDER` to write just a trial index there | `.venv/bin/python -m compiler.region_relief CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
