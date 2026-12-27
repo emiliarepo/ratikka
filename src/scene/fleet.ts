@@ -2,7 +2,7 @@ import {dot,normalWorldGeometry,vec3} from 'three/tsl'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
-import {runningTrain} from '../vehicles/commuter/service.js'
+import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
@@ -58,7 +58,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
   const destination=route.destination
   if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
   const service={line:route.line,destination,number,detail}
-  const tram=isTrain(stock)?runningTrain(service,stock):stock==='x34'?yield* x34Steps(service):
+  const tram=isTrain(stock)?yield* runningTrainSteps(service,stock):stock==='x34'?yield* x34Steps(service):
     stock==='sparakoff'?restaurantCar({detail,destination}):
     stock==='valmet'&&kit?yield* kit.valmetSteps(service):
     yield* tramSteps({line:route.line,destination,fleetNumber:number,detail})
@@ -142,6 +142,7 @@ export class Fleet{
   /** Everybody in this car wears a towel. */
   heated?:Car
   private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
+  private approaching?:Making & {key:string}
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them.
@@ -169,9 +170,11 @@ export class Fleet{
     }})
   }
   /** Carry on with the cars that are on their way, nearest first. */
-  private work(){
+  private work(deferred:boolean){
     const start=performance.now()
-    for(const making of [...this.makings.values()].sort((a,b)=>a.dist-b.dist))while(!making.made){
+    const jobs=deferred?[]:[...this.makings.values()].sort((a,b)=>a.dist-b.dist)
+    if(this.approaching)jobs.push(this.approaching)
+    for(const making of jobs)while(!making.made){
       const step=making.steps.next()
       if(step.done)making.made=step.value
       if(performance.now()-start>=this.pace)return
@@ -285,6 +288,8 @@ export class Fleet{
     const farPose2=quality===0?75*75:150*150
     const phase=this.tick++
     let spawned=0
+    const search=maxDist+LEAD
+    let next:typeof this.approaching
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
     const {others}=game,outside=inCar&&!INSIDE.includes(game.view)
@@ -294,17 +299,20 @@ export class Fleet{
       // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
       if(isScenery(stock))continue
       const route=this.routes[entry.key]
-      if(route.beyond(entry.s,here.x,here.z,maxDist))continue
+      if(route.beyond(entry.s,here.x,here.z,search))continue
       const pos=route.pose(entry.s)
       const dx=pos.x-here.x,dz=pos.z-here.z
       const dist=dx*dx+dz*dz
-      if(dist>maxDist2)continue
+      if(dist>search*search)continue
       // The end of a long train can be in view when its middle is far behind.
       const behind=isTrain(stock)?trains[stock].half+5:26
-      if(forward&&!mirror&&dist>(behind+4)**2&&dx*forward.x+dz*forward.z< -behind)continue
+      const depth=forward&&!mirror?dx*forward.x+dz*forward.z:0
+      const hidden=dist>maxDist2||dist>(behind+4)**2&&depth< -behind
+      if(hidden&&depth< -behind-LEAD)continue
       // Only the specific duty we just left owns the player's car.
       // Other cars on the same platform need independent articulated bodies.
       if((isTrain(entry.stock)||entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
+        if(hidden)continue
         const train=this.player
         train.setRoute(route)
         train.group.visible=true
@@ -318,6 +326,18 @@ export class Fleet{
       const near=own||game.mode==='walk',detail=near&&dist<DETAIL**2?'high':'low'
       const high='high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
       const key=detail==='high'?high:isTrain(stock)?'low'+high.slice(4):'low/'+stock+'/'+fleetFor(route.line)
+      // While city tiles delay a distant spawn, spend only a slice on it.
+      // Keep one candidate outside the pool and reconsider it every frame.
+      const deferred=(deferSpawn||spawned>=1)&&dist>110*110
+      if(detail==='low'&&(hidden||deferred&&!this.pool.get(key)?.some(c=>!using.has(c)))){
+        if((stock==='x34'||isTrain(stock))&&(!next||dist<next.dist)){
+          next=this.approaching?.key===key?this.approaching:
+            {key,steps:carSteps(route,'low',numberFor(entry),stock),dist,wantedAt:ctx.time}
+          next.dist=dist
+        }
+        continue
+      }
+      if(hidden)continue
       if(near&&detail==='low'&&dist<(DETAIL+LEAD)**2&&!this.pool.has(high)){
         const making=this.makings.get(high)??{steps:this.detailed(route,numberFor(entry),stock),dist,wantedAt:ctx.time}
         making.dist=dist
@@ -330,8 +350,12 @@ export class Fleet{
       let train=cars.find(c=>c.uid===uid&&!using.has(c))||cars.find(c=>!using.has(c))
       let fresh=false
       if(!train){
-        if((deferSpawn||spawned>=1)&&dist>110*110)continue
-        const making=detail==='high'?this.makings.get(key):undefined
+        if(deferred)continue
+        const making=detail==='high'?this.makings.get(key):this.approaching?.key===key?this.approaching:undefined
+        if(making&&making===this.approaching){
+          if(next===making)next=undefined
+          this.approaching=undefined
+        }
         this.makings.delete(key)
         const car=making?making.made??complete(making.steps):detail==='high'?complete(this.detailed(route,numberFor(entry),stock)):makeCar(route,detail,numberFor(entry),stock)
         train=Object.assign(car,{usedAt:ctx.time,posed:false})
@@ -370,7 +394,11 @@ export class Fleet{
       made?.dispose()
       this.makings.delete(key)
     }
-    if(!deferSpawn)this.work()
+    // A visible car later in the list can still take the last free body.
+    if(next&&this.pool.get(next.key)?.some(c=>!using.has(c)))next=undefined
+    if(next!==this.approaching)this.approaching?.made?.dispose()
+    this.approaching=next
+    if(this.approaching||!deferSpawn&&this.makings.size)this.work(deferSpawn)
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]

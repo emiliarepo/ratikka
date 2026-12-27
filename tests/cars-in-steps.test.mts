@@ -59,3 +59,35 @@ test('a long-distance carriage made in steps is the same as one made at once',()
     steps.dispose();once.dispose()
   }
 })
+
+for(const [stock,line,number] of [['x34','4',441],['sm5','I',32]] as const)test(`an approaching ${stock} stays out of the pool until visible`,()=>{
+  const route=new Route('test',{line,length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
+    points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
+  const fleet=new Fleet({test:route},undefined,0),camera=new PerspectiveCamera()
+  const entry={key:'test',s:0,uid:'a',unit:0,run:{number},stock,speed:0,doors:0,doorSide:1 as const,direction:1 as const}
+  fleet.setRoute('test')
+  let time=0
+  function approach(metres:number){
+    camera.position.set(0,2,metres)
+    time+=1/60
+    fleet.update({mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0],
+      {time,clock:0,night:0,weather:'clouds'} as Parameters<Fleet['update']>[1],camera,false,null,0)
+    return fleet.visible[0]?.train
+  }
+  const pending=()=>(fleet as unknown as {approaching?:{made?:unknown}}).approaching
+  approach(300)
+  assert.ok(pending())
+  assert.equal(pending()?.made,undefined)
+  approach(320)
+  assert.equal(pending(),undefined)
+  for(let i=0;i<120;i++)assert.equal(approach(295-i/4),undefined)
+  assert.equal(fleet.pool.size,0)
+  const ready=pending()?.made
+  assert.ok(ready)
+  assert.equal(approach(259),ready)
+  assert.equal(pending(),undefined)
+  approach(280)
+  assert.equal(pending(),undefined)
+  assert.equal(approach(200),ready)
+  assert.equal(fleet.pool.size,1)
+})

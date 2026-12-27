@@ -1,3 +1,4 @@
+import {complete} from '../../core/works.js';
 import * as T from 'three';
 import { batch, type Rect } from './batch.js';
 import { cab, pearl, rubber, slate, steel } from './cab.js';
@@ -27,7 +28,7 @@ const cache = new Map<string, {parts: Part[]; refs: number}>();
 interface TrainOptions {stock?: TrainStock; line?: string; destination?: string; number?: number; detail?: number}
 interface TrainFrame {night?: number; leading?: boolean; lamps?: 'both' | 'white' | 'red' | 'none'; doors?: number; side?: number}
 
-function build(type: TrainType, high: boolean, running:boolean) {
+function* build(type: TrainType, high: boolean, running:boolean) {
   const { room, leaf, print, gap, bogies } = type;
   const DOORS = room.doorCentres;
   const body = batch(),
@@ -35,6 +36,7 @@ function build(type: TrainType, high: boolean, running:boolean) {
     leaves = [];
   for (const s of sides) {
     cab(body, s, high, type);
+    yield;
     type.roof(body, s, high);
     for (const z of bogies.motor) bogie(body, z * s, true, high);
     for (const z of bogies.trailing) bogie(body, z * s, false, high);
@@ -69,6 +71,7 @@ function build(type: TrainType, high: boolean, running:boolean) {
           face(1.593, z, 2.85, 0.19, 0.018, slate);
         }
       }
+      yield;
       leaves.push({ geo: buf.build(!running), s, dir });
     }
   }
@@ -84,6 +87,7 @@ function build(type: TrainType, high: boolean, running:boolean) {
   for (let i = 0; i < room.lengths.length; i++) {
     const a = edges[i] + (i ? gap.half : 0),
       b = edges[i + 1] - (i === room.joints.length ? 0 : gap.half);
+    yield;
     type.body(body, { i, a, b, high });
   }
   for (const z of DOORS) {
@@ -104,6 +108,7 @@ function build(type: TrainType, high: boolean, running:boolean) {
     }
     box(0, 2.89, z, 2.83, 0.042, 0.18, 0xffefd2, STRIP);
   }
+  yield;
   return [{ geo: body.build(!running) }, ...leaves];
 }
 
@@ -141,15 +146,24 @@ function split(part: Part, { centres, sectionAt }: TrainInterior): Part[] {
   });
 }
 
-export function createTrain({ stock: model = 'sm5', line = 'I', destination = 'Lentoasema', number = 36, detail = 1 }: TrainOptions = {}, sections?: readonly T.Group[]) {
+export function createTrain(options?:TrainOptions,sections?:readonly T.Group[]) {
+  return complete(trainSteps(options,sections));
+}
+export function* trainSteps({ stock: model = 'sm5', line = 'I', destination = 'Lentoasema', number = 36, detail = 1 }: TrainOptions = {}, sections?: readonly T.Group[]) {
   const high = !!detail;
   const type=trainTypes[model];
   const key=model+(Number(high)+(sections?2:0));
   let stock = cache.get(key);
   if (!stock) {
-    const parts=build(type,high,!!sections);
-    stock = {parts: sections?parts.flatMap(part=>split(part,type.room)):parts, refs: 0};
-    cache.set(key, stock);
+    const parts:Part[]=[];
+    for(const part of yield* build(type,high,!!sections)){
+      yield;
+      if(sections)parts.push(...split(part,type.room));
+      else parts.push(part);
+    }
+    // A second service can finish the same stock between steps.
+    stock=cache.get(key)??{parts,refs:0};
+    cache.set(key,stock);
   }
   const retained = stock;
   stock.refs++;
