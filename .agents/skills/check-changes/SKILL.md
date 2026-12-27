@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A diagonal paved drop has one face across the tile edge, clear of the street and doors | `tests/test_retaining.py` checks the walking mesh, tapered ends, path and door openings, shared edges, traffic islands and incomplete banks |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
 | The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
