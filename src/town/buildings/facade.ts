@@ -307,7 +307,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const street=one.sub(smoothstep(.12,2.1,rise.add(wash.mul(.46))))
     const deposit=end.mul(.26).add(crown.mul(.36)).add(street.mul(.38)).mul(worn).mul(clearWall)
     const pigment=luminance(wall).toVar()
-    const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,.66))
+    // Carry the house paint across distance. Only the relief fades.
+    const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,rooms?.66:select(old,1.08,.66)))
     wall.assign(lime.mul(wash.mul(.41).mul(worn).mul(clearWall).add(1)).mul(one.sub(deposit)))
     const wallReach=select(finer,151,80).toVar()
     If(masonry.and(dist.lessThan(wallReach)),()=>{
@@ -646,6 +647,27 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const down=min(top,select(belt.greaterThan(0),belt,99))
         const shade=one.sub(smoothstep(.04,.48,down)).mul(smoothstep(.015,.07,down))
         wall.mulAssign(one.sub(shade.mul(.66).mul(streetView)))
+      })
+      if(!rooms)If(old.and(clearWall.greaterThan(0)),()=>{
+        // The shop storey has six courses of stone below the plaster.
+        const upper=smoothstep(.94,1.03,wp.y)
+        const lift=fract(wp.y.mul(6))
+        const bed=line(min(lift,one.sub(lift)),.038,dd.y.mul(6))
+        const stone=vec3(.48,.43,.38).mul(one.sub(bed.mul(.65)))
+        wall.mulAssign(mix(vec3(1),stone,one.sub(upper).mul(clearWall)))
+        // The outer lip catches sky, the recess underneath remains in shade.
+        const top=headRoom.mul(size.y)
+        const belt=one.sub(wp.y).mul(size.y).add(.2)
+        const down=min(top,select(belt.greaterThan(0),belt,top))
+        const shade=one.sub(smoothstep(.23,.94,down)).mul(smoothstep(.12,.2,down))
+        const lip=line(abs(down.sub(.08)),.075,fine.y)
+        wall.mulAssign(one.add(lip.mul(1.42).sub(shade.mul(.85)).mul(clearWall)))
+        // One raised pier between bays with a lit and a shaded return.
+        const pier=min(uv.x,one.sub(uv.x))
+        const side=sign(uv.x.sub(.5))
+        const shoulder=line(abs(pier.sub(.085)),.031,dd.x)
+        const raised=line(pier,.078,dd.x)
+        wall.mulAssign(one.add(raised.mul(.19).sub(shoulder.mul(side.mul(.57).add(.24))).mul(upper).mul(clearWall)))
       })
       const inBay=style.notEqual(0).and(wp.y.greaterThanEqual(0)).and(wp.y.lessThan(floorNo)).and(field.w.greaterThanEqual(.91)).and(headRoom.greaterThanEqual(.05))
         .and(cell.x.greaterThanEqual(0)).and(cell.x.lessThan(field.w)).and(occupied.not())
@@ -1241,6 +1263,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     if(!rooms){
       const above=max(0,wp.y.sub(soil)),street=one.sub(smoothstep(1.7,4.2,above))
       const warm=shade.mul(smoothstep(.35,.68,sunDir.y)).mul(street).mul(one.sub(glassShare))
+      // Diffuse sky falls away towards the pavement. Light from the
+      // opposite frontage still reaches the first residential storey.
+      const plaster=select(old,1,0).mul(clearWall).mul(one.sub(glassShare))
+      const spill=smoothstep(.15,.83,above).mul(one.sub(smoothstep(1.18,3.8,above)))
+      wall.mulAssign(mix(vec3(1),mix(vec3(.56,.58,.61),vec3(1.42,1.48,1.55),exposure),plaster.mul(shade)))
+      glow.addAssign(wall.mul(vec3(.135,.119,.101)).mul(spill).mul(plaster).mul(shade))
       wall.mulAssign(vec3(.28,.20,.12).mul(warm).add(1))
     }
   }

@@ -2,7 +2,7 @@ import {colour,number} from '../web/render/gpu/nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crest,wallCoverage,type Triangle} from '../web/town/buildings/solid/openings.js'
-import {buildingKit,inspectEntries,makeHorizon} from '../web/town/buildings/index.js'
+import {buildingKit,inspectEntries,makeHorizon,plasterPaint} from '../web/town/buildings/index.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
@@ -104,6 +104,49 @@ test('street finishes keep a measured wall across detail levels and vary unsurve
   const houses=Array.from({length:32},(_,i)=>paint(i,true))
   assert.ok(new Set(houses).size>=6)
   assert.equal(paint(25,true),houses[25])
+  assert.deepEqual(houses,houses.map((_,seed)=>paint(seed,false)))
+  // On the five adjoining older fronts at Tehtaankatu and Neitsytpolku,
+  // keep saturated ochre, rose and iron red as accents.
+  const row=[213982255,844581274,471887203,722957772,1285693863].map(seed=>paint(seed,false))
+  const strong=(hex:number)=>(hex>>16)-(hex&255)>(hex>>16)*.34
+  assert.ok(row.filter(strong).length<=1)
+  assert.ok(houses.filter(strong).length<=Math.ceil(houses.length/5))
+  kit.plaster.dispose()
+})
+
+test('party walls separate plaster families across split edges regardless of tile order',()=>{
+  const front=(id:string,x:number,z=0)=>({id,seed:0,kind:'jugend',
+    ring:[[x,z],[x+10,z],[x+10,z+10],[x,z+10],[x,z+4]] as const})
+  const a=front('a',0),b=front('b',10.1),c=front('c',20.1)
+  const row=plasterPaint([a,b,c])
+  assert.deepEqual(plasterPaint([c,b,a]),row)
+  assert.notEqual(row.get('a'),row.get('b'))
+  assert.equal(row.get('a'),row.get('c'))
+  const corner=plasterPaint([a,front('b',10,10)])
+  assert.equal(corner.get('a'),corner.get('b'))
+  const fixed=plasterPaint([a,{...b,colour:[row.get('a')!,1,null,0]}])
+  assert.ok(!fixed.has('b'))
+  assert.notEqual(fixed.get('a'),row.get('a'))
+})
+
+test('compact stone bases and piers follow old plaster, leaving modern and stone walls alone',()=>{
+  const kit=buildingKit({},new Set(),true)
+  const tri=new Int16Array(shell(rect(0,0,15,12)))
+  function plaster(year:number|null,facade:string|null=null,postwar=false){
+    const house={...block,kind:'classic',tri,year,facade,postwar}
+    const mesh=kit.build({x:-96,z:-96,buildings:[house]},new Set())
+    assert.ok(mesh)
+    const flag=mesh.geometry.attributes.houseInfo.getY(0)&1024
+    mesh.geometry.dispose()
+    return !!flag
+  }
+  assert.ok(plaster(1959))
+  assert.ok(plaster(1904,'other'))
+  assert.ok(plaster(null))
+  assert.ok(!plaster(null,null,true))
+  assert.ok(!plaster(1960))
+  assert.ok(!plaster(1910,'stone'))
+  assert.ok(!plaster(1910,'metal'))
   kit.plaster.dispose()
 })
 
