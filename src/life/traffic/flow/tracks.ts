@@ -49,15 +49,29 @@ export class Tracks {
   }
   /** Where a point lies on tracks, as the metres along each of them. A road without a height so far counts as level with them. */
   private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean][]>,reach:number){
-    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const [t,k] of this.cells.get(bin(x+i*reach,z+j*reach))??[]){
-      if(outside(t,k,x,z,reach+.7))continue
-      const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
-      const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
-      if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3)){
-        // A loop can run beside itself. Keep both visits to the same street.
-        const at=t.s[k-1]+(t.s[k]-t.s[k-1])*u,same=dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)
-        const visits=out.get(t.key)
-        if(!visits)out.set(t.key,[[at,same]])
+    // Several of the nine samples usually fall in the same cell. Reuse the
+    // projections, replaying them in the original order even on a loop.
+    const cells=new Map<number,[string,number,boolean][]>()
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
+      const id=bin(x+i*reach,z+j*reach),row=this.cells.get(id)
+      if(!row)continue
+      let hits=cells.get(id)
+      if(!hits){
+        hits=[]
+        cells.set(id,hits)
+        for(const [t,k] of row){
+          if(outside(t,k,x,z,reach+.7))continue
+          const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
+          const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
+          if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3)){
+            const at=t.s[k-1]+(t.s[k]-t.s[k-1])*u,same=dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)
+            hits.push([t.key,at,same])
+          }
+        }
+      }
+      for(const [key,at,same] of hits){
+        const visits=out.get(key)
+        if(!visits)out.set(key,[[at,same]])
         else{
           const near=visits.find(([s])=>Math.abs(s-at)<6)
           if(near){near[0]=at;near[1]=same}

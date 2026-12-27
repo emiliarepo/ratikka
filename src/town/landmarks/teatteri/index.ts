@@ -1,3 +1,5 @@
+import {normalSteps} from '../../../render/panels.js'
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 type Point = readonly [x:number,y:number,z:number]
 type Shaded = readonly [x:number,y:number,z:number,shade?:number]
@@ -8,6 +10,10 @@ export const replacedIds=['b740009']
 
 // Local +z faces the square, heights are N2000. See docs/landmark-evidence.md.
 export function createTeatteri(){
+  return complete(teatteriSteps())
+}
+
+export function* teatteriSteps(){
   const group=new T.Group()
   group.name='Kansallisteatteri'
   group.position.set(east,0,south)
@@ -201,6 +207,7 @@ export function createTeatteri(){
       for(const s of [-1,1])rail(p(j,9.33),p(j+.5,9.33+.27*s),.024,iron,4)
     }
   }
+  yield
   for(let i=-2;i<=2;i++){
     const x=i*2.235
     windowBay(x,1.88,9,12.15,.065,true,3)
@@ -254,6 +261,7 @@ export function createTeatteri(){
     tower(s*12.67)
   }
   for(const x of [-.91,0,.91])windowBay(x,x?.62:.87,15.07,x?16.95:17.65,.12,true,1)
+  yield
   // The gable cap and a separate cross ridge over the foyer.
   face(ash,[-6.3,18.9,.11],[6.3,18.9,.11],[0,26.64,.11])
   for(let i=0;i<18;i++)blocks(0,12.09-i*.67,19+i*.42,19.42+i*.42,.12)
@@ -273,6 +281,7 @@ export function createTeatteri(){
     const k=i/27,x=10.05-3.87*k,y=19.14+8.74*k,z=-.13-7.34*k
     rail([-x,y,z],[x,y,z],.044,rust,4)
   }
+  yield
   // The two street elevations step out at the stairs and stage house.
   for(const [a,b,w,h] of [[4.5,16.4,19.05,17.35],[16.4,36.1,16,17.32],[36.1,55,19.04,17.49],[55,65.8,18.55,18.18]]){
     box(0,w*2,4.03,h-.28,-a,-b,stone,undefined,false)
@@ -299,6 +308,7 @@ export function createTeatteri(){
       wall()
     }
   }
+  yield
   for(const s of [-1,1]){
     const x=s*17.27
     blocks(x,3.54,4.09,17,-4.5)
@@ -322,6 +332,7 @@ export function createTeatteri(){
     }
     box(s*15.7,4.8,1.8,18.56,-65.8,-79.64,ash)
   }
+  yield
   for(const s of [-1,1]){
     wall(s*18.1,-72.72,s*pi/2)
     for(let i=-2;i<=2;i++){
@@ -350,6 +361,7 @@ export function createTeatteri(){
     }
   }
   hip(0,-25.34,11.06,13.19,19.4,24.47,10.3,copper,true)
+  yield
   for(const s of [-1,1]){
     face(verdigris,[s*13.19,19.4,-14.28],[s*13.19,19.4,-36.4],[s*12.46,18.72,-36.4],[s*12.46,18.72,-14.28])
     for(let i=0;i<12;i++){
@@ -364,6 +376,7 @@ export function createTeatteri(){
     }
   }
   box(0,4,23.44,27.47,-22,-25.1,verdigris)
+  yield
   // High fly tower, metal ribs, louvred lantern and rear service range.
   for(const s of [-1,1]){
     box(s*15.61,5.85,18.17,18.37,-55,-65.8,verdigris)
@@ -406,6 +419,7 @@ export function createTeatteri(){
   box(-13.95,10,5.26,5.47,2.29,.07,iron)
   for(const x of [-18.4,-9.5,-4,4,12,17.6])box(x,.33,1.9,5.61,.49,.01,edge)
   wall()
+  yield
   // Kivi. The chair and the crossed knees sit on the same bronze casting.
   const plinth=0x9b6b58,bronze=0x557268,light=0x809589,deep=0x364b48
   wall(0,centre)
@@ -465,7 +479,8 @@ export function createTeatteri(){
   }
   cast(.693,-.183,[[6.38,.053],[6.51,.116],[6.73,.107]],light,8)
   for(let i=0;i<4;i++)rail([.746,6.55,-.25+i*.045],[.725,6.32,-.22+i*.043],.026,light,6,metal)
-  function mesh(data: number[]){
+  yield
+  function* mesh(data: number[]){
     const geometry=new T.BufferGeometry(),p=new Float32Array(data.length/2),c=new Float32Array(p.length)
     for(let i=0;i<p.length;i+=3)for(let j=0;j<3;j++){
       p[i+j]=data[2*i+j]
@@ -474,14 +489,15 @@ export function createTeatteri(){
     data.length=0
     geometry.setAttribute('position',new T.BufferAttribute(p,3))
     geometry.setAttribute('color',new T.BufferAttribute(c,3))
-    geometry.computeVertexNormals()
+    yield
+    yield* normalSteps(geometry)
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     const part=new T.Mesh(geometry,material)
     part.castShadow=part.receiveShadow=data===masonry||data===metal
     group.add(part)
     return material
   }
-  const walls=mesh(masonry),glass=mesh(lit),lantern=mesh(lamps),patina=mesh(metal)
+  const walls=yield* mesh(masonry),glass=yield* mesh(lit),lantern=yield* mesh(lamps),patina=yield* mesh(metal)
   function inscription(text: string,y: number,z: number,w: number,h: number,color: string){
     const canvas=document.createElement('canvas')
     canvas.width=1024

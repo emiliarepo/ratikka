@@ -1,4 +1,5 @@
-import {paintedGeometry} from '../../../render/panels.js'
+import {complete} from '../../../core/works.js'
+import {paintedSteps} from '../../../render/panels.js'
 import * as T from 'three'
 
 export type Point3 = readonly [number, number, number]
@@ -54,13 +55,14 @@ export function batch<M extends T.Material>(group: T.Group, material: M) {
     }
   }
 
-  function finish() {
-    const geo=paintedGeometry({p:pos,c:colors,i:indices},uv.length?[]:panels,material)
+  function finish() {return complete(finishing())}
+  function* finishing() {
+    const geo=yield* paintedSteps({p:pos,c:colors,i:indices},uv.length?[]:panels,material)
     if(uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     const mesh=new T.Mesh(geo,material)
     mesh.receiveShadow=true
     group.add(mesh)
     return mesh
   }
-  return {quad,box,tube,finish}
+  return {quad,box,tube,finish,finishing}
 }

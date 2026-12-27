@@ -62,8 +62,45 @@ export function* paintedSteps(source:Channels,offsets:number[],material:T.Materi
     geometry.setIndex(source.i)
   }
   yield
-  geometry.computeVertexNormals()
+  yield* normalSteps(geometry)
   return geometry
+}
+
+/** Fresh painted geometry has tightly packed XYZ positions. Match Three's face
+ * order and Float32 rounding, with pauses while building a large landmark. */
+export function* normalSteps(geometry:T.BufferGeometry):Work{
+  const position=geometry.attributes.position
+  if(position.count<STEP*3||!(position instanceof T.BufferAttribute)||position.itemSize!==3||
+     !(position.array instanceof Float32Array)||position.normalized||geometry.attributes.normal){
+    geometry.computeVertexNormals()
+    return
+  }
+  const p=position.array,index=geometry.index?.array,n=new Float32Array(p.length)
+  const cb=new T.Vector3(),ab=new T.Vector3()
+  const count=index?.length??position.count
+  for(let i=0;i<count;i+=3){
+    if(i&&i%(STEP*3)===0)yield
+    const a=3*(index?index[i]:i),b=3*(index?index[i+1]:i+1),c=3*(index?index[i+2]:i+2)
+    cb.set(p[c]-p[b],p[c+1]-p[b+1],p[c+2]-p[b+2])
+    ab.set(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2])
+    cb.cross(ab)
+    if(index){
+      n[a]+=cb.x;n[a+1]+=cb.y;n[a+2]+=cb.z
+      n[b]+=cb.x;n[b+1]+=cb.y;n[b+2]+=cb.z
+      n[c]+=cb.x;n[c+1]+=cb.y;n[c+2]+=cb.z
+    }else{
+      cb.toArray(n,a)
+      cb.toArray(n,b)
+      cb.toArray(n,c)
+    }
+  }
+  for(let i=0;i<n.length;i+=3){
+    if(i%(STEP*9)===0)yield
+    cb.fromArray(n,i).normalize().toArray(n,i)
+  }
+  const normal=new T.BufferAttribute(n,3)
+  normal.needsUpdate=true
+  geometry.setAttribute('normal',normal)
 }
 
 // Offsets point only to six-index faces emitted by Batch.quad or BoxGeometry.

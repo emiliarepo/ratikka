@@ -1,4 +1,5 @@
-import {paintedGeometry} from '../../../render/panels.js'
+import {complete} from '../../../core/works.js'
+import {paintedSteps} from '../../../render/panels.js'
 import * as T from 'three'
 
 // Wall coordinates are metres right, up and out, as seen from the street.
@@ -85,11 +86,12 @@ export function atelier(group: T.Group){
       else face(c,p(lower,a),p(upper,a),p(upper,b),lower[3]?p(lower,b):null,layer)
     }
   }
-  function finish(mode:'render'|'solids'='render'){
+  function finish(mode:'render'|'solids'='render'){return complete(finishing(mode))}
+  function* finishing(mode:'render'|'solids'='render'){
     const materials: Partial<Record<string,T.MeshLambertMaterial>>={}
     for(const [name,{xyz,rgb,idx,panels}] of parts){
       const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-      const geo=paintedGeometry({p:xyz,c:rgb,i:idx},mode==='render'?panels:[],mat)
+      const geo=yield* paintedSteps({p:xyz,c:rgb,i:idx},mode==='render'?panels:[],mat)
       const mesh=new T.Mesh(geo,mat)
       mesh.name='Asema · '+name
       mesh.castShadow=mesh.receiveShadow=name==='stone'
@@ -99,5 +101,5 @@ export function atelier(group: T.Group){
     parts.clear()
     return materials
   }
-  return {wall,point,face,panel,pierced,block,bar,ring,loft,finish}
+  return {wall,point,face,panel,pierced,block,bar,ring,loft,finish,finishing}
 }

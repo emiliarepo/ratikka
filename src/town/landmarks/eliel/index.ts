@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 // Elielinaukio 5 / Töölönlahdenkatu 1. APRT, 2003. Dimensions are
 // in the station survey frame. Four upper levels over the rail ends and
 // the six-storey glass curtain above the square have separate rhythms.
@@ -11,6 +12,10 @@ const iron=0x46525b, bronze=0x524847,metal=0xa7b0ae,dark=0x343e45,
 
 export const wings=[[-166.4,-150.35],[-137.54,-120.13],[-103.89,-83.07]]
 export function createEliel(supports: readonly (readonly [x: number,z: number,radius: number])[]){
+  return complete(elielSteps(supports))
+}
+
+export function* elielSteps(supports: readonly (readonly [x: number,z: number,radius: number])[]){
   const group=new T.Group()
   group.name='Elielinaukio 5'
   group.position.set(-200,0,-100)
@@ -100,6 +105,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
     box(-166.96,14.85,z,1.28,21.95,2.51,0x7d8480)
     for(let i=0;i<6;i++)pane(-167.616,z-1.19,-167.616,z+1.19,5.32+i*3.57,8.48+i*3.57,0x415964)
   }
+  yield
   // Plant enclosures and roof lanterns taken from the municipal roofline.
   for(const [l,r,a,b,h] of [[-162.66,-150.35,-229.2,-195.1,31.03],
      [-137.53,-87.34,-209.9,-200.8,30.27],[-120.1,-103.89,-218.66,-210,27.18]]){
@@ -143,6 +149,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
       lamps.box(x+1.16*d,10.55,z,.195,.13,3.18,0xffe8c1)
     }
   }
+  yield
   // Forecourt arcade. The western set of glazed shopfronts ends before
   // the public passage bay between the hotel and track 11.
   for(let i=0;i<8;i++){
@@ -168,6 +175,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
     }
   }
 
+  yield
   // Six floors of full-height glass above the Elielinaukio setback.
   floor(-166.45,-123.6,-194.01,-185.7,3.23,11.3,0x3c4749)
   const left=-171.94,right=-123.59,front=-182.32,mid=(left+right)*.5,width=right-left
@@ -218,6 +226,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
     }
   }
 
+  yield
   // Layered canopy, steel reveals, an upper gallery, café and twin doors.
   for(let i=0;i<24;i++){
     const a=-166.23+1.775*i
@@ -263,6 +272,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
       box(u,top,z,.148,.165,.141,i%3?0xaba5cd:0xe9dbaf)
     }
   }
+  yield
   // Pavement edge and cafe canopy at the base of the glazing.
   for(let i=0;i<11;i++){
     const x=-165.6+i*1.77
@@ -295,12 +305,13 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
       box(side,8.196,-183.47,.44,.066,.5,0xab997b)
     }
   }
-  const solids=frame.finish()
+  yield
+  const solids=yield* frame.finishing()
   solids.name='Kiviverhous ja runko'
   solids.castShadow=true
-  windows.finish().name='Lasiseinät ja ikkunat'
-  lamps.finish().name='Sisäänkäynnin valot'
-  letters.finish().name='Elielinaukio 5 • opasteet'
+  ;(yield* windows.finishing()).name='Lasiseinät ja ikkunat'
+  ;(yield* lamps.finishing()).name='Sisäänkäynnin valot'
+  ;(yield* letters.finishing()).name='Elielinaukio 5 • opasteet'
   function update({night=0}: {night?: number}){
     dusk.value=night
     light.color.setScalar(.68+night*.44)

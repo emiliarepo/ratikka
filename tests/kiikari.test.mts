@@ -15,9 +15,10 @@ function model(){
 
 function station(mobile:boolean){
   const facades:ReturnType<typeof model>[]=[],visits:ReturnType<typeof model>[]=[]
-  const view=centralStation(mobile,()=>{
+  const view=centralStation(mobile,function*(){
     const facade=model()
     facades.push(facade)
+    yield
     return {models:[facade],platforms(parent){
       const roof=model()
       parent.add(roof.group)
@@ -66,6 +67,27 @@ test('the mobile station keeps its façade while nearby models enter and leave o
   assert.equal(facades[1].disposals,1)
   assert.equal(facade.disposals,1)
   assert.equal(view.group.children.length,0)
+})
+
+test('approaching Central works off scene and a jump finishes the same facade',t=>{
+  let time=0
+  t.mock.method(performance,'now',()=>time+=5)
+  const {view,facades}=station(true)
+  view.update(ctx,stationAt(2300))
+  assert.equal(facades.length,1)
+  assert.equal(view.group.children.length,0)
+  view.update(ctx,stationAt(2259))
+  assert.deepEqual(view.models,[facades[0]])
+  assert.equal(facades[0].frames,1)
+  view.update(ctx,stationAt(2453))
+  view.update(ctx,stationAt(2300))
+  view.update(ctx,stationAt(2453))
+  view.update(ctx,stationAt(2300))
+  assert.equal(facades.length,3)
+  view.update(ctx,stationAt(2299))
+  assert.deepEqual(view.models,[facades[2]])
+  assert.equal(view.group.visible,false)
+  view.dispose()
 })
 
 test('remote ground probes load supports and walls only inside their own bounds',()=>{
