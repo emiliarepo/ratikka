@@ -34,14 +34,24 @@ export function drift(x:number,z:number){
   return (at(i,k)*(1-a)+at(i+1,k)*a)*(1-b)+(at(i,k+1)*(1-a)+at(i+1,k+1)*a)*b
 }
 
-/** Rails in coarse buckets as x, y, z, x, y, z and the clearance a heap must keep. */
-export function railMap(routes:Record<string,unknown>){
-  const map=new Map<string,number[]>()
-  for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
-    const [x,y,z]=points[i],[u,v,w]=points[i+1],key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-    let row=map.get(key)
-    if(!row)map.set(key,row=[])
-    row.push(x,y,z,u,v,w,vehicle==='sm5'?TRAIN:TRAM)
+interface Span {points:Track['points'];first:number;end:number;keep:number}
+type Rails=ReadonlyMap<string,readonly Span[]>
+
+/** Index consecutive segments by the square of their starting point. Snow
+ * and street furniture share the route survey instead of copying both ends. */
+export function railMap(routes:Record<string,unknown>):Rails{
+  const map=new Map<string,Span[]>()
+  for(const {points,vehicle} of Object.values(routes).filter(isTrack)){
+    const keep=vehicle==='sm5'?TRAIN:TRAM
+    for(let first=0;first+1<points.length;){
+      const x=Math.floor(points[first][0]/CELL),z=Math.floor(points[first][2]/CELL)
+      let end=first+1
+      while(end+1<points.length&&Math.floor(points[end][0]/CELL)===x&&Math.floor(points[end][2]/CELL)===z)end++
+      const key=x+'_'+z,span={points,first,end,keep},row=map.get(key)
+      if(row)row.push(span)
+      else map.set(key,[span])
+      first=end
+    }
   }
   return map
 }
@@ -68,12 +78,12 @@ class Squares<V>{
 
 interface Rail {x:number;y:number;z:number;dx:number;dy:number;dz:number;keep:number}
 /** The rails on a tile and just outside it. Lines that share a track count once. */
-function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
+function railsOf(tile:Tile,rails:Rails){
   const i0=Math.floor(tile.x/CELL),k0=Math.floor(tile.z/CELL),found:Rail[]=[],from=new Squares<Rail>(.5)
   for(let i=i0-1;i<=i0+SIZE/CELL;i++)for(let k=k0-1;k<=k0+SIZE/CELL;k++){
     const row=rails.get(i+'_'+k)??[]
-    for(let s=0;s<row.length;s+=7){
-      const [x,y,z]=[row[s],row[s+1],row[s+2]],rail={x,y,z,dx:row[s+3]-x,dy:row[s+4]-y,dz:row[s+5]-z,keep:row[s+6]}
+    for(const {points,first,end,keep} of row)for(let s=first;s<end;s++){
+      const [x,y,z]=points[s],next=points[s+1],rail={x,y,z,dx:next[0]-x,dy:next[1]-y,dz:next[2]-z,keep}
       if(from.at(x,z)?.some(o=>o.x===x&&o.y===y&&o.z===z&&o.dx===rail.dx&&o.dy===rail.dy&&o.dz===rail.dz&&o.keep===rail.keep))continue
       from.add(rail,x,z)
       found.push(rail)
@@ -87,7 +97,7 @@ function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  * It pauses often, so that a frame can stop in the middle of a tile.
  */
-export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
+export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
   const laid:Heap[]=[],near=railsOf(tile,rails),beside=new Squares<Rail>(8)
   // The widest heap keeps less than this from a rail.
   const x0=tile.x-4,z0=tile.z-4,x1=tile.x+SIZE+4,z1=tile.z+SIZE+4
@@ -213,7 +223,7 @@ export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]
   return heaps
 }
 /** The banks of a tile, all at once. */
-export function layBanks(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed?:ReturnType<Removed>){
+export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>){
   const work=ploughTile(tile,rails,raised,removed)
   for(;;){
     const {done,value}=work.next()
@@ -314,7 +324,7 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
-  let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
+  let rails:Rails|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
   const distance=({x,z}:Tile,eye:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(x+SIZE/2-eye.x)-SIZE/2),Math.max(0,Math.abs(z+SIZE/2-eye.z)-SIZE/2))
   /** Give the laid heaps a shape. */
   function shape(bed:Bed,heaps:readonly Heap[]){
@@ -366,11 +376,11 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
       for(let i=Math.floor(x/CELL)-1;i<=Math.floor(x/CELL)+1;i++)for(let j=Math.floor(z/CELL)-1;j<=Math.floor(z/CELL)+1;j++){
         const tracks=rails.get(i+'_'+j)
         if(!tracks)continue
-        for(let k=0;k<tracks.length;k+=7){
-          const u=x-tracks[k],v=z-tracks[k+2],dx=tracks[k+3]-tracks[k],dz=tracks[k+5]-tracks[k+2]
+        for(const {points,first,end,keep} of tracks)for(let k=first;k<end;k++){
+          const a=points[k],b=points[k+1],u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
           const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz||1)))
-          const floor=tracks[k+1]+t*(tracks[k+4]-tracks[k+1])
-          if((u-t*dx)**2+(v-t*dz)**2<(tracks[k+6]+1.2)**2&&Math.abs(y-floor)<3)return false
+          const floor=a[1]+t*(b[1]-a[1])
+          if((u-t*dx)**2+(v-t*dz)**2<(keep+1.2)**2&&Math.abs(y-floor)<3)return false
         }
       }
       return true
