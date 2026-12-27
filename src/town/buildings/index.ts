@@ -132,8 +132,10 @@ function gradeSwatch(b:BuildingFinish,fallback:number,offset:0|2=0){
   const c=b.colour
   if(!c)return fallback
   const sample=c[offset]
-  if(!sample)return fallback
-  const support=offset===0?c[1]:c[3]
+  if(sample==null)return fallback
+  // Wall samples are already sRGB. Even a weak one beats an invented hue.
+  if(offset===0)return color.set(sample).getHex()
+  const support=c[3]
   const weight=support>=.65?.87:support>=.45?.59:.22
   return color.setHex(fallback).lerp(new T.Color(sample),weight).getHex()
 }
@@ -163,8 +165,7 @@ const tapuli:ReadonlySet<string>=new Set(['br1326897','bw37791445'])
 export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
 
 // Broad fields of mineral paint between the granite base and roof.
-// Keep mapped and individually modelled colours. Where the survey has
-// little support, choose one finish for the whole house, across tiles.
+// With no wall sample, choose one finish for the house across tiles.
 const limewash=[0xe9d5a5,0xd4cbbc,0xc17b59,0xffedcd,0xb8c3d1,0xdaa965,0xce9382,0x92aba3]
 const clay=[0x944d38,0xc5875d,0x94503d,0x7d4835,0xb9623f,0xd9b088]
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
@@ -181,10 +182,10 @@ function swatch(b:BuildingFinish & Finish & {landmark?:string|null}){
   if(finish==='office')return gradeSwatch(b,0xe3e2da)
   if(finish==='modern')return gradeSwatch(b,0xeeede7)
   const k=finish??b.kind
-  if(!finish&&!b.landmark&&ordinary(b)&&(!b.colour||b.colour[1]<.65)){
+  if(!finish&&!b.landmark&&ordinary(b)&&b.colour?.[0]==null){
     const tones=bareBrick(b)?clay:b.facade==='stone'?cutStone:
       k==='jugend'||k==='classic'||k==='functional'?limewash:null
-    if(tones)return gradeSwatch(b,tones[hash(b.seed)%tones.length])
+    if(tones)return tones[hash(b.seed)%tones.length]
   }
   const brick=k==='campus'||k==='works'?
     [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
