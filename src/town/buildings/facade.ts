@@ -298,6 +298,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const renewal=hash(vec2(seed,73)).toVar()
     const worn=select(newbuild,.29,.49).add(renewal.mul(.48)).toVar()
     const clearWall=one.sub(smoothstep(56,167,dist))
+    // Past the modelled trim keep the broad shadows, not the subpixel joints.
+    const middle=deep?min(dist.sub(28).div(38),float(300).sub(dist).div(95)).clamp(0,1).toVar():float(0)
     const wash=noise(metres.mul(vec2(.21,.105)).add(seed)).sub(.5).toVar()
     const side=min(wp.x,field.w.sub(wp.x)).max(0)
     const end=one.sub(smoothstep(.02,.46,side)).mul(select(field.w.greaterThan(1.5),1,0))
@@ -843,7 +845,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               interior.assign(mix(interior,vec3(.045,.105,.047).mul(q.y.mul(.73).add(.3)),plant.mul(close)))
             })
           })
-          const lean=vec3(hash(address.add(71)),hash(address.add(83)),hash(address.add(97))).sub(.5).mul(.024)
+          // A slight tilt per pane. Reuse three independent samples from
+          // this opening instead of fetching three more for the reflection.
+          const lean=vec3(tint,glassID,room).sub(.5).mul(.024)
           const reflectedRay=normalize(refl.add(lean).add(vec3(0,tilt.mul(.59),0))).toVar()
           const reflected=skyAt(u,reflectedRay).toVar()
           If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
@@ -875,6 +879,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           if(deep){
             // Daylight reflected in the outer pane is strongest where
             // the room behind it is dark. Preserve the warmth of blinds.
+            // The opposite roof cuts the reflection at a different height on
+            // each floor. Oblique glass catches a longer stretch of sky.
+            const skyline=reflectedRay.y.add(cell.y.mul(.052)).add(fullRow.mul(.09))
+            const visibleSky=smoothstep(.22,.46,skyline).mul(.74).add(.26)
+            const horizon=mix(vec3(.83,.57,.32),skyMid.mul(1.95),visibleSky)
+            const flash=visibleSky.mul(fresnel.add(.16)).mul(glassID.add(.46))
+            reflected.addAssign(horizon.mul(flash).mul(middle).mul(sunBright))
             const sky=smoothstep(.03,.46,reflectedRay.y)
             const clear=sunBright.mul(smoothstep(.13,.5,sunDir.y)).mul(daylight)
             sheen.mulAssign(mix(1,mix(2.26,1.48,sky),clear))
@@ -1061,7 +1072,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               screen.assign(mix(trim,wall,.4).mul(y.mul(.62).add(.72)))
             })
             const ceiling=one.sub(smoothstep(.71,.97,y).mul(.64))
-            const back=line(x,.425,dd.x).mul(line(abs(y.sub(.5)),.46,dd.y)).mul(nearby)
+            const back=line(x,.425,dd.x).mul(line(abs(y.sub(.5)),.46,dd.y)).mul(deep?max(nearby,middle):nearby)
             const shade=mix(1,ceiling.mul(.64),back)
             result.mulAssign(shade)
             glow.mulAssign(shade)
@@ -1084,7 +1095,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // Only the pane has a polished finish. Paint on the sash stays matte.
           glassShare.assign(aperture.mul(sunBright))
           rough.assign(mix(rough,.24,aperture))
-          wall.assign(mix(result,wall.mul(.79),fade.mul(.75)))
+          wall.assign(mix(result,wall.mul(.79),fade.mul(deep?middle.mul(-.4).add(.75):.75)))
         }
       })
       // Only solid bays take fittings. The opening table excludes the
@@ -1146,11 +1157,18 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     wall.mulAssign(vec3(1.26,.71,.22).mul(upper).add(1))
     wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade).mul(one.sub(foot.mul(.39))))
     if(deep){
+      // Carry the eave and the downpipe shadow past the modelled trim.
+      // Measure across the wall in bays and filter the pipe over a pixel.
+      const mid=middle.mul(daylight).mul(one.sub(glassShare)).toVar()
+      const pipe=line(abs(wp.x.sub(.085)),.031,dd.x).mul(step(2,field.w))
+      wall.mulAssign(one.sub(crown.mul(.54).add(pipe.mul(.69)).mul(mid)))
       // Secondary light climbs the wall across from a sunlit block. Recessed
       // panes have their own reflected scene, so only masonry receives it.
       const returned=max(shade,u.raking.mul(.63)).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
       const gold=mix(vec3(.085,.084,.103),vec3(.97,.41,.094),u.raking)
-      glow.addAssign(wall.mul(gold).mul(returned))
+      const warm=vec3(.85,.435,.16).mul(one.sub(exposure.mul(.8))).mul(one.sub(smoothstep(.05,.81,dot(n,sunDir))))
+      const sky=vec3(.09,.17,.24).mul(exposure)
+      glow.addAssign(wall.mul(gold.mul(returned).add(warm.add(sky).mul(mid))))
       // Paving and the opposite sunlit wall return light from below.
       // Rise is in storeys. The plinth sees the pavement and the first
       // two floors see the opposite house before the blue sky takes over.
@@ -1249,7 +1267,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const fresnel=pow(one.sub(max(dot(n,v),0)),4.5).mul(.94).add(.06)
       const spec=pow(max(dot(n,h),0),42).mul(sunBright).mul(max(dot(n,sunDir),0))
       const metal=one.sub(cover.mul(.92)).mul(one.sub(rib.mul(.35).mul(fade))).mul(select(flat,.09,select(tile,.22,1)))
-      glow.addAssign(sunlight.mul(spec.mul(.55)).add(mix(skyMid,skyTop,.35).mul(fresnel).mul(one.sub(night).mul(.18).add(.20))).mul(metal))
+      glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(fresnel).mul(one.sub(night).mul(.49).add(.20))).mul(metal))
     })
   }
 

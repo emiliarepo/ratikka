@@ -50,8 +50,10 @@ function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,nea
   const metal=roofTone(b),stack=b.facade==='brick'||b.seed%3===0?brick:b.seed%3===1?render:sheet
   for(const {x,y,z,dx,dz,width} of chimneys){
     const box=frame(solids,x+cx,z+cz,dx,dz)
+    // Keep the pots in silhouette as a single coping beyond the near tile.
+    const extra=near?0:.18
     box(0,y+.05,0,width,2.1,.62,stack)
-    box(0,y+1.13,0,width+.14,.1,.76,cap)
+    box(0,y+1.13+extra/2,0,width+.14,.1+extra,.76,cap)
     if(near)for(let i=0,n=Math.max(2,Math.round(width/.45));i<n;i++)box(((i+.5)/n-.5)*(width-.1),y+1.28,0,.2,.26,.24,stack===brick?0x8f6350:cap)
   }
   dormers.forEach(({x,y,z,dx,dz,width,depth},i)=>{
