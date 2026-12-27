@@ -15,6 +15,7 @@ from base64 import b64decode
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
+from itertools import combinations
 import gzip
 import json
 import os
@@ -25,7 +26,7 @@ import sys
 import tempfile
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, label, map_coordinates
 import shapely as sh
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,6 +125,72 @@ def dig(tile, fresh, decks):
         if '-mouth-' in str(deck.get('way')):
             inside |= sh.contains_xy(sh.Polygon(deck['outline']), x, z)
     return move(tile, np.where(inside & (after != -160), np.minimum(before, after), before))
+
+
+def approaches(tile, fresh, decks, doors=(), bed=None):
+    """Keep the new street between two facing bridge ends where the old ground would leave steps at both.
+
+    A station tile keeps its old ground, but the road slabs come from the new bake. Trust the strip between
+    them only when the new ground runs at deck level all the way across it.
+    """
+    origin = np.array([tile['i'], tile['k']])*T
+    ends = []
+    for deck in decks:
+        if deck.get('source') != 'road' or not deck.get('axis') or len(deck.get('outline') or ()) < 3:
+            continue
+        x, z, u, v, length, y0, y1, *_ = deck['axis']
+        if max(abs(x-origin[0]-T/2), abs(z-origin[1]-T/2)) > T/2+length:
+            continue
+        for along, sign, y in ((0, -1, y0), (length, 1, y1)):
+            direction = sign*np.array([u, v])
+            tip = np.array([x+along*u, z+along*v])
+            if np.min(np.minimum(tip-origin, origin+T-tip)) < 3:
+                continue
+            # Measure the width half a metre inside the slab.
+            side = np.array([-v, u])*15
+            cross = sh.LineString([tip-direction*.5-side, tip-direction*.5+side])
+            width = sh.Polygon(deck['outline']).buffer(0).intersection(cross).length
+            if width >= 5:
+                ends.append((tip-origin, direction, y, width/2))
+    before, after = (unpack_heights(t['hPlanes']) for t in (tile, fresh))
+    weight = np.zeros_like(before, float)
+    for (a, u, y, left), (b, v, h, right) in combinations(ends, 2):
+        length = np.linalg.norm(b-a)
+        # Between two lane widths and a short approach. Both ends are on the same level.
+        if not 6 <= length <= FADE or abs(y-h) > .5:
+            continue
+        along = (b-a)/length
+        # The road leaves each slab within about ten degrees of straight ahead.
+        if along@u < .98 or along@v > -.98:
+            continue
+        road = sh.LineString([a+origin, b+origin])
+        reach = max(left, right)+SILL[1]
+        if any(road.distance(sh.Point(p)) < reach for p in doors):
+            continue
+        if bed is not None and road.dwithin(sh.MultiPoint(bed+origin), reach):
+            continue
+        path = np.linspace(a, b, int(np.ceil(length))+1)
+        level = np.linspace(y, h, len(path))
+        old, new = (map_coordinates(g/100, path.T[::-1], order=1) for g in (before, after))
+        if min(y-old[0], h-old[-1]) < .5 or np.max(abs(level-new)) > .5:
+            continue
+        z, x = np.indices(before.shape)
+        s = (x-a[0])*along[0]+(z-a[1])*along[1]
+        d = abs((z-a[1])*along[0]-(x-a[0])*along[1])
+        half = np.interp(s, [0, length], [left, right])
+        # Allow another five metres for a parallel cycle bridge and its kerb, plus a metre
+        # of shoulder. Only follow the part at deck level connected to the road.
+        on = abs(after/100-np.interp(s, [0, length], [y, h])) < .5
+        parts, _ = label(on & (d < half+6) & (s >= -2) & (s <= length+2))
+        middle = np.rint((a+b)/2).astype(int)
+        strip = parts[tuple(middle[::-1])]
+        if strip:
+            half = np.where(parts == strip, half+5, half)
+        # Include the last triangle below each slab. Fade over the shoulder and leave shared edges alone.
+        fade = smooth(np.minimum.reduce([s+3, length+3-s, half+2-d, x, z, T-x, T-z])/2)
+        weight = np.maximum(weight, fade)
+    weight[(before == -160) | (after == -160)] = 0
+    return move(tile, np.rint(before+weight*np.maximum(0, after.astype(int)-before)))
 
 
 def refresh_props(tile, fresh):
@@ -370,6 +437,8 @@ def assemble(folders, live, output, doors):
                 tiles[key] = tile
         for key in group:
             fresh, tile = read(output, key), read(live, key)
+            cell = f'{key[0]}_{key[1]}'
+            approaches(tile, fresh, decks, beside(doors, cell), beds.get(cell))
             dig(tile, fresh, decks)
             refresh_props(tile, fresh)
             tiles[key] = tile
