@@ -126,12 +126,15 @@ def shown(land, f, stops):
     return deep.max() < GAP and (deep > 1).mean() < .1
 
 
-def wanted(f):
+def wanted(f, land=None):
     """A public street or path on a bridge. Indoor links and authored bridges keep their own models."""
     return (traversable(f) and (is_road(f) or f.get('highway') in PATHS) and f.id not in DRAWN and
-            f.get('indoor') in (None, 'no') and f.get('covered') in (None, 'no') and
+            f.get('indoor') in (None, 'no') and
             f.get('tunnel') in (None, 'no') and
-            not f.g.is_ring and f.g.length > 3 and BOUND.contains(f.g))
+            not f.g.is_ring and f.g.length > 3 and BOUND.contains(f.g) and
+            (f.get('covered') in (None, 'no') or
+             land is not None and f.get('covered') == 'yes' and f.get('highway') == 'cycleway' and
+             f.get('access') not in ('private', 'no') and level(f) > 0 and gap(land, f.g)))
 
 
 def level(f):
@@ -700,7 +703,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     sh.prepare(built)
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     streets_over = street_bridges(ways)
-    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and f.id not in LEFT_OUT and
+    chosen = sorted((f for f in ways if wanted(f, land) and f.id not in OWNED and f.id not in LEFT_OUT and
                      f.g.intersection(built).length < (COVERED if '-over-' in f.id else .5)*f.g.length and
                      (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g) or
                       carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)

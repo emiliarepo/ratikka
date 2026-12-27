@@ -620,3 +620,17 @@ def test_lowering_a_deck_does_not_cut_a_new_pit_in_the_ground_below_it():
         deck.p['axis'][5:7] = [9., 9.]
     road_decks.empty(land, decks)
     assert np.array_equal(land.h, before)
+
+
+def test_a_covered_cycle_bridge_spans_a_cutting_but_an_indoor_link_stays_out():
+    def span(**extra):
+        return way('span', [(0, 0), (30, 0)], highway='cycleway', bridge='yes', layer='1', covered='yes', **extra)
+
+    ends = [way('west', [(-40, 0), (0, 0)], highway='cycleway'), way('east', [(30, 0), (100, 0)], highway='cycleway')]
+    assert build(*ends, span())
+    assert not build(*ends, span(indoor='yes'))
+    assert not build(*ends, span(tunnel='yes'))
+    assert not build(*ends, span(access='private'))
+    flat = Land()
+    flat.h[:] = 10.
+    assert not build(*ends, span(), land=flat)
