@@ -11,7 +11,7 @@ Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` ta
 bridge even when the number of slabs changed. `level` lays its slabs along a line between two heights. `raise` lifts
 the ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
 when the edge of a circle is steeper than both cities, so move or resize that circle.
-`landing` brings adjoining street slabs down at a stop, then limits their climb away from it.
+`houses` keeps a fitted building only on its original footprint. `landing` brings adjoining street slabs down at a stop, then limits their climb away from it.
 """
 import argparse
 from base64 import b64decode
@@ -183,7 +183,7 @@ def lower_landing(slabs, x, z, height, radius, grade):
                 point[1] = limit(*point[:3])
 
 
-def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=()):
+def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=()):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -212,6 +212,16 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         name = f'tiles/{i}_{k}.rc'
         tile = read(stage/'city'/name)
         moved[name] = moved.get(name, 0)+raised(tile, lift)
+        put(name, tile)
+    for key, ident, _ in houses:
+        name = f'tiles/{key}.rc'
+        tile = read(stage/'city'/name)
+        old = next((b for b in read(city/name)['buildings'] if b['id'] == ident), None)
+        current = next((b for b in tile['buildings'] if b['id'] == ident), None)
+        if not old or not current or old['rings'] != current['rings']:
+            raise ValueError(f'No matching footprint for {ident} in {key}')
+        current.clear()
+        current.update(old)
         put(name, tile)
     if drop or deck or level or whole or landing:
         paths = read(stage/'city/paths.rc')

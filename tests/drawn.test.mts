@@ -66,3 +66,25 @@ test('a picture painted ahead in parts is painted once, also when it is read hal
   await Promise.resolve()
   assert.deepEqual([done.length,canvas.width],[6,0])
 }))
+
+test('the tree atlas can pause and change seasons before its upload',page(async()=>{
+  const {atlas}=await import('../web/town/flora/atlas.js')
+  const {species,model}=await import('../web/town/flora/trees.js')
+  let season:'summer'|'winter'='summer',clears=0,sprays=0
+  const context=new Proxy({},{get:(_,key)=>key==='drawImage'?()=>sprays++:key==='clearRect'?(_x:number,_y:number,w:number)=>{if(w===2048)clears++}:
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined})
+  const map=atlas(species.map((_,i)=>model(i)),()=>season,()=>false)
+  const canvas=canvasOf(map.source)!
+  Object.assign(canvas,{getContext:()=>context})
+  const steps=paintAhead(map)
+  for(let i=0;i<12;i++)assert.equal(steps.next().done,false)
+  assert.ok(sprays>0)
+  season='winter'
+  complete(steps)
+  assert.equal(clears,1)
+  const read=paintOnlyFor(()=>map.image as HTMLCanvasElement)
+  assert.equal(read().width,2048)
+  await Promise.resolve()
+  assert.equal(canvas.width,0)
+  map.dispose()
+}))

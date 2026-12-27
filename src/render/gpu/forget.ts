@@ -15,6 +15,13 @@ export interface Records {
   _geometries:{has(of:object):boolean;get(of:object):{onDispose?:()=>void}}
 }
 
+// A tile's window table or a street fade's blend weight belongs to one material.
+// Their shaders can live with the shared paint, which outlasts all its copies.
+const originals=new WeakMap<Material,Material>()
+export function shareShaders(copy:Material,paint:Material){
+  originals.set(copy,originals.get(paint)??paint)
+}
+
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
  * material goes. Ours are shared by the whole city, so each tile ever visited would
  * stay in memory. Let go of the record with the shape. `gone` hears of every
@@ -27,10 +34,9 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
   _pipelines.getForRender=(record,links)=>left.has(record)?undefined:build.call(_pipelines,record,links)
   /** The last shape of a kind would take its shader along, and the next tile would
    * wait for a new one. Count the material as a user of it instead. */
-  function keepShader(record:Kept){
+  function keepShader(record:Kept,material=record._sourceMaterial??record.material){
     const {pipeline}=_pipelines.get(record),{nodeBuilderState}=_nodes.get(record)
     if(!pipeline||!nodeBuilderState)return
-    const material=record._sourceMaterial??record.material
     let own=saved.get(material)
     if(!own)saved.set(material,own=new Set())
     if(own.has(pipeline))return
@@ -54,7 +60,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     record.geometry.removeEventListener('dispose',record.onGeometryDispose)
     record.object.removeEventListener('dispose',record.onObjectDispose)
     record.onGeometryDispose=record.onObjectDispose=()=>{
-      keepShader(record)
+      if(!originals.has(record._sourceMaterial??record.material))keepShader(record)
       // A shape that was made ready and never drawn is no user of its bindings yet. Three would
       // count it off all the same, and destroy the lights and the camera that others still use.
       if(!_bindings.get(record).initialized)record._bindings=[]
@@ -66,6 +72,9 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     const {onDispose}=record
     // Three also ends a record when it needs another one for the same shape.
     record.onDispose=()=>{
+      // Both a change of paint on a live mesh and disposal can end its record.
+      const original=originals.get(record._sourceMaterial??record.material)
+      if(original)keepShader(record,original)
       gone(record)
       onDispose?.call(record)
       left.add(record)

@@ -215,6 +215,12 @@ test('returning to a streamed stop refreshes live departures even at the same cl
   const calls:string[] = [];
   const track = createTrack({[key]:route}, paths, {nextAt(code) { calls.push(code); return []; }});
   const camera = new PerspectiveCamera();
+  track.prepare(camera.position,0)
+  assert.equal(track.furniture.some(row=>row.fixture),false)
+  track.prepare(camera.position,Infinity)
+  assert.ok(track.furniture[0].fixture)
+  assert.equal(track.furniture[0].fixture.group.visible,false)
+  assert.deepEqual(calls,[])
   for (const z of [0,0,400,0]) {
     camera.position.set(20,0,z);
     track.update(camera, {night:0, weather:'clear', season:'summer', time:46800});

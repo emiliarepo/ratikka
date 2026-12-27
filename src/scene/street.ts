@@ -2,6 +2,7 @@ import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
 import {materialOpacity} from 'three/tsl'
+import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
@@ -292,6 +293,7 @@ type Street=T.Object3D|null|undefined
 // A tile can share paint with other streets and even moving cars. Keep the
 // shader nodes and maps, but give this pass its own blend state and lifetime.
 // Material.clone() drops the nodes added by dress() to plain Three materials.
+const fadedOpacity=new WeakMap<Node<'float'>,Node<'float'>>()
 function overlay(base:T.Material){
   const copy=new T.Material(),id=copy.uuid
   Object.assign(copy,base,{uuid:id,transparent:true,forceSinglePass:true,blendColor:new T.Color()})
@@ -300,13 +302,21 @@ function overlay(base:T.Material){
   if(base.transparent){
     // Contact shadows have their own opacity node instead of materialOpacity.
     const {opacityNode}=base as {opacityNode?:Node<'float'>}
-    if(opacityNode)Object.assign(copy,{opacityNode:materialOpacity.mul(opacityNode)})
+    if(opacityNode){
+      let faded=fadedOpacity.get(opacityNode)
+      if(!faded)fadedOpacity.set(opacityNode,faded=materialOpacity.mul(opacityNode))
+      Object.assign(copy,{opacityNode:faded})
+    }
   }else{
     // Apply coverage after cutouts and lighting, leaving alpha tests intact.
+    // Three includes enumerable numbers in the shader key as zero or nonzero.
+    // Blend alpha is a draw-time constant. The first and last frame use the same shader.
+    Object.defineProperty(copy,'blendAlpha',{enumerable:false})
     copy.blending=T.CustomBlending
     copy.blendSrc=T.ConstantColorFactor
     copy.blendDst=T.OneMinusConstantColorFactor
   }
+  shareShaders(copy,base)
   return copy
 }
 

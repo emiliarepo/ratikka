@@ -94,3 +94,30 @@ def test_moved_trees_reach_the_far_view_in_either_form(tmp_path, monkeypatch, sq
     assert after['crowns'] == {'0_0': trees} and after['skyline'] == horizon['skyline']
     files = json.loads((tmp_path/'release.json').read_bytes())['files']
     assert files.keys() == {'city.json', 'horizon.rc', 'tiles/0_0.rc', 'tiles/3_3.rc', *far_view.squares(tmp_path/'city')}
+
+
+def test_regional_relief_keeps_water_trees_roofs_and_release_hash(tmp_path):
+    from compiler import region_relief
+
+    root = tmp_path/'city'
+    horizon = city(root)
+    heights = np.full(SHAPE, 450, '<i2')
+    ground = np.zeros(SHAPE, 'uint8')
+    ground[72, 268] = 255
+    horizon.update(h=base64.b64encode(heights.tobytes()).decode(),
+                   ground=base64.b64encode(ground.tobytes()).decode(),
+                   crowns={'0_0': base64.b64encode(np.array([6400, 0, 0, 1500, 0], '<i2').tobytes()).decode()})
+    pack(root/'horizon.rc', horizon)
+    far_view.cut(root)
+    original = (root/'horizon.rc').read_bytes()
+    (tmp_path/'release.json').write_text(json.dumps(dict(files={'city.json': 'keep'})))
+    trial = region_relief.add(root, tmp_path/'trial')
+    assert (root/'horizon.rc').read_bytes() == original
+    index = far_view.unpack(trial)
+    image = np.frombuffer(base64.b64decode(index.pop('relief')), 'uint8').reshape(79, 139, 2)
+    assert image[18, 66:69].tolist() == [[25, 134], [0, 0], [25, 15]]
+    assert index == far_view.unpack(root/'horizon.rc')
+    first = region_relief.add(root).read_bytes()
+    assert first == trial.read_bytes() == region_relief.add(root).read_bytes()
+    files = json.loads((tmp_path/'release.json').read_bytes())['files']
+    assert files == {'city.json': 'keep', 'horizon.rc': hashlib.sha256(first).hexdigest()}

@@ -1170,7 +1170,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(warming){void prepareStreet(true);void prepareSurfaceFleet()}
       if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),!warming)
       else city.terminus.underground(p)
-      if(warming&&!heavyAdvance)life.traffic?.flow.approach(game.clock,p.x,p.z,3)
+      if(warming&&!heavyAdvance){
+        life.traffic?.flow.approach(game.clock,p.x,p.z,3)
+        track.prepare(p,performance.now()+6)
+        fleet.prepare(game,ctx,p)
+      }
       if(upload&&warming){
         stationsNear(p,()=>optics.warmStreet(passes),true)
       }

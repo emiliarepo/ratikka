@@ -309,7 +309,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
     }
   }
-  function updateRails(x:number,z:number){
+  function updateRails(x:number,z:number,until=Infinity){
     for(const row of sections){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
       if(row.built&&distance>600**2){
@@ -319,6 +319,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
         row.built=false
       }
       if(!row.built&&distance<430**2){
+        if(performance.now()>=until)return
         row.mesh=rails(row.route,row.start,row.end,row.breaks)
         if(row.mesh){
           railLayer.add(row.mesh)
@@ -350,7 +351,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   /** The heads of the lamps on the poles of the wires. */
   const poleLamps:Point[]=[]
   const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer,poleLamps)
-  function updateScenery(x:number,z:number){
+  function updateScenery(x:number,z:number,until=Infinity){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
       if(row.items&&distance>(row.range+280)**2){
@@ -361,6 +362,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
         row.items=null
       }
       if(!row.items&&distance<(row.range+92)**2){
+        if(performance.now()>=until)return
         const items:Resident[]=[]
         row.items=items
         row.build((mesh,layer,_mid,range)=>{
@@ -402,6 +404,18 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     return fixture
   }
   let lastX=NaN,lastZ=NaN
+  // While the Metro is still in the bore, build the same rail sections, wires
+  // and stop signs a few at a time. The first open frame checks all distances.
+  function prepare({x,z}:XZ,until:number){
+    lastX=lastZ=NaN
+    updateRails(x,z,until)
+    if(performance.now()>=until)return
+    updateScenery(x,z,until)
+    for(const row of furniture)if(!row.fixture&&(row.p.x-x)**2+(row.p.z-z)**2<=235**2){
+      if(performance.now()>=until)return
+      ensureStop(row)
+    }
+  }
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
@@ -438,5 +452,5 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,trackBed,update,clearances,ensureStop}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,trackBed,update,prepare,clearances,ensureStop}
 }

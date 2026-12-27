@@ -1,3 +1,5 @@
+import {retail} from './retail.js'
+import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
@@ -5,7 +7,7 @@ import type {FrontRow} from '../solid/fronts.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
-  shops:readonly {x:number;y:number;width:number;kind:string;name:string;id:string}[]
+  shops:readonly {x:number;y:number;width:number;kind:string;name:string;id:string;store?:'entry'|'display'}[]
   doors:readonly {id?:string;x:number;y:number;label:string}[]
   street?:{fi:string;sv:string;right:boolean;y:number}|null
   /** A station has a door below the street sign. */
@@ -84,9 +86,10 @@ export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStr
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */
-export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id}:StreetRow['shops'][number]):ShopLight[]{
+export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id,store}:StreetRow['shops'][number]):ShopLight[]{
   const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
-  const cool=eatery(kind)?.2:kind==='pharmacy'?1:number%5/5,shuts=eatery(kind)?.85:number*37%80/100
+  const cool=eatery(kind)?.2:kind==='pharmacy'?1:number%5/5
+  const shuts=eatery(kind)?.85:store&&kind==='supermarket'?.78:number*37%80/100
   const count=Math.max(1,Math.round(width/4)),part=width/count
   return Array.from({length:count},(_,i)=>{
     const u=x-width/2+part*(i+.5)
@@ -128,9 +131,9 @@ const traders=[
 
 // Fill unsurveyed retail frontage only. Use the actual footprint and
 // pavement grade, leaving a break for the entrance between shops.
-function shoppingStreet(tile:Tile,b:Building,highStreet:boolean):StreetRow[]{
+function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>):StreetRow[]{
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
-    !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<8||
+    !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
     !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
   const rows:StreetRow[]=[]
   for(const [ring] of b.rings){
@@ -143,17 +146,40 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean):StreetRow[]{
       const start=ring[i],end=ring[(i+1)%ring.length]
       const [[x,z],[a,c]]=signed>0?[end,start]:[start,end]
       const length=Math.hypot(a-x,c-z)
-      if(length<7)continue
+      // A shopping block needs room for three eight-metre bays before cuts.
+      if(length<(block?24:7)||block&&!block[1].includes(i))continue
       const dx=(a-x)/length,dz=(c-z)/length
-      const count=Math.max(1,Math.floor(length/8)),pitch=length/count
+      const single=block&&block[0]!=='row'
+      const count=Math.max(1,Math.floor(length/(single?5:8))),pitch=length/count
       const shops:StreetRow['shops'][number][]=[]
       for(let j=0;j<count;j++){
         const key=(b.seed+i*47+j*17)>>>0,u=(j+.5)*pitch
         const at=(d:number,t=0)=>localSurface(tile,x+dx*(u+t)-dz*d,z+dz*(u+t)+dx*d)
         const kerb=at(2)
         if(kerb.blocked||![6,8,10,11,12,13,16,17,19,23,24].includes(kerb.id))continue
-        if(!highStreet&&![4,7,10,14,18].some(d=>[7,13,22,24,25].includes(at(d).id)))continue
-        const width=Math.min(9,pitch-1.42)
+        if(!block&&!highStreet&&![4,7,10,14,18].some(d=>[7,13,22,24,25].includes(at(d).id)))continue
+        const width=single?pitch:Math.min(9,pitch-1.42)
+        if(block){
+          // Keep the entire shop and a walking strip on this tile. The
+          // register already excludes platforms, tracks and fences.
+          if(Math.abs(kerb.y-b.base)>1.2)continue
+          let clear=true
+          const steps=Math.ceil(width/.5)
+          for(let k=0;k<=steps&&clear;k++)for(const d of [.65,1.3,2,2.7]){
+            const p=at(d,(k/steps-.5)*(width-.2))
+            if(p.x<tile.x||p.z<tile.z||p.x>=tile.x+192||p.z>=tile.z+192||
+               ![6,10,11,19,23].includes(p.id)||p.blocked||occupied(tile,p.x,p.z)||Math.abs(p.y-kerb.y)>.24){
+              clear=false
+              break
+            }
+          }
+          if(!clear)continue
+          if(single){
+            const food=block[0]==='food'
+            shops.push({x:u,y:kerb.y,width,kind:food?'supermarket':'shop',name:food?'Ruokakauppa':'Kauppa',id:'s'+b.seed,store:'display'})
+            continue
+          }
+        }
         if([-.47,0,.47].some(f=>{
           const p=at(1.16,f*width)
           return p.blocked||Math.abs(p.y-kerb.y)>.33
@@ -161,8 +187,36 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean):StreetRow[]{
         const [kind,name]=traders[key%traders.length]
         shops.push({x:u,y:kerb.y,width,kind,name,id:'v'+key})
       }
-      if(shops.length)rows.push({wall:[x,z,a,c],shops,doors:[]})
+      // Do not leave an isolated pane or a second entrance across a gap.
+      if(single){
+        let first=0,best=0,longest=0
+        for(let j=0;j<shops.length;j++){
+          if(j&&shops[j].x-shops[j-1].x>pitch+.01)first=j
+          if(j+1-first>longest){best=first;longest=j+1-first}
+        }
+        shops.splice(best+longest)
+        shops.splice(0,best)
+      }
+      if(shops.length>=(block?2:1))rows.push({wall:[x,z,a,c],shops,doors:[]})
     }
+  }
+  // Keep the two faces with the most accessible display space, leaving
+  // the other sides of a freestanding block available for service access.
+  if(block){
+    const span=(row:StreetRow)=>row.shops.reduce((sum,shop)=>sum+shop.width,0)
+    const fronts=rows.sort((a,b)=>span(b)-span(a)).slice(0,2)
+    if(block[0]!=='row'&&fronts.length){
+      const shops=fronts[0].shops
+      // A large store keeps its display by the entrance. Leave the
+      // loading end and side walls solid once the front fills forty metres.
+      const centre=Math.floor(shops.length/2)
+      const bays=Math.round(40/shops[0].width)
+      const start=Math.max(0,centre-Math.floor(bays/2))
+      shops[centre].store='entry'
+      if(fronts.reduce((sum,row)=>sum+span(row),0)>40)
+        return [{...fronts[0],shops:shops.slice(start,start+bays)}]
+    }
+    return fronts
   }
   return rows
 }
@@ -174,7 +228,11 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   if(known)return known
   const district=classifyDistrict({x:tile.x+96,z:tile.z+96})
   const highStreet=typeof b.address==='string'&&/^(Mannerheimintie|Aleksanterinkatu|Runeberginkatu|Hämeentie|Läntinen Brahenkatu|Töölönkatu|Fredrikinkatu|Iso Roobertinkatu) /.test(b.address)
-  const rows=highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet):[]
+  // The city packs low retail buildings as offices. As in the residential
+  // typology, leave taller offices and surveyed shells to their own finish.
+  const block=retail.get(b.id)
+  if(block&&(b.mesh!==false||b.kind!=='office'||!finite(b.floors)||b.floors>2))return []
+  const rows=block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]
   generated.set(b,rows)
   return rows
 }

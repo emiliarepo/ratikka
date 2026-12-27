@@ -143,3 +143,21 @@ def test_a_street_meets_the_stop_but_stays_high_over_the_railway(tmp_path):
     assert changed['faces'][0][2][1::3] == [10., 10.1, 11.]
     assert changed['rim'][0] == [1, 10., 0, 1] and changed['flanks'][0][0] == [3, 10.1, 0, 0]
     assert other == dict(way='other')
+
+
+def test_keep_a_fitted_house_on_the_same_footprint_only(tmp_path):
+    import pytest
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, base in ((old, 10), (stage, 12)):
+        path = folder/'city/tiles/0_0.rc'
+        tile = read(path)
+        tile['buildings'] = [dict(id=name, base=base, rings=[[[[0, 0], [1, 0], [1, 1]]]]) for name in ('a', 'b')]
+        path.write_bytes(gzip.compress(json.dumps(tile).encode()))
+    restore_ground.apply(stage, old/'city', [], houses=[('0_0', 'a', 'ground below the wall')])
+    path = stage/'city/tiles/0_0.rc'
+    tile = read(path)
+    assert [b['base'] for b in tile['buildings']] == [10, 12]
+    tile['buildings'][0]['rings'][0][0][0][0] = -1
+    path.write_bytes(gzip.compress(json.dumps(tile).encode()))
+    with pytest.raises(ValueError, match='footprint'):
+        restore_ground.apply(stage, old/'city', [], houses=[('0_0', 'a', 'ground below the wall')])

@@ -89,6 +89,7 @@ const list=(value:unknown):unknown[]=>Array.isArray(value)?value:[]
 async function audit(web:string,city:string){
   // Station signs measure their text. Their drawing does not matter here.
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>pen})}})
   const {hydrate}=await loadWeb<{hydrate:typeof hydrateFn}>(web,'town/ground/spatial.js','hydrate')

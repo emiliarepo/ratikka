@@ -25,6 +25,18 @@ function room(b:ReturnType<typeof bench>,parts=20,ms=1){
   return {it,group,log}
 }
 
+test('a platform opens before background uploads due at the same time',()=>{
+  const b=bench(),{it,log}=room(b,1),order:string[]=[]
+  b.works.add(function*(){order.push('uploads')},b.works.secondsTo(400)-1e-10)
+  b.works.add(function*(){order.push('earlier')},b.works.secondsTo(370))
+  it.visit(400,false)
+  b.works.run(10,2)
+  assert.deepEqual(order,['earlier'])
+  assert.equal(log.open,1)
+  b.works.run(10)
+  assert.deepEqual(order,['earlier','uploads'])
+})
+
 test('a station is built within the time allowed for a frame, and shows only when it is whole',()=>{
   const b=bench(),{it,group,log}=room(b)
   it.visit(BEGIN+1,false)
