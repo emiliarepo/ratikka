@@ -1,8 +1,9 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {bandRed,bandWhite,metroRed} from '../../parts/platforms/symbols.js'
 import {flightFrame,pairedEscalators,passage} from '../../parts/access/passage.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import {hallEdgeOpen,hallLiftLobby as liftLobby,hallNorth,northWell,westHallSupport,type Rect} from './west-hall.js'
-import {CanvasTexture,FrontSide,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
+import {FrontSide,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -197,12 +198,8 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   // access markers. These are paint, so leave them out of the body index.
   if(typeof document!=='undefined'){
     const sign=(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
-      const canvas=document.createElement('canvas')
-      canvas.width=w;canvas.height=h
-      const c=canvas.getContext('2d')
-      if(!c)return
-      paint(c)
-      const t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace
+      const t=drawnPicture(w,h,paint)
+      t.colorSpace=SRGBColorSpace
       disposers.push(()=>t.dispose())
       return t
     }

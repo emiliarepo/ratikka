@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 // A continuous reflection across the public faces. The differences between
 // the panes come from the room and blind behind each one, in local space.
 import * as T from 'three'
@@ -54,30 +55,27 @@ export function glazing(evening:ReturnType<typeof number>){
 }
 
 export function signage(){
-  const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=256
-  const p=canvas.getContext('2d')
-  if(!p)throw new TypeError('Canvas 2D context unavailable')
-  p.fillStyle='#fffcf1'
-  p.textBaseline='middle'
-  p.textAlign='left'
-  p.save()
-  p.font='bold 112px Arial,sans-serif'
-  const first=p.measureText('ELIELIN').width
-  p.font='112px Arial,sans-serif'
-  p.scale(1000/(first+p.measureText('AUKIO 5').width),1)
-  p.fillText('AUKIO 5',10+first,68)
-  p.font='bold 112px Arial,sans-serif'
-  p.fillText('ELIELIN',10,68)
-  p.restore()
-  p.font='bold 88px Arial,sans-serif'
-  p.textAlign='center'
-  p.fillText('CAFÉ',135,188)
-  p.font='54px Arial,sans-serif'
-  p.fillText('Elielinaukio 5 B',525,189)
-  p.font='bold 84px Arial,sans-serif'
-  p.fillText('5',956,190)
-  const map=new T.CanvasTexture(canvas)
+  const map=drawnPicture(1024,256,p=>{
+    p.fillStyle='#fffcf1'
+    p.textBaseline='middle'
+    p.textAlign='left'
+    p.save()
+    p.font='bold 112px Arial,sans-serif'
+    const first=p.measureText('ELIELIN').width
+    p.font='112px Arial,sans-serif'
+    p.scale(1000/(first+p.measureText('AUKIO 5').width),1)
+    p.fillText('AUKIO 5',10+first,68)
+    p.font='bold 112px Arial,sans-serif'
+    p.fillText('ELIELIN',10,68)
+    p.restore()
+    p.font='bold 88px Arial,sans-serif'
+    p.textAlign='center'
+    p.fillText('CAFÉ',135,188)
+    p.font='54px Arial,sans-serif'
+    p.fillText('Elielinaukio 5 B',525,189)
+    p.font='bold 84px Arial,sans-serif'
+    p.fillText('5',956,190)
+  })
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:.32,toneMapped:false})

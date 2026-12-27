@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {random} from '../../../core/random.js'
 import {
   BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
@@ -36,52 +37,49 @@ type Shade=[number,number,number,number]
 
 function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
   const sea=id===KOIVUSAARI,harbour=id===RUOHOLAHTI
-  const image=document.createElement('canvas')
-  image.width=high?1024:512
-  image.height=high?sheet.height:sheet.height/2
-  const c=image.getContext('2d')!
-  c.scale(image.width/1024,image.width/1024)
-  // Seed the stone, treeline and window pattern; no flicker on rebuild.
-  const rand=random(Number(id))
-  function region(key:Finish,draw:(w:number,h:number)=>void){
-    const rect=sheet.panels[key]
-    if(!rect)return
-    const [x,y,w,h]=rect
-    c.save();c.translate(x,y)
-    c.beginPath();c.rect(0,0,w,h);c.clip();draw(w,h);c.restore()
-  }
-  function fill(color:string|CanvasGradient,x:number,y:number,w:number,h:number){
-    c.fillStyle=color;c.fillRect(x,y,w,h)
-  }
-  function grad(colors:string[],x:number,y:number,w:number,h:number,horizontal=false){
-    const g=c.createLinearGradient(x,y,x+(horizontal?w:0),y+(horizontal?0:h))
-    colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
-    fill(g,x,y,w,h)
-  }
-  function type(t:string,x:number,y:number,size:number,width:number,color='#fff',bold=true){
-    c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';c.fillStyle=color;fitText(c,t,x,y,width)
-  }
-  function grain(w:number,h:number,n:number){
-    if(sheet!==hallSheet)n=Math.ceil(n/5)
-    for(let i=0;i<n;i++)fill(i%2?'#ffffff18':'#1c1e2716',rand()*w,rand()*h,rand()*3+1,1+rand())
-  }
-  region('blade',(w,h)=>{
-    if(sheet===exitSheet){
-      fill('#f4f6f8',0,0,w,h);fill('#007ac9',0,0,w,9)
-      fill('#ffe256',42,17,116,53)
-      type('B',81,58,43,54,'#192834')
-      type('Ulos  Utgång',180,55,42,630,'#192834')
-      type('↑',883,65,57,95,'#007ac9')
-      return
+  const map=drawnPicture(high?1024:512,high?sheet.height:sheet.height/2,(c,image)=>{
+    c.scale(image.width/1024,image.width/1024)
+    // Seed the stone, treeline and window pattern; no flicker on rebuild.
+    const rand=random(Number(id))
+    function region(key:Finish,draw:(w:number,h:number)=>void){
+      const rect=sheet.panels[key]
+      if(!rect)return
+      const [x,y,w,h]=rect
+      c.save();c.translate(x,y)
+      c.beginPath();c.rect(0,0,w,h);c.clip();draw(w,h);c.restore()
     }
-    grad(['#cd101d','#ed1e22','#bc0d14'],0,0,w,h*.53)
-    grad(['#dddfe3','#f9f8f6','#e1e2df'],0,h*.53,w,h*.47)
-    type('M',10,38,43,51)
-    type(fi,78,35,34,385)
-    type(sv,470,35,33,370,'#fff',false)
-    fill('#0767b2',0,45,77,39);fill('#0767b2',w-103,45,103,39)
-    type('↕',12,78,36,22);type('♿︎',37,76,28,34)
-    type('↘',w-96,77,35,30);type(door,w-39,78,37,32)
+    function fill(color:string|CanvasGradient,x:number,y:number,w:number,h:number){
+      c.fillStyle=color;c.fillRect(x,y,w,h)
+    }
+    function grad(colors:string[],x:number,y:number,w:number,h:number,horizontal=false){
+      const g=c.createLinearGradient(x,y,x+(horizontal?w:0),y+(horizontal?0:h))
+      colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+      fill(g,x,y,w,h)
+    }
+    function type(t:string,x:number,y:number,size:number,width:number,color='#fff',bold=true){
+      c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';c.fillStyle=color;fitText(c,t,x,y,width)
+    }
+    function grain(w:number,h:number,n:number){
+      if(sheet!==hallSheet)n=Math.ceil(n/5)
+      for(let i=0;i<n;i++)fill(i%2?'#ffffff18':'#1c1e2716',rand()*w,rand()*h,rand()*3+1,1+rand())
+    }
+    region('blade',(w,h)=>{
+      if(sheet===exitSheet){
+        fill('#f4f6f8',0,0,w,h);fill('#007ac9',0,0,w,9)
+        fill('#ffe256',42,17,116,53)
+        type('B',81,58,43,54,'#192834')
+        type('Ulos  Utgång',180,55,42,630,'#192834')
+        type('↑',883,65,57,95,'#007ac9')
+        return
+      }
+      grad(['#cd101d','#ed1e22','#bc0d14'],0,0,w,h*.53)
+      grad(['#dddfe3','#f9f8f6','#e1e2df'],0,h*.53,w,h*.47)
+      type('M',10,38,43,51)
+      type(fi,78,35,34,385)
+      type(sv,470,35,33,370,'#fff',false)
+      fill('#0767b2',0,45,77,39);fill('#0767b2',w-103,45,103,39)
+      type('↕',12,78,36,22);type('♿︎',37,76,28,34)
+      type('↘',w-96,77,35,30);type(door,w-39,78,37,32)
   })
   // Outside the outer glass: filtered sky, grouped tree crowns and nearby
   // apartment blocks. At Sotkatie keep the waterline visible across the bay.
@@ -225,7 +223,7 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
     type('Laiturit   Perronger',30,192,17,250)
     type('M',287,194,20,19)
   })
-  const map=new CanvasTexture(image)
+  })
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   return map

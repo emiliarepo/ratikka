@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import * as T from 'three'
 import {If,abs,atan,cameraPosition,clamp,cos,diffuseColor,dot,float,floor,fract,fwidth,max,min,mix,normalView,normalWorld,normalize,positionLocal,positionViewDirection,
   positionWorld,reflect,select,smoothstep,step,vec3} from 'three/tsl'
@@ -187,22 +188,19 @@ function signMesh(boards:Board[]){
   const names=Object.keys(labels)
   let map=null
   if(typeof document!=='undefined'){
-    const canvas=document.createElement('canvas')
-    canvas.width=1024;canvas.height=512
-    const ctx=canvas.getContext('2d')
-    if(!ctx)throw Error('REDI sign canvas unavailable')
-    for(const [i,[text,bg,fg]] of Object.values(labels).entries()){
-      const x=i%2*512,y=Math.floor(i/2)*64
-      ctx.fillStyle=bg;ctx.fillRect(x,y,512,64)
-      ctx.save()
-      ctx.translate(x+256,y+33)
-      ctx.font='bold 56px Arial, sans-serif'
-      ctx.textAlign='center';ctx.textBaseline='middle'
-      ctx.scale((text==='M'?385:462)/ctx.measureText(text).width,text==='M'?1.24:1)
-      ctx.fillStyle=fg;ctx.fillText(text,0,0)
-      ctx.restore()
-    }
-    map=new T.CanvasTexture(canvas)
+    map=drawnPicture(1024,512,ctx=>{
+      for(const [i,[text,bg,fg]] of Object.values(labels).entries()){
+        const x=i%2*512,y=Math.floor(i/2)*64
+        ctx.fillStyle=bg;ctx.fillRect(x,y,512,64)
+        ctx.save()
+        ctx.translate(x+256,y+33)
+        ctx.font='bold 56px Arial, sans-serif'
+        ctx.textAlign='center';ctx.textBaseline='middle'
+        ctx.scale((text==='M'?385:462)/ctx.measureText(text).width,text==='M'?1.24:1)
+        ctx.fillStyle=fg;ctx.fillText(text,0,0)
+        ctx.restore()
+      }
+    })
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
   }

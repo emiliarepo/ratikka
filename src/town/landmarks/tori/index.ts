@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import type {Lamp} from "../../../render/optics/lamps.js"
@@ -19,17 +20,17 @@ function frame(x: number,y: number,z: number,a=.054): Frame{
     face:(u,v,angle)=>frame(x+c*u+s*v,y,z-s*u+c*v,a+angle)}
 }
 function graphics(){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=1024
-  const context=canvas.getContext('2d'),batch=new Batch(),uv: number[]=[]
-  if(!context)throw new TypeError('Canvas 2D context unavailable')
-  const g=context
-  const map=new T.CanvasTexture(canvas)
+  const batch=new Batch(),uv: number[]=[]
+  // Placing a panel says what to paint. The upload paints all of them in that order.
+  const strokes: ((g: CanvasRenderingContext2D)=>void)[]=[]
+  const map=drawnPicture(1024,1024,g=>{for(const stroke of strokes)stroke(g)})
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   function panel(x: number,y: number,w: number,h: number,bg: string){
-    g.fillStyle=bg
-    g.fillRect(x,y,w,h)
+    strokes.push(g=>{
+      g.fillStyle=bg
+      g.fillRect(x,y,w,h)
+    })
     return (p: Frame,u: number,h0: number,v: number,width: number,height: number)=>{
       const corner=(a: number,b: number)=>p.at(u+a*width,h0+b*height,v)
       batch.quad(corner(-.5,-.5),corner(.5,-.5),corner(.5,.5),corner(-.5,.5),0xffffff)
@@ -38,10 +39,12 @@ function graphics(){
     }
   }
   function text(str: string,x: number,y: number,size: number,width: number,ink='white'){
-    g.font='900 '+size+'px Arial, sans-serif'
-    g.fillStyle=ink
-    g.textAlign='center'
-    g.fillText(str,x,y,width)
+    strokes.push(g=>{
+      g.font='900 '+size+'px Arial, sans-serif'
+      g.fillStyle=ink
+      g.textAlign='center'
+      g.fillText(str,x,y,width)
+    })
   }
   const name=panel(0,0,768,110,'#c62224')
   text('PYSTYGRILLI',384,93,106,688)
@@ -50,37 +53,41 @@ function graphics(){
   text('HELSINKI',192,202,22,280,'#ffd182')
   for(const [i,row] of ['HAMPURILAISET','MAKKARAPERUNAT','RANSKALAISET','HOT DOG','JUOMAT'].entries()){
     const y=248+i*58
-    g.fillStyle='#631822';g.fillRect(22,y-29,340,43)
+    strokes.push(g=>{g.fillStyle='#631822';g.fillRect(22,y-29,340,43)})
     text(row,192,y,25,310,'#fff4cd')
   }
   const poster=panel(386,112,384,420,'#bd2023')
   text('PYSTYGRILLI',578,173,47,340)
-  g.fillStyle='#fff0c8';g.beginPath();g.arc(578,350,148,0,2*pi);g.fill()
-  for(const [i,color] of ['#e78a26','#8a381d','#ffc833','#649532','#f4ac43'].entries()){
-    g.fillStyle=color;g.beginPath()
-    g.roundRect(454,410-i*32,248,i===4?54:32,i===4?[100,100,10,10]:18);g.fill()
-  }
-  for(let i=0;i<19;i++){g.fillStyle='#fff4c2';g.fillRect(491+i*9,292+(i*17)%23,5,3)}
-  // The kiosk keeps the shutter artwork up during the day.
-  for(let i=0;i<10;i++){
-    g.fillStyle=i%2?'#eea321':'#ffce51'
-    g.fillRect(397+i*7,345+10*Math.sin(i*4),6,79)
-  }
-  g.fillStyle='#892129';g.fillRect(396,396,76,71)
+  strokes.push(g=>{
+    g.fillStyle='#fff0c8';g.beginPath();g.arc(578,350,148,0,2*pi);g.fill()
+    for(const [i,color] of ['#e78a26','#8a381d','#ffc833','#649532','#f4ac43'].entries()){
+      g.fillStyle=color;g.beginPath()
+      g.roundRect(454,410-i*32,248,i===4?54:32,i===4?[100,100,10,10]:18);g.fill()
+    }
+    for(let i=0;i<19;i++){g.fillStyle='#fff4c2';g.fillRect(491+i*9,292+(i*17)%23,5,3)}
+    // The kiosk keeps the shutter artwork up during the day.
+    for(let i=0;i<10;i++){
+      g.fillStyle=i%2?'#eea321':'#ffce51'
+      g.fillRect(397+i*7,345+10*Math.sin(i*4),6,79)
+    }
+    g.fillStyle='#892129';g.fillRect(396,396,76,71)
+  })
   text('GRILLI',434,439,20,69)
   const wc=panel(776,0,244,148,'#18415a')
   text('WC',898,112,110,220)
   const transit=panel(776,152,244,370,'#0875a7')
   text('Rautatientori',898,192,34,220)
   text('Järnvägstorget',898,220,24,220)
-  g.fillStyle='#eef1e6';g.fillRect(791,240,214,260)
-  for(let i=0;i<16;i++){
-    g.fillStyle=i%4?'#94a9b0':'#106894';g.fillRect(800,250+i*15,193-i%3*13,7)
-  }
+  strokes.push(g=>{
+    g.fillStyle='#eef1e6';g.fillRect(791,240,214,260)
+    for(let i=0;i<16;i++){
+      g.fillStyle=i%4?'#94a9b0':'#106894';g.fillRect(800,250+i*15,193-i%3*13,7)
+    }
+  })
   function bay(i: number,n: number,lines: string){
     const x=i%3*340,y=540+Math.floor(i/3)*158
     const sign=panel(x,y,338,150,'#10252d')
-    g.fillStyle='#047bbe';g.fillRect(x,y,115,150)
+    strokes.push(g=>{g.fillStyle='#047bbe';g.fillRect(x,y,115,150)})
     text(String(n),x+57,y+110,94,105)
     text('Rautatientori',x+224,y+36,29,206)
     text('Järnvägstorget',x+224,y+62,22,206)

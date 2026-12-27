@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {complete} from '../../../core/works.js'
 import {normalSteps} from '../../../render/panels.js'
 import * as T from 'three'
@@ -253,24 +254,20 @@ export function* ympyraSteps(){
   group.add(shell)
   // Newly typeset place and service names only. The alpha-tested atlas
   // follows the curve panel by panel with a narrow stand-off from the metal.
-  const canvas=document.createElement('canvas')
-  canvas.width=1024
-  canvas.height=512
-  const ctx=canvas.getContext('2d')
-  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
-  const labels=['YMPYRÄTALO','APTEEKKI','KAHVILA','18']
-  ctx.textAlign='center'
-  ctx.textBaseline='middle'
-  ctx.font='600 108px Georgia, serif'
-  ctx.fillStyle='#fff7e4'
-  ctx.shadowColor='#161819'
-  ctx.shadowOffsetY=6
-  ctx.shadowOffsetX=4
-  labels.forEach((name,n)=>{
-    if(n===3)ctx.setTransform(2,0,0,1,-512,0)
-    ctx.fillText(name,512,n*128+65)
+  const atlas=drawnPicture(1024,512,ctx=>{
+    const labels=['YMPYRÄTALO','APTEEKKI','KAHVILA','18']
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.font='600 108px Georgia, serif'
+    ctx.fillStyle='#fff7e4'
+    ctx.shadowColor='#161819'
+    ctx.shadowOffsetY=6
+    ctx.shadowOffsetX=4
+    labels.forEach((name,n)=>{
+      if(n===3)ctx.setTransform(2,0,0,1,-512,0)
+      ctx.fillText(name,512,n*128+65)
   })
-  const atlas=new T.CanvasTexture(canvas)
+  })
   atlas.colorSpace=T.SRGBColorSpace
   atlas.anisotropy=4
   const vertices: number[]=[],uv: number[]=[],faces: number[]=[]

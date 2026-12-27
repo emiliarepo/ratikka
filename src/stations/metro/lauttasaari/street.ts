@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {contains as inPlan} from '../../../core/triangles.js'
 import {random} from '../../../core/random.js'
 import {clockHands} from '../sornainen/kurvi-bank.js'
@@ -9,7 +10,7 @@ import {gyldenGround as aSurface,gyldenHall as intermediate,gyldenAxes,gyldenOut
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {inclineHalf} from '../../parts/access/inclined-lift.js'
-import {CanvasTexture,Group,Plane,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
+import {Group,Plane,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
 import {cellKey,localSurface,type Tile} from '../../../town/ground/spatial.js'
 import {Batch,stationFrame,type Point,type Station} from '../../parts/platforms/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed,treadClearance} from '../../parts/escalator/index.js'
@@ -287,19 +288,20 @@ function iceGlass(){
 function floorTexture(finish:'granite'|'slate',quality:'light'|'high'){
   if(typeof document==='undefined')return
   const slate=finish==='slate',tile=quality==='high'?128:64,s=tile*4
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=s
-  const ctx=canvas.getContext('2d')!,image=ctx.createImageData(s,s)
-  const noise=random(621)
-  const panels=Array.from({length:16},()=>noise())
-  for(let z=0;z<s;z++)for(let x=0;x<s;x++){
-    const row=Math.floor(z/tile),u=(x+(slate&&row%2?tile/2:0))%s
-    const p=(z*s+x)*4,speck=noise(),n=panels[Math.floor(u/tile)+4*row],joint=u%tile<tile/64||z%tile<tile/64
-    const v=slate?(joint?252:184+19*n+8*Math.sin(z*.34)+21*(speck-.5))
-      :joint?173:222+19*n+35*(noise()-.5)-(speck>.942?143:speck>.64?65:0)
-    image.data[p]=v;image.data[p+1]=v-.5;image.data[p+2]=v-3.4;image.data[p+3]=255
-  }
-  ctx.putImageData(image,0,0)
-  const texture=new CanvasTexture(canvas);texture.colorSpace=SRGBColorSpace
+  const texture=drawnPicture(s,s,ctx=>{
+    const image=ctx.createImageData(s,s)
+    const noise=random(621)
+    const panels=Array.from({length:16},()=>noise())
+    for(let z=0;z<s;z++)for(let x=0;x<s;x++){
+      const row=Math.floor(z/tile),u=(x+(slate&&row%2?tile/2:0))%s
+      const p=(z*s+x)*4,speck=noise(),n=panels[Math.floor(u/tile)+4*row],joint=u%tile<tile/64||z%tile<tile/64
+      const v=slate?(joint?252:184+19*n+8*Math.sin(z*.34)+21*(speck-.5))
+        :joint?173:222+19*n+35*(noise()-.5)-(speck>.942?143:speck>.64?65:0)
+      image.data[p]=v;image.data[p+1]=v-.5;image.data[p+2]=v-3.4;image.data[p+3]=255
+    }
+    ctx.putImageData(image,0,0)
+  })
+  texture.colorSpace=SRGBColorSpace
   texture.wrapS=texture.wrapT=RepeatWrapping;texture.anisotropy=4
   return texture
 }

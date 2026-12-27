@@ -1,4 +1,5 @@
-import {CanvasTexture,FrontSide,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {drawnPicture} from '../../../render/drawn.js'
+import {FrontSide,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {verticalLift,type LiftFloor} from '../../parts/access/vertical-lift.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -134,14 +135,14 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
     releases.push(light.finish(group))
     lights.push((group.children.at(-1) as Mesh<never,MeshBasicMaterial>).material)
     if(typeof document!=='undefined'){
-      const c=document.createElement('canvas');c.width=512;c.height=120
-      const p=c.getContext('2d')!
-      p.fillStyle='#efede0';p.fillRect(0,0,512,120)
-      p.fillStyle='#155582';p.fillRect(0,0,118,120);p.fillStyle='#fff';p.font='bold 65px sans-serif'
-      p.fillText(i===0?'↓':'↑',28,82);p.fillStyle='#212a30';p.font='bold 35px sans-serif'
-      p.fillText('Hissi / Hiss',137,49);p.font='bold 25px sans-serif'
-      p.fillText(i===0?'A · Katutaso / Gatplan':(south?'1   Itään / Österut':'2   Keskusta / Centrum'),137,88)
-      const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
+      const t=drawnPicture(512,120,p=>{
+        p.fillStyle='#efede0';p.fillRect(0,0,512,120)
+        p.fillStyle='#155582';p.fillRect(0,0,118,120);p.fillStyle='#fff';p.font='bold 65px sans-serif'
+        p.fillText(i===0?'↓':'↑',28,82);p.fillStyle='#212a30';p.font='bold 35px sans-serif'
+        p.fillText('Hissi / Hiss',137,49);p.font='bold 25px sans-serif'
+        p.fillText(i===0?'A · Katutaso / Gatplan':(south?'1   Itään / Österut':'2   Keskusta / Centrum'),137,88)
+      })
+      t.colorSpace=SRGBColorSpace
       const sign=new Batch(world,t),s=door-.063,d0=v-.66,d1=v+.66,h=y+2.377
       sign.quad([s,h,d0],[s,h,d1],[s,h+.31,d1],[s,h+.31,d0],0xffffff)
       const dispose=sign.finish(group)
