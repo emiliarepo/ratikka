@@ -961,7 +961,8 @@ def models(slabs, ways, streets, land, ground=()):
         open_ends = entrances(members, ways)
         # A long side can be a single edge all the way from one bank to the other.
         # Cut it at the entrances so that an opening never erases the entire guard.
-        mouths = [open_ends.buffer(.3)] if not open_ends.is_empty and not any(map(is_road, members)) else []
+        split_ends = not any(map(is_road, members)) or not all(map(traversable, members))
+        mouths = [open_ends.buffer(.3)] if split_ends and not open_ends.is_empty else []
         # Nor does a railing stand across a path that crosses the slab at its level.
         paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
