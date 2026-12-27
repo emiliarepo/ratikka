@@ -75,3 +75,16 @@ test('water inherits its bed from the bank, while a quay stays deep',()=>{
   land.update({x:1,z:1},new Map(),18,false)
   assert.deepEqual(Array.from(image.data!.slice(0,4)),[0,0,0,0])
 })
+
+test('a sealed station spreads the shore over frames and an open exit catches up at once',()=>{
+  const land=createLand(.2),eye={x:5,z:5}
+  const active=new Map([0,1,2].map(i=>[i+'_0',tile(i,0,flat(500))]))
+  const shore=()=>[0,1,2].map(i=>dry(land,i*192+10,10))
+  land.update(eye,active,1,true,true)
+  assert.deepEqual(shore(),[true,false,false])
+  land.update(eye,active,1,true,true)
+  assert.deepEqual(shore(),[true,true,false])
+  land.update(eye,active,1,true)
+  assert.deepEqual(shore(),[true,true,true])
+  land.dispose()
+})

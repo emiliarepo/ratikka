@@ -828,12 +828,12 @@ export class CityView {
     this.job?.steps.return()
     this.job=undefined
   }
-  process(timeBudget=this.mobile?.9:1.5){
+  process(timeBudget=this.mobile?.9:1.5,sealed=false){
     const start=performance.now()
     const previous=this.changed
     // A tile that the eye would miss at once is not made to wait, and neither is anything behind a loading screen.
     const waiting=this.renderQueue.reduce((n,{key})=>n+Number(this.loaded.has(key)||this.active.has(key)),0)
-    const urgent=this.preparing||this.hole,end=urgent?Infinity:start+Math.max(timeBudget,Math.min(MOST,TURN+waiting*.5))
+    const urgent=this.preparing||!sealed&&this.hole,end=urgent?Infinity:start+Math.max(timeBudget,Math.min(MOST,TURN+waiting*.5))
     let unfinished=false
     if(this.job){
       const {tile,level}=this.job,at=this.renderQueue.findIndex(r=>r.key===tile.key&&r.level===level)
@@ -920,8 +920,8 @@ export class CityView {
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
   /** Metres of ground above a point, or none where the ground has not loaded. */
-  cover({x,y,z}:T.Vector3){
-    const tile=this.active.get(cellKey(x,z))?.tile
+  cover({x,y,z}:T.Vector3,includeLoaded=false){
+    const key=cellKey(x,z),tile=this.active.get(key)?.tile??(includeLoaded?this.loaded.get(key):undefined)
     return tile?localSurface(tile,x,z).y-y:-Infinity
   }
   /** Whether the eye is under the ground. Unknown ground counts, so nothing goes missing. */
@@ -981,10 +981,10 @@ export class CityView {
       if(selected)this.busy=true
     }else{
       this.skipped=0
-      this.process()
+      this.process(undefined,sealed)
     }
     this.streets?.update(now)
-    this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
+    this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
