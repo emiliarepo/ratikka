@@ -348,6 +348,12 @@ Regional OSM footprints retain single recognised building:material values and ex
 
 The compiler estimates gantries at 48 m intervals with a 2.55 m minimum post offset from all track centrelines. It excludes the authored Helsinki approach, mapped bridges, railway tunnels, platforms and compiled station islands and decks. Wide yards and fragmented ways can have gaps. Messenger spans follow the compiled grade between supports on the same line up to 72 m apart. The sag and five intermediate droppers per span are illustrative.
 
+## Suburban retail frontages
+
+[Retail frontage inventory](../scripts/retail.py) uses the same [BBBike Helsinki extract](https://download.bbbike.org/osm/bbbike/Helsinki/) (SHA-256 `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`, © OpenStreetMap contributors, ODbL 1.0). The city packs retail, commercial and office use together. Only `building=retail` qualifies for the additional displays. A supermarket or convenience store takes a single food frontage. Only a retail shell or mall with several mapped shop nodes gets a row of individual shops. The signs, displays and entrance positions are illustrative.
+
+Run `.venv/bin/python scripts/retail.py .local/sources/extent/osm/Helsinki.osm.pbf web/city > src/town/buildings/shopfronts/retail.ts` against the pinned city when footprints, platforms or track alignments change. The inventory stores stable building IDs and eligible wall indices. It excludes walls near mapped stops, platforms, tracks or tile barriers. The client checks pavement, grade and standing room before placing windows.
+
 ## Coast line snapshots
 
 Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in the local cache under `coast/`. The regional extent uses `osm/west-strip.osm` and the two height sheets. The rest is evidence. The HSL station maps and the agency's design maps, with hashes, are in that guide.
