@@ -104,6 +104,12 @@ export function skylitStations(
   return ids
 }
 
+// A first street network can need about 250 frames to load and settle on a
+// phone. At 20 m/s and ten frames a second, allow 600 m before tile warming.
+export function trafficAhead({stops}:Direction,s:number,skylit:ReadonlySet<string>){
+  return stops.some(stop=>stop.s>=s&&stop.s-s<SKYLIT_UNSEAL+WARM_LEAD+600&&skylit.has(stop.station))
+}
+
 // The western bore ends at the daylight portal. Covered sections farther
 // east still need the street scene for rail, lining and open sightlines.
 export function metroRideSurface({id,bore,surface,stops,points}:Direction,pose:(s:number)=>M300Pose,
@@ -412,7 +418,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     approach.hide(enclosed&&!works.settling?eye:undefined)
     const eyeCover=stage.city.cover(eye)
     const rideView=view==='cab'||view==='saloon'||view==='exterior'
-    let surfaceMode:RideSurface='full'
+    let surfaceMode:RideSurface='full',prepareTraffic=false
     if(own&&j.train&&!j.walking&&enclosed&&rideView){
       if(!j.train.path){
         surfaceMode=metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye,{
@@ -421,13 +427,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
           exterior:view==='exterior',
           cover:eyeCover,
         })
+        prepareTraffic=surfaceMode!=='full'&&!stage.game.roads&&trafficAhead(j.route.direction,j.train.s,skylit)
       }else if(eyeCover>=SEALED){
         // The pocket where trains turn back at Tapiola.
         surfaceMode='sealed'
       }
     }
     const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera,sealed(eye))
-      :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
+      :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode,prepareTraffic)
     if(!presented)throw Error('Metro and street clocks diverged')
     return true
   }

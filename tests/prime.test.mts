@@ -42,6 +42,22 @@ test('in the Metro the streets above wait until their shaders are ready',()=>{
   assert.deepEqual(drawn(),[false,true,false])
 })
 
+test('background uploads give the next platform a turn between rooms and streets',()=>{
+  const {primer,sight,drawn,far,cab,renderer}=setup(),sent:T.Object3D[]=[]
+  renderer.ahead=(_scene,_view,shapes)=>{sent.push(...shapes);return {done:true,ready:Promise.resolve(),dropped:()=>false}}
+  primer.hide({...sight,streets:true})
+  drawn()
+  for(const _ of primer.catchUp());
+  assert.ok(sent.includes(far))
+  assert.ok(!sent.includes(cab))
+  assert.ok(primer.waiting)
+  for(const _ of primer.catchUp());
+  assert.ok(sent.includes(cab))
+  assert.ok(!primer.waiting)
+  assert.deepEqual(drawn(),[true,true,true])
+  primer.dispose()
+})
+
 test('people underground stay, though the numbers of their shape say nothing about where they are',()=>{
   const {primer,sight,drawn,far}=setup()
   far.frustumCulled=false

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
 import type {Direction} from '../web/stations/tunnel/alignment.js'
-import {metroRideSurface,nearDaylight,PORTAL_UNSEAL,SKYLIT_UNSEAL,skylitStations,WARM_LEAD} from '../web/scene/metro-world.js'
+import {trafficAhead,metroRideSurface,nearDaylight,PORTAL_UNSEAL,SKYLIT_UNSEAL,skylitStations,WARM_LEAD} from '../web/scene/metro-world.js'
 import {drawEnclosedMetro,drawSealed} from '../web/scene/stage.js'
 
 const pose=(s:number)=>({x:s,y:-24,z:0,tx:1,tz:0})
@@ -19,6 +19,14 @@ const track:Direction={
 const skylit=new Set(['skylit'])
 const view=(s:number,x=s,route=track,opts?:Parameters<typeof metroRideSurface>[4])=>
   metroRideSurface(route,pose,s,{x,y:-21.5,z:0},{skylit,...opts})
+
+test('street traffic starts before a skylit stop without opening the bore early',()=>{
+  assert.equal(trafficAhead(track,900,skylit),false)
+  assert.equal(trafficAhead(track,1700,skylit),true)
+  assert.equal(view(1700),'sealed')
+  assert.equal(trafficAhead(track,2700,skylit),false)
+  assert.equal(trafficAhead(track,1700,new Set()),false)
+})
 
 test('sealed underground stations stay sealed across cab, saloon, and exterior views while skylit halls and portals restore full outdoors',()=>{
   // West dead-end terminus (like Kivenlahti, 355 m from closed rock end bore[0] === points[0][0]) stays sealed.
