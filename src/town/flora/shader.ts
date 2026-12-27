@@ -262,6 +262,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       tint.assign(select(bark,vec3(grey(own)),own))
     }
     const placed=matrix.mul(vec4(p,1)).xyz.toVar()
+    // Bury the cut end of the winter portrait without lowering its crown.
+    if(level===2&&fade!=='shrub')placed.y.subAssign(u.broadleaf.oneMinus().mul(position.y.oneMinus()).mul(.085))
     if(fade==='shrub'){
       // Leave the crown upright. Bury the uphill corner and extend only
       // the downhill foot to the ground as the card turns about the root.

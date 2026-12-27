@@ -189,7 +189,7 @@ export function createGround(u:GroundUniforms){
     const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
-    If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(120)),()=>{
+    If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
       const around=(x:number,y:number)=>{
         const at=groundUV.add(vec2(x,y).mul(origin.z.mul(1.67)))
         return material(ivec2(floor(clamp(at,vec2(0),dim.sub(2)).add(1))))
