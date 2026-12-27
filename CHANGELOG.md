@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 2.38.0 · 2026-12-27
+
+- Line 4 no longer gets stuck before Tove Janssonin puisto behind a car that waits for people on the platform.
+- Neighbouring old houses have different plaster colours, and on phones they also have a dark stone ground floor and shaded ledges.
+- On phones, windows look right all the way down the street, and the asphalt shows worn wheel tracks.
+- Leaves in bright sunlight stay green instead of turning white.
+- The Metro stops for a moment less often, above all near Finnoo and Aalto-yliopisto.
+
 ## 2.37.0 · 2026-12-27
 
 - Three times as many cars are parked along the kerbs and in the car parks, and they keep off the tram tracks.
