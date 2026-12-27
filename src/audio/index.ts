@@ -1,3 +1,4 @@
+import type {Bicycle} from '../core/cycling.js';
 import type {Rave} from '../life/encounters/popups.js';
 import type {WorkSound} from '../vehicles/workcars/index.js';
 import type {PassingSound} from '../vehicles/long-distance/index.js';
@@ -18,8 +19,8 @@ export interface SoundFrame {
   brake?: number;
   curvature?: number;
   doors?: number;
+  cycling?: Pick<Bicycle,'speed'|'surface'|'pedalling'|'railHits'|'crank'>;
   /** The foot that has just come down, -1 for left and 1 for right, and how much of a run it is. */
-  cycling?: number;
   footfall?: -1 | 0 | 1;
   running?: number;
   distance?: number;
@@ -54,7 +55,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
   let closed = false, unavailable = false, paused = false, silent = false;
   let stock: TramVoice = 'x54', pauseId = 0;
   let previous: Motion | undefined;
-  let freewheel = 0;
+  let nextClick = 0, lastRail = 0, drivingChain = false;
   let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0;
   const random = seeded(612);
 
@@ -84,6 +85,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       if (silent || paused || level < .0001) return;
       voices.hit(out.input, hz, level, duration, delay, q, end, attack, out === birds);
     }
+    let tyre: ReturnType<typeof layer> | undefined;
     const fan = layer(car, .75), floor = layer(car, 1.7), rail = layer(car, .65);
     const gear = layer(car), motor = layer(car), low = layer(car), high = layer(car);
     const flange = layer(curve, 24), ring = layer(curve), slide = layer(entry, 1), servo = layer(entry);
@@ -207,7 +209,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     }
 
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
-      brake = 0, curvature = 0, doors = 0, cycling = 0, footfall = 0, running = 0, distance = 0,
+      brake = 0, curvature = 0, doors = 0, cycling, footfall = 0, running = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
       rave, work, passing, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
@@ -296,7 +298,15 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
 
       const day = ramp(hour, 5, 9) * (1 - ramp(hour, 19, 24));
       const gust = .65 + .21 * Math.sin(time * .43) + .14 * Math.sin(time * .79);
-      const air = .036 + wind * gust * .19 + (inside ? roll * .15 : 0);
+      const bike = view === 'walk' ? cycling : undefined;
+      const riding = ramp(bike?.speed ?? 0, 0, 8);
+      const air = .036 + wind * gust * .19 + (inside ? roll * .15 : 0) + riding * .21;
+      if (bike && riding) {
+        const rough = bike.surface === 'setts' || bike.surface === 'gravel';
+        const pitch = bike.surface === 'snow' ? 390 : rough ? 810 : 1420;
+        tyre ??= layer(ground, .72);
+        tyre(pitch + 280 * riding, Math.sqrt(riding) * (rough ? .085 : .052));
+      } else if (tyre) tyre(900, 0);
       windL(255 + 125 * gust, air);
       windR(425 - 110 * gust, air * .84);
       const wet = weather === 'rain' ? .049 : 0;
@@ -349,13 +359,28 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         hit(car, 1370, .23 * roll, .115, 0, 1.3);
         joint += axle++ % 2 ? 31 + random() * 48 : short ? 1.7 : 1.85;
       }
-      if (view === 'walk' && cycling > .4) {
-        freewheel -= cycling * step;
-        if (freewheel <= 0) {
-          hit(ground, 1180, .009, .032, 0, 2.4);
-          freewheel = .42;
+      if (bike && bike.speed > .4) {
+        if (bike.railHits > lastRail) {
+          hit(ground, 275, .07, .08, 0, 1.4);
+          hit(ground, 1340, .023, .06, .012, 3.2);
         }
-      }
+        // Schedule every click travelled this frame, even on a slow phone.
+        if (drivingChain !== bike.pedalling) nextClick = 0;
+        drivingChain = bike.pedalling;
+        const travel = bike.speed * step;
+        while (nextClick < travel) {
+          const delay = nextClick / bike.speed;
+          if (drivingChain) {
+            hit(ground, 1750, .012 + .008 * Math.abs(Math.sin(bike.crank)), .034, delay, 1.8);
+            nextClick += 5.2 / 48;
+          } else {
+            hit(ground, 2260, .019, .025, delay, 2.8);
+            nextClick += .18;
+          }
+        }
+        nextClick -= travel;
+      } else nextClick = 0;
+      lastRail = bike?.railHits ?? 0;
       if (view === 'walk' && footfall) voices.step(ground, footfall, running, weather === 'snow' ? 2200 : 940);
       if (wet && random() < step * 6) {
         hit(street, 1800 + random() * 3500, .018 + random() * .028, .077, 0, 3.2);
@@ -376,8 +401,8 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       lastBell = c.currentTime;
       if (bicycle) {
         for (const delay of [0, .107]) {
-          hit(car, 2170, .075, .52, delay);
-          hit(car, 3575, .033, .25, delay);
+          hit(ground, 2170, .075, .52, delay);
+          hit(ground, 3575, .033, .25, delay);
         }
         return;
       }
