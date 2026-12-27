@@ -159,12 +159,16 @@ const windowLight=Fn(()=>{
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
   return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
 })
-const cabLight=Fn(()=>{
+const glazingLight=()=>{
   const old=valmet.greaterThan(.5)
   const p=initialLevel.compact?positionGeometry:place
   return throughCab(p,daylight,select(old,p.z.add(4.93),p.z.sub(nose)),
     select(old,.09,.345),select(old,.77,1.08),select(old,2.88,2.55))
-})
+}
+// The Valmet surround and controls use the same interpolated vertex light.
+// Share one varying between those branches and the Artic desk.
+const interpolated=Fn(glazingLight).once()(),detailed=Fn(glazingLight)
+const cabLight=()=>initialLevel.compact?interpolated:detailed()
 const deskLight=Fn(()=>{
   const p=place,depth=p.z.sub(nose)
   // The screens sit on a sloping plane. Their bezels cast a short
