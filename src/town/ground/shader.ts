@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {streetFill} from '../../render/street-sky.js'
+import {streetFill,streetLight} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
@@ -892,7 +892,11 @@ export function createGround(u:GroundUniforms){
     light.directSpecular.mulAssign(beam)
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
-    light.indirectDiffuse.mulAssign(varying(Fn(()=>streetFill(u,world))()))
+    const street=initialLevel.compact?varying(Fn(()=>{
+      const {fill,visible}=streetLight(u,world)
+      return vec4(fill,visible)
+    })()):null
+    light.indirectDiffuse.mulAssign(street?street.xyz:varying(Fn(()=>streetFill(u,world))()))
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.01),()=>{
       // The sky sets the colour of the diffuse bounce from snow.
@@ -916,6 +920,17 @@ export function createGround(u:GroundUniforms){
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       sky.mulAssign(shelter.mul(.81).add(1))
+      if(street){
+        // At either end of a passage the roof occupies less of the sky.
+        // Return soft daylight to dry asphalt only where the sun misses it.
+        const open=smoothstep(.02,.38,street.w)
+        // In open streets the sky already supplies most of the fill.
+        const diffuse=mix(.010,.019,open).mul(mix(1,.45,smoothstep(.22,.46,street.w)))
+        const bounce=diffuse.mul(look.binder).mul(shelter).mul(smoothstep(.02,.24,u.sunDir.y))
+        const flecks=look.speck.mul(.48).add(.76)
+        const grain=clamp(luminance(sky).mul(66),0,1.2).add(.85)
+        sky.addAssign(vec3(.86,.95,1.13).mul(bounce).mul(flecks).mul(grain))
+      }
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.83)))
     })
     // At a shallow angle, the ridges on setts and the sides of

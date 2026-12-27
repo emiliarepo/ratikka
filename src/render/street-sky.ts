@@ -125,7 +125,12 @@ export function streetSky(){
 
 /** Change only skylight. Direct sun, lit windows and street lamps keep their colour. */
 export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
-  if(!u.streetSky.value)return vec3(1)
+  return streetLight(u,p,normal).fill
+}
+
+/** Keep the roof opening before the wall shading curve saturates in deep shade. */
+export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
+  if(!u.streetSky.value)return {fill:vec3(1),visible:float(1)}
   const {map,centre}=u.streetSky.value
   const d=(normal?p.xz.add(normal.xz.mul(4.5)):p.xz).sub(centre).toVar()
   const t=texture(map,d.div(SIZE*4).clamp(-.494,.494).mul(vec2(1,1/3)).add(.5)).level(float(0)).toVar()
@@ -139,7 +144,7 @@ export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
   const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
-  return mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach)
+  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.
