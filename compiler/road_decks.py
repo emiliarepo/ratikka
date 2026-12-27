@@ -868,6 +868,9 @@ def models(slabs, ways, streets, land, ground=()):
 
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
+        # A long side can be a single edge all the way from one bank to the other.
+        # Cut it at the entrances so that an opening never erases the entire guard.
+        mouths = [open_ends.buffer(.3)] if not open_ends.is_empty and not any(map(is_road, members)) else []
         # Nor does a railing stand across a path that crosses the slab at its level.
         paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
@@ -909,13 +912,13 @@ def models(slabs, ways, streets, land, ground=()):
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
                 # Beside the gap in a wide road another bridge often only touches the corner of a long side.
                 touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
-                ring = with_cuts(piece.exterior, paths+touching).round(2)
+                ring = with_cuts(piece.exterior, paths+touching+mouths).round(2)
                 sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
                 middles = sh.line_interpolate_point(sides, .5, normalized=True)
                 d = np.diff(ring, axis=0)
                 rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
                 rail &= sh.distance(middles, shape.boundary) < .1
-                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, sides)):
+                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, middles if mouths else sides)):
                     if not gap.is_empty:
                         rail &= ~sh.dwithin(at_side, gap, .3)
                 for area in paths:
