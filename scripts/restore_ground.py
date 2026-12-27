@@ -2,13 +2,16 @@
 
     python scripts/restore_ground.py STAGE CITY before
     python scripts/restore_ground.py STAGE CITY after
+    python scripts/restore_ground.py STAGE CITY finish
 
 compiler/overrides/restored_places.json lists the places as x, z, metres and why. `before` runs on the packed stage, and
 `after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
 
-Heights, paint, blocked ground, plants and props inside each circle come from CITY, and with `walls` the walls too.
+On a finished city, `finish` keeps the cleared props and trees, moves them with the ground, and updates the lamp
+index and short paths. Apply it once before adding distant relief. In the earlier passes, heights, paint, blocked
+ground, plants and props inside each circle come from CITY, and with `walls` the walls too.
 Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` takes them from CITY. `whole` restores a
-bridge even when the number of slabs changed. `level` lays its slabs along a line between two heights. `raise` lifts
+bridge even when the new bake lost every slab. `level` lays its slabs along a line between two heights. `raise` lifts
 the ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
 when the edge of a circle is steeper than both cities, so move or resize that circle.
 `houses` keeps a fitted building only on its original footprint. `landing` brings adjoining street slabs down at a stop, then limits their climb away from it.
@@ -28,6 +31,7 @@ import shapely as sh
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from compiler import lamp_places, short_paths  # noqa: E402
 from compiler.edges import _runs, _unpack  # noqa: E402
 from compiler.height_owners import AUTHORED  # noqa: E402
 from compiler.objects import encode  # noqa: E402
@@ -70,7 +74,7 @@ def repainted(tile, old, places):
                                              _runs(ao), _runs(bevel)])))
 
 
-def restored(tile, old, places):
+def restored(tile, old, places, finished=False):
     """Change a tile in place. Returns how many lattice points moved."""
     i, k = tile['i'], tile['k']
     grid = np.arange(T+1)
@@ -78,7 +82,8 @@ def restored(tile, old, places):
     before, past = (unpack_heights(t['hPlanes']).astype(float) for t in (tile, old))
     after = np.rint(before+(past-before)*share).astype('<i2')
     move(tile, after)
-    for field, x, z in (('plants', 0, 2), ('props', 1, 3)):
+    fields = () if finished else (('plants', 0, 2), ('props', 1, 3))
+    for field, x, z in fields:
         inside = [[within(places, p[x], p[z]) > 0 for p in t[field]] for t in (tile, old)]
         tile[field] = [p for p, on in zip(tile[field], inside[0]) if not on]+[p for p, on in zip(old[field], inside[1]) if on]
     if tile['factor'] == old['factor']:
@@ -183,7 +188,8 @@ def lower_landing(slabs, x, z, height, radius, grade):
                 point[1] = limit(*point[:3])
 
 
-def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=()):
+def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=(),
+          finished=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -201,7 +207,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         tile = read(stage/'city'/name)
         old = read(city/name)
         heights = [unpack_heights(t['hPlanes']).astype(float) for t in (tile, old)]
-        moved[name] = restored(tile, old, places)
+        moved[name] = restored(tile, old, places, finished)
         if walls:
             walled(tile, old, places)
         if found is not None:
@@ -229,8 +235,8 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         standing = {c['way'] for c in paths['crossings']}
         ways = {base(c) for c in paths['crossings']}
         if whole:
-            if absent := set(whole) - (ways & {base(c) for c in old.values()}):
-                raise SystemExit(f'No such bridge in both cities: {sorted(absent)}')
+            if absent := set(whole) - {base(c) for c in old.values()}:
+                raise SystemExit(f'No such bridge in the source city: {sorted(absent)}')
             paths['crossings'] = [c for c in paths['crossings'] if base(c) not in whole]
             paths['crossings'].extend(c for c in old.values() if base(c) in whole)
         if missing := {*drop, *deck}-standing | set(deck)-set(old) | {way for way, *_ in level}-ways:
@@ -258,6 +264,20 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
                 raise SystemExit(f'No such slab: {sorted(missing)}')
             lower_landing(slabs, x, z, height, radius, grade)
         put('paths.rc', paths)
+        if finished and short_paths.NAME in release['files']:
+            short_paths.save(stage/'city', release['files'])
+    if finished and moved:
+        lamps = read(stage/'city'/lamp_places.NAME)
+        kinds = {tuple(kind): i for i, kind in enumerate(lamps['kinds'])}
+        for name in moved:
+            key = Path(name).stem
+            rows = lamp_places.read(stage/'city'/name)
+            if rows:
+                lamps['tiles'][key] = lamp_places.places(rows, *map(int, key.split('_')), kinds)
+            else:
+                lamps['tiles'].pop(key, None)
+        lamps['kinds'] = list(kinds)
+        put(lamp_places.NAME, lamps)
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')
@@ -269,12 +289,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
-    parser.add_argument('when', choices=('before', 'after'))
+    parser.add_argument('when', choices=('before', 'after', 'finish'))
     args = parser.parse_args()
     places, edges = json.loads(PLACES.read_text())[args.when], []
     circles = [tuple(row[:3]) for row in places.pop('at')]
     lift = [tuple(row[:6]) for row in places.pop('raise', ())]
-    for name, points in apply(args.stage, args.city, circles, found=edges, lift=lift, **places).items():
+    changed = apply(args.stage, args.city, circles, found=edges, lift=lift, finished=args.when == 'finish', **places)
+    for name, points in changed.items():
         print(name, points)
     for step, x, z in edges:
         print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')
