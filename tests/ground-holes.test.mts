@@ -69,8 +69,15 @@ test('what has round sides or follows the eye stays with the shader',()=>{
 })
 
 test('all distant ground of the city opens where its stations say',{skip:root?false:'needs a compiled city'},async t=>{
-  const {stage:{city},stop}=await startGame()
+  const {stage:{city,camera,ctx},stop}=await startGame()
   t.after(stop)
+  // Approach Aalto underground. Between street updates the bore can finish
+  // the queued cuts, so the first open frame has none to do synchronously.
+  city.terrain.cull(-7100,-1630,500,'ahead')
+  await city.terrain.ready()
+  city.terrain.cull(-7100,-1630,500,'ahead')
+  for(let i=0;i<1000;i++)city.underground(camera,ctx,1)
+  assert.equal(city.terrain.cull(-7100,-1630,500),0)
   // A ride through the city at 45 metres a second, 60 frames a second, with eight short steps of work in a frame.
   const steps:number[]=[],ride=async(z:number)=>{
     let late=0

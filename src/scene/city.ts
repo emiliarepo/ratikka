@@ -972,6 +972,9 @@ export class CityView {
     if(phase===3)this.university.update(ctx,p)
     if(phase===6)this.crossings.update(p,true)
     if(phase===9)this.south.update(ctx,camera,true)
+    // A bore gets a street update only every twelfth frame. Use the other
+    // frames to cut distant terrain before the approach needs it all at once.
+    this.terrain.prepare(this.mobile?.9:1.5)
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'=false){
     const p=camera.position,sealed=!!cover
