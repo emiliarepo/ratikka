@@ -81,6 +81,8 @@ Bridges change only where they reach into an area, because the script knows too 
 
 Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
 
+For a finished stage, run `scripts/restore_ground.py STAGE CITY finish` once on a copy before adding regional relief. The source city supplies complete bridges, including missing spans, and buildings on matching footprints. The stage keeps its checked parking and lamps. The command adjusts their heights and refreshes the lamp index and short paths. Check the ends of adjoining bridges, tile edges, rail clearance and closed ways before accepting the copy.
+
 ### Lay only the ground of the whole region
 
 A trial shows the places that you chose. A new rule for the ground can still close a path anywhere else. So before a full bake, lay the ground of the whole region on top of the last bake:
