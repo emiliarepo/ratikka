@@ -110,5 +110,13 @@
     "to": "const by =",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver stays off the rails until the crossing car"
+  },
+  {
+    "name": "cars stop seeing cyclists before those cyclists stop reacting to them",
+    "file": "life/traffic/index.js",
+    "from": "if (a.kind !== 'cycle' || !shown(p))",
+    "to": "if (a.kind !== 'cycle' || !shown(p) || (centre && Math.hypot(p.x-centre.x,p.z-centre.z)>340))",
+    "check": "tests/one-network.test.mjs",
+    "fails": "drivers follow an active cyclist even at the edge"
   }
 ]

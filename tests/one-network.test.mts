@@ -607,3 +607,23 @@ test('a driver stays off the rails until the crossing car has cleared the juncti
     if(i===180)assert.ok(car.x>10,'the driver leaves when the junction clears')
   }
 })
+
+test('drivers follow an active cyclist even at the edge of the street simulation',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  const p:Point[]=[[-100,10,1.675],[100,10,1.675]]
+  const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
+  for(const z of [0,346,380]){
+    const flow=new Flow(net([main]),flat,undefined,0),focus={x:0,z}
+    const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
+      [{kind:'cycle',id:10,edge:0,s:100,speed:2}])
+    const streets=new Streets(flow,{},bikes)
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,34,'car',872,9))
+    for(let i=1;i<=80;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect({x:0,z:0},120)
+      assert.ok(bike.x-car.x>3.25,'the car must stay behind the cyclist')
+      if(i===80)assert.ok(car.x>0&&bike.x>5,'both keep moving')
+    }
+  }
+})
