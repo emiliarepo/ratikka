@@ -43,6 +43,7 @@ export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=f
   if(bike){
     if((bike.label==='Get off'||bike.label==='Ride bike')&&g.walker){
       const target=g.hire.destination(g.walker)
+      if(!bike.full&&target&&g.hire.leaving(target.station,g.elapsed))return {action:'transfer',label:bike.label} as const
       const detail=bike.full?'Rack full':target?'Free dock · '+target.metres+' m':'No free docks'
       return {action:'transfer',label:bike.label,detail} as const
     }

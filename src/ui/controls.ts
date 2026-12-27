@@ -110,11 +110,6 @@ export class Controls{
     for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e))
     window.addEventListener('blur',()=>this.clear())
   }
-  bikeHint(){
-    if(this.pad.active||this.onPad)return 'RT to pedal, LT to brake. Steer with the left stick. RB rings the bell.'
-    if(this.app.settings.touch)return 'Push up to pedal, down to brake. Steer left or right.'
-    return cap('KeyW')+' to pedal, '+cap('KeyS')+' to brake. Steer with '+cap('KeyA')+' and '+cap('KeyD')+' or drag. Right-click for the bell.'
-  }
   /** The control that runs a prompted action on the device in the player's hands. */
   keyFor(action:Prompt['action']){
     const a=this.app

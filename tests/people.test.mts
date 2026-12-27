@@ -20,7 +20,7 @@ const bodies=(group:Group)=>group.children.filter((m):m is Mesh=>m instanceof Me
 /** The points that a mesh really draws. */
 function used({geometry}:Mesh){
   const index=geometry.index!,out=new Set<number>(),{start,count}=geometry.drawRange
-  for(let i=start;i<start+count;i+=3){
+  for(let i=start;i<Math.min(index.count,start+count);i+=3){
     const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
     if(a!==b&&b!==c&&a!==c)out.add(a).add(b).add(c)
   }
@@ -173,6 +173,24 @@ test('a crowd takes a few draws, and nobody is drawn twice while the detail chan
   assert.ok(life.group.children.every(mesh=>!mesh.visible))
   life.dispose()
   assert.equal(life.group.children.length,0)
+})
+
+test('the first rack drawn in follow view already carries the yellow panel',()=>{
+  const life=createLife()
+  try{
+    life.update({time:0,season:'winter',people:[person(playerId,{pose:'cycle',cityBike:'follow'})],eye:null})
+    // Draws can become ready on different frames. Find the rear rack by its red reflector.
+    const rack=life.group.children.find((m):m is InstancedMesh=>{
+      if(!(m instanceof InstancedMesh&&m.visible))return false
+      const {position,color}=m.geometry.attributes
+      for(const i of used(m))if(position.getZ(i)>.74&&position.getY(i)>.7&&color.getX(i)>.7&&color.getY(i)<.1)return true
+      return false
+    })
+    assert.ok(rack)
+    const {position,color}=rack.geometry.attributes
+    assert.ok([...used(rack)].some(i=>position.getZ(i)>.7&&position.getY(i)<.5&&
+      color.getX(i)>.95&&color.getY(i)>.5&&color.getZ(i)<.01))
+  }finally{life.dispose()}
 })
 
 test('the rider keeps the same clothes and helmet when pushing, even after the body leaves the cache',()=>{
