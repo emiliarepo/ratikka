@@ -146,3 +146,47 @@ test('the nearest return skips full racks and keeps dismount available at one',(
   hire.use(hire.offer(p,ground)!,p)
   assert.equal(hire.destination(p),undefined)
 })
+
+test('a glancing wheel coasts along a bench, a frontal hit stops and a stopped rider can turn away',()=>{
+  for(const angle of [0,Math.PI/9,-Math.PI/9]){
+    const game=tramSession('walk'),p=game.walker!
+    const side=angle<0?-1:1
+    Object.assign(p,{x:angle?side*.5+Math.sin(angle)*.5:0,z:.55+Math.cos(angle)*.5,bearing:-angle})
+    game.bikesEnabled=true
+    game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+    game.solids!.stand([{x:0,y:p.y,z:0,r:.25,dz:angle?.68:0,dx:angle?0:.68}])
+    const bike=game.bicycle!
+    bike.speed=4
+    for(let i=0;i<120;i++){
+      game.stride(1/120,{})
+      if(angle)assert.ok(side*p.x>=.5-1e-6)
+      else assert.ok(p.z>=.5-1e-6)
+    }
+    if(angle){
+      assert.ok(bike.speed>3.4&&p.z<-1.5)
+      assert.ok(Math.abs(bike.heading)<1e-6)
+    }else{
+      assert.equal(bike.speed,0)
+      assert.equal(p.x,0)
+      for(let i=0;i<120;i++)game.stride(1/120,{right:1})
+      for(let i=0;i<120;i++)game.stride(1/120,{forward:1})
+      assert.ok(p.x>.6)
+    }
+  }
+})
+
+test('brushing a bin deflects the wheel without crossing its edge',()=>{
+  const game=tramSession('walk'),p=game.walker!
+  Object.assign(p,{x:.42,z:2,bearing:0})
+  game.bikesEnabled=true
+  game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+  game.solids!.stand([{x:0,y:p.y,z:0,r:.2}])
+  const bike=game.bicycle!
+  bike.speed=4
+  for(let i=0;i<120;i++){
+    game.stride(1/120,{})
+    assert.ok(Math.hypot(p.x,p.z)>=.45-1e-6)
+  }
+  assert.ok(p.x>.45&&p.z<-1&&bike.speed>3)
+  assert.ok(bike.heading>0&&bike.heading<=Math.PI/6)
+})
