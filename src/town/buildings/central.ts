@@ -41,8 +41,8 @@ function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:(
     if(mobile&&distance>radius+SIZE)dispose()
     if(model||distance>=radius+SIZE/4)return
     if(!approaching||distance<radius){get();return}
-    // Spend a few milliseconds per frame in the 48 m before the visible edge.
-    const end=performance.now()+3
+    // At 8× the 48 m approach took 31 frames for roughly 125 ms of work.
+    const end=performance.now()+4
     pending??=build()
     do{
       const step=pending.next()
