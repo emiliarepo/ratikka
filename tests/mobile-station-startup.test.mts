@@ -58,3 +58,14 @@ test('each mirror is prepared after the one before, and the target is given back
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)
 }))
+
+test('the phone pause precedes gathering and can leave the page hidden',()=>onPage(async()=>{
+  const scene=new Scene(),events:string[]=[]
+  const display={alone,pauseBeforeView:true,render(){},getRenderTarget(){},setRenderTarget(){}} as unknown as Display
+  const warm=createWarmup(display,scene,()=>{})
+  const pending=warm(()=>events.push('frame'),line=>events.push(line))
+  assert.deepEqual(events,['waiting 2 s before the first view'])
+  Object.assign(document,{hidden:true})
+  await pending
+  assert.deepEqual(events,['waiting 2 s before the first view'])
+}))

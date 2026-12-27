@@ -320,6 +320,8 @@ export class Display extends WebGPURenderer {
   progress=0
   /** The shapes that this frame itself built a shader for, and not those that it only ordered. On a phone, one can take a second. */
   readonly built:string[]=[]
+  /** Diagnostic pause before gathering the first view on a phone. */
+  pauseBeforeView=false
   /** Whether `together` orders all shaders at once. A phone may not hold so many, and draws as usual there. */
   gathers=true
   private gathered:Promise<unknown>[]|undefined
@@ -661,8 +663,12 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   if(display.limitedMemory){
     const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
     display.gathers=!!most
-    if(device&&most)buildFew(device,most)
-    if(most)note(`${most} shaders at a time`)
+    const limit=most??(asked.get('compile')==='2'?2:undefined)
+    if(device&&limit){
+      buildFew(device,limit)
+      note(`${limit} shaders at a time`)
+    }
+    display.pauseBeforeView=asked.get('pauseview')==='2'
   }
   if(asked.has('shadowturns'))display.shadowTurns={one:false}
   if(asked.has('direct')){
