@@ -268,7 +268,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
 export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{grains:T.IUniform<T.Texture>}},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
   nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1,
   /** Told of distant ground some time before its cuts are asked for. */
-  survey?:(x:number,z:number,size:number)=>void){
+  survey?:(x:number,z:number,size:number)=>void,finishSurvey?:(x:number,z:number,size:number)=>Work<void>){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const {step}=far,nx=far.columns-1,nz=far.rows-1
@@ -364,6 +364,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   function* lay({col,row,dx,dz}:Patch,h:HeightField['h']):Work<Laid|null>{
     if(!h.some(t=>t>=18))return null
     const sample={x:x+col*step,z:z+row*step,h}
+    if(finishSurvey)yield* finishSurvey(sample.x,sample.z,step*Math.max(dx,dz))
     const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,step*Math.max(dx,dz))
     yield
     const shape=patchGeometry(sample,dx,dz)

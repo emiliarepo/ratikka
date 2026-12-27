@@ -212,12 +212,17 @@ const city=process.env.RATIKKA_CITY??'web/city'
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null
 
+function stationCanvas(){
+  return new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+}
+
 test('no cut at any ring station leaves a hole in the ground',t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
   const paths=read('paths')
   if(!record(paths)||!record(paths.rata))return t.skip('No ring line')
-  const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  const context=stationCanvas()
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)
@@ -322,8 +327,7 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
     paths.routes['I-0'].stops.find((stop:unknown)=>record(stop)&&stop.name==='Lentoasema'):undefined
   assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number')
   let made=0
-  const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  const context=stationCanvas()
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{made++;return {getContext:()=>context}}}})
   const whole=createRata(paths,true),stepped=createRata(paths,true)
   assert.ok(whole?.terrainCut&&stepped?.terrainCut)
@@ -332,6 +336,15 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
   const expected=whole.terrainCut(x,z,576)
   assert.ok(made>0,'asking at once builds the station')
   assert.match(expected,/discard/)
+  const catching=createRata(paths,true)
+  assert.ok(catching?.terrainCut)
+  const work=catching.finishSurvey(x,z,576)
+  assert.equal(work.next().done,false)
+  for(const _ of work);
+  made=0
+  assert.equal(catching.terrainCut(x,z,576),expected)
+  assert.equal(made,0,'a patch caught up with the survey without forcing its station')
+  catching.dispose()
   const drawn=stepped.group.children.length
   stepped.surveyGround(x,z,576)
   // The clock runs out at once, so every frame takes one step.
@@ -350,8 +363,7 @@ test('a station stays whole while a tile is fitted to it',async t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
   const paths=read('paths'),stops=record(paths)&&record(paths.routes)&&record(paths.routes['I-0'])&&paths.routes['I-0'].stops
   if(!Array.isArray(stops))return t.skip('No ring line')
-  const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  const context=stationCanvas()
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)

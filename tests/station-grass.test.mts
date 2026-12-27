@@ -1,3 +1,4 @@
+import {complete} from '../web/core/works.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ import {createYard} from '../web/town/landmarks/yard/index.js'
 import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {Batch} from '../web/render/mesh.js'
-import {coast,coastIslands} from '../web/stations/rail/coast.js'
+import {coastSteps,coastIslands} from '../web/stations/rail/coast.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {ramps} from '../web/stations/rail/ramps.js'
@@ -227,7 +228,7 @@ test('no wall of a passage and no slab under a platform sticks up through its pa
     for(let s=0;s<=l;s+=.25)for(const r of [-width/2,0,width/2])
       look(`slab near ${a[0].toFixed(0)}, ${a[2].toFixed(0)}`,a[0]+u*s-v*r,a[1]+(b[1]-a[1])*s/l+height/2,a[2]+v*s+u*r,.35)
   }
-  coast(coastIslands<Island>(paths.rata?.islands??[]),batch,new Group(),new Batch())
+  complete(coastSteps(coastIslands<Island>(paths.rata?.islands??[]),batch,new Group(),new Batch()))
   t.diagnostic(looked+' places')
   assert(looked>3000)
   assert.deepEqual([...wrong],[])

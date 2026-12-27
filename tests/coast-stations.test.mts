@@ -1,3 +1,4 @@
+import {complete} from '../web/core/works.js'
 import {sweep,type WallTile} from '../web/town/buildings/walls.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ import {list,numbers,record} from '../web/core/rc.js'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
-import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
+import {coastSteps,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastCrossings,openRailing,openWalls} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
@@ -46,7 +47,7 @@ const mapped=decks.map(([id,x,y,z,u,v,w,width])=>{
 })
 const pen:unknown=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
-const islands=coastIslands(mapped),batch=new StationBatch(),built=coast(islands,batch,new Group(),new Batch())
+const islands=coastIslands(mapped),batch=new StationBatch(),built=complete(coastSteps(islands,batch,new Group(),new Batch()))
 const wells=islands.flatMap(i=>('wells' in i&&Array.isArray(i.wells)?i.wells:[]).filter(wellData))
 const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.length-1]-b[b.length-1])
 
@@ -115,7 +116,7 @@ const beside=(rim:readonly Point[],[x,y,z]:Point)=>rim.some((a,i)=>{
 
 test('platforms of a city without coast trains stay as they are',()=>{
   assert.deepEqual(coastHouses(mapped),[])
-  const none=coast(mapped,new StationBatch(),new Group(),new Batch())
+  const none=complete(coastSteps(mapped,new StationBatch(),new Group(),new Batch()))
   assert.equal(none.links.length+none.lifts.length+none.cuts.length,0)
   // Half a station is no station.
   const [one]=mapped.filter(i=>i.ids[0]==='w34007202')
