@@ -10,6 +10,7 @@ Press **P** to pause or resume. In menus the arrow keys move to the control in t
 
 | Where you are | What to do |
 | --- | --- |
+| On a city bike | Press **E** beside a rack to take or return a bike. Away from the rack, **E** switches between riding and pushing. Pedal with **W**, brake with **S**, steer with **A** and **D** or the mouse, and ring the bell with **B**. Press **C** for the saddle or follow view. |
 | At a stop | Press **T** near the stop to wait for the next tram. Walk through an open door or press **E** beside it. |
 | In the aisle | Use **W A S D** to move. Look down at a free seat and press **E** to sit, or press **K** to choose a seat. |
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
@@ -25,6 +26,12 @@ See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
 Press **H** to hide or restore instruments. Open the map with **M** or a click on the minimap to look around, change the trip or board another tram, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
+
+### City bikes
+
+Use the walking stick on a phone or the left stick on a gamepad. Push up to pedal, pull down to brake, and move sideways to steer. Let go to coast. On a phone, tap the action shown at the rack and use the bell button while riding. On a gamepad use the main action button and ring the bell with **RB**.
+
+Approach tram rails at a wide angle. Allow more braking distance on snow and wet setts. Slow down before turning on snow. After a fall, press **Get up** to continue in the same direction or wait two seconds. Return the bike before boarding a tram.
 
 ### Walking and looking around
 

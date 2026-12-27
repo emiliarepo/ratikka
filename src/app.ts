@@ -876,7 +876,7 @@ export class Player{
       this.game.errand=undefined
       return
     }
-    if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
+    if(this.playing&&!this.game.hire.active&&!this.stage.lens.bird&&this.tickets.action(a))return
     const trouble=this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free?this.shift?.trouble:undefined
     if(trouble&&this.game.mode==='drive'&&troublePrompt(trouble,this.game.train.s,Math.abs(this.game.train.speed))?.action===a&&a==='transfer')return this.trouble.call()
     if(this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free&&this.stage.winter.action(a))return

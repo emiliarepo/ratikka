@@ -39,6 +39,8 @@ function choose(o:Offers):Prompt|null{
 }
 
 export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=false){
+  const bike=g.walking&&g.bikeOffer?.()
+  if(bike)return {action:'transfer',label:bike.label} as const
   if(g.walking)return onFoot((g.railLift?.()??street)?.label,()=>!!g.boardable(),()=>{
     const near=g.nearby(11)
     return near?.stop.code?g.routes[near.key].vehicle==='sm5'?'train':'tram':undefined

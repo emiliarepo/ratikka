@@ -17,7 +17,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {hire?:Session['hire'];bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
@@ -513,16 +513,22 @@ export class Neighbours{
     }
     const {traffic,extra}=this
     if(traffic){
-      const others=[...extra.boxes]
-      for(const a of this.people)if(!a.aboard&&a.pose!=='cycle')
+      const others:(Foreign&{cycle?:boolean})[]=[...extra.boxes]
+      for(const a of this.people)if(a.id!==playerId&&!a.aboard&&a.pose!=='cycle')
         others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed})
-      if(game.mode==='walk'&&game.walker)others.push({...game.walker,tx:1,tz:0,h:.5,w:.5,speed:0})
+      if(game.mode==='walk'&&game.walker){
+        const bike=game.bicycle
+        others.push(bike?{...game.walker,id:playerId,cycle:true,tx:Math.sin(bike.heading),tz:-Math.cos(bike.heading),h:.93,w:.38,speed:bike.speed}
+          :{...game.walker,tx:1,tz:0,h:.5,w:.5,speed:0})
+      }
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
     }
     const actors:RoadUser[]=traffic?.visible(clock,focus)??[]
     this.roadUsers=actors.filter(a=>a.d<320**2)
+    if(game.bicycle&&game.walker)this.roadUsers.push({...game.walker,id:playerId,kind:'cycle',pose:'cycle',
+      yaw:-game.bicycle.heading,speed:game.bicycle.speed,d:0})
     const cars:Neighbours['cars']=[],cycles=[],large:RoadUser[]=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
@@ -553,7 +559,7 @@ export class Neighbours{
       const bike=game.bicycle
       if(bike)this.people.push({id:playerId,x:pose.x,y:pose.y,z:pose.z,yaw:-bike.heading,pose:'cycle',
         speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
-      else this.people.push({id:playerId,...pose,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
+      else this.people.push({id:playerId,...pose,cityBike:game.hire?.pushing?'pushing':undefined,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})

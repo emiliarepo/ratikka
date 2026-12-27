@@ -205,7 +205,11 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
     if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
-    if(person.cityBike)(rental??=part(1,cityPanel,'paint'))(at.base)
+    if(person.cityBike==='pushing'){
+      const base=standing(person).multiply(frame.makeTranslation(.47,0,-.12))
+      ;(rental??=part(1,cityPanel,'paint'))(base)
+      ;(hireBike??=bicycles(part,true))(base,0xffc400,0)
+    }else if(person.cityBike)(rental??=part(1,cityPanel,'paint'))(at.base)
     if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
