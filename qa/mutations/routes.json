@@ -94,5 +94,13 @@
     "to": "return this.waitingForCycle.get(id);",
     "check": "tests/one-network.test.mjs",
     "fails": "a stopped tram lets the cyclist clear the head"
+  },
+  {
+    "name": "a rider takes the gap a tram left for another cyclist",
+    "file": "life/traffic/index.js",
+    "from": "t.clearing !== undefined && t.clearing === a.actor.id",
+    "to": "t.clearing !== undefined",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
   }
 ]

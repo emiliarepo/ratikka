@@ -90,8 +90,9 @@ const p = {x:-20, y:0, z:0, tx:0, tz:1, h:2.4, w:.97}
 const path = [p, ...Array.from({length:16}, (_, i) => ({...p, x:-19+i, tx:1, tz:0}))]
 const turnRequest = {path, exit:0, actor:{p}, rails:[]}
 const t1 = {key:'t1'}
-const blocked = inputs.map(([claim, room, doors, draining]) => {
-  const t2 = {key:'t2', s:0, x:1, z:0, tx:-1, tz:0, speed:0, claim, doors}
+const blocked = inputs.map(([claim, room, doors, draining, id, clearing]) => {
+  turnRequest.actor.id = id
+  const t2 = {key:'t2', s:0, x:1, z:0, tx:-1, tz:0, speed:0, claim, doors, clearing}
   const clearance = {blocker:()=>undefined, room:()=>room}
   const queues = new Map([[t1, new Set(draining ? [p] : [])]])
   return rail.opposed(turnRequest, [t2], clearance, queues) === t2
@@ -99,8 +100,9 @@ const blocked = inputs.map(([claim, room, doors, draining]) => {
 console.log(JSON.stringify(blocked))
 """
     cases = [[0, .2, False, True], [1, .1, False, True], [1, .101, False, True],
-             [1, .1, True, True], [1, .1, False, False]]
-    assert run_controller(cases, probe) == [False, False, True, True, True]
+             [1, .1, True, True], [1, .1, False, False],
+             [1, .1, False, False, 7, 7], [1, .1, False, False, 8, 7]]
+    assert run_controller(cases, probe) == [False, False, True, True, True, False, True]
 
 
 def test_ring_occupant_can_leave_after_capacity_denial():

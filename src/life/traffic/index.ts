@@ -570,7 +570,7 @@ function* railIndexSteps(routes:Routes){
     const lines=nearbyLines(key(actor.x,actor.z))
     if(!lines)return
     for(const t of trams){
-      if(!timed(t)||t.parked||!t.speed&&t.clearing===a.actor.id)continue
+      if(!timed(t)||t.parked||!t.speed&&t.clearing!==undefined&&t.clearing===a.actor.id)continue
       // Check the opposing turn before granting entry. Waiting until the
       // driver is on the adjacent track can strand it across that track.
       const turning=!t.speed&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
