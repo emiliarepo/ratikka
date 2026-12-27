@@ -528,9 +528,12 @@ export class Flow{
   // Quieter hours leave some of them out, so a departure keeps its driver.
   private slots(link:number){
     const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e]
-    // A counted arterial with multiple through lanes can carry a vehicle
-    // every 3.6 seconds per lane during the peak.
-    const most=net.rank[e]===5?1650:this.arterial(e)?lanes>1?1000:700:net.rank[e]>2?560:300
+    // An undivided arterial can feed the wider junction beyond it in
+    // single file. Allow a 2.5 s headway there. Actual entry still needs
+    // a gap in the stream and a clear approach from the preceding road.
+    const single=this.arterial(e)&&net.forward[e]===1&&net.back[e]===1&&
+      this.exits(e,!!(lane&4)).some(x=>Math.abs(x.angle)<.5&&this.arterial(x.f))
+    const most=net.rank[e]===5?1650:this.arterial(e)?single?1440:lanes>1?1000:700:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
@@ -915,19 +918,16 @@ export class Flow{
     // Whoever finds no gap between the trams that is long enough for their way round takes the next exit instead.
     if(!this.crosses(i,rest,at,t)&&!(this.wait[i]>30&&this.circle(this.goal[t])&&this.crosses(i,rest,at,t,6)))return false
     if(this.until[t]<=this.now){
-      const a=this.source[t],b=this.goal[t],e=this.owner[a]>>3,f=this.owner[b]>>3
-      const main=this.smooth[t]&&this.arterial(e)&&this.arterial(f)&&
-        !this.zones[a].length&&!this.zones[b].length&&this.zones[t].every(z=>!z.along)
-      const busy=this.wait[i]>6||this.clash[t].some(u=>(main||this.level[u]>=this.level[t])&&this.comes(u,6))
+      const busy=this.wait[i]>6||this.clash[t].some(u=>this.level[u]>=this.level[t]&&this.comes(u,6))
       for(const u of this.clash[t])this.until[u]=0
       if(busy){
         // A through group can also cross rails between two clear lanes.
         // Each driver still needs a fresh tram gap and a free exit above.
-        const through=this.smooth[t]&&this.arterial(e)&&!this.onTracks(a,t)
-        // If a side street is waiting, share the green in proportion to
-        // demand, capped at three groups so it gets another turn.
-        const groups=main?Math.min(3,this.net.daily[e]/estimatedDaily[3]):through?2:1
-        this.until[t]=this.now+Math.round(green*groups)
+        const a=this.source[t],b=this.goal[t]
+        const through=this.smooth[t]&&this.arterial(this.owner[a]>>3)&&
+          (!this.onTracks(a,t)||this.arterial(this.owner[b]>>3)&&!this.zones[a].length&&!this.zones[b].length&&
+            this.zones[t].every(z=>!z.along))
+        this.until[t]=this.now+(through?green*2:green)
       }
     }
     return true

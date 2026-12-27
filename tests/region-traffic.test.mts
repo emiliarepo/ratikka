@@ -498,3 +498,25 @@ test('both through lanes stay in use where an arterial widens to three lanes',()
   assert.equal(lanes.size,3)
   for(const ids of lanes.values())assert.ok(ids.size>5)
 })
+
+test('both arterial lanes can merge past a side street without touching',()=>{
+  const main={oneway:true,back:0,daily:30000}
+  const roads=[way([-1500,0,0,0],4,{...main,forward:2}),way([0,0,1500,0],4,main),
+    way([0,0,0,900],1,{oneway:true,back:0})]
+  const flow=new Flow(build(roads,bounds),flat),before=new Map<number,number>(),passed=new Map<number,Set<number>>()
+  for(let i=0;i<1800;i++){
+    flow.advance(at+i/10,0,20)
+    const cars=flow.visible(at+i/10,0,20).filter(a=>Math.abs(a.x)<90&&Math.abs(a.z)<12)
+    for(const a of cars){
+      if(a.x< -30)before.set(a.id,Math.round(a.z))
+      const z=before.get(a.id)
+      if(z===undefined||a.x<30)continue
+      const ids=passed.get(z)??new Set<number>()
+      ids.add(a.id);passed.set(z,ids)
+    }
+    const bodies=cars.map(box)
+    bodies.forEach((a,j)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,bodies[k],-.25),'touch at '+a.x+','+a.z)})
+  }
+  assert.equal(passed.size,2)
+  for(const ids of passed.values())assert.ok(ids.size>5)
+})

@@ -83,7 +83,12 @@ device. Ship this client together with the city containing the access rules and 
   before the point where two paths first touch. After 12 to 31 seconds, longer the larger the main
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
-  light would. A straight arterial movement away from rails gets up to sixteen seconds.
+  light would. A through movement on a counted arterial gets up to sixteen seconds off the rails.
+  Where both approach and exit are clear of tracks, traffic continuing along a counted arterial
+  can get the same sixteen seconds across a tram crossing. Every car still checks for a gap between trams
+  and space beyond the tracks.
+- Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
+  of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
 - When stopped before an earlier crossing, a driver gives back an unused turn
   reservation that keeps another driver in front of a tram.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
@@ -219,7 +224,7 @@ after the last available daily count. That figure cannot set a target for throug
 
 The 16:30 rides in `qa/wait_circles.mts` count moving passenger cars once a
 second before arrival. The CAB line gives the median and the number of seconds
-with none visible. It uses the front section of the tram, a centred desktop
+with none visible. SECTION splits those seconds by the last stop reached. It uses the front section of the tram, a centred desktop
 view at 16:9 and 66° vertical field of view, and a 150 m radius. A building
 roof above the sightline to the car excludes it. This estimate omits occlusion
 by window pillars, trees and other vehicles.
