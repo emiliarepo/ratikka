@@ -55,7 +55,7 @@ import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {createFlora} from '../town/flora/index.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
-import {createZoo} from '../town/landmarks/zoo/index.js'
+import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
@@ -290,6 +290,7 @@ export class CityView {
   junatie?:ReturnType<typeof createJunatie>
   piers?:ReturnType<typeof createPiers>
   zoo?:ReturnType<typeof createZoo>
+  private zooJob?:ReturnType<Works['add']>
   level:Level
   get mobile(){return this.level.compact}
   reader:TileReader
@@ -872,9 +873,17 @@ export class CityView {
       const tile=this.ground.tiles.get(cellKey(x,z))
       return tile?localSurface(tile,x,z).y:4.88
     }
-    this.zoo=createZoo({ground})
-    this.layers.landmarks.add(this.zoo.group)
-    freezeTree(this.zoo.group)
+    // Keep the horizon model until the last batch is ready. A journey
+    // starting here finishes it behind the loading screen.
+    this.zooJob??=this.landmarkWork.add(()=>this.buildZoo(ground),0)
+    if(this.preparing)this.landmarkWork.force(this.zooJob,()=>!!this.zoo)
+  }
+  private *buildZoo(ground:(x:number,z:number)=>number):Steps{
+    const zoo=yield* zooSteps({ground})
+    this.layers.landmarks.add(zoo.group)
+    freezeTree(zoo.group)
+    this.zoo=zoo
+    this.zooJob=undefined
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
@@ -963,7 +972,7 @@ export class CityView {
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
       this.force=false
     }
-    if(this.landmarks.length)this.landmarkWork.run(3,1)
+    if(this.landmarks.length||this.zooJob)this.landmarkWork.run(3,1)
     // Avoid stacking a skyline rebuild, a street mesh and a reflection
     // on the same frame at the 34 m streaming boundary. At eight times the speed every frame of a phone is
     // busy, so a hole in the ground does not wait, and nothing waits for more than two frames.
