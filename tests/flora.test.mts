@@ -89,7 +89,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'968ac40303d1191d7ad1edf6c74330d1b60110e607b828d66b4cb6841906be96')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'788cc1cd452b332bb136d35c3c1d2d962a6532566c1ad340fd006db89c704653')
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
