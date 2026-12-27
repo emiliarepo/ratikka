@@ -17,7 +17,6 @@ interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;sta
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
-  roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
   /** Places in front of shop windows nearby. */
@@ -38,7 +37,7 @@ import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken,type Spot} from './windows.js'
 import {UNSEEN} from './fade.js'
-import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
+import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
 import {complete} from '../../core/works.js'
@@ -307,7 +306,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -332,7 +331,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const first=!beside?.47:!known&&!reset&&d<100**2&&off(p)<UNSEEN?1:.2
       return d*(framed(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(known?.42:1)
     }
-    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads)
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
