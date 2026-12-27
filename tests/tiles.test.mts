@@ -348,11 +348,15 @@ for(const mobile of [true,false])test('a tile far away is built over several pic
 
 test('a street directly above a sealed platform builds in steps until the exit',async t=>{
   const {view,ground,clock}=await slowTile(t,20,true)
+  const eye=new Vector3(3*192+10,-20,10)
+  assert.equal(view.cover(eye),-Infinity)
+  assert.ok(view.cover(eye,true)>10)
   view.process(undefined,true)
   assert.ok(clock.steps>0&&clock.steps<10)
   assert.equal(ground.tiles.size,0)
   view.process()
   assert.equal(ground.tiles.size,1)
+  assert.equal(view.cover(eye),view.cover(eye,true))
   assert.equal(clock.steps,10)
 })
 

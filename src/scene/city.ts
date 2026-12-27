@@ -920,8 +920,8 @@ export class CityView {
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
   /** Metres of ground above a point, or none where the ground has not loaded. */
-  cover({x,y,z}:T.Vector3){
-    const tile=this.active.get(cellKey(x,z))?.tile
+  cover({x,y,z}:T.Vector3,includeLoaded=false){
+    const key=cellKey(x,z),tile=this.active.get(key)?.tile??(includeLoaded?this.loaded.get(key):undefined)
     return tile?localSurface(tile,x,z).y-y:-Infinity
   }
   /** Whether the eye is under the ground. Unknown ground counts, so nothing goes missing. */

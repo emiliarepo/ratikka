@@ -305,7 +305,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   /** Whether the eye is so far down that anything outdoors could only show through a gap. */
   function sealed(eye:T.Vector3){
-    if(stage.city.cover(eye)<SEALED)return false
+    // A loaded tile can tell us the depth before its street meshes are ready.
+    if(stage.city.cover(eye,true)<SEALED)return false
     const {x,y,z}=journey.person,at:Point=[x,y,z],station=journey.station.id
     return !street?.portals.componentsAt(station)?.some(d=>d.skylit?.(at)||d.contains(at)&&d.streetSight?.(at))&&
       !westRooms.some(west=>west.station===station&&(west.streetSight(at)||west.skylit(at)))
