@@ -7,10 +7,9 @@ import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
+import {Points,type Lines} from '../../core/route.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
-interface Track {points:readonly (readonly number[])[];vehicle?:string}
-const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a low deck. */
 export type Raised=(x:number,z:number,y:number)=>unknown
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
@@ -34,20 +33,23 @@ export function drift(x:number,z:number){
   return (at(i,k)*(1-a)+at(i+1,k)*a)*(1-b)+(at(i,k+1)*(1-a)+at(i+1,k+1)*a)*b
 }
 
-interface Span {points:Track['points'];first:number;end:number;keep:number}
+interface Span {points:Points;first:number;end:number;keep:number}
 type Rails=ReadonlyMap<string,readonly Span[]>
 
 /** Index consecutive segments by the square of their starting point. Snow
  * and street furniture share the route survey instead of copying both ends. */
-export function railMap(routes:Record<string,unknown>):Rails{
+export function railMap(routes:Lines):Rails{
   const map=new Map<string,Span[]>()
-  for(const {points,vehicle} of Object.values(routes).filter(isTrack)){
-    const keep=vehicle==='sm5'?TRAIN:TRAM
+  for(const {points:survey,vehicle} of Object.values(routes)){
+    const points=Points.of(survey),keep=vehicle==='sm5'?TRAIN:TRAM
     for(let first=0;first+1<points.length;){
-      const x=Math.floor(points[first][0]/CELL),z=Math.floor(points[first][2]/CELL)
+      const x=Math.floor(points.x(first)/CELL),z=Math.floor(points.z(first)/CELL)
       let end=first+1
-      while(end+1<points.length&&Math.floor(points[end][0]/CELL)===x&&Math.floor(points[end][2]/CELL)===z)end++
-      const key=x+'_'+z,span={points,first,end,keep},row=map.get(key)
+      while(end+1<points.length&&Math.floor(points.x(end)/CELL)===x&&Math.floor(points.z(end)/CELL)===z)end++
+      const key=x+'_'+z,row=map.get(key),count=end-first+1
+      // Variants and duties of a line run over the same survey. One span speaks for all of them.
+      if(row?.some(o=>o.keep===keep&&o.end-o.first===end-first&&points.shares(first,count,o.points,o.first))){first=end;continue}
+      const span={points,first,end,keep}
       if(row)row.push(span)
       else map.set(key,[span])
       first=end
@@ -83,7 +85,7 @@ function railsOf(tile:Tile,rails:Rails){
   for(let i=i0-1;i<=i0+SIZE/CELL;i++)for(let k=k0-1;k<=k0+SIZE/CELL;k++){
     const row=rails.get(i+'_'+k)??[]
     for(const {points,first,end,keep} of row)for(let s=first;s<end;s++){
-      const [x,y,z]=points[s],next=points[s+1],rail={x,y,z,dx:next[0]-x,dy:next[1]-y,dz:next[2]-z,keep}
+      const [x,y,z]=points.at(s),next=points.at(s+1),rail={x,y,z,dx:next[0]-x,dy:next[1]-y,dz:next[2]-z,keep}
       if(from.at(x,z)?.some(o=>o.x===x&&o.y===y&&o.z===z&&o.dx===rail.dx&&o.dy===rail.dy&&o.dz===rail.dz&&o.keep===rail.keep))continue
       from.add(rail,x,z)
       found.push(rail)
@@ -320,7 +322,7 @@ type Snow=T.Mesh<T.InstancedBufferGeometry>
 interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;near:Snow|null;far:Snow|null}
 
 /** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised,removed?:Removed){
+export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?:Removed){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
@@ -377,7 +379,7 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
         const tracks=rails.get(i+'_'+j)
         if(!tracks)continue
         for(const {points,first,end,keep} of tracks)for(let k=first;k<end;k++){
-          const a=points[k],b=points[k+1],u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
+          const a=points.at(k),b=points.at(k+1),u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
           const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz||1)))
           const floor=a[1]+t*(b[1]-a[1])
           if((u-t*dx)**2+(v-t*dz)**2<(keep+1.2)**2&&Math.abs(y-floor)<3)return false

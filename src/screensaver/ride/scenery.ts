@@ -3,7 +3,7 @@ import {roof} from '../../ui/photo/roofs.js'
 import {interior,isScenery} from '../../vehicles/stock.js'
 import {box,type Box} from '../../ui/photo/roofs.js'
 import type {Clearance} from '../../scene/clearance.js'
-import type {Route,Routes} from '../../core/route.js'
+import {Points,type RouteData,type Routes} from '../../core/route.js'
 import type {Session} from '../../travel/session.js'
 import type {DutyTable} from '../../travel/duties.js'
 import type {Footing,Place,Scenery} from './shots.js'
@@ -11,10 +11,10 @@ import type {Footing,Place,Scenery} from './shots.js'
 const CELL=8,SIZE=192
 const id=(i:number,k:number)=>i+65536*k
 /** All tracks of the city, in squares, for the question how near the next one is. */
-export function tracks(routes:Iterable<Pick<Route,'points'>>){
+export function tracks(routes:Iterable<Pick<RouteData,'points'>>){
   const cells=new Map<number,number[]>(),seen=new Set<string>()
-  for(const {points} of routes)for(let n=0;n<points.length;n+=2){
-    const [x,y,z]=points[n],key=Math.round(x)+' '+Math.round(y/3)+' '+Math.round(z)
+  for(const points of [...routes].map(r=>Points.of(r.points)))for(let n=0;n<points.length;n+=2){
+    const [x,y,z]=points.at(n),key=Math.round(x)+' '+Math.round(y/3)+' '+Math.round(z)
     // Lines that share a track have the same points.
     if(seen.has(key))continue
     seen.add(key)

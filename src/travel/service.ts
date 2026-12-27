@@ -117,6 +117,8 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
         row.length !== undefined && !(finite(row.length) && row.length > 0))
       throw Error('timetable.rc '+key+' row '+i+' needs a valid train')
     checkTimes(row,key,count)
+    // Most trips have the same minutes in both lists, and nobody changes the lists of a trip.
+    if (row.arrivals.every((t,i) => t === row.departures[i])) row.departures = row.arrivals
   }
 }
 

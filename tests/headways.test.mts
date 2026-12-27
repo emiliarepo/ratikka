@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Route,angle} from '../web/core/route.js'
+import {Points,Route,angle} from '../web/core/route.js'
 import {alignment,deckIndex,measurements,ride,stations,surfaces,terrain} from '../qa/headways.mjs'
 
 test('terrain uses b-c diagonal at every mesh stride',()=>{
@@ -63,7 +63,9 @@ test('sweep covers both ends and flags a sideways kink and detached car',()=>{
     return stats.report().failures.map(f=>f.name)
   }
   assert.deepEqual(measure(),[])
-  route.points[25][2]=.5
+  const kinked=[...route.points]
+  kinked[25][2]=.5
+  Object.assign(route,{points:Points.of(kinked)})
   const sections=route.sections.bind(route)
   route.sections=(s,lengths)=>{
     const cars=sections(s,lengths)
@@ -113,11 +115,7 @@ test('ride rejects a new vehicle even on the same scheduled trip',()=>{
 test('only the surveyed Helsinginkatu climb gets the packed grade tolerance',()=>{
   function rejected(x:number,z:number,grade:number){
     const route=line()
-    for(const p of route.points){
-      p[1]=p[0]*grade
-      p[0]+=x
-      p[2]+=z
-    }
+    Object.assign(route,{points:Points.of([...route.points].map(([u,,v])=>[u+x,u*grade,v+z]))})
     const stats=measurements(route),visit=alignment(route,angle,stats.check)
     for(const p of stations(route))visit(p)
     return stats.report().failures.some(f=>f.name==='grade')

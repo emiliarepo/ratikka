@@ -58,7 +58,7 @@ test('cross Hiekkasilta on every lane without dropping through either bank',{ski
   if(routes['13-0']){
     assert.equal(rails.size,0,'avoid secondary duplicates of active tracks')
     for(const key of ['13-0','13-1']){
-      const inside=routes[key].points.filter(([x,,z])=>ground.levels.secondary(x,z)?.source===deckWay)
+      const inside=[...routes[key].points].filter(([x,,z])=>ground.levels.secondary(x,z)?.source===deckWay)
       assert.ok(inside.length>=17,key+' missing canal span')
       for(const [x,y,z] of inside)
         assert.ok(Math.abs(y-bridgeLevel(axis,x,z)-.035)<.001,key+' railhead')

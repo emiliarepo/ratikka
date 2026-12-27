@@ -150,7 +150,7 @@ function ride(route:Route,keys:ReadonlySet<string>,mobile:boolean,latency:(at:nu
   for(let t=-10;t<0;t+=step){load(t);city.process()}
   for(let t=0;t<seconds&&s<route.last-60;t+=step){
     load(t)
-    const speed=(kmh||route.speed[Math.round(s/route.step)])/3.6
+    const speed=(kmh||route.speed.at(Math.round(s/route.step)))/3.6
     session.most=streetsAhead({mode:'ride',rate:8,train:{s,speed,direction:1},route} as unknown as Parameters<typeof streetsAhead>[0],at=>city.stands(at))
     const before=session.tempo
     session.advance(step)

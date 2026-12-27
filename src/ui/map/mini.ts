@@ -166,7 +166,7 @@ export class Minimap {
     })
     return {x,y,z,bearing:g.pose.bearing,speed:Math.abs(t.speed),walk:false,ahead,hero:{key:route.key,make:()=>{
       const gap=Math.max(1,Math.round(8/route.step)),path:XY[]=[]
-      for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=gap)path.push([route.points[i][0],route.points[i][2]])
+      for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=gap)path.push([route.points.x(i),route.points.z(i)])
       return {line,path,stops:route.stops.flatMap(({x,z}):XY[]=>x!==undefined&&z!==undefined?[[x,z]]:[])}
     }}}
   }

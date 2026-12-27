@@ -1,5 +1,8 @@
+import {Points} from '../../core/route.js'
+
 /** The middle of a track: x, y and z last in each point. Points stand at most 32 m apart. */
-export type Line=readonly (readonly number[])[]
+export type Line=Points|readonly (readonly number[])[]
+const pointOf=(line:Line,n:number):readonly number[]|undefined=>n>=line.length?undefined:line instanceof Points?line.at(n):line[n]
 /** Blocks of 32 m hold cells of 2 m. Small blocks keep each build short. Animals act within
  * three by three tiles, or 400 blocks with the edges, so none is built twice on one street. */
 const BLOCK=32,KEPT=512
@@ -16,16 +19,20 @@ const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
 export function trackIndex(lines:readonly Line[]){
   // Which points of each line lie in a block, read once while the city loads.
   const ranges=new Map<number,[Line,number,number][]>()
+  const add=(at:number,line:Line,from:number,to:number)=>{
+    const list=ranges.get(at)
+    if(!list){ranges.set(at,[[line,from,to]]);return}
+    // Services on the same track share its points, up to the first one after the block.
+    if(line instanceof Points&&list.some(([other,first,last])=>last-first===to-from&&other instanceof Points&&
+      line.shares(from,to-from+2,other,first)))return
+    list.push([line,from,to])
+  }
   for(const line of lines){
     let from=0,at=NaN
     for(let n=0;n<=line.length;n++){
-      const p=line[n],key=p?block(p[p.length-3],p[p.length-1]):NaN
+      const p=pointOf(line,n),key=p?block(p[p.length-3],p[p.length-1]):NaN
       if(key===at)continue
-      if(n){
-        const list=ranges.get(at)
-        if(list)list.push([line,from,n-1])
-        else ranges.set(at,[[line,from,n-1]])
-      }
+      if(n)add(at,line,from,n-1)
       from=n;at=key
     }
   }
@@ -41,7 +48,7 @@ export function trackIndex(lines:readonly Line[]){
       for(let n=from;n<=to;n++){
         // Most points are in the eight adjacent blocks. Reject a segment by
         // its ends before measuring or sampling it, including on return runs.
-        const a=line[n],b=line[n+1]??a,ax=a[a.length-3],bx=b[b.length-3]
+        const a=pointOf(line,n)!,b=pointOf(line,n+1)??a,ax=a[a.length-3],bx=b[b.length-3]
         if(Math.max(ax,bx)<left-CELL||Math.min(ax,bx)>left+BLOCK+CELL)continue
         const az=a[a.length-1],bz=b[b.length-1]
         if(Math.max(az,bz)<top-CELL||Math.min(az,bz)>top+BLOCK+CELL)continue

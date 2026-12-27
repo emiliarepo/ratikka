@@ -356,16 +356,13 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     }else{
       const step=Math.max(1,Math.floor(4/k/route.step)),points:XY[]=[]
       for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=step){
-        const [x,,z]=route.points[i];points.push(screen(x,z))
+        points.push(screen(route.points.x(i),route.points.z(i)))
       }
       const last=route.pose(route.last)
       points.push(screen(last.x,last.z))
       paths=[points];stops=route.stops
       const first=Math.ceil(route.first/route.step)
-      number=anchor(route,Math.floor(route.last/route.step)-first+1,i=>{
-        const [x,,z]=route.points[first+i]
-        return [x,z]
-      },stops)
+      number=anchor(route,Math.floor(route.last/route.step)-first+1,i=>[route.points.x(first+i),route.points.z(first+i)],stops)
     }
     decks(c,view,[...bridges.values()])
     const bikes=bikeDots(c,screen,w,h,k)

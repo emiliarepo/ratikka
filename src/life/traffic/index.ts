@@ -1,5 +1,5 @@
 import type {Stock,SceneryStock} from '../../vehicles/stock.js'
-import type {Routes} from '../../core/route.js'
+import {Points,type Routes} from '../../core/route.js'
 
 type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
@@ -377,7 +377,7 @@ function spawn(roads:Roads,routes:Routes,trams:readonly Tram[],clearance:Clearan
   // be identical regardless of how many services share a street.
   const cells:Grid<XYZ>=new Map(),cellKey=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
   for(const {points} of Object.values(routes||{}))for(let i=0;i<(points?.length??0);i+=20){
-    const p=points[i],at=cellKey(p[0],p[2])
+    const p=points.at(i),at=cellKey(p[0],p[2])
     add(cells,at,p)
   }
   function nearLine(x:number,z:number){
@@ -426,18 +426,17 @@ function* railIndexSteps(routes:Routes){
   // Store each survey point once. Expand the 5 × 5 neighbourhood only for
   // queried road cells, in the same route and chainage order as the survey.
   const samples:Grid<number>=new Map()
-  const survey=Object.entries(routes||{})
-  const stride=survey.reduce((n,[,r])=>Math.max(n,r.points?.length??0),1)
+  const survey=Object.entries(routes||{}).map(([key,route])=>[key,route,Points.of(route.points??[])] as const)
+  const stride=survey.reduce((n,[,,points])=>Math.max(n,points.length),1)
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
-  for(const [index,[,route]] of survey.entries()){
-    const line=route.points||[]
+  for(const [index,[,route,line]] of survey.entries()){
     let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
       if((i&4095)===0)yield
-      const [x,,z]=line[i]
+      const x=line.x(i),z=line.z(i)
       const bend=Math.abs(route.curve?.(i)??0)>.034
       if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
-      previous=line[i]
+      previous=line.at(i)
       add(samples,key(x,z),index*stride+i)
     }
     yield
@@ -459,12 +458,12 @@ function* railIndexSteps(routes:Routes){
     }
     const lines:Line[]=[]
     for(const sample of points.sort((a,b)=>a-b)){
-      const [routeKey,route]=survey[Math.floor(sample/stride)]
+      const [routeKey,route,line]=survey[Math.floor(sample/stride)]
       let track=poses.get(sample)
       if(!track){
-        const i=sample%stride,line=route.points
-        const [x,y,z]=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
-        const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
+        const i=sample%stride
+        const [x,y,z]=line.at(i),a=Math.max(0,i-2),b=Math.min(line.length-1,i+2)
+        const dx=line.x(b)-line.x(a),dz=line.z(b)-line.z(a),d=Math.hypot(dx,dz)
         if(!d)continue
         const pitch=route.step??route.length/(line.length-1)
         const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}

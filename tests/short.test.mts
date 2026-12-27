@@ -4,8 +4,12 @@ import {existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {fromShort} from '../web/core/short.js'
+import {Column,Points} from '../web/core/survey.js'
 
-const open=(paths:unknown)=>fromShort({version:1,of:'a',paths},'a')
+/** The compact lines of the routes, written out as lists again. */
+const plain=(value:unknown):unknown=>value instanceof Points||value instanceof Column?[...value]:Array.isArray(value)?value.map(plain):
+  typeof value==='object'&&value!==null?Object.fromEntries(Object.entries(value).map(([key,v])=>[key,plain(v)])):value
+const open=(paths:unknown)=>plain(fromShort({version:1,of:'a',paths},'a'))
 
 test('short lists open to the numbers they were made from',()=>{
   assert.deepEqual(open({routes:{a:{points:{'~rows':[3,2,2,100,1,1,250,0,0,-5,-1,0]},speed:{'~runs':[20,3,33.5,1]}}},kept:[[1,2],[3]]}),
@@ -23,5 +27,5 @@ const city=process.env.RATIKKA_CITY??'web/city',short=city+'/paths-short.rc'
 // Older cities have no short file. The release check compares the two files of every city that has them.
 if(existsSync(short))test('the short paths of the city equal its paths.rc',()=>{
   const raw=readFileSync(city+'/paths.rc'),read=(bytes:Buffer):unknown=>JSON.parse(gunzipSync(bytes).toString())
-  assert.deepStrictEqual(fromShort(read(readFileSync(short)),createHash('sha256').update(raw).digest('hex')),read(raw))
+  assert.deepStrictEqual(plain(fromShort(read(readFileSync(short)),createHash('sha256').update(raw).digest('hex'))),read(raw))
 })

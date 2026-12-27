@@ -6,7 +6,7 @@ import {initialLevel} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
-type Route={key:string,step:number,length:number,points:readonly unknown[],pose(s:number):LinePose}
+type Route={key:string,step:number,length:number,points:{readonly length:number},pose(s:number):LinePose}
 type Routes=Readonly<Partial<Record<string,Route>>>
 type XZ=Pick<LinePose,'x'|'z'>
 type Clearance={height(p:LinePose):number,covered(p:LinePose):boolean}

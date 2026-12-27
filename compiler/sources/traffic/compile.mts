@@ -138,7 +138,7 @@ function simplify(p: Vec3[]): Vec3[]{
   visit(0,p.length-1)
   return keep
 }
-const corridor=Object.values(paths.routes).flatMap(r=>r.points.filter((_,i)=>i%20===0))
+const corridor=Object.values(paths.routes).flatMap(r=>[...r.points].filter((_,i)=>i%20===0))
 function compile(kind: string,input: GraphEdge[]){
   const edges: Edge[]=input.map(e=>{
     const line=lane(e,kind)

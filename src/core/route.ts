@@ -2,6 +2,8 @@ import {mod} from './clock.js'
 export {mod,pad,clock,helsinkiTime} from './clock.js'
 import {finite, list, numbers, record} from './rc.js'
 import {measureDecks,type Deck} from './decks.js'
+import {Column,Points} from './survey.js'
+export {Column,Points} from './survey.js'
 
 export type Point = [x: number, y: number, z: number]
 export interface Stop {
@@ -31,8 +33,8 @@ export interface RouteData {
   length: number
   first: number
   last: number
-  points: Point[]
-  speed: number[]
+  points: Point[] | Points
+  speed: number[] | Column
   stops: Stop[]
   vehicle?: 'sm5'
   line?: string
@@ -49,6 +51,8 @@ export interface RouteData {
   /** What it has in common with that route: from and to on the other one, and how much further along this one it is. */
   common?: {from:number,to:number,shift:number}
 }
+/** The lines that something on the ground keeps clear of. */
+export type Lines=Readonly<Record<string,{points:Points|readonly (readonly number[])[],vehicle?:string}>>
 /** The key that lists, boards and choices know a route by. */
 export const lineKey=(routes:Record<string,Pick<RouteData,'of'>>,key:string)=>routes[key]?.of??key
 
@@ -102,8 +106,10 @@ const kept:{shape:Shape,piece:number}[]=[]
 let oldest=0
 
 // Retain compiler metadata used by other clients. Only checked fields are typed.
-export interface Route extends RouteData {}
+export interface Route extends Omit<RouteData,'points'|'speed'> {}
 export class Route {
+  readonly points: Points
+  readonly speed: Column
   key: string
   turnbackLength?: number
   step: number
@@ -113,7 +119,10 @@ export class Route {
   #shape: Shape=[]
 
   constructor(key: string, data: RouteData, bridges: Bridge[] = []){
-    Object.assign(this,data)
+    const {points,speed,...rest}=data
+    Object.assign(this,rest)
+    this.points=Points.of(points)
+    this.speed=Column.of(speed)
     this.key=key
     this.step=this.length/(this.points.length-1)
     this.serviceCount=data.serviceCount??this.stops.length
@@ -124,8 +133,8 @@ export class Route {
   }
 
   private bearing(i: number){
-    const a=this.points[Math.max(0,i-2)],b=this.points[Math.min(this.points.length-1,i+2)]
-    return Math.atan2(b[0]-a[0],-(b[2]-a[2]))
+    const {points}=this,a=Math.max(0,i-2),b=Math.min(points.length-1,i+2)
+    return Math.atan2(points.x(b)-points.x(a),-(points.z(b)-points.z(a)))
   }
 
   /** How much the track turns at a point, in radians for each metre. */
@@ -141,7 +150,7 @@ export class Route {
     for(let k=0;k<=end;k++){
       const lo=Math.max(0,from+k-2),hi=Math.min(points.length-1,from+k+2)
       values[k*3]=this.bearing(from+k)
-      values[k*3+1]=(points[hi][1]-points[lo][1])/((hi-lo)*step)
+      values[k*3+1]=(points.y(hi)-points.y(lo))/((hi-lo)*step)
     }
     for(let k=0;k<=end;k++){
       const lo=Math.max(-from,k-3),hi=Math.min(points.length-1-from,k+3)
@@ -155,41 +164,43 @@ export class Route {
   }
 
   pose(s: number,lateral=0): Pose {
-    const t=clamp(s/this.step,0,this.points.length-1)
-    const i=Math.min(Math.floor(t),this.points.length-2),j=i+1,u=t-i
-    const a=this.points[i],b=this.points[j],piece=Math.floor(i/PIECE),k=(i-piece*PIECE)*3
+    const {points}=this,t=clamp(s/this.step,0,points.length-1)
+    const i=Math.min(Math.floor(t),points.length-2),j=i+1,u=t-i
+    const piece=Math.floor(i/PIECE),k=(i-piece*PIECE)*3
     const shape=this.#shape[piece]??this.measure(piece)
     const bearing=shape[k]+angle(shape[k],shape[k+3])*u
     const tx=Math.sin(bearing),tz=-Math.cos(bearing)
     const over=s-t*this.step
     const grade=mix(shape[k+1],shape[k+4],u)
     return {
-      x:mix(a[0],b[0],u)-tz*lateral+tx*over,y:mix(a[1],b[1],u)+over*grade,z:mix(a[2],b[2],u)+tx*lateral+tz*over,
-      tx,tz,bearing,grade,curvature:mix(shape[k+2],shape[k+5],u),limit:this.speed[Math.round(t)]
+      x:mix(points.x(i),points.x(j),u)-tz*lateral+tx*over,y:mix(points.y(i),points.y(j),u)+over*grade,z:mix(points.z(i),points.z(j),u)+tx*lateral+tz*over,
+      tx,tz,bearing,grade,curvature:mix(shape[k+2],shape[k+5],u),limit:this.speed.at(Math.round(t))
     }
   }
 
   /** Speed limit at `s`, without computing a full pose. */
   limitAt(s: number): number {
     const t=clamp(s/this.step,0,this.points.length-1)
-    return this.speed[Math.round(t)]
+    return this.speed.at(Math.round(t))
   }
 
   /** True when `pose(s)` is certainly farther than `reach` from a place, at a fraction of its price.
    * The metre to spare covers rounding. Beyond the ends it leaves the answer to `pose`. */
   beyond(s: number,x: number,z: number,reach: number){
-    const t=s/this.step
-    if(!(t>=0&&t<=this.points.length-1))return false
-    const i=Math.min(Math.floor(t),this.points.length-2),u=t-i,a=this.points[i],b=this.points[i+1]
-    const dx=mix(a[0],b[0],u)-x,dz=mix(a[2],b[2],u)-z
+    const {points}=this,t=s/this.step
+    if(!(t>=0&&t<=points.length-1))return false
+    const i=Math.min(Math.floor(t),points.length-2),u=t-i
+    const dx=mix(points.x(i),points.x(i+1),u)-x,dz=mix(points.z(i),points.z(i+1),u)-z
     return dx*dx+dz*dz>(reach+1)**2
   }
 
   nearest(x: number,z: number,lo=0,hi=this.length){
-    const first=Math.max(0,Math.floor(lo/this.step)),last=Math.min(this.points.length-1,Math.ceil(hi/this.step))
+    const {points}=this,first=Math.max(0,Math.floor(lo/this.step)),last=Math.min(points.length-1,Math.ceil(hi/this.step))
     let dst=Infinity,s=lo
-    for(let i=first;i<last;i++){
-      const [ax,,az]=this.points[i],b=this.points[i+1],dx=b[0]-ax,dz=b[2]-az
+    for(let i=first,bx=points.x(first),bz=points.z(first);i<last;i++){
+      const ax=bx,az=bz
+      bx=points.x(i+1);bz=points.z(i+1)
+      const dx=bx-ax,dz=bz-az
       const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1)
       const d=(ax+dx*u-x)**2+(az+dz*u-z)**2
       if(d<dst){dst=d;s=(i+u)*this.step}
@@ -246,11 +257,15 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
   if (!finite(r.first) || !finite(r.last) || !finite(r.length) ||
       r.first < 0 || r.last <= r.first || r.last > r.length)
     throw Error(label+'ordered finite route distances')
-  if (!list(r.points) || r.points.length < 2) throw Error(label+'at least two XYZ points')
-  for (const p of r.points)
+  const {points,speed}=r
+  if (!(points instanceof Points) && !list(points) || points.length < 2) throw Error(label+'at least two XYZ points')
+  // Packed whole numbers are finite, and come in threes.
+  if (!(points instanceof Points)) for (const p of points)
     if (!numbers(p) || p.length !== 3) throw Error(label+'finite XYZ points')
-  if (!numbers(r.speed) || r.speed.length !== r.points.length || r.speed.some(n => n <= 0))
-    throw Error(label+'one positive speed per point')
+  const speeds = speed instanceof Column || numbers(speed) ? speed : undefined
+  let positive = speeds?.length === points.length
+  for (let i=0;speeds && positive && i<speeds.length;i++) positive = speeds.at(i)! > 0
+  if (!speeds || !positive) throw Error(label+'one positive speed per point')
   if (!list(r.stops) || r.stops.length < 2) throw Error(label+'at least two stops')
   let previous = -Infinity
   for (const p of r.stops) {
@@ -271,9 +286,10 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
     throw Error(label+'text line and destination')
 }
 
-interface Lead {at:number,points:Point[],speed:number[]}
+interface Lead {at:number,points:Point[]|Points,speed:number[]|Column}
 function lead(value:unknown):value is Lead {
-  return record(value)&&Number.isInteger(value.at)&&list(value.points)&&numbers(value.speed)&&value.points.length===value.speed.length
+  return record(value)&&Number.isInteger(value.at)&&(value.points instanceof Points||list(value.points))&&
+    (value.speed instanceof Column||numbers(value.speed))&&value.points.length===value.speed.length
 }
 
 /** Fill in the routes that only store where they differ from another one. Does nothing the second time. */
@@ -281,15 +297,23 @@ export function wholeRoutes(data:unknown):unknown {
   if(!record(data)||!record(data.routes))return data
   const {routes}=data
   if(!Object.values(routes).some(r=>record(r)&&r.of!==undefined&&!r.points))return data
+  const packed=new Map<string,RouteData&{points:Points,speed:Column}>()
+  const line=(key:string)=>{
+    let own=packed.get(key)
+    if(!own){
+      const base=routes[key]
+      checkRoute(key,base)
+      packed.set(key,own={...base,points:Points.of(base.points),speed:Column.of(base.speed)})
+    }
+    return own
+  }
   return {...data,routes:Object.fromEntries(Object.entries(routes).map(([key,r])=>{
     if(!record(r)||r.of===undefined||r.points)return [key,r]
-    const base=typeof r.of==='string'?routes[r.of]:undefined,{start,end,...rest}=r
-    checkRoute(String(r.of),base)
+    const base=line(String(r.of)),{start,end,...rest}=r
     if(start!==undefined&&!lead(start)||end!==undefined&&!lead(end))throw Error('paths.rc '+key+' needs whole track ends')
     const first=start?.at??0,last=end?.at??base.points.length-1,step=base.length/(base.points.length-1)
-    const join=<T>(of:(part:{points:Point[],speed:number[]})=>T[])=>
-      [...start?of(start):[],...of(base).slice(first,last+1),...end?of(end):[]]
-    return [key,{...base,...rest,points:join(p=>p.points),speed:join(p=>p.speed),
+    const parts=[...start?[start]:[],{points:base.points.slice(first,last+1),speed:base.speed.slice(first,last+1)},...end?[end]:[]]
+    return [key,{...base,...rest,points:Points.join(parts.map(p=>Points.of(p.points))),speed:Column.join(parts.map(p=>Column.of(p.speed))),
       common:{from:first*step,to:last*step,shift:((start?.points.length??0)-first)*step}}]
   }))}
 }

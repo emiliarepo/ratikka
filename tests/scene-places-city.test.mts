@@ -50,7 +50,7 @@ test('animals keep off roads, rails, buildings and the edge of a whole city, als
     return JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString()) as {rata?:{lines:{points:number[][]}[]};directions?:{points:number[][]}[]}
   }
   const metro=['trunk/metro.rc','mellunmaki.json','vuosaari.json'].filter(name=>existsSync(folder+'/'+name)).flatMap(name=>read(name).directions??[])
-  const lines=[...Object.values(routes),...read('paths.rc').rata?.lines??[],...metro].map(line=>line.points)
+  const lines=[...Object.values(routes),...read('paths.rc').rata?.lines??[],...metro].map(line=>[...line.points])
   const land={surface:ground.surface.bind(ground),tiles:ground.tiles,meta:ground.meta,tracks:trackIndex(lines)}
   const rails=new Map<string,[number,number,number][]>()
   for(const line of lines)for(let n=1;n<line.length;n++){

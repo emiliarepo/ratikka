@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Route,angle,type Stop} from '../web/core/route.js'
+import {Points,Route,angle,type Stop} from '../web/core/route.js'
 import {Levels,contains,type Platform} from '../web/town/ground/spatial.js'
 import {x54} from '../web/vehicles/artic/interior.js'
 import {measurements} from '../qa/headways.mjs'
@@ -22,7 +22,9 @@ test('directed scan catches adjacent chainage, posture and running-height intrus
   const good=scan(r,paths,world)
   assert.deepEqual(good.failures,[])
   assert.equal(good.doors[0].reachable,5)
-  r.points[20][2]=1.2
+  const kinked=[...r.points]
+  kinked[20][2]=1.2
+  Object.assign(r,{points:Points.of(kinked)})
   const result=scan(r,paths,{...world,building:(x,z)=>x>33&&x<34&&z>1?{id:'b1'}:null})
   for(const name of ['adjacentErrorMm','turnRad','carYawPerM','buildingM'])
     assert.ok(result.failures.some(f=>f.name===name),name)
