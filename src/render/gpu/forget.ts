@@ -15,6 +15,14 @@ export interface Records {
   _geometries:{has(of:object):boolean;get(of:object):{onDispose?:()=>void}}
 }
 
+// A street transition ends before either tile is released. Three drops the temporary
+// paint's records synchronously. Keep only the shader with the original paint.
+const originals=new WeakMap<Material,Material>()
+export function disposeCopy(copy:Material,paint:Material){
+  originals.set(copy,paint)
+  try{copy.dispose()}finally{originals.delete(copy)}
+}
+
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
  * material goes. Ours are shared by the whole city, so each tile ever visited would
  * stay in memory. Let go of the record with the shape. `gone` hears of every
@@ -27,10 +35,9 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
   _pipelines.getForRender=(record,links)=>left.has(record)?undefined:build.call(_pipelines,record,links)
   /** The last shape of a kind would take its shader along, and the next tile would
    * wait for a new one. Count the material as a user of it instead. */
-  function keepShader(record:Kept){
+  function keepShader(record:Kept,material=record._sourceMaterial??record.material){
     const {pipeline}=_pipelines.get(record),{nodeBuilderState}=_nodes.get(record)
     if(!pipeline||!nodeBuilderState)return
-    const material=record._sourceMaterial??record.material
     let own=saved.get(material)
     if(!own)saved.set(material,own=new Set())
     if(own.has(pipeline))return
@@ -66,6 +73,9 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     const {onDispose}=record
     // Three also ends a record when it needs another one for the same shape.
     record.onDispose=()=>{
+      // A street fade ends with the temporary material, while the mesh lives on.
+      const original=originals.get(record._sourceMaterial??record.material)
+      if(original)keepShader(record,original)
       gone(record)
       onDispose?.call(record)
       left.add(record)

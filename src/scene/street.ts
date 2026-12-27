@@ -2,6 +2,7 @@ import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
 import {materialOpacity} from 'three/tsl'
+import {disposeCopy} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
@@ -333,7 +334,7 @@ function detail(group:Street){
     },
     restore(){
       for(const [mesh,material] of originals)mesh.material=material
-      for(const copy of paints.values())copy.dispose()
+      for(const [base,copy] of paints)disposeCopy(copy,base)
     },
   }
 }
