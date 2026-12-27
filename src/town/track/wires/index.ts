@@ -19,8 +19,11 @@ type SharedRun=[start:number,end:number,owner:string,ownerStart:number,ownerEnd:
 type Shared=Record<string,SharedRun[]>
 type PointAt=(key:string,s:number)=>Point
 type PolePart=[pose:LinePose,contacts:Point[],pole:Pole]
-type Segment=[a:Point,b:Point,i:number,j:number,messenger:boolean]
-type CurveRow={s:number,p:Point,i:number}
+// Ten thousands of wires hang in a city, so both rest as plain numbers in a row.
+/** From x, y and z to x, y and z, with the two points of the survey, and whether a messenger wire runs above. */
+const SEGMENT=9
+/** Distance, x, y, z, and the point of the survey. */
+const CURVE=5
 type ContactMesh=Mesh<BufferGeometry,Material> & {userData:{dispose:()=>void}}
 export type ContactEmit<Layer>=(mesh:ContactMesh|null,layer:Layer,mid:XZ,range:number)=>void
 export type ContactDefer<Layer>=(mid:XZ,range:number,build:(emit:ContactEmit<Layer>)=>void)=>void
@@ -255,13 +258,14 @@ export class WireRibbons extends Batch {
 }
 
 // Keep queued wire batches independent of the temporary route lookup curves.
-function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,layer:Layer,finish?:Material,defer?:ContactDefer<Layer>|null){
+function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<Layer>,layer:Layer,finish?:Material,defer?:ContactDefer<Layer>|null){
   if(!segments.length)return
   function build(emit:ContactEmit<Layer>){
     const fine=initialLevel.detail===2||initialLevel.compact
     const lines=fine?new WireRibbons():new Batch()
     const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
-    for(const [a,b,i,j,messenger] of segments){
+    for(let n=0;n<segments.length;n+=SEGMENT){
+      const [ax,ay,az,bx,by,bz,i,j,messenger]=segments.slice(n,n+SEGMENT),a:Point=[ax,ay,az],b:Point=[bx,by,bz]
       lines.wire(a,b,.016,0x393d3b)
       if(!messenger)continue
       const u=high(a,i)
@@ -283,27 +287,25 @@ function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,l
 export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactEmit<Layer>,layer:Layer,
     finish?:Material,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null):PointAt{
   if(!record(network)||!shared(network.shared))throw new Error('Bad RC shared contact lines')
-  const runsByRoute=network.shared,curves=new Map<string,CurveRow[]>()
+  const runsByRoute=network.shared,curves=new Map<string,Float64Array>()
   function point(key:string,s:number):Point{
     for(const [a,b,owner,c,d] of runsByRoute[key]){
       if(a<=s&&s<=b)return point(owner,c+(s-a)/(b-a)*(d-c))
     }
     const curve=curves.get(key)
     if(!curve)throw new Error('Missing contact curve '+key)
-    let lo=0,hi=curve.length-1
+    let lo=0,hi=curve.length/CURVE-1
     while(hi-lo>1){
       const mid=(lo+hi)>>1
-      if(curve[mid].s<=s)lo=mid
+      if(curve[mid*CURVE]<=s)lo=mid
       else hi=mid
     }
-    const a=curve[lo],b=curve[hi]
-    return lerp3(a.p,b.p,(s-a.s)/(b.s-a.s))
+    const [from,ax,ay,az]=curve.subarray(lo*CURVE),[to,bx,by,bz]=curve.subarray(hi*CURVE)
+    return lerp3([ax,ay,az],[bx,by,bz],(s-from)/(to-from))
   }
   // The compiler emits each owner before its shared branches, including empty runs.
   for(const [key,runs] of Object.entries(runsByRoute)){
     const route=routeFor(routes,key),n=route.points.length-1
-    const curve:CurveRow[]=[]
-    curves.set(key,curve)
     const edges=new Map<number,Point>()
     for(const [a,b,owner,c,d] of runs){
       edges.set(Math.round(a/route.step),point(owner,c))
@@ -311,16 +313,19 @@ export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactE
     }
     const indices=new Set([n,...edges.keys()])
     for(let i=0;i<n;i+=5)indices.add(i)
-    let segments:Segment[]=[],start=0
-    for(const i of [...indices].sort((a,b)=>a-b)){
+    const curve=new Float64Array(indices.size*CURVE)
+    curves.set(key,curve)
+    let segments:number[]=[],start=0,prev:{s:number,p:Point,i:number}|undefined
+    for(const [row,i] of [...indices].sort((a,b)=>a-b).entries()){
       const s=i*route.step,p=edges.get(i)??contactPoint(route,i,clearances)
-      const prev=curve.at(-1)
-      curve.push({s,p,i})
-      if(!prev)continue
-      const mid=(s+prev.s)/2
+      curve.set([s,...p,i],row*CURVE)
+      const last=prev
+      prev={s,p,i}
+      if(!last)continue
+      const mid=(s+last.s)/2
       if(!runs.some(([a,b])=>a<=mid&&mid<=b)){
-        const messenger=key==='12-0'?prev.i>1590:key==='12-1'?prev.i<4900:true
-        segments.push([prev.p,p,prev.i,i,messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(prev.s))])
+        const messenger=key==='12-0'?last.i>1590:key==='12-1'?last.i<4900:true
+        segments.push(...last.p,...p,last.i,i,messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(last.s))?1:0)
       }
       if(i-start>=185||i===n){
         wires(route.pose((start+i)*route.step/2),segments,block,layer,finish,defer)

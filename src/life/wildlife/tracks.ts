@@ -18,21 +18,25 @@ const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
  */
 export function trackIndex(lines:readonly Line[]){
   // Which points of each line lie in a block, read once while the city loads.
-  const ranges=new Map<number,[Line,number,number][]>()
-  const add=(at:number,line:Line,from:number,to:number)=>{
+  // Three numbers each: the line, its first point there and its last.
+  const ranges=new Map<number,number[]>()
+  const add=(at:number,index:number,from:number,to:number)=>{
     const list=ranges.get(at)
-    if(!list){ranges.set(at,[[line,from,to]]);return}
+    if(!list){ranges.set(at,[index,from,to]);return}
+    const line=lines[index]
     // Services on the same track share its points, up to the first one after the block.
-    if(line instanceof Points&&list.some(([other,first,last])=>last-first===to-from&&other instanceof Points&&
-      line.shares(from,to-from+2,other,first)))return
-    list.push([line,from,to])
+    if(line instanceof Points)for(let i=0;i<list.length;i+=3){
+      const other=lines[list[i]],first=list[i+1]
+      if(list[i+2]-first===to-from&&other instanceof Points&&line.shares(from,to-from+2,other,first))return
+    }
+    list.push(index,from,to)
   }
-  for(const line of lines){
+  for(const [index,line] of lines.entries()){
     let from=0,at=NaN
     for(let n=0;n<=line.length;n++){
       const key=n===line.length?NaN:line instanceof Points?block(line.x(n),line.z(n)):block(line[n][line[n].length-3],line[n][line[n].length-1])
       if(key===at)continue
-      if(n)add(at,line,from,n-1)
+      if(n)add(at,index,from,n-1)
       from=n;at=key
     }
   }
@@ -44,8 +48,9 @@ export function trackIndex(lines:readonly Line[]){
     found=new Map()
     const left=Math.floor(x/BLOCK)*BLOCK,top=Math.floor(z/BLOCK)*BLOCK
     const right=(left+BLOCK)/CELL-1,bottom=(top+BLOCK)/CELL-1
-    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)for(const [line,from,to] of ranges.get(block(x+i*BLOCK,z+k*BLOCK))??[]){
-      for(let n=from;n<=to;n++){
+    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++){
+      const near=ranges.get(block(x+i*BLOCK,z+k*BLOCK))??[]
+      for(let at=0;at<near.length;at+=3)for(let line=lines[near[at]],n=near[at+1],to=near[at+2];n<=to;n++){
         // Most points are in the eight adjacent blocks. Reject a segment by
         // its ends before measuring or sampling it, including on return runs.
         const a=pointOf(line,n)!,b=pointOf(line,n+1)??a,ax=a[a.length-3],bx=b[b.length-3]

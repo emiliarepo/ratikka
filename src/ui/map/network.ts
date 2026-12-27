@@ -156,5 +156,10 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     if(standing?.id!==own)standing={id:own,list:places(shared.all,active,covered)}
     return standing.list
   }
-  return {get,drawing,overview,labelPlaces}
+  /** Lets go of the joined lanes until the next drawing. */
+  function release(){
+    anchor=undefined
+    bundles={trams:[],rails:[]}
+  }
+  return {get,drawing,overview,labelPlaces,release}
 }

@@ -17,7 +17,9 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
-const empty:readonly [Track,number][]=[]
+/** Up to 2^21 points on each track. */
+const POINTS=2**21
+const empty:readonly number[]=[]
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
 // Reject a segment only when both ends lie beyond the same side of the search square.
 function outside(t:Track,k:number,x:number,z:number,r:number){
@@ -29,7 +31,8 @@ let last=0
 type Path=Pick<Line,'x'|'y'|'z'|'length'>
 /** Finds where lanes and tracks lie on each other. */
 export class Tracks {
-  private readonly cells=new Map<number,[track:Track,i:number][]>()
+  /** The points of the tracks in each cell, as the number of the track times POINTS and that of the point. */
+  private readonly cells=new Map<number,number[]>()
   private readonly districts=new Set<number>()
   /** Side streets that can feed the neighbourhood of a tram line. */
   nearby(x:number,z:number){
@@ -37,15 +40,15 @@ export class Tracks {
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
     return false
   }
-  constructor(tracks:readonly Track[]){
-    for(const t of tracks)for(let i=1;i<t.x.length;i++){
+  constructor(private readonly tracks:readonly Track[]){
+    for(const [n,t] of tracks.entries())for(let i=1;i<t.x.length;i++){
       this.districts.add(district(t.x[i],t.z[i]))
-      const n=Math.ceil(Math.hypot(t.x[i]-t.x[i-1],t.z[i]-t.z[i-1])/cell)+1,seen=new Set<number>()
-      for(let k=0;k<=n;k++)seen.add(bin(t.x[i-1]+(t.x[i]-t.x[i-1])*k/n,t.z[i-1]+(t.z[i]-t.z[i-1])*k/n))
+      const parts=Math.ceil(Math.hypot(t.x[i]-t.x[i-1],t.z[i]-t.z[i-1])/cell)+1,seen=new Set<number>()
+      for(let k=0;k<=parts;k++)seen.add(bin(t.x[i-1]+(t.x[i]-t.x[i-1])*k/parts,t.z[i-1]+(t.z[i]-t.z[i-1])*k/parts))
       for(const k of seen){
-        const row=this.cells.get(k)
-        if(row)row.push([t,i])
-        else this.cells.set(k,[[t,i]])
+        const row=this.cells.get(k),at=n*POINTS+i
+        if(row)row.push(at)
+        else this.cells.set(k,[at])
       }
     }
   }
@@ -61,7 +64,8 @@ export class Tracks {
       if(!hits){
         hits=[]
         cells.set(id,hits)
-        for(const [t,k] of row){
+        for(const at of row){
+          const t=this.tracks[Math.floor(at/POINTS)],k=at%POINTS
           if(outside(t,k,x,z,reach+.7))continue
           const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
           const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
@@ -92,7 +96,8 @@ export class Tracks {
       const a=Math.max(0,i-1),b=Math.min(n-1,i+1),x=line.x[i],z=line.z[i],d=Math.hypot(line.x[b]-line.x[a],line.z[b]-line.z[a])||1,tx=(line.x[b]-line.x[a])/d,tz=(line.z[b]-line.z[a])/d
       nx[i]=-tz;nz[i]=tx
       let own:number|undefined,other:number|undefined       // metres to the right of the lane
-      for(let p=-1;p<2;p++)for(let q=-1;q<2;q++)for(const [t,k] of this.cells.get(bin(x+p*need,z+q*need))??empty){
+      for(let p=-1;p<2;p++)for(let q=-1;q<2;q++)for(const at of this.cells.get(bin(x+p*need,z+q*need))??empty){
+        const t=this.tracks[Math.floor(at/POINTS)],k=at%POINTS
         if(outside(t,k,x,z,need+.01))continue
         const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],along=(dx*tx+dz*tz)/(Math.hypot(dx,dz)||1),u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
         const ox=t.x[k-1]+dx*u-x,oz=t.z[k-1]+dz*u-z,side=ox*-tz+oz*tx
@@ -151,7 +156,8 @@ export class Tracks {
       const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2
       // The 18 m search fits within two cells on each axis. Visit each cell once, in order.
       const right=Math.floor((cx+9)/cell),bottom=Math.floor((cz+9)/cell)
-      for(let i=Math.floor((cx-9)/cell);i<=right;i++)for(let j=Math.floor((cz-9)/cell);j<=bottom;j++)for(const [t,k] of this.cells.get(i+65536*j)??empty){
+      for(let i=Math.floor((cx-9)/cell);i<=right;i++)for(let j=Math.floor((cz-9)/cell);j<=bottom;j++)for(const id of this.cells.get(i+65536*j)??empty){
+        const t=this.tracks[Math.floor(id/POINTS)],k=id%POINTS
         // Even the widest corner is within 8 m. A folded path can have no direction at all.
         if((tx||tz)&&outside(t,k,cx,cz,8))continue
         const n=Math.ceil(t.s[k]-t.s[k-1])||1,wide=w+wider(t,k)

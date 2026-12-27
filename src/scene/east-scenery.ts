@@ -1,3 +1,4 @@
+import {altered} from '../core/tuck.js'
 import {Group} from 'three'
 import {branchClearance} from '../stations/metro/mellunmaki/clearance.js'
 import {approachCuts,approachFloor} from '../stations/parts/access/approach.js'
@@ -18,7 +19,7 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   const group=new Group()
   const directions=joined.map(d=>{
     const count=base[d.id].corridorSections!.length
-    return {...d,corridorSections:d.id?d.corridorSections!.slice(0,-count):d.corridorSections!.slice(count)}
+    return altered(d,{corridorSections:d.id?d.corridorSections!.slice(0,-count):d.corridorSections!.slice(count)})
   })
   const taken=trainSpace(tracks)
   const updateTracks=branchTracks(directions,group,name==='vuosaari',defer,taken)

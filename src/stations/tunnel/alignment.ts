@@ -2,6 +2,7 @@ import {M300_LENGTH} from '../../vehicles/m300/geometry.js'
 import type {TapiolaPocket,PocketPoint} from '../../travel/metro/tapiola-service.js'
 import type {Station} from '../parts/platforms/index.js'
 import type {Point} from '../parts/platforms/frame.js'
+import {homeOf} from '../../core/tuck.js'
 
 export interface CorridorSection {fromS:number;toS:number;kind:'covered'|'open'|'bridge';way?:number}
 
@@ -16,18 +17,35 @@ export interface Direction {
   stops:{station:string;s:number}[]
 }
 
+/** Metres, x, y and z of every point in a row. Dozens of builders follow the same few tracks. */
+const flats=new WeakMap<object,Float64Array>()
+function flatten(points:Direction['points']){
+  const home=homeOf(points)
+  let flat=flats.get(home)
+  if(!flat){
+    flat=new Float64Array(points.length*4)
+    for(const [i,point] of points.entries())flat.set(point,i*4)
+    flats.set(home,flat)
+  }
+  return flat
+}
+
 export function alignment({points,id,stops,bore}:Direction,stations:readonly Station[],opposite?:Point){
-  const end=points.at(-1)![0]
+  return along(flatten(points),id,stops,bore,stations,opposite)
+}
+function along(points:Float64Array,id:Direction['id'],stops:Direction['stops'],bore:Direction['bore'],stations:readonly Station[],opposite?:Point){
+  const count=points.length/4,end=points[count*4-4]
   const [start,limit]=bore??[0,end]
   const daylight=(s:number)=>Math.min(start>0?s-start:Infinity,limit<end?limit-s:Infinity)
   function pose(s:number){
-    let lo=0,hi=points.length-1
+    let lo=0,hi=count-1
     while(hi-lo>1){
       const mid=(lo+hi)>>1
-      if(points[mid][0]<s)lo=mid
+      if(points[mid*4]<s)lo=mid
       else hi=mid
     }
-    const [a,x,y,z]=points[lo],[b,u,v,w]=points[hi],t=(s-a)/(b-a)
+    const i=lo*4,j=hi*4,a=points[i],x=points[i+1],y=points[i+2],z=points[i+3]
+    const b=points[j],u=points[j+1],v=points[j+2],w=points[j+3],t=(s-a)/(b-a)
     return {x:x+(u-x)*t,y:y+(v-y)*t,z:z+(w-z)*t}
   }
   function railPose(s:number){

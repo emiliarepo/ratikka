@@ -2023,6 +2023,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
   const rail=yield* railIndexSteps(routes),roads=yield* roadNetwork(data,rail,starts)
+  // The file itself goes once the streets are laid.
+  const paths=!data.modes.car&&!data.modes.bus
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
@@ -2132,7 +2134,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
     // Even a small cycle fleet spans the whole city. Keep isolated replay fixtures active.
-    const local=actors.length>=320||(!starts&&!data.modes.car&&!data.modes.bus)?focus:undefined
+    const local=actors.length>=320||(!starts&&paths)?focus:undefined
     if(!local&&active?.length===actors.length)return actors
     if(moving)phase=(phase+1)%10
     // Leave out the same drivers at the same hour, evenly along each street.

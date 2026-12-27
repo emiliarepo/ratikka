@@ -56,6 +56,7 @@ import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
+import {Points} from '../../core/survey.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
@@ -74,7 +75,9 @@ type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:
 type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
-type Section={segments:Segment[],joints:Joint[],portals:Portal[],
+/** The points `from` to `to` of a track, each with the length that ends there. Lengths on the way are worked out when they are drawn. */
+type Run=Pick<Segment,'track'|'next'|'depot'|'electrified'>&{from:number,to:number}
+type Section={runs:Run[],joints:Joint[],portals:Portal[],
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
   bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
 
@@ -166,24 +169,49 @@ function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
 
 function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section):Work<void>{
   const {p,s,source}=track
-  const frames=p.map((q,i):LinePose=>{
-    const [tx,tz]=tangent(p,i)
-    return {x:q[0],y:q[1],z:q[2],tx,tz}
-  })
-  let next=.31
+  let next=.31,run:Run|undefined
   for(let i=1;i<p.length;i++){
-    const a=frames[i-1],b=frames[i],n=s[i]-s[i-1]
+    const n=s[i]-s[i-1]
     if(n<.001)continue
-    const row=section((a.x+b.x)/2,(a.z+b.z)/2),{depot,electrified}=lines[source[i-1]]
-    row.segments.push({a,b,n,track,s:s[i-1],depot,next,electrified})
-    row.x0=Math.min(row.x0,a.x,b.x)
-    row.x1=Math.max(row.x1,a.x,b.x)
-    row.z0=Math.min(row.z0,a.z,b.z)
-    row.z1=Math.max(row.z1,a.z,b.z)
-    // Keep sleeper spacing continuous across the 144 m section boundaries.
-    while(next<n)next+=.65
-    next-=n
+    const [ax,,az]=p[i-1],[bx,,bz]=p[i]
+    const row=section((ax+bx)/2,(az+bz)/2),{depot,electrified}=lines[source[i-1]]
+    if(run&&row.runs.at(-1)===run&&run.depot===depot&&run.electrified===electrified)run.to=i
+    else row.runs.push(run={track,from:i,to:i,next,depot,electrified})
+    row.x0=Math.min(row.x0,ax,bx)
+    row.x1=Math.max(row.x1,ax,bx)
+    row.z0=Math.min(row.z0,az,bz)
+    row.z1=Math.max(row.z1,az,bz)
+    next=sleeperAfter(next,n)
     if(!(i&63))yield
+  }
+}
+/** Keep sleeper spacing continuous across the 144 m section boundaries. */
+function sleeperAfter(next:number,n:number){
+  while(next<n)next+=.65
+  return next-n
+}
+/** Whether all of a section lies under the ground. */
+function deepDown(row:Section,sight:Pick<ReturnType<typeof tunnelSight>,'within'>){
+  for(const {a} of segments(row))if(!sight.within(a))return false
+  return true
+}
+/** Every length of track in a section. */
+function* segments({runs}:Section):Generator<Segment,void>{
+  for(const {track,from,to,depot,electrified,...run} of runs){
+    const {p,s}=track
+    const frame=(i:number):LinePose=>{
+      const [tx,tz]=tangent(p,i),[x,y,z]=p[i]
+      return {x,y,z,tx,tz}
+    }
+    let {next}=run,a=frame(from-1)
+    for(let i=from;i<=to;i++){
+      const b=frame(i),n=s[i]-s[i-1]
+      if(n>=.001){
+        yield {a,b,n,track,s:s[i-1],depot,next,electrified}
+        next=sleeperAfter(next,n)
+      }
+      a=b
+    }
   }
 }
 
@@ -191,7 +219,7 @@ function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Sec
 // and close rails. The latter account for most of the yard's geometry.
 function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambertMaterial){
   const base=new Batch(),far=new Batch()
-  for(const {a,b} of row.segments){
+  for(const {a,b} of segments(row)){
     base.stripe(a,b,-1.86,1.86,-.29,0x927f6c)
     for(const s of [-1,1]){
       base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
@@ -212,7 +240,7 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
 
 function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial):Work<void>{
   const detail=new Batch(),ties:Tie[]=[]
-  for(const {a,b,n,track,s:from,depot,next,electrified} of row.segments){
+  for(const {a,b,n,track,s:from,depot,next,electrified} of segments(row)){
     const joints=jointsAlong(track,from,n)
     for(const s of [-1,1]){
       const r=s*.762
@@ -715,10 +743,7 @@ function stationSites(data:RataData,central:StationData['central'],berths:readon
 
 /** Platforms at Huopalahti, Pasila and Kannelmäki with a side along a wall, a stair or a pillar, where no train passes. */
 const walled=new Set(['w852607670','w852607669','w688162493','w22889182','w22889185'])
-export function createRata(paths:unknown,stream=false,sky?:Sky){
-  if(!record(paths)||!paths.rata)return null
-  const mapped=paths.rata
-  if(!rataData(mapped))throw new Error('Bad RC Helsinki–Pasila railway')
+function fitIslands(mapped:RataData,coast:boolean){
   const rails=mapped.lines.map(line=>line.points)
   // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
   const islands=mapped.islands.map(island=>{
@@ -726,15 +751,21 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(mainLineBands(ids)||atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
     return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
   })
+  return coast?coastIslands(islands).map(island=>
+    island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands
+}
+export function createRata(paths:unknown,stream=false,sky?:Sky){
+  if(!record(paths)||!paths.rata)return null
+  const mapped=paths.rata
+  if(!rataData(mapped))throw new Error('Bad RC Helsinki–Pasila railway')
   const dixiWest=list(paths.crossings)&&paths.crossings.some(c=>record(c)&&String(c.way).startsWith('w462166790-mouth'))
-  const data:RataData={...mapped,dixiWest,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
-    island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands}
+  const data:RataData={...mapped,dixiWest,islands:fitIslands(mapped,record(paths.routes)&&!!paths.routes['A-0'])}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
   const section=(x:number,z:number)=>{
     const key=Math.floor(z/144)*65536+Math.floor(x/192)
     let row=parts.get(key)
     if(!row){
-      row={segments:[],joints:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+      row={runs:[],joints:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
       parts.set(key,row)
     }
     return row
@@ -1163,7 +1194,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
         if(row.work)unfinished=true
       }else if(d>408)row.work=undefined
-      const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
+      const seen=inside||!(row.deep??=deepDown(row,sight))
       if(row.bed)row.bed.visible=seen&&d<DRAWN
       if(row.distant)row.distant.visible=seen&&d<DRAWN&&d>=185
       if(row.near){
@@ -1188,7 +1219,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function near(eye:{x:number;z:number},reach:number){
     return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
   }
-  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,finishSurvey,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){

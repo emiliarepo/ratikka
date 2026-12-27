@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {altered,homeOf,tuckAway} from '../web/core/tuck.js'
+
+const record=()=>({way:'w1',axis:[1.25,-3],rim:[[1.001,2.5,-3,1],[0,.1,1e-7,0]],
+  faces:[[7,'a',[1.25,2,3.333,4,5,6,7,8,9]],[12,'b',[-0,2,3]],[7,'a',[]]],mixed:[1,null,[true,{x:1}],'b'],
+  far:[25496789.123,6672345.25],deep:[[[1,2],[3,4]],[[5,6,7]]],third:[1/3,Math.PI],none:null as null|number[],empty:[]})
+
+test('lists that were put away come back with exactly the same values',()=>{
+  const rows=[record(),{...record(),rim:[[9,8]]}],before=rows.map(r=>({...r}))
+  tuckAway(rows,Object.keys(rows[0]))
+  assert.deepEqual(rows.map(r=>({...r})),before)
+  assert(Object.is((rows[0].faces[1][2] as number[])[0],-0),'the sign of zero stays')
+  assert.equal(JSON.stringify(rows),JSON.stringify(before))
+})
+
+test('a list stays the same one while it is held, and can be replaced',()=>{
+  const row=record()
+  tuckAway([row],['rim','none'])
+  const held=row.rim
+  assert.equal(row.rim,held)
+  assert.equal(homeOf(row.rim),homeOf(held))
+  assert.notEqual(homeOf(held),held)
+  assert.equal(row.none,null)
+  row.rim=[[1]]
+  assert.deepEqual(row.rim,[[1]])
+  tuckAway([row],['rim'])
+  tuckAway([row],['rim'])
+  assert.deepEqual(row.rim,[[1]])
+})
+
+test('an altered copy shares the lists that were put away',()=>{
+  const row=record()
+  tuckAway([row],['rim'])
+  const copy=altered(row,{way:'w2'})
+  assert.equal(copy.way,'w2')
+  assert.equal(row.way,'w1')
+  assert.equal(homeOf(copy.rim),homeOf(row.rim))
+  assert.deepEqual(copy.faces,row.faces)
+})

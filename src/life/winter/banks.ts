@@ -34,24 +34,45 @@ export function drift(x:number,z:number){
 }
 
 interface Span {points:Points;first:number;end:number;keep:number}
-type Rails=ReadonlyMap<string,readonly Span[]>
+type Rails=Pick<Spans,'get'>
+/** The spans of each square. They rest as four numbers each, since a city has many thousands. */
+class Spans {
+  private readonly lines:Points[]=[]
+  private readonly squares=new Map<string,number[]>()
+  add(key:string,{points,first,end,keep}:Span){
+    let line=this.lines.lastIndexOf(points)
+    if(line<0)line=this.lines.push(points)-1
+    const row=this.squares.get(key)
+    if(row)row.push(line,first,end,keep)
+    else this.squares.set(key,[line,first,end,keep])
+  }
+  /** Variants and duties of a line run over the same survey. One span speaks for all of them. */
+  has(key:string,{points,first,end,keep}:Span){
+    const row=this.squares.get(key)
+    if(row)for(let i=0;i<row.length;i+=4)
+      if(row[i+3]===keep&&row[i+2]-row[i+1]===end-first&&points.shares(first,end-first+1,this.lines[row[i]],row[i+1]))return true
+    return false
+  }
+  get(key:string):readonly Span[]|undefined{
+    const row=this.squares.get(key),spans:Span[]=[]
+    if(!row)return
+    for(let i=0;i<row.length;i+=4)spans.push({points:this.lines[row[i]],first:row[i+1],end:row[i+2],keep:row[i+3]})
+    return spans
+  }
+}
 
 /** Index consecutive segments by the square of their starting point. Snow
  * and street furniture share the route survey instead of copying both ends. */
 export function railMap(routes:Lines):Rails{
-  const map=new Map<string,Span[]>()
+  const map=new Spans
   for(const {points:survey,vehicle} of Object.values(routes)){
     const points=Points.of(survey),keep=vehicle==='sm5'?TRAIN:TRAM
     for(let first=0;first+1<points.length;){
       const x=Math.floor(points.x(first)/CELL),z=Math.floor(points.z(first)/CELL)
       let end=first+1
       while(end+1<points.length&&Math.floor(points.x(end)/CELL)===x&&Math.floor(points.z(end)/CELL)===z)end++
-      const key=x+'_'+z,row=map.get(key),count=end-first+1
-      // Variants and duties of a line run over the same survey. One span speaks for all of them.
-      if(row?.some(o=>o.keep===keep&&o.end-o.first===end-first&&points.shares(first,count,o.points,o.first))){first=end;continue}
-      const span={points,first,end,keep}
-      if(row)row.push(span)
-      else map.set(key,[span])
+      const key=x+'_'+z,span={points,first,end,keep}
+      if(!map.has(key,span))map.add(key,span)
       first=end
     }
   }
