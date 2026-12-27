@@ -167,3 +167,30 @@ def test_kept_metro_ground_takes_only_the_fresh_parking_and_lamps():
     fresh = tile(150, [['parked_car', 9, 1.5, 7, 0, 1, 'bay:new'], ['light', 3, 1.5, 4, 0, 1, 'pole']])
     stage.refresh_props(kept, fresh)
     assert kept['props'] == [bench, ['parked_car', 9, 2, 7, 0, 1, 'bay:new'], ['light', 3, 2, 4, 0, 1, 'pole']]
+
+
+def test_new_banks_go_with_facing_road_decks_in_a_kept_tile():
+    def tile(h):
+        return dict(i=1, k=0, hPlanes=stage.fold(h.astype('<i2')), plants=[], props=[])
+
+    def deck(x, sign):
+        return dict(source='road', axis=[T+x, 70, sign, 0, 12, 9, 9, 0],
+                    outline=[[T+x, 65], [T+x+sign*12, 65], [T+x+sign*12, 75], [T+x, 75]])
+
+    low = np.full((T+1, T+1), 750)
+    high = np.full_like(low, 897)
+    high[62, :] = 550  # A wall separates the approach from the other high ground to its north.
+    pair = [deck(40, -1), deck(60, 1)]
+    kept = tile(low)
+    assert stage.approaches(kept, tile(high), pair)
+    out = stage.unpack_heights(kept['hPlanes'])
+    assert (out[65:76, 40:61] == 897).all()
+    assert (out[:63] == 750).all() and (out[:, 63:] == 750).all()
+    assert out[79, 50] == 897  # The cycle path shares the bank.
+    assert not stage.approaches(kept, tile(high), pair)
+    # A doorway, a crossing on the lower level and a road turning away each keep the old ground.
+    assert not stage.approaches(tile(low), tile(high), pair, [[T+50, 77]])
+    assert not stage.approaches(tile(low), tile(high), pair, bed=np.array([[45, 70]]))
+    assert not stage.approaches(tile(low), tile(high), [pair[0], dict(pair[1], axis=[T+60, 70, 0, 1, 12, 9, 9, 0])])
+    high[:, 50] = 550
+    assert not stage.approaches(tile(low), tile(high), pair)
