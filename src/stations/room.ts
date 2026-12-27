@@ -1,3 +1,4 @@
+import type {Work} from '../core/works.js'
 import type {Group,Plane,Scene} from 'three'
 import type {MetroData} from '../travel/metro/data.js'
 import type {MappedStationWalk} from '../travel/metro/journey.js'
@@ -125,7 +126,7 @@ export interface StationModule {
   readonly shells?:readonly string[]
   /** Shader code that keeps the sea out of the station. */
   sea?(stations:readonly Station[]):string
-  scenery?(city:Surroundings):StationScenery|undefined
+  scenery?(city:Surroundings):StationScenery|undefined|Work<StationScenery|undefined>
   hall?(trunk:Trunk):StationHall|undefined|Promise<StationHall|undefined>
   /** A station whose doors are not part of the trunk opens its whole room. */
   open?(site:Site):Promise<StationRoom>
@@ -158,4 +159,15 @@ export function joinStreets(streets:()=>readonly StreetFit[]):Required<StreetFit
       }
     },
   }
+}
+
+export function* buildScenery(builders:readonly NonNullable<StationModule['scenery']>[],city:Surroundings):Work<StationScenery[]>{
+  const scenery:StationScenery[]=[]
+  for(const build of builders){
+    yield
+    const model=build(city)
+    const station=model&&'next' in model?yield* model:model
+    if(station)scenery.push(station)
+  }
+  return scenery
 }

@@ -14,7 +14,7 @@ import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
-import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
+import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
 import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
@@ -242,12 +242,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   yield
   const bridges=yield* bridgeSteps(paths.bridges,weather)
   const crossings=otherBridges(paths,weather,level.compact)
-  const scenery:StationScenery[]=[]
-  if(metro)for(const build of stations){
-    yield
-    const station=build({metro,ground,quality:level.stations,parts})
-    if(station)scenery.push(station)
-  }
+  const scenery=metro?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
   return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
 }
 

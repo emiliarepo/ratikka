@@ -33,15 +33,15 @@ test('desktop starts both downloads synchronously without yielding',async()=>{
   assert.deepEqual(await Promise.all([a,b]),[1,2])
 })
 
-test('planner waits for quiet after input and animation, and Ride releases an unfinished step',async t=>{
+for(const api of ['IdleCallback','AnimationFrame'])test(`planner waits for quiet and Ride releases a pending request${api}`,async t=>{
   let now=0,visible=false,moving=false,ready=0
   t.mock.method(performance,'now',()=>now)
   const page=Object.assign(new EventTarget(),{getAnimations:()=>moving?[{playState:'running'}]:[]})
   const frames=new Set<()=>void>()
   const globals={
     document:page,PointerEvent:class extends Event{pointerId=1},
-    requestAnimationFrame:(fn:()=>void)=>{frames.add(fn);return fn},
-    cancelAnimationFrame:(fn:()=>void)=>frames.delete(fn),
+    [`request${api}`]:(fn:()=>void)=>{frames.add(fn);return fn},
+    [`cancel${api}`]:(fn:()=>void)=>frames.delete(fn),
   }
   for(const [name,value] of Object.entries(globals)){
     const old=Object.getOwnPropertyDescriptor(globalThis,name)

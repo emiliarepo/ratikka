@@ -36,8 +36,15 @@ export function plannerSteps(launch:Promise<void>,visible:()=>boolean){
   return async()=>{
     while(!released){
       await new Promise<void>(resolve=>{
-        const frame=requestAnimationFrame(()=>{wake=undefined;resolve()})
-        wake=()=>{cancelAnimationFrame(frame);resolve()}
+        const resume=()=>{wake=undefined;resolve()}
+        // A frame callback can run before a queued touch is delivered.
+        if(typeof requestIdleCallback==='function'){
+          const id=requestIdleCallback(resume)
+          wake=()=>{cancelIdleCallback(id);resolve()}
+        }else{
+          const frame=requestAnimationFrame(resume)
+          wake=()=>{cancelAnimationFrame(frame);resolve()}
+        }
       })
       if(released)return
       if(!visible()||document.hidden||fingers.size||document.getAnimations().some(a=>a.playState==='running')){
