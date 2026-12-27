@@ -238,3 +238,25 @@ def test_only_bridges_that_reach_the_area_change():
     old = {'in': deck(10, 30), 'far': deck(300, 330)}
     new = {'in/0': deck(10, 30), 'edge/0': deck(180, 200), 'edge/1': deck(200, 230), 'far/0': deck(300, 330)}
     assert area_bake.inside((0, 0, 1, 1), old, new) == {'in', 'in/0', 'edge/0', 'edge/1'}
+
+
+def test_a_cut_can_move_between_unchanged_cell_centres(flat):
+    from compiler.edges import _runs
+    from compiler.layout import ROAD, TRAM
+    g = np.full((194, 194), ROAD, 'u1')
+    g[:, :90] = TRAM
+
+    def tile(cut):
+        profile = np.full(len(g), cut, 'u1')
+        blank = _runs(np.zeros_like(g))
+        return raw(flat, ground=encode(g), edges=encode(np.concatenate([profile, blank, blank])))
+
+    for initial, expected in ((7, 23), (12, 12)):
+        staged = packed(tile(initial))
+        area_bake.merge(staged, tile(7), tile(23), np.ones_like(flat))
+        assert staged['edges'] == tile(expected)['edges']
+
+    staged = packed(tile(7))
+    staged['ground'] = encode(np.where(g == TRAM, ROAD, TRAM).astype('u1'))
+    area_bake.merge(staged, tile(7), tile(23), np.ones_like(flat))
+    assert staged['edges'] == tile(7)['edges']

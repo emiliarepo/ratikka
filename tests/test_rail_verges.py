@@ -63,3 +63,29 @@ def test_fallback_continues_beyond_both_ends_of_the_survey():
 def test_unrelated_fields_or_large_departures_keep_fallback(change):
     space=fixture(**change)
     assert space.trackbeds.touches(sh.Point(192,53+change.get('shift',1)))
+
+
+def test_only_the_bare_margin_between_road_and_bed_closes():
+    from compiler.layout import CURB, GROUND, ROAD
+    from compiler.space import bed_margins
+    bare = np.array([[TRAM, GROUND, ROAD, ROAD, ROAD],
+                     [TRAM, GROUND, GROUND, CURB, ROAD],
+                     [TRAM, GROUND, GROUND, GROUND, ROAD],
+                     [TRAM, GRASS, ROAD, ROAD, ROAD],
+                     [TRAM, GROUND, ASPHALT_WALK, ROAD, ROAD]], 'u1')
+    expected = bare.copy()
+    expected[0, 1] = ROAD
+    expected[1, 1:3] = CURB
+    for turns in range(4):
+        assert np.array_equal(bed_margins(np.rot90(bare, turns)), np.rot90(expected, turns))
+
+
+def test_a_margin_under_one_texel_keeps_the_track_edge_in_both_directions():
+    from compiler.edges import _STEPS, _cuts
+    from compiler.layout import GROUND, ROAD
+    scan = np.full((1, 2*_STEPS), GROUND, 'u1')
+    scan[:, :_STEPS//2+6] = TRAM
+    scan[:, _STEPS//2+27:] = ROAD
+    ids = np.array([[TRAM, ROAD]], 'u1')
+    assert _cuts(scan, ids)[0, 0] == 6
+    assert _cuts(scan[:, ::-1], ids[:, ::-1])[0, 0] == _STEPS+1-6

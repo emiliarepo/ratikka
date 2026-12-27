@@ -1,3 +1,4 @@
+import {bikeDots} from './bikes.js'
 import {mapColours} from './palette.js'
 import type {Pose} from '../../core/route.js'
 import type {ActiveRun} from '../../travel/service.js'
@@ -366,6 +367,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       },stops)
     }
     decks(c,view,[...bridges.values()])
+    const bikes=bikeDots(c,screen,w,h,k)
     const rows=wide?drawn():[],others=rows.length?lines.overview(c,view,line,rows,moving):[]
     if(metro&&!active&&!wide&&k>=.2){
       c.save()
@@ -438,6 +440,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     else for(const n of spots.near){labels.stem(n);dot(c,n.u,n.v,2.3,paper,mapColours().leader,1.2)}
     for(const route of others)if(!rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
+    labels.bikes(bikes)
     labels.geography(land)
     scale(c,{...view,h:h-low},left)
     compass(c,left)

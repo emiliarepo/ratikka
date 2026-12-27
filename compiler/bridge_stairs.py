@@ -273,8 +273,97 @@ def without_rail(rim, gap):
     return out+rim[-1:]
 
 
+def stair_ends(ways, decks, point):
+    """Only slabs whose mapped paths actually join this end of a flight."""
+    adjacent = {b.id: b for b in ways.near(point, .02) if traversable(b) and not is_stair(b)
+                and any(key(p) == key(point.coords[0]) for p in b.g.coords)}
+    return [(d, adjacent[m]) for d in decks.near(point, ONTO) if d.get('axis') and d.get('source') == 'road'
+            for m in d.get('members') if m in adjacent]
+
+
+def open_joint(decks, joined, gap):
+    """The width of a stair can span two slabs of the same walk."""
+    members = {m for d, _ in joined for m in d.get('members')}
+    for d in decks.near(gap):
+        if d.get('source') != 'road' or members.isdisjoint(d.get('members')):
+            continue
+        d.p['rim'] = without_rail(d.get('rim'), gap)
+        if d.get('flanks'):
+            d.p['flanks'] = [without_rail(side, gap) for side in d.get('flanks')]
+
+
+def stair_links(ways, land, decks, built):
+    """Connect short mapped flights between two bridge walks, or a walk and a bank."""
+    before, more = {}, []
+    for w in ways:
+        if not is_stair(w) or not traversable(w) or w.id in built or at_station(ways, w.g):
+            continue
+        ends = [stair_ends(ways, decks, sh.Point(w.g.coords[i])) for i in (0, -1)]
+        if not any(ends):
+            continue
+        first, last = ends
+        line = w.g
+        if not last or first and height(first[0][0], line.coords[0]) > height(last[0][0], line.coords[-1]):
+            line, first, last = sh.reverse(line), last, first
+        slab = sh.union_all([d.g for d, _ in last])
+        if first and any(d.id == e.id for d, _ in first for e, _ in last):
+            continue
+        if not first:
+            # The bank itself can carry the stair. Its bridge still needs an opening.
+            end = line.coords[-1]
+            if abs(height(last[0][0], end)-land.height([end])[0]) < LEVEL:
+                approach = substring(line, max(0, line.length-width(w)), line.length)
+                open_joint(decks, last, approach.buffer(width(w)/2+.15))
+                continue
+            # Above a boardwalk the terrain may rise gently for a long way. Treads only cover the last bank.
+            if w.get('bridge') != 'boardwalk':
+                continue
+        line = onto(line, slab)
+        if line.length < .3:
+            continue
+        high = height(last[0][0], line.coords[-1])
+        if not first:
+            # From the boardwalk, the steepest sightline to the bank meets the
+            # ground where the treads can stop without being buried farther down.
+            runs = np.arange(line.length, 1., -1.)
+            if not len(runs):
+                continue
+            points = sh.get_coordinates(sh.line_interpolate_point(line, line.length-runs))
+            slope = (land.height(points)-high)/runs
+            line = substring(line, line.length-runs[slope.argmax()], line.length)
+        low = height(first[0][0], line.coords[0]) if first else foot(land, line)
+        if first and high-low > GRADES[1]*line.length:
+            # The slab can cover most of a short stair. Borrow the last steps from its lower landing.
+            path = first[0][1].g
+            if key(path.coords[-1]) != key(line.coords[0]):
+                path = sh.reverse(path)
+            run = max(width(w), (high-low)/GRADES[1]-line.length)
+            if key(path.coords[-1]) != key(line.coords[0]) or run > path.length-1 or run > 3:
+                continue
+            line = sh.LineString([*substring(path, path.length-run, path.length).coords[:-1], *line.coords])
+            low = height(first[0][0], line.coords[0])
+        if not GRADES[0] <= abs(high-low)/line.length <= GRADES[1]:
+            continue
+        if low > high:
+            line, low, high = sh.reverse(line), high, low
+        step = flight(f'{SOURCE}-{w.id}', line, low, high, width(w), [w.id])
+        if step is None:
+            continue
+        opening = line.buffer(width(w)/2+.15)
+        open_joint(decks, first+last, opening)
+        if first:
+            # A walker starting on the shared patch must find the treads above the lower slab.
+            before.setdefault(first[0][0].id, []).append(step)
+        else:
+            more.append(step)
+    return [part for d in decks for part in [*before.get(d.id, ()), d]]+more
+
+
 def prepare(city):
     """Give the stairs their flights once every bridge has its height."""
-    out = flights(getattr(city, 'bridge_ways', city.ways), city.land, city.crossings)
-    city.crossings = Layer([*city.crossings, *out])
-    city.counts['bridge_stairs'] = len(out)
+    ways = getattr(city, 'bridge_ways', city.ways)
+    out = flights(ways, city.land, city.crossings)
+    base = len(city.crossings)
+    decks = stair_links(ways, city.land, city.crossings, {m for d in out for m in d.get('members')})
+    city.crossings = Layer([*decks, *out])
+    city.counts['bridge_stairs'] = len(city.crossings)-base

@@ -59,12 +59,14 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
 | A diagonal paved drop has one face across the tile edge, clear of the street and doors | `tests/test_retaining.py` checks the walking mesh, tapered ends, path and door openings, shared edges, traffic islands and incomplete banks |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
 | The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
+| A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |
 | A preserved station tile keeps the approaches of its new bridges | `tests/test_stage_region.py` joins two facing decks and leaves a lower crossing, a doorway and a tram bed alone |
 | A missing game file during deployment must leave the chosen trip intact and never reload a running game | `tests/boot-shell.test.mts` serves 404s for 30 simulated seconds. `tests/missing-part.test.mts` checks the retry limit, refused storage and a game starting during the wait. |

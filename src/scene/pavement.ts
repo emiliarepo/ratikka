@@ -1,3 +1,4 @@
+import {createRacks} from '../life/people/racks.js'
 import * as T from 'three'
 import {pavementBudget} from '../render/levels.js'
 import {genericParts} from '../town/landmarks/replacements.js'
@@ -11,6 +12,7 @@ import type {CityView} from './city.js'
 /** One pool around the eye, shared by every tile and both sides of the street. */
 export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2],solids?:Solids){
   const group=new T.Group(),material=paint(),batches=new Map<Piece,ReturnType<typeof wares>>()
+  const racks=createRacks(group,material,city.ground)
   const wear=paint({transparent:true,opacity:.18,depthWrite:false})
   group.name='Jalkakäytävä'
   city.layers.objects.add(group)
@@ -92,6 +94,7 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
       mesh.visible=mesh.count>0
       if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}
     }
+    racks(eye,reach,bodies,compact)
     solids?.furnish(bodies)
   }
 }
