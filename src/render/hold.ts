@@ -65,7 +65,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -309,9 +309,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     items.sort(before)
     const alone=new Set(plain.values())
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
+    // The first WebGPU view already lets Three compile up to 16 pipelines together.
+    // Nearby shapes often share a pipeline, so four at a time leaves most slots idle.
+    const batch=phone&&display.api==='WebGPU'&&!shadersOnly?16:4
     while(items.length&&now()<end){
       // A tile can leave while the ones before it are made ready. The stand-ins are in no scene.
-      const some=items.splice(0,4).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
+      const some=items.splice(0,batch).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
       if(!some.length)continue
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
       // Start the next batch as soon as this one finishes, even for shapes already on the card.
