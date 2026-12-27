@@ -99,7 +99,7 @@ class Sections:
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
         count = 0
-        self.lanes = []
+        self.lanes = {}
         self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
@@ -128,7 +128,8 @@ class Sections:
             # A side street that ends on the middle of another way shares its height there.
             rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel),
                                          np.full(n, raised), np.full(n, deck))))
-            self.lanes.append((f.get('name') or '') if f.get('oneway') == 'yes' else '')
+            if road and f.get('oneway') == 'yes' and f.get('name') and not (deck or tunnel or raised):
+                self.lanes[len(chains)] = f
             chains.append(np.full(n, len(chains)))
             unknown.append(ids)
         q = np.concatenate(rows or [np.empty((0, 10))])
@@ -288,6 +289,22 @@ class Sections:
         size = np.bincount(run, clean)
         return clean & (size[run]*STEP >= STEADY)
 
+    def linked_lanes(self):
+        at = {}
+        for i, f in self.lanes.items():
+            for p in f.g.coords:
+                at.setdefault((f.get('name'), p), []).append(i)
+        pairs = set()
+        for link, f in self.lanes.items():
+            for p, q in zip(f.g.coords, f.g.coords[1:]):
+                if np.hypot(p[0]-q[0], p[1]-q[1]) > LANES:
+                    continue
+                for i in at[f.get('name'), p]:
+                    for j in at[f.get('name'), q]:
+                        if i != j and link not in (i, j):
+                            pairs.add((min(i, j), max(i, j)))
+        return pairs
+
     def twins(self):
         """Pairs of sections of two streets too close beside each other for a wall, where the survey puts them on two
         levels, and of the streets that meet them. Every pair of such streets counts, so that they stay together all
@@ -300,17 +317,16 @@ class Sections:
         a, b = (q[self.chain[a] != self.chain[b]] for q in (a, b))
         off = self.p[a]-self.p[b]
         aside, ahead = np.abs((off*self.normal[b]).sum(axis=1)), np.abs((off*self.u[b]).sum(axis=1))
-        # Separate lanes of a named one-way street can leave a narrow strip between their painted edges.
-        # Unrelated streets must overlap by half a metre before we treat them as one.
-        names = np.asarray(self.lanes, object)
-        left, right = names[self.chain[a]], names[self.chain[b]]
-        shared = (left != '') & (left == right)
+        # A street can share its name with the ramp to a garage. Only widen the search where a
+        # short mapped link runs straight across the gap between two lanes of the same street.
+        low, high = np.minimum(self.chain[a], self.chain[b]), np.maximum(self.chain[a], self.chain[b])
+        stride = self.chain.max()+1
+        pair = low*stride+high
+        shared = np.isin(pair, [i*stride+j for i, j in self.linked_lanes()])
         gap = aside-self.half[a]-self.half[b]
         beside = ((np.abs((self.u[a]*self.u[b]).sum(axis=1)) > .95) & (ahead < STEP/2+.1) &
                   np.where(shared, (aside < LANES) & (gap < .5), (aside < 4.2) & (gap < -.5)))
         apart = np.abs(self.h[a]-self.h[b])
-        low, high = np.minimum(self.chain[a], self.chain[b]), np.maximum(self.chain[a], self.chain[b])
-        pair = low*(self.chain.max()+1)+high
         two = [q for q in np.unique(pair[beside & (apart > SAME)]) if np.median(apart[beside & (pair == q)]) < STOREY]
         joined = beside & np.isin(pair, two)
         if not joined.any():
