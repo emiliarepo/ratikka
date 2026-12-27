@@ -645,3 +645,31 @@ def test_a_narrow_paved_shoulder_does_not_cover_the_cycleway_after_rounding():
     packed = road_decks.triangles(shoulder, [0, 0, 0, 1, 60, 10, 10, 0])
     faces = np.array(packed).reshape(-1, 3, 3)[:, :, (0, 2)]
     assert sum(sh.area(sh.polygons(faces))) == pytest.approx(shoulder.area, abs=.6)
+
+
+def test_a_bridge_scan_can_recover_a_bank_above_the_floor_of_a_cutting(monkeypatch):
+    land = Land()
+    land.h[:] = 5.
+    land.h[:, :24] = 9.
+    land.h[:, 30:62] = 6.7
+    land.h[:, 89:] = 10.
+    rail = way('rail', [(5, -50), (5, 50)], railway='subway')
+    scan = road_decks.bridge_scan
+    road_decks.RAMPS.clear()
+    points = np.array([(x, z, 10.2) for x in range(-40, 31) for z in (-1, 1)])
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points[points[:, 0] >= 0]))
+    assert not build(*APPROACH, BRIDGE, rail, land=land)
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    decks = build(*APPROACH, BRIDGE, rail, land=land)
+    assert decks and road_decks.run(decks, [[5, 0]])[0] >= 10.
+    assert not road_decks.RAMPS
+    assert any(d.g.covers(sh.Point(-20, 0)) and 'west' in d.get('members') for d in decks)
+    path = way('beside', [(-40, 4), (0, 4)], highway='cycleway')
+    measured = np.vstack([points, [(x, 4, 10.1) for x in range(-40, 0)]])
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(measured))
+    decks = build(*APPROACH, BRIDGE, rail, path, land=land)
+    assert any('beside' in d.get('members') for d in decks)
+    road_decks.RAMPS.clear()
+    across = way('across', [(-10, -20), (-10, 20)], highway='cycleway')
+    assert not build(*APPROACH, BRIDGE, rail, across, land=land)
+    assert not road_decks.RAMPS

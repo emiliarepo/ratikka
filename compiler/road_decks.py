@@ -565,8 +565,91 @@ def lifted(line, s, y, tracks, limit):
     return over_trains(line, np.array([s[0], s[-1]]), np.array(ends), tracks, limit)
 
 
+def scanned_bank(ways, land, line, s, y, tracks, limit):
+    """Where the ground survey follows the floor, look for a measured deck on both sides of the joint."""
+    if len(s) < 2 or not tracks:
+        return None
+    scan = bridge_scan.survey()
+    ends = y.copy()
+    extensions = []
+    for end in (0, -1):
+        road = approach(ways, line, end)
+        if not road:
+            continue
+        run, street = road
+        if not is_road(street):
+            continue
+        width = walkway_width(street)
+        # Require a full scan section on each side, away from adjacent walkways.
+        if min(line.length, run.length) < 8:
+            continue
+        levels = []
+        for g in (sh.reverse(line) if end else line, run):
+            part = sh.LineString([g.coords[0], g.interpolate(8).coords[0]])
+            points = scan.inside(part.buffer(min(3., width/2), cap_style='flat'))
+            if len(points) < 4:
+                break
+            levels.append(np.median(points[:, 2]))
+        if len(levels) != 2 or np.ptp(levels) > ASTEP or min(levels) <= y[end]+RAMP:
+            continue
+        top = min(levels)
+        # A long approach can meet the measured deck without lifting the next junction.
+        if abs(top-land.at(*run.coords[-1])) > CLIMB*run.length or any(
+                (w.get('highway') or w.get('railway')) and w.g.crosses(run) for w in ways.near(run)):
+            continue
+        ends[end] = top
+        extensions.append((end, run, street, land.at(*run.coords[-1])))
+    if np.array_equal(ends, y) or slope(s, ends).max() > limit:
+        return None
+    cleared = over_trains(line, s, ends, tracks, limit)
+    if cleared is not None:
+        return cleared, extensions
+
+
+def extend_span(ways, line, cleared, pieces, extensions, members):
+    """Continue the slab over a low bank, leaving the ground beneath it open."""
+    s, y = cleared
+    shape = sh.union_all(pieces)
+    members = list(members)
+    scan = bridge_scan.survey()
+    # Short walks to a stair or a concourse can lie outside the road outline.
+    # Only follow them where the laser returns agree with the deck.
+    for f in ways.near(shape, 1):
+        if not traversable(f) or f.get('highway') not in PATHS or f.g.length > 12 or not shape.intersects(f.g):
+            continue
+        patch = f.g.buffer(walkway_width(f)/2+.3, cap_style='square')
+        points = scan.inside(patch)
+        if len(points) < 2 or abs(np.median(points[:, 2])-np.interp(line.project(f.g.centroid), s, y)) > ASTEP:
+            continue
+        shape = shape.union(patch)
+        if f not in members:
+            members.append(f)
+    for end, run, street, bank in extensions:
+        members.append(street)
+        width = walkway_width(street)
+        # The paths alongside the approach can share the same surveyed span.
+        apron = run.buffer(width/2+.3, cap_style='flat')
+        for f in ways.near(run, width*2):
+            if (f.get('highway') not in PATHS or traversable(f) or f.get('tunnel') not in (None, 'no') or
+                    not shape.intersects(f.g) or
+                    f.g.hausdorff_distance(run) > width*2):
+                continue
+            points = scan.inside(driven([f]))
+            if len(points) >= 4 and abs(np.median(points[:, 2])-y[end]) < ASTEP:
+                apron = apron.union(driven([f])).convex_hull
+                members.append(f)
+        shape = shape.union(apron)
+        if end:
+            s, y = np.r_[s, line.length+run.length], np.r_[y, bank]
+            line = sh.LineString([*line.coords, *list(run.coords)[1:]])
+        else:
+            s, y = np.r_[0., s+run.length], np.r_[bank, y]
+            line = sh.LineString([*list(run.coords)[:0:-1], *line.coords])
+    return line, (s, y), list(parts(area_only(shape))), members
+
+
 def approach(ways, line, end):
-    """The street that runs on straight past an end of a bridge, from the bridge outward, and its width."""
+    """The outward line and street that run straight past the end of a bridge."""
     if end:
         line = sh.reverse(line)
     tip, u = np.array(line.coords[0]), np.subtract(line.coords[0], line.coords[1])
@@ -578,7 +661,7 @@ def approach(ways, line, end):
             v = np.subtract(g.coords[1], g.coords[0])
             turn = float(u@v)/max(np.linalg.norm(u)*np.linalg.norm(v), 1e-6)
             if np.hypot(*np.subtract(g.coords[0], tip)) < .02 and turn > best:
-                best, found = turn, (g, walkway_width(f))
+                best, found = turn, (g, f)
     return found
 
 
@@ -754,10 +837,15 @@ def build(ways, streets, land, taken, entrances_at=()):
                 layer = max(map(level, members))
                 tracks = [u for u in beneath(ways, line, driven(members), layer, land) if u[2] == TRAIN]
                 cleared = over_trains(line, s, y, tracks, limit)
-                if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
-                    for end in (0, -1):
-                        if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
-                            RAMPS.append((*way, cleared[1][end]))
+                if cleared is None:
+                    cleared = lifted(line, s, y, tracks, limit)
+                    if cleared is None and any(map(is_road, members)):
+                        if bank := scanned_bank(ways, land, line, s, y, tracks, limit):
+                            line, cleared, pieces, members = extend_span(ways, line, bank[0], pieces, bank[1], members)
+                    elif cleared is not None:
+                        for end in (0, -1):
+                            if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
+                                RAMPS.append((way[0], walkway_width(way[1]), cleared[1][end]))
                 if cleared is None:
                     left_out.append((members, s, y))
                     continue
@@ -873,13 +961,14 @@ def models(slabs, ways, streets, land, ground=()):
         open_ends = entrances(members, ways)
         # A long side can be a single edge all the way from one bank to the other.
         # Cut it at the entrances so that an opening never erases the entire guard.
-        mouths = [open_ends.buffer(.3)] if not open_ends.is_empty and not any(map(is_road, members)) else []
+        split_ends = not any(map(is_road, members)) or not all(map(traversable, members))
+        mouths = [open_ends.buffer(.3)] if split_ends and not open_ends.is_empty else []
         # Nor does a railing stand across a path that crosses the slab at its level.
         paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
         chords = sh.LineString(sh.line_interpolate_point(line, at))
         reach = float(sh.distance(sh.points(sh.get_coordinates(shape)), chords).max())+1
-        through = max(members, key=lambda f: f.g.length)
+        through = max(members, key=lambda f: (traversable(f), f.g.length))
         laid = []
         for i, (box, a, b, u) in enumerate(slices(line, at, reach)):
             piece = area_only(shape.intersection(area_only(box)))
