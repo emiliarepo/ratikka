@@ -125,3 +125,22 @@ test('only an explicit trial address on beta or a local server opens bike hire',
   for(const hostname of ['ratikka.pages.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
     assert.equal(bikeTrial({hostname,search:'?bike=1'}),false)
 })
+
+test('the nearest return skips full racks and keeps dismount available at one',()=>{
+  const a={...stations[0],x:0,z:0,docks:6,bikes:4}
+  const b={...a,x:90,bikes:6}
+  const c={...a,x:120,bikes:5}
+  const hire=new BikeHire([a,b,c]),p={x:90,z:0,y:0,bearing:0}
+  const ground={surface:()=>({y:0,blocked:false})}
+  assert.equal(hire.destination(p),undefined)
+  hire.use({label:'Take a bike',station:a,near:0},p)
+  assert.deepEqual(hire.destination(p),{station:c,metres:30})
+  const full=hire.offer(p,ground)
+  assert.deepEqual(full,{label:'Get off',full:true})
+  hire.use(full!,p)
+  assert.deepEqual(hire.offer(p,ground),{label:'Ride bike',full:true})
+  b.bikes--
+  assert.equal(hire.destination(p)?.station,b)
+  hire.use(hire.offer(p,ground)!,p)
+  assert.equal(hire.destination(p),undefined)
+})
