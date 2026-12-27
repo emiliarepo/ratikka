@@ -172,9 +172,8 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Frames**
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
-- `?shadowturns` in the address compares two ways to draw the shadows of what moves: a copy of the standing map and then a pass, or one pass that starts from that map. They change places with each line of speed in the session log, which names the one that was on.
 - On a phone, no frame may show the player's own vehicle with parts left out. The loading picture stays up to 8 s for anything that is missing, and up to 20 s for the own vehicle (`display.missedOwn`). When the vehicle changes in play, or a commuter train is first seen from inside, `render/settle.ts` keeps the last picture until the new one is ready, for about 4 s at most.
-- Behind the loading cover a computer orders all shaders of a picture at once (`display.together`). On a phone the default WebGPU path uses Three’s `compileAsync` for the first view. Three limits itself to 16 pipelines in flight. Under the cover the phone then prepares nearby shapes in groups of 64. Many use the same pipeline. On line 12 this used nine concurrent builds in the nearby pass, up from three in groups of four. The smaller in-ride batches stay unchanged. `?shaders=4` or `?shaders=8` selects the computer path with that many concurrent builds for comparison on a real phone.
+- Behind the loading cover a computer orders all shaders of a picture at once (`display.together`). On a phone the default WebGPU path uses Three’s `compileAsync` for the first view. Three limits itself to 16 pipelines in flight. Under the cover the phone then prepares nearby shapes in groups of 64. Many use the same pipeline. On line 12 this used nine concurrent builds in the nearby pass, up from three in groups of four. The smaller in-ride batches stay unchanged.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
 - Three cannot recover a lost device. The game saves the journey, or notes the one it was still preparing, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it starts again at once: a phone with the lightest graphics, and a computer, or a phone that loses those too, with WebGL 2, for an hour in that tab. After that it asks. A phone remembers for a week how far it had to step down (`createLessons` in `core/strain.ts`), in every tab, so it does not lose the graphics on each visit. Changing the picture in Settings forgets the lighter graphics, but not WebGL 2. On WebGL 2 a new visit draws all the player chose. Safari can lose its graphics process without telling the page. It then refuses to start any work, and `noticeDeath` in [device.ts](../src/render/gpu/device.ts) treats that as a loss. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
 
@@ -246,7 +245,7 @@ What the ported materials already make cheap:
 
 ## Recorded draws
 
-`src/render/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
+`src/render/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change.
 
 - Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
@@ -261,7 +260,6 @@ What the ported materials already make cheap:
 - It is written for one version of Three and turns itself off with any other. `tests/gpu-moved.test.mts` then fails and names what to read again. Do not just raise the number.
 - That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some hundred kinds of change. Add a line there for a new kind, and check that it fails without the guard it is for. Use a pair of shapes: the first draw of each shader always takes the full path and hides the fault.
 - What Three prepares in every picture, as its material is not `steady` or its lists are marked `DynamicDrawUsage`, also goes the short way when it stands. The recorder still hears that it changed. It would otherwise record the square, find the shape changed and start again.
-- `?direct` turns it off too, together with the recorded draws.
 - Eight moving trams with 689 draws take 2.7 ms of script instead of 4.5 in Node, measured on a busy machine on 23 December 2026. Nothing is gained for what stands still.
 
 ## What the houses hide
@@ -273,7 +271,7 @@ What the ported materials already make cheap:
 - Only the main eye leaves things out. Mirrors and reflections draw everything, and `shadows.ts` calls `showAll` before it reads any caster.
 - A shape that its shader places needs a `boundingSphere` of its own, as for Three's culling. Skinned, batched and moving instanced shapes are always drawn.
 - Each shape is drawn once before it may be hidden, so that it is ready when it comes into view.
-- It is off on phones, where it hides little and costs as much as it saves. `?screen=on` and `?screen=off` choose for themselves.
+- It is off on phones, where it hides little and costs as much as it saves.
 
 The 40th percentile in one page, on and off by turns, on 23 December 2026 on a busy Mac (load 36 to 96), line 12 while moving:
 

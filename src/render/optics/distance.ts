@@ -58,7 +58,7 @@ export function createCasters(display:Display,city:CasterCity|undefined){
         if(keep(drawing[0]))display.renderObject(...drawing)
       })
       display.setRenderTarget(map)
-      Object.assign(display,{patient:true,casting:{}})
+      Object.assign(display,{patient:true,casting:true})
       try{display.withKeep(keep,()=>display.render(casters,eye))}
       finally{
         Object.assign(display,{patient,casting})

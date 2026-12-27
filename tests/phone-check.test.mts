@@ -148,22 +148,18 @@ test('a session on another device is closed without navigating it',async()=>{
   }finally{stop()}
 })
 
-const quick={ride:.05,shadows:.05,maps:3,pause:.01}
+const quick={ride:.05,maps:3,pause:.01}
 
 test('a ride goes on after the page was killed, and says when',async()=>{
   const out=mkdtempSync(join(tmpdir(),'phone-'))
   let opens=0
-  const visited:string[]=[]
   const {session,stop}=await pretend((what,phone)=>{
-    if(what.startsWith('/url'))visited.push(what)
     if(what==='#hud [data-do="trip"]'&&++opens===2)phone.die()
   })
   try{
-    const steps=await ride(session,'https://beta.example/webgpu/',['ride','fast','map','shadows'],out,quick)
+    const steps=await ride(session,'https://beta.example/webgpu/',['ride','fast','map'],out,quick)
     assert.deepEqual(steps.map(one=>one.name+': '+one.verdict),['open: ok','start a ride: ok','ride at 1x: ok','ride at 8x: ok','back to 1x: ok',
-      'open the map 1: ok','close the map 1: ok','open the map 2: killed','open: ok','start a ride: ok','open the map 3: ok','close the map 3: ok',
-      'open: ok','start a ride: ok','ride with ?shadowturns: ok'])
-    assert.equal(visited.at(-1),'/url https://beta.example/webgpu/?shadowturns=')
+      'open the map 1: ok','close the map 1: ok','open the map 2: killed','open: ok','start a ride: ok','open the map 3: ok','close the map 3: ok'])
     assert.equal(readdirSync(out).length,steps.length,'a picture of every step')
     assert.deepEqual(steps[0].lines,['0.1 page opened'])
     assert.equal(steps[2].lines.length,0,'each line of the log comes once')
@@ -215,7 +211,7 @@ test('two versions are told apart by the middle of their rounds, and only with t
   assert.match(text,/\| https:\/\/b \| 20\.0 \(18\.0–22\.0\) \| 10\.0 \(9\.0–11\.0\) \| webgpu \| 2 \|/)
   assert.doesNotMatch(text,/not all of one size|left parts|kept up/)
   assert.match(duel(['a','b'],[[timed(30,20)],[timed(18,9,{width:300})]]),/not all of one size/)
-  assert.match(duel(['a','b'],[[timed(30,20,{left:['shadows']})],[timed(18,9)]]),/left parts/)
+  assert.match(duel(['a','b'],[[timed(30,20,{left:['reload']})],[timed(18,9)]]),/left parts/)
   assert.match(duel(['a','b'],[[timed(16.7,9)],[timed(16.7,5)]]),/kept up/)
 })
 

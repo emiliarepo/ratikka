@@ -1,6 +1,6 @@
 /** Rides on a real iPhone by itself, over a cable. Read docs/phone-check.md first.
  *
- *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,map,reload,shadows]
+ *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,map,reload]
  *   node qa/phone.mjs --device UDID --compare OLD,NEW [--runs 5]
  *
  * Everything it collects goes to .local/phone, which Git ignores. */
@@ -111,7 +111,7 @@ export function memoryKill(text:string){
 interface Step {name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
-export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,shadows:125,maps:5,pause:3}){
+export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3}){
   const steps:Step[]=[],heard=new Set<string>()
   let mark='',opened:string|undefined,marks=0,last:Report|null=null
   const lines=(all:readonly (Report|null)[])=>all.flatMap(one=>one?[...one.steps,...one.ended==='open'?[]:['ended: '+one.ended]].map(line=>[one.opened,line] as const):[])
@@ -218,13 +218,6 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
         await until('the ride',at=>at.riding&&!at.loading,180)
         await stay(20)
       })
-    }
-    if(part==='shadows'){
-      const address=new URL(url)
-      address.searchParams.set('shadowturns','')
-      ready=false
-      if(await riding(address.href))await step('ride with ?shadowturns',()=>stay(times.shadows))
-      ready=false
     }
   }
   return steps
@@ -343,10 +336,10 @@ export async function recoverStep(step:Step,open:()=>Promise<Session>,url:string
 
 async function main(){
   const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/play/'},
-    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload,shadows'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
+    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
   const {device,url}=given,runs=Number(given.runs),parts=given.only.split(',')
   if(!device||!/^[0-9A-Fa-f-]{24,40}$/.test(device))throw Error('Name the phone with --device UDID. This never picks one by itself.')
-  if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','map','reload','shadows'].includes(one)))throw Error('Check --runs and --only.')
+  if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','map','reload'].includes(one)))throw Error('Check --runs and --only.')
   if(new URL(url).protocol!=='https:')throw Error('Give a https address.')
   const versions=given.compare?.split(',')
   if(versions&&(versions.length<2||versions.some(one=>new URL(one).protocol!=='https:')))throw Error('Give --compare two https addresses or more, with a comma between them.')
