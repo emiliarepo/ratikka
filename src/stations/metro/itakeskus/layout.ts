@@ -1,4 +1,5 @@
 import type {Point} from '../../parts/platforms/frame.js'
+import {horizontalFrame} from '../../parts/platforms/projection.js'
 
 export const ITAKESKUS='1000111'
 export const railY=5.205,surveyPlatformY=6.255,streetY=10.9
@@ -14,9 +15,7 @@ type Zone='west'|'east'|'mall'
 type Island='westbound'|'eastbound'
 export const itisYaw=28.5*Math.PI/180
 const u=Math.cos(itisYaw),v=-Math.sin(itisYaw)
-export function itisWorld([x,y,z]:Point):Point{
-  return [7300+u*x-v*z,y,-4488+v*x+u*z]
-}
+export const itisWorld=horizontalFrame(7300,-4488,u,v)
 export function itisLocal([x,y,z]:Point):Point{
   const a=x-7300,b=z+4488
   return [a*u+b*v,y,-a*v+b*u]

@@ -1,3 +1,4 @@
+import {projection,type Projection} from './projection.js'
 import {initialLevel} from '../../../render/levels.js'
 import {storingPanels} from '../../../render/packed.js'
 import {panelSteps} from '../../../render/panels.js'
@@ -42,10 +43,16 @@ export function stationFrame(station:Station){
   const [a,b,c,d]=station.platform
   const start=mix(d,a,.5),end=mix(c,b,.5),length=distance(start,end)
   const half=(x:number)=>distance(mix(d,c,x/length),mix(a,b,x/length))/2
-  function world([x,y,z]:Point):Point{
-    const p=mix(mix(d,c,x/length),mix(a,b,x/length),.5+z/(2*half(x)))
-    return [p[0],p[1]+y,p[2]]
-  }
+  const world=projection(p=>{
+    const t=p[0]/length
+    const x=d[0]+(c[0]-d[0])*t,z=d[2]+(c[2]-d[2])*t
+    const dx=a[0]+(b[0]-a[0])*t-x,dz=a[2]+(b[2]-a[2])*t-z
+    const across=.5+p[2]/Math.hypot(dx,dz)
+    p[0]=x+dx*across
+    p[1]=d[1]+p[1]
+    p[2]=z+dz*across
+    return p
+  })
   function local(p:Point):Point{
     let low=0,high=length
     for(let i=0;i<20;i++){
@@ -128,7 +135,7 @@ export class Batch {
   }
   private uv:number[]=[]
   get empty(){return !this.quads}
-  constructor(readonly world:(p:Point)=>Point,readonly map?:Texture,private enclosure?:Enclosure,
+  constructor(readonly world:Projection,readonly map?:Texture,private enclosure?:Enclosure,
               readonly projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){
     const at=this.quads++*12,base=this.tint
@@ -195,14 +202,15 @@ export class Batch {
     }
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
     yield
-    const geometry=(yield* panelSteps({p,c,i,project:this.world},count,material))??new BufferGeometry()
+    const project=this.world.inPlace??this.world
+    const geometry=(yield* panelSteps({p,c,i,project},count,material))??new BufferGeometry()
     if(!geometry.index){
       const position=new Float32Array(p.length)
       const from:Point=[0,0,0]
       for(let j=0;j<p.length;j+=3){
         if(j%36000===35988)yield
         from[0]=p[j];from[1]=p[j+1];from[2]=p[j+2]
-        const at=this.world(from)
+        const at=project(from)
         position[j]=at[0];position[j+1]=at[1];position[j+2]=at[2]
       }
       yield
