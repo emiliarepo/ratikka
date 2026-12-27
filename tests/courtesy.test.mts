@@ -4,6 +4,7 @@ import {PATIENCE,type Courteous} from '../web/travel/courtesy.js'
 import {touches,vehicle} from '../web/travel/step-aside.js'
 import {helpLines,waitLines} from '../web/core/remarks.js'
 import {Route,type Point} from '../web/core/route.js'
+import {stations} from '../web/travel/city-bikes.js'
 import {Session} from '../web/travel/session.js'
 import {Timetable} from '../web/travel/service.js'
 import {spacing} from '../web/travel/separation.js'
@@ -55,6 +56,22 @@ function replay(hz:number,seconds:number,at:(clock:number,game:Session)=>{x:numb
 }
 
 for(const hz of [15,60]){
+  test(`${hz} Hz: a stopped cyclist hears the tram and cannot hold it up for good`,()=>{
+    const station={...stations[0],x:300,z:0}
+    const {game,seen}=replay(hz,75,(time,g)=>{
+      if(g.bicycle)return
+      g.bikesEnabled=true
+      g.hire.use({label:'Take a bike',station,near:0},g.walker!)
+      return {x:300,z:0}
+    })
+    assert.ok(seen.some(event=>event.does==='ring'))
+    assert.ok(Math.abs(game.walker!.z)>1.4)
+    assert.ok(game.traffic.some(t=>t.s>330))
+    assert.ok(game.bicycle)
+    assert.equal(game.bicycle.speed,0)
+    game.hire.reset()
+  })
+
   test(`${hz} Hz: a tram rings, brakes gently, waits ten seconds and helps`,()=>{
     let hardest=0,closest=Infinity,stood=0
     const {seen,nudges,game}=replay(hz,75,clock=>clock<100?{x:300,z:.2}:undefined,(g,hard)=>{

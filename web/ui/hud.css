@@ -61,6 +61,7 @@ body:has(#hud:not([hidden]) #minimap) :is(#speech-caption,#notice){max-width:min
 #context{position:fixed;bottom:var(--floor);left:50%;transform:translateX(-50%)}
 #context:has(#prompt[hidden]){display:none}
 #prompt{min-height:var(--tap);padding:0 var(--space-6);gap:var(--space-4);border-radius:inherit;white-space:nowrap;font:var(--strong) var(--text-4)/1 var(--title)}
+#prompt-detail:not(:empty){display:block;font:var(--strong) var(--text-1)/1.2 var(--title);color:var(--amber);margin-top:3px}
 #prompt kbd{font:var(--strong) var(--text-2)/1 var(--title);color:var(--amber);min-width:25px;height:25px;padding:0 var(--space-3);
   background:var(--veil);border:1px solid var(--rim-strong);border-radius:var(--round-1)}
 #rate{min-width:var(--tap);height:var(--tap);border-radius:var(--round-2);font:var(--strong) var(--text-4)/1 var(--title);color:var(--amber)}
@@ -77,6 +78,10 @@ body:has(#hud:not([hidden]) #minimap) :is(#speech-caption,#notice){max-width:min
 #touch :is(#pedals,.fixed){position:absolute;bottom:var(--floor);display:flex;gap:var(--space-4);align-items:end}
 #touch .fixed{left:var(--west)}
 #touch #joystick+.fixed{left:auto;right:var(--east);bottom:calc(var(--floor) + 60px)}
+@media(orientation:portrait){
+  #hud.touch.cycling #context,#hud.touch.cycling~#touch #joystick{bottom:max(var(--floor),16svh)}
+  #hud.touch.cycling~#touch #joystick+.fixed{bottom:calc(max(var(--floor),16svh) + 60px)}
+}
 #pedals{right:var(--east)}
 #pedals button,#touch .fixed button{background:var(--night);box-shadow:inset 0 0 0 1px var(--rim-strong),var(--lift);color:var(--ivory);
   min-width:48px;height:49px;display:flex;align-items:center;justify-content:center;flex-direction:column;

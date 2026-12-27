@@ -1,4 +1,4 @@
-import {clamp} from './route.js'
+import {clamp,smooth} from './route.js'
 import type {Walker,WalkGround,WalkInput} from './stride.js'
 
 /** One cyclist on the same fixed clock and contact surface as a walker.
@@ -12,6 +12,23 @@ export class Bicycle{
   private safe=1
   private turning=0
   bar=0
+  pedalling=false
+  effort=0
+  surface:'paved'|'setts'|'snow'|'gravel'='paved'
+  railHits=0
+  private onRail=false
+  private jolt=0
+  contact(crossing:boolean){
+    if(crossing&&!this.onRail&&this.speed>.4){
+      this.railHits++
+      this.jolt=1
+    }
+    this.onRail=crossing
+  }
+  get shake(){
+    const setts=this.surface==='setts'?.005*Math.min(1,this.speed/3)*Math.sin(7*this.wheel):0
+    return setts+.014*this.jolt*Math.sin((1-this.jolt)*Math.PI*2)
+  }
   recover(){
     this.down=0
     this.safe=1.5
@@ -32,7 +49,32 @@ export class Bicycle{
   private steering=0
   constructor(public heading:number){}
 
+  private bell?:{x:number;y:number;z:number;tx:number;tz:number;time:number}
+  ring(p:{x:number;y:number;z:number},time:number){
+    if(this.bell&&time-this.bell.time<.28)return
+    this.bell={x:p.x,y:p.y,z:p.z,tx:Math.sin(this.heading),tz:-Math.cos(this.heading),time}
+  }
+  /** The bell was heard ahead of the bike. Keep that line fixed as the rider turns. */
+  detour<P extends {x:number;z:number}>(p:P,y:number,time:number,ground:{surface(x:number,z:number,y:number):{blocked:boolean;y:number;kind:string}}){
+    const b=this.bell
+    if(!b)return p
+    const age=time-b.time
+    if(age>=2.6){this.bell=undefined;return p}
+    if(age<=.12||Math.abs(y-b.y)>1.2)return p
+    const x=p.x-b.x,z=p.z-b.z,along=x*b.tx+z*b.tz,side=z*b.tx-x*b.tz
+    if(along<0||along>10||Math.abs(side)>=1.2)return p
+    const ease=smooth((age-.12)/.65)*smooth((2.6-age)/.75)*smooth((10-along)/2)
+    const step=(side<0?-1:1)*(1.2-Math.abs(side))*ease
+    const q={...p,x:p.x-b.tz*step,z:p.z+b.tx*step}
+    const floor=ground.surface(q.x,q.z,y)
+    if(floor.blocked||Math.abs(floor.y-y)>.18||!['pavement','setts','path','gravel'].includes(floor.kind))return p
+    return q
+  }
+
   step<P extends Walker&{y:number}>(p:P,input:WalkInput,dt:number,ground:WalkGround<P>,grip=1){
+    this.jolt=Math.max(0,this.jolt-8*dt)
+    this.pedalling=false
+    this.effort*=Math.exp(-dt*8)
     this.safe=Math.max(0,this.safe-dt)
     if(this.down>0){
       this.down=this.down<=dt+1e-9?0:this.down-dt
@@ -86,6 +128,10 @@ export class Bicycle{
     const slope=clamp((p.y-y)/Math.max(.001,moved),-.25,.25)
     this.grade+=(slope-this.grade)*(1-Math.exp(-moved/.8))
     this.wheel+=moved/.344
-    if(effort)this.crank+=moved*2*Math.PI/5.2
+    this.pedalling=effort>0&&moved>0
+    if(this.pedalling){
+      this.crank+=moved*2*Math.PI/5.2
+      this.effort+=effort*(1-Math.exp(-dt*8))
+    }
   }
 }

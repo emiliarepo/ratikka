@@ -572,7 +572,7 @@ export class Trip{
   update(){
     const t=this.time,{live}=this
     this.drive()
-    this.pages.map.update({key:this.job?.key??this.form.key,delivery:this.job?this.job.errand?.task.target:this.g.errand?.task.target,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
+    this.pages.map.update({key:this.job?.key??this.form.key,delivery:this.job?this.job.errand?.task.target:this.g.errand?.task.target,player:this.person,dock:this.person&&this.g.hire?.destination(this.person)?.station||undefined,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
     if(this.now)write('conditions',this.conditions)
     const when=this.pages.page.querySelector('[data-sub=when] b'),next=this.pages.page.querySelector('#trip-next')
     if(when&&when.textContent!==this.when())when.textContent=this.when()

@@ -2,7 +2,7 @@ import type {Session} from '../travel/session.js'
 import type {MetroJourney} from '../travel/metro/journey.js'
 
 /** The one action on offer. The HUD adds the key, pad button or touch target. */
-export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ticket'|'bell';readonly label:string}
+export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ticket'|'bell';readonly label:string;readonly detail?:string}
 
 /** What the driver has done at this stop, remembered until the vehicle moves. */
 export interface DoorDuty {served:boolean;departing:boolean}
@@ -40,7 +40,14 @@ function choose(o:Offers):Prompt|null{
 
 export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=false){
   const bike=g.walking&&g.bikeOffer?.()
-  if(bike)return {action:'transfer',label:bike.label} as const
+  if(bike){
+    if((bike.label==='Get off'||bike.label==='Ride bike')&&g.walker){
+      const target=g.hire.destination(g.walker)
+      const detail=bike.full?'Rack full':target?'Free dock · '+target.metres+' m':'No free docks'
+      return {action:'transfer',label:bike.label,detail} as const
+    }
+    return {action:'transfer',label:bike.label} as const
+  }
   if(g.walking)return onFoot((g.railLift?.()??street)?.label,()=>!!g.boardable(),()=>{
     const near=g.nearby(11)
     return near?.stop.code?g.routes[near.key].vehicle==='sm5'?'train':'tram':undefined

@@ -65,5 +65,5 @@ jobs:
         env:
           DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
         run: |
-          python3 scripts/city_release.py "$DEPLOYMENT_URL" --live --pages-preview-project "$CF_PAGES_PROJECT"
+          python3 scripts/city_release.py "$DEPLOYMENT_URL" --live --client-only --pages-preview-project "$CF_PAGES_PROJECT"
           printf 'Beta: https://beta.%s.pages.dev\n' "$CF_PAGES_PROJECT" >> "$GITHUB_STEP_SUMMARY"
