@@ -638,8 +638,8 @@ def whole_drop(wall, h, paint):
     return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
 
 
-def face(wall, h, dx, dz):
-    """Bring the terrain triangles to the coping and taper both ends into the bank."""
+def align_face(wall, h, dx, dz, reach):
+    """Bring the terrain triangles to the coping without changing path heights."""
     line = Lines([wall[:, :2]])
     z, x = line.around(h.shape, 1)
     p = np.column_stack((x, z))
@@ -647,7 +647,7 @@ def face(wall, h, dx, dz):
     side = h[z, x] > wall[at, 2:].mean(axis=1)
     # A diagonal triangle reaches farther than a metre. Its low corner must also
     # stand behind the face, even when the nearest higher point lies across the diagonal.
-    close = (distance < FAR) | ((distance < 1.55) & ~side & (maximum_filter(h, 3)[z, x]-h[z, x] > STEP))
+    close = (distance < FAR) | ((distance < reach) & ~side & (maximum_filter(h, 3)[z, x]-h[z, x] > STEP))
     delta = np.clip(spot+normal*np.where(side, GAP, -GAP)[:, None]-p, -FAR, FAR)
     z, x = z[close], x[close]
     dx[z, x], dz[z, x] = delta[close].T
@@ -658,6 +658,11 @@ def face(wall, h, dx, dz):
             break
         dx[z[bad], x[bad]] *= .7
         dz[z[bad], x[bad]] *= .7
+
+
+def face(wall, h, dx, dz):
+    """Bring the terrain triangles to the coping and taper both ends into the bank."""
+    align_face(wall, h, dx, dz, 1.55)
     # A perpendicular return here would run into the lane above. Bring the foot
     # to the underside of the coping over the last metre, before cutting into tiles.
     along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(wall[:, :2], axis=0), axis=1))]

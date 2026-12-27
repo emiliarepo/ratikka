@@ -39,7 +39,7 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -716,7 +716,9 @@ def opened(stage, i, k):
         for wall in walls:
             x, z = np.rint(wall[:, :2]).astype(int).T
             if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
-                face(wall, even, dx, dz)
+                # A path point may lie on the front of the 30 cm half-wall.
+                # Its low neighbour can be another grid diagonal beyond that.
+                align_face(wall, even, dx, dz, np.sqrt(2)+.3)
     return h, paint, (walls, dx, dz, even)
 
 
