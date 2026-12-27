@@ -318,7 +318,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2)).toVar()
         // Resolve leaf-sized changes in light from the original spray.
         // Mirrored coordinates keep neighbouring repeats continuous.
-        const near=smoothstep(12,30,distance(positionWorld,cameraPosition)).oneMinus()
+        const near=smoothstep(8,19,distance(positionWorld,cameraPosition)).oneMinus()
         If(near.greaterThan(0),()=>{
           const fold=fract(close.xy.mul(32)).mul(2).sub(1).abs()
           const patch=texture(atlas,fold.mul(.101).add(vec2(.3245,.8245))).grad(dx.mul(12.93),dy.mul(12.93))
