@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
-import {float,property} from 'three/tsl'
-import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage} from '../web/town/flora/shader.js'
+import {float,property,vec3} from 'three/tsl'
+import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,leafColour} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
@@ -90,6 +90,15 @@ async function snapshot(plants:readonly Plant[]){
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
   assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'788cc1cd452b332bb136d35c3c1d2d962a6532566c1ad340fd006db89c704653')
+})
+
+test('a sunlit broadleaf tip stays green as its canvas coverage falls',()=>{
+  const leaf=vec3(.52,.85,.23)
+  const tip=(a:number)=>valueOf(leafColour(leaf,float(a),float(1),float(1)))
+  const [r,g,b]=tip(1)
+  assert.ok(g>r&&r>b&&g<.85)
+  for(const a of [.2,.29,.38,.65])assert.deepEqual(tip(a),tip(1))
+  assert.deepEqual(valueOf(leafColour(vec3(.25),float(.5),float(0),float(0))),[.5,.5,.5])
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
