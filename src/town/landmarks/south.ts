@@ -21,6 +21,7 @@ import type {Ground} from '../ground/spatial.js'
 import type {StationParts} from './station-parts.js'
 import {createKallio,replacedIds as church} from './kallio/index.js'
 import {createTuomiokirkko,replacedIds as cathedral} from './tuomiokirkko/index.js'
+import {anchor as aleksanteri,blocks as monumentBlocks,createAleksanteri} from './aleksanteri/index.js'
 import {createEira,blocks as hospitalBlocks,replacedIds as hospital} from './eira/index.js'
 import {createOlympia,replacedIds as terminal} from './olympia/index.js'
 import {blocks as terminalBlocks} from './olympia/site.js'
@@ -37,7 +38,7 @@ type Building={group:Group,dispose():void}
 export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown,parts:StationParts=new Set(),sun?:Node<'vec3'>){
   // Only the terminals have level-aware geometry. A separate deck must
   // remain walkable above a ground-only hospital footprint.
-  ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&hospitalBlocks(x,z))
+  ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&(hospitalBlocks(x,z)||monumentBlocks(x,z)))
   function site<T extends Building>(x:number,z:number,radius:number,build:()=>T,
       update:(b:T,ctx:Light,camera:Position)=>void){
     let model:T|undefined
@@ -91,6 +92,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
     site(-690,-670,1600,()=>createFinlandia(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-694.53,-308.17,1650,()=>createEduskunta(quality),(b,c)=>b.update(c.night,c.clock)),
     site(-1712.7,2186.3,1720,()=>createLansi(quality),(b,c)=>b.update(c.night,c.clock)),
+    site(aleksanteri.x,aleksanteri.z,aleksanteri.radius,()=>createAleksanteri(mobile?0:quality),()=>{}),
     site(-222,160,1350,createStocka,(b,c)=>b.update(c.night,c.clock)),
     site(-248,1347,1150,createEira,(b,c)=>b.update(c.night)),
     site(378,414,1450,()=>createVanhaHalli({mobile,street}),(b,c,a)=>b.update(c,a)),

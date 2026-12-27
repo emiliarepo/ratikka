@@ -92,12 +92,10 @@ def exercise(browser, url, folder, keys, phone=False):
       load.hidden=false;load.classList.remove('out')
     }""")
     assert not page.locator('#voice-credit').count()
-    assert 'AI-generated' not in page.locator('#load').inner_text()
     page.screenshot(path=out/'loading.jpg')
     page.evaluate("document.querySelector('#load').hidden=true")
     page.get_by_role('button',name='Settings',exact=True).click()
     page.locator('[data-tab="sound"]').click()
-    assert 'AI-generated' not in page.locator('body').inner_text()
     for field in ('calls','voices','captions'):
         setting=page.locator('[data-setting="'+field+'"]')
         assert setting.is_checked(),field

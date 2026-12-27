@@ -310,7 +310,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       table.sharing=createSharing(paths.sharing,routes)
       const works=table.works=new WorkCars(table)
       const planner={meta,routes,table,network,preview:()=>new Session(routes,table,new Ground(meta,paths,section))}
-      if(!launch)onRoutes?.(planner)
       const western=installed?await (async()=>{
         if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
         const {westernTracks}=await fetched(import('./west-extension.js'))
@@ -319,14 +318,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       })():undefined
       // Use the same checked timetable for the map and the journey. Only the
       // scenery has to wait for the player to choose a train.
-      const pair=launch&&western&&installed?await (async()=>{
+      const pair=western&&installed?await (async()=>{
         const {readEasternTracks}=await fetched(import('./east-extension.js'))
         return readEasternTracks({...western.base,...western.extension},installed.checked)
       })():undefined
-      if(launch){
-        onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
-        await start
-      }
+      onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
+      if(launch)await start
       return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
     })
   const [plan,earlyDisplay,[piersRaw,signalsRaw,boats],earlyTraffic,earlyWalkers,fronts]=await Promise.all([

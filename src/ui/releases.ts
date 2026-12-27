@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.40.0',
+    date:'2026-12-27',
+    notes:[
+      'On phones, trees beside the line have softer crowns, and the dark clumps are gone from the grass. Clear skies have long wisps of cloud.',
+      'On an upright phone, the Metro cab shows more of the line ahead and less of the ceiling.',
+      'Alexander II stands on Senate Square.',
+      'The trip page shows the Metro from the start, and a Metro ride begins with a look down the train.',
+      'Starting a trip takes less memory.',
+      'On the front page, the trailer’s controls sit below the film.'
+    ]
+  },
+  {
     version:'2.39.0',
     date:'2026-12-27',
     notes:[
