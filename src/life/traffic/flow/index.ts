@@ -1624,7 +1624,9 @@ export class Flow{
       // When both approach a bend, a rider pulling away from a stop
       // can gain 1.1 m/s each second over the two reaction intervals.
       const along=o.tx*tx+o.tz*tz
-      const gain=along<=-.7&&o.speed>0?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
+      // A pause between pedal strokes must not make the approach
+      // disappear. Turns have a separate admission check for stopped riders.
+      const gain=along<=-.7&&(o.speed>0||this.kind[k]===LANE)?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
       const travel=o.cycle?reaction*(o.speed+gain):0
       if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
@@ -1664,8 +1666,9 @@ export class Flow{
           // driver's lane after both have stopped. Leave one bicycle length
           // for the rider to finish crossing in front of the bonnet.
           // Between junctions only the sampled path protects the rider.
-          // Stop before the interval containing the first conflict.
-          const space=oncoming?2*o.h+(this.kind[k]===LANE?interval:0):0
+          // Stop before the interval containing the first conflict on
+          // both paths. Riders test their way ahead in metre steps.
+          const space=oncoming?2*o.h+(this.kind[k]===LANE?interval+1:0):0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
