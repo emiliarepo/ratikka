@@ -1,3 +1,4 @@
+import {inventoryRevision} from '../travel/city-bikes.js'
 import {createRacks} from '../life/people/racks.js'
 import * as T from 'three'
 import {pavementBudget} from '../render/levels.js'
@@ -19,11 +20,12 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
   const cache=new WeakMap<Tile,Site[]>(),matrix=new T.Matrix4(),scale=new T.Vector3()
   const jobs=new WeakMap<Tile,ReturnType<typeof pavementSites>>()
   const last=new T.Vector3(),clip=new T.Frustum(),bounds=new T.Sphere()
-  let pending=false,field=0,driving=false,compact=city.mobile
+  let stock=-1,pending=false,field=0,driving=false,compact=city.mobile
   let x=Infinity,z=Infinity,change=-1,winter=false
   return (camera:T.Camera,forward:T.Vector3,snow:boolean,cab:boolean)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
-    if(!pending&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow)return
+    if(stock===inventoryRevision&&!pending&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow)return
+    stock=inventoryRevision
     x=eye.x;z=eye.z;change=city.changed;winter=snow
     field=width;driving=cab;compact=city.mobile
     last.copy(forward)

@@ -243,7 +243,7 @@ export class Lens{
     if(!p)throw Error('Missing walker')
     const {eye,gait}=this
     gait.advance(p,dt,{ahead:g.ahead,velocity:g.aside?.active?undefined:g.velocity,floor:this.floor,look:!third,cut:this.cut})
-    const bike=g.bicycle,seat=bike?1.68:1.657
+    const bike=g.bicycle,seat=bike?1.68-bike.drop*.94:1.657
     const height=gait.floor+seat,bob=bike?{
       y:0,side:opts.reduced?0:bike.lean*.38,pitch:0,
       roll:opts.reduced?0:-bike.lean*.18,fov:opts.reduced?0:bike.speed*.55
