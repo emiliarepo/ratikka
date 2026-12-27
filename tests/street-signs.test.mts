@@ -188,6 +188,8 @@ test('the first belt course on a sloping street stays out of the pavement',{skip
 })
 
 for(const [key,id,stores] of [
+  ['-68_5','bw22873940',1], // long department store
+  ['8_-65','bw22897959',1], // a side wall also faces paving
   ['-4_-36','bw290002114',1], // Maunula supermarket
   ['-42_-3','bw713901958',0], // AINOA has an authored podium
   ['-42_-5','bw394608432',7], // Tapiola shops
@@ -203,7 +205,12 @@ for(const [key,id,stores] of [
     const shops=rows.flatMap(row=>row.shops)
     assert.equal(shops.filter(s=>s.store!=='display').length,stores)
     if(!stores)return
-    if(stores===1)assert.equal(new Set(shops.map(s=>s.id)).size,1)
+    if(stores===1){
+      assert.equal(new Set(shops.map(s=>s.id)).size,1)
+      assert.ok(shops.reduce((sum,s)=>sum+s.width,0)<=43)
+      const front=rows[0].shops
+      assert.equal(front[Math.floor(front.length/2)].store,'entry')
+    }
     if(id==='bw290002114')assert.ok(shops.every(s=>s.kind==='supermarket'))
     for(const {wall:[x,z,a,c],shops} of rows){
       const length=Math.hypot(a-x,c-z),dx=(a-x)/length,dz=(c-z)/length

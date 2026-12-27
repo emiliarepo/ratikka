@@ -207,7 +207,14 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
     const fronts=rows.sort((a,b)=>span(b)-span(a)).slice(0,2)
     if(block[0]!=='row'&&fronts.length){
       const shops=fronts[0].shops
-      shops[Math.floor(shops.length/2)].store='entry'
+      // A large store keeps its display by the entrance. Leave the
+      // loading end and side walls solid once the front fills forty metres.
+      const centre=Math.floor(shops.length/2)
+      const bays=Math.round(40/shops[0].width)
+      const start=Math.max(0,centre-Math.floor(bays/2))
+      shops[centre].store='entry'
+      if(fronts.reduce((sum,row)=>sum+span(row),0)>40)
+        return [{...fronts[0],shops:shops.slice(start,start+bays)}]
     }
     return fronts
   }
@@ -223,7 +230,8 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   const highStreet=typeof b.address==='string'&&/^(Mannerheimintie|Aleksanterinkatu|Runeberginkatu|Hämeentie|Läntinen Brahenkatu|Töölönkatu|Fredrikinkatu|Iso Roobertinkatu) /.test(b.address)
   // The city packs low retail buildings as offices. As in the residential
   // typology, leave taller offices and surveyed shells to their own finish.
-  const block=b.mesh===false&&b.kind==='office'&&finite(b.floors)&&b.floors<=2?retail.get(b.id):undefined
+  const block=retail.get(b.id)
+  if(block&&(b.mesh!==false||b.kind!=='office'||!finite(b.floors)||b.floors>2))return []
   const rows=block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]
   generated.set(b,rows)
   return rows

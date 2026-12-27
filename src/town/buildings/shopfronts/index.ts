@@ -156,7 +156,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const rise=shop.store?datum-y:0
     const seed=Number(shop.id.slice(1))%5
     const style=(address+seed)%5
-    const food=eatery(kind),code=tradeOf(kind,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
+    // Group departments in pairs of adjoining windows under one fascia.
+    const goods=shop.store&&kind==='shop'?['books','clothes','florist'][(seed+Math.floor(section/2))%3]:kind
+    const food=eatery(kind),code=tradeOf(goods,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
     const awning=kind==='cafe'||kind==='restaurant'&&style!==2||
       detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[style]
@@ -173,7 +175,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
       const u=left+bay*(i+.5)
-      const pane=display(kind,i,seed)
+      const pane=display(goods,i,shop.store?seed+section:seed)
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
