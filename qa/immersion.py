@@ -120,6 +120,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     const y=h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h
     s.lens.fly({x,y,z,pitch:Math.atan2(w-y,d),yaw:Math.atan2(x-u,z-t),fov:v.fov})
   }
+  // A scripted ride moves the camera directly. Keep the instruments at the same speed.
+  if(v.speed)g.train.speed=v.speed
   const n=Math.round(seconds*hz)
   for(let i=1;i<=n;i++){
     if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz

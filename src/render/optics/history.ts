@@ -28,18 +28,22 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
       If(split,()=>{seen.assign(pick(past,at,space.size))})
       If(abs(seen.a.add(old.w)).lessThan(tolerance),()=>{
         // Keep only colours still present within one pixel of this edge.
-        const lo=vec3(0).toVar(),hi=vec3(0).toVar()
+        const lo=vec3(0).toVar(),hi=vec3(0).toVar(),sum=vec3(0).toVar()
         lo.assign(now)
         hi.assign(now)
         for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]]){
           const c=look(source,place.add(pixel.mul(vec2(x,y)))).rgb.toVar()
+          sum.addAssign(c)
           lo.assign(min(lo,c))
           hi.assign(max(hi,c))
         }
         // Preserve the history of high-contrast lines for longer than
         // smooth surfaces. Reprojection has already passed the depth test.
         const contrast=hi.g.sub(lo.g).div(hi.g.add(.05))
-        const weight=keep.add(smoothstep(.22,.84,contrast).mul(.15))
+        const weight=keep.add(smoothstep(.22,.84,contrast).mul(.30))
+        // Restore local contrast lost in the bilinear history lookup using
+        // the same four samples. The current footprint bounds both terms.
+        now.assign(clamp(now.mul(1.43).sub(sum.mul(.1075)),lo,hi))
         now.assign(mix(now,clamp(seen.rgb,lo,hi),select(split,weight.mul(.85),weight)))
       })
     })
@@ -53,7 +57,7 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
   }
   function draw(display:Display,continuous:boolean){
     const target=frames[index]
-    keep.value=ready&&continuous ? .72 : 0
+    keep.value=ready&&continuous ? .23 : 0
     past.value=frames[1-index].texture
     settle.draw(display,target)
     image.value=target.texture

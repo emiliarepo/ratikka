@@ -342,6 +342,32 @@ test('only what falls from the sky closes the clouds',()=>{
   assert.equal(deck({weather:'clouds',wet:1}),0)
 })
 
+test('the shutter closes at rest and discards the previous view after a cut',()=>{
+  for(const hz of [15,60]){
+    const eye=new PerspectiveCamera(),glass=cinemaUniforms(),cinema=createCinema(sky,glass)
+    let tick=0
+    const frame=(speed=0)=>{
+      eye.position.z-=speed/hz
+      eye.updateMatrixWorld()
+      return cinema.update({time:++tick/hz,night:0,weather:'clear'},eye,true,true)
+    }
+    assert.equal(frame(),false)
+    assert.equal(frame(),true)
+    assert.equal(glass.smear.value,0)
+    for(const jump of [
+      ()=>{eye.rotation.y+=.4},
+      ()=>{eye.position.x+=10},
+      ()=>{eye.fov+=8;eye.updateProjectionMatrix()}
+    ]){
+      assert.equal(frame(40/3.6),true)
+      assert.ok(glass.smear.value>0)
+      jump()
+      assert.equal(frame(40/3.6),false)
+      assert.equal(glass.smear.value,0)
+    }
+  }
+})
+
 test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
   sample(day,post)
   const run=(hz:number)=>{

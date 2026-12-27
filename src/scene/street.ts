@@ -29,6 +29,7 @@ import {parkedCars} from '../town/streets/parked.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
+import {WireRibbons} from '../town/track/wires/index.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
@@ -267,7 +268,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     root.userData.approach=parked.approach
   }
   yield
-  hangingLamps(tile.lamps,level,props,lanterns,lamps)
+  const spans=initialLevel.detail===2&&tile.lamps?new WireRibbons():undefined
+  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
+  const cables=spans?.finish('lamp wires')
+  if(cables)root.add(cables)
   leonkatu(tile,level,root,props,paint)
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)
   yield
