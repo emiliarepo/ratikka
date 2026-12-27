@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
-import {tones,skyAt} from '../../../render/rainlight/shaders.js'
+import {steelReflection} from '../../../render/rainlight/shaders.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
@@ -133,7 +133,7 @@ export function railFinish(){
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
-      if(!initialLevel.compact)ribbon.assign(crown.mul(wear.mul(.62).add(.38)))
+      if(!initialLevel.compact)ribbon.assign(crown.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)))
       const far=vec3(.041,.038,.036).add(vec3(.41,.44,.47).mul(crown))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
@@ -147,7 +147,7 @@ export function railFinish(){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
       const glancing=smoothstep(.04,.57,ray.y).oneMinus()
-      const sheen=skyAt(tones,ray).mul(glancing.mul(1.18).add(.21))
+      const sheen=steelReflection(ray).mul(glancing.mul(1.38).add(.24))
       light.indirectSpecular.addAssign(sheen.mul(ribbon))
     }
   })

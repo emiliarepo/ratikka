@@ -264,13 +264,19 @@ const saloon=seen((sum,light)=>{
       If(onDesk,()=>{
         const top=normalWorldGeometry.y.max(0)
         const glint=smoothstep(.66,.98,top).mul(daylight).mul(smoothstep(.78,1.16,abs(p.x)).oneMinus())
-        sum.mulAssign(.31)
+        sum.mulAssign(.48)
         sum.addAssign(rgb.mul(deskLight()))
         // The curved instrument hood reflects the windscreen, with a
         // break at each A-pillar. Keep this on the moulding, off the LCDs.
         const reflected=reflect(positionViewDirection.negate(),normalView)
         const frame=smoothstep(.55,.93,abs(reflected.x)).oneMinus()
         const wash=frame.mul(smoothstep(-.1,.69,reflected.y)).mul(glint)
+        // The narrow side windows break up the reflection on curved keys
+        // and the return around the three instrument hoods.
+        const side=abs(reflected.x.add(reflected.y.mul(.17)))
+        const strip=smoothstep(.38,.57,side).mul(one.sub(smoothstep(.64,.82,side)))
+        const shine=strip.mul(smoothstep(-.38,.26,reflected.y)).mul(daylight).mul(grazing.add(.12))
+        sum.addAssign(vec3(.14,.20,.25).mul(shine).mul(moulding))
         sum.addAssign(vec3(.044,.075,.105).mul(glint).add(vec3(.21,.32,.43).mul(wash)))
       }).ElseIf(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
         const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)

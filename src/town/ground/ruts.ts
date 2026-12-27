@@ -135,7 +135,10 @@ function* slabs(rails:Rails,x:number,z:number){
       const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
       if(m<-.035||m>l+.035||side>1.12)continue
       const along=(s+m)/4.5,joint=fade(1-Math.abs(along-Math.round(along))*18)
-      const edge=fade((1.12-side)*3.2),slab=142+Math.round(20*Math.sin(Math.floor(along)*37))
+      // The metre-gauge rails collect brake dust and oil. Store a broad
+      // shoulder below the joint range so filtering keeps both continuous.
+      const rail=fade(1-Math.abs(side-.5)/.43)
+      const edge=fade((1.12-side)*3.2),slab=94+12*Math.sin(Math.floor(along)*37)+112*rail
       const offset=(v*SIDE+u)*2+1
       data[offset]=Math.max(data[offset],Math.round(edge*(slab+joint*(255-slab))))
     }

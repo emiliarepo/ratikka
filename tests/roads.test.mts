@@ -138,6 +138,21 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
   assert.ok(ruts.image.data!.every(v=>v===0))
 })
 
+test('brake dust follows both rails and leaves the winter footpath channel clear',()=>{
+  const at={x:360,z:70},tiles=new Map<string,Tile>()
+  const rails=()=>[{a:{x:360,z:60},b:{x:360,z:80},s:0}]
+  const tread=(offset:number)=>ruts.image.data![2*(256*512+256+offset)+1]
+  for(let i=0;i<100&&!wheelTracks(tiles,at,false,rails);i++){}
+  for(const side of [-1,1]){
+    const sample=(n:number)=>tread(side>0?n:-1-n)
+    assert.ok(sample(1)>sample(0)+45)
+    assert.ok(sample(2)>sample(3)+45)
+    assert.equal(sample(5),0)
+  }
+  for(let i=0;i<100&&!wheelTracks(tiles,at,true,rails);i++){}
+  assert.ok(ruts.image.data!.every(v=>v===0))
+})
+
 test('winter adds a trodden path beyond each kerb without changing the carriageway',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))

@@ -76,6 +76,13 @@ export interface Wet {
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
 
+/** Polished crowns reflect the same street as the water either side of them. */
+export function steelReflection(ray:V3){
+  const sky=skyAt(tones,ray)
+  const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7))
+  return mix(sky,mirror,street.live.mul(.86))
+}
+
 /** Paint follows the water surface over the adjacent pavement. The white
  * beads scatter the reflected light more widely than a flooded joint. */
 export function wetMarking(lean:V2,wear:F){
