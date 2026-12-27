@@ -675,7 +675,12 @@ def opened(stage, i, k):
             break
         open_ = [g for rows, _ in gaps for g in rows]
         ways += [q for g in open_ for q in stage.ways.near(g.centroid.buffer(AWAY))]+lost
-        gaps.append((lost, True))
+        # A way beside a mapped wall can lose its level when the bank is fitted.
+        # Keep the survey there. Only open the wall itself where it blocks the
+        # original way, otherwise the cut can eat several metres of sound wall.
+        if lost and known:
+            blocked = stage.ways.lost(i, k, h, h, [wall+origin for wall in found[0]])
+            gaps.append((blocked, True))
         open_ += lost
         free = free & ~burned(open_, i, k)
         # The way through a guessed wall says nothing about a mapped one beside it.
