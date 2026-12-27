@@ -60,6 +60,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
+| The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A preserved station tile keeps the approaches of its new bridges | `tests/test_stage_region.py` joins two facing decks and leaves a lower crossing, a doorway and a tram bed alone |
 | A missing game file during deployment must leave the chosen trip intact and never reload a running game | `tests/boot-shell.test.mts` serves 404s for 30 simulated seconds. `tests/missing-part.test.mts` checks the retry limit, refused storage and a game starting during the wait. |

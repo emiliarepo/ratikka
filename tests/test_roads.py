@@ -228,3 +228,18 @@ def test_lines_lie_on_a_slab_over_an_underpass():
     assert (levels[0], levels[-1]) == pytest.approx((y, y+.6), abs=.05)
     # The lines run on without a gap.
     assert [q[5]/10+q[6][-4]/100 for q in rows[:1]] == pytest.approx([rows[1][5]/10], abs=.1)
+
+
+def test_guard_keeps_the_open_side_of_parallel_lanes_and_leaves_the_crossing_clear():
+    lanes = [way(f'w{i}', [(10, z), (70, z)], highway='unclassified', oneway='yes') for i, z in enumerate((20, 24.7))]
+    path = way('path', [(40, 15), (40, 30)], highway='footway')
+    tunnel = Feature('rail', sh.LineString([(10, 26), (70, 26)]), {'railway': 'proposed', 'tunnel': 'yes'})
+    ways = [*lanes, path, tunnel]
+    block = city(ways)
+    block.land.height = lambda p: np.where(p[:, 1] > 27, 4., 7.)
+    rows = roads(*ways).tiles(block, {})[0, 0]['barriers']
+    rail = [np.cumsum(np.reshape(q, (-1, 2)), axis=0)/100 for _, _, q in rows]
+    assert len(rail) == 2
+    assert all(np.allclose(p[:, 1], 26.15) and np.min(abs(p[:, 0]-40)) > 2 for p in rail)
+    block.land.height = lambda p: np.full(len(p), 7.)
+    assert not roads(*ways).tiles(block, {})[0, 0].get('barriers')
