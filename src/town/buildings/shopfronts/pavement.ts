@@ -80,7 +80,16 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       if(crossings.some(p=>touches(p.x,p.z,p.r)))return false
       if(tile.props.some(([type,px,,pz,,size])=>touches(px,pz,type==='zebra'?size/2+2:type==='parked_car'?2.4:type==='rack'||type==='seat'?1.1:.48))||
         tile.plants.some(([px,,pz,h])=>h>1&&touches(px,pz,.52)))return false
-      if(sites.some(s=>touches(s.x,s.z,sizes[s.kind][0]+.12)&&(!low||!flat.has(s.kind)||Math.hypot(s.x-X,s.z-Z)<.9)))return false
+      // Two façades can meet at a corner. Keep earlier walking strips
+      // clear too, including a strip running across this wall.
+      for(const s of sites){
+        const [half,depth]=sizes[s.kind]
+        if(touches(s.x,s.z,Math.max(half,depth/2)+.12)&&(!low||!flat.has(s.kind)||Math.hypot(s.x-X,s.z-Z)<.9))return false
+        if(low||flat.has(s.kind))continue
+        const reach=Math.max(w,d/2),dx=X-s.x,dz=Z-s.z
+        const out=dz*s.tx-dx*s.tz-depth/2
+        if(out>-reach&&out<1.9+reach&&Math.abs(dx*s.tx+dz*s.tz)<half+reach)return false
+      }
       const across=Math.ceil(2*w/.24),out=Math.ceil((end-back)/.24)
       for(let j=0;j<=across;j++)for(let k=0;k<=out;k++){
         const along=u-w+2*w*j/across,r=back+(end-back)*k/out

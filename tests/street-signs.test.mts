@@ -161,3 +161,11 @@ test('the same table makes both walkers go round it and leaves no obstacle when 
   assert.equal(solids.aside(table,0,1,0).z,table.z)
   assert.equal(solids.free(pole),false)
 })
+
+test('a later shop around a corner cannot take the walking strip of the first',()=>{
+  const front=shop('books'),side:StreetRow={...front,wall:[13.93,16.78,13.93,.78]}
+  const boards=(...rows:StreetRow[])=>pavementSites(pavement(9),rows,[],()=>true).filter(s=>s.kind==='board')
+  assert.equal(boards(front).length,1)
+  assert.equal(boards(side).length,1)
+  assert.deepEqual(boards(front,side),boards(front))
+})
