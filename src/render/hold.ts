@@ -64,7 +64,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -254,9 +254,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   display.renderObject=(...args)=>{
     const show=()=>{draw.apply(display,args)}
-    const [object,root,,geometry,material]=args
+    const [object,root,from,geometry,material]=args
     // The sun's map draws the city in a material of its own.
-    if(root!==scene||root.overrideMaterial||display.preparing)return show()
+    if(root!==scene||root.overrideMaterial)return show()
+    if(from===camera&&display.behind?.hides(object))return
+    if(display.preparing)return show()
     if(!complete(object,material))return
     const drawnIn=look(object,material)
     if(!drawnIn)return
@@ -304,6 +306,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
         if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,Object.assign(new T.Mesh(o.geometry,other),{receiveShadow:o.receiveShadow}))
         if(!m.visible||known.get(m)?.has(key)&&!gone(m))continue
         if(sampled&&missing(display,m).length){
+          if(display.behind?.hides(o))continue
           const sk=shaderKey(m,key),cand=wanted(o,m,key,all(o)),prev=sampled.get(sk)
           if(!prev||before(cand,prev)<0)sampled.set(sk,cand)
           continue

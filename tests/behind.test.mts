@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera} from 'three'
+import {createBehind,type Roofs} from '../web/render/behind.js'
+import {chill} from '../web/render/cold.js'
+
+/** One tile with a street along x from the eye, and a row of houses 20 m high and 12 m deep across it at x=100, with or without a gap. */
+function street(gap=false){
+  const skyline=new Float32Array(48*48).fill(-99),root=new Group(),camera=new PerspectiveCamera()
+  for(let k=0;k<48;k++)for(let i=25;i<28;i++)if(!gap||k!==24)skyline[k*48+i]=20
+  camera.position.set(4,2,98)
+  camera.updateMatrixWorld()
+  let time=0
+  const behind=createBehind(new Map<string,Roofs>([['0_0',{tile:{x:0,z:0},house:{userData:{skyline}}}]]),()=>0,[root],()=>time)
+  const thing=(x:number,height:number,z=98,wide=10)=>{
+    const mesh=new Mesh(new BoxGeometry(4,height,wide),new MeshBasicMaterial())
+    mesh.position.set(x,height/2,z)
+    root.add(mesh)
+    mesh.updateMatrixWorld()
+    return mesh
+  }
+  const hides=(o:Mesh)=>{time+=1000;behind.begin(camera,true);return behind.hides(o)}
+  return {camera,root,thing,hides,skyline,behind}
+}
+
+test('what stands lower than the houses before it is left out, and what rises over them is not',()=>{
+  const {thing,hides}=street()
+  assert.equal(hides(thing(180,10)),true)
+  assert.equal(hides(thing(180,60)),false,'its top shows over the roofs')
+  assert.equal(hides(thing(90,10)),false,'it stands before the houses')
+})
+
+test('one gap between the houses is enough to see it',()=>{
+  const {thing,hides}=street(true)
+  assert.equal(hides(thing(180,10)),false)
+})
+
+test('a thing is not behind its own roof',()=>{
+  const {thing,hides,skyline}=street()
+  skyline.fill(-99)
+  for(let k=20;k<30;k++)for(let i=25;i<40;i++)skyline[k*48+i]=20
+  const house=thing(130,20,98,40)
+  house.scale.x=15
+  house.updateMatrixWorld()
+  assert.equal(hides(house),false)
+})
+
+test('from a roof, under a roof and near by everything is in view',()=>{
+  const {camera,thing,hides,skyline}=street(),far=thing(180,10)
+  camera.position.y=40
+  camera.updateMatrixWorld()
+  assert.equal(hides(far),false)
+  camera.position.y=2
+  camera.updateMatrixWorld()
+  assert.equal(hides(far),true)
+  skyline[24*48+1]=6
+  assert.equal(hides(far),false)
+})
+
+test('a shape that was packed before anybody measured it stays in view',()=>{
+  const {hides,thing}=street(),known=thing(180,10)
+  const many=new BoxGeometry(4,10,10,40,40,40)
+  known.geometry=many
+  chill(many.attributes.position as never)
+  assert.equal(hides(known),false)
+})
+
+test('the ground hides a hall below the street, but not the stairs that come up from it',()=>{
+  const {thing,hides,skyline}=street(),hall=thing(180,4),stairs=thing(180,4)
+  skyline.fill(-99)
+  assert.equal(hides(hall),false)
+  hall.position.y=-8
+  hall.updateMatrixWorld()
+  stairs.position.y=-1
+  stairs.updateMatrixWorld()
+  const {thing:again,hides:sees,skyline:none}=street(),deep=again(180,4)
+  none.fill(-99)
+  deep.position.y=-8
+  deep.updateMatrixWorld()
+  assert.equal(sees(deep),true)
+  assert.equal(hides(stairs),false)
+})

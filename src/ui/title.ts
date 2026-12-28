@@ -49,11 +49,14 @@ export function progress(n:number){
   write('percent',pos+'%')
   requireNode('progress').style.setProperty('--done',pos+'%')
 }
-export function reveal(){
+/** Fade the cover out, or take it away `atOnce`. A cover that fades keeps full-screen pictures of its own, and a phone has the
+ * least room in the first moments of a ride. */
+export function reveal(atOnce=false){
   clearInterval(rotation)
   progress(1)
   requireNode('load').classList.add('out')
-  timeout=setTimeout(()=>{requireNode('load').hidden=true},460)
+  if(atOnce)requireNode('load').hidden=true
+  else timeout=setTimeout(()=>{requireNode('load').hidden=true},460)
 }
 export function failure(e:unknown){
   clearInterval(rotation)

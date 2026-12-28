@@ -6,7 +6,7 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
-import {collect} from '../render/collect.js'
+import {collect,keepTidy} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
 import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
@@ -57,6 +57,8 @@ import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
+import {createBehind} from '../render/behind.js'
+import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
@@ -221,6 +223,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     return (typeof load==='function'?load(report):load).then(v=>{report(1);return v})
   }
+  // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
+  const tidy=async()=>{if(limitedMemory)await collect()}
+  // Often while a journey loads, now and then while somebody plans one or rides.
+  let busy=!launch
+  if(launch)void launch.then(()=>{busy=true})
+  if(limitedMemory)keepTidy(()=>busy?100:1500)
   let metroUnavailable=false
   const getBytes=(name:string)=>patiently(async()=>{
     const response=await fetch(asset(name),{redirect:'error'})
@@ -339,6 +347,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     atPlanner(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
     atPlanner(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
   ])
+  await tidy()
   if(idle)await idle()
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -514,6 +523,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
+  await tidy()
   const details=decorate(city,fronts,compact?undefined:sky.u)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
@@ -574,6 +584,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       restAgain=now+10000
       return
     }
+  }
+  if(limitedMemory&&metro)for(const {group} of [...halls,...components,...westRooms])if(group){
+    const around=new T.Box3().setFromObject(group).expandByScalar(20),at=new T.Vector3()
+    const doors=metro.stations.flatMap(s=>s.entrances).filter(({x,y,z})=>around.containsPoint(at.set(x,y,z)))
+    if(doors.length)splitStoreys(group,Math.min(...doors.map(door=>door.y))-1.5)
   }
   await restShapes(still())
   dedupedTrunk?.stop()
@@ -837,6 +852,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
+  if(limitedMemory){
+    // Not the Metro itself, whose trains move.
+    const {terrain,...standing}=city.layers,roof=new T.Vector3()
+    display.behind=createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),[...Object.values(standing),eastern?.scenery.group,...[...halls,...components,...westRooms].map(({group})=>group)])
+  }
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
@@ -934,7 +954,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
-    covered=true
+    covered=busy=true
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
     display.idlePictures?.release()
@@ -1009,6 +1029,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     await nextPaint()
     started=true
+    busy=false
     // On a phone the sun, the shaders and the stone do not all come at once.
     if(limitedMemory&&gameMode!=='menu'){
       setTimeout(()=>void collect(),700)
@@ -1202,6 +1223,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
+    display.behind?.begin(camera,covered)
     // The camera can fly across a covered area while the timetable is paused.
     // Unknown ground keeps the last answer, so a ride does not blink between tiles.
     const cover=city.cover(camera.position)
@@ -1443,6 +1465,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
+  await tidy()
   if(launch){
     title()
     // A Metro departure lights its trains before the first shared street frame.

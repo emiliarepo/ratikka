@@ -1,5 +1,6 @@
 import type {Stock,SceneryStock} from '../../vehicles/stock.js'
 import {Points,type Routes} from '../../core/route.js'
+import {Cells} from '../../core/cells.js'
 
 type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
@@ -430,7 +431,7 @@ function* railIndexSteps(routes:Routes){
   interface Line {key:string;tracks:Track[]}
   // Store each survey point once. Expand the 5 × 5 neighbourhood only for
   // queried road cells, in the same route and chainage order as the survey.
-  const samples:Grid<number>=new Map()
+  const found=new Cells
   const survey=Object.entries(routes||{}).map(([key,route])=>[key,route,Points.of(route.points??[])] as const)
   const stride=survey.reduce((n,[,,points])=>Math.max(n,points.length),1)
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
@@ -443,10 +444,11 @@ function* railIndexSteps(routes:Routes){
       if(!bend&&(x-px)**2+(z-pz)**2<4)continue
       px=x
       pz=z
-      add(samples,key(x,z),index*stride+i)
+      found.add(key(x,z),index*stride+i)
     }
     yield
   }
+  const samples=found.seal()
   // Keep the survey permanent, but bound expanded geometry as the focus moves.
   // Eviction changes only which static poses need to be reconstructed.
   const poses=new Map<number,Track>(),grid:Grid<Line>=new Map()

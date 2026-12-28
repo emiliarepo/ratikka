@@ -77,8 +77,13 @@ if __name__ == '__main__':
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         expose_player(page)
-        page.goto(url, wait_until='commit')
-        page.wait_for_function('window.player?.subway?.cityJourney')
+        # A phone waits for a choice in the menu before it builds anything, so the check goes past the menu.
+        page.goto(url + '/?stage' if args.phone else url, wait_until='commit')
+        page.wait_for_function('window.player?.stage')
+        page.locator('#load').wait_for(state='hidden')
+        # A phone builds the Metro only when somebody comes near it.
+        page.evaluate('player.connectMetro().then(()=>{})')
+        page.wait_for_function('window.player.subway?.cityJourney')
         page.locator('#load').wait_for(state='hidden')
         page.evaluate(WATCH)
         if args.only != 'rides':

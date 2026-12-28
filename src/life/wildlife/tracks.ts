@@ -1,4 +1,5 @@
 import {Points} from '../../core/route.js'
+import {packed} from '../../core/cells.js'
 
 /** The middle of a track: x, y and z last in each point. Points stand at most 32 m apart. */
 export type Line=Points|readonly (readonly number[])[]
@@ -19,10 +20,10 @@ const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
 export function trackIndex(lines:readonly Line[]){
   // Which points of each line lie in a block, read once while the city loads.
   // Three numbers each: the line, its first point there and its last.
-  const ranges=new Map<number,number[]>()
+  const growing=new Map<number,number[]>()
   const add=(at:number,index:number,from:number,to:number)=>{
-    const list=ranges.get(at)
-    if(!list){ranges.set(at,[index,from,to]);return}
+    const list=growing.get(at)
+    if(!list){growing.set(at,[index,from,to]);return}
     const line=lines[index]
     // Services on the same track share its points, up to the first one after the block.
     if(line instanceof Points)for(let i=0;i<list.length;i+=3){
@@ -40,6 +41,8 @@ export function trackIndex(lines:readonly Line[]){
       from=n;at=key
     }
   }
+  const ranges=packed(growing)
+  growing.clear()
   const blocks=new Map<number,Map<number,number[]>>()
   function cells(x:number,z:number){
     const key=block(x,z)

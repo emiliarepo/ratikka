@@ -16,6 +16,7 @@ import {contains,indexMesh} from '../../core/triangles.js'
 import {yliopistoSurface,type WalkPoint} from '../buildings/vuorikatu.js'
 import {decodeEdges,decodeBase64} from './edges/index.js'
 import {clamp,mix} from '../../core/route.js'
+import {namesOf} from '../../core/cells.js'
 import {isTucked} from '../../core/tuck.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import type {Polygon,WallTile} from '../buildings/walls.js'
@@ -422,21 +423,35 @@ function append<T>(map:Map<number,T[]>,key:number,item:T){
   else map.set(key,[item])
 }
 
+type Laid=Pick<Levels,'lookup'|'crossings'>
+/** The street and the stations have a ground each, but there is one set of bridges and platforms. */
+const laid=new WeakMap<object,Laid>()
+
 export class Levels{
   readonly platforms:readonly Platform[]
-  lookup=new Map<number,Segment[]>()
-  crossings=new Map<number,Bounded[]>()
+  lookup:ReadonlyMap<number,Segment[]>
+  crossings:ReadonlyMap<number,Bounded[]>
   meshLevels=new Map<Crossing,ReturnType<typeof indexMesh>>()
   section?:Section
   constructor(paths:unknown,section?:Section){
     if(!levelPaths(paths))throw Error('Bad RC walking geometry')
     this.platforms=paths.platforms
     this.section=section
+    const known=laid.get(paths)
+    if(known){
+      this.lookup=known.lookup
+      this.crossings=known.crossings
+      return
+    }
+    const lookup=new Map<number,Segment[]>(),crossings=new Map<number,Bounded[]>()
+    this.lookup=lookup
+    this.crossings=crossings
+    laid.set(paths,{lookup,crossings})
     for(const d of paths.crossings||[]){
       const [x0,x1,z0,z1]=extent(d),row={d,x0,x1,z0,z1}
       for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let k=Math.floor(z0/32);k<=Math.floor(z1/32);k++){
         const key=i+4096*k
-        append(this.crossings,key,row)
+        append(crossings,key,row)
       }
     }
     for(const obj of [...paths.bridges,...paths.platforms]){
@@ -452,7 +467,7 @@ export class Levels{
         for(let i=Math.floor((a[0]-w-4)/32);i<=Math.floor((a[0]+w+4)/32);i++){
           for(let k=Math.floor((a[2]-w-4)/32);k<=Math.floor((a[2]+w+4)/32);k++){
             const key=i+4096*k
-            append(this.lookup,key,seg)
+            append(lookup,key,seg)
           }
         }
       }
@@ -589,7 +604,7 @@ export class Ground{
   meta:GroundMeta
   tiles:Map<string,Tile>=new TileMap()
   levels:Levels
-  keys:Set<string>
+  keys:ReadonlySet<string>
   declare terminus?:SurfaceProvider & FlatBarrier
   declare piers?:SurfaceProvider
   readonly pasilaDeck?:ReturnType<typeof pasilaDeck>
@@ -612,7 +627,7 @@ export class Ground{
     this.pasilaDeck=pasilaDeck(paths)
     this.junatie=readJunatie(paths)
     this.tunnel=tunnelBarriers(paths)
-    this.keys=new Set(meta.cells)
+    this.keys=namesOf(meta.cells)
   }
   /** Height of the bridge near a level. Unlike `surface`, it never builds a station just to ask. */
   bridge(x:number,z:number,y:number):number|undefined{

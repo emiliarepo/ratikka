@@ -8,6 +8,8 @@
 }
 #hud.contrast{--night:#051f23;--rim:var(--rim-strong);--sign:#fff}
 #hud button,#touch button,#joystick{pointer-events:auto}
+/* Each control in a small layer of its own. Otherwise Safari keeps two mostly empty pictures of the whole screen. */
+@media(pointer:coarse){#hud>*,#touch>*{will-change:transform}}
 #hud button:focus-visible,#touch button:focus-visible{outline:3px solid var(--amber);outline-offset:1px}
 #journey-sign{position:absolute;top:var(--roof);left:var(--west);max-width:calc(100% - var(--west) - var(--east) - 215px)}
 #hud-station{color:var(--ink);background:var(--sign);border-radius:var(--round-2);box-shadow:var(--lift);width:max-content;max-width:100%;
