@@ -1325,7 +1325,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,steam:winter.steam,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()
