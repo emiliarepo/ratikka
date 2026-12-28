@@ -53,7 +53,7 @@ function stripes(c: CanvasRenderingContext2D) {
 }
 
 export function printSm7(c: CanvasRenderingContext2D, line: string, destination: string, number: number) {
-  const { rect, type } = brush(c);
+  const { rect, type, arrows } = brush(c);
   rect(0, 0, 1024, 512, '#fff');
   stripes(c);
   const [sx, sy, sw, sh] = sign;
@@ -108,5 +108,5 @@ export function printSm7(c: CanvasRenderingContext2D, line: string, destination:
     c.fillStyle = color;
     c.fill();
   }
-  type('◀ ▶', bx + mid, by + mid + 1, 26, 60);
+  arrows(bx + mid, by + mid + 1);
 }
