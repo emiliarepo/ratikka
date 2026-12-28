@@ -23,13 +23,13 @@ export interface Net {
 }
 /** The bit of a road for one direction, for a car or a bus. */
 export const pass=(back:boolean,bus=false)=>(back?2:1)<<(bus?2:0)
-export const BRIDGE=1,RING=2,ONEWAY=4
+export const BRIDGE=1,RING=2,ONEWAY=4,TUNNEL=8
 export type Bounds=readonly [number,number,number,number]
 
 const cell=48
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
 const key=(x:number,z:number)=>(Math.round(x*10)+1048576)*4194304+Math.round(z*10)+1048576
-interface Section {p:number[];way:Way;dead?:boolean}
+interface Section {p:number[];way:Way;dead?:boolean;covered?:boolean[];portal?:boolean}
 
 // Split ways where they meet. The map drops shared vertices when it simplifies
 // a line, so also join an end lying on another road and roads crossing on one level.
@@ -70,7 +70,7 @@ function sections(ways:readonly Way[],exact:boolean){
       const row=grid.get(bin(x,z))??[]
       for(let j=0;j<row.length;j+=2){
         const o=row[j],s=row[j+1]
-        if(o===w||ways[o].bridge!==ways[w].bridge)continue
+        if(o===w||ways[o].bridge!==ways[w].bridge||ways[o].tunnel!==ways[w].tunnel)continue
         const q=lines[o],dx=q[s]-q[s-2],dz=q[s+1]-q[s-1],d=dx*dx+dz*dz
         if(!d)continue
         const t=((x-q[s-2])*dx+(z-q[s-1])*dz)/d
@@ -83,7 +83,7 @@ function sections(ways:readonly Way[],exact:boolean){
   })
   if(!exact)for(const row of grid.values())for(let a=0;a<row.length;a+=2)for(let b=a+2;b<row.length;b+=2){
     const u=row[a],v=row[b]
-    if(u===v||ways[u].bridge||ways[v].bridge)continue
+    if(u===v||ways[u].bridge||ways[v].bridge||ways[u].tunnel||ways[v].tunnel)continue
     const p=lines[u],i=row[a+1],q=lines[v],j=row[b+1]
     const ax=p[i]-p[i-2],az=p[i+1]-p[i-1],bx=q[j]-q[j-2],bz=q[j+1]-q[j-1],det=ax*bz-az*bx
     if(Math.abs(det)<1e-6)continue
@@ -141,6 +141,15 @@ function join(rows:Section[]){
     }else{
       if(at(a,true)!==k)p=reversed(p)
       if(key(q[0],q[1])!==k)q=reversed(q)
+    }
+    // Keep the portal positions even when a tunnel and its approach
+    // have the same speed, width and access rights.
+    if(a.covered||b.covered||u.tunnel!==v.tunnel){
+      const cover=(s:Section,line:number[])=>{
+        const mask=s.covered??Array<boolean>(s.p.length/2-1).fill(!!s.way.tunnel)
+        return line===s.p?mask:mask.reverse()
+      }
+      a.covered=p===b.p?cover(b,p).concat(cover(a,q)):cover(a,p).concat(cover(b,q))
     }
     b.dead=true
     a.p=[...p,...q.slice(2)]
@@ -242,6 +251,23 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
   for(let i=0;i<parent.length;i++)if(!near[find(i)])local[i]=find(i)
   const kept=rows.map((_,i)=>i).filter(i=>!inner[i])
   if(stops.size)ends.forEach(([a,b],i)=>{if(inner[i]&&find(a,local)!==find(b,local))kept.push(i)})
+  // Append the extra sections so unrelated roads keep their numbers.
+  kept.forEach(i=>{
+    const {covered,p,way}=rows[i]
+    if(!covered)return
+    let start=0,from=ends[i][0]
+    const last=ends[i][1]
+    for(let j=1;j<=covered.length;j++)if(covered[j]!==covered[j-1]){
+      const to=j===covered.length?last:local.length
+      if(to===local.length)local.push(to)
+      const part=start?rows.length:i
+      if(start)kept.push(part)
+      rows[part]={p:p.slice(2*start,2*j+2),way:{...way,tunnel:covered[start]},portal:true}
+      lengths[part]=size(rows[part].p)
+      ends[part]=[from,to]
+      start=j;from=to
+    }
+  })
   const n=kept.length
   const total=kept.reduce((s,i)=>s+rows[i].p.length/2,0)
   const names=new Map<number,number>()
@@ -259,8 +285,10 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
     net.from[e]=slot(ends[i][0]);net.to[e]=slot(ends[i][1])
     net.rank[e]=way.rank;net.speed[e]=way.speed;net.daily[e]=way.daily;net.length[e]=lengths[i]
     net.forward[e]=way.forward;net.back[e]=way.oneway?0:way.back
-    net.flags[e]=(way.bridge?BRIDGE:0)|(way.ring?RING:0)|(way.oneway?ONEWAY:0)
-    net.open[e]=lengths[i]<6?0:(way.open??15)&(way.oneway?5:15)
+    net.flags[e]=(way.tunnel?TUNNEL:0)|(way.bridge?BRIDGE:0)|(way.ring?RING:0)|(way.oneway?ONEWAY:0)
+    // A portal splits a through lane, even when the last few metres
+    // of the ramp could not hold a separate queue.
+    net.open[e]=lengths[i]<6&&!rows[i].portal?0:(way.open??15)&(way.oneway?5:15)
   })
   net.first[n]=total
   const count=names.size,at=net.at=new Uint32Array(count+1)

@@ -2,7 +2,7 @@ import {awake,peak,share} from './day.js'
 import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
-import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
+import {heading,joins,pass,prune,turn,RING,TUNNEL,type Net} from './net.js'
 import {canStart,clears,holdBehind,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
@@ -209,17 +209,21 @@ export class Flow{
     this.users[k]=this.merge[k]=this.level[k]=0;this.source[k]=this.goal[k]=-1
     this.clash[k]=[];this.past[k]=[];this.first[k]=[];this.mates[k]=[];this.fork[k]=this.lap[k]=this.zone[k]=this.early[k]=0;this.halt[k]=this.asked[k]=this.stood[k]=-1;this.until[k]=0;this.turns[k]=[];this.entries[k]=[]
     this.zones[k]=[];this.swings[k]=[]
-    if(kind===LANE)this.crossings(k)
     return k
   }
   private path(e:number,c:Course,back:boolean,lane:number,head:number,tail:number){
     const line=laneLine(this.net,e,c,back,lane,head,tail)
-    if(this.tracks?.settle(line))speeds(line,this.net.speed[e])
+    if(!(this.net.flags[e]&TUNNEL)&&this.tracks?.settle(line))speeds(line,this.net.speed[e])
     return line
+  }
+  private inTunnel(k:number){
+    const {flags}=this.net
+    return this.kind[k]===LANE?flags[this.owner[k]>>3]&TUNNEL:
+      flags[this.owner[this.source[k]]>>3]&flags[this.owner[this.goal[k]]>>3]&TUNNEL
   }
   // Finds where a lane or turn lies on tracks, again whenever it moves. A permit then goes for what is there now.
   private crossings(k:number){
-    if(!this.tracks)return
+    if(!this.tracks||this.inTunnel(k))return
     const line=this.line(k),was=[...this.zones[k],...this.swings[k]],turn=this.kind[k]===TURN
     this.zones[k]=this.tracks.zones(line)
     this.swings[k]=this.tracks.swings(turn?this.line(this.source[k]):undefined,line,turn?this.line(this.goal[k]):undefined)
@@ -336,6 +340,7 @@ export class Flow{
       legs++
       if(f!==e){wide=Math.max(wide,(net.forward[f]+net.back[f])*1.7);fast||=net.rank[f]===5}
     }
+    if(legs===2&&net.flags[e]&TUNNEL)return 0
     const room=net.flags[e]&RING||length<45?.22:.32
     return Math.min(length*room,legs<3?net.rank[e]===5?22:net.rank[e]>2?8:2:fast?22:Math.max(5,wide+3.4))
   }
@@ -345,7 +350,7 @@ export class Flow{
       if(!(net.open[e]&(back?10:5)))continue
       for(let k=0;k<this.count(e,back);k++){
         const link=this.addLink(LANE,this.path(e,c,back,k,a,b)),lane=this.lane(e,back,k)
-        this.owner[link]=lane;this.lanes.set(lane,link);links.push(link)
+        this.owner[link]=lane;this.crossings(link);this.lanes.set(lane,link);links.push(link)
       }
     }
     return links
@@ -791,7 +796,7 @@ export class Flow{
     for(const e of [...found].filter(e=>distance(e)<=this.view(e)+margin(e)).sort((a,b)=>a-b)){
       if(!net.open[e])continue
       // City streets wait for their tile, which shows the real carriageway.
-      if(net.rank[e]<3&&!this.paved(e))continue
+      if(net.rank[e]<3&&!(net.flags[e]&TUNNEL)&&!this.paved(e))continue
       yield
       const c=course(net,e,this.site,this.survey)
       if(!c.open){
@@ -1329,6 +1334,7 @@ export class Flow{
   }
   // Whether a pedestrian or a car of the other layer is in the way of a turn. The permit over the tracks looks after trams.
   private blocked(i:number,t:number,recheck=false){
+    if(this.inTunnel(t))return false
     const l=this.links,p=l.first[t],n=l.count[t]
     if(recheck){
       // A through lane can shift sideways across the junction. Recheck
@@ -1703,6 +1709,7 @@ export class Flow{
   }
   /** The first of the people, trams and vehicles of the other traffic layer on a car's way. Leaves how far it is and how fast it goes. */
   private meets(i:number,driving=false){
+    if(this.inTunnel(this.cars.link[i]))return
     const c=this.cars,l=this.links,k=c.link[i]
     pose(l,k,c.s[i],this.spot,0)
     const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
@@ -1793,7 +1800,7 @@ export class Flow{
         if(s>l.length[link]){
           s-=l.length[link]
           const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
-          if(n<0)break
+          if(n<0||this.inTunnel(n))break
           link=n
         }
       }
@@ -2044,7 +2051,7 @@ export class Flow{
     }
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
-      if(k<0)continue
+      if(k<0||this.inTunnel(k))continue
       const s=c.s[i]-c.v[i]*lag,p=this.spot,q=this.rear,base=c.half[i]*.62
       pose(l,k,Math.max(0,s),p,0)
       const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3
