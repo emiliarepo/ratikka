@@ -23,19 +23,61 @@ interface Host {
 }
 interface Storage {read():unknown;write(value:Wallet):void}
 
-const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone'|'sorry'|'indeed',string>={
-  hello:'Hyvää päivää. Matkalippujen tarkastus. / God dag. Biljettkontroll.',
-  ask:'Matkalippu, kiitos. / Biljetten, tack.',
-  pockets:'Se oli ihan varmasti tässä taskussa. / Den var alldeles säkert i den här fickan.',
-  thanks:'Kiitos. Hyvää matkaa. / Tack. Trevlig resa.',
-  goodbye:'Kiitos. Hyvää päivänjatkoa. / Tack. Ha en bra dag.',
-  launch:'Matkustaja poistuu vaunusta. / En passagerare lämnar vagnen.',
-  slide:'Varokaa matkustajaa. / Se upp för passageraren.',
-  landed:'Kiitos, että matkustitte kanssamme. / Tack för att ni reste med oss.',
-  stone:'Hyvä heitto. / Bra sten.',
-  sorry:'Tämä juna menee kauemmas kuin lippunne. / Det här tåget går längre än er biljett.',
-  indeed:'Lippunne on erinomainen. Se ei kelpaa tässä junassa. / Er biljett är utmärkt. Den gäller inte på det här tåget.',
+const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone'|'sorry'|'indeed',readonly string[]>={
+  hello:['Hyvää päivää. Matkalippujen tarkastus. / God dag. Biljettkontroll.'],
+  ask:['Matkalippu, kiitos. / Biljetten, tack.'],
+  pockets:[
+    'Se oli ihan varmasti tässä taskussa. / Den var alldeles säkert i den här fickan.',
+    'Ostin sen ihan varmasti. Toisella puhelimella. / Jag köpte den helt säkert. På den andra telefonen.',
+    'Hetki vain. Tässä on kuitti viime kuulta. / Ett ögonblick. Här är ett kvitto från förra månaden.',
+  ],
+  thanks:[
+    'Kiitos. Hyvää matkaa. / Tack. Trevlig resa.',
+    'Kiitos. Kaikki kunnossa. / Tack. Allt i sin ordning.',
+  ],
+  goodbye:[
+    'Kiitos. Hyvää päivänjatkoa. / Tack. Ha en bra dag.',
+    'Kiitos. Jatkamme seuraavaan vaunuun. / Tack. Vi fortsätter till nästa vagn.',
+  ],
+  launch:[
+    'Matkustaja poistuu vaunusta. / En passagerare lämnar vagnen.',
+    'Matka päättyy tähän. Kaari on maksuton. / Resan slutar här. Bågen ingår.',
+    'Matkustaja siirtyy jatkoyhteydelle. / En passagerare byter förbindelse.',
+  ],
+  slide:[
+    'Varokaa matkustajaa. / Se upp för passageraren.',
+    'Laituri on vapaa. Melkein. / Plattformen är fri. Nästan.',
+    'Harjatkaa vasemmalta. / Sopa från vänster.',
+  ],
+  landed:[
+    'Kiitos, että matkustitte kanssamme. / Tack för att ni reste med oss.',
+    'Saapumisaika oli arvio. / Ankomsttiden var en uppskattning.',
+    'Lippu on edelleen maksuton. / Biljetten är fortfarande gratis.',
+  ],
+  stone:[
+    'Hyvä heitto. / Bra sten.',
+    'Pisteet lasketaan vielä. / Poängen räknas fortfarande.',
+    'Tarkka pysähtyminen. / Exakt stopp.',
+  ],
+  sorry:[
+    'Tämä juna menee kauemmas kuin lippunne. / Det här tåget går längre än er biljett.',
+    'Tähän junaan tarvitaan toinen lippu. Se ei ole ilmainen. / Det här tåget kräver en annan biljett. Den är inte gratis.',
+  ],
+  indeed:[
+    'Lippunne on erinomainen. Se ei kelpaa tässä junassa. / Er biljett är utmärkt. Den gäller inte på det här tåget.',
+    'Hieno lippu. Väärä juna. / Fin biljett. Fel tåg.',
+  ],
 }
+const caughtLines=[
+  'No ticket. The inspectors will see you out.',
+  'No ticket. The inspectors will show you the door.',
+  'No ticket. Paperwork first, then the exit.',
+] as const
+const escapedLines=[
+  'Off the hook. This time.',
+  'Just in time. The doors agree.',
+  'They noticed. They just didn’t follow.',
+] as const
 // Watching a scene leaves the menus, the map and the sound switch working.
 const allowed=new Set(['pause','escape','map','hud','mute','full','back','settings','help','home','continue'])
 
@@ -72,8 +114,11 @@ export class Tickets {
   private get walking(){return this.app.metro?this.app.metro.journey.walking:this.app.game.walking}
   get valid(){return holdsTicket(this.wallet,this.clock)}
   private save(){this.store.write(this.wallet)}
+  private pick(pool:readonly string[]){
+    return pool[Math.floor(this.random()*pool.length)%pool.length]
+  }
   private say(line:keyof typeof lines,seconds=4){
-    if(this.app.settings.captions)caption(lines[line],seconds)
+    if(this.app.settings.captions)caption(this.pick(lines[line]),seconds)
   }
   private tell(message:string,ms?:number){
     const node=el('speech-caption')
@@ -157,13 +202,13 @@ export class Tickets {
     else{
       this.vehicle?.rise()
       this.held=0
-      this.tell('No ticket. The inspectors will see you out.',2400)
+      this.tell(this.pick(caughtLines),2400)
     }
     if(line==='thanks')this.app.stage.sound.antic('ticket')
   }
   private stepOff(){
     if(this.stopsSeen>0||this.lastStop>=0){this.wallet.rides++;this.save()}
-    if(this.patrol?.asking&&!this.valid)this.tell('Off the hook. This time.',3200)
+    if(this.patrol?.asking&&!this.valid)this.tell(this.pick(escapedLines),3200)
     this.patrol=undefined
     this.vehicle=null
     this.since=this.arrived=0
