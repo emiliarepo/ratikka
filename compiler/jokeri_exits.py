@@ -14,6 +14,7 @@ REACH = 2    # Half the width of an opening
 HEAD = 3     # and its height
 STEP = 1     # The ground on both sides may differ this much
 NEAR = 60    # Furthest door from a platform
+RADIUS = .32  # Walking clearance from the centre of a wall, as in the client
 CLEAR = 4.5  # and nearest to the middle of a track
 
 
@@ -31,6 +32,17 @@ def doors(deck, ways, height):
                 if point.geom_type != 'Point':
                     continue
                 s = f.g.project(point)
+                # A path may end against the lining or drift across it while
+                # following it. At a real turn only one arm need go across.
+                # A stair can run along the face on its way out to the street.
+                if min(s, f.g.length-s) < RADIUS:
+                    continue
+                if f.get('highway') != 'steps':
+                    ends = sh.get_coordinates([f.g.interpolate(max(0, s-REACH)), f.g.interpolate(s+REACH)])
+                    dx, dz = np.subtract(b[::2], a[::2])
+                    offset = (ends-point.coords[0]) @ [dz, -dx]
+                    if np.max(np.abs(offset)) < RADIUS*walls.geometries[n].length:
+                        continue
                 floor = height(sh.get_coordinates([f.g.interpolate(max(0, s-1.5)), point, f.g.interpolate(s+1.5)]))
                 if np.ptp(floor) <= STEP and base < floor.min() and min(a[1], b[1]) > floor.max()+2:
                     found.append((point.x, float(floor.max()), point.y))

@@ -63,6 +63,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Huopalahti, north stairs from tracks 1 and 2':[hoplax,22.63,17.4,[17.6,112],[17.6,134.7],[-10.5,134.7]],
   'Huopalahti, north stairs from tracks 3 and 4':[hoplax,22.71,19.4,[.5,112],[.5,134.7],[28,134.7],[46,134.7]],
   'Huopalahti, north underpass to Angervotie':[hoplax,17.4,22.1,[17.6,134.7],[-10.5,134.7],[-10.5,151]],
+  'Huopalahti, across the tram stop and along the wall to the street':[hoplax,17.23,19.7,[-11.7,-12],[-11.7,1.1],[-28,1.1],[-31,1.2],[-31,3.8],[-31.9,4.6],[-39.9,4.8],[-42,4.8],[-45.8,7.6]],
   'Huopalahti, tram platform 11 to the lift to tracks 1 and 2':[hoplax,17.1,17.27,[33,1.2],[33,4.4],[21.2,4.5]],
   'Huopalahti, street in the east to the lift to tracks 1 and 2':[hoplax,17.5,17.27,[41,4.4],[36,3.6],[33,3.6],[21.2,4.5]],
   'Huopalahti, cycle tunnel to Angervotie':[hoplax,17.4,19.48,[20,134.7],[-10.85,134.7],[-10.85,133.1],[-12.6,129.5],[-13.5,118]],
