@@ -139,7 +139,7 @@ test('Walk waits for the map once and only starts while the trip is open',async(
     const trip=new Trip(pages as unknown as TripPages)
     const point={x:1,z:2}
     trip.form.spot={name:'Spot',note:'',point,lines:new Map(),from:'',search:Promise.resolve()}
-    const button={dataset:{mode:'walk'}} as HTMLElement
+    const button={dataset:{mode:'walk'}} as unknown as HTMLElement
     trip.act('launch',button)
     trip.act('launch',button)
     if(leave)pages.type='pause'
