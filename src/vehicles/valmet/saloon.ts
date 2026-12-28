@@ -104,21 +104,22 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
       b.strip(0x115e52, wrap.map(([h, w, d]) => p(sign * w, h - Math.max(0, h - .95) * .24, d + (.19 - d) * .31)),
         wrap.map(([h, w]) => p(sign * w, h - Math.max(0, h - .95) * .24, .19)));
       b.surface(4);
-      b.rod(steel, p(sign * 0.202, 0.412, 0.234), p(sign * 0.202, 0.86, 0.234), 0.011);
+      // Both ends disappear into the frame. Spend the cap vertices on the grip.
+      b.grid(steel, 6, 2, (i, j) => {
+        const a = i * Math.PI / 3;
+        return [...p(sign * .202 + .011 * Math.cos(a), j ? .86 : .392, .234 - .011 * Math.sin(a)), 1];
+      }, true);
       b.surface(2);
     }
-    // A continuous moulded grab handle. Turn the cross section through
-    // each elbow so the highlight follows the bend.
     b.surface(3);
-    const grip = [
-      [-.17, .995, 0], [-.17, 1.083, 0], [-.158, 1.112, 45],
-      [-.129, 1.124, 90], [.129, 1.124, 90], [.158, 1.112, 135], [.17, 1.083, 180], [.17, .995, 180],
-    ];
-    b.grid(0x166d5d, 10, grip.length, (i, j) => {
-      const [u, h, angle] = grip[j], a = angle * Math.PI / 180, t = i * Math.PI / 5;
-      const r = .022 * Math.cos(t);
-      return [...p(u + r * Math.cos(a), h - r * Math.sin(a), .195 + .024 * Math.sin(t)),
-        j === 0 || j === grip.length - 1 ? .45 : 1 - .41 * Math.cos(t) + (i === 4 ? .58 : 0)];
+    // Sweep each quarter circle with the cross section normal to the bend.
+    b.grid(0x166d5d, 8, 12, (i, j) => {
+      const side = j < 6 ? -1 : 1, end = j === 0 || j === 11;
+      const a = Math.max(0, Math.min(4, side < 0 ? 5 - j : j - 6)) * Math.PI / 8;
+      const t = i * Math.PI / 4, radius = .049 + .022 * Math.cos(t);
+      const u = side * (.121 + radius * Math.sin(a));
+      const h = end ? .995 : 1.075 + radius * Math.cos(a);
+      return [...p(u, h, .195 + .024 * Math.sin(t)), end ? .42 : 1 + .26 * Math.cos(t)];
     }, true);
     b.surface(0);
   }
