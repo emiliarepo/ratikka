@@ -5,6 +5,7 @@ import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
+import {tuckAway} from '../../../core/tuck.js'
 import {information,paving,underpassFinish} from './panels.js'
 import {kulosaariA as A} from './source-plan.js'
 
@@ -26,10 +27,13 @@ export function gradeCorrection(x:number,existing:number=fitted.packed){
   return x<=a||x>=d?0:(fitted.rail-existing)*smooth((x-a)/(b-a))*smooth((d-x)/(d-c))
 }
 export function gradedTrack(d:MetroDirection):MetroDirection{
-  return {...d,points:d.points.map(p=>{
+  const track={...d,points:d.points.map((p):MetroDirection['points'][number]=>{
     const delta=gradeCorrection(p[1],p[2])
     return delta!==0&&p[3]<-2025&&p[3]>-2146?[p[0],p[1],p[2]+delta,p[3]]:p
   })}
+  // These stay for the whole ride, and few read them again.
+  tuckAway([track],['points'])
+  return track
 }
 function gradedStation(station:Station):Station{
   if(station.id!==A.station)return station
