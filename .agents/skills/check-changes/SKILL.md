@@ -89,6 +89,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A cycle path on overlapping tunnel roofs keeps one height at their join | `tests/test_under_decks.py` checks the path, infill and rim and leaves a level join alone |
 | Keeping a path open must leave the tip of a cut bank off its edge | `tests/test_retaining_stage.py` compares a level path, a supported ledge, a narrow ridge, stairs and a tunnel mouth |
 | A driveway cannot push a mound into the through road | `tests/test_ramps.py` compares a shared node, a separate crossing and protected ground |
+| Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |

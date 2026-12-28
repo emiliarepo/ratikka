@@ -35,7 +35,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.edges import repaint  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
+from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, GRASS, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
@@ -171,6 +171,46 @@ class Ways:
         x, z = i*T-HALO, k*T-HALO
         area = sh.box(x, z, x+SIZE, z+SIZE)
         return burned([way.intersection(area).buffer(half) for way, half, _ in self.corridors(area, self.widest)], i, k)
+
+    def stair_edges(self, i, k, h, free):
+        """Keep the sides of a straight flight level with the climb down its middle."""
+        origin = np.array([i*T-HALO, k*T-HALO])
+        area = sh.box(*origin, *(origin+SIZE-1))
+        out = h.copy()
+        for n in self.tree.query(area, predicate='intersects'):
+            if not self.stairs[n]:
+                continue
+            line = self.tree.geometries[n]
+            if len(line.coords) != 2 or line.length <= 2*LAND:
+                continue
+            # Stay off the landings and any other way that shares this ground.
+            half = self.half[n]
+            strip = substring(line, LAND, line.length-LAND).buffer(half+CLEAR, cap_style='flat')
+            if self.walls.query(strip, predicate='intersects').size:
+                continue
+            other = [self.open.geometries[m].buffer(self.wide[m]) for m in
+                     self.open.query(strip, predicate='dwithin', distance=self.widest) if m != n]
+            z, x = np.nonzero(free & burned([strip.difference(sh.union_all(other))], i, k))
+            if not len(x):
+                continue
+            dots = sh.points(np.column_stack((x, z))+origin)
+            along = sh.line_locate_point(line, dots)
+            at = sh.get_coordinates(sh.line_interpolate_point(line, along[:, None]+[-LAND, 0, LAND]))-origin
+            before, middle, after = map_coordinates(h, at[:, ::-1].T, order=1, mode='nearest').reshape(-1, 3).T
+            level = (before+after)/2
+            # A fold on either side twists the whole flight. A regular
+            # hillside has no such fold and keeps its original grade.
+            difference = level-h[z, x]
+            if not (np.abs(difference) > EVEN).any():
+                continue
+            safe = ((np.abs(after-before) < 2*LAND) & (np.abs(middle-level) < EVEN)
+                    & (np.abs(difference) < DEEP))
+            distance = sh.distance(dots, line)
+            # A drop outside a level flight belongs to the neighbouring bank.
+            if (np.abs(difference[safe & (distance <= half)]) > LOST).any():
+                blend = np.clip((half+CLEAR-distance)/CLEAR, 0, 1)
+                out[z[safe], x[safe]] = (h[z, x]+difference*blend)[safe]
+        return out
 
     def stair_beds(self, i, k):
         """Ground stairs still present after removing flights on independent decks."""
@@ -874,6 +914,8 @@ def opened(stage, i, k):
     # triangle across the steps even when no height has changed.
     stairs = stage.ways.stair_beds(i, k)
     dx[stairs] = dz[stairs] = 0
+    if stairs.any():
+        even = stage.ways.stair_edges(i, k, even, plain & np.isin(paint, (*WALKED, GRASS)))
     return h, paint, (walls, dx, dz, even)
 
 
