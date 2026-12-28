@@ -93,8 +93,11 @@ export function createWinter({game,life,ground,sound,half}:Parts){
         if(!(p.towel||p.robe)||(p.x-camera.position.x)**2+(p.z-camera.position.z)**2>42**2)continue
         const n=Math.floor(now*6)+p.id,arm=Math.sin(n*2.7)*.29
         const h=p.pose==='sit'?.97:1.34
-        puffs.add('breath',now,p.x+arm,p.y+h+.18*Math.cos(n),p.z,.08,1.65,.05,1.6,.14,.76,(cold?.47:.19)*(p.speed?1.5:1))
-        if(p.speed)puffs.add('breath',now,p.x,p.y+1.68,p.z,-.12,1.78,0,1.4,.15,.86,cold?.54:.22)
+        puffs.add('breath',now,p.x+arm,p.y+h+.18*Math.cos(n),p.z,.08,2.2,.05,1.85,.22,.93,(cold?.73:.24)*(p.speed?1.3:1))
+        if(p.speed){
+          puffs.add('breath',now,p.x,p.y+1.68,p.z,-.12,1.78,0,1.4,.15,.86,cold?.63:.22)
+          puffs.add('breath',now,p.x+arm,p.y+.8,p.z,.12,2.4,-.23,1.9,.26,1.3,cold?.58:.19)
+        }
       }
       if(cold&&flows){
         breathAll(puffs,life.people,camera.position,before,now)

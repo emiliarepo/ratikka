@@ -462,7 +462,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     const letters=[[[1,0],[0,0],[0,1],[1,1],[1,2],[0,2]],[[0,2],[.5,0],[1,2],[.75,1],[.25,1]],
       [[0,0],[0,2],[1,2],[1,0]],[[0,2],[0,0],[1,2],[1,0]]]
     for(const [j,glyph] of [0,1,2,3,1].entries()){
-      const path=letters[glyph].map(([x,y])=>new V((j-2)*.38+(x-.5)*.24,2.96-y*.2,1.045))
+      const path=letters[glyph].map(([x,y])=>new V((2-j)*.38+(.5-x)*.24,2.96-y*.2,1.045))
       for(let i=1;i<path.length;i++)rod(0xff3020,path[i-1],path[i],.023)
     }
   },'lamp')
