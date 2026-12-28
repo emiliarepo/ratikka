@@ -114,7 +114,7 @@ export class Streets {
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.
       const {parts,spec}=this.body(t),forward=t.flip?1:-1
-      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true,uid:t.uid})
+      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true,uid:t.uid,waitingFor:tram.queuedBehind})
     }
     if(this.cycles){
       const trains=this.flow.waitingForRider?trams.map(t=>{
@@ -125,7 +125,7 @@ export class Streets {
       }):trams
       this.cycles.advance(dt,trains,focus,clock)
       // A cyclist still reacting to cars must also be visible to their drivers.
-      this.cycles.cyclists((bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead,waitingFor:bike.waitingFor===undefined?undefined:Math.floor(bike.waitingFor/2)}))
+      this.cycles.cyclists(bike=>this.bodies.push(bike))
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))

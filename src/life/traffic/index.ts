@@ -22,6 +22,11 @@ type RoadUser=VisibleRoadUser & (
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
 export interface Foreign extends Box {id?:number;speed:number}
+interface Cyclist extends Foreign {
+  cycle:true
+  waitingFor?:number
+  ahead(seconds:number,accelerate?:boolean):Box
+}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'order'|'grant'
 interface Inspection extends Planar {
@@ -40,7 +45,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
-  cyclists(visit:(bike:Foreign & {waitingFor?:number},ahead?:(seconds:number,accelerate?:boolean)=>Box)=>void):void
+  cyclists(visit:(bike:Cyclist)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -67,6 +72,7 @@ interface Actor extends RouteState {
   exits?:WeakMap<RoadSample,Bounds>
   /** A vehicle of the other layer that they wait behind. */
   outside?:number
+  bike?:Cyclist
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
 type Grid<T>=Map<number,T[]>
@@ -2273,12 +2279,15 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed,waitingFor:a.outside},
-          (time,accelerate)=>{
-            if(!speed&&(!accelerate||a.blockedBy))return p
-            const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
-            return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
-          })
+        const bike=a.bike??={...p,id,speed,cycle:true,ahead(time,accelerate){
+          const {speed}=a
+          if(!speed&&(!accelerate||a.blockedBy))return a.p
+          const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
+          return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
+        }}
+        bike.x=p.x;bike.y=p.y;bike.z=p.z;bike.tx=p.tx;bike.tz=p.tz;bike.speed=speed
+        bike.waitingFor=a.outside===undefined?undefined:Math.floor(a.outside/2)
+        visit(bike)
       }
     },
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,

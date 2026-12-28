@@ -1151,6 +1151,12 @@ export class Flow{
   private stops(){
     this.pressed.clear()
     if(!this.trams.length)return
+    // A tram can catch a car halfway through a turn, before it joins
+    // the shared lane. Let that car request a gap on its way out too.
+    for(const t of this.trams)if(!t.speed&&t.queuedBehind!==undefined){
+      const i=this.id.indexOf(t.queuedBehind)
+      if(i>=0&&this.kind[this.cars.link[i]]===TURN)this.pressed.add(i)
+    }
     const c=this.cars,l=this.links,at:[string,number,number][]=[]
     for(const [,k] of this.lanes){
       const i=this.head[k],left=i<0?Infinity:l.length[k]-this.ends(k,c.half[i])-c.s[i]-c.half[i]
@@ -1710,8 +1716,7 @@ export class Flow{
       const person=!o.cycle&&!o.tram&&o.h<=.5
       const waiting=person&&!o.crossing&&o.speed===0
       const along=o.tx*tx+o.tz*tz
-      // A stopped rider can set off as soon as another vehicle clears.
-      // When yielding to this driver, only the present body is in the way.
+      // A rider waiting for this driver cannot set off through the car.
       const yielding=!o.speed&&o.waitingFor===this.id[i]
       const gain=along<=-.7&&(o.speed>0||!yielding&&this.kind[k]===LANE)?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
       const travel=o.cycle?reaction*(o.speed+gain):o.crossing?reaction*Math.max(o.speed,1):0
@@ -1742,12 +1747,18 @@ export class Flow{
       // Passing clearance is measured from the side of the vehicle. A
       // rider already alongside can finish going past a stopped driver.
       const passing=o.cycle&&along>.7&&dx*tx+dz*tz>=c.half[i]
-      const margin=passing?(o.speed?1:.5):o.tram?.35:.15
+      // A stopped tram waiting for this car cannot swing any further
+      // into the lane. Use the same clearance as the tram driver.
+      const margin=passing?(o.speed?1:.5):o.tram?(yielding?.13:.35):.15
       const interval=1.4
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
+        // The end of an angled tram section can be outside the lane even
+        // when an extension of its side would cut across the car's path.
+        const clear=o.tram&&yielding&&Math.abs(u*this.rear[5]-w*this.rear[3])>=flanks[this.make[i]]+margin+
+          o.w*Math.abs(o.tx*this.rear[3]+o.tz*this.rear[5])+o.h*Math.abs(o.tx*this.rear[5]-o.tz*this.rear[3])
         const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
           &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
         // A person standing off the crossing has no intention to enter
@@ -1763,7 +1774,7 @@ export class Flow{
             if(driving&&room<.4)c.cap[i]=Math.min(c.cap[i],1.4)
           }
         }else if(o.crossing&&Math.abs(u*this.rear[3]+w*this.rear[5])<o.h+.7&&Math.abs(u*this.rear[5]-w*this.rear[3])<o.w+flanks[this.make[i]]+.4||
-          crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+margin){
+          crossing||!clear&&Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+margin){
           // When the paths merge, follow the rear wheel at its current position.
           const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
           // On a bend the rider's front wheel can still point into the

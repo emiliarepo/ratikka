@@ -356,7 +356,7 @@ test('a cyclist queued behind another rider cannot start into a turn',()=>{
   const rear=sim.inspect(focus,200).find(a=>a.id===2)!
   assert.equal(rear.blockedBy,1)
   let projected:number|undefined
-  sim.cyclists((bike,ahead)=>{if(bike.id===2)projected=ahead?.(4,true).x})
+  sim.cyclists(bike=>{if(bike.id===2)projected=bike.ahead(4,true).x})
   assert.equal(projected,rear.x)
 })
 
@@ -619,6 +619,22 @@ test('cars settling behind a tram stop before its tail even when it reports spee
   assert.ok(followers>0)
 })
 
+test('a driver clears a stopped tram on a bend only if its end leaves room',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  for(const separation of [3.38,3]){
+    const flow=new Flow(net([main]),flat,undefined,0),focus={x:0,z:0}
+    const tram={x:.27,y:10,z:1.675+separation,tx:-Math.sqrt(1-.216**2),tz:.216,h:5.03,w:1.15,speed:0,tram:true,waitingFor:34}
+    flow.advance(at,0,0,[tram])
+    assert.ok(flow.accept(0,34,'car',890,2))
+    for(let i=1;i<=100;i++){
+      flow.advance(at+i/10,0,0,[tram])
+      const [car]=flow.visible(at+i/10,focus.x,focus.z)
+      assert.ok(!overlaps(covers(car)[0],tram,.13))
+      if(i===100)assert.equal(car.x>10,separation>3)
+    }
+  }
+})
+
 test('a car already on a short shared track leaves before the tram behind it',()=>{
   const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','residential',CARS,[[0,0],[0,900]])]
   function leave(start:number,s:number,second=false){
@@ -811,7 +827,7 @@ test('drivers follow a bicycle until there is room to pass both handlebars',()=>
 
 test('a driver follows the rider where the cycle path gradually merges into the lane',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
-  for(const [slope,x,offset,speed] of [[.05,-20,1.8,9],[.15,-23,2.5,7]]){
+  for(const [slope,x,offset,speed] of [[.05,-20,1.8,9],[.15,-23,2.5,7],[0,-20,2,9],[0,-20,2.4,9]]){
     const flow=new Flow(net([main]),flat,undefined,0),focus={x:0,z:0}
     const z=1.675+offset,run=Math.sqrt(1-slope*slope)
     const p:Point[]=[[x-100*run,10,z+100*slope],[x+100*run,10,z-100*slope]]
@@ -825,7 +841,10 @@ test('a driver follows the rider where the cycle path gradually merges into the 
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,200)
       assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
-      if(i===120)assert.ok(car.x>0&&bike.x>0)
+      if(i===120){
+        assert.ok(car.x>0&&bike.x>0)
+        if(!slope)assert.equal(car.x>bike.x,offset===2.4)
+      }
     }
   }
 })
