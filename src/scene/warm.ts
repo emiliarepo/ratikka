@@ -32,7 +32,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
    * far away show again and Three would put all of them on the graphics card. */
   function collect(view:number,frame:()=>void,note:(step:string)=>void){
     const {render}=display
-    let seen=0,ready:Promise<void>|undefined
+    let seen=0,tidying=false,ready:Promise<void>|undefined
     again()
     display.render=(root,eye)=>{
       if(root===scene){
@@ -43,6 +43,11 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
         ready=display.compileAsync(root,eye,null,({loaded,total})=>{
           if(loaded===1||loaded===Math.ceil(total/2)||loaded===total-1)
             note(`${batch} ${total-loaded}/${total} left`)
+          // Hundreds of megabytes of text pass through here. Let it go on the way and not only at the end.
+          if(!tidying&&loaded%Math.ceil(total/5)===0&&loaded<total){
+            tidying=true
+            void tidy().finally(()=>{tidying=false})
+          }
         }).then(()=>note(batch+' done'))
       }
       // This picture shows the same materials.

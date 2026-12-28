@@ -22,7 +22,14 @@ function mark():Mark{
 let last=mark()
 
 /** Have Safari look through everything now, and wait until it has. At most `longest` milliseconds. Says whether it did. */
-export async function collect(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
+let under:Promise<boolean>|undefined
+export function collect(...[longest,wait,now]:Parameters<typeof look>){
+  // Who asks while one is under way waits for one that begins after it.
+  const mine=(under??Promise.resolve(false)).then(()=>look(longest,wait,now))
+  under=mine
+  return mine
+}
+async function look(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
   const it=last,end=now()+longest
   for(;;){
     if(it.old)it.held=undefined

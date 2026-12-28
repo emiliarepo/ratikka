@@ -53,7 +53,7 @@ test('each mirror is prepared after the one before, and the target is given back
       busy--
     }} as unknown as Display
   await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
-  assert.deepEqual(notes,['pictures',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
+  assert.deepEqual(notes,['pictures','room for pictures','to the graphics card',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
   assert.deepEqual(seen,[mirror,camera])
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)
@@ -75,4 +75,22 @@ test('pictures and shapes in view are on the graphics card before the first shad
     drawn:async()=>{order.push('drawn')},compileAsync:async()=>{order.push('shaders')}} as unknown as Display
   await createWarmup(display,scene,()=>{})(()=>display.render(scene,camera))
   assert.deepEqual(order,['ahead','shape','drawn','shaders'])
+}))
+
+test('the page is cleaned up while many shaders are built, one time after the other',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),order:string[]=[]
+  const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},
+    async compileAsync(_scene:Scene,_eye:PerspectiveCamera,_target:null,progress:(event:{loaded:number;total:number})=>void){
+      order.push('shaders')
+      for(let loaded=1;loaded<=100;loaded++){progress({loaded,total:100});await Promise.resolve()}
+      order.push('built')
+    }} as unknown as Display
+  let under=0
+  await createWarmup(display,scene,()=>{},async()=>{
+    assert.equal(under++,0)
+    order.push('tidy')
+    for(let i=0;i<3;i++)await Promise.resolve()
+    under--
+  })(()=>display.render(scene,camera))
+  assert.deepEqual(order,['tidy','shaders','tidy','tidy','tidy','tidy','built','tidy'])
 }))
