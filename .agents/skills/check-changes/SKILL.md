@@ -172,4 +172,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A retaining wall can bend a stair across its own path even when every height is unchanged | The diagonal flight in `tests/test_retaining_stage.py` checks the sideways shifts between two mapped walls, including both landings. |
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
 | Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
-| Emptying a builder's list with `length=0` keeps its room in Safari | Empty it with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
+| Emptying a builder's list with `length=0` keeps its room in Safari | Give its owner a new list, or empty a shared one with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
