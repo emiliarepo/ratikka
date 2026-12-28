@@ -248,7 +248,7 @@ def restore_skyline(target, source, key, house, put):
 
 
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=(),
-          finished=False, keep_matching_walls=False):
+          finished=False, keep_matching_walls=False, profiles=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -261,6 +261,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         os.replace(part, path)
     cells = {(i, k) for x, z, r in places for i in range(int((x-r)//T), int((x+r)//T)+1)
              for k in range(int((z-r)//T), int((z+r)//T)+1)}
+    checks = {}
     for i, k in sorted(cells):
         name = f'tiles/{i}_{k}.rc'
         tile = read(stage/'city'/name)
@@ -270,7 +271,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         if walls:
             walled(tile, old, places, keep_matching_walls)
         if found is not None:
-            found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
+            checks[i, k] = heights
         put(name, tile)
     for i, k in sorted({(i, k) for x0, z0, x1, z1, *_ in lift for i in range(math.ceil(x0/T)-1, math.floor(x1/T)+1)
                         for k in range(math.ceil(z0/T)-1, math.floor(z1/T)+1)}):
@@ -326,6 +327,16 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         put('paths.rc', paths)
         if finished and short_paths.NAME in release['files']:
             short_paths.save(stage/'city', release['files'])
+    if profiles and cells:
+        from scripts.ramp_ground import refit
+        from scripts.stage_region import FROZEN
+        doors = stage/'before/doors.json'
+        entrances = json.loads(doors.read_bytes()) if doors.exists() else ()
+        for name, tile in refit(stage/'city', cells, places, FROZEN, entrances).items():
+            put(name, tile)
+    for (i, k), heights in checks.items():
+        tile = read(stage/f'city/tiles/{i}_{k}.rc')
+        found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
     if finished and moved:
         lamps = read(stage/'city'/lamp_places.NAME)
         kinds = {tuple(kind): i for i, kind in enumerate(lamps['kinds'])}
@@ -345,16 +356,22 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
     return moved
 
 
+def restore(stage, city, when):
+    """Restore one phase and report its edge checks on the final surface."""
+    places, edges = json.loads(PLACES.read_text())[when], []
+    circles = [tuple(row[:3]) for row in places.pop('at')]
+    lift = [tuple(row[:6]) for row in places.pop('raise', ())]
+    changed = apply(stage, city, circles, found=edges, lift=lift, finished=when in ('finish', 'ways', 'banks'), **places)
+    return changed, edges
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
     parser.add_argument('when', choices=('before', 'after', 'finish', 'ways', 'banks'))
     args = parser.parse_args()
-    places, edges = json.loads(PLACES.read_text())[args.when], []
-    circles = [tuple(row[:3]) for row in places.pop('at')]
-    lift = [tuple(row[:6]) for row in places.pop('raise', ())]
-    changed = apply(args.stage, args.city, circles, found=edges, lift=lift, finished=args.when in ('finish', 'ways', 'banks'), **places)
+    changed, edges = restore(args.stage, args.city, args.when)
     for name, points in changed.items():
         print(name, points)
     for step, x, z in edges:
