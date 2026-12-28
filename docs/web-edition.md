@@ -92,13 +92,14 @@ python3 scripts/sync_city_r2.py --prepared-v3 .local/regional-v3
 ```
 
 Both commands must print
-`f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29`
-for the 21 December candidate. The first copies only public files, compares
+`1a71ac91418357db3cf42c62f1e469b97becc24ab5fa938da781bcb45cee669e`
+for the 28 December candidate. The first copies only public files, compares
 all compact tiles byte for byte and decodes each with the client. The second
 rechecks every file against the inventory and rejects staged symlinks.
 Neither command needs credentials. For staging after qualification, repeat the V3 check with `--upload "$REV"` and the R2 credentials below. Only the exact reviewed digest is accepted. The uploader writes the inventory last.
 
-Its successor `b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73`
+The 21 December city `f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29`
+was the first regional package. Its successor `b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73`
 comes from [regional ground](regional-ground.md). Check it with the second
 command and its own directory.
 
