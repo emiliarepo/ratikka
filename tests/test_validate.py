@@ -23,6 +23,7 @@ def city(root, plants, houses=()):
 
 def test_tree_clearance_in_sparse_tiles(tmp_path, monkeypatch):
     monkeypatch.setattr(validate, 'OUT', tmp_path)
+    monkeypatch.setattr(validate, 'TREE_BATCH', 1)
     city(tmp_path, [])
     assert validate.check()['trees'] == 0
     tree = [8.5, 1, 5, 8, 'street maple', 42, 'survey']
@@ -30,10 +31,11 @@ def test_tree_clearance_in_sparse_tiles(tmp_path, monkeypatch):
     assert validate.check()['trees'] == 1
     house = dict(id='b1', base=1, top=5, tri=b64encode(bytes(18)).decode(),
                  rings=[[[[6, 4], [9, 4], [9, 6], [6, 6]]]])
-    city(tmp_path, [tree], [house])
+    clear = [11, 1, 7, 9, 'birch', 7]
+    city(tmp_path, [clear, tree], [house])
     with pytest.raises(AssertionError, match='Trees inside buildings'):
         validate.check()
     tree[2] = 2.99
-    city(tmp_path, [tree])
+    city(tmp_path, [clear, tree])
     with pytest.raises(AssertionError):
         validate.check()
