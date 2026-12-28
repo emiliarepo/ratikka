@@ -509,3 +509,17 @@ test('the signs over the tracks at Helsinki name the train that leaves there',()
   assert.deepEqual([trackSign(today,'1'),trackSign(today,'17')],[['I  Lentoasema','Tikkurila'],['P  Lentoasema','Myyrmäki']])
   assert.deepEqual([trackSign(coast,'1'),trackSign(coast,'17')],[['Saapuvat junat','Ankommande tåg'],['A  Leppävaara','Alberga']])
 })
+
+test('Wait stays on the chosen Helsinki track when the same line leaves another one earlier',()=>{
+  const t=table(),game=new Session(t.routes,t,{
+    spawn:(x,z)=>({x,z,y:.55}),surface:()=>({y:.55,kind:'platform',blocked:false}),move:()=>false
+  })
+  for(const [key,platform,departure] of [['I-0','3',30000],['I-0b','4',30600]] as const){
+    game.start({mode:'walk',key,time:29000})
+    assert.equal(game.nearby(11)?.stop.platform,platform)
+    assert.ok(game.wait())
+    assert.equal(game.clock,departure-11)
+    assert.equal(game.boardable()?.key,key)
+    assert.ok(game.board())
+  }
+})
