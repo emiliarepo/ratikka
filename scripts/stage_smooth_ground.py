@@ -149,7 +149,7 @@ def stage(source, output, cache, city=None):
         print(f'{time.monotonic()-start:6.0f}s', *values, flush=True)
     v2.require(not output.exists() and not output.resolve().is_relative_to(source.resolve()), 'Choose a new output')
     release = v2.strict((source/'release.json').read_bytes())
-    v2.require(v2.sha((source/'release.json').read_bytes()) == v3.CANDIDATE, 'Wrong regional stage')
+    v2.require(v2.sha((source/'release.json').read_bytes()) == v3.FIRST_REGION, 'Wrong regional stage')
     files = dict(release['files'])
     city = city or rg.surfaces(source/'city', cache)
     equip(city)

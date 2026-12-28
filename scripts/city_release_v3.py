@@ -25,9 +25,9 @@ OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', short_paths.NAME}
 SQUARE = v2.re.compile(r'(map|land|skyline)--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
-CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
+FIRST_REGION = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
 
-# Reviewed successor from scripts/stage_smooth_ground.py. It keeps CANDIDATE's manifest and Metro archive.
+# Reviewed successor from scripts/stage_smooth_ground.py. It keeps FIRST_REGION's manifest and Metro archive.
 SMOOTH_GROUND = 'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73'
 
 # The second full bake of the wider city, with cleared railways, and road bridges clear of the trains.
@@ -46,10 +46,12 @@ FAR_SQUARES = '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9'
 OPEN_METRO = '628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530'
 REGIONAL_STREETS = '713169e7dfe5b70101805f150e0239bbf7f73bd4f9d469f19d7013ec88fead6d'
 
+CANDIDATE = '1a71ac91418357db3cf42c62f1e469b97becc24ab5fa938da781bcb45cee669e'
+
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO, REGIONAL_STREETS
+    return CANDIDATE, FIRST_REGION, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO, REGIONAL_STREETS
 
 
 def reviewed(revision):
