@@ -290,7 +290,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     wall.mulAssign(one.sub(one.sub(smoothstep(0,.24,headRoom)).mul(.11)))
     wall.mulAssign(noise(surface.xz.mul(.19).add(surface.y.mul(.11))).mul(u.wallGrain.y).add(u.wallGrain.x))
     const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar(),metre=fwidth(metres).toVar()
-    const footed=select(grounded,max(.05,soil.add(.11)),.168).toVar()
+    const footed=select(grounded,max(.05,soil.add(.16)),.168).toVar()
     const masonry=scanned.greaterThan(0).and(house.z.greaterThanEqual(0)).and(brick.or(wood.or(newbuild).not())).toVar()
     const dx=dFdx(metres).toVar(),dy=dFdy(metres).toVar()
     // A frontage ages as a whole. A fresh coat has a flatter value and
@@ -305,8 +305,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const side=min(wp.x,field.w.sub(wp.x)).max(0)
     const end=one.sub(smoothstep(.02,.46,side)).mul(select(field.w.greaterThan(1.5),1,0))
     const crown=one.sub(smoothstep(.015,.42,headRoom))
-    const street=one.sub(smoothstep(.12,2.1,rise.add(wash.mul(.46))))
-    const deposit=end.mul(.26).add(crown.mul(.36)).add(street.mul(.38)).mul(worn).mul(clearWall)
+    const street=one.sub(smoothstep(.08,1.64,rise.add(wash.mul(.84))))
+    const deposit=end.mul(.26).add(crown.mul(.36)).add(street.mul(.61)).mul(worn).mul(clearWall)
     const pigment=luminance(wall).toVar()
     // Carry the house paint across distance. Only the relief fades.
     const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,rooms?.66:select(old,1.08,.66)))
@@ -428,7 +428,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       // the windows, with a damp band near the foot of the wall.
       If(rise.lessThan(.48).and(office.not()),()=>{
         const grime=noise(metres.mul(vec2(1.7,.64)).add(seed))
-        const damp=one.sub(smoothstep(.05,grime.mul(.22).add(.26),rise))
+        const damp=one.sub(smoothstep(.05,grime.mul(.31).add(.17),rise))
         wall.mulAssign(mix(vec3(1),vec3(.38,.34,.30),damp.mul(close)))
       })
       // A thin dark seam follows the pavement even on a sloping street. The lip above it catches the sky.

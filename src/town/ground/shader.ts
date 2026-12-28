@@ -346,12 +346,12 @@ export function createGround(u:GroundUniforms){
           }
         })
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
-        const grit=fines.b.sub(fines.g).mul(.58).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
+        const grit=fines.b.sub(fines.g).mul(.89).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
         a.assign(grit.add(1).mul(polish.mul(-.29).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
-          const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
+          const old=smoothstep(.31,.58,scatter.mul(.7).add(patina.mul(.3))).toVar()
           If(old.greaterThan(.01),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
@@ -489,8 +489,8 @@ export function createGround(u:GroundUniforms){
           drawn.assign(vec3(a))
           if(initialLevel.compact)If(dry.greaterThan(0),()=>{
             const tyre=smoothstep(.025,.68,polish)
-            const fleck=speck.sub(.5).mul(.28).add(stain.sub(.5).mul(.24))
-            const binder=vec3(.76,.80,.85).mul(one.add(fleck).sub(tyre.mul(.29)))
+            const fleck=speck.sub(.5).mul(.46).add(stain.sub(.5).mul(.53))
+            const binder=vec3(.76,.80,.85).mul(one.add(fleck).sub(tyre.mul(.38)))
             drawn.mulAssign(mix(vec3(1),binder,dry))
           })
         })
@@ -798,9 +798,9 @@ export function createGround(u:GroundUniforms){
       const dry=patina.mul(.55).add(scatter.mul(.45)).sub(.5)
       const light=luminance(albedo).toVar()
       const clean=mix(vec3(light),albedo,select(sett,.68,.81))
-      const shoulder=gutter.mul(.24).add(one.sub(curb).mul(.46))
-      const wear=dry.mul(.68).add(polish.mul(select(asphalt,.31,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
-      albedo.assign(mix(albedo,clean.mul(wear.add(1)),coat))
+      const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
+      const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.49,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
+      albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
     })
     // Road granite takes up tyre rubber on both sides of the rails.
     // Carry a rough tar joint across the change to asphalt, off the kerbs.

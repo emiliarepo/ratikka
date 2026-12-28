@@ -116,10 +116,10 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
     If(hasCurb.or(hasBed).not().and(among(result,7,22,6,10,11,12)),()=>{
       const active=dot(weights,step(vec4(.001),proximity))
       // Profile in metres, with a dark gutter, bright chamfer and recessed joint.
-      const gutter=float(1).sub(smoothstep(.012,.065,abs(sd.add(.014))))
-      const lip=smoothstep(0,.024,sd).mul(float(1).sub(smoothstep(.084,.106,sd)))
-      const joint=float(1).sub(smoothstep(.002,.016,abs(sd.sub(.107))))
-      curb.addAssign(smoothstep(.42,.93,active).mul(lip.mul(.19).sub(gutter.mul(.32)).sub(joint.mul(.22))))
+      const gutter=float(1).sub(smoothstep(.014,.089,abs(sd.add(.023))))
+      const lip=smoothstep(0,.024,sd).mul(float(1).sub(smoothstep(.107,.137,sd)))
+      const joint=float(1).sub(smoothstep(.003,.022,abs(sd.sub(.138))))
+      curb.addAssign(smoothstep(.42,.93,active).mul(lip.mul(.38).sub(gutter.mul(.47)).sub(joint.mul(.35))))
     })
   })
   return {id:result,occlusion,curb,second,blend,drainage}
