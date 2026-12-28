@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.2.1',
+    date:'2026-12-28',
+    notes:[
+      'In Safari, the game holds less memory during long walks and rides.',
+      'At Malmi you can walk from the south stairs onto the bridge and take the lift from Malmin asematie to the footway.',
+      'The Pitäjänmäki footbridge meets the path without a hump of earth across its north end.',
+      'Granite blocks with a worn lower course anchor the houses to the pavement.',
+      'Departure boards at Pasila are easier to see past the overhead signs.',
+      'The front-page trailer opens more smoothly over Helsinki and the sea.'
+    ]
+  },
+  {
     version:'3.2.0',
     date:'2026-12-28',
     notes:[
