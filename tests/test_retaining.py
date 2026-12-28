@@ -179,6 +179,11 @@ def test_a_fin_beside_a_cutting_goes_and_a_bank_stays():
     bank = 22+6.*(abs(x-30) < 2)
     assert np.array_equal(trim(bank, near, paved), bank)
     assert trim(bank, near, grass)[30, 30] == 22
+    # The paving of a bridge can leave a stripe on a ridge with no path below.
+    below = (z > 20) & (z < 40)
+    assert np.array_equal(trim(bank, near, paved, below), np.where(below, 22, bank))
+    low = 22+2.*(abs(x-30) < 2)
+    assert np.array_equal(trim(low, near, paved, below), low)
     # A hill, a terrace and a gentle knoll are ground.
     for h in (22+6.*(np.hypot(x-30, z-30) < 6), 22+6.*(x > 30), 22+np.maximum(0, 1-np.hypot(x-30, z-30)/5)):
         assert np.abs(trim(h, near, grass)-h).max() < 1.2

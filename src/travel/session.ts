@@ -1026,8 +1026,7 @@ export class Session{
       bike.surface=this.snowy?'snow':kind==='setts'||kind==='roadsetts'?'setts':kind==='gravel'||kind==='sand'?'gravel':'paved'
       const grip=this.snowy?.52:this.wetSetts&&bike.surface==='setts'?.75:1
       const rail=this.grooves?.contact(this.walker,bike.heading)
-      bike.contact(rail==='crossing')
-      if(rail==='groove')bike.slip()
+      bike.contact(rail,dt,this.wetSetts||this.snowy)
       bike.step(this.walker,input,dt,this.ground,grip)
     }else stepWalker(this.walker,this.velocity,input,dt,this.ground)
     const slide=this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders,!!this.bicycle)

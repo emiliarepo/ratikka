@@ -193,6 +193,28 @@ test('the first rack drawn in follow view already carries the yellow panel',()=>
   }finally{life.dispose()}
 })
 
+test('the basket rim and bell turn with the gloved hands',()=>{
+  const life=createLife()
+  try{
+    const ride=(steer:number)=>{
+      life.update({time:1,people:[person(playerId,{pose:'cycle',cityBike:'saddle',steer})],eye:null})
+      const parts=life.group.children.filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible)
+      const fork=parts.find(m=>{
+        const {position:p,color:c}=m.geometry.attributes
+        return [...used(m)].some(i=>p.getZ(i)<-.7&&p.getY(i)>.99&&c.getX(i)>.95&&c.getY(i)>.5)
+      })
+      assert.ok(fork)
+      const {position:p,color:c}=fork.geometry.attributes
+      assert.ok([...used(fork)].some(i=>p.getY(i)>1.16&&p.getX(i)<-.06&&c.getZ(i)>.5))
+      const hands=parts.find(m=>m!==fork&&[...used(m)].some(i=>m.geometry.attributes.position.getY(i)>1.17))
+      assert.ok(hands)
+      assert.deepEqual(hands.instanceMatrix.array,fork.instanceMatrix.array)
+      return fork.instanceMatrix.array.slice()
+    }
+    assert.notDeepEqual(ride(-.3),ride(.3))
+  }finally{life.dispose()}
+})
+
 test('the rider keeps the same clothes and helmet when pushing, even after the body leaves the cache',()=>{
   const outfit=(season:string,pushing:boolean)=>{
     const life=createLife()

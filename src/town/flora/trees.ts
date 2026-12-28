@@ -232,7 +232,7 @@ export function geometry(m:TreeModel,species:number) {
     n.z+=1.05*(q.z-p.z)/w
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
-    s*=id===4?.67+.42*openness:id<2?.23+1.04*openness:.35+.78*openness
+    s*=id===4?.67+.42*openness:id<2?.16+1.28*openness**1.6:.35+.78*openness
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
