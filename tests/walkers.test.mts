@@ -20,7 +20,7 @@ test('walker identity, yielding, density and clock resets match the original sim
   const hash=createHash('sha256')
   const walkers=createWalkers(bundle,ground,{}, {platforms:[]})
   try {
-    let count=0
+    let count=0,dogs=0
     for(const start of [28800,28805,3600,28800]){
       for(let i=0;i<60;i++){
         const focus={x:22+i*.2,y:0,z:13},forward=i%2?{x:1,z:0}:undefined
@@ -29,11 +29,16 @@ test('walker identity, yielding, density and clock resets match the original sim
         const people=walkers.update({clock:start+i/30,focus,cars,walker,forward,limit:8})
         assert.ok(people.length<=8)
         count+=people.length
-        // Compare the original poses without the new crossing claim.
-        hash.update(JSON.stringify(people.map(({crossing,...p})=>p)))
+        for(const actor of people)if(actor.dog){
+          dogs++
+          assert.ok(actor.hands?.right)
+          assert.equal(actor.aid,undefined)
+        }
+        // Accessories and crossing claims leave the original paths intact.
+        hash.update(JSON.stringify(people.map(({crossing,dog,hands,...p})=>p)))
       }
     }
-    assert.ok(count>400)
+    assert.ok(count>400&&dogs>0)
     assert.equal(hash.digest('hex'),'2f8e636d1f1cfc686aa208840d55adf2025e0d60f1e8ee5d21c2eb9b1b52cea5')
   } finally {walkers.dispose()}
 })
@@ -234,4 +239,28 @@ test('people on a marked crossing walk round a stopped bonnet and clear the lane
     }
   }
   assert.ok(passed>0)
+})
+
+test('school runs, snowy paths and quiet evenings change the mix on the same loops',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'meadow',tile:'fixture'})
+  const loops=Array.from({length:35},(_,i)=>({points:[[0,i*3,i],[90,i*3,i+40],[90,i*3+1,i+80],[0,i*3+1,i+120]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]})
+  const at=(hour:number,season:string)=>sim.update({clock:hour*3600,focus:{x:45,y:0,z:50},limit:200,season})
+  const morning=at(8,'summer')
+  assert.ok(morning.some(p=>p.routine==='school'))
+  assert.ok(morning.some(p=>p.routine==='run'&&p.speed>1.65&&p.dress?.kind==='kit'))
+  assert.ok(morning.some(p=>p.routine==='poles'&&p.hands?.left&&p.hands.right))
+  assert.ok(!morning.some(p=>p.routine==='pulkka'||p.routine==='kick'))
+  const snow=at(8,'winter')
+  assert.ok(snow.some(p=>p.routine==='kick'))
+  const sleds=snow.filter(p=>p.routine==='pulkka')
+  assert.ok(sleds.length)
+  for(const adult of sleds){
+    const rider=snow.find(p=>p.leader===adult.id)
+    assert.ok(rider&&rider.pose==='sit'&&rider.stage==='child')
+    assert.ok(Math.abs(Math.hypot(adult.x-rider.x,adult.z-rider.z)-1.14)<.001)
+  }
+  assert.ok(at(22,'summer').length<at(19,'summer').length)
+  sim.dispose()
 })

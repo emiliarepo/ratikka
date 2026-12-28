@@ -1,3 +1,6 @@
+import {activity,campuses,localPlaces} from './routines.js'
+import type {Tile} from '../../town/ground/spatial.js'
+import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
 import type {Sill} from './pose.js'
 import type {StreetPerson} from '../people/index.js'
@@ -13,10 +16,21 @@ export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 /** `busy` says from 0 to 1 how many people a place draws. Older cities only know `hot`. */
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean;busy?:number}
-interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
+const lampPosts=new WeakMap<Tile,Tile['props']>()
+function nearbyPosts(tile:Tile|undefined){
+  if(!tile)return
+  let posts=lampPosts.get(tile)
+  if(!posts){
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    lampPosts.set(tile,posts)
+  }
+  return posts
+}
+interface LoopActor {sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
+  season?:string;weather?:string
   roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
@@ -27,7 +41,7 @@ interface Frame {
   /** Metres from the edge of the picture, from `besideOf`. Whoever is in the picture is drawn before those beside it. */
   beside?:(p:Point)=>number
 }
-type Visible=StreetPerson & {d:number;rank:number}
+type Visible=StreetPerson & {d:number;rank:number;leader?:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
 import {isTrain} from '../../vehicles/train-type.js'
 import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
@@ -50,6 +64,7 @@ function rand(n:number){
 }
 /** At rush hour nobody first appears closer than this in view, and everybody within it is there. */
 const NEAR=62,FAR=126
+const companionPath=new Set(['pavement','asphalt pavement','setts','granite','gravel','meadow','ground','garden','soil','quay','sand'])
 /** A place is busy where this many lines call within so many metres. Each extra person there has this much path, or more where the city already sends many. */
 const LINES=4,CALL=200,EXTRA=24
 /** Metres of path for each person, where nothing draws people and in the busiest places. Older cities have one hot box. */
@@ -340,14 +355,18 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  const places=localPlaces(ground,index.ways)
+  function update({season,weather,clock,focus,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
     if(reset){frame++;last.clear();left.clear();lookers.clear();exchange.reset()}
     frame++;previous=clock
-    const hour=mod(clock/3600,24)
-    const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
+    const hour=mod(clock/3600,24),winter=season==='winter'
+    const schools=season&&(hour>=7&&hour<9||hour>=13&&hour<16)?campuses(ground,focus):[]
+    const dogShare=hour>=6&&hour<9||hour>=17&&hour<23?.19:.075
+    const density=hour>1&&hour<5?.07:hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:
+      hour>19?Math.max(.29,(winter?.72:.83)-(hour-19)*.16):winter?.72:.83
     bodies.length=rails.length=people.length=chosen.length=0
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
@@ -500,7 +519,22 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
       const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
-      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
+      const dogOwner=!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
+      if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
+        const posts=nearbyPosts(ground.tiles?.get(base.tile))
+        if(posts)for(const [,x,,z] of posts){
+          const offset=(z-base.z)*dx-(x-base.x)*dz
+          const along=(x-base.x)*dx+(z-base.z)*dz
+          const reach=id%4===0?1.27:id%4===1?1.48:1.67
+          if(Math.abs(offset)>.55||along<reach||along>reach+.16)continue
+          a.sniffUntil=clock+2.3
+          a.sniffSide=offset
+          break
+        }
+      }
+      const sniff=dogOwner&&a.sniffUntil!==undefined&&clock<a.sniffUntil&&clock+2.3>=a.sniffUntil&&!origin.cross&&!ahead.cross&&
+        !conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)
+      const halt=sniff||following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
@@ -526,8 +560,87 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
       const count=people.length
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
+      if(people.length>count&&dogOwner){
+        const person=people[count]
+        for(const side of sniff?[a.sniffSide??.38]:[.38,0,-.38]){
+          const x=person.x+dx*.78-dz*side,z=person.z+dz*.78+dx*side
+          const foot=ground.surface(x,z)
+          if(foot.blocked||foot.missing||foot.kind==='water'||foot.kind==='tracks'||foot.kind==='track'||foot.kind==='ballast'||foot.kind==='platform'||
+            Math.abs(foot.y-person.y)>.24||conflict(foot,0,0,rails,1.2)||conflict(foot,0,0,bodies,0)||walker&&dist(walker,foot)<.65**2)continue
+          person.dog={side,rise:foot.y-person.y,sniff}
+          person.hands={right:[.29,1,-.23]}
+          break
+        }
+      }
       if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
+      if(season&&people.length>count&&people[count].d<58**2){
+        const person=people[count]
+        activity(person,ground,hour,winter,windows,schools,a)
+        const sled=person.routine==='pulkka'
+        const group=person.routine==='school'&&person.stage==='child'
+        const training=(person.routine==='run'||person.routine==='poles')&&(id%3!==0||hour>=16&&hour<19)
+        const errands=person.routine==='shopping'&&id%2===0
+        if(group||sled||training||errands){
+          const friends=group?1+((id>>>5)&1):1
+          for(let n=0;n<friends;n++){
+            const along=sled?-1.14:n?-.97:-.16,side=sled?0:n?-.29:.87
+            const x=person.x+dx*along-dz*side,z=person.z+dz*along+dx*side
+            const foot=ground.surface(x,z)
+            if(foot.blocked||foot.missing||Math.abs(foot.y-person.y)>.16||!companionPath.has(foot.kind)||
+              conflict(foot,vx,vz,bodies,1.6)||conflict(foot,vx,vz,rails,AHEAD)||walker&&dist(walker,foot)<1.15**2){
+              if(sled){person.routine=undefined;person.hands=undefined}
+              continue
+            }
+            const friend=-2*id-n
+            const before=people.length
+            submit(friend,foot,yaw,person.speed,false)
+            const companion=people[before]
+            if(!companion)continue
+            companion.leader=id
+            if(!training&&!errands)companion.stage='child'
+            companion.aid=undefined
+            companion.rank=person.rank+.01
+            if(errands){
+              companion.routine='shopping'
+              companion.hands=person.hands
+            }else if(training){
+              companion.routine=person.routine
+              companion.dress={kind:'kit',top:id%2?0xf96823:0x3886d5,bottom:0x1b2c47}
+              companion.footing=person.footing
+              companion.hands=person.hands
+              if(person.routine==='run')companion.speed*=1.65
+            }else if(sled){
+              companion.pose='sit'
+              companion.seat=.15
+              companion.look=[.12,.15]
+            }else{
+              companion.routine='school'
+              companion.look=[n?-.2:.3,0]
+            }
+          }
+        }
+        if(person.routine==='run'&&person.speed){
+          a.lag-=dt*.65
+          person.speed*=1.65
+        }
+      }
     }
+    if(season&&hour>=7&&hour<20)places(focus,site=>{
+      if(dist(site,focus)>58**2||!inView(site,dist(site,focus))||(site.bench?season!=='summer'||weather==='rain':hour>(winter?15:11)))return
+      if(conflict(site,0,0,rails,AHEAD)||conflict(site,0,0,bodies,AHEAD))return
+      const count=people.length
+      submit(site.id,site,site.yaw,0)
+      const person=people[count]
+      if(!person)return
+      person.aid=undefined
+      if(site.bench){person.pose='sit';person.seat=.44}
+      else{
+        person.routine=winter?'shovel':'sweep'
+        const z=-.63+.19*Math.sin(clock*3)
+        person.hands={left:[0,.8,z+.23],right:[0,1.18,z+.33]}
+        person.bow=.22
+      }
+    })
     for(const spot of windows){
       const {id,yaw,look}=spot
       if(!inView(spot,dist(focus,spot))){lookers.delete(id);continue}
@@ -540,12 +653,18 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     const visible:Visible[]=[],next=nextBuf
     next.clear()
     for(const p of people){
+      if(p.leader!==undefined&&!next.has(p.leader))continue
       // Whoever found no room far away does not turn up close by either.
       if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){turnAway(p.id,p);continue}
       if(visible.length>=limit)break
       // In a crowd two people brush past each other. Neither blinks out for it.
       if(!(thick&&last.has(p.id))&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2)){out.add(p.id);continue}
       visible.push(p);next.set(p.id,p)
+    }
+    // A child needs a place in the same frame as the adult pulling the sled.
+    for(const person of visible)if(person.routine==='pulkka'&&!next.has(-2*person.id)){
+      person.routine=undefined
+      person.hands=undefined
     }
     hadWalker=!!walker
     nextBuf=last
