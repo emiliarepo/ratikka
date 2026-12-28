@@ -1,1 +1,1 @@
-Two movers carry a sofa along the platform at Vanha talvitie.
+There is sometimes an extra sofa at Lasipalatsi.

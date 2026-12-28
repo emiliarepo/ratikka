@@ -333,7 +333,7 @@ import {movers} from '../web/life/winter/movers.js'
 import {moverId} from '../web/life/winter/crossing.js'
 
 test('the same movers rest clear of the doors, and never appear beside their crossing',()=>{
-  const stop={track:'test-0',code:'H0859',side:1,width:4.17,start:470,end:530,s:500,points:[]}
+  const stop={track:'test-0',code:'H0102',side:1,width:4.17,start:470,end:530,s:500,points:[]}
   const move=movers([stop],{'test-0':line()},{surface:()=>({source:stop.code,y:.27,kind:'platform',blocked:false})})
   const eye={x:492,y:2,z:0},tram={...eye,y:0,speed:0,doors:1}
   let sofa:ReturnType<typeof move>

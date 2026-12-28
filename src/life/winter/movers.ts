@@ -9,13 +9,13 @@ interface Guest extends StreetPerson{d:number}
 
 /** At the back of the wide platform, clear of the shelter, sign and boarding lane. */
 export function movers(platforms:Platform[],routes:Routes,ground:{surface(x:number,z:number,y:number):Pick<Surface,'kind'|'source'|'y'|'blocked'>}){
-  const stop=platforms.find(p=>p.code==='H0859'),route=stop&&routes[stop.track]
+  const stop=platforms.find(p=>p.code==='H0102'),route=stop&&routes[stop.track]
   const end=stop?.s!==undefined&&route?.pose(stop.s-8,stop.width+.36)
   let start=NaN,arrival=NaN
   return (clock:number,eye:Point,people:Guest[],trams:readonly Tram[],old?:Point)=>{
     if(!end||!stop?.s||!route||stop.width<4||stop.side!==1)return
     if(Math.hypot(end.x-eye.x,end.z-eye.z)>85||Math.abs(end.y-eye.y)>14||
-      clock%86400<9*3600||clock%86400>=20*3600||old&&Math.hypot(end.x-old.x,end.z-old.z)<450){
+      Math.floor(clock/1800)%3!==0||clock%86400<9*3600||clock%86400>=20*3600||old&&Math.hypot(end.x-old.x,end.z-old.z)<450){
       start=arrival=NaN
       return
     }
