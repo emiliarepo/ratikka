@@ -981,6 +981,32 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
   }
 })
 
+test('a driver already crossing a wide junction sees a rider turning across the exit',()=>{
+  const roads=[road('West','primary',CARS,[[-900,0],[0,0]]),
+    road('First','secondary',CARS,[[0,0],[40,0]]),road('Second','primary',CARS,[[40,0],[80,0]]),
+    road('East','secondary',CARS,[[80,0],[900,0]]),
+    ...[0,40,80].map(x=>road('Side','residential',CARS,[[x,0],[x,900]]))]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,10,'car',875,7))
+  let previous=7
+  for(let i=1;i<=180;i++){
+    const t=i/10
+    // The rider turns eight metres before the crossing and reaches it at nine seconds.
+    const ahead=(dt:number)=>{
+      const left=(9-t-dt)*4
+      return left>8?{x:50+.8*(left-8),z:1.675-8-.6*(left-8),tx:-.8,tz:.6}:{x:50,z:1.675-left,tx:0,tz:1}
+    }
+    const bike={...ahead(0),ahead,y:10,h:1,w:.38,speed:4,cycle:true,id:22}
+    flow.advance(at+t,0,0,t>=4?[bike]:[])
+    const [car]=flow.visible(at+t,0,0)
+    if(t>=4)assert.ok(!overlaps(covers(car)[0],bike))
+    if(t>4)assert.ok(previous-car.speed<.5,'no emergency stop')
+    previous=car.speed
+    if(i===180)assert.ok(car.x>55)
+  }
+})
+
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
   // Include a rider starting from rest while a driver approaches the bend.
   for(const [rise,offset,s,speed=4,start=870] of [

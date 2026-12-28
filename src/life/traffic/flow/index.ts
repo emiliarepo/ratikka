@@ -1791,7 +1791,11 @@ export class Flow{
       // A street can bend across the cycle path between junctions too.
       const oncoming=o.cycle&&(along<=-.7||along<0&&this.kind[k]===TURN)
       // Allow one reaction interval to notice the turn and one to brake.
-      const q=o.speed?o.ahead?.(2*reaction):undefined
+      // A long turn can cross a winding bike path well after admission.
+      // Let the driver see through the approach and braking distance too.
+      const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
+      const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2):2*reaction
+      const q=o.speed?o.ahead?.(horizon):undefined
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       // Passing clearance is measured from the side of the vehicle. A
