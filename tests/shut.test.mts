@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BatchedMesh,BufferGeometry,Mesh,Vector3,type Material,type Object3D} from 'three';
 import {createTram} from '../web/vehicles/artic/index.js';
+import {createValmet} from '../web/vehicles/valmet/index.js';
 import {createX34} from '../web/vehicles/x34/index.js';
 import {joinCasters} from '../web/render/shadows.js';
 
@@ -42,6 +43,24 @@ function corners(shapes:Shape[]){
 /** The same corners without regard to which triangle comes first. */
 const sorted=(all:Map<Material,number[]>)=>new Map([...all].map(([m,list])=>[m,Float64Array.from(list).sort()]));
 const glass=(shapes:Shape[])=>shapes.filter(o=>o.material.transparent);
+
+test('opening Valmet doors and lifting the collector moves their shadow vertices',()=>{
+  const car=createValmet();
+  car.update({doors:0,wireHeight:5});
+  const moving=drawn(car.group).filter(o=>o.castShadow&&(o.userData.door||o.parent?.name==='Collector'));
+  const closed=moving.map(o=>o.geometry.attributes.position.array.slice());
+  const cast=joinCasters(car.group)!;
+  try{
+    assert.ok(moving.some(o=>o.userData.door)&&moving.some(o=>o.parent?.name==='Collector'));
+    car.update({doors:1,doorSide:1,wireHeight:5.5});
+    car.group.updateMatrixWorld(true);
+    cast.follow();
+    for(const [i,o] of moving.entries()){
+      assert.notDeepEqual(o.geometry.attributes.position.array,closed[i]);
+      assert.ok(o.castShadow,'the moving surface still casts its own shadow');
+    }
+  }finally{cast.dispose();car.dispose()}
+});
 
 for(const [name,make] of [['X54',()=>createTram()],['X34',()=>createX34({number:441})]] as const){
   test(name+' draws shut doors with the body, and open ones apart',()=>{
@@ -84,7 +103,6 @@ for(const [name,make] of [['X54',()=>createTram()],['X34',()=>createX34({number:
       assert.equal(corners(),all);
       const cast=joinCasters(car.group);
       assert.ok(cast);
-      assert.equal(corners(),0);
       car.group.updateMatrixWorld(true);
       cast.follow();
       assert.ok(cast.mesh instanceof BatchedMesh);
@@ -93,7 +111,7 @@ for(const [name,make] of [['X54',()=>createTram()],['X34',()=>createX34({number:
         assert.ok(cast.mesh.getVisibleAt(i));
         sum+=cast.mesh.getGeometryRangeAt(cast.mesh.getGeometryIdAt(i))!.count;
       }
-      assert.equal(sum,all);
+      assert.equal(sum+corners(),all);
       cast.dispose();
     }finally{car.dispose()}
   });
