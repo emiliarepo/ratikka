@@ -17,9 +17,12 @@ export class Cells {
     this.cells[this.count]=cell
     this.values[this.count++]=value
   }
-  /** From here on the lists can be read. Each keeps the order in which its numbers came. */
+  /** From here on the lists can be read. Each keeps the order in which its numbers came. Nothing can be added any more. */
   seal():Sealed{
     const {cells,values,count}=this
+    this.cells=new Int32Array
+    this.values=new Float64Array
+    this.count=0
     let size=16
     // Every cell could be another one, and a table that is half empty is quick to search.
     const seen=new Set<number>()

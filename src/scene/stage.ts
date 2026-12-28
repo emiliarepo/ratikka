@@ -565,15 +565,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The others are built on the way there.
     builder.built.add(packStationLighting)
   }
-  /** What stands still. The ground keeps its numbers, because it is cut again and again. */
-  const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
+  /** What stands still. */
+  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
     ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
       ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
-  /** On a phone these shapes wait packed. */
+  /** On a phone these shapes wait packed. Those that building has read again do so too. */
   async function restShapes(roots:readonly T.Object3D[]){
     if(!limitedMemory)return
     let since=performance.now()
-    for(const root of roots)for(const _ of chillShapes(root))if(performance.now()-since>12){
+    for(const root of roots)for(const _ of chillShapes(root,true))if(performance.now()-since>12){
       await new Promise(resolve=>setTimeout(resolve,0))
       since=performance.now()
     }
@@ -1000,7 +1000,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
-    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
+    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group])
     if(limitedMemory&&gameMode!=='menu'){
       await collect()
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.

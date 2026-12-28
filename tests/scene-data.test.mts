@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {readSceneData,decodeWalkers,decodeWalkersOffThread,decodeTrafficOffThread,walkersWorkerMain,trafficWorkerMain} from '../web/scene/scene-data.js'
-import {pedestrianIndexFromPacked,type PackedWalkers} from '../web/life/walkers/index.js'
+import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers} from '../web/life/walkers/index.js'
 
 function bundle(){
   const points=[[0,0,0],[50,0,0]]
@@ -47,13 +47,14 @@ test('packed pedestrian index round-trip and off-thread fallbacks match direct d
     {hot:true,points:[[10,10,5,0,1,false],[140,10,7,0,0,true],[140,140,9,0,0,false]]},
     {busy:0.65,points:[[20,25,11,0,0,false],[40,25,13,0,1,true],[30,45,17,0,0,false]]},
     {hot:false,points:[[-200,-200,19],[ -180,-200,23],[-190,-180,29]]},
+    {busy:.2,points:[[-61234.57,24.07,3],[-61200.29,24.11,3],[-61200.31,57.99,4]]},
   ]
   const rawWalkers=gzipSync(Buffer.from(JSON.stringify({version:1,loops})))
   const rawBuf=rawWalkers.buffer.slice(rawWalkers.byteOffset,rawWalkers.byteOffset+rawWalkers.byteLength)
   const direct=await decodeWalkers(rawBuf)
   const restored=pedestrianIndexFromPacked(direct.pack().packed)
   const offThread=await decodeWalkersOffThread(rawBuf)
-  for(const p of [{x:25,z:25},{x:135,z:12},{x:-190,z:-190}]){
+  for(const p of [{x:25,z:25},{x:135,z:12},{x:-190,z:-190},{x:-61210,z:30}]){
     const norm=(idx:typeof direct)=>[...idx.nearby(p)].map(l=>({
       xy:[...l.xy],flags:[...l.flags],length:l.length,actors:l.actors,rush:l.rush(),
     }))
@@ -61,6 +62,13 @@ test('packed pedestrian index round-trip and off-thread fallbacks match direct d
     assert.deepEqual(norm(offThread),norm(direct))
     assert.deepEqual(restored.ways(p.x,p.z,40),direct.ways(p.x,p.z,40))
     assert.deepEqual(offThread.ways(p.x,p.z,40),direct.ways(p.x,p.z,40))
+  }
+  // Corners that are not whole centimetres, or too far apart, keep all their digits.
+  for(const x of [10.123456,900]){
+    const index=pedestrianIndex(),points=[[10,10,5],[x,10,7],[30,45,17]] as [number,number,number][]
+    index.append([{hot:true,points},{hot:true,points:[[20,20,1],[20.01,30,1],[30,30,2]]}])
+    const packed=pedestrianIndexFromPacked(index.pack().packed)
+    assert.deepEqual([...packed.nearby({x:10,z:10})].map(l=>[...l.xy]),[...index.nearby({x:10,z:10})].map(l=>[...l.xy]))
   }
   const rawTraffic=gzipSync(Buffer.from(JSON.stringify(roads)))
   const trafficBuf=rawTraffic.buffer.slice(rawTraffic.byteOffset,rawTraffic.byteOffset+rawTraffic.byteLength)

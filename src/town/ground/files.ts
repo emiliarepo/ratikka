@@ -113,7 +113,7 @@ function readTiles(hydrateTile:typeof hydrate){
       const obj:unknown=src[0]===31
         ?await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         :JSON.parse(new TextDecoder().decode(buffer))
-      const tile=hydrateTile(obj)
+      const tile=hydrateTile(obj,true)
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
       if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)
