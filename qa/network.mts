@@ -275,15 +275,14 @@ export function doorsAt(route:Route,stop:Stop,{portals,levels}:Pick<World,'porta
 
 export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World){
   if(!route.line||!route.stops.length||route.points.length<2||!Number.isFinite(route.length)||route.length<=0||
-    route.speed.length!==route.points.length||route.points.some(p=>p.length<3||!p.every(Number.isFinite))||
+    route.speed.length!==route.points.length||[...route.points].some(p=>!p.every(Number.isFinite))||
     route.stops.some((p,i)=>!Number.isFinite(p.s)||p.s<17||p.s>route.length-17||
       ![-1,1].includes(p.side)||i&&p.s<=route.stops[i-1].s))throw Error('Invalid path '+route.key)
   const stats=measurements(route),reviews=measurements(route),{check}=stats,warn=reviews.check
   const visit=alignment(route,world.angle,check),seen:Seen={},required=requiredSpans(route,paths.bridges)
   let samples=0
-  for(const [i,b] of route.points.entries()){
-    if(!i)continue
-    const a=route.points[i-1],s=i*route.step
+  for(let i=1;i<route.points.length;i++){
+    const a=route.points.at(i-1),b=route.points.at(i),s=i*route.step
     const ds=Math.hypot(b[0]-a[0],b[2]-a[2])
     check('adjacentErrorMm',Math.abs(ds-route.step)*1000,s,10,i)
     // Helsinginkatu east of the railway is the one steep street, as in CLIMB of compiler/korkeus.py.

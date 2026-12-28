@@ -7,7 +7,7 @@ import {bodySections} from '../../../web/travel/duties.js'
 import {Route,ground,paths,out,cityHash} from './city.mjs'
 import type {GraphEdge,TrafficRecord} from './compile.mjs'
 import {requireCycles,type Graph} from './roads.mjs'
-import type {Routes} from '../../../web/core/route.js'
+import {Points,type Routes} from '../../../web/core/route.js'
 
 type Bundle = {version: number; osm: string; city: string; modes: Record<string,TrafficRecord[]>}
 type Simulation = ReturnType<typeof createTraffic>
@@ -76,7 +76,7 @@ const footprint=(a: Actor)=>({...a,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
 for(const kind of ['car','cycle']){
   const circuit: Parameters<typeof createTraffic>[0]={version:1,modes:{[kind]:test.modes.car}}
   // This circuit supplies a rail polyline but never a route-keyed tram pose.
-  const track=(x: number)=>({points:[[x,0,-10],[x,0,0],[x,0,10]] as XY[]} as GameRoute)
+  const track=(x: number)=>({points:Points.of([[x,0,-10],[x,0,0],[x,0,10]])} as GameRoute)
   const first=createTraffic(circuit,flat,{a:track(100)}).update({dt:0,focus})[0]
   const x=first.x+30
   const queue=createTraffic(circuit,flat,{a:track(x),b:track(x+5)})

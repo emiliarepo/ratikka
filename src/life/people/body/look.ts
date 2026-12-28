@@ -171,7 +171,9 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     if(kind==='gown')Object.assign(look,{top:'sweater',bottom:'gown',pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes',beard:'none'})
     if(kind==='formal')Object.assign(look,{top:'blazer',bottom:'slim',second:0xf3f1ea,pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes'})
     if(kind==='overall')Object.assign(look,{top:'jacket',bottom:'jeans',pattern:'plain',bare:false,scarf:undefined})
-    if(kind==='kit')Object.assign(look,{top:'tee',bottom:'shorts',pattern:'plain',bare:true,scarf:undefined,glasses:'none',shoes:'sneakers'})
+    // Runners wear a jacket and tights in the cold, and keep their hat and gloves.
+    if(kind==='kit')Object.assign(look,{pattern:'plain',scarf:undefined,glasses:'none',shoes:'sneakers'},
+      cold?{top:'jacket',bottom:'slim',bare:false}:{top:'tee',bottom:'shorts',bare:true})
     if(kind==='vest')Object.assign(look,{top:cold?'puffer':'jacket',pattern:'plain',bare:false,vest:true})
     if(kind==='gown'||kind==='formal'||kind==='kit')look.bag='none'
     if(role.dress.second!==undefined)look.second=role.dress.second

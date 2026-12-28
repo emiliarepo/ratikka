@@ -41,7 +41,7 @@ function openTrack({grains,rain,snow}:DeckUniforms){
 /** Geometry for only the new common passenger track. No terrain cutting,
  * bridge structure or fictional route through the hidden fitted tails. */
 export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean,formationView=false,weather?:DeckUniforms){
-  const group=new Group(),material=lampLit(),chunks:ReturnType<typeof chunk>[]=[]
+  const group=new Group(),material=lampLit()
   const open=weather?openTrack(weather):material
   group.name='Eastern Metro running rails'
   function chunk(dir:Direction,start:number,end:number,bridge:boolean,covered:boolean){
@@ -67,27 +67,48 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
       bed.geometry.setAttribute('trackSection',new Float32BufferAttribute(section.bed,2))
       if(ties)ties.geometry.setAttribute('trackSection',new Float32BufferAttribute(section.ties,2))
     }
-    const centre=pose((start+end)/2)
-    return {bed,ties,centre,radius:(end-start)/2}
+    return {bed,ties,dispose(){
+      bed.removeFromParent();bed.userData.dispose()
+      if(ties){ties.removeFromParent();ties.userData.dispose()}
+    }}
   }
-  for(const plan of eastRailDrawPlan(directions)){
-    const {d,a,b,s}=plan
-    chunks.push(chunk(d,a,b,s.kind==='bridge',s.kind==='covered'))
-  }
+  const chunks=eastRailDrawPlan(directions).map(({d,a,b,s})=>{
+    const centre=alignment(d,stations).pose((a+b)/2)
+    return {centre,radius:(b-a)/2,model:undefined as ReturnType<typeof chunk>|undefined,
+      build:()=>chunk(d,a,b,s.kind==='bridge',s.kind==='covered')}
+  })
   const itis=createItisWestApproach(directions,stations,material,formationView)
   group.add(itis.group)
   const result={group,lamps:itis.lamps,westFormation:itis.ground,update({x,y,z}:{x:number;y:number;z:number}){
     itis.update({x,y,z})
-    for(const {bed,ties,centre,radius} of chunks){
+    // Prepare one stretch ahead of sight each frame. A jump straight to
+    // the line still gets every visible stretch on its first frame.
+    let prepared=false
+    for(const row of chunks){
+      const {centre,radius}=row
       const d=Math.hypot(x-centre.x,z-centre.z)
       const near=Math.abs(y-centre.y)<37
-      bed.visible=near&&d<650+radius
+      if(d>1050+radius){
+        row.model?.dispose()
+        row.model=undefined
+        continue
+      }
+      const visible=near&&d<650+radius
+      if(!row.model){
+        if(!visible){
+          if(prepared||d>=850+radius)continue
+          prepared=true
+        }
+        row.model=row.build()
+      }
+      const {bed,ties}=row.model
+      bed.visible=visible
       bed.castShadow=high&&near&&d<150+radius
       if(ties)ties.visible=near&&d<(high?285:178)+radius
     }
   },dispose(){
     group.removeFromParent()
-    for(const {bed,ties} of chunks){bed.userData.dispose();ties?.userData.dispose()}
+    for(const row of chunks)row.model?.dispose()
     itis.dispose();material.dispose();if(open!==material)open.dispose();group.clear()
   }}
   return result

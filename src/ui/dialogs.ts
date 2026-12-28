@@ -80,7 +80,7 @@ export class Dialogs<Host extends DialogHost=DialogHost>{
     this.screen.className=this.page.className=''
     this.page.scrollTop=0
     this.page.innerHTML=type==='screensaver'?screensaverPage():type==='settings'?this.preferences():type==='notebook'?this.book():
-      type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.app.hasMetro,nested)
+      type==='about'?credits(nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.app.hasMetro,nested)
     this.sessionText()
     this.focus()
   }
@@ -230,9 +230,8 @@ function historyPage(){
     </article>`).join('')}</div>`
 }
 
-function credits(metro:boolean,back:boolean){
+function credits(back:boolean){
   return head('Credits',{back})+`<div class="scroll guide" tabindex="0">
-    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange train. ':''}The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="../data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>

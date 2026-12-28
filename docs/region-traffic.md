@@ -153,7 +153,15 @@ turn and two reaction intervals, up to ten seconds.
 At the edge of the view, a rider returning towards a car or across its path
 must leave room for both to stop. Drivers allow for riders accelerating from
 a stop on bends, including bends between junctions.
-Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
+Drivers follow the rear wheel when a cycle path merges with a lane.
+A driver overtaking a cyclist leaves a metre between the two bodies, or half a metre
+if the cyclist stands still. The player and simulated riders use the same gap.
+After ten seconds holding up a queue, a stationary player moves to a free spot
+beside the lane. A tram rings and brakes as it does for a pedestrian.
+A rider waiting behind someone cannot set off through them. A tram waiting on
+a queue lets the cyclist in front of it clear the crossing, even if the driver
+who needs that space has reserved a conflicting turn.
+At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

@@ -16,6 +16,7 @@ import {contains,indexMesh} from '../../core/triangles.js'
 import {yliopistoSurface,type WalkPoint} from '../buildings/vuorikatu.js'
 import {decodeEdges,decodeBase64} from './edges/index.js'
 import {clamp,mix} from '../../core/route.js'
+import {isTucked} from '../../core/tuck.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import type {Polygon,WallTile} from '../buildings/walls.js'
 import type {Mesh} from '../../core/triangles.js'
@@ -376,7 +377,26 @@ function platform(value:unknown):value is Platform {
 function rim(value:unknown):value is number[][] {
   return list(value)&&value.every(p=>numbers(p)&&p.length===4)
 }
+const sound=new WeakSet<object>(),extents=new WeakMap<object,readonly [number,number,number,number]>()
+/** Every ground asks for the same decks. Those that rest in one block do not change, and looking at them again would
+ * unpack thousands of lists. */
+export const soundDeck=(value:object)=>sound.has(value)
 function crossing(value:unknown):value is Crossing {
+  if(record(value)&&sound.has(value))return true
+  const good=checkCrossing(value)
+  if(good&&isTucked(value,'outline'))sound.add(value)
+  return good
+}
+/** The smallest and largest x, then z, of a deck's outline. */
+function extent(d:Crossing){
+  const known=extents.get(d)
+  if(known)return known
+  const {outline}=d,xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1])
+  const found=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)] as const
+  if(isTucked(d,'outline'))extents.set(d,found)
+  return found
+}
+function checkCrossing(value:unknown):value is Crossing {
   return record(value)&&typeof value.way==='string'&&numbers(value.axis)&&value.axis.length===8&&value.axis[4]>0&&
     list(value.outline)&&value.outline.length>=3&&value.outline.every(p=>list(p)&&p.length===2&&coordinate(p[0])&&coordinate(p[1]))&&
     rim(value.rim)&&(value.flanks===undefined||list(value.flanks)&&value.flanks.every(rim))&&
@@ -413,8 +433,7 @@ export class Levels{
     this.platforms=paths.platforms
     this.section=section
     for(const d of paths.crossings||[]){
-      const xs=d.outline.map(p=>p[0]),zs=d.outline.map(p=>p[1])
-      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),row={d,x0,x1,z0,z1}
+      const [x0,x1,z0,z1]=extent(d),row={d,x0,x1,z0,z1}
       for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let k=Math.floor(z0/32);k<=Math.floor(z1/32);k++){
         const key=i+4096*k
         append(this.crossings,key,row)

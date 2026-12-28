@@ -173,3 +173,21 @@ test('the west cover clears a train under the deck and preserves the building be
     assert.equal(crosses(cut.renderTri,y,z),z===11.65||z===18.55)
   }
 })
+
+test('eastern rails arrive in the first nearby frame and release their geometry across town',{skip:!geometryDir},async()=>{
+  const {createEastTracks}=await import('../web/stations/metro/east/tracks.js')
+  const {data}=geometry([]),rails=createEastTracks(data.directions,data.stations,false)
+  const away={x:0,y:0,z:0},near=alignment(data.directions[0],data.stations).pose(21189)
+  const beds=()=>rails.group.children.filter(o=>o.name.startsWith('Metro rails'))
+  try{
+    rails.update(away)
+    assert.equal(beds().length,0)
+    rails.update(near)
+    const visible=beds().filter(o=>o.visible)
+    assert.ok(visible.length>1)
+    rails.update(away)
+    assert.equal(beds().length,0)
+    rails.update(near)
+    assert.deepEqual(beds().filter(o=>o.visible).map(o=>o.name),visible.map(o=>o.name))
+  }finally{rails.dispose()}
+})

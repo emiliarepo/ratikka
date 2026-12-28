@@ -136,13 +136,6 @@ const versionOf=(o:T.Mesh)=>{
 /** Bends and swings that shaders add beyond the shape's own box. */
 const ROOM=1
 
-/** Whether to use it here. A phone's city is small, and finding out costs as much as
- * it saves. For bug reports, `?screen=on` and `?screen=off` choose for themselves. */
-export function canScreen(phone:boolean){
-  const wanted=new URLSearchParams(location.search).get('screen')
-  return wanted==='on'||!phone&&wanted!=='off'
-}
-
 /** Leave out of the picture what stands wholly behind the houses. Everything is
  * worked out for the frame being drawn, from the houses that frame draws.
  * Mirrors, reflections and shadows look from elsewhere and still get it all. */

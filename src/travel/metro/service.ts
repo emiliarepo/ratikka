@@ -37,6 +37,8 @@ function tail(length:number,limit:number){
   }
 }
 
+interface Call {arrive:number;depart:number}
+const callOf=(depart:number):Call=>({arrive:depart-dwell,depart})
 export interface MetroRun {
   stock:MetroStock
   order:number
@@ -45,7 +47,10 @@ export interface MetroRun {
   first:number
   last:number
   stopCount:number
-  calls:{arrive:number;depart:number}[]
+  /** When it leaves each of its stops. */
+  departs:readonly number[]
+  /** Made anew at each reading. */
+  readonly calls:Call[]
   start:number
   end:number
   legs:ReturnType<typeof flight>[]
@@ -63,7 +68,7 @@ export interface MetroFrame {
 }
 
 // Calls and legs are trip-local. Frames and saved holds use route indices.
-export const callAt=(run:MetroRun,index:number)=>run.calls[index-run.first]
+export const callAt=(run:MetroRun,index:number)=>callOf(run.departs[index-run.first])
 
 export const dropOffOnly=(run:MetroRun,index:number|undefined)=>
   run.trip.tapiolaCall==='drop-off only'&&index===run.last
@@ -167,20 +172,19 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
       departures[i+1]=Math.max(departures[i+1],departures[i]+spans[first+i].minimum+dwell)
     for(let i=anchor-first-1;i>=0;i--)
       departures[i]=Math.min(departures[i],departures[i+1]-spans[first+i].minimum-dwell)
-    const calls=departures.map((depart,i)=>{
+    for(const [i,depart] of departures.entries()){
       if(depart-preceding[first+i]<90)throw Error('Insufficient separation after fitting metro service')
       preceding[first+i]=depart
-      return {arrive:depart-dwell,depart}
-    })
+    }
     const rotation=lineStock[trip.line]
     const stock=mixed?rotation[(trip.trunkOrder??assigned[trip.line]++)%rotation.length]:'M300'
-    return {order,first,last:final,stopCount:stops.length,trip,stock,id:trip.date+'/'+trip.id,calls,
-      start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
+    return {order,first,last:final,stopCount:stops.length,trip,stock,id:trip.date+'/'+trip.id,departs:departures,get calls(){return departures.map(callOf)},
+      start:departures[0]-dwell-(trip.tapiolaCall==='pick-up only'?0:
         id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
-      end:calls.at(-1)!.depart+(trip.tapiolaCall==='drop-off only'?0:
+      end:departures.at(-1)!+(trip.tapiolaCall==='drop-off only'?0:
         id===0?fitted[trip.line]?.motion.seconds??exit.seconds:exit.seconds),
-      legs:calls.slice(1).map((call,i)=>{
-        const seconds=call.arrive-calls[i].depart,key=(first+i)+'/'+seconds
+      legs:departures.slice(1).map((depart,i)=>{
+        const seconds=depart-dwell-departures[i],key=(first+i)+'/'+seconds
         const current=legs.get(key)
         if(current)return current
         const {metres,bound}=spans[first+i]

@@ -9,23 +9,25 @@ export type BikeOffer=
   | {label:'Take a bike'|'Return bike';station:Station;near:number}
   | {label:'Get off'|'Ride bike'|'Get up';full?:boolean}
 
-export function bikeTrial({hostname,search}:Pick<Location,'hostname'|'search'>){
-  return ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]'].includes(hostname)&&new URLSearchParams(search).get('bike')==='1'
-}
+/** Bikes wait for 3.0. Until then they are on the beta and on a development server. */
+export const bikesOpen=(hostname:string)=>['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]'].includes(hostname)
 
 export class BikeHire{
   private bike:Bicycle|'walking'|undefined
   get active(){return this.bike!==undefined}
   get ride(){return this.bike==='walking'?undefined:this.bike}
   get pushing(){return this.bike==='walking'}
-  private origin?:{station:Station;index:number}
+  private origin?:{station:Station;index:number;taken:number}
   reset(){
     if(this.origin)changeStock(this.origin.station,1,this.origin.index)
     this.origin=undefined
     this.bike=undefined
   }
-  private taught=false
   constructor(private readonly rows:readonly Station[]=stations){}
+
+  leaving(station:Station,elapsed:number){
+    return this.origin?.station===station&&elapsed-this.origin.taken<5
+  }
 
   destination(p:{x:number;z:number}){
     if(!this.active)return
@@ -62,26 +64,22 @@ export class BikeHire{
     if(this.pushing)return {label:'Ride bike',full}
   }
 
-  use(offer:BikeOffer,p:Place){
+  use(offer:BikeOffer,p:Place,elapsed=0){
     switch(offer.label){
       case 'Take a bike':{
         if(this.bike)return
         const index=changeStock(offer.station,-1,offer.near)
         if(index===undefined)return
-        this.origin={station:offer.station,index}
+        this.origin={station:offer.station,index,taken:elapsed}
         p.pitch=-.065
         this.bike=new Bicycle(p.bearing)
-        if(!this.taught){
-          this.taught=true
-          return 'Forward to pedal, back to brake. Get off anywhere.'
-        }
         break
       }
       case 'Return bike':
         if(!this.bike||changeStock(offer.station,1,offer.near)===undefined)return
         this.origin=undefined
         this.bike=undefined
-        return 'Bike returned at '+offer.station.name
+        break
       case 'Get up':
         if(this.ride){
           this.ride.recover()

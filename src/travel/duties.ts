@@ -3,7 +3,7 @@
 import {shortPlatforms} from '../vehicles/compact.js'
 import {assignRestaurants} from './restaurant.js'
 import {protectStarts} from './start-slots.js'
-import {Route,angle,mix,smooth,berth} from '../core/route.js'
+import {Column,Points,Route,angle,mix,smooth,berth} from '../core/route.js'
 import {Timetable} from './service.js'
 import {checkMeets,crossingsFrom,settleTrains,type Crossings} from './trains.js'
 import type {WorkCars} from './workcars.js'
@@ -119,14 +119,17 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
   }
   const step=incoming.step
   const n=Math.ceil((last+Math.min(35,reverse?exit:outgoing.length-exit))/step)
-  const points=incoming.points.slice(0,Math.ceil(start/step))
-  const speed=Array.from(incoming.speed).slice(0,points.length)
-  for(let i=points.length;i<=n;i++){
+  // The way in stays the shared survey. Only the turn has points of its own.
+  const own=Math.max(0,Math.min(incoming.points.length,Math.ceil(start/step)))
+  const turned:Point[]=[],speeds:number[]=[]
+  for(let i=own;i<=n;i++){
     const p=point(i*step)
-    points.push([p.x,p.y,p.z])
-    const limit=incoming.pose(i*step).limit
-    speed.push(reverse?Math.min(limit,18):limit)
+    turned.push([p.x,p.y,p.z])
+    const limit=incoming.limitAt(i*step)
+    speeds.push(reverse?Math.min(limit,18):limit)
   }
+  const points=Points.join([incoming.points.slice(0,own),Points.of(turned)])
+  const speed=Column.join([incoming.speed.slice(0,own),Column.of(speeds)])
   const stops=incoming.stops.slice()
   // A double-ended line has separate published arrival and departure IDs
   // even when one physical berth serves both. Keep the legacy loop aliases.
@@ -136,10 +139,10 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
   route.bridgeRanges=incoming.bridgeRanges
   const pose=route.pose.bind(route),beyond=route.beyond.bind(route)
   route.beyond=(s,x,z,reach)=>s-last<=-26&&beyond(s,x,z,reach)
-  route.pose=(s,lateral=0)=>{
+  route.pose=(s,lateral=0,out)=>{
     const d=s-last
-    if(d<=-26)return pose(s,lateral)
-    const p=outgoing.pose(exit+sign*d,sign*lateral)
+    if(d<=-26)return pose(s,lateral,out)
+    const p=outgoing.pose(exit+sign*d,sign*lateral,d>=-23.6?out:undefined)
     if(reverse){
       p.tx*=-1;p.tz*=-1;p.bearing+=Math.PI;p.grade*=-1;p.curvature*=-1
     }

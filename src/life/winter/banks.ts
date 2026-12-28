@@ -1,16 +1,15 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,float,floor,length,max,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
   positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
+import {Points,type Lines} from '../../core/route.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
-interface Track {points:readonly (readonly number[])[];vehicle?:string}
-const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a low deck. */
 export type Raised=(x:number,z:number,y:number)=>unknown
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
@@ -34,14 +33,48 @@ export function drift(x:number,z:number){
   return (at(i,k)*(1-a)+at(i+1,k)*a)*(1-b)+(at(i,k+1)*(1-a)+at(i+1,k+1)*a)*b
 }
 
-/** Rails in coarse buckets as x, y, z, x, y, z and the clearance a heap must keep. */
-export function railMap(routes:Record<string,unknown>){
-  const map=new Map<string,number[]>()
-  for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
-    const [x,y,z]=points[i],[u,v,w]=points[i+1],key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-    let row=map.get(key)
-    if(!row)map.set(key,row=[])
-    row.push(x,y,z,u,v,w,vehicle==='sm5'?TRAIN:TRAM)
+interface Span {points:Points;first:number;end:number;keep:number}
+type Rails=Pick<Spans,'get'>
+/** The spans of each square. They rest as four numbers each, since a city has many thousands. */
+class Spans {
+  private readonly lines:Points[]=[]
+  private readonly squares=new Map<string,number[]>()
+  add(key:string,{points,first,end,keep}:Span){
+    let line=this.lines.lastIndexOf(points)
+    if(line<0)line=this.lines.push(points)-1
+    const row=this.squares.get(key)
+    if(row)row.push(line,first,end,keep)
+    else this.squares.set(key,[line,first,end,keep])
+  }
+  /** Variants and duties of a line run over the same survey. One span speaks for all of them. */
+  has(key:string,{points,first,end,keep}:Span){
+    const row=this.squares.get(key)
+    if(row)for(let i=0;i<row.length;i+=4)
+      if(row[i+3]===keep&&row[i+2]-row[i+1]===end-first&&points.shares(first,end-first+1,this.lines[row[i]],row[i+1]))return true
+    return false
+  }
+  get(key:string):readonly Span[]|undefined{
+    const row=this.squares.get(key),spans:Span[]=[]
+    if(!row)return
+    for(let i=0;i<row.length;i+=4)spans.push({points:this.lines[row[i]],first:row[i+1],end:row[i+2],keep:row[i+3]})
+    return spans
+  }
+}
+
+/** Index consecutive segments by the square of their starting point. Snow
+ * and street furniture share the route survey instead of copying both ends. */
+export function railMap(routes:Lines):Rails{
+  const map=new Spans
+  for(const {points:survey,vehicle} of Object.values(routes)){
+    const points=Points.of(survey),keep=vehicle==='sm5'?TRAIN:TRAM
+    for(let first=0;first+1<points.length;){
+      const x=Math.floor(points.x(first)/CELL),z=Math.floor(points.z(first)/CELL)
+      let end=first+1
+      while(end+1<points.length&&Math.floor(points.x(end)/CELL)===x&&Math.floor(points.z(end)/CELL)===z)end++
+      const key=x+'_'+z,span={points,first,end,keep}
+      if(!map.has(key,span))map.add(key,span)
+      first=end
+    }
   }
   return map
 }
@@ -68,12 +101,12 @@ class Squares<V>{
 
 interface Rail {x:number;y:number;z:number;dx:number;dy:number;dz:number;keep:number}
 /** The rails on a tile and just outside it. Lines that share a track count once. */
-function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
+function railsOf(tile:Tile,rails:Rails){
   const i0=Math.floor(tile.x/CELL),k0=Math.floor(tile.z/CELL),found:Rail[]=[],from=new Squares<Rail>(.5)
   for(let i=i0-1;i<=i0+SIZE/CELL;i++)for(let k=k0-1;k<=k0+SIZE/CELL;k++){
     const row=rails.get(i+'_'+k)??[]
-    for(let s=0;s<row.length;s+=7){
-      const [x,y,z]=[row[s],row[s+1],row[s+2]],rail={x,y,z,dx:row[s+3]-x,dy:row[s+4]-y,dz:row[s+5]-z,keep:row[s+6]}
+    for(const {points,first,end,keep} of row)for(let s=first;s<end;s++){
+      const [x,y,z]=points.at(s),next=points.at(s+1),rail={x,y,z,dx:next[0]-x,dy:next[1]-y,dz:next[2]-z,keep}
       if(from.at(x,z)?.some(o=>o.x===x&&o.y===y&&o.z===z&&o.dx===rail.dx&&o.dy===rail.dy&&o.dz===rail.dz&&o.keep===rail.keep))continue
       from.add(rail,x,z)
       found.push(rail)
@@ -87,7 +120,7 @@ function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  * It pauses often, so that a frame can stop in the middle of a tile.
  */
-export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
+export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
   const laid:Heap[]=[],near=railsOf(tile,rails),beside=new Squares<Rail>(8)
   // The widest heap keeps less than this from a rail.
   const x0=tile.x-4,z0=tile.z-4,x1=tile.x+SIZE+4,z1=tile.z+SIZE+4
@@ -213,7 +246,7 @@ export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]
   return heaps
 }
 /** The banks of a tile, all at once. */
-export function layBanks(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed?:ReturnType<Removed>){
+export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>){
   const work=ploughTile(tile,rails,raised,removed)
   for(;;){
     const {done,value}=work.next()
@@ -233,8 +266,8 @@ function ridge(steps:number,profile:readonly (readonly [number,number])[]){
   return {position:new Float32Array(position),normal:new Float32Array(normal),index}
 }
 // Steep where the blade cut it, slumped on the far side.
-const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.92,.5],[-.74,.94],[-.42,1],[0,.78],[.5,.46],[1.1,.2],[1.9,0]]
-const plain:readonly (readonly [number,number])[]=[[-1,0],[-.76,.94],[-.1,.82],[.8,.32],[1.9,0]]
+const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.87,.45],[-.68,.86],[-.37,1],[0,.88],[.5,.46],[1.1,.2],[1.9,0]]
+const plain:readonly (readonly [number,number])[]=[[-1,0],[-.68,.86],[-.18,.96],[.8,.32],[1.9,0]]
 // From afar a bank is a low roof. The others settle into this shape before it takes over.
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
@@ -265,13 +298,11 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     normalLocal.assign(normalize(vec3(side.x.mul(n.z).mul(high),n.y.mul(wide),side.y.mul(n.z).mul(high))))
     // Noise comes from the place, so neighbouring steps meet without a seam.
     const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
-    const slab=clods(place.xz,.8).toVar(),chunk=clods(floor(place.xz.div(.27)).add(.5),1)
-    // A cross-section shifts as one, or a low bank would fold into spikes.
-    const shift=clods(floor(crest.xz.div(.27)).add(.5),1).y
-    const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar(),upper=smoothstep(.1,.7,p.y).toVar()
-    // The foot sinks in, so no edge floats over a slope or a kerb.
-    place.y.addAssign(p.y.mul(high).mul(crust.mul(slab.x.mul(.8).add(upper.mul(.75).mul(chunk.x))).add(1)).sub(.12))
-    place.xz.addAssign(side.mul(crust).mul(slab.y.mul(.3).add(shift.mul(.3).mul(upper))))
+    const slab=clods(place.xz,1.3).toVar()
+    const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar()
+    // Keep the foot buried and the plough face continuous along the kerb.
+    place.y.addAssign(p.y.mul(high).mul(crust.mul(slab.x).mul(.29).add(1)).sub(.12))
+    place.xz.addAssign(side.mul(crust).mul(slab.y).mul(.11))
     at.assign(place)
     rise.assign(p.y)
     return place
@@ -284,18 +315,14 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
     const tone=vec3(.80,.835,.89).mul(coarse.mul(.17).add(.88).add(fine.mul(.08))).toVar()
     if(!heaped)return tone
-    // Slush and grit from the street collect at the foot and between the clods.
-    const grit=sample(at.xz.add(at.y.mul(.7)).mul(3.1/256)).z
-    const pit=sample(at.xz.add(at.y.mul(vec2(.7,-.9))).mul(46/256)).x.mul(.5).add(sample(at.xz.sub(at.y.mul(vec2(.5,.8))).mul(17/256)).y.mul(.5))
-    tone.mulAssign(mix(.74,1.06,smoothstep(.25,.6,pit)))
-    return mix(tone,vec3(.36,.345,.33),max(one.sub(smoothstep(.2,.95,rise.add(coarse.sub(.5).mul(.8)))).mul(.75),smoothstep(.56,.8,grit).mul(.5)))
+    // Road spray stains the foot, leaving the rolled crest clean.
+    const clean=smoothstep(.08,.51,rise.add(coarse.sub(.5).mul(.23)))
+    return mix(vec3(.48,.52,.56),tone,clean)
   })()
   if(heaped)material.normalNode=Fn(()=>{
-    // Broken crust: flat faces, with smaller crumbs close by.
-    const facet=normalize(cross(dFdx(positionView),dFdy(positionView)))
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
-    return normalize(mix(normalize(normalViewGeometry),facet,.5)
-      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(1.5).div(length(positionView).mul(.12).add(1))))
+    return normalize(normalize(normalViewGeometry)
+      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.32).div(length(positionView).mul(.12).add(1))))
   })()
   return steady(material)
 }
@@ -310,11 +337,11 @@ type Snow=T.Mesh<T.InstancedBufferGeometry>
 interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;near:Snow|null;far:Snow|null}
 
 /** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised,removed?:Removed){
+export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?:Removed){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
-  let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
+  let rails:Rails|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
   const distance=({x,z}:Tile,eye:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(x+SIZE/2-eye.x)-SIZE/2),Math.max(0,Math.abs(z+SIZE/2-eye.z)-SIZE/2))
   /** Give the laid heaps a shape. */
   function shape(bed:Bed,heaps:readonly Heap[]){
@@ -366,11 +393,11 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
       for(let i=Math.floor(x/CELL)-1;i<=Math.floor(x/CELL)+1;i++)for(let j=Math.floor(z/CELL)-1;j<=Math.floor(z/CELL)+1;j++){
         const tracks=rails.get(i+'_'+j)
         if(!tracks)continue
-        for(let k=0;k<tracks.length;k+=7){
-          const u=x-tracks[k],v=z-tracks[k+2],dx=tracks[k+3]-tracks[k],dz=tracks[k+5]-tracks[k+2]
+        for(const {points,first,end,keep} of tracks)for(let k=first;k<end;k++){
+          const a=points.at(k),b=points.at(k+1),u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
           const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz||1)))
-          const floor=tracks[k+1]+t*(tracks[k+4]-tracks[k+1])
-          if((u-t*dx)**2+(v-t*dz)**2<(tracks[k+6]+1.2)**2&&Math.abs(y-floor)<3)return false
+          const floor=a[1]+t*(b[1]-a[1])
+          if((u-t*dx)**2+(v-t*dz)**2<(keep+1.2)**2&&Math.abs(y-floor)<3)return false
         }
       }
       return true

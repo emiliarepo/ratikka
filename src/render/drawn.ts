@@ -55,7 +55,10 @@ export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,
     const own=steps??=paint()
     // Someone may read the picture between two parts, and finish it.
     while(steps===own){
-      if(own.next().done)steps=undefined
+      // One picture may show another, which is then painted as well.
+      const before=uploads
+      if(uploads!==undefined)uploads++
+      try{if(own.next().done)steps=undefined}finally{uploads=before}
       yield
     }
   }})

@@ -23,9 +23,10 @@ node qa/phone.mjs --device UDID --runs 3
 | `fast` | A minute at 8×, then back |
 | `map` | Opens and closes the map five times during the ride |
 | `reload` | Reloads in the middle of a ride and continues it |
-| `shadows` | Two minutes with `?shadowturns`, where the address knows it |
 
 After each run, even a failed one, the driver asks Safari to open `about:blank`, waits two seconds and closes the session. This gives WebKit time to let go of the game before the next run.
+
+If Safari loses the session, the tool keeps the last loading steps it saw. It opens the address once more on the same test phone and checks the game’s saved record for that exact visit. A new automation session may have empty storage. In that case the last step in the log is the last one Safari sent before disconnecting. A lost session alone does not establish that the phone ran out of memory.
 
 One run of all parts takes about ten minutes. After a fault the tool opens the page again and goes on with the next step.
 

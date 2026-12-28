@@ -16,8 +16,10 @@ function handlebar({rod}:Pick<ShapeKit,'rod'>,s:number,rental=false){
   rod(black,cable,new V(s*.025,.72,-.435),.003,.003,4)
 }
 
+// The same windbreaker and gloves are visible at the handlebars and in the follow camera.
+export const riderJacket=0x223342,riderGloves=0x342e2b
 function gloves({rod,ball}:ShapeKit){
-  const cloth=0x223342,leather=0x342e2b
+  const cloth=riderJacket,leather=riderGloves
   for(const s of sides){
     const wrist=new V(.174*s,1.148,-.217),elbow=new V(.245*s,1.032,.035)
     rod(cloth,elbow,wrist,.067,.048)
@@ -43,8 +45,14 @@ export function bicycles(part:Part,rental=false) {
       rod(0x858988,new V((i%2-.5)*.064,0,0),new V(0,.3*Math.sin(t),.3*Math.cos(t)),.002,.002,3)
     }
   })
-  const frame=part(24,kit=>bikeFrame(kit,undefined,!rental),'paint')
-  const fittings=part(24,({rod,ball,box,tube})=>{
+  const frame=rental?undefined:part(24,kit=>bikeFrame(kit),'paint')
+  const fittings=part(rental?1:24,kit=>{
+    // Keep the yellow frame and panel in the same draw as the rack from the first frame.
+    if(rental){
+      bikeFrame(kit,0xffc400,false)
+      cityPanel(kit)
+    }
+    const {rod,ball,box,tube}=kit
     rod(alloy,new V(0,.74,.15),new V(0,.873,.19),.016)
     ball(black,0,.854,.17,.088,.034,.132)
     if(!rental)rod(alloy,new V(0,.9,-.372),new V(0,1.036,-.338),.016)
@@ -69,16 +77,16 @@ export function bicycles(part:Part,rental=false) {
     for(const s of sides)handlebar(kit,s,true)
     frontFork(kit,0xffc400)
     cityBasket(kit)
-  },'paint'):undefined
+  }):undefined
   let hands:ReturnType<Part>|undefined
   return (base:Matrix4,tint:number,angle:number,spin=angle*1.384,steer=0,saddle=false)=>{
     if(fork){
       front.copy(base).multiply(turn.makeTranslation(0,0,-.415))
         .multiply(turn.makeRotationY(-steer)).multiply(turn.makeTranslation(0,0,.415))
       fork(front)
-      if(saddle)(hands??=part(1,gloves,'paint'))(front)
+      if(saddle)(hands??=part(1,gloves))(front)
     }
-    frame(base,tint)
+    frame?.(base,tint)
     fittings(base)
     for(const s of sides){
       wheel(fork&&s<0?front:base,undefined,0,.344,s>0?.57:-.54,spin)
@@ -113,7 +121,7 @@ export function cityKit(kit:ShapeKit){
   cityBasket(kit)
 }
 
-export function cityPanel({box}:ShapeKit){
+function cityPanel({box}:ShapeKit){
   const yellow=0xffc400,ink=0x202c32
   box(yellow,0,.545,.56,.127,.26,.45)
   box(0xe7402a,0,.6,.79,.07,.045,.02)

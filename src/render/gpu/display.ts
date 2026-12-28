@@ -9,11 +9,11 @@ import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
-import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import {nearView} from './precise.js'
@@ -298,8 +298,6 @@ export class Display extends WebGPURenderer {
   idlePictures:IdlePictures|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
-  /** Whether what moves is drawn into the shadow map in one pass, or in the usual two steps. Only while they are compared. */
-  shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
   /** Those of them that are a part of the player's own vehicle, which `own` names. */
@@ -309,10 +307,10 @@ export class Display extends WebGPURenderer {
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Skip draws while their shaders build. With 'all', even urgent shapes can wait. */
   patient:boolean|'all'=false
-  /** Shadows are being drawn. One may come a moment late, but not what lies `below` those of all that moves. */
-  casting:{below?:Object3D}|undefined
+  /** Shadows are being drawn. One may come a moment late. */
+  casting=false
   /** Must the frame build this now? */
-  private pressing(o:Object3D){return this.casting?o===this.casting.below:o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
+  private pressing(o:Object3D){return !this.casting&&(o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o))}
   /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
    * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
   kept:{again():void;whole():boolean}|undefined
@@ -593,7 +591,10 @@ export class Display extends WebGPURenderer {
       }
     }
     uploadChanges(this as unknown as Uploads)
-    if(!backend.gl)keepNarrow(backend as unknown as Widening)
+    if(!backend.gl){
+      keepNarrow(backend as unknown as Widening)
+      keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
+    }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
@@ -625,16 +626,7 @@ export class Display extends WebGPURenderer {
   }
 }
 
-/** How many shaders a phone may build at once behind the loading cover, by `?shaders=4` in the address. Without it a
- * phone builds one after the other. */
-export function shadersAtOnce(asked:URLSearchParams){
-  const most=Number(asked.get('shaders'))
-  return Number.isInteger(most)&&most>0?most:undefined
-}
-
-/** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
- * everything anew in every frame, or `?shadowturns` to compare two ways to draw
- * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
+/** Checks add `?webgl` to the address to test the WebGL 2 fallback. `note` hears each step before and after the wait. */
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
@@ -658,17 +650,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(display.limitedMemory)
-  if(display.limitedMemory){
-    const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
-    display.gathers=!!most
-    if(device&&most)buildFew(device,most)
-    if(most)note(`${most} shaders at a time`)
-  }
-  if(asked.has('shadowturns'))display.shadowTurns={one:false}
-  if(asked.has('direct')){
-    if(display.recorder)display.recorder.on=false
-    if(display.moved)display.moved.on=false
-  }
+  if(display.limitedMemory)display.gathers=false
   return display
 }
 

@@ -10,7 +10,7 @@ Films the running game one picture at a time. The [trailer](../next/README.md) i
 - [live.ts](live.ts) is the camera operator. After a shot, `touched` lists what the camera ran into.
 - [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. It also films the page itself, controls and all. When the inspectors never come after a change of client, try another `seed` or hour.
 - [effects.ts](effects.ts) has the rising city and the power cut, as node materials.
-- [shoot.py](shoot.py) opens the page with its clock stopped, always on Ultra, so a slow computer gives the same film. The address holds `?direct`, so every shape is drawn anew, and the recorder waits for each shader instead of leaving a shape out.
+- [shoot.py](shoot.py) opens the page with its clock stopped, always on Ultra, so a slow computer gives the same film. Every shape is drawn anew, and the recorder waits for each shader instead of leaving a shape out.
 - [pantograph.py](pantograph.py) renders the opening of the 2.3 trailer in Blender with Metal. It keeps the frames it has. `--fresh` starts again.
 
 These scripts reach into the game past its types, so a renamed field shows up only when a shot is filmed. Try one shot of each kind after a larger change of client.

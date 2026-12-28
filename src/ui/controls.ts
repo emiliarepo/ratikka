@@ -86,6 +86,10 @@ export class Controls{
     this.canvas.onpointerdown=e=>{
       if(!app.playing)return
       this.canvas.focus({preventScroll:true})
+      if(e.pointerType==='mouse'&&e.button===2&&app.game.bicycle&&!app.stage.lens.bird&&!app.stage.lens.free){
+        app.action('bell')
+        return
+      }
       if(!app.metro&&!app.stage.lens.bird&&!this.pointers.size&&this.desk.down(e))return
       if(this.mouse.locked)return
       this.mouse.down(e)
@@ -277,6 +281,8 @@ export class Controls{
       x.forward=clamp(x.forward+pad.forward,-1,1)
       x.right=clamp(x.right+pad.right,-1,1)
       x.run=x.run||pad.run
+      // Changing from the pedals to the brake can leave both keys down for a frame.
+      if(g.bicycle&&!a.stage.lens.bird&&!a.stage.lens.free&&x.brake)x.forward=-x.brake
     }
     if(a.stage.lens.bird){
       x.lift=clamp(x.lift+pad.lift,-1,1)

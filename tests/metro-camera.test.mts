@@ -1,6 +1,8 @@
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
+import type {Car} from '../web/scene/metro-fleet.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {PerspectiveCamera} from 'three'
+import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {metroSight} from '../web/scene/metro-world.js'
 import type {MetroJourney} from '../web/travel/metro/journey.js'
 import type {ClearGround} from '../web/scene/clearance.js'
@@ -34,4 +36,29 @@ test('A Metro journey from the menu is not drawn off centre',()=>{
   metroSight(journey as unknown as MetroJourney,camera,{} as ClearGround,{fov:66}).frame(undefined,1/60,false)
   assert.equal(camera.projectionMatrix.elements[8],0)
   assert.equal(camera.projectionMatrix.elements[9],0)
+})
+
+test('all three classic Metro screens fit an upright phone',()=>{
+  const journey={walking:false,train:{}} as unknown as MetroJourney
+  for(const stock of ['M100','M200'] as const){
+    const model=createMetroTrain({stock})
+    model.desk({speed:0,limit:70,distance:0,doors:0,power:0,brake:1,clock:0,stop:'Kamppi',ready:true})
+    const camera=new PerspectiveCamera()
+    const eyes=metroSight(journey,camera,{} as ClearGround,{fov:66})
+    eyes.choose('cab')
+    const panel=model.group.getObjectByName(stock+' instruments')
+    assert.ok(panel instanceof Mesh)
+    const points=panel.geometry.getAttribute('position')
+    for(const width of [360,390,430]){
+      Object.assign(globalThis,{innerWidth:width,innerHeight:844})
+      eyes.frame({model} as Car,1/60,false)
+      camera.updateMatrixWorld()
+      // The first three quads are the route, speed and auxiliary displays.
+      for(let i=0;i<12;i++){
+        const point=panel.localToWorld(new Vector3().fromBufferAttribute(points,i)).project(camera)
+        assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1,stock+' at '+width+'px, corner '+i+' at '+point.toArray())
+      }
+    }
+    model.dispose()
+  }
 })

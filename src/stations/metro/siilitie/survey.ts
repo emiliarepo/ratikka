@@ -1,4 +1,5 @@
 import type {Point} from '../../parts/platforms/frame.js'
+import {horizontalFrame} from '../../parts/platforms/projection.js'
 
 export const SIILITIE='1000110'
 export const SIILI_A='n2118430349'
@@ -11,7 +12,7 @@ const west=[5399.68039,-3877.59429] as const
 export const islandLength=Math.hypot(east[0]-west[0],east[1]-west[1])
 const tx=(east[0]-west[0])/islandLength,tz=(east[1]-west[1])/islandLength
 export const siiliBearing=Math.atan2(tx,-tz)
-export const siiliWorld=([x,y,z]:Point):Point=>[east[0]+x*tx-z*tz,y,east[1]+x*tz+z*tx]
+export const siiliWorld=horizontalFrame(east[0],east[1],tx,tz)
 export function siiliLocal([x,y,z]:Point):Point{
   const a=x-east[0],b=z-east[1]
   return [a*tx+b*tz,y,-a*tz+b*tx]

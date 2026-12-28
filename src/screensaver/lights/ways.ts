@@ -29,7 +29,7 @@ function sampled(length:number,at:(s:number)=>readonly [number,number,number]){
 }
 
 export function wayOf(route:Route):Way{
-  const {points:own,step}=route,ground=(s:number)=>own[Math.max(0,Math.min(own.length-1,Math.round(s/step)))]
+  const {points:own,step}=route,ground=(s:number)=>own.at(Math.max(0,Math.min(own.length-1,Math.round(s/step))))
   const bridges=route.bridgeRanges.map(({name='',a,b})=>({name,a,b}))
   const arcs=bridges.map(({a,b})=>({a,b,from:ground(a)[1],to:ground(b)[1]}))
   const train=route.vehicle==='sm5'

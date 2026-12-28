@@ -1,7 +1,6 @@
 import {InstancedMesh,Line,Mesh,Points,Texture,type Material,type Object3D} from 'three'
+import {isPacked} from './cold.js'
 import {canvasOf} from './drawn.js'
-
-const isPacked=(a:object)=>!!Object.getOwnPropertyDescriptor(a,'array')?.get
 
 // About a tenth of a millisecond of work.
 const STEP=100
@@ -27,7 +26,7 @@ function* contents(scene:Object3D){
     for(const a of [...Object.values(o.geometry.attributes),o.geometry.index,
       ...o instanceof InstancedMesh?[o.instanceMatrix,o.instanceColor]:[]]){
       // Reading a packed shape would unpack it, and keep it unpacked.
-      const b=a&&!isPacked(a)?('data' in a?(a.data as {array:ArrayBufferView}).array:(a as {array:ArrayBufferView}).array)?.buffer:undefined
+      const list=a&&('data' in a?a.data:a) as {array?:ArrayBufferView}|null,b=list&&!isPacked(list)?list.array?.buffer:undefined
       if(b)buffers.add(b)
     }
     for(const m of [o.material].flat())if(m)material(m)

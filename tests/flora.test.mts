@@ -20,6 +20,8 @@ async function snapshot(plants:readonly Plant[]){
   const canvas:{getContext?:()=>object}={}
   const ctx=new Proxy({},{
     get(_target,name){return (...args:unknown[])=>{
+      // The sprays are copied once before the crowns are made of them. That copy changes no picture.
+      if(name==='drawImage'&&args.length===3)return
       canvasHash(name,args.map(p=>p===canvas?'canvas':p))
       if(name==='createLinearGradient')return {addColorStop:(...stop:unknown[])=>hash(['stop',...stop])}
     }},
@@ -73,6 +75,20 @@ async function snapshot(plants:readonly Plant[]){
     assert.ok(roots&&'geometry' in roots)
     assert.equal(nearby.children.filter(c=>c.name==='Tree roots').length,1)
     assert.equal(flora.makeTile(plants,0,true).getObjectByName('Tree roots'),undefined)
+    // Mowing thins only anonymous tufts. The same stems survive a tile reload.
+    const lawn=Array.from({length:64},(_,i):Plant=>[i,0,0,.4,'grass',i])
+    const cut=()=>{
+      const tile=flora.makeTile([...lawn,[77,0,0,.4,'grass',0,'surveyed'],[88,0,0,.5,'flower',0]],2,'small')
+      const [mesh]=tile.children
+      assert.ok(mesh instanceof InstancedMesh)
+      const xs=Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[i*16+12])
+      tile.userData.dispose()
+      return xs
+    }
+    const stems=cut()
+    assert.ok(stems.length>16&&stems.length<40)
+    assert.deepEqual(stems.slice(-2),[77,88])
+    assert.deepEqual(cut(),stems)
     nearby.userData.dispose()
     assert.equal(nearby.children.length,0)
     const after=flora.makeTile(plants,0)
@@ -89,16 +105,14 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'788cc1cd452b332bb136d35c3c1d2d962a6532566c1ad340fd006db89c704653')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'4ba4974b7c5eac48bcda7102b16fadf8c58f0e39cd2a5cbbf3166ad3037a0adf')
 })
 
-test('a sunlit broadleaf tip stays green as its canvas coverage falls',()=>{
+test('a sunlit broadleaf tip stays green and wood keeps its colour',()=>{
   const leaf=vec3(.52,.85,.23)
-  const tip=(a:number)=>valueOf(leafColour(leaf,float(a),float(1),float(1)))
-  const [r,g,b]=tip(1)
+  const [r,g,b]=valueOf(leafColour(leaf,float(1)))
   assert.ok(g>r&&r>b&&g<.85)
-  for(const a of [.2,.29,.38,.65])assert.deepEqual(tip(a),tip(1))
-  assert.deepEqual(valueOf(leafColour(vec3(.25),float(.5),float(0),float(0))),[.5,.5,.5])
+  assert.deepEqual(valueOf(leafColour(vec3(.25),float(0))),[.25,.25,.25])
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{

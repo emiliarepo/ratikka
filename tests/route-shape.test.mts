@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Route,angle,type Point} from '../web/core/route.js'
+import {Column,Route,angle,type Point} from '../web/core/route.js'
 
 const bend=(n:number,turn:number)=>{
   const points:Point[]=[[0,0,0]]
@@ -11,8 +11,8 @@ const bend=(n:number,turn:number)=>{
   return new Route('t',{length:n-1,first:0,last:n-1,points,speed:points.map(()=>10),stops:[]})
 }
 /** The same values, measured along the whole route at once. */
-function whole({points,step}:Route){
-  const end=points.length-1,around=(i:number,n:number)=>[Math.max(0,i-n),Math.min(end,i+n)] as const
+function whole({points:survey,step}:Route){
+  const points=[...survey],end=points.length-1,around=(i:number,n:number)=>[Math.max(0,i-n),Math.min(end,i+n)] as const
   const bearings=points.map((_,i)=>{const [a,b]=around(i,2);return Math.atan2(points[b][0]-points[a][0],-(points[b][2]-points[a][2]))})
   return points.map((_,i)=>{
     const [a,b]=around(i,2),[c,d]=around(i,3)
@@ -38,6 +38,6 @@ test('a route is measured again after others have taken its place',()=>{
 })
 test('limitAt matches pose().limit everywhere along a route',()=>{
   const r=bend(200,.5)
-  r.speed=r.points.map((_,i)=>5+(i%17))
+  Object.assign(r,{speed:Column.of([...r.points].map((_,i)=>5+(i%17)))})
   for(const s of [-5,0,.4,1,55.5,198.9,199,250])assert.equal(r.limitAt(s),r.pose(s).limit)
 })

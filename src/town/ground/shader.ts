@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {streetFill} from '../../render/street-sky.js'
+import {streetFill,streetLight} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
@@ -187,6 +187,22 @@ export function createGround(u:GroundUniforms){
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
     const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    // Under continuous snow, small earth beds take the surrounding
+    // paving's snow cover. The trunk already casts a soft contact shadow.
+    If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
+      const around=(x:number,y:number)=>{
+        const at=groundUV.add(vec2(x,y).mul(origin.z.mul(1.67)))
+        return material(ivec2(floor(clamp(at,vec2(0),dim.sub(2)).add(1))))
+      }
+      // Two corners can land on the cycleway beside the pavement.
+      const a=around(-1,-1).toVar(),b=around(1,-1).toVar(),c=around(-1,1).toVar(),d=around(1,1).toVar()
+      const paving=min(min(a,b),min(c,d)).toVar()
+      const same=(sample:F)=>sample.equal(paving).or(sample.equal(24))
+      If(among(paving,6,10,11,12).and(same(a)).and(same(b)).and(same(c)).and(same(d)),()=>{
+        id.assign(paving)
+        blend.assign(0)
+      })
+    })
     rough.assign(.88)
     spec.assign(0)
     look.lean.assign(vec2(0))
@@ -273,6 +289,8 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(mix(vec3(1),growth.mul(one.add(thatch)).mul(u.night.mul(.39).add(1)),near))
         albedo.assign(mix(albedo,vec3(.23,.158,.083).mul(stain.add(.56)),rim.mul(near)))
       })
+      // The short grass beneath low shrubs continues the green verge.
+      If(id.equal(3),()=>{albedo.mulAssign(mix(vec3(.61,.86,.96),vec3(1),autumn))})
       // Lit autumn turf loses the bright straw tips visible in sunlight.
       const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
       albedo.assign(mix(albedo,albedo.mul(straw),autumn))
@@ -498,7 +516,7 @@ export function createGround(u:GroundUniforms){
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(loose,()=>{albedo.mulAssign(mix(.83,1.14,patina))})
-      const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
+      const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
         const pavement=select(among(id,7,8,13,22,24,25),0,1)
@@ -639,6 +657,17 @@ export function createGround(u:GroundUniforms){
       const summer=mix(stripe,wornEdge,shoulder.mul(.84))
       albedo.assign(mix(albedo,summer,close.mul(one.sub(autumn)).mul(.86)))
     })
+    // Alternating mower passes bend the turf towards and away from the light.
+    // The coarse grain breaks up the swaths where the grass grows unevenly.
+    If(id.equal(1).and(reach.lessThan(85)).and(snow.lessThan(.01)),()=>{
+      const row=dot(p,vec2(1.48,.67)).add(stain.mul(.63))
+      const bent=sin(row).mul(.13).add(stain.sub(.5).mul(.39))
+      albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,85,reach)))))
+    })
+    If(vegetation.and(snow.greaterThan(0)).and(reach.lessThan(46)),()=>{
+      const {mark,close}=tyrePaths(p,across,down)
+      albedo.mulAssign(one.sub(smoothstep(.04,.67,mark).mul(close).mul(snow).mul(.46)))
+    })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
       const bedAt=(at:Node<'ivec2'>)=>{
@@ -741,9 +770,9 @@ export function createGround(u:GroundUniforms){
       const ridge=grown(wind,2.1,.19).sub(grown(wind,2.1,-.19))
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
-      const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
+      const form=face.mul(.19).add(ridge.mul(.11)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
       // Long wind ridges stand out on the undisturbed grassy banks.
-      const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
+      const relief=select(vegetation,face.mul(.14).add(ridge.mul(.09)),0)
       look.drift.mulAssign(form.add(relief).mul(1.39).clamp(-.62,.65).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
     })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
@@ -892,7 +921,11 @@ export function createGround(u:GroundUniforms){
     light.directSpecular.mulAssign(beam)
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
-    light.indirectDiffuse.mulAssign(varying(Fn(()=>streetFill(u,world))()))
+    const street=initialLevel.compact?varying(Fn(()=>{
+      const {fill,visible}=streetLight(u,world)
+      return vec4(fill,visible)
+    })()):null
+    light.indirectDiffuse.mulAssign(street?street.xyz:varying(Fn(()=>streetFill(u,world))()))
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.01),()=>{
       // The sky sets the colour of the diffuse bounce from snow.
@@ -916,6 +949,17 @@ export function createGround(u:GroundUniforms){
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       sky.mulAssign(shelter.mul(.81).add(1))
+      if(street){
+        // At either end of a passage the roof occupies less of the sky.
+        // Return soft daylight to dry asphalt only where the sun misses it.
+        const open=smoothstep(.02,.38,street.w)
+        // In open streets the sky already supplies most of the fill.
+        const diffuse=mix(.010,.019,open).mul(mix(1,.45,smoothstep(.22,.46,street.w)))
+        const bounce=diffuse.mul(look.binder).mul(shelter).mul(smoothstep(.02,.24,u.sunDir.y))
+        const flecks=look.speck.mul(.48).add(.76)
+        const grain=clamp(luminance(sky).mul(66),0,1.2).add(.85)
+        sky.addAssign(vec3(.86,.95,1.13).mul(bounce).mul(flecks).mul(grain))
+      }
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.83)))
     })
     // At a shallow angle, the ridges on setts and the sides of

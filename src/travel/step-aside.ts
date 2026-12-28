@@ -1,5 +1,5 @@
 import {isTrain} from '../vehicles/train-type.js'
-import {clamp,mix,type Route} from '../core/route.js'
+import {clamp,mix,type Points,type Route} from '../core/route.js'
 import {interior,isWork,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {trainBody} from '../life/traffic/clearance.js'
 import type {Horizontal} from '../core/stride.js'
@@ -24,7 +24,7 @@ export interface AsideGround {
   move(p:Place,dx:number,dz:number):boolean
 }
 /** Lines along which something runs on rails. */
-export type Track=readonly (readonly number[])[]
+export type Track=Points|readonly (readonly number[])[]
 
 // Metres kept between the middle of a person and a vehicle: when standing, and at the very least.
 const ROOM=.23,TOUCH=.12
@@ -65,12 +65,12 @@ function nearby(track:Track,{x,z}:Horizontal,room:number){
   if(!list){
     stretches.set(track,list=[])
     for(let i=0;i<track.length;i+=64){
-      const points=track.slice(i,i+64),xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
+      const points=track.slice(i,i+64),xs=Array.from(points,p=>p[0]),zs=Array.from(points,p=>p[2])
       list.push({x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs),points})
     }
   }
   return list.filter(s=>x>s.x0-room&&x<s.x1+room&&z>s.z0-room&&z<s.z1+room)
-    .flatMap(s=>s.points.filter(([u,,v])=>Math.abs(u-x)<room&&Math.abs(v-z)<room))
+    .flatMap(s=>[...s.points].filter(([u,,v])=>Math.abs(u-x)<room&&Math.abs(v-z)<room))
 }
 
 const within=(p:Place,b:Block,room:number)=>{

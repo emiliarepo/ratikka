@@ -108,7 +108,7 @@ def footprint(pid):
     if LIBC.proc_pid_rusage(pid, 4, ctypes.byref(data)):
         return None
     # rusage_info_v4: a 16-byte uuid, then 64-bit fields.
-    return data[9], data[31]
+    return data[9], data[30]
 
 
 def processes(engine):

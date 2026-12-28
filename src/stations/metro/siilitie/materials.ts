@@ -1,5 +1,5 @@
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
-import {paint as draw,signPanels} from '../../parts/platforms/finishes.js'
+import {paint,paintNow as draw,signPanels} from '../../parts/platforms/finishes.js'
 
 export function siiliMaterialMaps(){
   let seed=637132
@@ -105,7 +105,7 @@ export function siiliMaterialMaps(){
       c.fillRect(0,i,256,1)
     }
   })
-  const info=draw(512,768,c=>{
+  const info=paint(512,768,c=>{
     c.fillStyle='#b93123';c.fillRect(0,0,512,768)
     c.fillStyle='#fff9ee';c.fillRect(12,82,488,590)
     c.font='bold 34px Arial';c.fillText('M   Siilitie',20,49)

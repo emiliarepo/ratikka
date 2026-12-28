@@ -1,7 +1,8 @@
 import {Box3,InstancedMesh,Matrix4,Mesh,Ray,Raycaster,Vector3,type BufferAttribute,type InterleavedBufferAttribute,type Intersection,type Group,type Object3D} from 'three'
 import type {Point} from '../../parts/platforms/frame.js'
 
-const size=2
+/** Metres to a cell, and cells to the side of a block. */
+const size=2,block=16
 const gx=(x:number)=>Math.floor(x/size)
 const key=(x:number,z:number)=>x+':'+z
 
@@ -26,8 +27,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     for(const c of o.children)collect(c)
   }
   collect(root)
-  let ready=false
-  const grid=new Map<string,Uint32Array>()
+  const grid=new Map<string,Uint32Array>(),blocks=new Set<string>()
   const p0=new Vector3(),p1=new Vector3(),p2=new Vector3(),ab=new Vector3(),ac=new Vector3()
   function triangle(mesh:number,i:number){
     const {p,index,matrixWorld}=meshes[mesh]
@@ -35,41 +35,67 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     p1.fromBufferAttribute(p,index?index.getX(i+1):i+1).applyMatrix4(matrixWorld)
     p2.fromBufferAttribute(p,index?index.getX(i+2):i+2).applyMatrix4(matrixWorld)
   }
-  function prepare(){
-    if(ready)return
+  /** The smallest and largest x, then z, of each shape in the world. */
+  let reaches:Float64Array[]|undefined
+  const measure=()=>meshes.map(({p,matrixWorld})=>{
+    const reach=Float64Array.of(Infinity,-Infinity,Infinity,-Infinity)
+    for(let i=0;i<p.count;i++){
+      const {x,z}=p0.fromBufferAttribute(p,i).applyMatrix4(matrixWorld)
+      if(x<reach[0])reach[0]=x
+      if(x>reach[1])reach[1]=x
+      if(z<reach[2])reach[2]=z
+      if(z>reach[3])reach[3]=z
+    }
+    return reach
+  })
+  /** Index one block, as nobody walks through a whole station at once. */
+  function prepare(bx:number,bz:number){
+    reaches??=measure()
+    const west=bx*block,north=bz*block,east=west+block-1,south=north+block-1
     // Count first, so each cell is allocated once at its final size.
-    const cells=new Map<number,{count:number;at:number;rows?:Uint32Array}>()
-    const id=(x:number,z:number)=>x*65536+z
+    const counts=new Uint32Array(block*block),cells=new Array<Uint32Array|undefined>(block*block)
     const still=new Matrix4()
-    for(const fill of [false,true])for(const [mesh,{p,index}] of meshes.entries()){
-      const n=index?.count??p.count,identity=meshes[mesh].matrixWorld.equals(still)
-      const xyz=identity&&'isBufferAttribute' in p&&p.itemSize===3&&p.array instanceof Float32Array&&!index?.normalized?p.array:undefined
-      const indices=index?.array
-      for(let i=0;i+2<n;i+=3){
-        // The common case is a static, untranslated float position buffer.
-        if(xyz){
-          p0.fromArray(xyz,3*(indices?indices[i]:i))
-          p1.fromArray(xyz,3*(indices?indices[i+1]:i+1))
-          p2.fromArray(xyz,3*(indices?indices[i+2]:i+2))
-        }else triangle(mesh,i)
-        if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
-        const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
-        const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
-        for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
-          const k=id(x,z)
-          let cell=cells.get(k)
-          if(!cell)cells.set(k,cell={count:0,at:0})
-          if(!fill){cell.count+=2;continue}
-          if(!cell.rows){
-            cell.rows=new Uint32Array(cell.count)
-            grid.set(key(x,z),cell.rows)
+    for(const fill of [false,true]){
+      for(const [mesh,{p,index,matrixWorld}] of meshes.entries()){
+        const [l,r,t,b]=reaches[mesh]
+        if(gx(r)<west||gx(l)>east||gx(b)<north||gx(t)>south)continue
+        const n=index?.count??p.count
+        const xyz=matrixWorld.equals(still)&&'isBufferAttribute' in p&&p.itemSize===3&&p.array instanceof Float32Array&&!index?.normalized?p.array:undefined
+        const indices=index?.array
+        for(let i=0;i+2<n;i+=3){
+          // The common case is a static, untranslated float position buffer.
+          if(xyz){
+            p0.fromArray(xyz,3*(indices?indices[i]:i))
+            p1.fromArray(xyz,3*(indices?indices[i+1]:i+1))
+            p2.fromArray(xyz,3*(indices?indices[i+2]:i+2))
+          }else triangle(mesh,i)
+          const a0=Math.max(west,gx(Math.min(p0.x,p1.x,p2.x))),a1=Math.min(east,gx(Math.max(p0.x,p1.x,p2.x)))
+          const b0=Math.max(north,gx(Math.min(p0.z,p1.z,p2.z))),b1=Math.min(south,gx(Math.max(p0.z,p1.z,p2.z)))
+          if(a0>a1||b0>b1||ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
+          for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
+            const k=(x-west)*block+z-north
+            if(!fill){counts[k]+=2;continue}
+            const rows=cells[k]!
+            // What is left to fill counts down from the end.
+            rows[rows.length-counts[k]]=mesh
+            rows[rows.length-counts[k]+1]=i
+            counts[k]-=2
           }
-          cell.rows[cell.at++]=mesh
-          cell.rows[cell.at++]=i
         }
       }
+      if(!fill)for(const [k,count] of counts.entries())if(count){
+        cells[k]=new Uint32Array(count)
+        grid.set(key(west+Math.floor(k/block),north+k%block),cells[k]!)
+      }
     }
-    ready=true
+  }
+  function cellAt(x:number,z:number){
+    const bx=Math.floor(x/block),bz=Math.floor(z/block),name=key(bx,bz)
+    if(!blocks.has(name)){
+      prepare(bx,bz)
+      blocks.add(name)
+    }
+    return grid.get(key(x,z))
   }
   // Boxes around the triangles of the cells somebody has walked through, a little too large.
   const boxes=new Map<Uint32Array,Float32Array>()
@@ -128,13 +154,12 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
   }
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
   function floor(from:Point,x:number,z:number){
-    prepare()
     a.set(x,from[1]+.245,z);ray.set(a,down)
     let top:number|undefined
     const tryY=(y:number)=>{
       if(Math.abs(y-from[1])<=.205&&(top===undefined||y>top))top=y
     }
-    const cell=grid.get(key(gx(x),gx(z)))
+    const cell=cellAt(gx(x),gx(z))
     const rows=cell&&boxesOf(cell)
     if(cell&&rows)for(let i=0,k=0;i<cell.length;i+=2,k+=6){
       if(x<rows[k]||x>rows[k+3]||z<rows[k+2]||z>rows[k+5]||from[1]+.205<rows[k+1]||from[1]-.205>rows[k+4])continue
@@ -162,7 +187,6 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     debug=undefined
     const dx=to[0]-from[0],dz=to[2]-from[2],m=Math.hypot(dx,dz)
     if(m<.00001)return false
-    prepare()
     for(const w of [-.26,0,.26])for(const h of [.31,1.02,1.67]){
       a.set(from[0]-w*dz/m,from[1]+h,from[2]+w*dx/m)
       v.set(dx,to[1]-from[1],dz)
@@ -172,7 +196,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       const ex=a.x+v.x*length,ey=a.y+v.y*length,ez=a.z+v.z*length
       const x0=Math.min(a.x,ex),x1=Math.max(a.x,ex),y0=Math.min(a.y,ey),y1=Math.max(a.y,ey),z0=Math.min(a.z,ez),z1=Math.max(a.z,ez)
       for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++){
-        const cell=grid.get(key(x,z))
+        const cell=cellAt(x,z)
         if(!cell)continue
         const rows=boxesOf(cell)
         for(let i=0,k=0;i<cell.length;i+=2,k+=6){

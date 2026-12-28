@@ -94,9 +94,11 @@ export class Controller{
       return directions[dir]
     }
     const power=down(this.blocked,19)?0:rt,brake=down(this.blocked,18)?0:lt
+    // A rider can steer with the whole stick while using the triggers for effort.
+    const forward=cycling&&(brake||power)?(brake?-brake:power):-y
     this.axes={
       power:mode==='drive'?power:0,brake:mode==='drive'?brake:0,emergency:mode==='drive'&&down(held,1),
-      forward:-y,right:x,lift:mode==='bird'?power-brake:0,run:down(held,10),
+      forward,right:x,lift:mode==='bird'?power-brake:0,run:down(held,10),
       turn:down(this.blocked,17)?0:right.x*2.35,pitch:down(this.blocked,17)?0:right.y*1.65,
       zoom:(Number(down(held,13))-Number(down(held,12)))*740
     }

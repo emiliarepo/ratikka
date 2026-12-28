@@ -301,10 +301,11 @@ export class Trip{
     return groups.filter(g=>!metroOnly||g.title==='Metro').map(({title,lines})=>
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
   }
-  /** The Metro connects last. Keep the search field, subpage and selected line intact. */
+  /** The Metro can connect after the page opened. Keep the search field, subpage and selected line intact. */
   addMetro(){
     if(this.form.spot||this.sub||this.query)return
     const groups=this.pages.page.querySelector('.line-groups')
+    if(groups?.querySelector('[aria-label="Metro"]'))return
     const trains=groups?.querySelector('[aria-label="Trains"]')
     if(trains)trains.insertAdjacentHTML('beforebegin',this.groups(true))
     else groups?.insertAdjacentHTML('beforeend',this.groups(true))

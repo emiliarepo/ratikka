@@ -179,7 +179,7 @@ function nearestLine(route:Route){
   const grid=new Map<number,number[]>()
   const key=(x:number,z:number)=>Math.floor(x/16)+Math.floor(z/16)*8192
   for(let i=0;i<route.points.length;i+=3){
-    const [x,,z]=route.points[i],k=key(x,z)
+    const k=key(route.points.x(i),route.points.z(i))
     const bucket=grid.get(k)
     if(bucket)bucket.push(i)
     else grid.set(k,[i])
@@ -191,7 +191,7 @@ function nearestLine(route:Route){
       const q=grid.get(k+a+8192*b)
       if(!q)continue
       for(const i of q){
-        const [x,,z]=route.points[i],d=(x-p.x)**2+(z-p.z)**2
+        const d=(route.points.x(i)-p.x)**2+(route.points.z(i)-p.z)**2
         if(d<best){best=d;at=i}
       }
     }

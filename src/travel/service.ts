@@ -1,4 +1,4 @@
-import {berth,clamp,lineKey,mod,type Route,type Routes,type Stop} from '../core/route.js'
+import {berth,clamp,lineKey,mod,type Pose,type Route,type Routes,type Stop} from '../core/route.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 
 // A chart can also bind bare timings in a simulation without a GTFS identity.
@@ -117,6 +117,8 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
         row.length !== undefined && !(finite(row.length) && row.length > 0))
       throw Error('timetable.rc '+key+' row '+i+' needs a valid train')
     checkTimes(row,key,count)
+    // Most trips have the same minutes in both lists, and nobody changes the lists of a trip.
+    if (row.arrivals.every((t,i) => t === row.departures[i])) row.departures = row.arrivals
   }
 }
 
@@ -142,11 +144,12 @@ const upperBound=(arr: ArrayLike<number>,t: number)=>{
   return lo
 }
 
+const here={} as Pose
 /** The speed that a bend allows, in m/s. Railway curves are long and canted, and a kink between two
  *  surveyed points is not one of them, so trains are held only by the way the line turns over 100 m. */
 function bend(route: Route,s: number,curvature: number){
   if(route.vehicle!=='sm5')return Math.sqrt(1.02/Math.max(.0005,Math.abs(curvature)))
-  const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.pose(b).bearing-route.pose(a).bearing
+  const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.pose(b,0,here).bearing-route.pose(a,0,here).bearing
   return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
 }
 
@@ -168,9 +171,9 @@ export class RunSection {
     this.v=new Float64Array(n+1)
     this.t=new Float64Array(n+1)
     for(let j=from?0:1;j<(to?n+1:n);j++){
-      const pose=route.pose(this.start+j*this.ds)
-      const limit=Math.min(pose.limit/3.6*.991,bend(route,start+j*this.ds,pose.curvature))
-      const acceleration=clamp(1.11-pose.grade*7,.7,1.2)
+      const {limit:signed,grade,curvature}=route.pose(this.start+j*this.ds,0,here)
+      const limit=Math.min(signed/3.6*.991,bend(route,start+j*this.ds,curvature))
+      const acceleration=clamp(1.11-grade*7,.7,1.2)
       this.v[j]=j?Math.min(limit, Math.sqrt(this.v[j-1]**2+2*this.ds*acceleration)):limit
     }
     for(let j=n-1;j>=(from?0:1);j--){

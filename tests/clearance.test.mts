@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {Clearance,Corridor,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
+import {Points} from '../web/core/route.js'
 import {Flight} from '../web/ui/photo/flight.js'
 import {Lens,type CameraGame} from '../web/scene/lens.js'
 import {Gait} from '../web/core/gait.js'
@@ -75,7 +76,7 @@ for(const hz of [15,60]){
   test(`${hz} Hz: bird mode goes round poles, over wires and under a bridge`,()=>{
     const ground=city({buildings:[],props:[light(50,30)]},(_x,z,y=1/0)=>z<10&&z>0&&y>7?{y:8,blocked:false,object:{}}:{y:0,blocked:false})
     const clear=new Clearance(ground)
-    clear.wires=()=>wires([{points:Array.from({length:30},(_,i)=>[30+i*2,0,20])}])
+    clear.wires=()=>wires([{points:Points.of(Array.from({length:30},(_,i)=>[30+i*2,0,20]))}])
     const b=new Flight({x:50,y:0,z:60,tx:0,tz:-1},ground,66,clear)
     b.place(50.1,45,5.4);b.yaw=b.heading=0;b.pitch=b.tilt=0
     let pole=9,wire=9,last=b.x

@@ -5,6 +5,7 @@ import {wheelTracks} from '../town/ground/ruts.js'
 import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
+import {chillShapes} from '../render/cold.js'
 import {packStationLighting} from '../render/packed.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
@@ -64,7 +65,8 @@ import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
-import {routesFrom,mod} from '../core/route.js'
+import {Points,routesFrom,mod} from '../core/route.js'
+import {tuckAway} from '../core/tuck.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {askEarly,dedupeReads} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
@@ -84,7 +86,7 @@ import {Fleet,INSIDE,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
-import {canScreen,createScreen} from '../render/screen.js'
+import {createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
@@ -309,7 +311,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       table.sharing=createSharing(paths.sharing,routes)
       const works=table.works=new WorkCars(table)
       const planner={meta,routes,table,network,preview:()=>new Session(routes,table,new Ground(meta,paths,section))}
-      if(!launch)onRoutes?.(planner)
       const western=installed?await (async()=>{
         if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
         const {westernTracks}=await fetched(import('./west-extension.js'))
@@ -318,14 +319,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       })():undefined
       // Use the same checked timetable for the map and the journey. Only the
       // scenery has to wait for the player to choose a train.
-      const pair=launch&&western&&installed?await (async()=>{
+      const pair=western&&installed?await (async()=>{
         const {readEasternTracks}=await fetched(import('./east-extension.js'))
         return readEasternTracks({...western.base,...western.extension},installed.checked)
       })():undefined
-      if(launch){
-        onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
-        await start
-      }
+      // Many releases of the same tracks stay loaded, and few builders read them again.
+      tuckAway([metro,western?.extension,pair?.tracks,pair?.south,pair?.north].flatMap(part=>part?[...part.directions,...'vuosaariDirections' in part&&part.vuosaariDirections||[]]:[]),['points'])
+      onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
+      if(launch)await start
       return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
     })
   const [plan,earlyDisplay,[piersRaw,signalsRaw,boats],earlyTraffic,earlyWalkers,fronts]=await Promise.all([
@@ -342,7 +343,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.matrixAutoUpdate=false
   updateVisibleOnly(scene)
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  const screen=createScreen(scene,camera,canScreen(compact))
+  // A phone's city is small, and finding out what the houses hide costs as much as it saves.
+  const screen=createScreen(scene,camera,!compact)
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}
@@ -543,6 +545,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(root)packStationLighting(root)
     }
   }
+  /** What stands still. The ground keeps its numbers, because it is cut again and again. */
+  const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
+    ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
+      ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
+  /** On a phone these shapes wait packed. */
+  async function restShapes(roots:readonly T.Object3D[]){
+    if(!limitedMemory)return
+    let since=performance.now()
+    for(const root of roots)for(const _ of chillShapes(root))if(performance.now()-since>12){
+      await new Promise(resolve=>setTimeout(resolve,0))
+      since=performance.now()
+    }
+  }
+  await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
   const lens=new Lens(camera,city.ground)
@@ -599,7 +615,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function loadStreets(data:TrafficData){
     return createStreets(await allRoads(data,meta.bounds,paths.platforms),data,routes,city.ground,far.land)
   }
-  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
+  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>Points.of(d.points.map(([,x,y,z])=>[x,y,z]))):[]
   const life=await (async()=>{
     if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
@@ -941,6 +957,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
+    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
@@ -1047,7 +1064,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
       return entrances.length?[{root:room.group,...at(room.station),doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
-  ],limitedMemory)
+  ],limitedMemory,city.scenery.flatMap(({group})=>group??[]))
   function updatePortals(){
     for(const hall of halls)if(hall.group?.visible!==false)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)

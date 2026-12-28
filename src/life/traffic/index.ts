@@ -1,5 +1,5 @@
 import type {Stock,SceneryStock} from '../../vehicles/stock.js'
-import type {Routes} from '../../core/route.js'
+import {Points,type Routes} from '../../core/route.js'
 
 type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
@@ -22,6 +22,11 @@ type RoadUser=VisibleRoadUser & (
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
 export interface Foreign extends Box {id?:number;speed:number}
+interface Cyclist extends Foreign {
+  cycle:true
+  waitingFor?:number
+  ahead(seconds:number,accelerate?:boolean):Box
+}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'order'|'grant'
 interface Inspection extends Planar {
@@ -40,7 +45,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
-  cyclists(visit:(bike:Foreign & {waitingFor?:number},ahead?:(seconds:number,accelerate?:boolean)=>Box)=>void):void
+  cyclists(visit:(bike:Cyclist)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -67,6 +72,7 @@ interface Actor extends RouteState {
   exits?:WeakMap<RoadSample,Bounds>
   /** A vehicle of the other layer that they wait behind. */
   outside?:number
+  bike?:Cyclist
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
 type Grid<T>=Map<number,T[]>
@@ -377,7 +383,7 @@ function spawn(roads:Roads,routes:Routes,trams:readonly Tram[],clearance:Clearan
   // be identical regardless of how many services share a street.
   const cells:Grid<XYZ>=new Map(),cellKey=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
   for(const {points} of Object.values(routes||{}))for(let i=0;i<(points?.length??0);i+=20){
-    const p=points[i],at=cellKey(p[0],p[2])
+    const p=points.at(i),at=cellKey(p[0],p[2])
     add(cells,at,p)
   }
   function nearLine(x:number,z:number){
@@ -426,18 +432,18 @@ function* railIndexSteps(routes:Routes){
   // Store each survey point once. Expand the 5 × 5 neighbourhood only for
   // queried road cells, in the same route and chainage order as the survey.
   const samples:Grid<number>=new Map()
-  const survey=Object.entries(routes||{})
-  const stride=survey.reduce((n,[,r])=>Math.max(n,r.points?.length??0),1)
+  const survey=Object.entries(routes||{}).map(([key,route])=>[key,route,Points.of(route.points??[])] as const)
+  const stride=survey.reduce((n,[,,points])=>Math.max(n,points.length),1)
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
-  for(const [index,[,route]] of survey.entries()){
-    const line=route.points||[]
-    let previous:XYZ|undefined
+  for(const [index,[,route,line]] of survey.entries()){
+    let px=NaN,pz=NaN
     for(let i=1;i<line.length-1;i++){
       if((i&4095)===0)yield
-      const [x,,z]=line[i]
+      const x=line.x(i),z=line.z(i)
       const bend=Math.abs(route.curve?.(i)??0)>.034
-      if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
-      previous=line[i]
+      if(!bend&&(x-px)**2+(z-pz)**2<4)continue
+      px=x
+      pz=z
       add(samples,key(x,z),index*stride+i)
     }
     yield
@@ -459,12 +465,12 @@ function* railIndexSteps(routes:Routes){
     }
     const lines:Line[]=[]
     for(const sample of points.sort((a,b)=>a-b)){
-      const [routeKey,route]=survey[Math.floor(sample/stride)]
+      const [routeKey,route,line]=survey[Math.floor(sample/stride)]
       let track=poses.get(sample)
       if(!track){
-        const i=sample%stride,line=route.points
-        const [x,y,z]=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
-        const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
+        const i=sample%stride
+        const [x,y,z]=line.at(i),a=Math.max(0,i-2),b=Math.min(line.length-1,i+2)
+        const dx=line.x(b)-line.x(a),dz=line.z(b)-line.z(a),d=Math.hypot(dx,dz)
         if(!d)continue
         const pitch=route.step??route.length/(line.length-1)
         const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}
@@ -2023,6 +2029,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
   const rail=yield* railIndexSteps(routes),roads=yield* roadNetwork(data,rail,starts)
+  // The file itself goes once the streets are laid.
+  const paths=!data.modes.car&&!data.modes.bus
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
@@ -2132,7 +2140,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
     // Even a small cycle fleet spans the whole city. Keep isolated replay fixtures active.
-    const local=actors.length>=320||(!starts&&!data.modes.car&&!data.modes.bus)?focus:undefined
+    const local=actors.length>=320||(!starts&&paths)?focus:undefined
     if(!local&&active?.length===actors.length)return actors
     if(moving)phase=(phase+1)%10
     // Leave out the same drivers at the same hour, evenly along each street.
@@ -2271,12 +2279,15 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed,waitingFor:a.outside},
-          (time,accelerate)=>{
-            if(!speed&&(!accelerate||a.blockedBy))return p
-            const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
-            return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
-          })
+        const bike=a.bike??={...p,id,speed,cycle:true,ahead(time,accelerate){
+          const {speed}=a
+          if(!speed&&(!accelerate||a.blockedBy))return a.p
+          const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
+          return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
+        }}
+        bike.x=p.x;bike.y=p.y;bike.z=p.z;bike.tx=p.tx;bike.tz=p.tz;bike.speed=speed
+        bike.waitingFor=a.outside===undefined?undefined:Math.floor(a.outside/2)
+        visit(bike)
       }
     },
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
