@@ -572,6 +572,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
     get begun(){return job!==undefined||near&&pendingHorizon},
+    /** Whether places in reach still wait. */
+    get waiting(){return pendingHorizon},
     /** `whole` finishes the place that it begins, however long that takes. */
     pump(budgetMs:number,maxCells=2,whole=false){
       const active=lastActive

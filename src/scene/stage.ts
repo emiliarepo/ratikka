@@ -983,6 +983,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       note('city')
       cityOnly=true
       try{frame(0,{})}finally{cityOnly=false}
+      // The distant houses would come in the first seconds of the ride, when a phone has the least room.
+      for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
       await collect()
     }
     note('shaders')
@@ -1008,8 +1010,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await nextPaint()
     started=true
     // On a phone the sun, the shaders and the stone do not all come at once.
-    if(limitedMemory&&gameMode!=='menu')setTimeout(()=>void collect().then(fetchScans),2500)
-    else fetchScans()
+    if(limitedMemory&&gameMode!=='menu'){
+      setTimeout(()=>void collect(),700)
+      setTimeout(()=>void collect().then(fetchScans),2500)
+    }else fetchScans()
     fetchLamps()
     deferAdverts(false)
   }
