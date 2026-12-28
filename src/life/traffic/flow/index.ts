@@ -124,6 +124,7 @@ export class Flow{
   private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
   private pressed=new Set<number>()   // first at a junction with a tram close behind
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
+  private exitsNeeded=new Set<number>()  // a tram is waiting for a driver to leave the crossing
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
   // A tram stopped by a driver must leave that driver's cyclist an exit.
@@ -807,7 +808,11 @@ export class Flow{
       if(distance(e)>this.view(e)+margin(e)+70)this.unload(e,row.links)
     }
     const added:number[]=[]
-    for(const e of [...found].filter(e=>distance(e)<=this.view(e)+margin(e)).sort((a,b)=>a-b)){
+    // A requested exit may load in the same 70 m strip where a road
+    // stays active on the way out. It still needs its paving and a free lane.
+    const loading=[...found].filter(e=>distance(e)<=this.view(e)+margin(e)+(this.exitsNeeded.has(e)?70:0))
+    this.exitsNeeded.clear()
+    for(const e of loading.sort((a,b)=>a-b)){
       if(!net.open[e])continue
       // City streets wait for their tile, which shows the real carriageway.
       if(net.rank[e]<3&&!(net.flags[e]&TUNNEL)&&!this.paved(e))continue
@@ -1025,7 +1030,13 @@ export class Flow{
         // next junction. Find a loaded exit before committing the rear.
         if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
           u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
-          if(u<0)return this.deny(i,'unloaded crossing exit',b)
+          if(u<0){
+            if(this.trams.some(q=>q.queuedBehind===this.id[i])){
+              const lane=this.owner[b]
+              for(const {f} of this.exits(lane>>3,!!(lane&4),this.make[i]===4))this.exitsNeeded.add(f)
+            }
+            return this.deny(i,'unloaded crossing exit',b)
+          }
         }
         // A short arc cannot hold the whole vehicle while its exit loads.
         // Wait before entering, but let drivers already on shared track leave.
@@ -1981,7 +1992,7 @@ export class Flow{
     this.cars.link.fill(-1)
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
-    this.blocks.clear();this.drift.clear()
+    this.blocks.clear();this.drift.clear();this.exitsNeeded.clear()
     this.used=this.high=this.population=0
     this.started=false
   }

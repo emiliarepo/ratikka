@@ -118,7 +118,9 @@ export class Streets {
     }
     if(this.cycles){
       const trains=this.flow.waitingForRider?trams.map(t=>{
-        if(t.speed||t.doors||this.clearance.room(t)>.1)return t
+        // The tram can stop short of the car's braking limit. Its first
+        // blocker still has to clear, even with room left to roll forward.
+        if(t.speed||t.doors)return t
         const car=this.clearance.blocker(t)
         const clearing=car&&this.flow.cyclistAhead(Math.floor(car.id/2))
         return clearing===undefined?t:{...t,clearing}
