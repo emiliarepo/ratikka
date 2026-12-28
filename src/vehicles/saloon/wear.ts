@@ -1,6 +1,6 @@
 import {abs,dot,float,floor,fract,fwidth,length,max,mix,normalView,positionGeometry,positionView,positionViewDirection,
   reflect,sin,smoothstep,varying,vec2,vec3} from 'three/tsl'
-import {grain,speck} from '../../render/gpu/grain.js'
+import {grain,speck,speckAt} from '../../render/gpu/grain.js'
 
 // Coordinates stay with the car, including when a section swings on a curve.
 const p=varying(positionGeometry),one=float(1)
@@ -9,10 +9,19 @@ const visible=one.sub(smoothstep(3,8,length(positionView)))
 const finely=one.sub(smoothstep(.002,.009,pixel))
 const cloth=vec2(p.x,p.y.add(p.z))
 const fleck=speck(floor(cloth.mul(185))).sub(.5).mul(finely)
-const loop=sin(cloth.mul(vec2(122,145))).toVar()
-const nap=loop.x.mul(loop.y).mul(.24).add(fleck.mul(.49))
-const rib=sin(cloth.x.mul(235).add(loop.y)).mul(.08).mul(finely)
-export const upholstery=one.add(nap.add(rib).mul(visible).mul(one.sub(smoothstep(.008,.023,pixel))))
+// Two shades of short pile. Sample in three dimensions so a rolled
+// edge cannot flatten the pattern. Fade the tufts before the larger
+// diagonal flecks, and leave only a soft sheen beyond the next row.
+const tuft=speckAt(floor(p.mul(vec3(560,740,630)))).sub(.5)
+const repeat=sin(p.mul(vec3(1040,638,810)).add(p.yzx.mul(vec3(474,306,538)))).toVar()
+const dye=smoothstep(-.42,.51,repeat.x.mul(repeat.y).add(repeat.z.mul(.37)))
+const close=one.sub(smoothstep(.72,1.52,length(positionView)))
+const pattern=close.mul(one.sub(smoothstep(.0016,.0048,pixel)))
+const fibre=close.mul(one.sub(smoothstep(.0008,.0021,pixel)))
+export const upholstery=one.add(dye.sub(.5).mul(.22).mul(pattern)).add(tuft.mul(.23).mul(fibre))
+const worn=one.sub(abs(dot(normalView,positionViewDirection)))
+export const pile=vec3(.87,.86,.72).mul(worn.pow2().mul(.058).mul(visible))
+  .add(vec3(.012,.017,.021).mul(dye).mul(pattern))
 
 // Loose grit wears the centre of the aisle satin smooth. Grain and short
 // heel marks survive along the seat rails and around the door thresholds.

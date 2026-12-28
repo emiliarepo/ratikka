@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {upholstery,tread as aisle,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
+import {upholstery,pile,tread as aisle,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {attribute,diffuseColor,materialEmissive,select,varying,vec3} from 'three/tsl'
 import {shelter} from '../../render/gpu/lit.js'
 import {dress,painted} from '../../render/dress.js'
@@ -275,7 +275,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
 const finish=varying(attribute<'float'>('finishId','float')).setInterpolation('flat','first')
 const materialTone=select(finish.equal(2),upholstery,select(finish.equal(3),moulding,
   select(finish.equal(4),brushing,select(finish.equal(5),aisle,1))))
-const fittings=select(finish.equal(4),railLight,vec3(0))
+const fittings=select(finish.equal(4),railLight,select(finish.equal(2),pile,vec3(0)))
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
   const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72})
