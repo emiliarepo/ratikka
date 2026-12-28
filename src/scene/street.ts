@@ -514,12 +514,12 @@ export class Neighbours{
     const {traffic,extra}=this
     if(traffic){
       const others:Array<Streets['others'][number]>=[...extra.boxes]
-      for(const a of this.people)if((!game.bicycle||a.id!==playerId)&&!a.aboard&&a.pose!=='cycle')
+      for(const a of this.people)if((!game.hire?.active||a.id!==playerId)&&!a.aboard&&a.pose!=='cycle')
         others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed,crossing:a.crossing})
       if(game.mode==='walk'&&game.walker){
-        const bike=game.bicycle
-        others.push(bike?{...game.walker,id:playerId,cycle:true,tx:Math.sin(bike.heading),tz:-Math.cos(bike.heading),h:.93,w:.38,speed:bike.speed}
-          :{...game.walker,tx:Math.sin(game.walker.bearing),tz:-Math.cos(game.walker.bearing),h:.5,w:.5,speed:game.pace})
+        const heading=game.bicycle?.heading??game.walker.bearing
+        const rider={...game.walker,tx:Math.sin(heading),tz:-Math.cos(heading),speed:game.bicycle?.speed??game.pace}
+        others.push(game.hire?.active?{...rider,id:playerId,cycle:true,h:.93,w:.38}:{...rider,h:.5,w:.5})
       }
       traffic.scale(this.detail,this.mobile)
       traffic.others=others

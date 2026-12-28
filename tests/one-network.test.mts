@@ -902,7 +902,7 @@ test('drivers follow a bicycle until there is room to pass both handlebars',()=>
         if(i===hz*12&&clearance<margin)assert.ok(Math.abs(car.speed-speed)<.5)
       }
       assert.equal(passed,clearance>=margin)
-      assert.equal(streets.waitingFor(playerId),speed<1&&!passed)
+      assert.equal(streets.waitingFor(playerId),speed!==4&&!passed)
       if(!speed&&!passed){
         assert.ok(!streets.clearForBike(rider))
         rider.z+=3

@@ -36,7 +36,7 @@ export class Courtesy{
   private last=-Infinity
   reset(){this.halts.clear()}
   /** Looks for the player ahead of each tram. Returns what the drivers do about it. */
-  look(p:Place,trams:readonly Tram[],routes:Record<string,Route>,dt:number,now:number):Courteous|undefined{
+  look(p:Place,trams:readonly Tram[],routes:Record<string,Route>,dt:number,now:number,withBike=false):Courteous|undefined{
     let does:Courteous|undefined
     const seen=new Set<string>()
     for(const t of trams){
@@ -58,10 +58,11 @@ export class Courtesy{
         halt.bell=stands?3.4:1.8
         does??='ring'
       }
+      const following=withBike&&halt.wants
       halt.wants=false
-      if(!stands)continue
+      if(!stands&&!following)continue
       halt.waited+=dt
-      if(!halt.spoken&&halt.waited>3){
+      if(stands&&!halt.spoken&&halt.waited>3){
         halt.spoken=true
         does='wait'
       }

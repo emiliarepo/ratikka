@@ -1052,7 +1052,8 @@ export class Session{
   /** The driver has waited long enough and sees the player to the side. */
   private help(walker:Position){
     const {ground}=this
-    if(!ground?.surface||!this.aside.help(walker,this.vehiclesNear(walker),ground,this.tracks,p=>this.vacant(p)&&(!this.bicycle||this.roads?.clearForBike?.(p)!==false)))return false
+    if(!ground?.surface||!this.aside.help(walker,this.vehiclesNear(walker),ground,this.tracks,p=>this.vacant(p)&&(!this.hire.active||this.roads?.clearForBike?.(p)!==false)))return false
+    if(this.bicycle)this.bicycle.speed=0
     this.velocity=zero()
     return true
   }
@@ -1127,13 +1128,13 @@ export class Session{
       this.takeCab()
     }
     if(this.walking&&this.walker){
-      const does=this.courtesy.look(this.walker,this.traffic,this.routes,dt,this.clock)
+      const does=this.courtesy.look(this.walker,this.traffic,this.routes,dt,this.clock,this.hire.active)
       if(does&&(does!=='help'||this.help(this.walker)))this.onCourtesy?.(does)
     }
     if(this.mode!=='ride')this.refresh()
     if(this.mode==='ride'&&dt>TICK+1e-9)this.advanceRoadsBetween(before,own,dt)
     else this.advanceRoads(dt)
-    if(this.walking&&this.walker&&this.bicycle?.speed===0&&this.roads?.waitingFor?.(playerId)){
+    if(this.walking&&this.walker&&this.hire.active&&this.roads?.waitingFor?.(playerId)){
       this.bikeWait+=dt
       if(this.bikeWait>=PATIENCE){
         this.help(this.walker)
