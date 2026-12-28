@@ -17,7 +17,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
-export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'

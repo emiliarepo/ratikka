@@ -1274,7 +1274,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       updateSound(step,false)
       if(atStation){
         // Whoever just came aboard may have left a cloud of breath on the platform.
-        winter.update(step,ctx,camera,hetki.cast)
+        winter.update(step,ctx,camera)
         stationsNear(p,()=>withEscalatorView(updatePortals),true,false,true)
         // No sun gets here, so nothing asks for its shadows.
         const {shadow}=sky.sun,{intensity}=shadow
@@ -1311,7 +1311,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!menu){
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(game,ctx.night,camera,level.detail,level.compact)
-      winter.update(step,ctx,camera,hetki.cast)
+      winter.update(step,ctx,camera)
       life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand
@@ -1325,7 +1325,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,steam:winter.steam,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()

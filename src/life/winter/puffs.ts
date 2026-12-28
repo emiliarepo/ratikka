@@ -5,8 +5,8 @@ import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,fl
 import {among,number} from '../../render/gpu/nodes.js'
 
 /** Breath, falling sand, sand lying on the rail, snow thrown by a plough and sparks. */
-export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'
-const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark']
+export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'
+const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam']
 const COUNT=640
 
 /** One draw call for everything small that drifts, falls or fades in winter. */
@@ -58,11 +58,14 @@ export function createPuffs(){
   material.fragmentNode=Fn(()=>{
     const r=dot(at,at).toVar(),look=vec4(0).toVar()
     // Torn edges keep a puff from reading as a ball.
-    If(kind.lessThan(.5).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
+    If(kind.greaterThan(5.5).or(kind.lessThan(.5)).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
       r.addAssign(wisp(at.mul(1.7).add(own)).sub(.35).mul(.9).add(wisp(at.mul(4.3).add(own.yx)).sub(.5).mul(.4)))
     })
     r.greaterThan(1).discard()
-    If(kind.greaterThan(4.5),()=>{
+    If(kind.greaterThan(5.5),()=>{
+      const soft=one.sub(max(r,0))
+      look.assign(vec4(vec3(1,.88,.71),alpha.mul(soft).mul(soft)))
+    }).ElseIf(kind.greaterThan(4.5),()=>{
       look.assign(vec4(mix(vec3(1,.86,.5),vec3(1,.36,.05),one.sub(alpha)),smoothstep(0,.3,alpha)))
     }).Else(()=>{
       const sandy=kind.greaterThan(.5).and(kind.lessThan(2.5)).or(kind.greaterThan(3.5)),soft=one.sub(max(r,0)).toVar()
