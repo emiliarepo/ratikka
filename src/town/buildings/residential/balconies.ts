@@ -1,3 +1,4 @@
+import {Color} from 'three'
 import {paintedWalls} from '../index.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 import {inside} from './layout.js'
@@ -10,7 +11,7 @@ const HEADROOM=4.2
 
 /** Balconies that hang outside the walls of old houses, at the glazed doors that the layout of the wall has for them.
  * A classic house has iron railings, one of the thirties a rendered parapet, and a jugend house either. Only for tiles close by. */
-export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:Tile,fronts:unknown,solids:Instance[]){
+export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],flats?:Balcony[]){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   // The shader paints far balconies by the same rule.
@@ -28,6 +29,7 @@ export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:T
       for(const h of [.12,.55,1])box(0,y+h,.09,half*2,.04,.04,iron)
       continue
     }
+    flats?.push({x,z,dx,dz,floor:y,w,depth,rail:irons?.98:.95,glazed:false})
     box(0,y-.055,depth/2,w,.11,depth,slab)
     if(!irons){
       box(0,y+.355,depth-.04,w,.71,.055,front)
@@ -48,4 +50,50 @@ export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:T
     for(let k=0;k<=n;k++)box((k/n-.5)*(w-.1),y+.49,depth-.05,k%n?.022:.05,.98,k%n?.022:.05,iron)
     for(const s of [-1,1])for(let d=.2;d<depth-.2;d+=.2)box(s*(w/2-.05),y+.49,d,.022,.98,.022,iron)
   }
+}
+
+/** One mounting point per full-depth balcony. The same flat keeps its
+ * screen and lights when a tile reloads. */
+export type Balcony={x:number;z:number;dx:number;dz:number;floor:number;w:number;depth:number;rail:number;glazed:boolean;storey?:number;ceiling?:number}
+
+const lining=new Color(1.2,.64,.34),bulb=new Color(1.3,.52,.11)
+const cloth=[0xb73427,0x195d75,0xcb721d,0x13796c,0x913d60,0x294a84]
+const linen=0xffeed1,oak=0xab6742
+
+export function furnish(flats:readonly Balcony[],winter:boolean){
+  const batch:Instance[]=[]
+  for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,storey=Math.round(floor/3)} of flats){
+    const box=frame(batch,x,z,dx,dz)
+    const column=Math.imul(Math.round(x*37)+Math.round(z*83),0x9e3779b1)>>>0
+    const seed=Math.imul(column^Math.imul(storey,0x45d9f3b),0x85ebca6b)>>>0
+    const front=depth-.04,top=floor+rail,span=Math.min(2.6,w-.24)
+    if(winter)box(0,top+.064,front+.037,w-.06,.106,.166,0xf5f9ff)
+    // Choose one flat from each pair of floors. Adjacent pairs may
+    // meet, but a whole stack should not switch on together.
+    const pair=Math.imul(column^Math.imul(storey>>1,0x45d9f3b),0x85ebca6b)
+    if(((pair>>>14)&1)!==(storey&1)||span<1.1)continue
+    if(winter){
+      // Recessed canvas on the rear wall and a lining tight against
+      // the slab above. Open balconies may have no slab overhead.
+      if(ceiling){
+        box(0,floor+ceiling*.5,.135,w-.23,ceiling-.04,.028,lining)
+        box(0,floor+ceiling-.012,depth*.5,w-.21,.035,depth-.14,lining)
+        if(seed%3===0)continue
+      }
+      // A slack string of amber bulbs, tucked behind the rail.
+      for(const sign of [-1,1])box(sign*span*.25,top+.79,front-.19,span*.5,.025,.028,iron,sign*.36)
+      for(let i=-2;i<=2;i++)box(i*span/5,top+.568+Math.abs(i)*.144,front-.19,.078,.092,.078,bulb)
+      continue
+    }
+    // A roller blind under the slab, or a windbreak on an open rail.
+    const closed=(seed>>>13)%5===0,paint=cloth[(seed>>>8)%cloth.length]
+    const edge=glazed?front-.24:front+.108
+    const height=glazed?(ceiling??2.6)-rail:rail-.06
+    const drop=closed?height:height*(.56+.42*((seed>>>10)%9)/8)
+    const y=top+(glazed?height:0)-drop/2,width=w-.2
+    if(closed)box(0,y,edge,width,drop,.042,0xd4c4a4)
+    else for(let j=0;j<7;j++)box((j-3)*width/7,y,edge,width/7+.002,drop,.039,j%2?linen:paint)
+    box(0,y-drop/2,edge,width,.054,.072,closed?oak:paint)
+  }
+  return batch
 }

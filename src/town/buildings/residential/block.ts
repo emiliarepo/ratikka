@@ -1,3 +1,4 @@
+import type {Balcony} from './balconies.js'
 import * as T from 'three'
 import {fitsWallSpan,layout,type Plane} from './layout.js'
 import {blankGable,frontScore,hallStorey} from './typology.js'
@@ -15,7 +16,7 @@ const fronts=[0xe2dfd6,0xe2dfd6,0xb9bfbf,0x8f9a9b,0xd8c9a8,0x5d676b,0xb06a50]
 
 // Balcony stacks, glazed stairs, canopies and roof edges for a dressed block.
 // Bays come from the same layout as its windows.
-export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean){
+export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[]){
   if(b.kind!=='apartment'&&b.kind!=='modern')return
   const {planes,edges,levels,step}=layout({...b,kind:b.kind,mesh:false})
   if(levels<3)return
@@ -33,7 +34,7 @@ export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],p
     // Homes face the sun. Stairs and front doors take the shaded side.
     const outward=middle.dx
     if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step)
-    else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed)
+    else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
   }
 }
 
@@ -115,7 +116,7 @@ function coping(p:Plane,edges:ReadonlySet<string>,cx:number,cz:number,solids:Ins
   }
 }
 
-function balconies(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number,seed:number){
+function balconies(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number,seed:number,flats?:Balcony[]){
   const cx=tile.x+96,cz=tile.z+96,style=Math.floor(b.seed/5)%4
   const front=(b.postwar?enamel:fronts)[seed%7],depth=style===3?1.05:1.45
   for(let i=(3-seed%3)%3;i<p.count;i+=3){
@@ -143,7 +144,9 @@ function balconies(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],pane
       if(style>1)for(const side of [-1,1])box(side*(w/2-.03),y+.6,depth/2,.06,.94,depth-.1,front)
       box(0,y+1.1,depth-.02,w+.02,.05,.1,metal)
       // Many balconies have been glazed since they were built.
-      if(style%2&&(b.seed+i*7+j*13)%4)sheet(0,y+1.12+(step-1.24)/2,depth-.02,w,step-1.24,1,
+      const glazed=!!(style%2&&(b.seed+i*7+j*13)%4)
+      flats?.push({x,z,dx,dz,floor:y+.09,w,depth,rail:1.01,glazed,storey:j,ceiling:step-.18})
+      if(glazed)sheet(0,y+1.12+(step-1.24)/2,depth-.02,w,step-1.24,1,
         new T.Color(Math.round(w/.8),((b.seed+j*5)%23)/23,(j%6)/6))
     }
     box(0,top+.05,depth/2+.05,w+.2,.14,depth+.12,metal)
