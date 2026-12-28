@@ -243,9 +243,9 @@ function pigeon() {
   })
 }
 
-function corvid(magpie: boolean) {
+function corvid(magpie: boolean, jackdaw = false) {
   const grey = 0x939594, hood = 0x10151e, navy = 0x1b2b42
-  const side = magpie ? white : grey, back = magpie ? black : 0x868788
+  const side = magpie ? white : jackdaw ? 0x303644 : grey, back = magpie ? black : jackdaw ? 0x232933 : 0x868788
   const length = magpie ? 264 : 175
   const body = mergeColored([loft([
     [142, -135, 23, 18, black], [153, -88, 49, 45, side, back],
@@ -253,7 +253,7 @@ function corvid(magpie: boolean) {
     [196, 60, 61, 64, side, back], [202, 90, 50, 53, hood, back],
     [203, 115, 34, 37, hood], [208, 126, 16, 16, hood],
   ]), tail(149, -94, length, magpie ? 34 : 51, magpie ? -22 : -59, magpie ? 0x155f61 : navy, magpie ? navy : black, magpie ? 0.34 : 0.14)])
-  const head = face(35, 39, 49, hood, 0x232c37, black, 0x584638, 5,
+  const head = face(35, 39, 49, hood, jackdaw ? 0x92969d : 0x232c37, black, jackdaw ? 0xd8eff2 : 0x584638, 5,
     [[-4, 30, 17, 18, black], [-6, 55, 13, 14, 0x252a30, slate], [-9, 78, 8, 9, black],
       [-13, 93, 4, 4, black], [-17, 98, 1, 1, black]],
     shape(k => {
@@ -263,9 +263,9 @@ function corvid(magpie: boolean) {
     [-31, -8, 24, 24, hood, back], [-15, -3, 43, 46, hood, back], [0, 0, 46, 46, hood, back],
     [25, 11, 41, 43, hood, 0x292f39], [56, 22, 32, 35, hood],
   ])
-  const size = magpie ? 0.79 : 1
+  const size = magpie ? 0.79 : jackdaw ? .74 : 1
   return bird({
-    species: magpie ? 'magpie' : 'crow', name: magpie ? 'Eurasian Magpie (Harakka)' : 'Hooded Crow (Varis)',
+    species: magpie ? 'magpie' : jackdaw ? 'jackdaw' : 'crow', name: jackdaw ? 'Jackdaw (Naakka)' : magpie ? 'Eurasian Magpie (Harakka)' : 'Hooded Crow (Varis)',
     habitat: 'Parks & streets', height: 299 * size,
     body: body.scale(size, size, size), neck: neck.scale(size, size, size), face: head.scale(size, size, size),
     throat: [0, 201 * size, 81 * size], skull: [0, 59 * size, 26 * size],
@@ -452,6 +452,7 @@ export const birds = {
   pigeon: {speed: 0.72, rig: pigeon},
   seagull: {speed: 0.85, rig: gull},
   duck: {speed: 0.68, rig: () => mallard(false)},
+  jackdaw: {speed: .83, rig: () => corvid(false, true)},
   crow: {speed: 0.88, rig: () => corvid(false)},
   goose: {speed: 0.78, rig: goose},
   magpie: {speed: 0.76, rig: () => corvid(true)},
