@@ -6,7 +6,7 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
-import {collect,keepTidy} from '../render/collect.js'
+import {collect,keepTidy,sweep} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
 import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
@@ -228,7 +228,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Often while a journey loads, now and then while somebody plans one or rides.
   let busy=!launch
   if(launch)void launch.then(()=>{busy=true})
-  if(limitedMemory)keepTidy(()=>busy?100:1500)
+  if(limitedMemory){
+    keepTidy(()=>busy?100:1500)
+    sweep(20000)
+  }
   let metroUnavailable=false
   const getBytes=(name:string)=>patiently(async()=>{
     const response=await fetch(asset(name),{redirect:'error'})

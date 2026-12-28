@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {collect,keepTidy} from '../web/render/collect.js'
+import {collect,keepTidy,sweep} from '../web/render/collect.js'
 
 test('waiting for a collection ends in time, whether the browser collects or not',async()=>{
   let time=0,waits=0
@@ -33,4 +33,19 @@ test('a phone keeps asking at the pace of the moment, but not while nobody looks
     assert.equal(asked,1)
     assert.equal(turns[0][1],4000)
   }finally{Object.defineProperty(ArrayBuffer.prototype,'byteLength',whole)}
+})
+
+test('a phone looks through everything at intervals, one time after the other, and not while hidden',async()=>{
+  const turns:(()=>void)[]=[],ends:(()=>void)[]=[]
+  let hidden=false,asked=0
+  sweep(20000,()=>{asked++;return new Promise<void>(done=>{ends.push(done)})},work=>{turns.push(work)},()=>hidden)
+  turns.shift()!()
+  await Promise.resolve()
+  assert.deepEqual([asked,turns.length],[1,0],'the next waits for the end of this one')
+  ends.shift()!()
+  await new Promise(done=>setTimeout(done))
+  hidden=true
+  turns.shift()!()
+  await new Promise(done=>setTimeout(done))
+  assert.deepEqual([asked,turns.length],[1,1])
 })
