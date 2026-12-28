@@ -82,7 +82,7 @@ type Families=Readonly<Record<string,readonly string[]>>
 /** Everything that performs, and the files it is written in. */
 export const families:Families={
   stops:['src/life/encounters/{index,street,neighbourhood,pocket,seasons,sattuma,etela,kamppi}.ts'],
-  lawns:['src/life/encounters/{popups,clearing,stairwell,kerb,fronts,roof}.ts'],
+  lawns:['src/life/encounters/{popups,clearing,stairwell,kerb,fronts,roof,fishing}.ts'],
   staged:['src/life/encounters/{setpieces,choreography,ferry}.ts'],
   lights:['src/life/encounters/{winter,lux}.ts'],
   sketches:['src/life/sketches/{index,scenes,staging,props,ampari,avanto,kanootti,kokko,lakitus,leikkuri,lokki,lumiukko,marja,rasti,tango,tuomarit,vali}.ts'],
@@ -93,7 +93,7 @@ export const families:Families={
   animals:['src/life/wildlife/'],
 }
 /** Everybody else in the street: they travel, walk and drive, or draw and light those who perform. */
-const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/passages/','src/life/tripla/',
+const others=['src/life/stories.ts','src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/passages/','src/life/tripla/',
   'src/life/metro-exchange/','src/life/metro-passengers/','src/life/encounters/{company,figures,lamps}.ts']
 const spread=(rows:readonly string[])=>rows.flatMap(row=>{
   const m=/^(.*)\{(.*)\}(.*)$/.exec(row)

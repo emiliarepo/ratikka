@@ -104,6 +104,7 @@ const PIECE=256,KEPT=1024
 type Shape=(Float64Array|undefined)[]
 const kept:{shape:Shape,piece:number}[]=[]
 let oldest=0
+const near=new Float64Array((PIECE+11)*3)
 
 // Retain compiler metadata used by other clients. Only checked fields are typed.
 export interface Route extends Omit<RouteData,'points'|'speed'> {}
@@ -132,15 +133,10 @@ export class Route {
     }).sort((a,b)=>a.a-b.a)
   }
 
-  private bearing(i: number){
-    const {points}=this,a=Math.max(0,i-2),b=Math.min(points.length-1,i+2)
-    return Math.atan2(points.x(b)-points.x(a),-(points.z(b)-points.z(a)))
-  }
-
   /** How much the track turns at a point, in radians for each metre. */
   curve(i: number){
-    const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
-    return angle(this.bearing(lo),this.bearing(hi))/((hi-lo)*this.step)
+    const piece=Math.floor(i/PIECE)
+    return (this.#shape[piece]??this.measure(piece))[(i-piece*PIECE)*3+2]
   }
 
   /** One point more than a piece, so that a pose never needs two of them. */
@@ -149,14 +145,21 @@ export class Route {
     const {points,step}=this,from=piece*PIECE,end=Math.min(PIECE,points.length-1-from),last=kept[oldest]
     const values=last?.shape[last.piece]??new Float64Array((PIECE+1)*3)
     if(last)last.shape[last.piece]=undefined
-    const bearing=(k:number)=>k>=0&&k<=end?values[k*3]:this.bearing(from+k)
+    // The bearing looks two points each way, and the curve three bearings each way. So read the points once, with five more at each end.
+    const first=Math.max(0,from-5),final=points.length-1,xyz=near.subarray(0,(Math.min(final,from+end+5)-first+1)*3)
+    points.read(first,xyz)
+    const measured=(k:number)=>{
+      const a=(Math.max(0,from+k-2)-first)*3,b=(Math.min(final,from+k+2)-first)*3
+      return Math.atan2(xyz[b]-xyz[a],-(xyz[b+2]-xyz[a+2]))
+    }
+    const bearing=(k:number)=>k>=0&&k<=end?values[k*3]:measured(k)
     for(let k=0;k<=end;k++){
-      const lo=Math.max(0,from+k-2),hi=Math.min(points.length-1,from+k+2)
-      values[k*3]=this.bearing(from+k)
-      values[k*3+1]=(points.y(hi)-points.y(lo))/((hi-lo)*step)
+      const lo=Math.max(0,from+k-2),hi=Math.min(final,from+k+2)
+      values[k*3]=measured(k)
+      values[k*3+1]=(xyz[(hi-first)*3+1]-xyz[(lo-first)*3+1])/((hi-lo)*step)
     }
     for(let k=0;k<=end;k++){
-      const lo=Math.max(-from,k-3),hi=Math.min(points.length-1-from,k+3)
+      const lo=Math.max(-from,k-3),hi=Math.min(final-from,k+3)
       values[k*3+2]=angle(bearing(lo),bearing(hi))/((hi-lo)*step)
     }
     kept[oldest]={shape:this.#shape,piece}
@@ -181,6 +184,20 @@ export class Route {
     out.tz=tz
     out.bearing=bearing
     out.grade=grade
+    out.curvature=mix(shape[k+2],shape[k+5],u)
+    out.limit=this.speed.at(Math.round(t))
+    return out
+  }
+
+  /** Only what a pose says about how the track runs: `bearing`, `grade`, `curvature` and `limit`. A running chart asks at every
+   * metre and a half of every route, and has no use for the place. */
+  run(s: number,out: Pose): Pose {
+    const t=clamp(s/this.step,0,this.points.length-1)
+    const i=Math.min(Math.floor(t),this.points.length-2),u=t-i
+    const piece=Math.floor(i/PIECE),k=(i-piece*PIECE)*3
+    const shape=this.#shape[piece]??this.measure(piece)
+    out.bearing=shape[k]+angle(shape[k],shape[k+3])*u
+    out.grade=mix(shape[k+1],shape[k+4],u)
     out.curvature=mix(shape[k+2],shape[k+5],u)
     out.limit=this.speed.at(Math.round(t))
     return out

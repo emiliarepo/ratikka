@@ -127,6 +127,7 @@ export class Tickets {
       if(!this.patrol&&(forced||!boarding&&app.settings.inspectors)&&(forced||inspectorsBoard(this.wallet,v.stopsLeft,this.random))){
         this.summoned=false
         v.rate=1
+        app.stage.stories?.action('inspectors',app.game.clock)
         this.patrol=new Patrol(v.cabin,now,now.stop,line=>this.hear(line),this.random)
         this.stage()
         this.save()

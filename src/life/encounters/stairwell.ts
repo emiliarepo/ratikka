@@ -53,7 +53,7 @@ export function stairwell(part:Part,people:Company,ground:Land,ways:Ways,fronts:
     ball(0x1d343b,.34,.76,-.08,.056,.065,.044)
   })
   return (ctx:HetkiFrame,eye:Spot,clock:number,walker?:Spot|null)=>{
-    if(ctx.hour<7||ctx.hour>=22||!ground.tiles||!fronts)return false
+    if(ctx.stories&&!ctx.stories.wants('door')||ctx.hour<7||ctx.hour>=22||!ground.tiles||!fronts)return false
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
       if(!tile?.buildings)continue
@@ -69,6 +69,7 @@ export function stairwell(part:Part,people:Company,ground:Land,ways:Ways,fronts:
       }
       for(const p of list){
         if(Math.hypot(eye.x-p.x,eye.z-p.z)>44||Math.abs(eye.y-p.y)>8)continue
+        if(ctx.stories&&!ctx.stories.show('door',p))continue
         const t=clock%16,cycle=Math.floor(clock/16)
         const close=(q:Spot)=>Math.hypot(q.x-p.x,q.z-p.z)<2.35&&Math.abs(q.y-p.y)<2.4
         if(t<8&&(walker&&close(walker)||ctx.people?.some(close)))p.wait=cycle

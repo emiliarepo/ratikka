@@ -1,3 +1,4 @@
+import {shape,transform} from '../people/kit.js'
 import {flockLimit, silhouette, wheel, type perches} from './roost.js'
 import * as T from 'three'
 import {instantiateWildlifeRig, poseWildlife, type WildlifeRigInstance} from './animate.js'
@@ -89,8 +90,29 @@ export function wildlifeRenderer() {
   const animals = new Map(Object.values(createWildlifeRigs()).map(def => [def.species, model(def)]))
   const flock = batch('Evening flock', silhouette(), false, material, flockLimit)
   const wake = batch('Wake', new T.RingGeometry(.975, 1, 24).rotateX(-Math.PI/2), false, ripple)
+  let down:T.InstancedMesh|undefined,feet:T.InstancedMesh|undefined
+  function gosling(a:Animal){
+    down??=batch('Gosling',shape(({ball})=>{
+      ball(0xc3c6c5,0,.235,0,.182,.171,.213)
+      ball(0xf0f0de,0,.193,.095,.154,.118,.145)
+      ball(0xcecfca,0,.385,.134,.133,.132,.132)
+      ball(0xf7f5e8,0,.374,.19,.127,.112,.104)
+      ball(0x48433a,0,.355,.304,.055,.036,.065)
+      for(const side of [-1,1])ball(0x1f2221,.101*side,.406,.239,.018,.018,.018)
+    }),true,material,4)
+    feet??=batch('Gosling feet',shape(({box})=>{
+      box(0x48433a,0,.054,0,.033,.108,.031)
+      box(0x48433a,0,.014,.036,.064,.027,.093)
+    }),false,material,8)
+    const stride=Math.sin(a.phase*2*Math.PI),scale=a.scale
+    const base=transform(null,a.x,a.y,a.z,0,a.yaw,0,scale,scale,scale)
+    down.setMatrixAt(down.count++,transform(base,0,.022*stride*stride,0,.05,0,.067*stride))
+    for(const side of [-1,1])feet.setMatrixAt(feet.count++,transform(base,side*.074,
+      .062*Math.max(0,side*Math.cos(a.phase*2*Math.PI)),side*.097*stride))
+  }
   const ring = new T.Object3D()
   function draw(a: Animal, light: boolean) {
+    if(a.species==='goose'&&a.scale<.6)return gosling(a)
     const {rig, parts, far} = animals.get(a.species)!
     const {root, height} = rig
     const depth = a.swimming ? waterline[a.species] ?? 0 : 0

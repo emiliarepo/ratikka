@@ -25,15 +25,47 @@ function pack(count:number,width:number,value:(row:number,column:number)=>number
 /** Rows of numbers in a few shared blocks of memory, instead of a list of small lists. */
 abstract class Rows {
   readonly length:number
+  /** The part that was read last, as the next question is nearly always about the same one: its rows, and where row 0 would lie. */
+  private low=0
+  private high=0
+  private origin=0
+  private store:Numbers
+  private unit:number
   protected constructor(protected readonly parts:readonly Part[],protected readonly width:number){
     this.length=parts.reduce((n,p)=>n+p.count,0)
+    this.store=parts[0]?.store??new Float64Array()
+    this.unit=1
   }
   protected value(i:number,k:number){
-    for(const part of this.parts){
-      if(i<part.count)return part.store[(part.from+i)*this.width+k]/part.unit
-      i-=part.count
+    if(!(i>=this.low&&i<this.high)&&!this.turnTo(i))return NaN
+    return this.store[(this.origin+i)*this.width+k]/this.unit
+  }
+  private turnTo(i:number){
+    let at=0
+    for(const {store,unit,from,count} of this.parts){
+      if(i<at+count){
+        this.low=at
+        this.high=at+count
+        this.origin=from-at
+        this.store=store
+        this.unit=unit
+        return true
+      }
+      at+=count
     }
-    return NaN
+    return false
+  }
+  /** The values of the rows from here on, as many as `out` has room for. */
+  read(from:number,out:Float64Array){
+    const {width}=this
+    let at=0
+    for(const part of this.parts){
+      if(from>=part.count){from-=part.count;continue}
+      const {store,unit}=part
+      for(let i=(part.from+from)*width,end=(part.from+part.count)*width;i<end&&at<out.length;)out[at++]=store[i++]/unit
+      if(at===out.length)return
+      from=0
+    }
   }
   /** Whether both runs of rows are the very same stored numbers. */
   shares(from:number,count:number,other:Rows,at:number){

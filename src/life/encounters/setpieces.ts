@@ -714,7 +714,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   return function updateSetPieces(
     eye:Pick<Anchor,'x'|'y'|'z'>,
     ground:Pick<Ground,'surface'>,
-    ctx:GateContext & {steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
+    ctx:GateContext & {stories?:import('../stories.js').Stories;steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
     clock:number,
     blocked:ClearanceCheck,
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
@@ -733,6 +733,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
       }
       if(blocked({x:site.x,y:groundY,z:site.z},1.1))continue
 
+      if(ctx.stories&&!ctx.stories.show(site.id,site))continue
       const {sample}=site.timeline,beat=sample(clock)
       const base=transform(null,site.x,groundY,site.z,0,site.yaw)
       const place:Place={base,yaw:site.yaw,scene:site.id,lamps:site.lamps??0,clock,sample}
