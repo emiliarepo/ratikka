@@ -1,3 +1,4 @@
+import {kerb} from './kerb.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {streetLight} from '../../render/lamplight.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
@@ -94,6 +95,7 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
   const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined
+  const digging=kerb(pool.part,people,ground,ways)
   const gatherings=popups(pool.part,visitSeed,ways,shine)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces,shine)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
@@ -138,8 +140,9 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
     })
     rave=gathering?.rave
     if(gathering)group.visible=true
-    if(setPieces(eye,ground,ctx,clock,(p,r)=>
-      !!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r)),
+    const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
+    if(digging(ctx,eye,clock,blocked))group.visible=true
+    if(setPieces(eye,ground,ctx,clock,blocked,
       s=>{
         const d=(s.x-eye.x)**2+(s.y+1.5-eye.y)**2+(s.z-eye.z)**2
         if(d<nearest){nearest=d;speaker=s}
