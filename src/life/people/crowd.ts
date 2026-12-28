@@ -162,7 +162,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
@@ -187,7 +187,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const look=lookOf(id,person.sunbath?'winter':season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    if(person.sunbath)look.eyesClosed=true
     if(person.routine==='shopping'){
       const item=purchase(id)
       look.bag=item===0?'backpack':item===1?'tote':'none'

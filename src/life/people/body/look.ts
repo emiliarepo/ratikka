@@ -12,6 +12,7 @@ export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'gown'|'work'
 export type Shoes='sneakers'|'boots'|'shoes'|'slippers'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
 export interface Look {
+  eyesClosed?:boolean
   /** Years. */
   age:number
   /** 0 to 1 between two average body shapes. */
