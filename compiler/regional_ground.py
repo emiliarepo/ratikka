@@ -362,7 +362,7 @@ def rebuild(space, key, before, after, decks, inland):
     if finer:
         surface = space.textures(i, k, factor)
         plants = space.planting(i, k, bounds, space.city.corridor.planting(bounds, distance))
-        tile['plants'] = filter_paved_plants(plants, surface, i, k, factor)
+        tile['plants'] = filter_paved_plants(plants, surface, i, k, factor, space.city.streets)
         tile['props'] = [p for p in tile['props'] if not str(p[6]).startswith('offroute-')
                          or not space.keep_out.contains(sh.Point(p[1], p[3]))]
         tile.update(factor=factor, ground=encode(surface))

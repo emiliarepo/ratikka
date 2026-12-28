@@ -2,7 +2,7 @@ from base64 import b64encode
 
 import numpy as np
 
-from compiler.geo import T
+from compiler.geo import Feature, Layer, T
 from compiler.landcover import HSY_CLASS
 from compiler.layout import PAVE, ROAD, GRASS, TRAM, DECKING
 from qa.surface_sanity import (steep_surfaces, prop_findings, building_findings, plant_findings,
@@ -154,7 +154,7 @@ def test_filter_paved_plants_drops_road_tram_cycle_and_keeps_pave_and_grass():
         [40.2, 2.0, 10.2, 8.0, 'linden', 4],   # on PAVE grating -> keep
         [50.2, 2.0, 10.2, 1.0, 'grass', 5],    # on GRASS -> keep
     ]
-    kept = filter_paved_plants(plants, surface, 0, 0, factor)
+    kept = filter_paved_plants(plants, surface, 0, 0, factor, Layer([]))
     assert [p[4] for p in kept] == ['linden', 'grass']
 
 
@@ -191,7 +191,7 @@ def test_plants_on_cycle_asphalt_and_road_setts():
         surface = np.full((T*factor+2, T*factor+2), GRASS, np.uint8)
         surface[1, 1:4] = ASPHALT_CYCLE, ROADSETTS, SETT
         plants = [[-T+(i+.5)/factor, 2., .1, 1., 'bush', i] for i in range(4)]
-        assert filter_paved_plants(plants, surface, -1, 0, factor) == plants[2:]
+        assert filter_paved_plants(plants, surface, -1, 0, factor, Layer([])) == plants[2:]
 
 
 def test_packed_plant_check_flags_generated_plants_on_both_finishes():
@@ -206,7 +206,6 @@ def test_packed_plant_check_flags_generated_plants_on_both_finishes():
 def test_surveyed_tree_needs_a_grate_or_a_bed_at_the_trunk():
     from shapely import box
     from compiler.bake import filter_paved_plants
-    from compiler.geo import Feature, Layer
     from compiler.layout import ASPHALT_CYCLE, ROADSETTS
     from compiler.paving import GRATE
 

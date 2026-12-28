@@ -11,6 +11,7 @@ from compiler.geo import T
 from compiler.layout import (GROUND, GRASS, PAVE, STONE, SETT, CURB, ROAD, ROADSETTS,
                              CAST_ROAD, CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM,
                              DECKING, CONCRETE, CROSSING)
+from compiler.paving import blocks_plant
 from compiler.space import alone
 
 WALKABLE = (PAVE, STONE, SETT, ROAD, CYCLE)
@@ -27,7 +28,6 @@ WORST = 5
 MIN_HEIGHT = 1.
 FLOAT_LIMIT = .8
 SEAM_LIMIT = .05
-PAVED = (ROAD, TRAM, CYCLE)
 
 
 def raw_tile(path, key):
@@ -160,13 +160,14 @@ def plant_findings(tile):
     blocked = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), np.uint8),
                             bitorder='little')[:(T+1)**2].reshape(T+1, T+1) if 'blocked' in tile else None
     result = []
-    for x, _, z, *_ in tile['plants']:
+    for plant in tile['plants']:
+        x, _, z, *_ = plant
         u, v = x-i*T, z-k*T
         reasons = []
         if terrain_at(h, i, k, x, z) < WATER_Y-.05:
             reasons.append('water')
         c, r = (int(np.clip(a*factor, 0, T*factor-1)) for a in (u, v))
-        if ground[r, c] in PAVED:
+        if blocks_plant(ground[r, c], plant, streets=None):
             reasons.append('paved')
         if blocked is not None and blocked[int(np.clip(round(v), 0, T)), int(np.clip(round(u), 0, T))]:
             reasons.append('building')

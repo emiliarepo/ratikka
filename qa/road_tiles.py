@@ -167,7 +167,7 @@ def repaint(space, key, output, tile):
     surface = space.textures(i, k, f)
     old = np.frombuffer(before, 'u1').reshape(surface.shape)
     size = len(gzip.compress(compact(tile), 7, mtime=0))
-    tile['plants'] = filter_paved_plants(tile['plants'], surface, i, k, f)
+    tile['plants'] = filter_paved_plants(tile['plants'], surface, i, k, f, space.city.streets)
     tile['ground'] = encode(surface)
     tile['props'] = space.props[key]
     tile.pop('crosswalks', None)

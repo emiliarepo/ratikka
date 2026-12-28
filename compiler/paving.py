@@ -8,7 +8,8 @@ from collections import Counter
 import shapely as sh
 
 from .geo import Feature, Layer
-from .layout import ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, FLOWERS, GRASS, PAVE,
+                     ROAD, ROADSETTS, SETT, SHRUB, STONE, TRAM, municipal)
 
 BANDS = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE)
 THIN = .25   # A band narrower than this joins what lies beside it
@@ -56,6 +57,21 @@ def bands(surfaces):
             counts['wide_bands'] += 1
         out.append(f)
     return Layer(out), counts
+
+
+def blocks_plant(material, plant, streets):
+    """A texture cell can straddle a surveyed tree bed and the lane next to it."""
+    if material not in (ASPHALT_CYCLE, ROADSETTS):
+        return material in (ROAD, TRAM, CYCLE)
+    if len(plant) == 6:
+        return True
+    if streets is None:
+        # Packed QA has no survey polygons to disprove a bed or grate.
+        return False
+    trunk = sh.Point(plant[0], plant[2])
+    return not any(f.get('alatyyppi') == GRATE or
+                   (municipal(f) in (GRASS, SHRUB, FLOWERS) and f.g.covers(trunk))
+                   for f in streets.near(trunk, SHADE))
 
 
 def fill_grates(surfaces, trees):
