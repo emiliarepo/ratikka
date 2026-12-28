@@ -221,7 +221,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   if(!entry){
     const y=(sill+head)/2,o=point(y)
     cases.push({x:o.x+nx*.036,y,z:o.z+nz*.036,nx,nz,w:r*2,h:head-sill,
-      arch:palace?.175*h/(head-sill):0,id:b.seed+i})
+      arch:palace?.175*h/(head-sill):0,id:b.seed+i,house:b.seed})
   }
   if(!office){
     // Recessed skirting and weather bar at the point of contact.

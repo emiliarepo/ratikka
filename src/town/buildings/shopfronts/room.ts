@@ -29,7 +29,7 @@ export const tradeOf=(kind:string,seed=0)=>TRADES.indexOf(KINDS[kind]??(seed%2?'
 /** A drawing is this many metres wide and high, and stands on the floor. */
 const DRAWN=2.5
 /** The way into a shop window, by trade: things that stand there, on nothing. */
-function paint(c:CanvasRenderingContext2D){
+function paint(c:CanvasRenderingContext2D,house=false){
   let state=1
   const rand=()=>((state=Math.imul(state,48271)%2147483647)&65535)/65536
   const pick=(...list:string[])=>list[Math.floor(rand()*list.length)]
@@ -73,6 +73,172 @@ function paint(c:CanvasRenderingContext2D){
     }
   }
   const bottle=(x:number,y:number,ink:string)=>{rect(x-3,y-17,6,17,ink);rect(x-1.3,y-25,2.6,9,ink);rect(x-3,y-11,6,6,cream)}
+  if(house){
+    // Twelve rooms. The top half of the sheet holds the far walls, the
+    // bottom half the furniture and things standing on the window ledge.
+    for(let i=0;i<24;i++){
+      const kind=i%12,pair=Math.floor(kind/2),other=kind%2
+      c.save()
+      c.translate(i%4*256,Math.floor(i/4)*256)
+      c.beginPath()
+      c.rect(0,0,256,256)
+      c.clip()
+      if(i<12){
+        const light=c.createRadialGradient(159,96,10,159,96,166)
+        light.addColorStop(0,other?'#ffebc5':'#e9dcc0')
+        light.addColorStop(.65,other?'#b89974':'#829798')
+        light.addColorStop(1,'#24313b')
+        c.fillStyle=light
+        c.fillRect(0,0,256,256)
+        rect(0,0,256,27,'#403e39')
+        rect(0,197,256,59,'#5b4538')
+        rect(0,194,256,4,dark)
+        if(pair===3){
+          // Stair stringer, landing and iron balusters.
+          for(let j=0;j<13;j++){
+            const x=j*21,y=213-j*12
+            rect(x,y,22,44,'#4e433d')
+            rect(x,y,22,3,cream)
+            rect(x+7,y-56,2,57,dark)
+          }
+          shape(dark,[0,159],[256,13],[256,19],[0,165])
+        }else{
+          if(other){
+            rect(10,53,95,142,'#374c50')
+            for(let y=56;y<190;y+=34){
+              rect(13,y,89,31,'#587175')
+              rect(46,y+6,21,6,dark)
+              rect(47,y+7,19,3,cream)
+            }
+          }else{
+            rect(10,53,95,142,dark)
+            for(let y=87;y<193;y+=34){
+              for(let x=14;x<96;x+=9){
+                const h=13+rand()*18
+                rect(x,y-h,8,h,pick('#827157','#425556','#b15b3b','#bcab8c','#594333'))
+                rect(x+1,y-6,6,2,cream)
+              }
+              rect(10,y,95,4,wood)
+            }
+          }
+          rect(149,66,73,55,dark)
+          rect(153,70,65,47,cream)
+          rect(160,77,51,33,'#658a91')
+          shape('#314546',[160,102],[178,86],[194,98],[211,91],[211,110],[160,110])
+          rect(121,160,119,38,wood)
+          rect(120,158,121,4,cream)
+          lampOver(128,49,other?'#894f37':'#3b4545')
+        }
+      }else{
+        if(pair===0){
+          // A monitor, its stand, a desk lamp and a bent plywood chair.
+          rect(86,128,63,41,'#20272b')
+          rect(89,131,57,34,other?'#557482':'#303d45')
+          rect(114,168,6,12,dark)
+          rect(101,178,31,3,dark)
+          rect(185,126,3,53,steel)
+          shape('#a65736',[160,135],[176,116],[188,122],[186,140])
+          disc(173,138,11,'#ffecb3',3)
+          rect(51,181,165,8,wood)
+          for(const x of [57,206])rect(x,189,6,67,dark)
+          chair(96,1,dark)
+          rect(73,154,45,33,'#49362e')
+        }else if(pair===1){
+          for(let j=0;j<10;j++)rect(j*5,0,5,243,j%2?'#9b795e':'#c6a889')
+          shape('#6d4840',[234,0],[256,0],[256,256],[209,256],[232,133],[199,0])
+          rect(52,208,156,7,wood)
+          rect(77,139,4,69,dark)
+          shape('#cca05e',[62,118],[95,118],[110,153],[47,153])
+          disc(78,153,29,'#ffe7b3',3)
+          rect(71,215,5,41,dark)
+          rect(188,215,5,41,dark)
+        }else if(kind===4){
+          for(let j=0;j<2;j++){
+            const x=56+35*j,y=144+j*4
+            rect(x,y,31,43,j?'#cec9b7':'#e7deca')
+            rect(x+10,y-2,11,4,'#b29975')
+          }
+        }else if(kind===5){
+          for(const x of [18,128]){
+            rect(x,139,106,116,'#b7b9b1')
+            rect(x+4,143,98,19,cream)
+            disc(x+88,152,6,steel)
+            disc(x+53,205,40,dark)
+            disc(x+53,205,32,'#53656a')
+            disc(x+53,214,24,'#8e9ca1',12)
+          }
+          rect(13,134,226,6,wood)
+          for(let j=0;j<4;j++)rect(37,126-j*8,59,7,j%2?'#86a5a3':cream)
+        }else if(kind===7){
+          rect(15,86,109,91,'#29393e')
+          for(let row=0;row<5;row++)for(const x of [18,70]){
+            const y=90+row*17
+            rect(x,y,50,15,'#83918c')
+            rect(x+4,y+3,42,3,dark)
+            rect(x+6,y+9,15,4,cream)
+          }
+        }else if(kind===8){
+          for(const x of [67,185]){
+            disc(x,109,42,'#ad8452',58)
+            disc(x,109,38,'#91afb2',54)
+            rect(x-49,163,98,6,wood)
+            for(let j=0;j<4;j++)bottle(x+7+j*10,163,pick('#87392a',cream,'#3b6065'))
+            rect(x-4,212,8,43,steel)
+            disc(x,250,27,steel,5)
+            rect(x-30,180,60,35,dark)
+            disc(x,213,34,dark,8)
+          }
+        }else if(kind===9){
+          for(const x of [52,191]){
+            chair(x,1,wood)
+            rect(x-26,146,52,40,'#854134')
+          }
+          table(123)
+          for(let j=0;j<4;j++)rect(100,175-j*6,39,5,j%2?cream:'#376761')
+        }else if(kind===10){
+          c.lineWidth=5
+          c.strokeStyle=dark
+          for(const x of [55,200]){
+            c.beginPath()
+            c.arc(x,203,44,0,Math.PI*2)
+            c.stroke()
+            disc(x,203,5,steel)
+          }
+          c.strokeStyle='#a44929'
+          c.beginPath()
+          c.moveTo(55,203)
+          for(const [x,y] of [[99,149],[124,203],[55,203],[99,149],[178,142],[124,203],[178,142],[200,203]])c.lineTo(x,y)
+          c.stroke()
+          rect(85,143,32,7,dark)
+          rect(173,117,6,29,dark)
+          rect(160,113,36,6,dark)
+        }else if(kind===11){
+          for(let j=0;j<32;j++)rect(j*8,0,8,256,j%2?'#936858':'#c69778')
+          rect(125,0,5,256,'#ffe0ae')
+        }
+        if(other&&kind<6){
+          const end=pair===2?60:108
+          for(let y=0;y<end;y+=7){
+            rect(0,y,256,5,'#c4b8a0')
+            rect(0,y+5,256,1,'#5c564e')
+          }
+          rect(204,0,1,end+37,cream)
+          disc(205,end+38,2,dark,5)
+        }
+        const x=pair===1?150:52,y=pair===1?208:247
+        if(pair===1||kind===0||kind===6){
+          shape('#9c5334',[x-20,y-33],[x+20,y-33],[x+15,y],[x-15,y])
+          rect(x-22,y-36,44,7,'#bf714a')
+          rect(x-2,y-87,4,52,'#394d33')
+          plant(x,y-86,31)
+          plant(x+13,y-56,19)
+          plant(x-15,y-60,15)
+        }
+      }
+      c.restore()
+    }
+    return
+  }
   const goods:readonly (()=>void)[]=[
     ()=>{
       for(const [x,cup] of [[66,'#d9e6e2'],[190,'#e7c6a7']] as const){
@@ -393,3 +559,41 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
 }
 /** Whether a detail of this many to a pixel can still be seen. */
 const one=(perPixel:F)=>float(1).sub(smoothstep(.25,.9,perPixel))
+
+/** Step five places around twelve pictures, so the two offices cannot
+ * repeat side by side. A papered window appears only in some houses. */
+export function streetRoomKind(house:F,bay:F,business:Node<'bool'>){
+  const n=mod(floor(house.mul(11.99)).add(bay.mul(5)),12).toVar()
+  const use=select(business,select(n.equal(5),2,n),select(n.lessThan(2),n.add(10),n))
+  return select(n.equal(4).and(house.greaterThan(.16)),select(business,0,9),use)
+}
+
+/** The same fraction lights the room on both sides of a detail change. */
+export function roomLights(house:F,bay:F){
+  return floor(fract(house.add(bay.div(3))).mul(3))
+}
+
+let rooms:TextureNode|undefined
+/** Reuse the shop drawings and their two depths. */
+export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,night:F,pixel:F){
+  if(!rooms){
+    const map=drawnPicture(576,864,c=>{c.scale(.5625,.5625);paint(c,true)})
+    map.colorSpace=SRGBColorSpace
+    rooms=texture(map)
+  }
+  const sheet=rooms,kind=streetRoomKind(house,bay,business).toVar()
+  const origin=vec2(mod(kind,4),float(5).sub(floor(kind.div(4)))).toVar()
+  const flip=fract(bay.mul(.38).add(house)).lessThan(.5)
+  function layer(depth:number,row:number){
+    const p=at.sub(slope.mul(depth)).toVar()
+    const q=vec2(select(flip,float(1).sub(p.x),p.x),p.y)
+    const uv=origin.add(vec2(0,row)).add(q.clamp(.015,.985)).div(vec2(4,6))
+    return ((sheet.sample(uv) as unknown as TextureNode).grad(vec2(pixel.mul(.25),0),vec2(0,pixel.div(6))) as unknown as Node<'vec4'>).toVar()
+  }
+  const back=layer(.31,0),front=layer(.069,-3)
+  const colour=mix(back.rgb,front.rgb,front.a).toVar()
+  const state=roomLights(house,bay).toVar()
+  const lamp=smoothstep(.72,.99,colour.r)
+  const warm=vec3(1,.51,.19).mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
+  return colour.mul(mix(vec3(.44,.45,.46),warm,night))
+}
