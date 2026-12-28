@@ -35,11 +35,11 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.edges import repaint  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, GRASS, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
+from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CURB, CYCLE, GRASS, PATH_WIDTH, PAVE, QUAY, TRAM, ROAD_WIDTH, ROCK,  # noqa: E402
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -1014,6 +1014,34 @@ def finish(stage, i, k):
     return encode(dx[inner], dz[inner]), rows, blocks, ground, fresh[HALO-2:2-HALO, HALO-2:2-HALO]
 
 
+def meet_paving(stage, tile):
+    """Fit the ground to the finished wall pieces, after the openings have been cut."""
+    i, k = tile['i'], tile['k']
+    origin = np.array([i*T, k*T, 0, 0])
+    walls = [np.reshape(row[1], (-1, 4))-origin for row in tile['retaining']]
+    area = sh.box(i*T, k*T, (i+1)*T, (k+1)*T)
+    shapes = [g for g in (*stage.doors, *stage.keep.values()) if g.intersects(area)]
+    for tree in (stage.rails, stage.berths, stage.decks, stage.landings):
+        shapes.extend(tree.geometries[n].buffer(1.5) for n in tree.query(area, predicate='intersects'))
+    shapes.extend(sh.Polygon(q[0]).buffer(1) for b in tile['buildings'] for q in b.get('rings') or () if len(q[0]) > 2)
+    fixed = (burned(shapes, i, k) | stage.ways.stair_beds(i, k))[HALO:-HALO, HALO:-HALO]
+    f = tile['factor']
+    paint = np.frombuffer(b64decode(tile['ground']), 'u1').reshape((T*f+2,)*2)[1+f//2:-1:f, 1+f//2:-1:f]
+    paved = np.pad(np.isin(paint, (*PAVED, QUAY)) & ~np.isin(paint, (CURB, TRAM)), ((0, 1), (0, 1)))
+    z, x = np.nonzero(paved)
+    fixed[z, x] |= np.isfinite(stage.tram.query(np.column_stack((x, z))+origin[:2], distance_upper_bound=3)[0])
+    grid = layers(tile)
+    h, dx, dz = grid.transpose(2, 0, 1)/100
+    tuck_corners(walls, h, dx, dz, paved, fixed)
+    ground = np.rint(h*100).astype('<i2')
+    if not np.array_equal(ground, grid[..., 0]):
+        move(tile, ground)
+    if shift := encode(dx, dz):
+        tile['shift'] = shift
+    else:
+        tile.pop('shift', None)
+
+
 def convert(names):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
@@ -1043,6 +1071,8 @@ def convert(names):
                 tile[key] = value
         if ground is not None:
             move(tile, ground)
+        if rows:
+            meet_paving(stage, tile)
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
         length = sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in rows)
         out.append((packed(tile), float(length)))

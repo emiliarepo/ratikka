@@ -59,6 +59,23 @@ The scan reads the finished tiles and measures cross fall, grade and edge steps 
 
 To try a fix on one of those places, [bake a few tiles](rebuilding.md#bake-a-few-tiles).
 
+### Smoothing paved areas
+
+On city `d26b4353`, fitting a smooth grade to yards and other paving while holding mapped ways and steps fixed removed only 95 of 2,826 departures over 20 cm and one of 769 over 40 cm across ten median tiles and ten from the roughest fifth, so keep the peak and ridge rules.
+The figures give the percentage of unblocked square metres more than 10 / 20 / 40 cm from a six-metre smoothed centreline across each way or a local 5 × 5 m plane elsewhere, including real changes of level at walls.
+
+| Surface | m² | Before (%) | Trial (%) |
+| --- | ---: | ---: | ---: |
+| All | 241701 | 5.403 / 1.169 / 0.318 | 5.060 / 1.130 / 0.318 |
+| Arterial | 30822 | 9.805 / 1.320 / 0.412 | 9.805 / 1.320 / 0.412 |
+| Local | 23338 | 1.011 / 0.004 / 0.000 | 1.011 / 0.004 / 0.000 |
+| Service | 27499 | 2.084 / 0.567 / 0.095 | 2.084 / 0.567 / 0.095 |
+| Footway | 20332 | 0.487 / 0.172 / 0.069 | 0.487 / 0.172 / 0.069 |
+| Cycle | 10667 | 0.591 / 0.300 / 0.056 | 0.591 / 0.300 / 0.056 |
+| Stairs | 121 | 32.231 / 10.744 / 0.000 | 32.231 / 10.744 / 0.000 |
+| Other asphalt | 9773 | 13.046 / 3.029 / 0.737 | 13.015 / 3.008 / 0.737 |
+| Yards and other paving | 119149 | 6.505 / 1.583 / 0.440 | 5.812 / 1.505 / 0.439 |
+
 ### Which pass wrote it
 
 [`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change.

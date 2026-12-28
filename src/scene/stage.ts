@@ -565,15 +565,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The others are built on the way there.
     builder.built.add(packStationLighting)
   }
-  /** What stands still. The ground keeps its numbers, because it is cut again and again. */
-  const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
+  /** What stands still. */
+  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
     ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
       ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
-  /** On a phone these shapes wait packed. */
+  /** On a phone these shapes wait packed. Those that building has read again do so too. */
   async function restShapes(roots:readonly T.Object3D[]){
     if(!limitedMemory)return
     let since=performance.now()
-    for(const root of roots)for(const _ of chillShapes(root))if(performance.now()-since>12){
+    for(const root of roots)for(const _ of chillShapes(root,true))if(performance.now()-since>12){
       await new Promise(resolve=>setTimeout(resolve,0))
       since=performance.now()
     }
@@ -707,6 +707,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs),farTrains=createFarTrains()
+  const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
@@ -1002,7 +1003,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
-    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
+    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group])
     if(limitedMemory&&gameMode!=='menu'){
       await collect()
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
@@ -1330,7 +1331,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,steam:winter.steam,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()

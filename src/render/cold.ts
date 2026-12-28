@@ -110,6 +110,7 @@ export function chill(list:Holder,corners=false){
   }else words=new Uint32Array(array.buffer)
   const packed=pack(words)
   if(!packed)return
+  woken.delete(list)
   let hollow:Numbers|undefined,lent:Numbers|undefined
   const install=(value:Numbers)=>{
     Object.defineProperty(list,'array',{value,writable:true,configurable:true,enumerable:true})
@@ -138,8 +139,9 @@ export function chill(list:Holder,corners=false){
     }})
 }
 
-/** Pack all shapes below `root` that never change. What moves within them wakes by itself. */
-export function* chillShapes(root:Object3D):Work{
+/** Pack all shapes below `root` that never change. What moves within them wakes by itself. What somebody has read since
+ * it was packed stays open, unless those who read it are `done`, as when a place has just been built. */
+export function* chillShapes(root:Object3D,done=false):Work{
   const rest=[root]
   let work=0
   while(rest.length){
@@ -152,7 +154,7 @@ export function* chillShapes(root:Object3D):Work{
       const held:Holder='data' in list?(list as InterleavedBufferAttribute).data:list
       // Three raises the version of normals that it works out for a new shape.
       const fresh=!held.version||held===attributes.normal&&held.version===1&&!(attributes.position as BufferAttribute).version
-      if(held.usage!==StaticDrawUsage||!fresh||woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
+      if(held.usage!==StaticDrawUsage||!fresh||!done&&woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
       // The view must not wake a distant shape to learn where it is.
       if(!geometry.boundingSphere&&attributes.position)geometry.computeBoundingSphere()
       if(!geometry.boundingBox&&attributes.position)geometry.computeBoundingBox()

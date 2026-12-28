@@ -178,7 +178,8 @@ function readShift(value:unknown):Shift|undefined {
   }
   return {points,near}
 }
-export function hydrate(tile:unknown):Tile {
+/** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then. */
+export function hydrate(tile:unknown,open=false):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
   if(!finite(i)||!finite(k)||!Number.isSafeInteger(i)||!Number.isSafeInteger(k)||
@@ -197,7 +198,7 @@ export function hydrate(tile:unknown):Tile {
   const packed=edges?bytes(edges):undefined,edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
-  const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
+  const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed})
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated)})
 }
