@@ -15,7 +15,7 @@ import {bodySections,type DutyRun} from '../travel/duties.js'
 import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
-import {complete,type Finished,type Work} from '../core/works.js'
+import {complete,works,type Finished,type Work} from '../core/works.js'
 import {part} from '../core/part.js'
 import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
@@ -39,6 +39,8 @@ interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 // A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
 // has needed for FORGET seconds is dropped.
 const DETAIL=100,LEAD=45,FORGET=5
+// So many at most are made ahead behind the eye. At a terminus a whole row can stand there.
+const UNSEEN=3
 const detailKey=(route:Route,stock:Stock,entry:SessionTraffic)=>'high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
 type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
 type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
@@ -147,6 +149,8 @@ export class Fleet{
   private approaching?:Making & {key:string}
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
+  /** The loading cover is up, so detailed cars that a turn of the eye would show are finished at once. */
+  hurry=false
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them.
    * `pace` is how many milliseconds of a frame may go to the cars that are being made. */
   constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{},private pace=3){
@@ -173,6 +177,7 @@ export class Fleet{
   }
   /** Carry on with the cars that are on their way, nearest first. */
   private work(deferred:boolean){
+    if(this.hurry||works.settling)for(const making of this.makings.values())if(making.dist<DETAIL**2)making.made??=complete(making.steps)
     const start=performance.now()
     const jobs=deferred?[]:[...this.makings.values()].sort((a,b)=>a.dist-b.dist)
     if(this.approaching)jobs.push(this.approaching)
@@ -338,7 +343,9 @@ export class Fleet{
       const behind=isTrain(stock)?trains[stock].half+5:26
       const depth=forward&&!mirror?dx*forward.x+dz*forward.z:0
       const hidden=dist>maxDist2||dist>(behind+4)**2&&depth< -behind
-      if(hidden&&depth< -behind-LEAD)continue
+      // A bend, a walker who turns or another view can show in one frame what is behind the eye now.
+      const turn=hidden&&game.mode==='walk'&&dist<(DETAIL+LEAD)**2,far=hidden&&depth< -behind-LEAD
+      if(far&&!turn)continue
       // Only the specific duty we just left owns the player's car.
       // Other cars on the same platform need independent articulated bodies.
       if((isTrain(entry.stock)||entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
@@ -355,6 +362,8 @@ export class Fleet{
       const own=outside&&entry.uid===(game.controlled??'own')
       const near=own||game.mode==='walk',detail=near&&dist<DETAIL**2?'high':'low'
       const high=detailKey(route,stock,entry)
+      if(turn&&(this.makings.size<UNSEEN||this.makings.has(high))&&(stock!=='valmet'||kit))this.plan(entry,route,stock,dist,ctx.time)
+      if(far)continue
       const key=detail==='high'?high:isTrain(stock)?'low'+high.slice(4):'low/'+stock+'/'+fleetFor(route.line)
       // A Metro and an oncoming Artic can close 27 m each second. Use
       // the approach already in view to start one body before the last 45 m.
@@ -426,7 +435,7 @@ export class Fleet{
     if(next&&this.pool.get(next.key)?.some(c=>!using.has(c)))next=undefined
     if(next!==this.approaching)this.approaching?.made?.dispose()
     this.approaching=next
-    if(this.approaching||!deferSpawn&&this.makings.size)this.work(deferSpawn)
+    if(this.approaching||this.makings.size)this.work(deferSpawn)
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]
