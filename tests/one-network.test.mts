@@ -756,6 +756,24 @@ test('drivers follow an active cyclist even at the edge of the street simulation
   }
 })
 
+test('a rider clears the bonnet of the car that stopped for that rider',()=>{
+  const flow=new Flow(net([road('Main','primary',CARS,[[-900,0],[900,0]])]),flat,undefined,0)
+  const focus={x:0,z:0},tx=-.53,tz=Math.sqrt(1-tx*tx),x=3.6
+  const p:Point[]=[[x-100*tx,10,1.675-100*tz],[x+100*tx,10,1.675+100*tz]]
+  const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
+  const cycles=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4.6,next}]}},flat,{},
+    [{kind:'cycle',id:10,edge:0,s:99.1,speed:0}])
+  const streets=new Streets(flow,{},cycles)
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,34,'car',892,0))
+  for(let i=1;i<=100;i++){
+    streets.advance(.1,[],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0),[bike]=cycles.inspect(focus,210)
+    assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10},.05))
+    if(i===100)assert.ok(car.x>10&&bike.z>5)
+  }
+})
+
 test('a cyclist stops short of an angled crossing and both road users get through',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
   const focus={x:0,z:0}
@@ -828,10 +846,16 @@ test('a driver goes through a tunnel without stopping for the tram above it',()=
   const body={x:0,y:10,z:0,tx:0,tz:1,h:13,w:1.3,speed:0,tram:true}
   flow.advance(at,0,0,[body],[tram])
   assert.ok(flow.accept(0,34,'car',35,8))
-  let hidden=false,emerged=false
+  let hidden=false,emerged=false,last=flow.visible(at,0,0)[0].x
   for(let i=1;i<=200;i++){
     flow.advance(at+i/10,0,0,[body],[tram])
     const [car]=flow.visible(at+i/10,0,0)
+    const underground=new Set<number>()
+    const [tracked]=flow.visible(at+i/10,0,0,0,Infinity,underground)
+    assert.equal(tracked.id,34)
+    assert.ok(Math.abs(tracked.x-last)<2)
+    last=tracked.x
+    assert.equal(underground.has(34),!car)
     if(!car){assert.ok(flow.holds(34));hidden=true;continue}
     assert.ok(Math.abs(car.x)>39)
     if(car.x>55){emerged=true;break}

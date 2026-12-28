@@ -1032,10 +1032,10 @@ export class Flow{
           }
           const claim=this.claims.get(u)
           const other=queue>=0?queue:this.tail[u]>=0?this.tail[u]:claim!==undefined&&claim!==i?claim:-1
-          const clash=other<0?this.clash[u].find((w,q)=>this.users[w]>0&&this.crossing(w,this.past[u][q])):undefined
-          if(other>=0||clash!==undefined){
+          const driver=other<0?this.crossingDriver(u):-1
+          if(other>=0||driver>=0){
             this.want(i,[t,...turns,u])
-            if(clash!==undefined)return this.deny(i,'conflicting crossing',clash,this.claims.get(clash)??this.tail[clash])
+            if(driver>=0)return this.deny(i,'conflicting crossing before turn',u,driver)
             return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
           }
           turns.push(u)
@@ -1285,7 +1285,7 @@ export class Flow{
     if(into&&from){
       this.barred[i]=0
       if(rest>v*v/4.5&&this.wait[i]<12&&this.red(t))return false
-      for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0&&this.crossing(clash[n],this.past[t][n]))return false
+      for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0&&this.crossing(clash[n],this.past[t][n])>=0)return false
       return true
     }
     this.barred[i]=1
@@ -1317,7 +1317,7 @@ export class Flow{
       // Never rely on their predicted departure to enter a turn over rails.
       const d=Math.max(0,rest+this.first[t][n])
       const by=this.under(i,t).length?0:(Math.sqrt(v*v+4*d)-v)/2-1.5
-      if(this.crossing(clash[n],this.past[t][n],by)){
+      if(this.crossing(clash[n],this.past[t][n],by)>=0){
         // Somebody stands there. The others need not wait for this one.
         if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
         return false
@@ -1450,19 +1450,19 @@ export class Flow{
     for(let j=this.tail[this.goal[u]];j>=0&&this.held[j]===u;j=c.ahead[j])if(this.wait[j]>5)return true
     return false
   }
-  // Whether anyone with the right to a turn will not have passed a point on it by then.
+  // The driver with the right to a turn who will still be crossing at that point.
   private crossing(u:number,past:number,by=0,won=Infinity){
     const c=this.cars,l=this.links,a=this.source[u],q=this.claims.get(u)
-    if(q!==undefined&&this.won[q]<won)return true
+    if(q!==undefined&&this.won[q]<won)return q
     const late=(j:number,at:number)=>{
       if(this.won[j]>=won)return false
       const left=past+.4+c.half[j]-at
       return left>0&&(c.v[j]<3||left>c.v[j]*by)
     }
-    for(let j=this.head[a];j>=0&&(this.held[j]>=0||this.goalOf(j)!==u);j=this.behind[j])if(this.held[j]===u&&late(j,c.s[j]-l.length[a]))return true
-    for(let j=this.tail[u];j>=0;j=c.ahead[j])if(late(j,c.s[j]))return true
-    for(let j=this.tail[this.goal[u]];j>=0&&this.held[j]===u;j=c.ahead[j])if(late(j,l.length[u]+c.s[j]))return true
-    return false
+    for(let j=this.head[a];j>=0&&(this.held[j]>=0||this.goalOf(j)!==u);j=this.behind[j])if(this.held[j]===u&&late(j,c.s[j]-l.length[a]))return j
+    for(let j=this.tail[u];j>=0;j=c.ahead[j])if(late(j,c.s[j]))return j
+    for(let j=this.tail[this.goal[u]];j>=0&&this.held[j]===u;j=c.ahead[j])if(late(j,l.length[u]+c.s[j]))return j
+    return -1
   }
   // The turn from a lane into the wanted one. If that cannot be reached from
   // here, any lane of the same road will do.
@@ -1567,7 +1567,7 @@ export class Flow{
     const horizon=v*4+25
     let cap=Infinity
     while(cur>=0&&dist<horizon){
-      if(dist>rem&&this.kind[cur]===TURN&&dist>v*v/4.5+half&&this.wait[i]<12&&this.clash[cur].length&&this.claims.get(cur)!==i&&this.red(cur))
+      if(dist>rem&&this.kind[cur]===TURN&&dist>v*v/4.5+half&&this.wait[i]<12&&this.clash[cur].length&&!this.owns(i,cur)&&this.red(cur))
         press=Math.max(press,term(v,dist-half-setback-this.ends(this.source[cur],half),0))
       if(dist>rem&&this.merge[cur]&&this.wait[i]<12)press=Math.max(press,this.zip(i,cur,dist))
       const at=l.v[l.first[cur]]*c.top[i],allowed=Math.sqrt(at*at+3.2*dist)
@@ -1610,7 +1610,7 @@ export class Flow{
     let press=0
     for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0){
       const free=this.first[t][n]-c.s[i]-c.half[i]
-      if(free>0&&this.crossing(clash[n],this.past[t][n],0,this.won[i]))press=Math.max(press,term(c.v[i],free,0))
+      if(free>0&&this.crossing(clash[n],this.past[t][n],0,this.won[i])>=0)press=Math.max(press,term(c.v[i],free,0))
     }
     return press
   }
@@ -1683,10 +1683,13 @@ export class Flow{
     }
     return this.halt[t]===this.now
   }
-  private conflictingTurn(i:number,t:number){
-    for(const u of this.clash[t]){
-      const claim=this.claims.get(u)??this.tail[u]
-      if(claim>=0&&claim!==i)return u
+  // The driver can still be on the approach, or have the rear on the
+  // crossing after entering the exit. Use the same test as admission.
+  private crossingDriver(t:number){
+    const clash=this.clash[t]
+    for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0){
+      const driver=this.crossing(clash[n],this.past[t][n])
+      if(driver>=0)return driver
     }
     return -1
   }
@@ -1707,14 +1710,15 @@ export class Flow{
         // A rider holding its owner must clear before this queue can move.
         if(this.tail[next]>=0)i=this.tail[next]
         else if(this.kind[k]===LANE){
-          const u=this.conflictingTurn(i,next)
-          if(u<0)return
-          i=this.claims.get(u)??this.tail[u]
+          const driver=this.crossingDriver(next)
+          if(driver<0||driver===i)return
+          i=driver
         }
         else return
       }
     }
   }
+  riderAhead(driver:number){return this.waitingForCycle.get(driver)}
   waitingFor(id:number){
     for(const rider of this.waitingForCycle.values())if(rider===id)return true
     return false
@@ -1866,8 +1870,8 @@ export class Flow{
       const last=this.tail[next]
       if(last>=0&&last!==i&&c.v[last]<.05)return {why:'queue on '+(next===t?'turn ':'exit ')+next,by:this.id[last]}
     }
-    const conflict=this.conflictingTurn(i,t)
-    if(conflict>=0)return {why:'conflicting turn '+conflict,by:this.id[this.claims.get(conflict)??this.tail[conflict]]}
+    const driver=this.crossingDriver(t)
+    if(driver>=0&&driver!==i)return {why:'conflicting crossing before turn '+t,by:this.id[driver]}
     if(this.following(i,b)<0)return {why:'no loaded way beyond exit '+this.owner[b]}
     return {why:['junction priority','receiving lane','tram reservation','blocked exit'][this.barred[i]]+
       ' at link '+k+' turn '+t+' exit '+this.owner[b]+' after '+this.wait[i].toFixed(1)+' s'}
@@ -2049,7 +2053,7 @@ export class Flow{
     this.step()
   }
   // Drawn one tick behind, straight between the two last positions.
-  visible(clock:number,x:number,z:number,past=0,radius=Infinity):readonly FlowCar[]{
+  visible(clock:number,x:number,z:number,past=0,radius=Infinity,underground?:Set<number>):readonly FlowCar[]{
     if(this.returning)return []
     const c=this.cars,l=this.links,lag=tick*(1-Math.min(1,Math.max(0,clock/tick-this.now))),out=this.shown
     let n=0
@@ -2076,7 +2080,13 @@ export class Flow{
     }
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
-      if(k<0||this.inTunnel(k))continue
+      if(k<0)continue
+      // A continuity check follows the same vehicle under the roof too.
+      // The renderer and surface traffic only receive the uncovered cars.
+      if(this.inTunnel(k)){
+        if(!underground)continue
+        underground.add(this.id[i])
+      }
       const s=c.s[i]-c.v[i]*lag,p=this.spot,q=this.rear,base=c.half[i]*.62
       pose(l,k,Math.max(0,s),p,0)
       const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3

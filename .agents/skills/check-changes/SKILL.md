@@ -60,6 +60,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | A city bike shows its yellow panel from the first view of the rear rack | `tests/people.test.mts` checks that the rack and yellow panel draw together even while other materials load. |
+| A cyclist can finish passing the bonnet when the driver has stopped for that rider | `tests/one-network.test.mts` checks the gap and both departures at an angled crossing. |
+| A tunnel hides a car only from the surface | `tests/one-network.test.mts` follows its identity and position under the roof, as does `qa/cars_in_view.mts`. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
 | A lost phone session keeps its last known loading step | `tests/phone-check.test.mts` checks the last live poll, a matching saved trace and an unrelated new session. |
