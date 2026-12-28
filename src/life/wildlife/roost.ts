@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Tile} from '../../town/ground/spatial.js'
 import {random} from './habitat.js'
 
+export const flockLimit = 120
 type Point = {x:number; y:number; z:number}
 const places = new WeakMap<Tile, Point[]>()
 
@@ -20,15 +21,15 @@ export function perches(tile:Tile) {
   })
   for (const [x,y,z,h] of trees) {
     if (!centre || (centre[0]-x)**2+(centre[2]-z)**2>32**2) continue
-    for (let i=0;i<6;i++) seats.push({x:x+1.1*Math.cos(i),y:y+h*.93-i*.11,z:z+1.1*Math.sin(i)})
-    if (seats.length >= 60) break
+    for (let i=0;i<10;i++) seats.push({x:x+1.32*Math.cos(i*2.4),y:y+h*.93-i*.11,z:z+1.32*Math.sin(i*2.4)})
+    if (seats.length >= 100) break
   }
   if (Array.isArray(tile.lamps)) for (const row of tile.lamps) {
     if (!Array.isArray(row) || row[1]!=='span') continue
     const [,,x,y,z,end] = row
     if (!Array.isArray(end) || seats.length && (seats[0].x-x)**2+(seats[0].z-z)**2>32**2) continue
-    for (let i=1;i<=6;i++) seats.push({x:x+(end[0]-x)*i/8,y:y+(end[1]-y)*i/8+.08,z:z+(end[2]-z)*i/8})
-    if (seats.length >= 72) break
+    for (let i=1;i<=10;i++) seats.push({x:x+(end[0]-x)*i/11,y:y+(end[1]-y)*i/11+.08,z:z+(end[2]-z)*i/11})
+    if (seats.length >= flockLimit) break
   }
   return seats
 }
@@ -49,15 +50,16 @@ export function wheel(mesh:T.InstancedMesh,seats:Point[],clock:number) {
   const anchor = seats[0]
   if (!anchor) return
   const time = clock + Math.abs(anchor.x)%30
-  for (let i=0;i<Math.min(72,seats.length);i++) {
+  for (let i=0;i<Math.min(flockLimit,seats.length);i++) {
     const seat = seats[i], lag = random(i+37)
     const cycle = (time+lag*8)%36
     const land = Math.max(0,Math.min(1,(cycle-23)/5,(36-cycle)/4))
     const blend = land*land*(3-2*land)
     const angle = time*.37 + lag*1.6 + Math.sin(i*7+time*.33)*.45
-    const r = 17 + 10*random(i+71)
+    const swoop = Math.max(0,Math.cos(angle*2))**3
+    const r = 17 + 10*random(i+71) + 8*swoop
     const x = anchor.x + r*Math.cos(angle), z = anchor.z + r*.68*Math.sin(angle)
-    const y = anchor.y + 16 + 6*Math.sin(angle*2) + 8*random(i+33)
+    const y = anchor.y + 16 + 6*Math.sin(angle*2) + 8*random(i+33) - 10*swoop
     const wing = 1-.79*blend
     matrix.makeRotationY(-angle)
     const m = matrix.elements
