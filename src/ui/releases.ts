@@ -13,7 +13,7 @@ export const releases:readonly [Release,...Release[]]=[
       'A side street that ended at a mound of asphalt is open, and fewer spikes stick up beside paths, ramps and tunnel mouths.',
       'You can walk from Itäkeskus Metro entrance A to tram 15 without catching on a crack in the pavement.',
       'Paving beside outdoor stairs follows the climb, and the cycle path on Kiviporanpolku no longer dips between the tunnel roofs.',
-      'Steam rolls out over the sauna door in Kallio.',
+      'Steam rolls out over the sauna door in Kallio, and on winter mornings crews clear snow from the roofs above taped-off pavements.',
       'Distant winter trees have finer, lighter branches.'
     ]
   },
