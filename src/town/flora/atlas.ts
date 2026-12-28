@@ -295,7 +295,7 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     const length=(birch?68:maple?90:82)*(.76+.31*r())
     for(let j=0;j<10;j++){
       const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
-      const u=x+Math.sin(a)*d,v=y+Math.cos(a)*d*(street?.55:.73)
+      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.73)
       // The half-size atlas and its first mip must both retain a stem
       // across the gaps between sprays, even on a diagonal.
       line(c,x,y,u,v,4,limb)
