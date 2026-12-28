@@ -15,7 +15,7 @@ export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 /** `busy` says from 0 to 1 how many people a place draws. Older cities only know `hot`. */
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean;busy?:number}
-interface LoopActor {sniffUntil?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
+interface LoopActor {sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
@@ -511,8 +511,16 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const dogOwner=!a.aid&&rand(id+57)<dogShare&&ageOf(id)>=16
       if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
         const posts=ground.tiles?.get(base.tile)?.props
-        if(posts?.some(([kind,x,,z])=>(kind==='light'||kind==='bollard')&&(x-ahead.x)**2+(z-ahead.z)**2<.85**2))
+        if(posts)for(const [kind,x,,z] of posts){
+          if(kind!=='light'&&kind!=='bollard')continue
+          const offset=(z-base.z)*dx-(x-base.x)*dz
+          const along=(x-base.x)*dx+(z-base.z)*dz
+          const reach=id%4===0?1.27:id%4===1?1.48:1.67
+          if(Math.abs(offset)>.55||along<reach||along>reach+.16)continue
           a.sniffUntil=clock+2.3
+          a.sniffSide=offset
+          break
+        }
       }
       const sniff=dogOwner&&a.sniffUntil!==undefined&&clock<a.sniffUntil&&clock+2.3>=a.sniffUntil&&!origin.cross&&!ahead.cross&&
         !conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)
@@ -544,7 +552,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
       if(people.length>count&&dogOwner){
         const person=people[count]
-        for(const side of [.38,0,-.38]){
+        for(const side of sniff?[a.sniffSide??.38]:[.38,0,-.38]){
           const x=person.x+dx*.78-dz*side,z=person.z+dz*.78+dx*side
           const foot=ground.surface(x,z)
           if(foot.blocked||foot.missing||foot.kind==='water'||foot.kind==='tracks'||foot.kind==='track'||foot.kind==='ballast'||foot.kind==='platform'||
