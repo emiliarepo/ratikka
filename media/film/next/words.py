@@ -51,6 +51,16 @@ def card(kind, text, small, width, folder):
         write(cover, (size[0]/2, 497*k), 'Map data © OpenStreetMap contributors · HSL · City of Helsinki · National Land Survey of Finland', face(14*k, 580), 'ms')
         write(cover, (size[0]/2, 516*k), 'openstreetmap.org/copyright · '+ADDRESS+'/data', face(14*k, 580), 'ms')
         return cover
+    if kind == 'fact':
+        cover = shade(size, .27, 200).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        # Let the shade fall away before the cathedral dome.
+        mask = Image.new('L', (size[0], 1))
+        for x in range(size[0]):
+            mask.putpixel((x, 0), round(255*min(1, max(0, (520-x/k)/150))))
+        cover = Image.composite(cover, Image.new('RGBA', size), mask.resize(size))
+        write(cover, (52*k, 77*k), text, face(33*k, 760))
+        ImageDraw.Draw(cover).rounded_rectangle([52*k, 90*k, 114*k, 94*k], 2*k, fill=YELLOW)
+        return cover
     plain = kind == 'place'
     cover = shade(size, .26 if plain else .45, 170)
     left = 500 if kind == 'right' else 52

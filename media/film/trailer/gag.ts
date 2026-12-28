@@ -4,7 +4,7 @@ type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:
 type GagShot={
   frames:number; season:string; weather:string; hour:number; ride:'metro'|'tram'
   key?:string; direction?:0|1; index:number; phases:GagPhase[]; fov?:number
-  /** A throw of this kind and no longer than this, seen whole from the side by a camera that stands still. Of the open
+  /** A throw of this kind and no longer than this, followed from the side. Of the open
    * views it takes the one that looks towards this place, given as x and z. */
   throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number}
 }
@@ -32,7 +32,7 @@ type GagApp={
   subway:{launch(start:object):void}
   game:{train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
   stage:{
-    life:{traffic?:{update(...given:unknown[]):GagCar[]};region?:{near:GagCar[];rest:GagCar[];advance(...given:unknown[]):void}}
+    life:{traffic?:{visible(...given:unknown[]):GagCar[]}}
     scene:{traverse(each:(o:{name:string;layers:{disableAll():void}})=>void):void}
     resize():void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
     city:{places?(key:string):readonly GagActor[];ground:{tiles:Map<string,{plants:[x:number,y:number,z:number,h:number,kind:string][]}>;surface(x:number,z:number,y?:number):{y:number}};pending:Map<string,unknown>;loaded:Map<string,unknown>;renderQueue:unknown[];loadQueue:unknown[];process(ms?:number):void}}
@@ -74,10 +74,11 @@ type GagApp={
     }
     return waited
   }
-  /** Choose the throw, and keep all of it in one picture from the door to the landing. */
+  /** Choose the throw, and pan with the passenger from the door to the landing. */
   async function still(want:NonNullable<GagShot['throw']>){
     const root=document.querySelector<HTMLScriptElement>('script[type=module]')!.src
-    const {findLanding,openAir}=await import(new URL('scene/inspectors/landing.js',root).href) as {
+    const {findLanding,openAir,flight}=await import(new URL('scene/inspectors/landing.js',root).href) as {
+      flight(from:GagActor,to:GagActor,apex:number):{at(t:number):GagActor}
       findLanding(ground:unknown,door:GagActor,platform:GagActor,season:string):GagLanding|null
       openAir(ground:unknown,x:number,y:number,z:number):boolean
     }
@@ -133,8 +134,7 @@ type GagApp={
         }
       }
       if(!best)throw Error('No such throw here, only '+[...seen].sort().join(', '))
-      const {landing,eye,close}=best,{soft,apex}=landing,mx=(door.x+soft.x)/2,mz=(door.z+soft.z)/2
-      const low=Math.atan((soft.y-1.3-eye.y)/Math.hypot(mx-eye.x,mz-eye.z)),pitch=low+want.fov*Math.PI/360
+      const {landing,eye,close}=best,{soft,apex}=landing,arc=flight(door,soft,apex)
       const d=Math.hypot(soft.x-door.x,soft.z-door.z),u=(soft.x-door.x)/d,v=(soft.z-door.z)/d
       place=(camera,frame)=>{
         // The legs from close by, with the tram behind them.
@@ -144,9 +144,11 @@ type GagApp={
           frame(42)
           return
         }
-        camera.position.set(eye.x,eye.y,eye.z)
-        camera.lookAt(mx,eye.y+Math.tan(pitch)*Math.hypot(mx-eye.x,mz-eye.z),mz)
-        frame(want.fov)
+        // Stay on the clear sight line, inside the parked vans, as the passenger turns.
+        const p=arc.at(past),dx=eye.x-p.x,dy=eye.y-p.y,dz=eye.z-p.z,scale=10/Math.hypot(dx,dy,dz)
+        camera.position.set(p.x+dx*scale,p.y+dy*scale,p.z+dz*scale)
+        camera.lookAt(p.x,p.y+.25,p.z)
+        frame(34)
       }
       past=-.75
       console.warn('throw',landing.kind,best.way.map(w=>w.toFixed(1)).join(' '))
@@ -156,23 +158,13 @@ type GagApp={
         yaw:Math.atan2(-out.x,-out.z),speed:0,pose:'stand',officer:true,id:side>0?70113:70241}))
       keepClear([0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})))
       // No car stands or stops around the landing. One that is taken away stays away.
-      const gone=new Set<number>(),{traffic,region}=stage.life
-      let reach=45
-      const drop=(c:GagCar)=>{
-        if(Math.hypot(c.x-soft.x,c.z-soft.z)<reach)gone.add(c.id)
-        return !gone.has(c.id)
-      }
+      const {traffic}=stage.life
       if(traffic){
-        const {update}=traffic
-        traffic.update=(...given)=>update.apply(traffic,given).filter(drop)
-      }
-      if(region){
-        const {advance}=region
-        region.advance=(...given)=>{
-          advance.apply(region,given)
-          for(const list of [region.near,region.rest])list.splice(0,list.length,...list.filter(drop))
-          reach=14
-        }
+        const {visible}=traffic,gone=new Set<number>()
+        traffic.visible=(...given)=>visible.apply(traffic,given).filter(c=>{
+          if(Math.hypot(c.x-soft.x,c.z-soft.z)<14||Math.hypot(c.x-eye.x,c.z-eye.z)<5)gone.add(c.id)
+          return !gone.has(c.id)
+        })
       }
     }
     show.draw=(dt,clock,light,actors,camera,frame,wearing)=>{

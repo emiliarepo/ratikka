@@ -1,4 +1,4 @@
-"""Vuoroväli, the music of the trailer: 48 bars of broken beat in G minor, 90 seconds on the picture's grid.
+"""Vuoroväli, the music of the trailer: 53 bars of broken beat in G minor, 99 seconds on the picture's grid.
 
 .venv/bin/python media/film/next/vuorovali.py [cut short]
 cut is the whole piece, with strings and an octave bass in the finale, and short its 30-second cut.
@@ -19,15 +19,16 @@ from band import RATE, np
 from score import BEAT, KEYS, STEP, Stem, place, tokens
 
 OUT = band.ROOT/'.local/trailer/next/music'
-# The bars of the film. The ride down the escalator, the big road and the flight over the map take one more bar each.
-FILM = [*range(1, 16), 'floor', *range(16, 37), 'road', *range(37, 44), 'flight', 44, 45]
+# The bikes take six bars between the station grid and the pantograph.
+RIDES = ['rack', 'wheel', 'park', 'snow', 'lights', 'cross']
+FILM = [*range(1, 16), 'floor', *range(16, 28), *RIDES, *range(28, 44), 'flight', 44, 45]
 # The bars of the short cut: map, drop, the tune, ticket, finale, landing. Letters are bars of its own.
 SHORT = [1, 2, 3, 4, 5, 6, 8, 11, 18, 'wind', 35, 36, 39, 40, 'up', 'home']
 CHORDS = {'Gm': 'F3+Bb3+D4+G4', 'Eb': 'G3+Bb3+D4+Eb4', 'F': 'F3+A3+C4+G4', 'D': 'F#3+A3+C4+Eb4', 'Cm': 'G3+Bb3+C4+Eb4', 'Bb': 'F3+Bb3+C4+D4'}
 CHORDS = {name: [KEYS(k) for k in notes.split('+')] for name, notes in CHORDS.items()}
 # One entry a bar; a space shares the bar.
 FORM = dict(enumerate('Gm|Gm|Gm|Gm|Gm|Eb|D|Gm|Gm|Eb|F D|Cm|Eb D|Gm|Gm|Gm|Gm|Gm|Gm|D|Gm Bb|Cm F|Eb Bb|Cm D|Eb|Eb F|Gm D|Gm|Eb|Cm D|Gm|Eb|Cm|D|Gm|Gm|Eb|Cm|Gm|Eb D|Gm|Eb F|Gm|Gm|Gm'.split('|'), 1))
-FORM |= {'floor': 'Eb', 'road': 'Gm F', 'flight': 'Eb F', 'wind': 'D', 'up': 'Gm', 'home': 'Gm'}
+FORM |= {'floor': 'Eb', 'flight': 'Eb F', 'wind': 'D', 'up': 'Gm', 'home': 'Gm'}
 
 BREAK = dict(k='9..7..6...9..5..', s='....9..3.2..9..2', h='7355735573557355', o='..............7.', c='......5......4..')
 BREAK2 = dict(k='9..7..6.7.9...7.', s='....9..3.2..9.46', h='7355735573557355', o='......7.......7.', j='............6.6.')
@@ -52,7 +53,7 @@ RIG = {
     41: dict(k='9...............', c='........4...3..5'), 42: dict(c='....5..4...45.45', j='....6.5...6.5.6.'),
     43: RAIL | dict(k='9...............'), 44: RAIL, 45: RAIL,
     'up': dict(k='9.......9.......', c='....5.45..6.4...'), 'home': RAIL,
-    'road': FULL2, 'flight': RAIL | dict(c='....5..4...4..5.', t='2324232423242324'),
+    'flight': RAIL | dict(c='....5..4...4..5.', t='2324232423242324'),
 }
 CRASH = {5: 1, 8: .8, 18: .5, 21: .9, 25: .7, 28: .4, 35: 1, 39: .8, 41: 1, 43: .5, 'up': 1}
 TOMS = {11: '10:D3:1:74 12:B2:1:84 13:A2:1:88 15:E2:1:95', 20: '12:D3:1:84 13:B2:1:88 14:A2:1:92 15:E2:1:96', 34: '10:D3:1:74 12:B2:1:86 13:A2:1:90', 40: '12:D3:1:84 13:B2:1:88 14:A2:1:92 15:E2:1:96'}
@@ -63,7 +64,7 @@ WALK = 'Rr.RrO.RrR.FrO.f'
 BASS = {bar: WALK for bar in (5, 6, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 25, 26, 27, 35, 36, 37, 39, 40)}
 BASS |= {1: 'r.r.r.r.r.r.r.r.', 2: 'r.r.r.r.r.r.r.r.', 3: 'r.rrr.rrr.rrr.rr', 4: 'R.rrR.rrRrRrRr..', 7: 'R.RrR.RrR.RrRrRr', 14: WALK, 15: WALK, 'floor': WALK, 16: WALK, 17: 'Rr.RrO.RrR.F....',
          18: 'Rr.RrO.RrR.F....', 20: '............R.Of', 28: 'R.....r...F.....', 29: 'R.....r...F.....', 30: 'R.....r.R...F.r.', 31: 'R.r.R.r.R.r.R.r.', 32: 'R.r.R.r.R.r.R.rr', 33: 'RrrrRrrrRrrrRrrr', 34: 'RrRrRrRrRrRrRr..',
-         38: 'R.rOR.rOR.rOR.Of', 41: 'R...............', 42: '........r.r.r.r.', 43: 'R.r.r.r.r.r.r.r.', 44: 'r.r.r.r.r.r.r.r.', 45: 'r.r.r.r.r.r.r.r.', 'up': 'R.......R.r.r.r.', 'home': 'r.r.r.r.r.r.r.r.', 'road': WALK, 'flight': 'R.r.r.r.R.r.r.r.'}
+         38: 'R.rOR.rOR.rOR.Of', 41: 'R...............', 42: '........r.r.r.r.', 43: 'R.r.r.r.r.r.r.r.', 44: 'r.r.r.r.r.r.r.r.', 45: 'r.r.r.r.r.r.r.r.', 'up': 'R.......R.r.r.r.', 'home': 'r.r.r.r.r.r.r.r.', 'flight': 'R.r.r.r.R.r.r.r.'}
 # How bright the pulses are, 0 to 1.
 OPEN = {1: .0, 2: .12, 3: .35, 4: .6, 7: .7, 14: .16, 15: .08, 'floor': .08, 16: .08, 17: .3, 28: .15, 29: .15, 30: .25, 31: .3, 32: .45, 33: .7, 34: .95, 42: .1, 43: .15, 44: .0, 45: .0, 'home': .0, 'up': .5, 'flight': .25}
 
@@ -80,7 +81,6 @@ HOOK = {5: '0:G5:1.4:98 '+STAB, 6: '0:G4:.8:92 3:Bb4:.8:88 6:Eb5:1.4:94:f 14:Bb5
 HOOK |= {35: '0:G4:1.6:96 2:Bb4:.8:88 3:C5:1.8:94 6:D5:2.8:98 '+STAB, 36: '0:G4:.8:92 3:Bb4:.8:88 6:D5:1.4:94 8:F5:1.4:96 10:D5:.8:90 11:C5:1.4:92 14:D5:1.4:96:f',
          37: '0:G4:1.6:96 2:Bb4:.8:88 3:Eb5:1.8:96 6:D5:2.8:96 10:Eb5:.8:90 11:G5:.8:92 14:Bb5:1.4:100:f', 38: '0:C5:1.4:98:f 4:Eb5:1.4:98:f 8:G5:1.4:98:f 12:Bb5:1.4:100:f',
          39: '0:G5:2.6:100 3:F5:.8:92 4:D5:1.6:94 6:F5:1.6:96 8:G5:2.6:98 11:Bb5:.8:94 12:C6:1.6:98 14:D6:1.6:100', 40: '0:Bb5:2.6:100 3:G5:.8:92 4:Bb5:1.6:96 8:A5:1.4:94 10:C6:1.4:96 12:D6:3:100:f',
-         'road': '0:G4:1.6:96 2:Bb4:.8:88 3:C5:1.8:94 6:D5:2.8:98 8:F5:1.4:96 11:A5:.8:92 14:C6:1.4:100:f',
          41: '0:G5:1.6:100', 43: '0:G4:9:70', 'up': '0:G5:1.6:100 8:G4:8:74'}
 TALK = {8: '0:G4:1.6:88 2:Bb4:.8:80 3:C5:1.8:88 6:D5:2.8:94', 9: '8:F5:1.4:90 10:D5:.8:84 11:C5:1.4:86 13:Bb4:.8:80 14:C5:1.6:86', 10: '0:G4:1.6:88 2:Bb4:.8:80 3:Eb5:1.8:90 6:D5:2.8:94', 11: '4:C5:1.4:84',
         12: '8:G5:1.4:92 10:F5:.8:86 11:Eb5:1.4:88 13:D5:.8:84', 21: '3:G4:.8:82 4:Bb4:.8:84 5:C5:2:88 11:D5:.8:84 12:F5:2.6:90', 22: '2:Eb5:.8:82 6:G5:.8:86 11:F5:.8:84 12:C5:2.6:88', 23: '3:G4:.8:82 4:Bb4:.8:84 5:D5:2:88 11:F5:.8:86 12:D5:2.6:88',
@@ -91,11 +91,11 @@ TALK = {8: '0:G4:1.6:88 2:Bb4:.8:80 3:C5:1.8:88 6:D5:2.8:94', 9: '8:F5:1.4:90 10
 LAMPS = {28: '0:G4 2:Bb4 4:C5 6:D5 8:F5 10:D5 12:C5 14:Bb4', 29: '0:G4 3:Bb4 6:Eb5 8:G5 11:F5 14:D5', 30: '0:G5 3:Eb5 6:C5 8:F#5 11:D5 14:A4', 41: '4:G4 6:Bb4 7:C5 8:D5 10:F5 11:G5 12:Bb5 14:C6',
          42: '0:G5 1:Bb5 2:Eb6 4:G5 5:Bb5 6:D6 8:A5 9:C6 10:F6 12:C6 13:F6 14:G6', 'up': '2:G4 3:Bb4 4:D5 5:F5 6:G5 7:Bb5', 'flight': '0:G4 2:Bb4 4:Eb5 6:G5 8:A5 10:F5 12:C5 14:A4'}
 CHOP = '....7..x....7.x.'
-CHOPS = {bar: CHOP for bar in (5, 6, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 32, 33)} | {bar: '..7.7..x.x7.7.x.' for bar in (26, 27, 35, 36, 37, 38, 39, 40)} | {18: '....7..x7.x.....', 'road': '..7.7..x.x7.7.x.'}
-ORGAN = {5, 6, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 26, 27, 35, 36, 37, 38, 39, 40, 'road'}
+CHOPS = {bar: CHOP for bar in (5, 6, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 32, 33)} | {bar: '..7.7..x.x7.7.x.' for bar in (26, 27, 35, 36, 37, 38, 39, 40)} | {18: '....7..x7.x.....'}
+ORGAN = {5, 6, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 26, 27, 35, 36, 37, 38, 39, 40}
 # bar, beats, chord, strength: bowed and airy, only where the picture rests.
 PADS = [(25, 4, 'Eb', .5), (28, 4, 'Gm', .5), (29, 4, 'Eb', .5), (30, 2, 'Cm', .5), (30.5, 2, 'D', .5), (33, 4, 'Cm', .42), (34, 3.4, 'D', .56), (42, 4, 'Eb', .4), (43, 3.8, 'Gm', .46), ('flight', 2, 'Eb', .46), ('flight.5', 2, 'F', .46), (44, 3.4, 'Gm', .44), ('home', 3.6, 'Gm', .4)]
-LIFTED = {35, 36, 'road', 37, 38, 39, 40}
+LIFTED = {35, 36, 37, 38, 39, 40}
 # sound, bar, beat, beats, dB, pan
 EFFECTS = [
     ('contact', 1, 1, 2, -10, 0), ('breaker', 2, 1, 2, -17, -.3), ('block', 2, 2, 1, -17, .4), ('block', 2, 4, 1, -17, -.4), ('block', 3, 1, 1, -16, .5), ('block', 3, 3, 1, -16, -.5),
@@ -105,6 +105,18 @@ EFFECTS = [
     ('whoosh', 30, 4, 1.4, -14, 0), ('whoosh', 31, 4, 1.4, -14, 0), ('whoosh', 32, 4, 1.4, -14, 0), ('whoosh', 33, 4, 1.4, -14, 0), ('riser', 33, 1, 7.4, -12, 0), ('impact', 35, 1, 3, -8, 0),
     ('tram_bell', 37, 1, 4, -15, -.2), ('run', 39, 1, 6, -16, 0), ('impact', 41, 1, 4, -8, 0), ('riser', 41, 2, 7, -17, 0), ('tram_bell', 43, 1, 6, -15, 0),
     ('gust', 'wind', 1, 4, -13, 0), ('impact', 'up', 1, 4, -8, 0), ('tram_bell', 'up', 3, 6, -15, 0)]
+
+
+# The bell passes between the two sides. The last fill leaves room for the contact wire.
+FORM.update(zip(RIDES, ['Gm', 'Eb Bb', 'Cm', 'Gm F', 'Eb', 'Cm D']))
+RIG.update(zip(RIDES, [BREAK, BREAK2, BREAK | SHAKE, BREAK2 | SHAKE, FULL, FILL]))
+BASS.update(zip(RIDES, [WALK, 'R.r.R.r.R.r.R.Of', WALK, 'Rr.RrO.RrR.F..Of', WALK, 'R.r.R.O.R...F...']))
+CHOPS.update(dict.fromkeys(RIDES[1:5], CHOP))
+ORGAN.update(RIDES[2:])
+LAMPS.update(rack='0:G5 3:D5 6:Bb4 12:D5', wheel='0:Eb5 6:G5 8:F5 14:D5',
+             park='0:C5 4:Eb5 8:G5 12:Bb5', snow='0:D6 6:Bb5 8:A5 14:F5',
+             lights='0:G5 4:Bb5 7:G5 10:Eb5 12:Bb4', cross='0:C5 3:Eb5 6:G5 8:F#5 11:A5')
+EFFECTS.extend([('double_bell', 'rack', 1, 2, -17, -.3), ('rain', 'snow', 3, 3, -21, .3)])
 
 
 def setup(bars):
@@ -219,7 +231,7 @@ if __name__ == '__main__':
         setup(PIECES[name])
         mix.OUT = OUT/f'vuorovali-{name}'
         mix.OUT.mkdir(parents=True, exist_ok=True)
-        with multiprocessing.get_context('fork').Pool(3) as pool:
+        with multiprocessing.get_context('fork').Pool(2) as pool:
             print(*pool.map(mix.perform, score.STEMS, 1))
         print(name, json.dumps(mix.master()), flush=True)
         (mix.OUT/'virroitin-preview.m4a').rename(OUT/f'vuorovali-{name}.m4a')

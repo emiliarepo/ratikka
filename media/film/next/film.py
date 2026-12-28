@@ -8,6 +8,7 @@ from base64 import b64decode
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(HERE.parent/'trailer')]
+import cycles  # noqa: E402
 import interval  # noqa: E402
 import look  # noqa: E402
 import shoot  # noqa: E402
@@ -29,7 +31,7 @@ def roomy():
     """Stop before the machine runs out of memory for the map build."""
     text = subprocess.run(['memory_pressure'], capture_output=True, text=True).stdout
     free = int(re.search(r'percentage: (\d+)%', text)[1])
-    return free >= 25
+    return free >= 25 and shutil.disk_usage(ROOT).free > 16e9
 
 
 def encoder(out, width):
@@ -38,7 +40,10 @@ def encoder(out, width):
 
 
 def grab(page, shot, i):
-    data = page.evaluate(shoot.GRAB[shot['kind']], [i, 1])
+    if shot['kind'] == 'cycle':
+        data = page.evaluate('()=>rideFrame()')
+    else:
+        data = page.evaluate(shoot.GRAB[shot['kind']], [i, 1])
     image = page.screenshot(type='jpeg', quality=95) if shot['kind'] in shoot.PAGES else b64decode(data)
     assert image and not page.errors, page.errors
     return image
@@ -58,7 +63,7 @@ def film(args, rows):
                 print('Time is up before', shot['name'], flush=True)
                 break
             if not roomy():
-                print('Too little memory, stopping before', shot['name'], flush=True)
+                print('Low memory or disk space, stopping before', shot['name'], flush=True)
                 break
             if page is None or shot['kind'] != 'stage' or rows[n-1]['kind'] != 'stage' or n % 6 == 0 or bad and bad[-1] == rows[n-1]['name']:
                 if page:
@@ -66,7 +71,9 @@ def film(args, rows):
                 page = pages(shot.get('upright'))
             at = time.monotonic()
             try:
-                info = shoot.start(page, shot)
+                info = page.evaluate(cycles.START, shot) if shot['kind'] == 'cycle' else shoot.start(page, shot)
+                settings = page.evaluate('[ratikka.stage.display.api, ratikka.settings.graphics, ratikka.stage.level.deep]')
+                assert settings == ['WebGPU', 5, True], settings
                 ready = time.monotonic()
                 if args.what == 'glance':
                     # One picture from the middle, with a clock in big steps.
@@ -75,10 +82,7 @@ def film(args, rows):
                         if shot['kind'] == 'stage':
                             image = b64decode(page.evaluate('([i,step])=>take.frame(i,step)', [i, step]))
                         else:
-                            page.evaluate(shoot.GRAB[shot['kind']], [i, 1])
-                            image = None
-                    if image is None:
-                        image = grab(page, shot, i+1)
+                            image = grab(page, shot, i)
                     (folder/(shot['name']+'-glance.jpg')).write_bytes(image)
                 elif args.what == 'stills':
                     picks = [round(shot['frames']*u) for u in (0, .34, .67)]+[shot['frames']-1]
@@ -125,14 +129,15 @@ def grid(folder, shot, width):
     """Put the shots of a grid into their corners. The corners change on each beat."""
     out, n, gap = folder/(shot['name']+'.mp4'), shot['frames'], width//320
     w, h = width, width*9//16
-    a, b = (w-gap)//2, (h-gap)//2
+    columns = shot.get('columns', 2)
+    a, b = ((size+gap)//columns-gap for size in (w, h))
     inputs, chain, last = ['-f', 'lavfi', '-i', f'color=0x06141b:s={w}x{h}:r={kit.FPS}:d={n/kit.FPS}'], [], '0:v'
     for i, (start, corner, tile) in enumerate(shot['tiles'], 1):
-        inputs += ['-i', folder/(tile['name']+'.mp4')]
-        chain.append(f"[{i}:v]trim=end_frame={kit.BEAT},setpts=PTS-STARTPTS+{start*kit.BEAT/kit.FPS}/TB,scale={a}:{b}:force_original_aspect_ratio=increase,crop={a}:{b}[c{i}]")
-        chain.append(f"[{last}][c{i}]overlay={corner%2*(a+gap)}:{corner//2*(b+gap)}:eof_action=pass[o{i}]")
+        inputs += ['-threads', '1', '-i', folder/(tile['name']+'.mp4')]
+        chain.append(f"[{i}:v]trim=end_frame={tile['frames']},setpts=PTS-STARTPTS+{start*kit.BEAT/kit.FPS}/TB,scale={a}:{b}:force_original_aspect_ratio=increase,crop={a}:{b}[c{i}]")
+        chain.append(f"[{last}][c{i}]overlay={corner%columns*(a+gap)}:{corner//columns*(b+gap)}:eof_action=pass[o{i}]")
         last = f'o{i}'
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(chain), '-map', f'[{last}]', '-frames:v', str(n),
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-filter_complex_threads', '2', *inputs, '-filter_complex', ';'.join(chain), '-map', f'[{last}]', '-frames:v', str(n),
                     '-c:v', 'h264_videotoolbox', '-b:v', RATE[width], '-pix_fmt', 'yuv420p', *shoot.TAGS, out], check=True)
 
 
@@ -149,7 +154,8 @@ def cut(args, rows, words):
     have = lambda r: (folder/(r['file']+'.mp4')).exists()
     still = lambda r: folder/(r['file']+'-glance.jpg')
     missing = [r['name'] for r in rows if not have(r)]
-    print('Missing:', ' '.join(missing) or 'none')
+    if missing and args.width == 1920:
+        raise ValueError('Missing clips: '+' '.join(missing))
     placed = [(starts[n][0]+round(b*kit.BEAT), round(l*kit.BEAT) or starts[n][1], *t) for n, b, l, *t in words]
     ends = 0, ''
     for at, length, kind, text, _ in sorted(placed):
@@ -161,8 +167,8 @@ def cut(args, rows, words):
     for i, r in enumerate(rows):
         n = r['frames']
         skip = r.get('skip', 0)
-        inputs += ['-i', folder/(r['file']+'.mp4')] if have(r) else ['-loop', '1', '-framerate', str(kit.FPS), '-t', str((n+skip)/kit.FPS), '-i', still(r)] if still(r).exists() else ['-f', 'lavfi', '-i', f'color=0x203038:s={w}x{h}:r={kit.FPS}:d={(n+skip)/kit.FPS}']
-        take = f'[{i}:v]trim=start_frame={skip}:end_frame={skip+n},setpts=PTS-STARTPTS,fps={kit.FPS}'+('' if have(r) else f',scale={w}:{h}')
+        inputs += ['-threads', '1', '-i', folder/(r['file']+'.mp4')] if have(r) else ['-loop', '1', '-framerate', str(kit.FPS), '-t', str((n+skip)/kit.FPS), '-i', still(r)] if still(r).exists() else ['-f', 'lavfi', '-i', f'color=0x203038:s={w}x{h}:r={kit.FPS}:d={(n+skip)/kit.FPS}']
+        take = f'[{i}:v]trim=start_frame={skip}:end_frame={skip+n},setpts=PTS-STARTPTS,fps={kit.FPS}'+('' if have(r) and args.width == 1920 else f',scale={w}:{h}')
         if any(n_ == r['name'] and kind == 'end' for n_, _, _, kind, *_ in words):
             # The map steps back behind the name.
             at = next(b for n_, b, _, kind, *_ in words if n_ == r['name'] and kind == 'end')*kit.BEAT/kit.FPS
@@ -175,7 +181,7 @@ def cut(args, rows, words):
     chain.append(''.join(f'[v{i}]' for i in range(k))+f'concat=n={k}[all]')
     pictures, laid, last = words_kit.overlays(placed, args.width, kit.FPS, folder, k+1)
     out = args.out or folder/f"{'short' if args.short else 'film'}.mp4"
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', *inputs, '-i', args.music or OUT/f"music/vuorovali-{'short' if args.short else 'cut'}.m4a", *pictures,
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-filter_complex_threads', '2', *inputs, '-i', args.music or OUT/f"music/vuorovali-{'short' if args.short else 'cut'}.m4a", *pictures,
                     '-filter_complex', ';'.join(chain+laid+[f'[{last}]format=yuv420p[v]']),
                     '-map', '[v]', '-map', f'{k}:a', '-frames:v', str(total), '-t', str(total/kit.FPS), '-r', str(kit.FPS),
                     '-c:v', 'h264_videotoolbox', '-b:v', '60M' if args.width == 1920 else '8M', *shoot.TAGS, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], check=True)
