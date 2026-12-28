@@ -678,6 +678,21 @@ def test_a_narrow_way_across_a_cut_keeps_its_own_height():
     assert np.array_equal(ways.keep_surface(0, 0, survey, fitted, mask), survey)
 
 
+def test_a_stair_loses_a_fold_at_the_side_but_keeps_both_landings_and_a_crossing():
+    line = sh.LineString([(10, 20), (30, 20)])
+    across = sh.LineString([(17, 15), (17, 25)])
+    ways = rw.Ways([line, across], [1.2, 1.], stairs=[0])
+    h = np.indices((rw.SIZE, rw.SIZE))[1]*.5
+    row, col = rw.HALO+21, rw.HALO+10
+    h[row, col:col+21] += 1.
+    free = np.ones_like(h, bool)
+    fresh = ways.stair_edges(0, 0, h, free)
+    assert fresh[row, col+10] == h[row-1, col+10]
+    assert np.array_equal(fresh[row, col+np.array([0, 7, 20])], h[row, col+np.array([0, 7, 20])])
+    assert np.array_equal(ways.stair_edges(0, 0, h, ~free), h)
+    assert np.array_equal(ways.stair_edges(0, 0, fresh, free), fresh)
+
+
 def test_a_restored_tip_can_have_a_short_tail_but_a_true_ridge_keeps_its_height():
     line = sh.LineString([(10, 20), (40, 20)])
     ways = rw.Ways([line], [1.75])
@@ -690,3 +705,12 @@ def test_a_restored_tip_can_have_a_short_tail_but_a_true_ridge_keeps_its_height(
     assert np.allclose(ways.keep_surface(0, 0, survey, fitted, mask), fitted)
     survey[row:row+2, col-8:col+9] = 16.7
     assert np.array_equal(ways.keep_surface(0, 0, survey, fitted, mask), survey)
+
+
+def test_a_fold_outside_a_stair_leaves_its_even_paving_alone():
+    line = sh.LineString([(10, 20), (30, 20)])
+    ways = rw.Ways([line], [1.7], stairs=[0])
+    h = np.indices((rw.SIZE, rw.SIZE))[1]*.4
+    h[rw.HALO+21, rw.HALO+20] += .15
+    h[rw.HALO+22, rw.HALO+20] += 2.
+    assert np.array_equal(ways.stair_edges(0, 0, h, np.ones_like(h, bool)), h)
