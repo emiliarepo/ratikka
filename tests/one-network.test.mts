@@ -1252,3 +1252,26 @@ test('a car yields to the last gosling and its parent on a coastal zebra, then c
     assert(waited&&passed)
   }
 })
+
+test('cars that get going in steps behind the loading picture stand among the trams as if they had started at once',t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now+=5)
+  const drive=(steps:boolean)=>{
+    const flow=new Flow(net(town),flat),streets=new Streets(flow,routes),seen:unknown[]=[],focus={x:20,z:0}
+    const trams:Tram[]=[{key:'1-0',uid:'a',s:300,speed:6,doors:0,stock:'x54',born:0,next:1,wait:0},{key:'1-1',uid:'b',s:560,speed:0,doors:1,stock:'x54',born:0,next:1,wait:0}]
+    const look=()=>seen.push(flow.visible(at,focus.x,focus.z).map(car=>({...car})),structuredClone(streets.inspect(focus,300)))
+    if(steps){
+      flow.underground(()=>streets.advance(0,trams,focus,at))
+      assert.ok(flow.starting)
+      for(let i=0;i<4;i++)flow.approach(at,focus.x,focus.z,8)
+      assert.ok(flow.starting)
+      flow.approach(at,focus.x,focus.z,Infinity)
+      assert.equal(flow.starting,false)
+    }else streets.advance(0,trams,focus,at)
+    for(let i=0;i<300;i++){streets.advance(i&&1/15,trams,focus,at+i/15);if(i%30===0)look()}
+    return seen
+  }
+  const whole=drive(false)
+  assert.ok((whole[0] as unknown[]).length>5)
+  assert.deepEqual(drive(true),whole)
+})

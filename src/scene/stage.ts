@@ -1011,7 +1011,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
     note('vehicles'+timing.told())
-    if(gameMode!=='menu')timing.of('start',()=>game.start(options))
+    // On a phone the cars get going while Safari collects memory below, where nothing else can be done.
+    const flow=limitedMemory?life.traffic?.flow:undefined
+    if(gameMode!=='menu')timing.of('start',()=>flow?flow.underground(()=>game.start(options)):game.start(options))
     if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     lens.free=null
@@ -1023,7 +1025,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
     await timing.wait('shapes',restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]))
     if(limitedMemory&&gameMode!=='menu'){
-      await timing.wait('memory',collect())
+      let collected=false
+      const memory=timing.wait('memory',collect()).then(()=>{collected=true})
+      while(flow?.starting){
+        const {x,z}=game.pose
+        timing.of('cars',()=>flow.approach(game.clock,x,z,collected?Infinity:8))
+        await new Promise(done=>setTimeout(done,0))
+      }
+      await memory
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
       note('city'+timing.told())
       cityOnly=true
