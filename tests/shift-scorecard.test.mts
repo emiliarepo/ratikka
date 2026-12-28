@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {tramSession} from './fixtures/tram-session.mjs'
+import {Session,isSessionSave} from '../web/travel/session.js'
+import {Timetable} from '../web/travel/service.js'
 import {ShiftTracker} from '../web/travel/shift.js'
 import {Cab, STEP} from '../web/travel/drive.js'
 import {Route, type Point} from '../web/core/route.js'
@@ -59,4 +62,39 @@ test('ShiftTracker awards 100% (A) for smooth stops and deducts for emergency br
   tracker.reset(route)
   assert.equal(tracker.summary().stopsServed, 0)
   assert.equal(tracker.summary().comfort, 100)
+})
+
+function atPlatform(){
+  const game=tramSession()
+  assert.ok(game.train instanceof Cab)
+  game.train.toggleDoors()
+  for(let i=0;i<60;i++)game.advance(1/15)
+  assert.equal(game.shiftSummary()?.stopsServed,1)
+  return game
+}
+
+test('a fresh drive clears the previous trip even on the same line',()=>{
+  const game=atPlatform()
+  game.start({mode:'drive',key:game.key,time:120})
+  assert.equal(game.shiftSummary()?.stopsServed,0)
+})
+
+test('the total counts the route being driven from the first drive',()=>{
+  const key='13-0',routes={[key]:new Route(key,{line:'13',length:300,first:10,last:290,
+    points:Array.from({length:301},(_,x):Point=>[x,0,0]),speed:Array(301).fill(40),
+    stops:[{s:10,side:1,code:'A'},{s:290,side:1,code:'B'}]})}
+  const game=new Session(routes,new Timetable(routes,{week:'2026-12-07',routes:{[key]:[]}}))
+  game.start({mode:'drive',key,time:120,index:1})
+  assert.equal(game.shiftSummary()?.totalStops,2)
+})
+
+for(const park of [false,true])test('Continue keeps the score of a '+(park?'parked':'driven')+' cab',()=>{
+  const game=atPlatform(),score=game.shiftSummary()
+  if(park)assert.ok(game.alight())
+  const save:unknown=JSON.parse(JSON.stringify(game.save()))
+  const fresh=tramSession()
+  assert.ok(isSessionSave(save,fresh.routes))
+  fresh.start(save)
+  if(park)assert.ok(fresh.board())
+  assert.deepEqual(fresh.shiftSummary(),score)
 })
