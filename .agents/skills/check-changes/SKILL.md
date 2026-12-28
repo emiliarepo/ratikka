@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |

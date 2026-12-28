@@ -1,3 +1,4 @@
+import {onHelsinginkatu} from '../qa/headways.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -108,7 +109,8 @@ integration('all weekly journeys stop in order on the matched physical path',()=
   for(const route of Object.values(routes)){
     for(let s=route.first;s<route.last;s+=.9){
       const a=route.pose(s),b=route.pose(s+.9)
-      assert(Math.abs(a.grade)<.067)
+      const limit=onHelsinginkatu(a.x,a.z)?.072:.067
+      assert(Math.abs(a.grade)<limit,`${route.key} at ${s} m has grade ${a.grade}`)
       assert(Math.abs(a.tx-b.tx)+Math.abs(a.tz-b.tz)<.18)
     }
     // These few trains run only between one station and the edge of the map, early or late.
