@@ -6,7 +6,7 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
-import {collect} from '../render/collect.js'
+import {collect,keepTidy} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
 import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
@@ -224,6 +224,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
   const tidy=async()=>{if(limitedMemory)await collect()}
+  // Often while a journey loads, now and then while somebody plans one or rides.
+  let busy=!launch
+  if(launch)void launch.then(()=>{busy=true})
+  if(limitedMemory)keepTidy(()=>busy?100:1500)
   let metroUnavailable=false
   const getBytes=(name:string)=>patiently(async()=>{
     const response=await fetch(asset(name),{redirect:'error'})
@@ -944,7 +948,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
-    covered=true
+    covered=busy=true
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
     display.idlePictures?.release()
@@ -1019,6 +1023,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     await nextPaint()
     started=true
+    busy=false
     // On a phone the sun, the shaders and the stone do not all come at once.
     if(limitedMemory&&gameMode!=='menu'){
       setTimeout(()=>void collect(),700)

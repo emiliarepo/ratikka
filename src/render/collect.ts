@@ -1,7 +1,9 @@
 // Safari collects what a page no longer uses once the page has asked for about as much memory again as it held after the
 // last time. With a city loaded that is more than an iPhone gives to a page, so it closes the page first. A block that
 // nobody writes to takes no memory, but Safari counts it as asked for.
-const ASK=700*2**20,PAUSE=40
+// What has just been asked for still counts as in use at a collection and raises the limit for the next one. So ask for a
+// little at a time.
+const ASK=64*2**20,PAUSE=20
 
 const wide=ArrayBuffer as new(bytes:number,options:{maxByteLength:number})=>ArrayBuffer
 function ask(){
@@ -32,15 +34,27 @@ export function collect(...[longest,wait,now]:Parameters<typeof look>){
 async function look(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
   const it=last,end=now()+longest
   // Safari returns the empty blocks a few at a time in the seconds afterwards, and starts over at every collection.
-  // Asking while one is under way only orders the next. So wait for it to end, and ask again if it was a quick one.
+  // So stop asking once one has ended, and go on only if it was a quick one.
   while(!it.gone&&now()<end){
     if(it.old)it.held=undefined
-    if(!ask())break
     const round=mark()
-    while(!round.old&&now()<end)await wait(PAUSE)
+    while(!round.old&&now()<end){
+      if(!ask()){last=mark();return it.gone}
+      await wait(PAUSE)
+    }
     // The word about the older one comes in the same turn or the next.
-    if(round.old&&!it.gone)await wait(PAUSE)
+    if(!it.gone)await wait(PAUSE)
   }
   last=mark()
   return it.gone
+}
+
+/** Ask at this pace, in milliseconds, without waiting for an answer. Between two collections nothing is reused, so the page
+ * grows by all that it throws away meanwhile, and keeps much of that afterwards. */
+export function keepTidy(pace:()=>number,later=(work:()=>void,ms:number)=>{setTimeout(work,ms)},hidden=()=>document.hidden){
+  const turn=()=>{
+    if(!hidden())ask()
+    later(turn,pace())
+  }
+  later(turn,pace())
 }
