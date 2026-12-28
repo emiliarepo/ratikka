@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
@@ -83,6 +84,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
 | The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
 | A peak inside a way can survive a comparison with an older map | Run `python -m qa.way_surface CITY STREET_SCAN.json` on both packs. Inspect heights above 25 cm against the local profile and check the excluded decks and stairs in the client. |
+| Furniture cutouts surrounded by a sand court must not expose grass and paving | `tests/test_paving.py` checks a terrace in the court and one beside it |
+| A closed tunnel keeps its bank off the approach | `tests/test_under_decks.py` checks the driveway, closed end and ground beside it |
+| A cycle path on overlapping tunnel roofs keeps one height at their join | `tests/test_under_decks.py` checks the path, infill and rim and leaves a level join alone |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |

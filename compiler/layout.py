@@ -83,6 +83,17 @@ def municipal(f):
     return code
 
 
+def court_under_terrace(f, streets):
+    """The survey cuts furniture out of courts. Without a deck the coarse ground shows through."""
+    if f.get('alatyyppi') == 'Terassit':
+        edge = f.g.boundary
+        for court in streets.near(edge):
+            if (court.get('alatyyppi') == 'Pelikenttä' and municipal(court) == SAND
+                    and edge.intersection(court.g.boundary).length > edge.length/2):
+                return SAND
+    return None
+
+
 def main_surface(f):
     return not (f.get('tunnel') not in (None,'no') or f.get('bridge') not in (None,'no')
                 or f.get('layer','0').startswith('-') or f.get('level','0').startswith('-'))
@@ -345,6 +356,8 @@ class City:
             out.extend(bridge_aprons(b))
         for f in self.streets:
             mat = municipal(f)
+            if mat is None:
+                mat = court_under_terrace(f, self.streets)
             if mat is None:
                 continue
             top = f.get('paatyyppi')

@@ -1,3 +1,4 @@
+import {mockCanvas} from './station-canvas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -95,9 +96,9 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
   'Malmi, hall and west stair':[malm,18.25,17.4,[1.9,58],[1.9,92.2],[-2.8,92.2],[-2.8,80.2],[-25,80.2],[-25,93],[-32.6,93],[-32.6,71],[-32.6,68]],
   'Malmi, hall and east stair':[malm,18.25,17.2,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[11.3,80.2],[11.3,101]],
-  'Malmi, south stair and along the road to the east':[malm,18.46,23.4,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-83],[8,-86],[15,-93.5]],
-  'Malmi, south stair and along the road to the west':[malm,18.46,23.65,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-82.5],[-3.4,-80.7],[-18,-72]],
-  'Malmi, lift at the bridge to the footway':[malm,23.9,23.95,[-3.7,-122.5],[-3.7,-117.6],[-8,-112]],
+  'Malmi, south stair and along the road to the east':[malm,18.46,25.76,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-83],[8,-86],[15,-93.5]],
+  'Malmi, south stair and along the road to the west':[malm,18.46,25.2,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-82.5],[-3.4,-80.7],[-18,-72]],
+  'Malmi, lift at the bridge to the footway':[malm,26.03,26.04,[-3.7,-122.5],[-3.7,-117.6],[-8,-112]],
   'Oulunkylä, ramp to the west':[oulu,22.45,17.7,[-.2,-56],[-.2,-115],[-33,-115],[-42,-115]],
   'Oulunkylä, ramp to the east':[oulu,22.45,18.7,[-.2,-56],[-.2,-115],[27,-115]],
   'Oulunkylä, passage under the northern end':[oulu,17.85,17.3,[-46,139],[-20,139.3],[17,139.9],[21.6,139.7],[30,139.7]],
@@ -131,12 +132,6 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
 const later:typeof ways={
   'Tikkurila, north underpass to Ratatie in the west':[dixi,20.4,19.1,[-21.88,129],[-21.88,191.4],[-60,191.4],[-83.5,191.4],[-83.5,201.5]],
   'Tikkurila, north underpass to the ramp in the west':[dixi,15.1,17.4,[-20,191.4],[-51.9,191.4],[-52.1,207]]
-}
-
-function mockCanvas(){
-  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
 }
 
 function world(){
@@ -258,6 +253,23 @@ test('at Tuomarila the fence and the stair house stop people',{skip},()=>{
   for(const side of [-1,1])for(const s of [6,9,12]){
     const from={...at(halt,[side*3,s]),y:17.6},left=stops(from,{...at(halt,[side*1.2,s]),y:17.6})
     assert.ok(left!==undefined&&left>.45,`stair house at ${s}: ${left}`)
+  }
+})
+
+test('the bridge railing leaves the Malmin asematie lift landing open',{skip},()=>{
+  // The station floor covers the bridge in ground.surface. Check the visible rails themselves.
+  const paths=read('paths')
+  assert.ok(levelPaths(paths)&&paths.crossings)
+  const bridge=coastCrossings(paths.crossings).find(d=>d.way==='w34939390/3')
+  assert.ok(bridge)
+  const {x,z}=at(malm,[-3.7,-119.5])
+  const rails=bridge.rim.filter(p=>p[3])
+  assert.ok(rails.length)
+  for(const [i,a] of bridge.rim.entries()){
+    if(!a[3])continue
+    const b=bridge.rim[i+1],u=b[0]-a[0],v=b[2]-a[2]
+    const t=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[2])*v)/(u*u+v*v||1)))
+    assert.ok(Math.hypot(a[0]+t*u-x,a[2]+t*v-z)>1.1)
   }
 })
 

@@ -90,8 +90,11 @@ function trimmed<T extends Crossing>(deck:T,trims:readonly Trim[]):T{
     ...d.outline&&{outline:trimRing([...d.outline,d.outline[0]],t,1).slice(0,-1)},...d.faces&&{faces:d.faces.map(f=>trimFace(f,t)).filter(f=>f[2].length)}}),deck)
 }
 
-/** The top of Tapanila's stair, where its hall joins the street on a bridge. */
-const halls:readonly Strip[]=[[4551.6,-10267.4,4549.1,-10263.1,2.4,27.4]]
+/** Station landings that meet a bridge at the edge of its footway. */
+const halls:readonly Strip[]=[
+  [4551.6,-10267.4,4549.1,-10263.1,2.4,27.4], // Tapanila stair
+  [3499.495,-8932.803,3502.6,-8936.197,1.2,26.03] // Malmin asematie lift
+]
 
 /** The bridges of the city beside the stations. The coast stations have some of them themselves, and the railings
  * of the others open where a walk of a station joins them. */

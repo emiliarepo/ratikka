@@ -1,3 +1,4 @@
+import {mockCanvas} from './station-canvas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
@@ -110,9 +111,7 @@ test('at every tram stop the rings on the track lie on it, clear of the platform
   assert.ok(laid>300)
 })
 test('at every train station the whole target lies on the platform',{skip},t=>{
-  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  mockCanvas()
   const {routes,paths}=openCity(join(root,'city')),raw=paths as typeof paths&{yard:YardData;crossings:Parameters<typeof coastCrossings>[0]}
   const ground=new Ground(read('city.json'),{...raw,crossings:coastCrossings(raw.crossings)},section),rata=createRata(raw,true)
   assert.ok(rata)
