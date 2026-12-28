@@ -1,3 +1,4 @@
+import {isSessionSave} from '../web/travel/session.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BikeHire} from '../web/travel/bike-hire.js'
@@ -229,4 +230,36 @@ test('only a shallow approach follows the wall tangent',()=>{
       assert.ok(game.bicycle!.speed>3)
     }else assert.equal(game.bicycle!.speed,0)
   }
+})
+
+test('Continue keeps the hired bike through riding, a fall and pushing without taking another bike',()=>{
+  const game=tramSession('walk'),row=stations[0],count=row.bikes
+  const resume=()=>{
+    const saved:unknown=JSON.parse(JSON.stringify(game.save()))
+    assert.ok(isSessionSave(saved,game.routes))
+    game.start(saved)
+    assert.equal(row.bikes,count-1)
+  }
+  try{
+    Object.assign(game.walker!,{x:row.x,z:row.z,bearing:.7})
+    journeyCommand('transfer',game)
+    for(let i=0;i<180;i++)game.stride(1/60,{forward:1})
+    const {heading,speed}=game.bicycle!
+    assert.ok(speed>2.1)
+    resume()
+    assert.equal(game.bicycle?.heading,heading)
+    assert.equal(game.bicycle?.speed,speed)
+    for(let i=0;i<70;i++)game.stride(1/60,{forward:1})
+    game.bicycle!.slip()
+    resume()
+    assert.equal(game.bikeOffer()?.label,'Get up')
+    journeyCommand('transfer',game)
+    journeyCommand('transfer',game)
+    resume()
+    assert.equal(game.bikeOffer()?.label,'Ride bike')
+    Object.assign(game.walker!,{x:row.x,z:row.z})
+    journeyCommand('transfer',game)
+    assert.equal(row.bikes,count)
+    assert.equal(game.hire.active,false)
+  }finally{game.hire.reset()}
 })
