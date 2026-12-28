@@ -27,6 +27,8 @@ Start on the [trip page](docs/interface.md#choosing-a-trip): pick a line by colo
 - **Commuter trains** serve 35 stations: I and P around the airport loop, plus A to Leppävaara and E, L, U, Y and H west to Kauklahti, coupled into longer trains in the rush.
 - **City bikes** wait at 542 real stations in Helsinki, Espoo and Vantaa. Take one from a rack, ride where you like and return it at another station.
 
+![A cyclist on a yellow city bike passes a line 7 tram in front of Helsinki Cathedral on a summer day](docs/images/bike.jpg)
+
 ![A purple and white Sm5 commuter train on the I line at Helsinki Central, with a green train on the far platforms](docs/images/train.jpg)
 
 Alongside the purple Sm5, the 106-metre green Sm7, older Sm4 and weekday-rush Sm2 share the main line with InterCity, Pendolino and night trains, which stop at Helsinki Central, Pasila and Tikkurila and rush past other platforms behind a warning chime.
