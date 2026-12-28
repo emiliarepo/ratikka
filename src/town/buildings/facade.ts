@@ -1112,12 +1112,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           }
           // A wide ground-floor bay need not have a business in it.
           // Named shops have their own glazing in front of this wall.
-          If(ground.and(entry.not()).and(dist.lessThan(65)).and(aperture.greaterThan(.01)),()=>{
+          If(entry.not().and(dist.lessThan(65)).and(aperture.greaterThan(.01)),()=>{
             // The arch masks the room. Keep its blinds and shelves level.
             const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
             const at=inset.sub(vec2(one.sub(span.x).mul(.5),sill)).div(span)
             const pixel=dd.div(span).toVar()
-            const view=streetRoom(at,ang,fullRow,cell.x,historic.or(office).or(funz),night,max(pixel.x,pixel.y))
+            const business=office.or(ground.and(historic.or(funz)))
+            const view=streetRoom(at,ang.mul(select(ground,1,.54)),fullRow,cell.x,business,night,max(pixel.x,pixel.y),ground.not(),glassID)
             const share=one.sub(roomFade)
             result.assign(mix(result,vec3(.014,.023,.028),share.mul(aperture)))
             glow.assign(mix(glow,view.mul(shaded).add(mirror.mul(mirrored).mul(.64)).mul(aperture),share))
