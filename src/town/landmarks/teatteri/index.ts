@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {normalSteps} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
@@ -499,16 +500,12 @@ export function* teatteriSteps(){
   }
   const walls=yield* mesh(masonry),glass=yield* mesh(lit),lantern=yield* mesh(lamps),patina=yield* mesh(metal)
   function inscription(text: string,y: number,z: number,w: number,h: number,color: string){
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=96
-    const g=canvas.getContext('2d')
-    if(!g)throw new TypeError('Canvas 2D context unavailable')
-    g.fillStyle=color
-    g.textAlign='center'
-    g.font='bold 77px Georgia, serif'
-    g.fillText(text,512,76,1010)
-    const map=new T.CanvasTexture(canvas)
+    const map=drawnPicture(1024,96,g=>{
+      g.fillStyle=color
+      g.textAlign='center'
+      g.font='bold 77px Georgia, serif'
+      g.fillText(text,512,76,1010)
+    })
     map.colorSpace=T.SRGBColorSpace
     const part=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
     part.position.set(0,y,z)

@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Object3D,PerspectiveCamera,Scene} from 'three'
+import {BoxGeometry,DataTexture,Mesh,MeshBasicMaterial,Object3D,PerspectiveCamera,Scene,type Texture} from 'three'
 import {createWarmup} from '../web/scene/warm.js'
 
 type Display=Parameters<typeof createWarmup>[0]
-const alone=(build:()=>Promise<unknown>)=>build()
+const alone=(build:()=>Promise<unknown>)=>build(),drawn=async()=>{}
 
 async function onPage(run:()=>Promise<void>){
   const existing=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -18,9 +18,9 @@ async function onPage(run:()=>Promise<void>){
 
 test('a phone builds the shaders of its first picture before every journey',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera()
-  // A second look finds no further view of the city.
-  const events:string[]=[],once=['frame','compile','frame']
-  const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
+  // The first look finds the pictures, and the last one no further view of the city.
+  const events:string[]=[],once=['frame','frame','compile','frame']
+  const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
   const warm=createWarmup(display,scene,()=>{})
   const frame=()=>{events.push('frame');display.render(scene,camera)}
   await warm(frame);await warm(frame)
@@ -30,7 +30,7 @@ test('a phone builds the shaders of its first picture before every journey',()=>
 test('the frame before the shaders are ready draws only its separate passes',()=>onPage(async()=>{
   const scene=new Scene(),baked=new Scene(),camera=new PerspectiveCamera(),drawn:Object3D[]=[]
   const render=(root:Object3D)=>{drawn.push(root)}
-  const display={alone,render,getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{}} as unknown as Display
+  const display={alone,drawn:async()=>{},render,getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{}} as unknown as Display
   const warm=createWarmup(display,scene,()=>{})
   await warm(()=>{display.render(scene,camera);display.render(baked,camera)})
   assert.deepEqual([...new Set(drawn)],[baked])
@@ -43,7 +43,7 @@ test('each mirror is prepared after the one before, and the target is given back
   const scene=new Scene(),camera=new PerspectiveCamera(),mirror=new PerspectiveCamera(),seen:unknown[]=[]
   const notes:string[]=[]
   let busy=0,target:unknown='screen',cleared=0
-  const display={alone,render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
+  const display={alone,drawn,render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
     async compileAsync(_scene:Scene,eye:PerspectiveCamera,_target:null,progress:(event:{loaded:number;total:number})=>void){
       assert.equal(busy++,0)
       seen.push(eye)
@@ -53,8 +53,44 @@ test('each mirror is prepared after the one before, and the target is given back
       busy--
     }} as unknown as Display
   await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
-  assert.deepEqual(notes,[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`)))
+  assert.deepEqual(notes,['pictures','room for pictures','to the graphics card',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
   assert.deepEqual(seen,[mirror,camera])
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)
+}))
+
+test('pictures and shapes in view are on the graphics card before the first shader is ordered',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),order:string[]=[],sent=new Set<Texture>()
+  const show=(name:string,z:number)=>{
+    const map=new DataTexture(new Uint8Array(4),1,1)
+    map.name=name;map.needsUpdate=true
+    const mesh=new Mesh(new BoxGeometry(),new MeshBasicMaterial({map}))
+    mesh.position.z=z
+    scene.add(mesh)
+  }
+  show('ahead',-5);show('behind',50)
+  const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},
+    holds:(map:Texture)=>sent.has(map),initTexture(map:Texture){sent.add(map);order.push(map.name)},
+    sendShape:()=>{order.push('shape');return 0},
+    drawn:async()=>{order.push('drawn')},compileAsync:async()=>{order.push('shaders')}} as unknown as Display
+  await createWarmup(display,scene,()=>{})(()=>display.render(scene,camera))
+  assert.deepEqual(order,['ahead','shape','drawn','shaders'])
+}))
+
+test('the page is cleaned up while many shaders are built, one time after the other',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),order:string[]=[]
+  const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},
+    async compileAsync(_scene:Scene,_eye:PerspectiveCamera,_target:null,progress:(event:{loaded:number;total:number})=>void){
+      order.push('shaders')
+      for(let loaded=1;loaded<=100;loaded++){progress({loaded,total:100});await Promise.resolve()}
+      order.push('built')
+    }} as unknown as Display
+  let under=0
+  await createWarmup(display,scene,()=>{},async()=>{
+    assert.equal(under++,0)
+    order.push('tidy')
+    for(let i=0;i<3;i++)await Promise.resolve()
+    under--
+  })(()=>display.render(scene,camera))
+  assert.deepEqual(order,['tidy','shaders','tidy','tidy','tidy','tidy','built','tidy'])
 }))

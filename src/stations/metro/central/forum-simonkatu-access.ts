@@ -1,5 +1,6 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {contains as inPlan} from '../../../core/triangles.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
@@ -105,14 +106,13 @@ export const simonkatuDRoute={
 }
 function label(g:Group,at:(u:number,v:number)=>Point,short:string,main:string,sub:string){
   if(typeof document==='undefined')return
-  const c=document.createElement('canvas');c.width=640;c.height=100
-  const p=c.getContext('2d')
-  if(!p)return
-  p.fillStyle='#a73624';p.fillRect(0,0,640,100);p.fillStyle='#2e577d';p.fillRect(544,0,96,100)
-  p.fillStyle='#fff8e8';p.font='700 44px sans-serif';p.fillText('M',23,64);p.fillText(short,573,64)
-  p.font='600 31px sans-serif';p.fillText(main,95,41)
-  p.font='500 22px sans-serif';p.fillText(sub,95,73)
-  const map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace
+  const map=drawnPicture(640,100,p=>{
+    p.fillStyle='#a73624';p.fillRect(0,0,640,100);p.fillStyle='#2e577d';p.fillRect(544,0,96,100)
+    p.fillStyle='#fff8e8';p.font='700 44px sans-serif';p.fillText('M',23,64);p.fillText(short,573,64)
+    p.font='600 31px sans-serif';p.fillText(main,95,41)
+    p.font='500 22px sans-serif';p.fillText(sub,95,73)
+  })
+  map.colorSpace=SRGBColorSpace
   const batch=new Batch(x=>x,map);batch.quad(at(0,0),at(1,0),at(1,1),at(0,1),0xffffff)
   const dispose=batch.finish(g);return ()=>{dispose();map.dispose()}
 }

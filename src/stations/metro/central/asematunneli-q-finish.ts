@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {CanvasTexture,DoubleSide,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 
@@ -50,18 +51,15 @@ export function createCentralQFinish({frame,outward,label}:QFinishOptions){
   group.add(sign)
   let tex:CanvasTexture|undefined
   if(typeof document!=='undefined'){
-    const c=document.createElement('canvas')
-    c.width=768;c.height=105
-    const ctx=c.getContext('2d')
-    if(ctx){
+    tex=drawnPicture(768,105,(ctx,c)=>{
       ctx.fillStyle='#ebe7d5';ctx.fillRect(0,0,c.width,c.height)
       ctx.fillStyle='#1b5d42';ctx.fillRect(0,0,116,c.height)
       ctx.fillStyle='#eee9da';ctx.font='600 52px system-ui';ctx.fillText('↑',31,69)
       ctx.fillStyle='#26322d';ctx.font='600 34px system-ui';ctx.fillText('Ulos '+label,135,43);ctx.fillText('Kaivokatu',372,43)
       ctx.fillStyle='#4e5651';ctx.font='500 28px system-ui';ctx.fillText('Ut · Exit',135,82);ctx.fillText('Brunnsgatan',372,82)
-      tex=new CanvasTexture(c);tex.colorSpace=SRGBColorSpace;tex.anisotropy=4
-      matFrame.color.set(0xffffff);matFrame.map=tex;matFrame.needsUpdate=true
-    }
+    })
+    tex.colorSpace=SRGBColorSpace;tex.anisotropy=4
+    matFrame.color.set(0xffffff);matFrame.map=tex;matFrame.needsUpdate=true
   }
   return {group,dispose(){
     trim();tex?.dispose();signShape.dispose();panesGeom.dispose();tint.dispose();matFrame.dispose()

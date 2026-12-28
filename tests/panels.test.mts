@@ -31,20 +31,23 @@ function owners(g:T.BufferGeometry,x:number,y:number,z:number){
 }
 
 test('overlapping, touching and reversed panels keep the painted union and an open courtyard',()=>{
-  const b=new Batch()
   const rects=[
     [0,0,8,2,0xff0000],[0,2,2,8,0xff0000],[6,2,8,8,0xff0000],[2,6,6,8,0xff0000],
     [1,1,7,2,0x0000ff],[3,0,6,2,0xffff00],[4,0,5,1,0x00ffff],[4,0,5,1,0x00ff00],
   ]
-  for(const [l,t,r,d,c] of rects){
-    const z=c===0x00ff00?1+1e-9:1
-    b.quad([l,t,z],[r,t,z],[r,d,z],[l,d,z],c)
+  const m=paint(),build=()=>{
+    const b=new Batch()
+    for(const [l,t,r,d,c] of rects){
+      const z=c===0x00ff00?1+1e-9:1
+      b.quad([l,t,z],[r,t,z],[r,d,z],[l,d,z],c)
+    }
+    b.quad([1,1,1],[1,5,1],[2,5,1],[2,1,1],0x123456)
+    return geometry(b.mesh(m,'ring')!)
   }
-  b.quad([1,1,1],[1,5,1],[2,5,1],[2,1,1],0x123456)
+  const g=build(),again=build()
   rects.push([1,1,2,5,0x123456])
-  const m=paint(),g=geometry(b.mesh(m,'ring')!)
-  assert.deepEqual(g.index?.array,b.mesh(m,'repeat')?.geometry.index?.array)
-  assert.deepEqual(g.attributes.position.array,b.mesh(m,'repeat')?.geometry.attributes.position.array)
+  assert.deepEqual(g.index?.array,again.index?.array)
+  assert.deepEqual(g.attributes.position.array,again.attributes.position.array)
   for(let j=0;j<8;j++)for(let i=0;i<8;i++){
     const expected=rects.findLast(([l,t,r,d])=>i>=l&&i<r&&j>=t&&j<d)
     assert.deepEqual(owners(g,i+.321,j+.239,1),expected?[[expected[4],undefined]]:[])
@@ -61,12 +64,15 @@ test('retain distinct planes, twisted quads and special materials',()=>{
   // Its nodes may read attributes that are added to the mesh later.
   const dressed=dress(paint(),{emissiveNode:vec3(1)})
   {
-    const m=new Batch()
-    for(let i=0;i<2;i++)m.quad([0,0,1],[1,0,1],[1,1,1],[0,1,1],i)
+    const twice=()=>{
+      const m=new Batch()
+      for(let i=0;i<2;i++)m.quad([0,0,1],[1,0,1],[1,1,1],[0,1,1],i)
+      return m
+    }
     for(const material of [custom,dressed,paint({transparent:true}),paint({map:new T.Texture()}),
       paint({polygonOffset:true}),paint({depthWrite:false}),paint({side:T.FrontSide})])
-      assert.equal(m.mesh(material,'untouched')?.geometry.index?.count,12)
-    assert.equal(m.mesh(paint(),'plain')?.geometry.index?.count,6)
+      assert.equal(twice().mesh(material,'untouched')?.geometry.index?.count,12)
+    assert.equal(twice().mesh(paint(),'plain')?.geometry.index?.count,6)
   }
 })
 

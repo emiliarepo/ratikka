@@ -1,28 +1,28 @@
-import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+import {drawnPicture} from '../../../render/drawn.js'
+import {RepeatWrapping,SRGBColorSpace} from 'three'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
 
 export const copper=0x99624c, bronze=0x8c5841, bone=0xd6d2c8, slate=0x31343a, seam=0x241d1c
 export const sides=[-1,1]
 export function perforation(high:boolean){
-  const c=document.createElement('canvas'),n=high?512:256
-  c.width=c.height=n
-  const p=c.getContext('2d')!
-  p.fillStyle='#f9f2ee';p.fillRect(0,0,n,n)
-  // Deterministic, matte variation behind the perforation: no photo textures.
-  for(let i=0;i<260;i++){
-    const x=(i*127)%n,y=(i*17)%n,r=(i*29)%16+7
-    const g=p.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,i%3?'#39201616':'#ffe6d238')
-    g.addColorStop(1,'#22130700')
-    p.fillStyle=g;p.fillRect(x-r,y-r,r*2,r*2)
-  }
-  const count=32,step=n/count
-  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
-    const x=(i+.3+.38*(j%2))*step,z=(j+.5)*step
-    p.fillStyle='#fff9ef';p.beginPath();p.arc(x,z+.075*step,step*.302,0,Math.PI*2);p.fill()
-    p.fillStyle='#180f0e';p.beginPath();p.arc(x,z,step*.295,0,Math.PI*2);p.fill()
-  }
-  const map=new CanvasTexture(c)
+  const n=high?512:256
+  const map=drawnPicture(n,n,p=>{
+    p.fillStyle='#f9f2ee';p.fillRect(0,0,n,n)
+    // Deterministic, matte variation behind the perforation: no photo textures.
+    for(let i=0;i<260;i++){
+      const x=(i*127)%n,y=(i*17)%n,r=(i*29)%16+7
+      const g=p.createRadialGradient(x,y,0,x,y,r)
+      g.addColorStop(0,i%3?'#39201616':'#ffe6d238')
+      g.addColorStop(1,'#22130700')
+      p.fillStyle=g;p.fillRect(x-r,y-r,r*2,r*2)
+    }
+    const count=32,step=n/count
+    for(let i=0;i<count;i++)for(let j=0;j<count;j++){
+      const x=(i+.3+.38*(j%2))*step,z=(j+.5)*step
+      p.fillStyle='#fff9ef';p.beginPath();p.arc(x,z+.075*step,step*.302,0,Math.PI*2);p.fill()
+      p.fillStyle='#180f0e';p.beginPath();p.arc(x,z,step*.295,0,Math.PI*2);p.fill()
+    }
+  })
   map.wrapS=map.wrapT=RepeatWrapping
   map.colorSpace=SRGBColorSpace
   map.anisotropy=high?8:2

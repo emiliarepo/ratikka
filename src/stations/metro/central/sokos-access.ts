@@ -1,5 +1,6 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {contains as inPlan,projectedY} from '../../../core/triangles.js'
-import {CanvasTexture,Group,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {arcadeWindow} from './paving.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
@@ -222,44 +223,38 @@ function storefront(group:Group,label:keyof typeof sokosEntrances,signs:ReturnTy
 }
 
 function sokosArtwork(group:Group,triangles:readonly number[][]){
-  const cloth=typeof document==='undefined'?undefined:document.createElement('canvas')
-  if(!cloth)return ()=>{}
-  cloth.width=cloth.height=64
-  const pen=cloth.getContext('2d')
-  if(!pen)return ()=>{}
-  pen.fillStyle='#aaa79d';pen.fillRect(0,0,64,64)
-  for(let i=0;i<530;i++){
-    pen.fillStyle=['#b9b5a9','#a2a094','#c1bdb3','#96948a'][i%4]
-    const x=(i*251+13*(i%17))%64,y=(i*113+19*(i%7))%64
-    pen.fillRect(x,y,i%21===0?1.55:.8,i%21===0?1.55:.8)
-  }
-  pen.fillStyle='#7e7c73';pen.fillRect(0,0,1,64);pen.fillRect(0,0,64,1)
-  const tile=new CanvasTexture(cloth)
+  if(typeof document==='undefined')return ()=>{}
+  const tile=drawnPicture(64,64,pen=>{
+    pen.fillStyle='#aaa79d';pen.fillRect(0,0,64,64)
+    for(let i=0;i<530;i++){
+      pen.fillStyle=['#b9b5a9','#a2a094','#c1bdb3','#96948a'][i%4]
+      const x=(i*251+13*(i%17))%64,y=(i*113+19*(i%7))%64
+      pen.fillRect(x,y,i%21===0?1.55:.8,i%21===0?1.55:.8)
+    }
+    pen.fillStyle='#7e7c73';pen.fillRect(0,0,1,64);pen.fillRect(0,0,64,1)
+  })
   tile.colorSpace=SRGBColorSpace;tile.wrapS=tile.wrapT=RepeatWrapping;tile.anisotropy=4
   const flooring=new Batch(([x,y,z])=>[x,y+.002,z],tile,undefined,
     ([x,,z])=>[(x*tx+z*tz)/.30,(z*tx-x*tz)/.30])
   for(const [a,b,c,d] of [...segments,...liftFloors])flooring.quad(a,b,c,d,0xf3ede2,[.87,.82,.77,.87])
   for(const [a,b,c] of triangles)flooring.quad(fork[a],fork[b],fork[c],fork[c],0xfffaeb)
   const disposals=[flooring.finish(group),()=>tile.dispose()]
-  const fascia=document.createElement('canvas')
-  fascia.width=768;fascia.height=96
-  const ink=fascia.getContext('2d')
-  if(ink){
+  const texture=drawnPicture(768,96,ink=>{
     ink.fillStyle='#242526';ink.fillRect(0,0,768,96)
     ink.fillStyle='#fff9ea';ink.font='500 65px serif';ink.fillText('SOKOS',24,68)
     ink.font='700 54px Manrope,Arial';ink.fillText('S-market',322,66)
     ink.fillStyle='#94cd80';ink.fillText('24 h',610,66)
-    const texture=new CanvasTexture(fascia);texture.colorSpace=SRGBColorSpace
-    const sign=new Batch(p=>p,texture)
-    for(const door of [e,s]){
-      const p=(d:number,y:number):Point=>{
-        const [x,,z]=doorPoint(door,1.695,d)
-        return [x,y,z]
-      }
-      sign.quad(p(1.59,9.635),p(-1.59,9.635),p(-1.59,10.025),p(1.59,10.025),0xffffff)
+  })
+  texture.colorSpace=SRGBColorSpace
+  const sign=new Batch(p=>p,texture)
+  for(const door of [e,s]){
+    const p=(d:number,y:number):Point=>{
+      const [x,,z]=doorPoint(door,1.695,d)
+      return [x,y,z]
     }
-    disposals.push(sign.finish(group),()=>texture.dispose())
+    sign.quad(p(1.59,9.635),p(-1.59,9.635),p(-1.59,10.025),p(1.59,10.025),0xffffff)
   }
+  disposals.push(sign.finish(group),()=>texture.dispose())
   return ()=>disposals.forEach(d=>d())
 }
 

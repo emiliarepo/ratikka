@@ -1,3 +1,4 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {normalSteps} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
@@ -378,15 +379,12 @@ export function* ateneumSteps(){
   yield
   const masonry=yield* mesh(solid),windows=yield* mesh(bright),glass=yield* mesh(dim)
   solid.length=bright.length=dim.length=0
-  const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=112
-  const pen=canvas.getContext('2d')
-  if(!pen)throw new TypeError('Canvas 2D context unavailable')
-  pen.fillStyle='#ffdc96'
-  pen.font='bold 54px Georgia, serif'
-  pen.textAlign='center'
-  pen.fillText('CONCORDIA RES PARVAE CRESCUNT',512,76,967)
-  const map=new T.CanvasTexture(canvas)
+  const map=drawnPicture(1024,112,pen=>{
+    pen.fillStyle='#ffdc96'
+    pen.font='bold 54px Georgia, serif'
+    pen.textAlign='center'
+    pen.fillText('CONCORDIA RES PARVAE CRESCUNT',512,76,967)
+  })
   map.colorSpace=T.SRGBColorSpace
   const sign=new T.Mesh(new T.PlaneGeometry(8.15,.95),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
   sign.rotation.y=Math.PI

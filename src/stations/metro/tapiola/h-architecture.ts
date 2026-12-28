@@ -1,4 +1,5 @@
-import {BoxGeometry,CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
+import {drawnPicture} from '../../../render/drawn.js'
+import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
 import {eastScreen} from './public-plan.js'
 import {hShaftYaw} from './h-shaft-optics.js'
 import {H_BEARING,H_HALL_Y,H_POINT,lowerHRoute} from './h-route.js'
@@ -15,15 +16,15 @@ function parts(root:Group){
   }
   function board(word:string,small:string,x:number,y:number,z:number,width:number,rotation=0){
     if(typeof document==='undefined')return
-    const c=document.createElement('canvas');c.width=640;c.height=192
-    const p=c.getContext('2d')!
-    p.fillStyle='#b93123';p.fillRect(0,0,640,92)
-    p.fillStyle='#e7e6dc';p.fillRect(0,92,640,100)
-    p.fillStyle='#fff';p.font='bold 59px sans-serif';p.fillText('Tapiola   Hagalund',18,70,604)
-    p.fillStyle='#162529';p.font='bold 48px sans-serif';p.fillText(word,20,155,410)
-    p.fillStyle='#087abe';p.fillRect(455,105,167,73)
-    p.fillStyle='#fff';p.font='bold 37px sans-serif';p.fillText(small,468,159,141)
-    const map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace
+    const map=drawnPicture(640,192,p=>{
+      p.fillStyle='#b93123';p.fillRect(0,0,640,92)
+      p.fillStyle='#e7e6dc';p.fillRect(0,92,640,100)
+      p.fillStyle='#fff';p.font='bold 59px sans-serif';p.fillText('Tapiola   Hagalund',18,70,604)
+      p.fillStyle='#162529';p.font='bold 48px sans-serif';p.fillText(word,20,155,410)
+      p.fillStyle='#087abe';p.fillRect(455,105,167,73)
+      p.fillStyle='#fff';p.font='bold 37px sans-serif';p.fillText(small,468,159,141)
+    })
+    map.colorSpace=SRGBColorSpace
     const geometry=new PlaneGeometry(width,width*.3), material=new MeshBasicMaterial({map})
     const m=new Mesh(geometry,material);m.position.set(x,y,z);m.rotation.y=rotation;root.add(m)
     disposable.push(()=>{map.dispose();geometry.dispose();material.dispose()})

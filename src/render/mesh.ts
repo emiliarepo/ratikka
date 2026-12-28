@@ -1,4 +1,4 @@
-import {paintedSteps} from './panels.js'
+import {paintedSteps,spend} from './panels.js'
 import {complete} from '../core/works.js'
 import * as T from 'three'
 import type {Point,Pose} from '../core/route.js'
@@ -29,7 +29,7 @@ export class Batch {
   p:number[]=[]
   c:number[]=[]
   i:number[]=[]
-  clear(){this.p.length=this.c.length=this.i.length=this.panels.length=0}
+  clear(){spend(this.p,this.c,this.i,this.panels)}
   vertex(p:Vertex,color:Ink){
     this.p.push(p[0],p[1],p[2])
     const c=rgb(color)
@@ -94,6 +94,7 @@ export class Batch {
   *meshing<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
     const g=yield* paintedSteps(this,this.panels,mat)
+    this.clear()
     yield
     g.computeBoundingSphere()
     const o=new T.Mesh(g,mat)

@@ -16,7 +16,7 @@ import {stationFrame,type Obstacle,type Point,type Station} from '../../stations
 import type {Duty} from './tapiola-service.js'
 import type {DrivenCar,ShiftLeg} from '../driver-shift.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
-import {callAt,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+import {callAt,placed,routeOf,scheduled,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 // The least time before departure at which doorsAt() still has the doors fully open.
 const doorsOpenHold=doorSeconds+.5
@@ -299,7 +299,7 @@ export class MetroJourney {
   get routes(){return this.selected??this.service.routes}
   get route(){return this.routes[this.direction]}
   routeFor(direction:DirectionId,run:MetroRun){
-    return this.service.corridors.find(pair=>pair[direction].runs[run.order]===run)?.[direction]??this.routes[direction]
+    return routeOf(this.service,direction,run)
   }
   get walking(){return this.mode==='walk'}
   hasRoom(station:string){return this.mappedWalks.has(station)}
@@ -715,14 +715,12 @@ export class MetroJourney {
     return driverReadout(f?.speed??0,this.turn?50:f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
   }
   private scheduled(direction:DirectionId,clock:number){
-    const returns=this.service.tapiola?.frames(clock,direction,this.changes)??[]
-    return [...this.service.corridors.flatMap(pair=>pair[direction].at(clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+    return scheduled(this.service,direction,clock,this.changes)
   }
   /** Every train but the player's own at another moment, for the map of a paused trip. */
   onward(clock:number){
     const own=[this.train?.run.id,this.turn?.input.id,this.turn?.output.id]
-    return ([0,1] as const).flatMap(direction=>this.scheduled(direction,clock).filter(f=>!own.includes(f.run.id))
-      .map(f=>({line:f.run.trip.line,pose:(f.path??this.routeFor(direction,f.run)).pose(f.s)})))
+    return placed(this.service,clock,this.changes,own)
   }
   frames(direction:DirectionId){
     const rows=this.scheduled(direction,this.clock)

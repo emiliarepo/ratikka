@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Mesh,type Material,PerspectiveCamera,Raycaster,Vector2,type Intersection} from 'three'
+import {Mesh,type Object3D,type Material,PerspectiveCamera,Raycaster,Vector2,type Intersection} from 'three'
 import {Ground,hydrate,localSurface,SIZE} from '../web/town/ground/spatial.js'
 import {geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {easternAccessScene} from '../web/stations/metro/admission/scene.js'
@@ -54,10 +54,11 @@ test('the exact mounted Herttoniemi artwork owns the cut; a different atlas does
     assert.equal(without.near,undefined)
     const owner=withHertsi.group.getObjectByName('Herttoniemi · architecture study')
     assert.ok(owner)
-    withHertsi.visible({x:farEye.x,y:13.5,z:farEye.z})
-    assert.equal(owner.visible,false)
-    withHertsi.visible({x:Aeye.x,y:13.5,z:Aeye.z})
-    assert.equal(owner.visible,true)
+    const shown=(o:Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
+    withHertsi.updateStreet({x:farEye.x,y:13.5,z:farEye.z},0)
+    assert.equal(shown(owner),false)
+    withHertsi.updateStreet({x:Aeye.x,y:13.5,z:Aeye.z},0)
+    assert.equal(shown(owner),true)
     assert.ok(withHertsi.walker('1000109'))
   }finally{withHertsi?.dispose();without?.dispose()}
 })

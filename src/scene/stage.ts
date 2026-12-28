@@ -6,7 +6,9 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
+import {collect} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
+import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -546,6 +548,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(root)packStationLighting(root)
     }
+    // The others are built on the way there.
+    builder.built.add(packStationLighting)
   }
   /** What stands still. The ground keeps its numbers, because it is cut again and again. */
   const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
@@ -558,6 +562,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const root of roots)for(const _ of chillShapes(root))if(performance.now()-since>12){
       await new Promise(resolve=>setTimeout(resolve,0))
       since=performance.now()
+    }
+  }
+  /** What was built since then follows during the ride, a little in each frame. */
+  let resting:ReturnType<typeof chillShapes>|undefined,restAgain=0
+  function restMore(now:number){
+    if(!limitedMemory||now<restAgain)return
+    resting??=(function*(){for(const root of still())yield* chillShapes(root)})()
+    for(const end=performance.now()+1;performance.now()<end;)if(resting.next().done){
+      resting=undefined
+      restAgain=now+10000
+      return
     }
   }
   await restShapes(still())
@@ -855,7 +870,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     surroundings.again()
     lastMirror=false
   }
-  const warm=createWarmup(display,scene,again)
+  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined)
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */
@@ -941,6 +956,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
+    // What loading left behind goes while the tiles come, and what the tiles left before the first frame.
+    if(limitedMemory)void collect()
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     note('city tiles')
@@ -960,6 +977,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
     await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
+    if(limitedMemory&&gameMode!=='menu'){
+      await collect()
+      // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
+      note('city')
+      cityOnly=true
+      try{frame(0,{})}finally{cityOnly=false}
+      // The distant houses would come in the first seconds of the ride, when a phone has the least room.
+      for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
+      await collect()
+    }
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
@@ -972,13 +999,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(0,{})
     if(gameMode!=='menu'){
       // After a whole picture, finish the last nearby batch alongside the first shadows.
-      if(limitedMemory)await hold.gather(AROUND,base,12000,'follow')
+      if(limitedMemory){
+        await display.drawn()
+        await collect()
+        await hold.gather(AROUND,base,12000,'follow')
+      }
       hold.begin(limitedMemory?0:undefined)
       covered=false
     }
     await nextPaint()
     started=true
-    fetchScans()
+    // On a phone the sun, the shaders and the stone do not all come at once.
+    if(limitedMemory&&gameMode!=='menu'){
+      setTimeout(()=>void collect(),700)
+      setTimeout(()=>void collect().then(fetchScans),2500)
+    }else fetchScans()
     fetchLamps()
     deferAdverts(false)
   }
@@ -1094,6 +1129,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     story.extend(`, drawn with ${memory.geometries}/${memory.textures} on the graphics chip and ${memory.programs} shaders`)
   }
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
+  /** Stop a frame once the city is ready. */
+  let cityOnly=false
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
     if(settle.busy&&!inMetro)return
@@ -1234,10 +1271,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
     for(const hall of halls)hall.resident?.(city.ground.tiles)
+    if(cityOnly)return
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)
     track.update(camera,ctx)
+    if(started&&!tileBuilt)restMore(performance.now())
     fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return

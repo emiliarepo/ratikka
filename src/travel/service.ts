@@ -450,7 +450,7 @@ export class Timetable {
       for(const row of source.routes[key]){
         const day=Math.round((Date.parse(row.date+'T00:00:00Z')-week)/86400000)
         if(day<0||day>6)continue
-        const plan={...chart.bind(row),key,day,uid:row.date+'/'+key+'/'+row.trip_id}
+        const plan=Object.assign(chart.bind(row),{key,day,uid:row.date+'/'+key+'/'+row.trip_id})
         if(this.byId.has(plan.uid))throw Error('Duplicate service '+plan.uid)
         this.runs[key][day].push(plan)
         this.byId.set(plan.uid,plan)

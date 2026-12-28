@@ -103,10 +103,10 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
   function mount(atlas:EasternScene,ground:Ground,landmarks:Group){
     if(bound||!inWorld(atlas,landmarks))throw Error('East access must use its original nested City Stage atlas once')
     if(itis.size&&(!nested(atlas,atlas.itisArtwork)||
-       [...itis.values()].some(r=>!atlas.walker(ITAKESKUS,r,ground)||!atlas.platform(ITAKESKUS,r.deck,r.landing))))
+       [...itis.values()].some(r=>!atlas.walker(ITAKESKUS,r,ground)||atlas.stands(ITAKESKUS)&&!atlas.platform(ITAKESKUS,r.deck,r.landing))))
       throw Error('Exact Itäkeskus platform and hall contact required')
     if(siili&&(!nested(atlas,atlas.siiliArtwork)||
-       siili.some(r=>!atlas.walker(SIILITIE,r,ground)||!atlas.platform(SIILITIE,r.deck,r.landing))))
+       siili.some(r=>!atlas.walker(SIILITIE,r,ground)||atlas.stands(SIILITIE)&&!atlas.platform(SIILITIE,r.deck,r.landing))))
       throw Error('Exact Siilitie platform and hall contact required')
     const hertsiMounted=hertsi?.mounted(data,atlas,ground,scene,landmarks)
     if(hertsi&&!hertsiMounted?.leaves.every(r=>r.route.station===HERTSI&&r.active()))

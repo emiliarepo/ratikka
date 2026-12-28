@@ -1,5 +1,6 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {contains as inPlan} from '../../../core/triangles.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -318,13 +319,13 @@ export function createForumCrossingAccess(quality:'light'|'high'='light'){
     dispose(){belt.dispose();done.forEach(d=>d());group.removeFromParent();group.clear()}}
 }
 function makeSign(group:Group,door:Portal,letter:string){
-  const c=document.createElement('canvas');c.width=544;c.height=76
-  const p=c.getContext('2d');if(!p)return
-  p.fillStyle='#a03628';p.fillRect(0,0,544,76);p.fillStyle='#285d86';p.fillRect(477,0,67,76)
-  p.fillStyle='#fff6ea';p.font='700 35px sans-serif';p.fillText('M',15,48);p.fillText(letter,498,48)
-  p.font='600 27px sans-serif';p.fillText('Rautatientori',68,33)
-  p.font='500 18px sans-serif';p.fillText('Järnvägstorget',68,58)
-  const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
+  const t=drawnPicture(544,76,p=>{
+    p.fillStyle='#a03628';p.fillRect(0,0,544,76);p.fillStyle='#285d86';p.fillRect(477,0,67,76)
+    p.fillStyle='#fff6ea';p.font='700 35px sans-serif';p.fillText('M',15,48);p.fillText(letter,498,48)
+    p.font='600 27px sans-serif';p.fillText('Rautatientori',68,33)
+    p.font='500 18px sans-serif';p.fillText('Järnvägstorget',68,58)
+  })
+  t.colorSpace=SRGBColorSpace
   const b=new Batch(q=>q,t)
   if(letter==='H'){
     const a=(d:number,y:number)=>plus(routeStart(door,.036,d),y)

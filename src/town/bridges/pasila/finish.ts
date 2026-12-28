@@ -22,7 +22,7 @@ export function paving(batch:Batch){
     batch.quad(p,q,r,t,color)
   }
   function bind(mesh:Mesh<BufferGeometry>){
-    while(lanes.length<batch.p.length)lanes.push(0,0,0)
+    while(lanes.length<mesh.geometry.attributes.position.count*3)lanes.push(0,0,0)
     mesh.geometry.setAttribute('section',new Float32BufferAttribute(lanes,3))
   }
   return {face,bind}

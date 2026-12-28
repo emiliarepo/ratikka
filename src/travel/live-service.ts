@@ -366,10 +366,10 @@ export class LiveService{
     const old=this.stored.get(run)??{arrive:run.arrive,depart:run.depart,trip:run.trip}
     const times:Timings=match?this.times(run,match,offset):run.trip
     const next={...run,...keep?chart.retime(run,times,local):match?chart.bind(times):{arrive:old.arrive,depart:old.depart},absent:false,part}
+    // Work on copies, because the stored times have to come back exactly and other runs can share them.
+    next.arrive=[...next.arrive]
+    next.depart=[...next.depart]
     if(before&&(joined||!keep)){
-      // Work on copies, because the stored times have to come back exactly.
-      next.arrive=[...next.arrive]
-      next.depart=[...next.depart]
       const arrival=joined&&!keep?before.arrive[before.arrive.length-1]:next.arrive[0]
       next.arrive[0]=joined?arrival:next.depart[0]-(run.trip.ready??READY)
       if(joined)hold(chart,next,arrival+(before.trip.through?DWELL:TURN)-next.depart[0])

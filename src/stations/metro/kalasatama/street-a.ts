@@ -1,8 +1,9 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {plainCuts,type Cut} from '../../rail/ground-cuts.js'
 import {signSymbol} from '../../parts/platforms/wayfinding.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
-import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
+import {Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
 import type {StreetPortal,StreetThreshold} from '../../parts/access/street-portal.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -82,40 +83,42 @@ const ramp=(u:number,v:number)=>{
 
 function granules(){
   if(typeof document==='undefined')return
-  const c=document.createElement('canvas');c.width=c.height=256
-  const p=c.getContext('2d')!,im=p.createImageData(256,256)
-  let seed=2607
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-    seed=Math.imul(seed,1664525)+1013904223>>>0
-    const i=(x+y*256)*4,g=seed>>>24,offset=((x>>5)%2)*32
-    const seam=x%32===0||(y+offset)%64===0
-    const light=12*Math.sin(Math.PI*x/256)*Math.sin(Math.PI*y/256)
-    const variation=((x>>5)*17+((y+offset)>>6)*13)%11
-    const t=seam?168:199+variation+g*.099-(g<19?22:0)+light
-    im.data[i]=t;im.data[i+1]=t;im.data[i+2]=t-5;im.data[i+3]=255
-  }
-  p.putImageData(im,0,0)
-  const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4;return t
+  const t=drawnPicture(256,256,p=>{
+    const im=p.createImageData(256,256)
+    let seed=2607
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      seed=Math.imul(seed,1664525)+1013904223>>>0
+      const i=(x+y*256)*4,g=seed>>>24,offset=((x>>5)%2)*32
+      const seam=x%32===0||(y+offset)%64===0
+      const light=12*Math.sin(Math.PI*x/256)*Math.sin(Math.PI*y/256)
+      const variation=((x>>5)*17+((y+offset)>>6)*13)%11
+      const t=seam?168:199+variation+g*.099-(g<19?22:0)+light
+      im.data[i]=t;im.data[i+1]=t;im.data[i+2]=t-5;im.data[i+3]=255
+    }
+    p.putImageData(im,0,0)
+  })
+  t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4;return t
 }
 
 function brickwork(){
   if(typeof document==='undefined')return
-  const c=document.createElement('canvas');c.width=c.height=256
-  const p=c.getContext('2d')!,im=p.createImageData(256,256)
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-    const row=y>>4, shifted=(x+(row%2)*16)&255,col=shifted>>5
-    const seed=Math.imul(1117+col*139+row*79,1103515245)>>>0
-    const grain=(Math.imul(y*257+x+91,1597334677)>>>28)-8
-    const edge=y%16===0||shifted%32<1
-    const variation=(seed>>>28)-8
-    const at=(y*256+x)*4
-    im.data[at]=edge?179:217+variation+grain
-    im.data[at+1]=edge?181:208+variation+grain
-    im.data[at+2]=edge?176:201+variation+grain
-    im.data[at+3]=255
-  }
-  p.putImageData(im,0,0)
-  const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
+  const t=drawnPicture(256,256,p=>{
+    const im=p.createImageData(256,256)
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      const row=y>>4, shifted=(x+(row%2)*16)&255,col=shifted>>5
+      const seed=Math.imul(1117+col*139+row*79,1103515245)>>>0
+      const grain=(Math.imul(y*257+x+91,1597334677)>>>28)-8
+      const edge=y%16===0||shifted%32<1
+      const variation=(seed>>>28)-8
+      const at=(y*256+x)*4
+      im.data[at]=edge?179:217+variation+grain
+      im.data[at+1]=edge?181:208+variation+grain
+      im.data[at+2]=edge?176:201+variation+grain
+      im.data[at+3]=255
+    }
+    p.putImageData(im,0,0)
+  })
+  t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
   return t
 }
 function* finishSurfaces(g:Group,tile:Batch,masonry:Batch,tex:ReturnType<typeof granules>,brickTex:ReturnType<typeof brickwork>):Steps<(()=>void)[]>{
@@ -626,16 +629,17 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   }
   function sign(a:Point,b:Point,title:string,note:string,height=.40,withLift=false){
     if(typeof document==='undefined')return
-    const c=document.createElement('canvas');c.width=768;c.height=101
-    const p=c.getContext('2d')!;p.fillStyle='#d82d1b';p.fillRect(0,0,768,63);p.fillStyle='#f7f5e9';p.fillRect(0,63,768,38)
-    const x=withLift?212:22
-    p.font='650 42px Manrope,Arial';p.fillStyle='white';p.fillText(title,x,46,746-x)
-    p.font='bold 24px sans-serif';p.fillStyle='#1e4351';p.fillText(note,x,90,746-x)
-    if(withLift){
-      signSymbol(p,'↑',0,0,95,101)
-      signSymbol(p,'lift',96,0,95,101)
-    }
-    const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
+    const t=drawnPicture(768,101,p=>{
+      p.fillStyle='#d82d1b';p.fillRect(0,0,768,63);p.fillStyle='#f7f5e9';p.fillRect(0,63,768,38)
+      const x=withLift?212:22
+      p.font='650 42px Manrope,Arial';p.fillStyle='white';p.fillText(title,x,46,746-x)
+      p.font='bold 24px sans-serif';p.fillStyle='#1e4351';p.fillText(note,x,90,746-x)
+      if(withLift){
+        signSymbol(p,'↑',0,0,95,101)
+        signSymbol(p,'lift',96,0,95,101)
+      }
+    })
+    t.colorSpace=SRGBColorSpace
     const q=new Batch(kalaWorld,t);q.quad(a,b,[b[0],b[1]+height,b[2]],[a[0],a[1]+height,a[2]],0xffffff)
     const off=q.finish(g);frees.push(()=>{off();t.dispose()})
   }

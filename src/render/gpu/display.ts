@@ -1,7 +1,7 @@
 import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -10,6 +10,7 @@ import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
@@ -64,7 +65,8 @@ class SignMaterial extends MeshBasicNodeMaterial {
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
+interface Internals {_geometries:{has(shape:BufferGeometry):boolean;initGeometry(shape:BufferGeometry):void}
+  _attributes:{get(of:object):{version?:number};update(of:object,kind:number):void};_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
@@ -438,6 +440,23 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Send the numbers of a shape before it is drawn, and say how many bytes those are. */
+  sendShape(shape:BufferGeometry){
+    const {_geometries,_attributes}=this as unknown as Internals
+    if(_geometries.has(shape))return 0
+    _geometries.initGeometry(shape)
+    let bytes=0
+    const send=(list:BufferAttribute|InterleavedBufferAttribute,kind:1|2)=>{
+      if('isStorageBufferAttribute' in list)return
+      const held='data' in list?list.data:list
+      // The parts of a tram share their numbers.
+      if(_attributes.get(held).version===undefined)bytes+=sizeOf(held)
+      _attributes.update(held,kind)
+    }
+    for(const list of Object.values(shape.attributes))send(list,1)
+    if(shape.index)send(shape.index,2)
+    return bytes
+  }
   /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
    * after the other. The picture leaves out what waits, even if it is `urgent`, and `missed` counts it. Says, once all are
    * there, whether the next picture will show more. */

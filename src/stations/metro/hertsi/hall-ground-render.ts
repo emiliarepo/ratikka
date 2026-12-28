@@ -3,7 +3,8 @@ import type {Point} from '../../parts/platforms/frame.js'
 import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,hertsiLocal,hertsiWorld} from './survey.js'
 
 const tileX=24*SIZE,tileZ=-15*SIZE
-const renderCentre=[4690,-2760] as const,visibleDistance=275
+/** The middle of the station, and how far from it the station is drawn. */
+export const hertsiMiddle=[4690,-2760] as const,hertsiShown=275
 const {x1,x2,z1,z2}=HERTSI_HALLS.AB
 // Original ground is visible above the +11.78 m authored tile and forms a
 // false lid over the two real bank openings. Keep the cut inside the
@@ -50,7 +51,7 @@ function seesCDescent(eye:SightEye){
     y>foot+.35&&y<foot+2.03
 }
 export function hertsiArtworkVisible(x:number,z:number){
-  return Math.hypot(x-renderCentre[0],z-renderCentre[1])<visibleDistance
+  return Math.hypot(x-hertsiMiddle[0],z-hertsiMiddle[1])<hertsiShown
 }
 
 // Only called on near-terrain rays, not the authored slab/bank meshes.
@@ -66,10 +67,10 @@ export function hertsiHallTerrainHidden(point:Point,eye:SightEye){
 export function hertsiHallTerrainFragment(x:number,z:number,size:number){
   if(x!==tileX||z!==tileZ||size!==SIZE)return ''
   const f=(n:number)=>n.toFixed(9)
-  const cut=(p:typeof q,sight='')=>"if(dot(hertsiEye,hertsiEye)<"+f(visibleDistance**2)+"&&worldPos.y>"+f(p.bottom)+"&&worldPos.y<"+f(p.top)+
+  const cut=(p:typeof q,sight='')=>"if(dot(hertsiEye,hertsiEye)<"+f(hertsiShown**2)+"&&worldPos.y>"+f(p.bottom)+"&&worldPos.y<"+f(p.top)+
     "&&hertsiU>"+f(p.start)+"&&hertsiU<"+f(p.end)+"&&hertsiV>"+f(p.left)+"&&hertsiV<"+f(p.right)+sight+")discard;"
   return "{vec2 hertsiHallXY=worldPos.xz-vec2("+f(origin[0])+","+f(origin[2])+");\n"+
-    "vec2 hertsiEye=cameraPosition.xz-vec2("+f(renderCentre[0])+","+f(renderCentre[1])+");\n"+
+    "vec2 hertsiEye=cameraPosition.xz-vec2("+f(hertsiMiddle[0])+","+f(hertsiMiddle[1])+");\n"+
     "float hertsiU=dot(hertsiHallXY,vec2("+f(a[0]-origin[0])+","+f(a[2]-origin[2])+"));\n"+
     "float hertsiV=dot(hertsiHallXY,vec2("+f(b[0]-origin[0])+","+f(b[2]-origin[2])+"));\n"+
     cut(q)+"\n"+cut(glassClip)+"\n"+

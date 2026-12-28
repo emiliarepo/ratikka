@@ -357,17 +357,15 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
   }
   let map:CanvasTexture|undefined,disposeSign:(()=>void)|undefined
   if(typeof document!=='undefined'){
-    const c=document.createElement('canvas');c.width=768;c.height=64
-    const p=c.getContext('2d')
-    if(p){
+    map=drawnPicture(768,64,p=>{
       p.fillStyle='#414442';p.fillRect(0,0,768,64);p.fillStyle='#ddd0b6';p.font='600 35px sans-serif';p.textAlign='center'
       p.fillText('ASEMATUNNELI    STATIONSTUNNELN',384,46)
-      map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace
-      const sign=new Batch(kframe,map)
-      sign.quad([krun+.298,krise+2.47,khalf],[krun+.298,krise+2.47,-khalf],
-        [krun+.298,krise+2.735,-khalf],[krun+.298,krise+2.735,khalf],0xffffff)
-      disposeSign=sign.finish(group)
-    }
+    })
+    map.colorSpace=SRGBColorSpace
+    const sign=new Batch(kframe,map)
+    sign.quad([krun+.298,krise+2.47,khalf],[krun+.298,krise+2.47,-khalf],
+      [krun+.298,krise+2.735,-khalf],[krun+.298,krise+2.735,khalf],0xffffff)
+    disposeSign=sign.finish(group)
   }
   const disposers=[shell.finish(group),glass.finish(group)]
   const pm=(group.children.at(-1) as Mesh).material as MeshBasicMaterial

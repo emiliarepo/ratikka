@@ -30,7 +30,7 @@ export function shapeKey(o:Drawn){
 }
 
 /** The pictures of a material that are not on the graphics chip yet. */
-function missing(display:Pick<Display,'holds'>,material:T.Material){
+export function missing(display:Pick<Display,'holds'>,material:T.Material){
   const maps:T.Texture[]=[]
   for(const value of Object.values(material) as unknown[]){
     if(!(value instanceof T.Texture)||value.isRenderTargetTexture||!value.version)continue
@@ -284,12 +284,14 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Get ready what stands this near to the eye, also behind it, and what `all` names at any distance, most needed
    * first. The loading cover must be up. What takes longer than `patience` comes later.
    * In `shaders` mode, materials with un-uploaded pictures only gather one representative per shader
-   * instead of uploading every off-screen tile's textures. Use `follow` after a full first frame, so the
+   * instead of uploading every off-screen tile's textures. So does `follow`. Use `follow` after a full first frame, so the
    * last off-camera batch can finish alongside the first shadows. */
   async function gather(metres:number,all:(o:T.Object3D)=>boolean=()=>false,patience=4000,mode:'all'|'shaders'|'follow'='all'){
     const shadersOnly=mode==='shaders'
+    // Around a phone stand station halls whose signs nobody sees from the street. One of each kind has the shader built.
+    const oneOfEach=shadersOnly||mode==='follow'
     const end=now()+patience,items:Wanted[]=[],plain=new Map<string,Drawn>(),stack:T.Object3D[]=[scene]
-    const sampled=shadersOnly?new Map<string,Wanted>():undefined
+    const sampled=oneOfEach?new Map<string,Wanted>():undefined
     eye.setFromMatrixPosition(camera.matrixWorld)
     for(let o=stack.pop();o;o=stack.pop()){
       if(!o.visible)continue

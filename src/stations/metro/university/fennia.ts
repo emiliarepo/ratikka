@@ -1,9 +1,10 @@
+import {drawnPicture} from '../../../render/drawn.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {add,passage,section} from '../../parts/access/passage.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import type {Tile} from '../../../town/ground/spatial.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
 import {universityWaterSection} from './native-water.js'
@@ -466,12 +467,12 @@ export function appendFennia(root:Group,quality:'light'|'high'){
 function signs(group:Group){
   if(typeof document==='undefined')return ()=>{}
   const sign=(at:(w:number,h:number)=>Point,w:number,height:number,title:string,sub:string)=>{
-    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=141
-    const p=canvas.getContext('2d')!
-    p.fillStyle='#1f332d';p.fillRect(0,0,640,141)
-    p.fillStyle='#f3e6c8';p.font='500 54px sans-serif';p.textAlign='center';p.fillText(title,320,61)
-    p.font='600 32px sans-serif';p.fillText(sub,320,112)
-    const t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace
+    const t=drawnPicture(640,141,p=>{
+      p.fillStyle='#1f332d';p.fillRect(0,0,640,141)
+      p.fillStyle='#f3e6c8';p.font='500 54px sans-serif';p.textAlign='center';p.fillText(title,320,61)
+      p.font='600 32px sans-serif';p.fillText(sub,320,112)
+    })
+    t.colorSpace=SRGBColorSpace
     const q=new Batch(p=>p,t)
     q.quad(at(-w,0),at(w,0),at(w,height),at(-w,height),0xffffff)
     const f=q.finish(group),mesh=group.children.at(-1),paint=new MeshBasicMaterial({map:t,toneMapped:false})

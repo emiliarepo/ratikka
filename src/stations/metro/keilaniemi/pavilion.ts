@@ -1,4 +1,5 @@
-import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,
+import {drawnPicture} from '../../../render/drawn.js'
+import {SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,
   type Group,type Texture} from 'three'
 import {planTriangles} from '../../parts/hall/deck.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -196,18 +197,16 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
 
   const makeFront=()=>{
     const w=shell.width, h=main?2.73:2.51
-    const panel=document.createElement('canvas')
-    panel.width=768;panel.height=opening?Math.round(.323*768/(2*w-.084)):112
-    const g=panel.getContext('2d')!
-    if(opening)keilaFascia(g,shell.label,panel.width,panel.height)
-    else{
+    const high=opening?Math.round(.323*768/(2*w-.084)):112
+    const name=drawnPicture(768,high,g=>{
+      if(opening)return keilaFascia(g,shell.label,768,high)
       g.fillStyle='#d9231a';g.fillRect(0,0,768,112)
       g.fillStyle='#1b4964';g.fillRect(662,0,106,112)
       g.fillStyle='#fff7e6';g.font='62px Arial';g.fillText('Keilaniemi',16,79,330)
       g.font='56px Arial';g.fillText('Kägeludden',331,79,321)
       g.font='bold 76px Arial';g.fillText(shell.label,690,82)
-    }
-    const name=new CanvasTexture(panel);name.colorSpace=SRGBColorSpace;name.anisotropy=4
+    })
+    name.colorSpace=SRGBColorSpace;name.anisotropy=4
     const banner=new Batch(([u,height,v])=>frame(u,height,v),name)
     banner.quad([w-.042,h+.014,.16],[-w+.042,h+.014,.16],
       [-w+.042,h+.337,.16],[w-.042,h+.337,.16],0xffffff)

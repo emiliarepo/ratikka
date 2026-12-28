@@ -89,6 +89,9 @@ function step(list:Numbers,by:1|-1){
   else for(let i=QUAD;i<list.length;i++)list[i]+=list[i-QUAD]
 }
 
+/** Somebody read these again, and would each time. */
+const woken=new WeakSet<Holder>()
+
 /** Pack a list without loss. It stays the same object, and the first look at its numbers brings them back.
  * Nobody else may hold `array` and write to it later. */
 export function chill(list:Holder,corners=false){
@@ -124,7 +127,9 @@ export function chill(list:Holder,corners=false){
       }
       const {buffer}=unpack(packed,whole/4),value=new Kind(whole===bytes?buffer:buffer.slice(0,bytes))
       if(index)step(value,1)
-      return lending?lent=value:install(value)
+      if(lending)return lent=value
+      woken.add(list)
+      return install(value)
     },
     set(value:Numbers){
       // Three writes back what it has just read.
@@ -145,7 +150,9 @@ export function* chillShapes(root:Object3D):Work{
     for(const [list,corners] of [...Object.values(attributes).map(a=>[a,false] as const),[index,true] as const]){
       if(!list||'isStorageBufferAttribute' in list)continue
       const held:Holder='data' in list?(list as InterleavedBufferAttribute).data:list
-      if(held.usage!==StaticDrawUsage||held.version||isPacked(held)||held.array.byteLength<LEAST)continue
+      // Three raises the version of normals that it works out for a new shape.
+      const fresh=!held.version||held===attributes.normal&&held.version===1&&!(attributes.position as BufferAttribute).version
+      if(held.usage!==StaticDrawUsage||!fresh||woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
       // The view must not wake a distant shape to learn where it is.
       if(!geometry.boundingSphere&&attributes.position)geometry.computeBoundingSphere()
       chill(held,corners)

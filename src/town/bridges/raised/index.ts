@@ -94,9 +94,10 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
     }
     slab.axis(p,0,-.268,0,span*1.94,.571,1.45,0xa8a496)
   }
+  const size=slab.p.length
   const main=slab.mesh(mat,'deck '+(d.name||d.way),true)
   if(main){
-    const attrs=new Float32Array(slab.p.length)
+    const attrs=new Float32Array(size)
     attrs.set(coords)
     main.geometry.setAttribute('lane',new BufferAttribute(attrs,3))
   }

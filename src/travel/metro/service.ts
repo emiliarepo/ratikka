@@ -342,3 +342,16 @@ export function metroService(data:MetroData){
     tapiola:data.tapiolaPocket?tapiolaService(data.tapiolaPocket,trunk,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>
+
+export const routeOf=({corridors,routes}:MetroService,direction:0|1,run:MetroRun)=>
+  corridors.find(pair=>pair[direction].runs[run.order]===run)?.[direction]??routes[direction]
+/** The trains of one direction at a moment. */
+export function scheduled({tapiola,corridors}:MetroService,direction:0|1,clock:number,changes?:Adjustments){
+  const returns=tapiola?.frames(clock,direction,changes)??[]
+  return [...corridors.flatMap(pair=>pair[direction].at(clock,changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+}
+/** Where the trains are at a moment, for a map. `without` names runs to leave out. */
+export function placed(service:MetroService,clock:number,changes?:Adjustments,without:readonly unknown[]=[]){
+  return ([0,1] as const).flatMap(direction=>scheduled(service,direction,clock,changes).filter(f=>!without.includes(f.run.id))
+    .map(f=>({line:f.run.trip.line,pose:(f.path??routeOf(service,direction,f.run)).pose(f.s)})))
+}

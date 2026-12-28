@@ -16,7 +16,8 @@ export interface EastAccessProof {
   readonly production:true
   readonly routes:readonly AccessRoute[]
   readonly scene:(quality:'high'|'light',itisStreets?:boolean)=>ReturnType<typeof easternAccessScene>
-  readonly sceneSteps:(quality:'high'|'light',itisStreets?:boolean)=>ReturnType<typeof easternAccessSteps>
+  /** With `defer` a station is built when the player comes near. */
+  readonly sceneSteps:(quality:'high'|'light',itisStreets?:boolean,defer?:boolean)=>ReturnType<typeof easternAccessSteps>
   readonly lining:()=>ReturnType<typeof createBranchLining>
   readonly directions?:MetroData['directions']
   readonly westTrench?:ReturnType<typeof readItisTrench>
@@ -121,7 +122,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
     if(trench.has(key))correctItisTrench(tile,trench)
   }))
   issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:(quality,itisStreets)=>easternAccessScene(quality,fit,true,true,itisStreets),
-    sceneSteps:(quality,itisStreets)=>easternAccessSteps(quality,fit,true,true,itisStreets),
+    sceneSteps:(quality,itisStreets,defer)=>easternAccessSteps(quality,fit,true,true,itisStreets,defer),
     lining:()=>createBranchLining(lining),directions:data.directions,westTrench:trench,westFormation:formation})
   const bytes=new Map<string,ArrayBuffer>(guards.map((name,i)=>[name,tiles[i]]))
   bytes.set('city.json',files.cityBytes)
