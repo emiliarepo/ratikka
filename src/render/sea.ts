@@ -113,7 +113,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
-    If(u.showMirror.greaterThan(.5),()=>{
+    If(u.showMirror.greaterThan(0),()=>{
       const w=vMirror.w.toVar(),m=vMirror.xy.div(max(.02,w)).mul(.5).add(.5).toVar()
       // The projected surface tangent accounts for camera heading and roll.
       const delta=mirrorClip.mul(vec4(ref.sub(vec3(v.x.negate(),v.y,v.z.negate())),0)).toVar()
@@ -126,7 +126,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // footings stay registered to their world-space water intersection.
       m.assign(mix(m,vRay.xy.div(max(.02,vRay.w)).mul(.5).add(.5),reach))
       m.addAssign(delta.xy.sub(m.mul(2).sub(1).mul(delta.w)).mul(reach.mul(.245).add(.025)))
-      const edge=min(m,vec2(1).sub(m)),valid=smoothstep(0,.065,min(edge.x,edge.y)).mul(step(0,w)).toVar()
+      // The horizon returns to the sky continuously, independently of
+      // the last loaded shore tile or the mirror refresh cadence.
+      const edge=min(m,vec2(1).sub(m))
+      const valid=smoothstep(0,.065,min(edge.x,edge.y)).mul(step(0,w))
+        .mul(u.showMirror).mul(one.sub(smoothstep(280,620,d))).toVar()
       // Hot reds clip first. Keep the silhouettes, then reconstruct the solar
       // streak below in scene light.
       const image=min(look(reflection,clamp(m,0,1)).rgb,vec3(1)).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()

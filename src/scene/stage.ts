@@ -1077,7 +1077,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(draw){
       marine.update(outdoor,eye.position)
       weatherFX(outdoor,{view:'exterior'},0,eye,vehicles)
-      sky.reflect(eye,false,false)
+      sky.reflect(eye,0,false)
       lastMirror=false
       // Old street actors have no place at the new eye or service time.
       const traffic=[fleet.group,life.group,signals.group]
@@ -1236,7 +1236,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
     const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
-    platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
+    const cut=settled.distanceTo(camera.position)>40
+    platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
     ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
@@ -1288,10 +1289,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('city')
     const cityBegan=performance.now()
     const reflective=level.reflections
-    // Under the ground no water is in view. The first frame outside draws a new mirror.
-    const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     // The street stays hidden while the station lighting settles, too.
     city.update(camera,forward,ctx,heavyAdvance,performance.now(),atStation?'warm':sealed)
+    const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
+      ?sky.land.mirror(camera,dt,cut||dt===0):0
+    const mirror=share>0
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1347,7 +1349,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=mirrorMoved?level.mirrorStride:level.stillMirror
-    const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
+    // Streaming can keep every frame busy during a flight. On Ultra the
+    // moving eye needs a fresh view even while the shore is being built.
+    const followMirror=mirrorMoved&&(level.deep||game.paused&&!lens.bird)
+    const drawMirror=mirror&&(cut||!lastMirror||followMirror||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     part('mirror and light')
     if(drawMirror){
       stationsNear(p,()=>{
@@ -1359,9 +1364,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           if(!tile.userData.quay)hide.push(tile)
           else for(const child of tile.children)if(child!==tile.userData.quay)hide.push(child)
         }
-        try{sky.reflect(camera,mirror,true,hide)}finally{hide.length=base}
+        try{sky.reflect(camera,share,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
-    }else sky.reflect(camera,mirror,false,mirrorHide)
+    }else sky.reflect(camera,share,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
