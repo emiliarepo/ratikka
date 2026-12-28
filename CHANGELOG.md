@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.3.1 · 2026-12-28
+
+- The game holds less memory on phones and computers, also on long walks.
+- A side street that ended at a mound of asphalt is open, and fewer spikes stick up beside paths, ramps and tunnel mouths.
+- You can walk from Itäkeskus Metro entrance A to tram 15 without catching on a crack in the pavement.
+- Paving beside outdoor stairs follows the climb, and the cycle path on Kiviporanpolku no longer dips between the tunnel roofs.
+- Steam rolls out over the sauna door in Kallio, and on winter mornings crews clear snow from the roofs above taped-off pavements.
+- Distant winter trees have finer, lighter branches.
+
 ## 3.3.0 · 2026-12-28
 
 - The streets have more people with somewhere to be: children walk to school together, others carry their shopping home, go running or sit down with a neighbour, and in winter someone pulls a child on a sled.
