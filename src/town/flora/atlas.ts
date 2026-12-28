@@ -364,15 +364,7 @@ function winterCrown(c:CanvasRenderingContext2D,kind:number,view:number){
     c.fill()
     if(a>2&&Math.abs(dx)>.46*Math.abs(dy)&&r()<.83){
       const f=r()*.22,g=.67+r()*.3
-      // Snow settles on the upper edge. Taper it into the bark at
-      // both ends so a fork does not read as a row of white dashes.
-      const mid=f+(g-f)*.43
-      c.fillStyle='#dce6ee'
-      c.beginPath()
-      c.moveTo(x+dx*f,y+dy*f-a*.6)
-      c.quadraticCurveTo(x+dx*mid,y+dy*mid-a*1.72,x+dx*g,y+dy*g-b*.7)
-      c.quadraticCurveTo(x+dx*mid,y+dy*mid-a*.28,x+dx*f,y+dy*f-a*.6)
-      c.fill()
+      line(c,x+dx*f,y+dy*f-a*.74,x+dx*g,y+dy*g-b*.8,Math.max(2.6,a*.95),'#f2f6fa')
     }
   }
   function fork(x:number,y:number,angle:number,length:number,radius:number,order:number){
