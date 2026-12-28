@@ -53,6 +53,7 @@ import {complete,Works,type Work,type Steps} from '../core/works.js'
 import {createBridges,bridgeSteps,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
+import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
@@ -224,6 +225,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   if(piers)paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
   if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
   if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
+  weather.land.survey(horizon.land,paths.bridges,setPieceSites)
   const ground=new Ground(meta,paths,section)
   ground.piers=piers
   yield
@@ -808,7 +810,7 @@ export class CityView {
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     const tall=plants.filter(item=>item[3]>=2.2)
-    const blended=level===0&&this.lod().high>34
+    const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
     if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
     if(level<2){

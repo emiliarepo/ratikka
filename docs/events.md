@@ -52,7 +52,7 @@ Press **L** at a stop or on board to buy a ticket. It is free and lasts 80 minut
 
 After your first ride, two inspectors in yellow vests sometimes come aboard a tram, Metro or commuter train. They work along the car and check other passengers on the way. Show your ticket, get off at the next stop or stroll past while they are busy. Running gives you away. With no ticket you get 15 seconds, and searching your pockets buys nine more.
 
-Caught passengers leave by air. They land in a hedge, a snowbank, leaves, grass or the sea near the stop, with the fine on their forehead. Under a roof or below ground, the inspectors get out their brooms and curl the passenger along the platform. Turn the inspectors off in **Settings → City**. **Reduced motion** cuts straight to the landing.
+Caught passengers leave by air. They land in a hedge, a snowbank, leaves, grass or the sea near the stop, with the fine on their forehead. Under a roof or below ground, the inspectors get out their brooms and curl the passenger along the platform. Turn the inspectors off in **Settings → City**. **Reduce camera motion** cuts straight to the landing.
 
 HSL tickets are not valid on InterCity trains and Pendolinos. Step up to an open door in Helsinki, Pasila or Tikkurila and the inspectors say so, politely. Insist, and they curl you along the platform, valid ticket or not.
 
@@ -64,11 +64,11 @@ Small orange tractors plough and brush the streets with trams. About one winter 
 
 ## Maintenance cars at night
 
-Yellow maintenance cars work on the tram tracks between about 21:30 and 07:00. They let scheduled trams go first and never stop for passengers. An orange beacon shows from far away.
+Yellow maintenance cars work on the tram tracks overnight, from 20:00 to 07:30 in winter and 22:00 to 05:30 the rest of the year. They yield to scheduled trams and never stop for passengers. An orange beacon shows from far away.
 
-- **Snowy nights.** Two Banaanis and two brush cars from the 1960s sweep the city lines and throw the snow to the right.
-- **Line 15 in winter.** The Ananas runs between Keilaniemi and Itäkeskus after about 21:30 and sprays the wire against ice.
-- **The rest of the year.** The Banaanis grind the rails after about 22:00. Look for sparks between the bogies.
+- **Winter nights.** Two Banaanis and two 1960s brush cars sweep the city lines from 20:00 to 07:30 and throw snow to the right.
+- **Line 15 in winter.** The Ananas runs between Keilaniemi and Itäkeskus from 21:00 to 05:00 and sprays the wire against ice.
+- **The rest of the year.** Two Banaanis grind the rails from 22:00 to 05:30. Look for sparks between the bogies.
 
 About three are out at any moment, somewhere on the network. In winter, try Hakaniemi between 02:30 and 05:00. [How they are planned](vehicles.md#maintenance-cars).
 
@@ -82,7 +82,7 @@ At [platform H0232](#simonkatu-timing), you can see one of three performances or
 
 **The wrong queue** runs separately on Simonkatu from 08:00 to 22:00. Three people line up behind someone tying a shoelace. When the person walks away, the others look around in confusion. A quiet visit at the platform leaves this scene running.
 
-**Places of the staged scenes.** The 23 scenes in `setpieces.ts` have fixed coordinates. `node qa/scene_places.mjs CITY` plays each one, measures the room it needs and fails when a scene would touch a house, stand higher or lower than the ground, or block a walking route, a tree, street furniture or a track. Boats need open water. When all pass, it saves the ground to `tests/fixtures/scene-places.json`, and `scene-places.test` checks against that without a city. Run it after moving a scene or publishing a city. It does not know what code in `src/town/places` and `landmarks` adds, such as planters and building-site fences, so look at a picture too.
+**Places of the staged scenes.** The 24 scenes in `setpieces.ts` have fixed coordinates. `node qa/scene_places.mjs CITY` plays each one, measures the room it needs and fails when a scene would touch a house, stand higher or lower than the ground, or block a walking route, a tree, street furniture or a track. Boats need open water. When all pass, it saves the ground to `tests/fixtures/scene-places.json`, and `scene-places.test` checks against that without a city. Run it after moving a scene or publishing a city. It does not know what code in `src/town/places` and `landmarks` adds, such as planters and building-site fences, so look at a picture too.
 
 **Can a player meet everybody?** `node qa/encounters.mjs CITY` answers that for every performer: at the stops, in the street, on the lawns, in the Metro, on the ice, the ticket inspectors and the animals. It uses the game's own functions and goes through each season, weather and half-hour, and at a stop through 20 queues for each kind of tram and time of day. A scene fails when it never comes, stands in a house or on a track, cannot be seen or reached, is missing at a quality level, or is hidden by somebody else in more than a third of the looks. A scene that comes less than 28 half-hours a week needs a reason in `rare`. Add a family name to look at one part. `encounters-city.test` and `encounters-ride.test` run it all in City checks. New files with performers have to join a family there, or `encounters.test` fails.
 
@@ -387,14 +387,14 @@ The line from Tapiola to Itäkeskus has 44 locations for 48 encounters. The olde
 | --- | --- |
 | Morning | A passenger unfolds the paper. Another pours coffee from a thermos or bites into a korvapuusti. |
 | Day and evening | A ticket inspector checks a phone, two friends trace a route on a map, a cyclist holds a bike in the hall and someone waves a homemade welcome sign. |
-| From 21.00 until 06.00 | A cleaner mops the hall. A tired passenger nods off and wakes when a train pulls in. |
+| From 21:00 until 06:00 | A cleaner mops the hall. A tired passenger nods off and wakes when a train pulls in. |
 | Spring and summer | A student waves Vappu streamers, balloons bob above the hall, a passenger offers a strawberry and someone catches a drip of ice cream. |
 | Autumn and winter | Look for a basket of chanterelles, a pair of skates, a returned mitten, gifts, crossed skis or a star lantern. Rain can bring out an umbrella. |
-| 06.00–10.00 and 10.00–14.00 | A passenger steadies a baguette in a paper bag. Later, someone eats salmon soup a spoonful at a time. |
-| 14.00–17.00 and 17.00–21.00 | A child follows the swing of a yo-yo. After work, a floorball player practises in the hall and stops when a train pulls in. |
-| 21.00–01.00 | Someone peeks under the lid of a takeaway pizza box and closes it for the train. |
+| 06:00–10:00 and 10:00–14:00 | A passenger steadies a baguette in a paper bag. Later, someone eats salmon soup a spoonful at a time. |
+| 14:00–17:00 and 17:00–21:00 | A child follows the swing of a yo-yo. After work, a floorball player practises in the hall and stops when a train pulls in. |
+| 21:00–01:00 | Someone peeks under the lid of a takeaway pizza box and closes it for the train. |
 | Rain, snow and mist | A parent shakes out yellow wellies. In winter snow, a toy rabbit rides a red sled. On misty days, a passenger wipes fogged glasses. |
-| Bright and dark days | A passenger opens a folding fan in clear summer weather from 11.00 to 18.00. Outside summer, look for a swinging snowflake reflector on overcast mornings and evenings. |
+| Bright and dark days | A passenger opens a folding fan in clear summer weather from 11:00 to 18:00. Outside summer, look for a swinging snowflake reflector on overcast mornings and evenings. |
 | Performances | A violinist changes tune, a choir sings in three parts, a musician plays a five-string kantele, dancers rehearse, supporters lift their scarves, a juggler throws fruit and a footballer practises keep-ups. |
 | Other surprises | Watch for a paper plane, a wobbling stack of books, a houseplant, a model tram, a delivery robot, free buckets, a bouquet, a rolling suitcase, an instant photo, knitting and pinwheels. |
 

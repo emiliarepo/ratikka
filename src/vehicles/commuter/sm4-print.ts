@@ -28,7 +28,7 @@ export function initials(c: CanvasRenderingContext2D, x: number, y: number, size
 }
 
 export function printSm4(c: CanvasRenderingContext2D, line: string, destination: string, number: number) {
-  const { rect, type } = brush(c);
+  const { rect, type, arrows } = brush(c);
   rect(0, 0, 1024, 512, '#fff');
   // The end of a car: huge pale letters over the stripe, cut off by the roof and the skirt.
   const [mx, my, mw, mh] = mural;
@@ -79,5 +79,5 @@ export function printSm4(c: CanvasRenderingContext2D, line: string, destination:
     c.fillStyle = color;
     c.fill();
   }
-  type('◀ ▶', bx + mid, by + mid + 1, 26, 60);
+  arrows(bx + mid, by + mid + 1);
 }

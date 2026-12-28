@@ -2,7 +2,7 @@ import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,t
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraPosition,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
-import {MIRROR_REACH} from './land.js'
+import {ICE_COVER,MIRROR_REACH} from './land.js'
 import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
@@ -20,6 +20,7 @@ interface Around {
   grains:Texture;waves:Texture;mirror:RenderTarget;sun:DirectionalLight;renderer:SkyRenderer
   /** True where the sea stays, see land.ts. */
   keep:Keep
+  protection:()=>F
   coast:(radius:number)=>Node<'vec4'>
 }
 
@@ -39,7 +40,7 @@ function seaGrid(){
 }
 
 /** One endless plane of water with the sky, the sun and the shore in it. */
-export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast}:Around){
+export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast,protection}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
   const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
@@ -71,7 +72,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     wave(.48,.74,.112,50)
     wave(-.66,1.14,.073,33)
     wave(1.46,1.17,.041,20)
-    const strength=wind.mul(1.36).add(.13).mul(one.sub(u.snow.mul(.93)))
+    const strength=wind.mul(1.36).add(.13).mul(one.sub(u.snow))
     return sum.mul(strength)
   })()
   const swellField=relief?varying(wavesAt):vec3(0)
@@ -88,7 +89,15 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const bedMix=cover.div(max(.001,amount)).toVar()
     const shallows=smoothstep(.008,.22,amount).mul(smoothstep(.22,.74,amount.div(max(.045,edge.r)))).toVar()
     const rime=noise(uv.mul(1.7)).mul(.38).add(noise(uv.mul(.36)).mul(.62)).toVar()
-    const freeze=u.snow.mul(smoothstep(.08,.28,max(bank,amount).add(rime.sub(.5).mul(.31)))).toVar()
+    // The outer belt breaks into individual floes before open water.
+    const freeze=float(0).toVar()
+    If(u.snow.greaterThan(0),()=>{
+      const field=protection().add(noise(uv.mul(.036)).sub(.5).mul(.08)).toVar()
+      const floes=noise(uv.mul(.17)).add(rime.mul(.23))
+      const solid=smoothstep(ICE_COVER-.046,ICE_COVER,field)
+      const broken=smoothstep(.71,.81,floes).mul(smoothstep(.29,.44,field))
+      freeze.assign(max(solid,broken))
+    })
     const swell=slope(uv.mul(.017).add(vec2(.006,-.027).mul(phase))).toVar()
     // A second wave direction breaks up parallel, repeating crests.
     const chop=turn(slope(turn(uv,.938,-.347).mul(.059).add(swell.mul(.038)).add(vec2(-.013,-.044).mul(phase))),.938,.347).toVar()
@@ -220,10 +229,45 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       col.addAssign(vec3(.64,.83,1).mul(silver).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
     })
     If(freeze.greaterThan(0),()=>{
-      const grain=noise(uv.mul(12)).toVar()
-      const slush=smoothstep(.22,.71,grain.mul(.24).add(rime.mul(.55)).add(freeze.mul(.21)))
-      const ice=mix(vec3(.108,.175,.207),vec3(.71,.79,.82),slush).mul(one.sub(night.mul(.91)))
-      col.assign(mix(col,ice,freeze.mul(.92)))
+      // Wind scours long openings. Wide meanders separate the openings
+      // while slender tongues of powder reach back across the glass.
+      const folds=noise(uv.mul(vec2(.043,.31))).toVar()
+      const drift=noise(uv.mul(vec2(.013,.026))).sub(.5).toVar()
+      const sweep=uv.mul(vec2(.019,.094)).add(vec2(drift,drift.mul(1.7).add(folds.mul(.14))))
+      const driftEdge=noise(sweep).mul(.79).add(folds.mul(.16)).add(rime.mul(.05)).toVar()
+      const snow=smoothstep(.22,.273,driftEdge).toVar()
+      const direct=sunBright.mul(one.sub(shade))
+      const light=mix(vec3(.49,.59,.79),vec3(.04,.074,.16),night).add(sunlight.mul(direct.mul(.46)))
+      const powder=vec3(.865,.89,.93).mul(light).mul(folds.mul(.14).add(.91)).toVar()
+      // The water pass already resolved the houses and lamps at this
+      // angle. Keep their luminance in the dark polished ice.
+      const ice=mix(vec3(.045,.062,.093).mul(light),sky,mix(.37,.84,fresnel)).toVar()
+      If(d.lessThan(230),()=>{
+        const grain=noise(uv.mul(16))
+        const near=one.sub(smoothstep(24,205,d)).toVar()
+        const shore=coast(24).r.add(folds.sub(.5).mul(.058)).add(rime.sub(.5).mul(.046)).toVar()
+        const ridge=smoothstep(.387,.48,shore)
+        // The wind sweeps loose snow off the raised shelf. Leave a
+        // narrow band of glazed ice under the reflected quay lights.
+        const margin=smoothstep(.325,.365,shore).mul(one.sub(smoothstep(.396,.445,shore)))
+        snow.mulAssign(one.sub(margin.mul(near).mul(.94)))
+        // Fractured plates crowd against one another at the bank.
+        const slab=noise(turn(uv,.93,.368).mul(vec2(1.23,1.88)).add(rime.mul(.27))).toVar()
+        const lip=one.sub(smoothstep(.012,.08,slab.sub(.55).abs()))
+        const cracks=one.sub(smoothstep(.012,.069,slab.sub(.47).abs()))
+        snow.mulAssign(one.sub(ridge.mul(smoothstep(.41,.59,slab)).mul(.47)))
+        const crack=fract(uv.x.add(uv.y.mul(.46)).add(drift.mul(6)).add(rime.mul(.42)).mul(.077)).sub(.5).abs().mul(13)
+        const split=one.sub(smoothstep(.012,.049,crack))
+        ice.addAssign(light.mul(split.mul(near).mul(1.05)))
+        const path=fract(uv.x.add(sin(uv.y.mul(.053)).mul(4)).add(sin(uv.y.mul(.27)).mul(.53)).mul(.0205)).sub(.5).abs().mul(48.78)
+        const grooves=one.sub(smoothstep(.036,.104,path.sub(.14).abs()))
+        const tracks=grooves.mul(.22).add(one.sub(smoothstep(.18,.39,path)).mul(.055)).mul(smoothstep(.78,.97,snow))
+        const crust=grain.sub(.5).mul(.23).add(rime.sub(.5).mul(.13)).add(folds.sub(.5).mul(.09))
+        const chipped=lip.mul(.36).sub(cracks.mul(.48)).mul(ridge)
+        powder.mulAssign(one.add(crust.add(chipped).sub(split.mul(.22)).mul(near)))
+        powder.mulAssign(vec3(1).sub(vec3(1,.75,.32).mul(tracks.mul(near))))
+      })
+      col.assign(mix(col,mix(ice,powder,snow),freeze))
     })
     // Keep reflected islands attached to their banks. Clear air above
     // the water scatters like the same path over a headland.

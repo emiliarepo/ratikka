@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Color,InstancedMesh} from 'three'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {crown,geometry,model,species} from '../web/town/flora/trees.js'
 import {growth,seasonal} from '../web/town/flora/seasons.js'
 import {createFlora,understory,type Plant} from '../web/town/flora/index.js'
@@ -301,4 +302,74 @@ test('wild banks keep their roots, planted beds and clearances as the canopy cha
   assert.equal(grow(bed),bed)
   ground.fill(1)
   for(const p of roots)assert.equal(grow(p),p)
+})
+
+test('phone wood follows the eye without swapping tree colours or adding a material',()=>{
+  const restore=stub(),previous=levels.indexOf(initialLevel)
+  try{
+    startGraphics(1)
+    const flora=createFlora()
+    const trees:Plant[]=[[70,0,0,10,'linden',8],[0,0,0,9,'linden',2],[17,0,0,12,'linden',4]]
+    const group=flora.makeTile(trees,0,true),mesh=group.children[0]
+    const card=flora.makeTile(trees,2,true).children[0]
+    const far=flora.makeTile(trees,2).children[0]
+    assert.ok(mesh instanceof InstancedMesh&&card instanceof InstancedMesh&&far instanceof InstancedMesh)
+    assert.equal(mesh.material,far.material)
+    assert.equal(card.material,far.material)
+    assert.equal(mesh.count,2)
+    assert.equal(mesh.instanceMatrix.array[12],0)
+    assert.equal(mesh.instanceMatrix.array[28],17)
+    flora.eye(-40,0,1)
+    assert.equal(mesh.visible,false)
+    flora.eye(0,0,1)
+    assert.equal(mesh.visible,true)
+    const color=new Color()
+    mesh.getColorAt(0,color)
+    assert.ok(color.g<0)
+    flora.eye(70,0,1)
+    assert.equal(mesh.count,1)
+    assert.equal(mesh.instanceMatrix.array[12],70)
+    flora.update({season:'winter'})
+    assert.ok(mesh.geometry.drawRange.count>0&&mesh.geometry.drawRange.count<mesh.geometry.getIndex()!.count)
+    flora.eye(0,0,1)
+    flora.update({season:'summer'})
+    assert.equal(mesh.geometry.drawRange.count,Infinity)
+    assert.equal(mesh.count,2)
+    const index=mesh.instanceMatrix.array[12]===0?0:1
+    assert.equal(mesh.instanceMatrix.array[index*16+12],0)
+    const again=new Color()
+    mesh.getColorAt(index,again)
+    assert.deepEqual(again,color)
+    group.userData.dispose()
+    flora.eye(110,0,1)
+    assert.equal(mesh.count,2)
+    flora.dispose()
+  }finally{startGraphics(previous);restore()}
+})
+
+test('each phone spray fades as a whole triangle and only leaves grow extra summer shoots',()=>{
+  const previous=levels.indexOf(initialLevel)
+  try{
+    startGraphics(1)
+    for(const name of ['linden','street birch','pine'] as const){
+      const id=species.indexOf(name),shape=geometry(model(id),id)
+      const {uv}=shape.attributes,index=shape.getIndex()!
+      const mask=(i:number)=>uv.getY(i)<0
+      let shoots=0
+      for(let i=0;i<index.count;i+=3){
+        const flags=mask(index.getX(i))
+        assert.equal(mask(index.getX(i+1)),flags)
+        assert.equal(mask(index.getX(i+2)),flags)
+        if(i>=shape.userData.winter){
+          shoots++
+          const order=shape.attributes.color.getY(index.getX(i))
+          assert.ok(order>=0&&order<=1)
+          assert.equal(shape.attributes.color.getY(index.getX(i+1)),order)
+          assert.equal(shape.attributes.color.getY(index.getX(i+2)),order)
+        }
+      }
+      assert.equal(shoots>0,name!=='pine')
+      shape.dispose()
+    }
+  }finally{startGraphics(previous)}
 })

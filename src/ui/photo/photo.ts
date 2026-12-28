@@ -18,7 +18,11 @@ const fovOf=(mm:number)=>2*Math.atan(12/mm)*180/Math.PI
 const mmOf=(fov:number)=>Math.round(12/Math.tan(fov*Math.PI/360))
 const remarks=['Kuva tallennettu. Lokki ei antanut lupaa. · Saved. The gull did not consent.',
   'Tallennettu. Kukaan ei hymyillyt, kuten kuuluu. · Saved. Nobody smiled, as is proper.',
-  'Tallennettu. Ratikka oli edukseen. · Saved. The tram knew its good side.']
+  'Tallennettu. Ratikka oli edukseen. · Saved. The tram knew its good side.',
+  'Tallennettu. Seuraava vuoro ehti melkein kuvaan. · Saved. The next service nearly photobombed.',
+  'Tallennettu. Kiskot näyttivät suorilta. · Saved. The rails held still for it.',
+  'Tallennettu. Taivas teki parhaansa. · Saved. The sky did what it could.',
+  'Tallennettu. Kaikki pitivät turvavälin. · Saved. Everyone kept a proper distance.']
 const isWeather=(value:string):value is Weather=>Object.hasOwn(skyNames,value)
 const canShare=()=>!!navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})
 
@@ -105,7 +109,7 @@ export class Photo extends Bird{
     this.busy=true
     try{
       const file=await snapshot(this.player.stage)
-      if(!file)return tell('The photo could not be saved.')
+      if(!file)return tell('Could not save the photo. Try again.')
       if(share)await navigator.share({files:[file]})
       else{
         download(file)
@@ -113,7 +117,7 @@ export class Photo extends Bird{
       }
     }catch(error){
       // Closing the share sheet is not a failure.
-      if(!(error instanceof DOMException&&error.name==='AbortError'))tell('The photo could not be shared.')
+      if(!(error instanceof DOMException&&error.name==='AbortError'))tell('Could not share the photo. Try again or save it instead.')
     }finally{this.busy=false}
   }
   override action(a:string):void|Promise<void>{

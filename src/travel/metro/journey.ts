@@ -347,8 +347,8 @@ export class MetroJourney {
     }
     const route=this.routes[options.direction]
     const station=route.stations[options.index]
-    if(!station||!Number.isFinite(options.time))throw Error('Choose a metro station and departure')
-    if(options.mode!=='walk'&&options.index===route.stops.length-1)throw Error('Choose an earlier metro stop')
+    if(!station||!Number.isFinite(options.time))throw Error('Choose a Metro station and departure')
+    if(options.mode!=='walk'&&options.index===route.stops.length-1)throw Error('Choose an earlier Metro stop')
     if(options.entrance&&hakaniemiAccess(this.service.serviceDate,station.id,options.entrance)!=='platform')
       throw Error('This Hakaniemi door does not serve the Metro platform. Use Toisen linjan A or Porthaninkatu B.')
     this.legacy=undefined

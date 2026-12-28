@@ -73,7 +73,7 @@ export class Screensaver{
       b.addEventListener('click',()=>this.leave(take))
       return b
     }
-    this.choice.replaceChildren(...offers.map(({label,take})=>button(label,take)),button('Back to menu'))
+    this.choice.replaceChildren(...offers.map(({label,take})=>button(label,take)),button('Return to menu'))
     this.choice.hidden=false
     this.asked=0
     document.body.classList.add('asked')
