@@ -561,6 +561,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       since=performance.now()
     }
   }
+  /** What was built since then follows during the ride, a little in each frame. */
+  let resting:ReturnType<typeof chillShapes>|undefined,restAgain=0
+  function restMore(now:number){
+    if(!limitedMemory||now<restAgain)return
+    resting??=(function*(){for(const root of still())yield* chillShapes(root)})()
+    for(const end=performance.now()+1;performance.now()<end;)if(resting.next().done){
+      resting=undefined
+      restAgain=now+10000
+      return
+    }
+  }
   await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
@@ -1239,6 +1250,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('what stands and moves')
     details.update(ctx)
     track.update(camera,ctx)
+    if(started&&!tileBuilt)restMore(performance.now())
     fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return

@@ -96,3 +96,17 @@ test('what can change stays as it is',()=>{
   assert.ok(geometry.boundingSphere,'the view finds the shape without waking it')
   assert.ok(isPacked(still))
 })
+
+test('worked out normals are packed, and what was read again stays open',()=>{
+  const {p,i}=walls(3000),geometry=new BufferGeometry(),group=new Group()
+  geometry.setAttribute('position',new BufferAttribute(new Float32Array(p),3)).setIndex(new BufferAttribute(new Uint16Array(i),1))
+  geometry.computeVertexNormals()
+  const {position,normal}=geometry.attributes as Record<string,BufferAttribute>
+  assert.equal(normal.version,1)
+  group.add(new Mesh(geometry))
+  complete(chillShapes(group))
+  assert.ok(isPacked(normal))
+  position.getX(0)
+  complete(chillShapes(group))
+  assert.ok(!isPacked(position)&&isPacked(normal))
+})
