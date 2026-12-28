@@ -20,6 +20,8 @@ async function snapshot(plants:readonly Plant[]){
   const canvas:{getContext?:()=>object}={}
   const ctx=new Proxy({},{
     get(_target,name){return (...args:unknown[])=>{
+      // The sprays are copied once before the crowns are made of them. That copy changes no picture.
+      if(name==='drawImage'&&args.length===3)return
       canvasHash(name,args.map(p=>p===canvas?'canvas':p))
       if(name==='createLinearGradient')return {addColorStop:(...stop:unknown[])=>hash(['stop',...stop])}
     }},

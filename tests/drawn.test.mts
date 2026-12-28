@@ -7,7 +7,7 @@ import {heldBy} from '../web/render/held.js'
 
 function page(run:()=>Promise<void>){
   return async()=>{
-    const values={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({})})}}
+    const values={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({drawImage(){}})})}}
     for(const [name,value] of Object.entries(values))Object.defineProperty(globalThis,name,{configurable:true,value})
     try{await run()}finally{for(const name of Object.keys(values))Reflect.deleteProperty(globalThis,name)}
   }
@@ -70,8 +70,8 @@ test('a picture painted ahead in parts is painted once, also when it is read hal
 test('the tree atlas can pause and change seasons before its upload',page(async()=>{
   const {atlas}=await import('../web/town/flora/atlas.js')
   const {species,model}=await import('../web/town/flora/trees.js')
-  let season:'summer'|'winter'='summer',clears=0,sprays=0
-  const context=new Proxy({},{get:(_,key)=>key==='drawImage'?()=>sprays++:key==='clearRect'?(_x:number,_y:number,w:number)=>{if(w===2048)clears++}:
+  let season:'summer'|'winter'='summer',clears=0,sprays=0,itself=0
+  const context=new Proxy({},{get:(_,key)=>key==='drawImage'?(from:unknown)=>{sprays++;if(from===canvas)itself++}:key==='clearRect'?(_x:number,_y:number,w:number)=>{if(w===2048)clears++}:
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined})
   const map=atlas(species.map((_,i)=>model(i)),()=>season,()=>false)
   const canvas=canvasOf(map.source)!
@@ -82,6 +82,7 @@ test('the tree atlas can pause and change seasons before its upload',page(async(
   season='winter'
   complete(steps)
   assert.equal(clears,1)
+  assert.equal(itself,0,'an iPhone copies a canvas that is drawn on itself whole, for every spray')
   const read=paintOnlyFor(()=>map.image as HTMLCanvasElement)
   assert.equal(read().width,2048)
   await Promise.resolve()
