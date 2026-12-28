@@ -285,23 +285,31 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     const x=256+side*spread*(1-t*t*(maple?.23:.49))
     const y=foot-(foot-85)*t+(r()-.5)*43
     const low=Math.min(foot+32,y+54+r()*55),joint=axis(low)
-    const elbow=joint+(x-joint)*(.28+r()*.45),rise=y+14+r()*38
+    const elbow=joint+(x-joint)*(.18+r()*.37),rise=y+(low-y)*(.22+.46*r())
     const limb=birch?'#524e4b':bark
-    line(c,joint,low,elbow,rise,5-3*t,limb)
+    const knee=joint+(elbow-joint)*.36,high=low+(rise-low)*.59
+    line(c,joint,low,knee,high,6-3*t,limb)
+    line(c,knee,high,elbow,rise,4-2*t,limb)
     line(c,elbow,rise,x,y,2.4,limb)
-    const length=(birch?68:maple?90:82)*(.76+.31*r())
+    // Fork outwards from the elbow. Leave a notch between the two
+    // tips and let a birch trail below the heavier branch.
+    const length=(birch?68:maple?90:82)*(.66+.46*r())
     for(let j=0;j<10;j++){
-      const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
-      const u=x+Math.sin(a)*d,v=y+Math.cos(a)*d*(street?.55:.73)
-      line(c,x,y,u,v,1.8,limb)
-      shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
+      const f=(j%5)/4,outer=j>=5
+      const a=(outer?.36:1.88)+r()*.62+t*.41
+      const d=(.26+.74*f)*length
+      const u=(f?x:elbow)+side*(Math.cos(a)*d-14*(1-f))
+      const v=(f?y:rise)+(outer?1:-1)*Math.sin(a)*d*(street?.64:.84)+(birch?27*f:0)
+      line(c,f?x:elbow,f?y:rise,u,v,1.8,limb)
+      shoots.push({u,v,w:(birch?70:maple?95:86)*(.76+.55*r()-.29*f),a:side*a,front:j%5===1||j%5===3})
     }
   }
   // Adjacent atlas cells hold the sheltered branches and the leading
   // sprays of the same tree. Only the rear cell carries the wood.
   if(front)c.clearRect(0,0,size,size)
-  for(const [i,{u,v,w,a}] of shoots.entries()){
-    if(front!==(i%10<4))continue
+  for(const shoot of shoots){
+    if(front!==shoot.front)continue
+    const {u,v,w,a}=shoot
     c.save()
     c.translate(u,v)
     c.rotate(a)
@@ -311,7 +319,11 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
   }
   if(!front){
     c.globalCompositeOperation='source-atop'
-    c.fillStyle='rgba(20,36,43,.32)'
+    const shade=c.createLinearGradient(0,40,0,foot+38)
+    shade.addColorStop(0,'rgba(24,43,51,.12)')
+    shade.addColorStop(.58,'rgba(17,34,41,.51)')
+    shade.addColorStop(1,'rgba(16,28,37,.68)')
+    c.fillStyle=shade
     c.fillRect(0,0,size,size)
   }
 }
@@ -480,20 +492,30 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
               line(c,left,top-thick*.39,right,end-thick*.39,thick*.36,'#d7e2ea')
             }
           }
-          if(!v&&!portrait){
+          if(!v&&(!portrait||r()<.36)){
             const angle=Math.atan2(u-x,y-t)*.48
             for(const sign of [-1,1]){
-              const dir=angle+sign*(.28+r()*.64),length=12+r()*21
+              const dir=angle+sign*(.28+r()*.64),length=portrait?19+r()*29:12+r()*21
               const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
-              line(c,u,t,tip,high,1.75,wood)
+              line(c,u,t,tip,high,portrait?1.55:1.75,portrait?'rgba(73,68,61,.81)':wood)
               for(const fork of [-1,1]){
                 const bend=dir+fork*(.24+r()*.66)+(birch?sign*1.1:0)
-                line(c,tip,high,tip+Math.sin(bend)*14,high-Math.cos(bend)*14,1.35,wood)
+                line(c,tip,high,tip+Math.sin(bend)*14,high-Math.cos(bend)*14,portrait?1.14:1.35,portrait?'rgba(83,78,71,.72)':wood)
               }
             }
           }
         }
+        let behind=portrait
         if(!bare&&!shrub)for(const {p,w,h,yaw,angle,shade} of shoots) {
+          if(behind&&p.z>=0){
+            // The front half of the crown shelters the leaves behind it.
+            c.save()
+            c.globalCompositeOperation='source-atop'
+            c.fillStyle='rgba(18,34,43,.46)'
+            c.fillRect(0,0,size,size)
+            c.restore()
+            behind=false
+          }
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()

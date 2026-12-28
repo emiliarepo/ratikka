@@ -232,15 +232,16 @@ export function geometry(m:TreeModel,species:number) {
     n.z+=1.05*(q.z-p.z)/w
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
-    s*=id===4?.67+.42*openness:id<2?.23+1.04*openness:.35+.78*openness
+    s*=id===4?.67+.42*openness:id<2?.16+1.28*openness**1.6:.35+.78*openness
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
   if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
-    const {p,w,h,yaw,shade}=m.cards[i],across=radial(yaw,1,0)
+    // Cross the outer fork, where the main spray can turn edge on.
+    const {p,w,h,yaw,shade}=m.cards[id<2?i+2:i],across=radial(yaw,1,0)
     const k=position.length/3
     for(const y of [-.5,.5])for(const x of [-.5,.5]){
-      const q=p.clone().addScaledVector(across,x*w*.46)
+      const q=p.clone().addScaledVector(across,x*w*(id<2?.65:.46))
       q.y=Math.max(0,Math.min(1,p.y+h*(y*.55-.12*Math.abs(x+y))))
       leaf(q,p,w,h,shade*.9,x*.94+.5,.5-y*.94)
     }
