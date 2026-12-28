@@ -2,7 +2,7 @@ import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
-import {upholstery,pile,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
+import {upholstery,pile,moulding,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -273,7 +273,8 @@ const saloon=seen((sum,light)=>{
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
-      sum.assign(mix(sum,rgb.mul(.62).mul(tread).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
+      const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
+      sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
     if(!initialLevel.compact){
       const onDesk=surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62)))
