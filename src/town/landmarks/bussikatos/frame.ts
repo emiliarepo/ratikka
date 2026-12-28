@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {spend} from '../../../render/panels.js'
 import {signage} from './signs.js'
 
 export type Point3 = readonly [number, number, number]
@@ -72,7 +73,7 @@ export function frame(group: T.Group){
     mesh.name=name
     mesh.castShadow=mesh.receiveShadow=layer===solid
     group.add(mesh)
-    layer.length=0
+    spend(layer)
   }
   function finish(){
     batch('Eliel · runko',solid,new T.MeshStandardMaterial({vertexColors:true,roughness:.65}))

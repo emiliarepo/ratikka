@@ -22,6 +22,36 @@ for(const source of modules){
     modules.add(name)
   }
 }
+// Three gives shader nodes the numbers 0 to 31 as getters, on an object that others already inherit from. Safari then
+// stores every list of the page in a slower form, which keeps its longest size for good even when it is emptied.
+// The same getters do no harm when the class has them before anything inherits from it.
+const nodes=path.join(destination,'build/three.nodes.js')
+let shaders=await readFile(nodes,'utf8')
+const swap=(text:string,code:string)=>{
+  if(shaders.split(text).length!==2)
+    throw Error('The shader nodes of this Three.js are others. Look at where they get numbered getters, and adapt scripts/vendor.mts: '+text)
+  shaders=shaders.replace(text,()=>code)
+}
+const made='const NodeChaining = Object.create( Object.getPrototypeOf( Node.prototype ) );\n'
+const linked='Object.setPrototypeOf( Node.prototype, NodeChaining );\n'
+swap(made,'')
+swap(linked,'')
+swap('Object.defineProperties( NodeChaining, proto );\n',`// Changed for RATIKKA by scripts/vendor.mts: the numbers are on Node.prototype.
+const named = { ...proto };
+for ( let i = 0; i < 32; i ++ ) delete named[ i ];
+Object.defineProperties( NodeChaining, named );
+`)
+const start=shaders.indexOf('class Node extends EventDispatcher {'),end=shaders.indexOf('\n}\n',start)+3
+if(start<0||end<3)throw Error('This Three.js has no class Node where scripts/vendor.mts looks for it')
+shaders=shaders.slice(0,end)+`
+// Changed for RATIKKA by scripts/vendor.mts: before anything inherits from Node, see there.
+${made}${linked}for ( let i = 0; i < 32; i ++ ) Object.defineProperty( Node.prototype, i, {
+	get() { return proto[ i ].get.call( this ); },
+	set( value ) { proto[ i ].set.call( this, value ); }
+} );
+`+shaders.slice(end)
+await writeFile(nodes,shaders)
+
 // Three's own loader for compressed textures, and what unpacks them. Its folders stay, since it finds its parts by them.
 const addons=new Set(['loaders/KTX2Loader.js'])
 for(const name of addons){

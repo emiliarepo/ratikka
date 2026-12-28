@@ -1,4 +1,4 @@
-import { panelSteps } from '../../render/panels.js';
+import { panelSteps, spend } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
@@ -160,7 +160,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       parent.add(mesh);
     }
     buffers.clear();
-    surface.length = panels.length = 0;
+    spend(surface, panels);
   }
   return {
     box,
