@@ -59,20 +59,19 @@ test('each rail gives one short bump and the chain stops with the pedals',()=>{
   bike.step(p,{forward:1},1/60,ground)
   assert.ok(bike.pedalling)
   const crank=bike.crank
-  bike.contact(true)
+  bike.contact('crossing',1/60,false)
   bike.step(p,{},1/60,ground)
-  bike.contact(true)
+  bike.contact('crossing',1/60,false)
   assert.equal(bike.railHits,1)
   assert.ok(bike.shake>0)
   assert.equal(bike.crank,crank)
   assert.equal(bike.pedalling,false)
-  bike.contact(false)
+  bike.contact(undefined,1/60,false)
   for(let i=0;i<10;i++)bike.step(p,{},1/60,ground)
   assert.equal(bike.shake,0)
-  bike.contact(true)
+  bike.contact('crossing',1/60,false)
   assert.equal(bike.railHits,2)
 })
-
 
 function approach(degrees:number,speed:number,wet=false){
   const game=tramSession('walk'),p=game.walker!
@@ -122,3 +121,13 @@ for(const wet of [false,true]){
     assert.ok(bike.fallen)
   })
 }
+
+test('at 5 m/s the tyre clears a two-degree crossing in time only on dry rails',()=>{
+  for(const wet of [false,true]){
+    const {bike,ride}=approach(2,5,wet)
+    ride(.5)
+    assert.ok(!bike.fallen)
+    ride(.5)
+    assert.equal(bike.fallen,wet)
+  }
+})
