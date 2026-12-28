@@ -6,10 +6,10 @@ const LEAST=400
 /** One of the two halves as a shape of its own, with the corners it uses and no others. A station has hundreds of thousands of
  * corners, and a list of them that grows would leave a phone with far more memory in pieces than the shapes take. */
 function part(from:BufferGeometry,sides:Uint8Array,side:number,triangles:number){
-  const {index,attributes}=from,own=new Int32Array(attributes.position.count).fill(-1),corners=new Uint32Array(triangles*3),used=new Uint32Array(Math.min(corners.length,own.length))
+  const {attributes}=from,index=from.index?.array,own=new Int32Array(attributes.position.count).fill(-1),corners=new Uint32Array(triangles*3),used=new Uint32Array(Math.min(corners.length,own.length))
   let n=0,count=0
   for(let t=0;t<sides.length;t++)if(sides[t]===side)for(let i=t*3;i<t*3+3;i++){
-    const v=index?index.getX(i):i
+    const v=index?index[i]:i
     if(own[v]<0){used[count]=v;own[v]=count++}
     corners[n++]=own[v]
   }
@@ -35,20 +35,22 @@ export function splitStoreys(root:Object3D,height:number){
     if(!(o instanceof InstancedMesh||o instanceof SkinnedMesh)&&!Array.isArray(o.material))pieces.push(o)
   })
   for(const piece of pieces){
-    const {geometry}=piece,{index,attributes,groups,drawRange,morphAttributes}=geometry,{position}=attributes
+    const {geometry}=piece,{attributes,groups,drawRange,morphAttributes}=geometry,{position}=attributes,index=geometry.index?.array
     if(uses.get(geometry)!==1||groups.length||drawRange.start||Number.isFinite(drawRange.count)||Object.keys(morphAttributes).length||
       Object.values(attributes).some(a=>!(a instanceof BufferAttribute)||a.count!==position.count||'isInstancedBufferAttribute' in a))continue
-    const count=index?.count??position.count
+    const count=index?.length??position.count
     if(count<LEAST*6)continue
     const [,a,,,,b,,,,c,,,,d]=piece.matrixWorld.elements
     const deep=new Uint8Array(position.count)
-    for(let v=0;v<deep.length;v++)deep[v]=Number(a*position.getX(v)+b*position.getY(v)+c*position.getZ(v)+d<height)
+    const xyz=position.itemSize===3&&position.array instanceof Float32Array&&!position.normalized?position.array:undefined
+    if(xyz)for(let v=0,i=0;v<deep.length;v++,i+=3)deep[v]=Number(a*xyz[i]+b*xyz[i+1]+c*xyz[i+2]+d<height)
+    else for(let v=0;v<deep.length;v++)deep[v]=Number(a*position.getX(v)+b*position.getY(v)+c*position.getZ(v)+d<height)
     // One for each triangle that lies wholly below.
     const sides=new Uint8Array(Math.ceil(count/3))
     let below=0
     for(let t=0;t<sides.length;t++){
       const i=t*3
-      below+=sides[t]=index?deep[index.getX(i)]&deep[index.getX(i+1)]&deep[index.getX(i+2)]:deep[i]&deep[i+1]&deep[i+2]
+      below+=sides[t]=index?deep[index[i]]&deep[index[i+1]]&deep[index[i+2]]:deep[i]&deep[i+1]&deep[i+2]
     }
     const above=sides.length-below
     if(Math.min(above,below)<LEAST)continue
