@@ -27,7 +27,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
     }
   } else {
     let a = start;
-    for (const { z, width } of valmetSpec.doors.filter((d) => d.section === index)) {
+    for (const { z, width, entryOffset } of valmetSpec.doors.filter((d) => d.section === index)) {
       const until = z - width / 2;
       if (until > a) deck(b, 0, (a + until) / 2, 2.215, until - a, 0.91);
       deck(b, -0.36, z, 1.5, width, 0.91);
@@ -43,6 +43,8 @@ export function floor(b: Batch, index: number, start: number, end: number) {
       }
       for (const s of [-1, 1]) {
         b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.718, 0.553, 0.027);
+        // The cab bulkhead closes the forward half of the first doorway.
+        if (entryOffset && s < 0) continue;
         b.surface(4);
         b.rod(steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
         b.rod(steel, [0.51, 1.85, z + s * 0.825], [1.056, 1.38, z + s * 0.825], 0.021);
