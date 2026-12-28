@@ -82,7 +82,7 @@ type Families=Readonly<Record<string,readonly string[]>>
 /** Everything that performs, and the files it is written in. */
 export const families:Families={
   stops:['src/life/encounters/{index,street,neighbourhood,pocket,seasons,sattuma,etela,kamppi}.ts'],
-  lawns:['src/life/encounters/{popups,clearing}.ts'],
+  lawns:['src/life/encounters/{popups,clearing,fronts}.ts'],
   staged:['src/life/encounters/{setpieces,choreography,ferry}.ts'],
   lights:['src/life/encounters/{winter,lux}.ts'],
   sketches:['src/life/sketches/{index,scenes,staging,props,ampari,avanto,kanootti,kokko,lakitus,leikkuri,lokki,lumiukko,marja,rasti,tango,tuomarit,vali}.ts'],

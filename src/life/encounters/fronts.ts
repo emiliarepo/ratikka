@@ -1,4 +1,4 @@
-import {cellKey,SIZE,type Tile} from '../../town/ground/spatial.js'
+import {cellKey,SIZE,type Tile,type Building} from '../../town/ground/spatial.js'
 import {eatery,frontsOf,type StreetRow} from '../../town/buildings/shopfronts/model.js'
 import {sunPosition} from '../../render/weather.js'
 import {transform,type Part} from '../people/kit.js'
@@ -10,6 +10,20 @@ import type {HetkiFrame} from './index.js'
 
 interface Front extends Spot {yaw:number;id:string;minute?:number;places?:number[];previous?:number[]}
 
+const bounds=new WeakMap<Building,number[]>()
+function footprint(b:Building){
+  let box=bounds.get(b)
+  if(!box){
+    box=[Infinity,Infinity,-Infinity,-Infinity]
+    for(const [outline] of b.rings)for(const [x,z] of outline){
+      box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],z)
+      box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],z)
+    }
+    bounds.set(b,box)
+  }
+  return box
+}
+
 /** Cast a ray from a seated face to the sun through the surrounding building footprints. */
 function sunlit(ground:Land,x:number,y:number,z:number,sun:ReturnType<typeof sunPosition>){
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
@@ -17,6 +31,9 @@ function sunlit(ground:Land,x:number,y:number,z:number,sun:ReturnType<typeof sun
     for(const b of tile?.buildings??[]){
       if(typeof b.top!=='number'||b.top<=y)continue
       const horizon=(b.top-y)/sun.y
+      const [west,north,east,south]=footprint(b)
+      const u=x+sun.x*horizon,v=z+sun.z*horizon
+      if(west>Math.max(x,u)||east<Math.min(x,u)||north>Math.max(z,v)||south<Math.min(z,v))continue
       for(const polygon of b.rings)for(const ring of polygon){
         let [a,c]=ring[ring.length-1]
         for(const [u,v] of ring){
@@ -69,7 +86,7 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
   })
   return (ctx:HetkiFrame,eye:Spot,clock:number,blocked:(p:Spot,r:number)=>boolean)=>{
     if(ctx.season!=='spring'||ctx.weather!=='clear'||ctx.hour<10||ctx.hour>17||!ground.tiles||!fronts)return false
-    const sun=sunPosition(ctx.hour,'spring'),yaw=Math.atan2(-sun.x,-sun.z)
+    const sun=sunPosition(Math.floor(clock/60)/60,'spring'),yaw=Math.atan2(-sun.x,-sun.z)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
       if(!tile||!tile.buildings)continue
