@@ -101,10 +101,11 @@ test('a shift resumes from JSON and refuses damaged records',()=>{
 test('duties of the asked length are found, and follow the vehicle to its next line',()=>{
   const run=(key:string,start:number,next?:DutyRun)=>({key,uid:key+start,start,arrive:[start-30,start+90,start+99],depart:[start,start+110,start+120],next}) as unknown as DutyRun
   const chain=run('13-0',2000,run('11-1',2300))
+  const turns={'13-0':{to:'13-1',reverse:false}}
   const slots=[{run:run('13-0',1000),offset:0},{run:chain,offset:86400}]
-  assert.equal(nextDuty(slots,1),slots[0])
-  assert.equal(nextDuty(slots,2),slots[1])
-  assert.equal(nextDuty(slots,4),undefined)
+  assert.equal(nextDuty(slots,1,turns),slots[0])
+  assert.equal(nextDuty(slots,2,turns),slots[1])
+  assert.equal(nextDuty(slots,4,turns),undefined)
   const legs=dutyLegs(chain,86400,2,{'13-0':{line:'13',serviceCount:2},'11-1':{line:'11',serviceCount:3}})
   assert.deepEqual(legs.map(l=>[l.line,l.depart.length,l.depart[0]]),[['13',2,88400],['11',3,88700]])
 })

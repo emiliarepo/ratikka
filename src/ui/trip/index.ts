@@ -522,7 +522,7 @@ export class Trip{
   /** The next vehicle on this line whose duty has this many trips left. */
   private duty(time:number,trips:number){
     const {table,routes}=this.pages.stage
-    const slot=nextDuty(table.next(this.form.key,0,time,24),trips)
+    const slot=nextDuty(table.next(this.form.key,0,time,24),trips,table.turns)
     return slot&&{...slot,legs:dutyLegs(slot.run,slot.offset,trips,routes)}
   }
   private shifts():[number,string][]{
@@ -762,7 +762,7 @@ export class Trip{
       const trouble=f.trouble?planTrouble(lines):undefined
       if(trouble)shift.trouble=new TroubleCase(trouble,lines[trouble.leg]!)
       // The player takes the scheduled vehicle's place for the whole duty.
-      Object.assign(def,{index:0,time:Math.max(legs[0].depart[0]-40,run.arrive[0]+offset),
+      Object.assign(def,{key:run.key,index:0,time:Math.max(legs[0].depart[0]-40,run.arrive[0]+offset),
         displaced:run.vehicle,shift:shift.save()})
     }
     if(mode==='walk'&&this.live)def.meters=g.meters
