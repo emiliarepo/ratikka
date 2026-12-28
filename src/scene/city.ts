@@ -218,7 +218,7 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
 }
 
 type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'east'|'eastTrack'|'eastLining'|
-  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
+  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'|'metrosilta'|'junatie'>&{expanded:boolean}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
 export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
@@ -248,7 +248,25 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   const bridges=yield* bridgeSteps(paths.bridges,weather)
   const crossings=otherBridges(paths,weather,level.compact)
   const scenery=metro?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
-  return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
+  let metrosilta:Foundations['metrosilta'],junatie:Foundations['junatie']
+  if(paths.pasila){
+    const {root}=crossings,{snow}=weather.u
+    const added:[()=>void,number][]=[[()=>addVallila(root,paths,snow),1850],[()=>addPassageLights(root,paths),1200],[()=>addKanava(root,paths),1850],[()=>addKansi(root,paths),1850]]
+    for(const [add,range] of added){
+      yield
+      const start=root.children.length
+      add()
+      for(let i=start;i<root.children.length;i++)crossings.watch(root.children[i],range)
+    }
+    yield
+    metrosilta=createMetrosilta(root,paths.metrosilta,!!metro?.directions[0].surface,metro?.directions,parts)
+    yield
+    if(ground.junatie){
+      junatie=createJunatie(ground.junatie)
+      root.add(junatie.group)
+    }
+  }
+  return {metrosilta,junatie,paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
 }
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
@@ -471,20 +489,8 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
-      const watchAdded=(add:()=>void,range:number)=>{
-        const start=this.crossings.root.children.length
-        add()
-        for(let i=start;i<this.crossings.root.children.length;i++)this.crossings.watch(this.crossings.root.children[i],range)
-      }
-      watchAdded(()=>addVallila(this.crossings.root,paths,weather.u.snow),1850)
-      watchAdded(()=>addPassageLights(this.crossings.root,paths),1200)
-      watchAdded(()=>addKanava(this.crossings.root,paths),1850)
-      watchAdded(()=>addKansi(this.crossings.root,paths),1850)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts)
-      if(this.ground.junatie){
-        this.junatie=createJunatie(this.ground.junatie)
-        this.crossings.root.add(this.junatie.group)
-      }
+      this.metrosilta=base.metrosilta
+      this.junatie=base.junatie
       for(const child of this.crossings.root.children){
         if(child instanceof T.Mesh)freezeTree(child)
       }
