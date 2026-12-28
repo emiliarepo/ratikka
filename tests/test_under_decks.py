@@ -374,3 +374,22 @@ def test_a_closed_tunnel_keeps_its_roof_but_the_driveway_reaches_the_bank(clear,
     assert 10 < after[62, 100] < before[62, 100]
     assert np.array_equal(after[:62], before[:62])
     assert np.array_equal(after[:, 105:], before[:, 105:])
+
+
+def test_a_centimetre_crack_in_a_slab_carries_a_foot_but_a_wider_opening_stays_open():
+    # The tips of the pavement and infill disagree by one centimetre.
+    def slab(width):
+        a, b, c = [0, 10, 0], [width, 10, 0], [0, 10.1, 2]
+        left, right, top = [-2, 10, -1], [2, 10, -1], [0, 10.2, 4]
+        return dict(source='slab', meshLevels=True, faces=[
+            [7, 'street', left+c+a+left+top+c+left+a+b+left+b+right],
+            [6, 'infill', right+b+c+right+c+top],
+        ])
+
+    crack, opening = slab(.01), slab(.5)
+    before = json.dumps(opening)
+    assert under_decks.close_cracks([crack, opening]) == 1
+    assert json.dumps(opening) == before
+    face = np.reshape(crack['faces'][-1][-1], (3, 3))
+    assert sorted(face.tolist()) == [[0, 10, 0], [0, 10.1, 2], [.01, 10, 0]]
+    assert under_decks.close_cracks([crack]) == 0

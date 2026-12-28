@@ -93,6 +93,77 @@ def lay(out, at, fresh, moved, half, own, held, free):
     return x, z, y+(fresh[i[ok]]-y)*t*t*(3-2*t)
 
 
+def junctions(h, ways, free):
+    """Where a side road ends in a level street, carry the street across its mouth."""
+    ends = {}
+    streets = [(line, half, own) for line, half, own in ways if own]
+    for line, half, own in streets:
+        for tip in (line.coords[0], line.coords[-1]):
+            ends.setdefault(tip, {})[own] = (line, half)
+    out = h.copy()
+    support = grey_opening(h, size=2)
+    for line, half, own in streets:
+        for tip in line.coords[1:-1]:
+            if tip not in ends or not ends[tip].keys()-{own}:
+                continue
+            at = line.project(sh.Point(tip))
+            if min(at, line.length-at) < SLOT:
+                continue
+            # Read the street beyond the footprint of a short ridge.
+            axis = sh.get_coordinates(sh.line_interpolate_point(line, at+np.array([-SLOT, SLOT])))
+            if (axis < 1).any() or (axis >= np.array(h.shape[::-1])-1).any():
+                continue
+            a, b = height(h, axis)
+            if abs(a-b) > SMALL:
+                continue
+            # Only the shared mouth, never the whole width of a wide arterial.
+            radius = min(half, BANK)
+            x, z = np.rint(tip).astype(int)
+            r = int(np.ceil(radius))
+            j, i = np.mgrid[z-r:z+r+1, x-r:x+r+1]
+            inside = np.hypot(i-tip[0], j-tip[1]) <= radius
+            j, i = j[inside], i[inside]
+            if (j < 0).any() or (i < 0).any() or (j >= h.shape[0]).any() or (i >= h.shape[1]).any():
+                continue
+            along = sh.line_locate_point(line, sh.points(i, j))
+            level = np.interp(along, [at-SLOT, at+SLOT], [a, b])
+            rise = h[j, i]-level
+            if rise.max(initial=0) > STOREY:
+                continue
+            # Unless the centre itself is blocked, a broad shoulder can
+            # belong to the uphill side street. Leave it in place.
+            blocked = height(h, np.asarray([tip]))[0] > (a+b)/2+SMALL
+            cut = free[j, i] & (rise > TENDER) & (blocked | (h[j, i]-support[j, i] > TENDER))
+            if not cut.any():
+                continue
+            out[j[cut], i[cut]] = np.minimum(out[j[cut], i[cut]], level[cut])
+            if blocked or len(ends[tip]) != 1:
+                continue
+            # Where the side street climbs from here, join it to the
+            # through road across the whole mouth. Leave its far end.
+            branch, width = next(iter(ends[tip].values()))
+            if branch.length < SLOT:
+                continue
+            if branch.coords[-1] == tip:
+                branch = sh.reverse(branch)
+            end = sh.get_coordinates(branch.interpolate(SLOT))
+            if (end < 1).any() or (end >= np.array(h.shape[::-1])-1).any():
+                continue
+            foot, top = (a+b)/2, height(h, end)[0]
+            if abs(top-foot) > SLOT*SMALL:
+                continue
+            r = int(np.ceil(SLOT+width))
+            j, i = np.mgrid[max(0,z-r):min(h.shape[0],z+r+1), max(0,x-r):min(h.shape[1],x+r+1)]
+            dots = sh.points(i, j)
+            along = sh.line_locate_point(branch, dots)
+            on = (along > 0) & (along < SLOT) & sh.dwithin(dots, branch, width)
+            profile = foot+(top-foot)*along/SLOT
+            blend = np.clip((width+SIDE-sh.distance(dots, branch))/SIDE, 0, 1)
+            adjust = on & free[j, i] & (np.abs(profile-h[j, i]) < STOREY)
+            out[j[adjust], i[adjust]] = (h[j, i]+blend*(profile-h[j, i]))[adjust]
+    return out
+
+
 def ramps(h, ways, held, free, tender=None):
     """Lattice h in metres with ramps for `ways`, rows of (line, half width, number) in lattice units.
 
