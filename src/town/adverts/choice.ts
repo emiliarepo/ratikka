@@ -4,10 +4,11 @@ import {random} from '../../core/random.js'
 export const posters=['kuvatesti','evasteet','ehdot','paivitys','kotiovi','kaatunut','sateenvarjo','loyly',
   'kokeilu','tallennustila','salasana','arvio','yhteys','portaat','myotailija','aanetta','ranta','lapanen','kvanttibussi',
   'hissimusiikki','penkkivirasto','lokkineuvosto','digipaasto','vuoronumero','varattu','jossittelu','nelio','huomissali',
-  'mykkakoulu','kadonnut','eikauppa','marraskuu','valiaika','vitriinimuseo','haalea','piip','ruuvi','palaveri'] as const
+  'mykkakoulu','kadonnut','eikauppa','marraskuu','valiaika','vitriinimuseo','haalea','piip','ruuvi','palaveri',
+  'ennakkoheratys','eilissaa','laukunpaikka','linkousvuoro','valikeli','vierasliina','eteissepeli','lampoarvio'] as const
 export type Poster=(typeof posters)[number]
 /** Dark or strongly coloured posters. Lamps that shine on a case outdoors wash the print off white paper at night. */
-export const strong:readonly Poster[]=['paivitys','kotiovi','huomissali','lokkineuvosto','portaat','ranta','valiaika']
+export const strong:readonly Poster[]=['paivitys','kotiovi','huomissali','lokkineuvosto','portaat','ranta','valiaika','ennakkoheratys','lampoarvio']
 /** What one station shows at a time, and the cells of its sheet. */
 export const SHOWN=6
 /** The people with the ladder come every second week. */
