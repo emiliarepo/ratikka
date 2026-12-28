@@ -1,15 +1,17 @@
 """Audit packed files independently of the compiler's live geometry."""
+from array import array
 from base64 import b64decode
 import gzip
 import json
 
 import numpy as np
-from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import LineString,Polygon
 
-from .geo import OUT, read, write, compact
+from .geo import OUT, read
 from .korkeus import checked_grades
+
+TREE_BATCH = 250_000
 
 
 def decode(field,dtype):
@@ -73,9 +75,8 @@ def check():
                 assert abs(rail-pts[i,1])<.13,(br['name'],rail,pts[i,1])
     ids=set()
     edges={}
-    canopy=[]
+    canopy=array('d')
     footprints=[]
-    tree_ids=[]
     size=meta['tileSize']
     assert len(meta['cells'])==len(set(meta['cells']))
     for key in meta['cells']:
@@ -100,26 +101,26 @@ def check():
             for shell,*holes in building['rings']:
                 footprints.append(Polygon(shell,holes))
         for plant in d['plants']:
-            x,y,z,height,kind,seed,*source=plant
+            x,y,z,height,kind,_=plant[:6]
             assert height>0 and np.isfinite([x,y,z,height]).all()
             assert i*size-.011<=x<=(i+1)*size+.011 and k*size-.011<=z<=(k+1)*size+.011
             assert y>.25
             if kind.removeprefix('street ') in ('birch','pine','spruce','linden','maple','oak','rowan','willow','cherry'):
-                canopy.append([x,z])
-                tree_ids.append(source)
+                canopy.extend((x,z))
                 report['trees']+=1
     for (i,k),e in edges.items():
         for other,side,n in [((i+1,k),3,2),((i,k+1),1,0)]:
             if other in edges:
                 assert np.array_equal(e[side],edges[other][n]),(i,k,other)
                 report['joins']+=1
-    plants=sh.points(np.asarray(canopy))
-    tree=sh.STRtree(plants)
-    hits=tree.query(footprints,predicate='intersects')
-    assert hits.size==0, ('Trees inside buildings',hits[:,:5])
     occupied=sh.STRtree(footprints)
     assert occupied.query(track,predicate='dwithin',distance=1.86).size==0
-    assert tree.query(track,predicate='dwithin',distance=3.0).size==0
+    coords=np.frombuffer(canopy,dtype=np.float64).reshape(-1,2)
+    for start in range(0,len(coords),TREE_BATCH):
+        plants=sh.points(coords[start:start+TREE_BATCH])
+        hits=occupied.query(plants,predicate='intersects')
+        assert hits.size==0, ('Trees inside buildings',hits[1,:5],start+hits[0,:5])
+        assert sh.STRtree(plants).query(track,predicate='dwithin',distance=3.0).size==0
     print(report)
     return report
 
