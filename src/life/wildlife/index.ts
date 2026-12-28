@@ -2,6 +2,7 @@ import {gooseFamily} from './family.js'
 import {perches} from './roost.js'
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
 import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
+import type {Finished} from '../../core/works.js'
 import {trackIndex, type Line} from './tracks.js'
 import {settle, stepAnimal, type Animal, type WildlifeThreat} from './motion.js'
 import {maxVisible, wildlifeRenderer} from './renderer.js'
@@ -21,10 +22,14 @@ export interface WildlifeFrame {
   threats: readonly WildlifeThreat[]
 }
 
-export function createWildlife(city: Ground, lines: readonly Line[]) {
+export type Wildlife = Finished<typeof wildlifeSteps>
+
+/** The animals of the city, in two steps. */
+export function* wildlifeSteps(city: Ground, lines: readonly Line[]) {
   const ground: Habitat & Pick<Ground, 'tiles'> = {
     surface: (x, z, y) => city.surface(x, z, y), tiles: city.tiles, meta: city.meta, tracks: trackIndex(lines),
   }
+  yield
   const family=gooseFamily(ground)
   const renderer = wildlifeRenderer()
   const visible: Animal[] = []
