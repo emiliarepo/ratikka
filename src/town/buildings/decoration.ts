@@ -47,22 +47,28 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
     createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
-    const parts=genericParts(tile,excluded)
-    for(const kit of kits){
-      yield
-      const detail=kit.steps?yield* kit.steps(parts,l):kit.makeTile(parts,l)
-      if(!detail)continue
-      if(!base)base=group('Ranta '+tile.key)
-      base.add(detail)
-      if(kit===quays)base.userData.quay=detail
-      // The lamps look for the light of shop windows on the tile itself.
-      if(detail.userData.shops)base.userData.shops=detail.userData.shops
+    let ready=false
+    try{
+      const parts=genericParts(tile,excluded)
+      for(const kit of kits){
+        yield
+        const detail=kit.steps?yield* kit.steps(parts,l):kit.makeTile(parts,l)
+        if(!detail)continue
+        if(!base)base=group('Ranta '+tile.key)
+        base.add(detail)
+        if(kit===quays)base.userData.quay=detail
+        // The lamps look for the light of shop windows on the tile itself.
+        if(detail.userData.shops)base.userData.shops=detail.userData.shops
+      }
+      if(excluded.has(sites.sello.id)&&tile.buildings.some(b=>b.id===sites.sello.id)){
+        if(!base)base=group('Ranta '+tile.key)
+        base.userData.shops=[...base.userData.shops??[],...mallLights()]
+      }
+      ready=true
+      return base
+    }finally{
+      if(!ready)base?.userData.dispose()
     }
-    if(excluded.has(sites.sello.id)&&tile.buildings.some(b=>b.id===sites.sello.id)){
-      if(!base)base=group('Ranta '+tile.key)
-      base.userData.shops=[...base.userData.shops??[],...mallLights()]
-    }
-    return base
   }
   return {
     update(ctx:Appearance){for(const kit of kits)kit.update(ctx)},
