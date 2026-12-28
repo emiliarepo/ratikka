@@ -21,10 +21,11 @@ export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:num
 export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/160
+export const TRAM_SIDE=1.33
 /** What the camera and the glass around it tell the last pass. */
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
-  // Blade: phase, period, middle angle, kind. Pane: foot, slope, unused, eye height.
+  // Blade: phase, period, middle angle, kind. Pane: foot, slope, half width, eye height.
   blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),wetGlass:number(),seconds:number(),aspect:number(1)})
 export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
 
@@ -99,7 +100,7 @@ export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture
 }
 
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
-  const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
+  const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
   return vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985))
 }
 
@@ -287,6 +288,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       carUp.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       cameraWorld.copy(camera.matrixWorld)
       if(c.front)follow(c,ctx.time)
+      pane.z=c.wide?1.6:TRAM_SIDE
       pane.w=eye.y-c.y
     }
     return !cut
