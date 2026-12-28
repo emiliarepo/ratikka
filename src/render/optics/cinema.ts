@@ -97,15 +97,20 @@ export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture
   })
   return raindrops
 }
+
+export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
+  const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
+  return vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985))
+}
+
 export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space,disc:Texture){
-  const {blade,pane,carSide,carAhead,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
+  const {blade,pane,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
 
   // Where a view ray meets the glass, in metres across and up the pane.
   // Z is 1 when the surface behind it lies outside the car.
   const paneAt=Fn(([p]:[V3])=>{
-    const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
-    const out=vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,u.carUp).mul(t).add(pane.w),step(t,.985)).toVar()
+    const out=sidePane(p,u).toVar()
     If(blade.w.greaterThan(.5),()=>{
       const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
       // The windscreen leans back from its foot.
