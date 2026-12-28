@@ -1030,9 +1030,6 @@ export class CityView {
     const lmRange=this.mobile?820:1250
     const lmRange2=lmRange*lmRange
     this.terminus.group.visible=(p.x+40)**2+(p.z+100)**2<lmRange2
-    this.ring.group.visible=(p.x-510)**2+(p.z+1100)**2<lmRange2
-    this.halli.group.visible=(p.x-500)**2+(p.z+960)**2<lmRange2
-    for(const sq of this.square)sq.group.visible=(p.x-80)**2+(p.z-120)**2<lmRange2
     this.aalto.update(ctx)
     this.iceHall?.current?.update(ctx.night)
     this.neighbours.update(ctx,p,this.ground.tiles)
