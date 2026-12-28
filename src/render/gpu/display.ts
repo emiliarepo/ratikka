@@ -11,6 +11,7 @@ import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
+import {Parts} from './parts.js'
 import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
@@ -305,6 +306,8 @@ export class Display extends WebGPURenderer {
   idlePictures:IdlePictures|undefined
   /** On a phone, large painted sheets are small until somebody is near. */
   sheets:Sheets|undefined
+  /** On a phone, cuts a large picture into several passes. */
+  parts:Parts|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
@@ -630,6 +633,7 @@ export class Display extends WebGPURenderer {
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
     }
+    if(!backend.gl&&lowMemory)this.parts=new Parts(backend as unknown as ConstructorParameters<typeof Parts>[0],this.info)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.

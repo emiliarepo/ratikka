@@ -22,6 +22,8 @@ export interface Host {
   _nodes:{needsRefresh(drawn:Drawn):number;updateBefore(drawn:Drawn):void;updateForRender(drawn:Drawn):void;updateAfter(drawn:Drawn):void}
   _geometries:{updateForRender(drawn:Drawn):void}
   _bindings:{updateForRender(drawn:Drawn):void;updateSharedForRender(drawn:Drawn):void}
+  /** On a phone, cuts a large picture into several passes. */
+  parts?:{full(context:object):boolean;next(context:object):void}|undefined
   info:{update(object:Object3D,count:number,instances:number):void}
   backend:{get(of:object):object;beginBundle(context:object):void;finishBundle(context:object,bundle:object):void}
 }
@@ -174,6 +176,10 @@ export class Recorder {
     if(first.length>own)first.sort((a,b)=>a.z-b.z)
     if(first.length)direct(first)
     for(const cell of due){
+      if(host.parts?.full(context)){
+        if(ready.length)this.repeat(context,ready.splice(0))
+        host.parts.next(context)
+      }
       if(cell.bundle)this.count(cell)
       const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
       if(bundleGPU)ready.push(bundleGPU)
