@@ -597,6 +597,7 @@ export class Neighbours{
       season:ctx.season??'summer',
       detail:this.detail,
       mobile:this.mobile,
+      fronts:this.shops?.fronts,
       threats:this.threats,
     })
   }
