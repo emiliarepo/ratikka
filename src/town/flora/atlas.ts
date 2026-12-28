@@ -526,11 +526,14 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
           }
           // Taper the outer limbs into their forks. Draw the forks directly
           // at projection scale so they survive a second reduction to phone size.
-          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':portrait?'#3d3c3a':'#424447'
-          const radius=(trunk?840:portrait?400:565)/width
+          // Match the open sky between the nearby model's bare limbs.
+          // Compact streets keep the heavier drawing for their single card.
+          const slim=portrait&&!initialLevel.compact,trunk=sides===8,birch=cell===8
+          const wood=birch&&trunk?'#d7d6c9':slim?'#646464':portrait?'#3d3c3a':'#424447'
+          const radius=(slim?(trunk?715:292):trunk?840:portrait?400:565)/width
           for(let j=0;j<4;j++){
             const f=j/4,g=f+.25
-            const thick=Math.max(1.35,(w+(v-w)*f)*radius)
+            const thick=Math.max(slim?.86:1.35,(w+(v-w)*f)*radius)
             const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
             line(c,left,top,right,end,thick,wood)
             if(portrait&&thick>(fine?2.2:1.8)){
