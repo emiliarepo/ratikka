@@ -67,3 +67,15 @@ test('only the same choice restores the saved reduction',()=>{
   for(const bad of [null,{},{...saved,steps:3},{...saved,chosen:'2'},{...saved,steps:-1},{...saved,wait:1}])
     assert.equal(settled(bad),false)
 })
+
+test('a phone does not fall to a step that needs other shaders, also not from an earlier visit',()=>{
+  const changes:number[]=[],saves:Settled[]=[],lowest=(index:number)=>Math.min(index,1)
+  const steady=createSteady(steps=>changes.push(steps),()=>{},state=>saves.push(state),lowest)
+  steady.choose(2)
+  for(let i=0;i<200;i++)steady.frame(165)
+  assert.deepEqual(changes,[0,1])
+  assert.equal(saves.at(-1)?.poor,true)
+  steady.choose(1,{chosen:1,steps:1,wait:20000,poor:true})
+  steady.choose(0)
+  assert.deepEqual(changes,[0,1,0,0])
+})

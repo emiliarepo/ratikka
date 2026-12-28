@@ -1,4 +1,4 @@
-import {validLevel,levels,startingReduction} from './levels.js'
+import {validLevel,levels,lowestStep,startingReduction} from './levels.js'
 
 const FIRST=20000,LONGEST=300000
 export interface Settled {
@@ -16,7 +16,7 @@ export function settled(value:unknown):value is Settled{
 
 /** Lower the picture one step at a time. Try the next step up after a steady
  * spell, waiting longer each time that step proves too much. */
-export function createSteady(apply:(steps:number)=>void,report:(line:string)=>void,save:(state:Settled)=>void){
+export function createSteady(apply:(steps:number)=>void,report:(line:string)=>void,save:(state:Settled)=>void,lowest=lowestStep){
   let chosen=-1,steps=0,wait=FIRST,poor=false,rest=5000,slow=0,good=0,since=Infinity
   let elapsed=0
   const gaps:number[]=[]
@@ -40,7 +40,7 @@ export function createSteady(apply:(steps:number)=>void,report:(line:string)=>vo
       chosen=index
       const prior=settled(last)&&last.chosen===chosen?last:undefined
       // Earn the extra render targets after a steady ride, even on a cold start.
-      steps=prior?.steps??startingReduction(index)
+      steps=Math.min(prior?.steps??startingReduction(index),index-lowest(index))
       wait=prior?.wait??FIRST
       poor=false
       since=Infinity
@@ -74,7 +74,7 @@ export function createSteady(apply:(steps:number)=>void,report:(line:string)=>vo
       }
       good=0
       if(++slow<2&&usual<=1000/15)return
-      if(steps<chosen){
+      if(steps<chosen-lowest(chosen)){
         if(since<60000)wait=Math.min(LONGEST,wait*2)
         since=Infinity
         change(steps+1)

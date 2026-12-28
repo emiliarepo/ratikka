@@ -85,6 +85,9 @@ const phoneFilm:Level={...presets[2],description:'Smoother edges, reflected ligh
   passes:2,grassReach:9,sharpen:false}
 export const levels:readonly Level[]=limitedMemory?[...presets.slice(0,3),phoneFilm]:presets
 export const maximum=levels.length-1
+/** The lowest step that a ride may fall to by itself. The one below has no sun shadows, lamp light or scanned stone, so
+ * every shader would be built anew. On a phone that takes 100 to 170 MB at once, and Safari closes the page. */
+export const lowestStep=(index:number)=>limitedMemory?Math.min(index,recommended):0
 export const startingReduction=(index:number)=>levels[index]===phoneFilm?1:0
 export const validLevel=(value:unknown):value is number=>
   typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=maximum
