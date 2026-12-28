@@ -252,12 +252,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // While a scene opens, everybody gets a body before anybody gets details.
     let quota=opening?PLAIN:1,waiting=false
     let up:(()=>void)|undefined,down:(()=>void)|undefined,made=false
+    // Leave one near slot free while two neighbours trade places in a group.
+    const groups=cast.some(entry=>entry.grouped)
     for(let i=0;i<cast.length;i++){
       const entry=cast[i],{away,body,id,person}=entry
       const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
       // At the back of a group the plain body still carries its bags. Keep the
       // closest faces detailed without opening another page for the whole group.
-      const level:Detail=within(1)&&(!entry.grouped||i<4)?2:within(0)&&(!entry.grouped||i<12)?1:0
+      const level:Detail=within(1)&&(!groups||i<3)?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
