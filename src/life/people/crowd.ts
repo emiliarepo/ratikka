@@ -1,3 +1,4 @@
+import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Form} from './body/clay.js'
@@ -75,6 +76,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
+  let dog:ReturnType<typeof dogs>|undefined
   let helps:ReturnType<typeof aids>|undefined
   let shade:Instance|undefined
   function footShade(){
@@ -218,6 +220,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }else if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
+    if(person.dog)(dog??=dogs(part))(standing(person),id,person.dog,distance,!person.speed)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
