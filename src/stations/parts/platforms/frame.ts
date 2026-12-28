@@ -102,6 +102,13 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
+/** The colours of the stations as the shaders count them. There are a few hundred, on hundreds of thousands of panels. */
+const tints=new Map<number,Color>()
+function tintOf(hex:number){
+  let tint=tints.get(hex)
+  if(!tint)tints.set(hex,tint=new Color(hex))
+  return tint
+}
 export const fullLight=[1,1,1,1]
 const frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
@@ -123,7 +130,6 @@ export interface Paving {tiles:readonly [number,number];stagger?:boolean;polish:
 export const pavingOf=new WeakMap<Texture,Paving>()
 
 export class Batch {
-  private tint=new Color()
   private quads=0
   private buffers=empty
   private polished=false
@@ -138,7 +144,8 @@ export class Batch {
   constructor(readonly world:Projection,readonly map?:Texture,private enclosure?:Enclosure,
               readonly projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){
-    const at=this.quads++*12,base=this.tint
+    const at=this.quads++*12
+    let base=tintOf(typeof color==='number'?color:color[0])
     if(at===this.buffers.positions.length){
       // Keep local coordinates and corner shades at full precision until clipping is complete.
       const size=Math.max(12*16,at*2)
@@ -149,14 +156,13 @@ export class Batch {
       this.buffers=next
     }
     const {positions,colors}=this.buffers
-    if(typeof color==='number')base.setHex(color)
     // Copying so few numbers with `set` takes longer than one by one.
     positions[at]=a[0];positions[at+1]=a[1];positions[at+2]=a[2]
     positions[at+3]=b[0];positions[at+4]=b[1];positions[at+5]=b[2]
     positions[at+6]=c[0];positions[at+7]=c[1];positions[at+8]=c[2]
     positions[at+9]=d[0];positions[at+10]=d[1];positions[at+11]=d[2]
     for(let j=0;j<4;j++){
-      if(typeof color!=='number')base.setHex(color[j])
+      if(typeof color!=='number')base=tintOf(color[j])
       const k=at+j*3
       colors[k]=base.r*light[j]
       colors[k+1]=base.g*light[j]

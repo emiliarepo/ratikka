@@ -52,7 +52,8 @@ export function lowRoofs(paths:unknown){
   }
   // Other streets can pass over the same railway on a bridge. Every point of the wires asks, so nothing is made for an answer.
   const near=(b:Band,p:Place,by:number)=>p.x>b.x0-by&&p.x<b.x1+by&&p.z>b.z0-by&&p.z<b.z1+by&&b.corners[0][1]>p.y+2
-  const over=(b:ReturnType<typeof lowBridge>,p:Place,by:number)=>Math.hypot(b.x-p.x,b.z-p.z)<b.size+by&&b.under(p.x,p.z)>p.y+2
+  // Nearly every point is far from every bridge, and comparing one axis is quicker than measuring.
+  const over=(b:ReturnType<typeof lowBridge>,p:Place,by:number)=>Math.abs(b.x-p.x)<b.size+by&&Math.hypot(b.x-p.x,b.z-p.z)<b.size+by&&b.under(p.x,p.z)>p.y+2
   return {
     /** Suspension wires and masts need more room than the roof leaves. */
     covered(p:Place){
