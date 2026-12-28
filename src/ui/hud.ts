@@ -17,7 +17,7 @@ interface Host {
   readonly tickets?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined}
   stage:{winter?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined},game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{drawCalls:number}}}}
   settings:{touch:boolean,contrast:boolean,fps:boolean}
-  input:{draw():void,keyFor(action:Prompt['action']):string|undefined,readonly axes:{power:number}}
+  input:{draw():void,keyFor(action:Prompt['action'],device?:'current'|'keyboard'):string|undefined,readonly axes:{power:number}}
   playing:boolean
   hidden:boolean
 }
@@ -115,8 +115,9 @@ export class HUD{
     this.prompt.dataset.do=p.action
     this.key.textContent=touch?'':key??''
     this.key.hidden=touch
-    if(touch)this.prompt.removeAttribute('aria-keyshortcuts')
-    else this.prompt.setAttribute('aria-keyshortcuts',key!)
+    const shortcut=this.app.input.keyFor(p.action,'keyboard')
+    if(shortcut)this.prompt.setAttribute('aria-keyshortcuts',shortcut)
+    else this.prompt.removeAttribute('aria-keyshortcuts')
     write('prompt-label',p.label)
     write('prompt-detail',p.detail??'')
   }

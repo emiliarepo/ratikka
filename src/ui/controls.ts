@@ -111,10 +111,10 @@ export class Controls{
     window.addEventListener('blur',()=>this.clear())
   }
   /** The control that runs a prompted action on the device in the player's hands. */
-  keyFor(action:Prompt['action']){
+  keyFor(action:Prompt['action'],device:'current'|'keyboard'='current'){
     const a=this.app
     if(this.pad.active)this.onPad=true
-    if(this.onPad&&this.pad.context)return padButton(this.pad.context,action==='ticket'?'transfer':action,!!a.settings.padSwap)
+    if(device==='current'&&this.onPad&&this.pad.context)return padButton(this.pad.context,action==='ticket'?'transfer':action,!!a.settings.padSwap)
     const code=Object.keys(commands).find(k=>commands[k]===action)
     return code&&cap(code)
   }

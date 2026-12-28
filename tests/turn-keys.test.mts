@@ -10,6 +10,15 @@ function player(over={}){
   const input=Object.assign(Object.create(Controls.prototype),{app,axes:{...axes},pad:{axes},desk:{sample(){}},holds:new Map(),keys:{},mx:0,my:0,turning:0})
   return {input,looks,turn:(dt:number):number=>input.sample(dt).turn}
 }
+test('the prompt keeps its keyboard shortcut when a pad takes over',()=>{
+  const {input}=player()
+  Object.assign(input.pad,{context:'drive',active:true})
+  assert.equal(input.keyFor('reverse'),'LB')
+  assert.equal(input.keyFor('reverse','keyboard'),'R')
+  assert.equal(input.keyFor('doors'),'X')
+  assert.equal(input.keyFor('doors','keyboard'),'Space')
+})
+
 for(const hz of [15,30,60,120])test(`${hz} Hz: an arrow key eases the turn in and out, and turns as far as it is held`,()=>{
   const {input,turn}=player(),speeds:number[]=[]
   let angle=0
