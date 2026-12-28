@@ -632,7 +632,10 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
     return ((sheet.sample(uv) as unknown as TextureNode).grad(vec2(pixel.mul(.25),0),vec2(0,pixel.div(6))) as unknown as Node<'vec4'>).toVar()
   }
   const back=layer(.31,5,wall),front=layer(.069,2,kind)
-  const colour=mix(back.rgb,front.rgb,front.a).toVar()
+  // The same dining set comes in brick red and slate blue. The wall
+  // chooses the finish without another drawing or texture sample.
+  const furniture=upper?select(kind.equal(9).and(wall.lessThan(5)),front.bgr,front.rgb):front.rgb
+  const colour=mix(back.rgb,furniture,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
   const bulb=upper?select(upper.and(seed.greaterThan(.66)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
