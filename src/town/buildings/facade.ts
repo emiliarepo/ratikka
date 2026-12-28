@@ -271,7 +271,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const glassID=hash(address).toVar(),fullRow=hash(vec2(seed,cell.y)).toVar()
     const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),dist=length(eye).toVar(),v=eye.div(dist).toVar()
     const refl=reflect(v.negate(),n).toVar()
-    const fade=smoothstep(.04,.44,dd.x.add(dd.y)).toVar(),close=one.sub(smoothstep(40,149,dist)).toVar()
+    const fade=smoothstep(.04,deep?.61:.44,dd.x.add(dd.y)).toVar(),close=one.sub(smoothstep(40,deep?218:149,dist)).toVar()
     const x=abs(uv.x.sub(.5)).toVar(),y=uv.y,floorNo=max(.1,field.z).toVar(),headRoom=floorNo.sub(wp.y).toVar()
     // Grounding and the separate, often rusticated granite plinth.
     // Dressed buildings carry the ground line outside each wall.
@@ -300,7 +300,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const worn=select(newbuild,.29,.49).add(renewal.mul(.48)).toVar()
     const clearWall=one.sub(smoothstep(56,167,dist))
     // Past the modelled trim keep the broad shadows, not the subpixel joints.
-    const middle=deep?min(dist.sub(28).div(38),float(300).sub(dist).div(95)).clamp(0,1).toVar():float(0)
+    const middle=deep?min(dist.sub(28).div(38),float(420).sub(dist).div(180)).clamp(0,1).toVar():float(0)
     const wash=noise(metres.mul(vec2(.21,.105)).add(seed)).sub(.5).toVar()
     const side=min(wp.x,field.w.sub(wp.x)).max(0)
     const end=one.sub(smoothstep(.02,.46,side)).mul(select(field.w.greaterThan(1.5),1,0))
@@ -450,9 +450,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }
       const sunny=max(dot(n,sunDir),0).toVar(),ray=(vec2(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y).div(max(sunny,.12)).clamp(vec2(-4),vec2(4))).toVar()
       const inSun=smoothstep(.02,.12,sunny).mul(sunBright).toVar()
-      const detailed=held(carved.and(tower.not()).and(dist.lessThan(185)))
+      const detailed=held(carved.and(tower.not()).and(dist.lessThan(deep?260:185)))
       // The depth fades in over a stretch of street, so nothing pops as a tram comes near.
-      const nearby=held(one.sub(smoothstep(126,182,dist)))
+      const nearby=held(one.sub(smoothstep(126,deep?260:182,dist)))
       const streetView=one.sub(smoothstep(67,112,dist)).mul(one.sub(night))
       if(!rooms)If(streetView.greaterThan(0).and(works.or(office)),()=>{
         // A course of granite runs level above the sloping foot of the wall.
@@ -1022,7 +1022,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const cream=vec3(.62,.54,.42),painted=select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35))))
           const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted).mul(one.sub(max(0,barEdge.sub(bars)).mul(.56)))
           const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),mirrored=float(1).toVar()
-          If(dist.lessThan(182),()=>{
+          If(dist.lessThan(deep?260:182),()=>{
             // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
             const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
             const bed=mix(mix(trim,wall,.4).mul(1.13),vec3(.74,.78,.84),snow)

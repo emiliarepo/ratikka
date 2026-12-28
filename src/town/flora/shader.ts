@@ -298,7 +298,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
     // Stagger neighbours without moving the outer edge beyond the resident tile.
-    const span=fade==='shrub'?float(20):clamp(end.mul(.45),16,64)
+    const span=fade==='shrub'?float(20):clamp(end.mul(.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
     shown.assign(travel)
@@ -365,10 +365,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         // Seen across a bay, single trees merge into a canopy. Lower
         // branches see the neighbouring crowns instead of the full sky.
         const top=smoothstep(.18,.93,uv().y.mul(2))
+        // Close to the overlap these cards represent sunlit individual
+        // trees. Reserve the darker stand colour for the distant forest.
+        const crown=mix(vec3(.54,.65,.59),vec3(.97,1,.87),top)
         const canopy=mix(vec3(.32,.43,.47),vec3(.69,.76,.72),top)
         const grove=smoothstep(190,470,distance(positionWorld,cameraPosition))
         const shade=mix(vec3(.58,.68,.78),vec3(.26,.39,.45),smoothstep(.06,.27,spray))
-        colour.mulAssign(mix(vec3(1),canopy.mul(mix(vec3(1),shade,grove)),leaf))
+        colour.mulAssign(mix(vec3(1),mix(crown,canopy.mul(shade),grove),leaf))
       }
       // Far trees are one picture. Wood is the part with hardly any green in it,
       // and neither the sun through the leaves nor their season may colour it.

@@ -218,7 +218,7 @@ export function createGround(u:GroundUniforms){
     down.assign(dFdy(p))
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
-    near.assign(one.sub(smoothstep(27,155,reach)))
+    near.assign(one.sub(smoothstep(27,initialLevel.deep?230:155,reach)))
     const vegetation=id.lessThan(3.5).or(id.equal(14)).toVar()
     const mineral=grains.sample(p.mul(.293/256)).rgb.toVar()
     const speck=noise(p.mul(6.2)).toVar(),scatter=noise(p.mul(.049)).toVar()
@@ -638,8 +638,8 @@ export function createGround(u:GroundUniforms){
     })
     // The existing track-bed map follows the actual rail curves and
     // excludes bridge spans. Its green channel holds footprints in snow.
-    If(id.equal(1).and(reach.lessThan(25)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
-      const close=one.sub(smoothstep(14,25,reach)).toVar()
+    If(id.equal(1).and(reach.lessThan(initialLevel.deep?62:25)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
+      const close=one.sub(smoothstep(14,initialLevel.deep?62:25,reach)).toVar()
       // Warp each repeat over several metres. A half-size footprint
       // keeps the cut ends visible from a grazing cab angle.
       const uv=q.add(mineral.gb.mul(.63)).div(LAWN_METRES)
@@ -661,10 +661,10 @@ export function createGround(u:GroundUniforms){
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
-    If(id.equal(1).and(reach.lessThan(85)).and(snow.lessThan(.01)),()=>{
+    If(id.equal(1).and(reach.lessThan(initialLevel.deep?148:85)).and(snow.lessThan(.01)),()=>{
       const row=dot(p,vec2(1.48,.67)).add(stain.mul(.63))
       const bent=sin(row).mul(.13).add(stain.sub(.5).mul(.39))
-      albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,85,reach)))))
+      albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,initialLevel.deep?148:85,reach)))))
     })
     If(vegetation.and(snow.greaterThan(0)).and(reach.lessThan(46)),()=>{
       const {mark,close}=tyrePaths(p,across,down)
