@@ -220,6 +220,7 @@ export class Player{
 
   constructor(stage:Stage,shell?:BootShell){
     this.stage=stage
+    ;(globalThis as {rider?:unknown}).rider=this
     // The stage reads this set on every frame, and the guard keeps it current.
     this.game=stage.game
     this.settings=settings
@@ -1006,6 +1007,7 @@ export class Player{
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
     const {display,city}=this.stage,size=display.domElement
+    ;(globalThis as {sayNote?:(line:string)=>void}).sayNote?.(step)
     if(!weighed)return trace.step(step)
     const {geometries,textures}=display.info.memory
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures (${canvas} MB drawn here), ${this.music()} MB music, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
