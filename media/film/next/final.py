@@ -3,7 +3,7 @@
 .venv/bin/python media/film/next/final.py check|film|wire|town|phone|atlas|cut|files --city CITY [--web WEB] [--width 1920] [--minutes 3.6] [--opening OPENING.mp4]
 check  finds cameras inside houses, cuts off the beat and captions on top of each other on this map
 film   records the shots that are missing. Exit code 3 says that some are left
-wire   takes the pantograph out of the first trailer's render, made by trailer/pantograph.py --width 1920
+wire   uses frames 168 to 278 from pantograph.py or trims a full opening
 town   writes the small Helsinki of this map for Blender
 phone, atlas  render in Blender. Exit code 3 says that pictures are left
 cut    puts the film and its 30-second cut together
@@ -61,7 +61,7 @@ def blend(args, name, frames, script, before, encode, more=()):
             continue
         if time.monotonic()-began > args.minutes*60 or not film.roomy():
             raise SystemExit(3)
-        run(BLENDER, '-b', '--factory-startup', '-P', HERE/script, '--', *before, folder, first, last, args.width)
+        run(BLENDER, '-b', '--factory-startup', '--python-exit-code', '1', '-P', HERE/script, '--', *before, folder, first, last, args.width)
     run('ffmpeg', '-y', '-v', 'error', '-framerate', kit.FPS, '-i', folder/'%04d.jpg', *more, *encode, '-c:v', 'h264_videotoolbox', '-b:v', film.RATE[args.width], *COLOUR, clip(args, name))
 
 
@@ -73,22 +73,39 @@ def main():
     parser.add_argument('--width', type=int, default=1920)
     parser.add_argument('--minutes', type=float, default=3.6)
     parser.add_argument('--opening', type=Path)
+    parser.add_argument('--compare', type=Path, help='Previous film to put above the new one in the review copy')
     args = parser.parse_args()
     kit.FPS, kit.BEAT = 30, 14
     interval.CITY = args.city.resolve()
     town, tv = OUT/'blend', 'scale=out_color_matrix=bt709:out_range=tv'
     film_, short = (OUT/f'cuts/vuorovali-{n}-{args.width}.mp4' for n in ('film', 'short'))
     if args.step == 'check':
-        print(*interval.check(interval.board())[0], sep='\n')
+        faults, _ = interval.check(interval.board())
+        for name, _, _, kind, text, small in interval.WORDS:
+            if name == 'borrow':
+                caption = film.words_kit.card(kind, text, small, args.width, town)
+                if caption.getbbox()[3] > caption.height/3:
+                    faults.append('Move the Senate Square caption into the sky above the bikes')
+        if faults:
+            raise SystemExit('\n'.join(faults))
     elif args.step == 'film':
         recorder(args, 'shoot', '--minutes', args.minutes)
         rest = left(args)
         print('Left:', *rest or ['nothing'])
         raise SystemExit(3 if rest else 0)
     elif args.step == 'wire':
-        run('ffmpeg', '-y', '-v', 'error', '-i', args.opening, '-vf', f'trim=start_frame=168:end_frame=280,setpts=PTS-STARTPTS,fps=30,scale={args.width}:-2',
-            '-frames:v', 4*kit.BEAT, '-c:v', 'h264_videotoolbox', '-b:v', film.RATE[args.width], *COLOUR, clip(args, 'wire'))
+        encode = ['-frames:v', str(4*kit.BEAT), '-c:v', 'h264_videotoolbox', '-b:v', film.RATE[args.width], *COLOUR, clip(args, 'wire')]
+        if args.opening:
+            run('ffmpeg', '-y', '-v', 'error', '-i', args.opening, '-vf',
+                f'trim=start_frame=168:end_frame=280,setpts=PTS-STARTPTS,fps=30,scale={args.width}:-2', *encode)
+        else:
+            folder = OUT.parent/'pantograph'/str(args.width)
+            frames = b''.join((folder/f'{i:04d}.jpg').read_bytes() for i in range(168, 280, 2))
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-',
+                            '-vf', 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709', *encode],
+                           input=frames, check=True)
     elif args.step == 'town':
+        town.mkdir(parents=True, exist_ok=True)
         run(sys.executable, HERE/'miniature.py', args.city, town)
     elif args.step == 'phone':
         blend(args, 'phone', 8*kit.BEAT, 'phone.py', [town, clip(args, 'glass'), clip(args, 'take')], ['-vf', tv])
@@ -105,15 +122,22 @@ def main():
                 f"[g][p1]blend=all_expr='min(255,A*(1-{soft(7, 20)})+B*{soft(0, 20)})'[m];[m][q1]concat=n=2,{tv},format=yuv420p")
         blend(args, 'home', 18*kit.BEAT, 'atlas.py', [town, camera, 56], ['-filter_complex', glow], ['-i', clip(args, 'bridge')])
     elif args.step == 'cut':
+        film_.parent.mkdir(parents=True, exist_ok=True)
         for music, out, more in ('cut', film_, []), ('short', short, ['--short']):
             if recorder(args, 'cut', '--music', MUSIC/f'vuorovali-{music}.m4a', '--out', out, *more):
                 raise SystemExit(1)
     else:
-        web = lambda source, name, *how: run('ffmpeg', '-y', '-v', 'error', '-i', source, *how, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT/'cuts'/name)
+        web = lambda source, name, *how: run('ffmpeg', '-y', '-v', 'error', '-i', source, *how, '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT/'cuts'/name)
         full, small = ['-crf', 20, '-maxrate', '24M', '-bufsize', '48M', '-c:a', 'copy'], ['-vf', 'scale=1280:-2', '-crf', 24, '-c:a', 'aac', '-b:a', '160k']
-        web(film_, 'trailer-6.mp4', *full)
-        web(film_, 'trailer-6-phone.mp4', *small)
-        web(short, 'trailer-6-short.mp4', *full)
+        web(film_, 'trailer-9.mp4', *full)
+        web(film_, 'trailer-9-phone.mp4', *small)
+        web(short, 'trailer-9-short.mp4', *full)
+        if args.compare:
+            # Hold the last card of the shorter film. Only the new score plays.
+            pair = ('[0:v]scale=1080:608,setsar=1,tpad=stop_mode=clone:stop=-1[a];'
+                    '[1:v]scale=1080:608,setsar=1[b];[a][b]vstack=shortest=1[out]')
+            web(args.compare, 'stacked.mp4', '-i', film_, '-filter_complex', pair, '-map', '[out]', '-map', '1:a',
+                '-crf', 22, '-maxrate', '4250k', '-bufsize', '6000k', '-c:a', 'copy')
 
 
 if __name__ == '__main__':

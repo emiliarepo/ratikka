@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
 | Retaining walls keep the approach to a tunnel open at its surveyed grade | `tests/test_retaining_stage.py` checks the gap at Siniviiva, the packed ground and the wall beside the way. |

@@ -34,7 +34,7 @@ def studio(city, web, width):
         def page(upright=False):
             size = dict(viewport=dict(width=width, height=width*9//16))
             if upright:  # A phone, as tall as it will stand in the film.
-                size = dict(viewport=dict(width=390, height=844), device_scale_factor=width*9/16*.92/844, is_mobile=True, has_touch=True)
+                size = dict(viewport=dict(width=390, height=844), device_scale_factor=width*9/16*.92/844)
             p = browser.new_page(**size)
             p.set_default_timeout(180_000)
             p.errors = []

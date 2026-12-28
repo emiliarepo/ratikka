@@ -86,9 +86,12 @@ def main():
         import interval
         interval.CITY = args.cuts.resolve()
         rows = interval.board()
-        cuts = {round(at*14) for at, _ in interval.check(rows)[1].values()}
-        first = interval.check(rows)[1]['mosaic'][0]
-        cuts |= {round((first+i)*14) for i in range(5)}
+        _, timing = interval.check(rows)
+        cuts = {round(at*14) for at, _ in timing.values()}
+        for _, _, shots in rows:
+            for shot in shots:
+                first = timing[shot['name']][0]
+                cuts.update(round((first+beat)*14) for beat, _, _ in shot.get('tiles', []))
     for video in args.videos:
         n, found = faults(video, cuts)
         kinds = {}

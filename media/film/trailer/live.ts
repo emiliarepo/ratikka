@@ -30,6 +30,8 @@ type TrailerShot=FilmShot & {
   play?:string
   /** For `person`, the walker to follow: with a pram, in a wheelchair, or anybody. */
   aid?:'pram'|'chair'|'stick'|''
+  /** Keep a passing tram behind one pedestrian, whichever side of the tracks they take. */
+  tracksBehind?:boolean
   /** For the frame `poster`: an advert by name at a Metro station, seen first from `near`. `nth` picks one of its copies.
       Positions are metres out from the middle of the paper, left on it and up. */
   poster?:{station:string;name:string;near:[number,number,number];nth?:number}
@@ -72,7 +74,7 @@ type TrailerApp=RecorderApp & {
     waitForScans():Promise<void>
     act:{play?(dt:number,ctx:TrailerContext):void}
     hold:{begin():void;end():void}; scenes:{summon(id:string):void}
-    camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
+    camera:TrailerCamera; city:TrailerCity; life:{cars:TrailerCar[];people:TrailerWalker[]}
     layers:Record<string,{visible:boolean}>
     table:{at(time:number):{key:string;s:number;speed:number}[]}
     routes:Record<string,{first:number;pose(s:number,lateral?:number):TrailerPose}>
@@ -296,9 +298,16 @@ async () => {
         next.station=()=>s;next.rig=undefined
         await settle([c.x,c.y,c.z],[c.x+c.tx,c.y,c.z+c.tz])
         for(let i=0;i<8;i++)director.frame(0,1/8)
+        const alone=(p:TrailerWalker)=>!stage.life.people.some(q=>q.id!==p.id&&Math.hypot(q.x-p.x,q.z-p.z)<3)
+        const parallel=(p:TrailerWalker)=>Math.abs(Math.sin(p.yaw)*c.tx+Math.cos(p.yaw)*c.tz)>.93
         walker=stage.life.people.filter(p=>(next.aid?p.aid===next.aid:!p.aid)&&p.speed>.6&&Math.hypot(p.x-c.x,p.z-c.z)<70)
+          .filter(p=>!next.tracksBehind||parallel(p)&&alone(p)&&Math.abs(p.y-c.y)<2)
           .sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0]
-        if(walker)travel=travel.map(v=>v-next.s+s)
+        if(walker&&next.tracksBehind&&next.cam){
+          const dx=walker.x-c.x,dz=walker.z-c.z,across=dx*Math.cos(walker.yaw)-dz*Math.sin(walker.yaw)
+          for(const eye of next.cam.eye)eye[2]=Math.sign(across)*Math.abs(eye[2])
+          travel=travel.map(v=>v-next.s+s+dx*c.tx+dz*c.tz-7)
+        }else if(walker)travel=travel.map(v=>v-next.s+s)
       }
       if(!walker)throw Error('Nobody came along for '+next.name)
       follow={...walker}
@@ -482,11 +491,10 @@ async () => {
         await city.prepare({x:p.eye[0],z:p.eye[2]},undefined,true)
         await settle(p.eye,p.look)
       }
-      for(let i=0;i<600&&!stage.life.region;i++)await new Promise(resolve=>setTimeout(resolve,50))
       if(next.play)stage.scenes.summon(next.play)
       for(let i=0;i<(next.warm??0)*15;i++)expose(0,1/15)
       for(let i=0;i<3;i++)expose(0,1/60)
-      return [found,canvas.width,canvas.height,!!stage.life.region]
+      return [found,canvas.width,canvas.height]
     },
     /** What the camera ran into, by picture. */
     touched:()=>touched,
