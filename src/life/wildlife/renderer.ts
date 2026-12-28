@@ -1,3 +1,4 @@
+import {silhouette, wheel, type perches} from './roost.js'
 import * as T from 'three'
 import {instantiateWildlifeRig, poseWildlife, type WildlifeRigInstance} from './animate.js'
 import {createWildlifeRigs, type AnimalRigDef, type Species} from './models.js'
@@ -86,6 +87,7 @@ export function wildlifeRenderer() {
     return {rig, parts, far}
   }
   const animals = new Map(Object.values(createWildlifeRigs()).map(def => [def.species, model(def)]))
+  const flock = batch('Evening flock', silhouette(), false)
   const wake = batch('Wake', new T.RingGeometry(.975, 1, 24).rotateX(-Math.PI/2), false, ripple)
   const ring = new T.Object3D()
   function draw(a: Animal, light: boolean) {
@@ -109,7 +111,7 @@ export function wildlifeRenderer() {
       far.setMatrixAt(far.count++, root.matrix)
       return
     }
-    poseWildlife(rig, a.species, a.swimming ? 'swim' : a.state, a.phase, a.spread)
+    poseWildlife(rig, a.species, a.swimming ? 'swim' : a.sentinel && a.state==='idle' ? 'alert' : a.state, a.phase, a.spread)
     root.updateMatrixWorld(true)
     for (const {mesh, node} of parts) {
       if (node.visible && node.parent!.visible) mesh.setMatrixAt(mesh.count++, node.matrixWorld)
@@ -117,6 +119,7 @@ export function wildlifeRenderer() {
   }
   return {
     group, draw,
+    roost(seats:ReturnType<typeof perches>,clock:number) { wheel(flock,seats,clock) },
     reset() { for (const b of batches) b.count = 0 },
     flush() {
       for (const b of batches) {

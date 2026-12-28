@@ -15,6 +15,8 @@ export interface HabitatSample {
   yaw: number
   scale: number
   seed: number
+  sentinel?: boolean
+  feeding?: boolean
   swimming: boolean
 }
 
@@ -162,11 +164,11 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
       spread = species === 'swan' ? 2.2 : 1.48
     } else if (dusk && (square.has(kind) || park.has(kind)) && roll < .24) {
       species = 'jackdaw'
-      count = 5 + key % 4
+      count = 3 + key % 2
       spread = 1.28
     } else if (square.has(kind) && cafes.some(([u,v]) => (x-u)**2 + (z-v)**2 < 24**2) && roll < .65) {
       species = 'seagull'
-      count = 2
+      count = 3
     } else if (woods.has(kind)) {
       if (!deer && roll < .12 && around.filter(([dx, dz]) => {
         const p = ground.surface(x + dx * 10, z + dz * 10)
@@ -183,13 +185,14 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
     } else if (kind === 'meadow' && season === 'summer' && geese < 6 && roll < .55 &&
       around.some(([dx,dz]) => wet(ground, ground.surface(x + dx * 36, z + dz * 36)))) {
       species = 'goose'
-      count = 4 + key % 3
-      spread = 2.1
+      count = 14 + key % 7
+      spread = 1.53
     } else if (centre.y < 5 && around.some(([dx, dz]) => wet(ground, ground.surface(x + dx * 11, z + dz * 11)))) {
       species = roll < .52 ? 'seagull' : roll < .8 || season !== 'summer' || geese >= 6 ? 'duck' : 'goose'
       count = species === 'goose' ? 3 : 2 + (key & 1)
     } else if (park.has(kind)) {
-      if (!hedgehog && !winter && night && roll < .21) species = 'hedgehog'
+      if (night && kind === 'meadow' && roll < .53 && (hedgehog || roll >= .21)) { species = 'rabbit'; count = 3 + key % 4 }
+      else if (!hedgehog && !winter && night && roll < .21) species = 'hedgehog'
       else if (kind === 'meadow' && roll < .32) { species = 'rabbit'; count = 2 }
       else if (roll < .23) species = 'hare'
       else if (roll < .39) { species = 'rabbit'; count = 1 + (key & 1) }
@@ -208,7 +211,7 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
     for (let mate = 0; mate < count && animals.length < cap; mate++) {
       const id = key + mate * 71
       const angle = yaw + mate * 2.4
-      const gap = mate ? spread * (.9 + random(id + 6) * .45) : 0
+      const gap = mate ? spread * Math.sqrt(mate) * (.9 + random(id + 6) * .45) : 0
       const px = x + Math.sin(angle) * gap, pz = z + Math.cos(angle) * gap
       if (px < x0 || pz < z0 || px >= x0 + SIZE || pz >= z0 + SIZE) continue
       const sp = mate && species === 'whitetail_buck' ? 'whitetail_doe' : mate === 1 && species === 'duck' ? 'mallard_hen' : species
@@ -220,8 +223,9 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
       }
       // Ponds keep their own level. The open sea is drawn at one plane above its bed.
       const foot = ground.surface(px, pz)
+      if ((sp === 'goose' || sp === 'rabbit') && kind === 'meadow' && foot.kind !== kind) continue
       const y = swimming ? Math.max(ground.meta?.sea ?? .2, foot.y) : foot.y
-      animals.push({species:sp, x:px, y, z:pz, yaw:yaw + random(id + 7) - .5,
+      animals.push({sentinel:sp==='goose'&&mate===0, feeding:sp==='seagull'&&!swimming&&count===3&&square.has(kind),species:sp, x:px, y, z:pz, yaw:yaw + random(id + 7) - .5,
         scale:.93 + .14 * random(id + 9), seed:id, swimming})
       if (swimming) waterfowl++
       if (sp === 'goose') geese++

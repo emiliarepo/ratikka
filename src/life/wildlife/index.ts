@@ -1,3 +1,4 @@
+import {perches} from './roost.js'
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
 import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
 import {trackIndex, type Line} from './tracks.js'
@@ -29,7 +30,7 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
   let cache = new WeakMap<Tile, Animal[]>()
   let season = ''
   function update(frame: WildlifeFrame) {
-    const period = gathering(frame.season, frame.clock) ? 'autumn dusk' : frame.season
+    const period = gathering(frame.season, frame.clock) ? 'autumn dusk' : frame.season + (frame.clock%86400 >= 19*3600 || frame.clock%86400 < 6*3600 ? ' night' : '')
     if (season !== period) {
       cache = new WeakMap()
       season = period
@@ -40,12 +41,20 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
     const range = detail === 0 ? 72 : detail === 1 ? 103 : 136
     const dt = Math.min(.125, frame.dt)
     const ix = Math.floor(focus.x / SIZE), iz = Math.floor(focus.z / SIZE)
+    let roost:ReturnType<typeof perches>|undefined, best=150**2
     visible.length = 0
     renderer.reset()
     for (let tx = ix - 1; tx <= ix + 1; tx++) for (let tz = iz - 1; tz <= iz + 1; tz++) {
       if (cellDistance(focus.x, focus.z, tx, tz) > range + 18) continue
       const tile = ground.tiles.get(tx + '_' + tz)
       if (!tile) continue
+      if (period === 'autumn dusk') {
+        const seats = perches(tile)
+        if (seats.length >= 42) {
+          const d = (seats[0].x-focus.x)**2 + (seats[0].z-focus.z)**2
+          if (d < best) { best=d; roost=seats }
+        }
+      }
       let list = cache.get(tile)
       if (!list) {
         list = sampleTileHabitats(ground, tx, tz, frame.season, clock, frame.fronts).map(sample => settle(ground, sample))
@@ -64,6 +73,7 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
     if (visible.length > limit) visible.sort((a, b) => a.d2 - b.d2)
     for (let i = 0; i < Math.min(limit-crossing.length, visible.length); i++) renderer.draw(visible[i], light)
     for(const a of crossing)renderer.draw(a,light)
+    if (roost) renderer.roost(roost,clock)
     renderer.flush()
   }
   return {group: renderer.group, crossing, update, dispose: renderer.dispose}
