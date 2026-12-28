@@ -39,6 +39,23 @@ test('without a Metro world the existing E/T/R tram actions are never intercepte
     for (const action of ['transfer', 'board', 'wait', 'reverse', 'doors']) assert.equal(client.action(action), false);
 });
 
+test('a Metro ride readies the whole of its own train before the cover lifts, sealed or not',async()=>{
+    for(const sealed of [true,false]){
+        const asked:unknown[]=[],group={},network={car:undefined as unknown,sealedStart:()=>sealed,journey:{start(){}}}
+        const app={loading:false,shift:null,save(){},calm(){},done:undefined as Promise<void>|undefined,
+            loadJourney(_:string,work:()=>Promise<void>){return app.done=work()},
+            stage:{hold:{end(){}},display:{},async prepareStreets(...args:unknown[]){asked.push(args)}}}
+        const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{app,network,
+            async preparePosition(){},occupy(){},
+            // The train exists from the first picture on.
+            async settle(){network.car={model:{group}}}})
+        client.launch({mode:'drive',direction:1,index:0,time:43200})
+        await app.done
+        assert.deepEqual(asked,[[sealed,group]])
+        assert.equal((asked[0] as unknown[])[1],group)
+    }
+})
+
 test('Central A and inclined B reach either other floor in one ride',t=>{
     fakeDOM(t)
     const bank=createCompassLifts((s,d)=>centralBankWorld([centralBankRun+s,17.8,d]))
