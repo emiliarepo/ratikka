@@ -52,6 +52,17 @@ ${made}${linked}for ( let i = 0; i < 32; i ++ ) Object.defineProperty( Node.prot
 `+shaders.slice(end)
 await writeFile(nodes,shaders)
 
+const gpu=path.join(destination,'build/three.webgpu.js')
+let programs=await readFile(gpu,'utf8')
+// Use short names at generation time. Rewriting the whole shader after
+// building it would keep a second copy just as the compiler needs room.
+for(const [long,short] of [['nodeVar','rV'],['nodeConst','rC'],['nodeUniform','rU']] as const){
+  const token="'"+long+"'"
+  if(programs.split(token).length!==2)throw Error('Check automatic shader names in this Three.js: '+long)
+  programs=programs.replace(token,"( this.renderer.limitedMemory && this.renderer.backend.isWebGPUBackend ? '"+short+"' : "+token+" )")
+}
+await writeFile(gpu,programs)
+
 // Three's own loader for compressed textures, and what unpacks them. Its folders stay, since it finds its parts by them.
 const addons=new Set(['loaders/KTX2Loader.js'])
 for(const name of addons){

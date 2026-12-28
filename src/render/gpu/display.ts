@@ -67,6 +67,47 @@ class SignMaterial extends MeshBasicNodeMaterial {
   }
 }
 
+interface Program {stage:string;code:string}
+interface Programs {
+  get(program:Program):{module?:GPUProgrammableStage}
+  createProgram(program:Program):void
+  destroyProgram(program:Program):void
+}
+
+/** Three already shares live programs. Between the menu and the first ride
+ * a handful lose their last user, then come straight back. Hand those
+ * modules to their next owner, keeping at most one large shader's text. */
+export function reusePrograms(backend:Programs){
+  const {createProgram,destroyProgram}=backend
+  const recent=new Map<string,GPUProgrammableStage>()
+  let length=0
+  backend.createProgram=program=>{
+    const module=recent.get(program.code)
+    if(!module)return createProgram.call(backend,program)
+    backend.get(program).module=module
+    recent.delete(program.code)
+    length-=program.code.length
+  }
+  backend.destroyProgram=program=>{
+    const {module}=backend.get(program),{code}=program
+    if(module&&program.stage!=='compute'&&!recent.has(code)){
+      recent.set(code,module)
+      length+=code.length
+      for(const key of recent.keys()){
+        if(length<=256*1024&&recent.size<=32)break
+        recent.delete(key)
+        length-=key.length
+      }
+    }
+    destroyProgram.call(backend,program)
+  }
+  return ()=>{
+    recent.clear()
+    backend.createProgram=createProgram
+    backend.destroyProgram=destroyProgram
+  }
+}
+
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_geometries:{has(shape:BufferGeometry):boolean;initGeometry(shape:BufferGeometry):void}
   _attributes:{get(of:object):{version?:number};update(of:object,kind:number):void};_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
@@ -299,6 +340,7 @@ export class Display extends WebGPURenderer {
   recorder:Recorder|undefined
   /** Leaves out what Three need not do for a shape that only moved. */
   moved:ReturnType<typeof drawMoved>|undefined
+  releaseMenuPrograms?():void
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
   /** Takes canvas pictures off the graphics card once they are far behind. */
@@ -626,6 +668,7 @@ export class Display extends WebGPURenderer {
     }
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl){
+      if(lowMemory)this.releaseMenuPrograms=reusePrograms(backend as unknown as Programs)
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
     }

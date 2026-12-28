@@ -5,6 +5,7 @@ import {Fn,abs,bool,cameraPosition,clamp,dot,float,fwidth,instanceColor,max,norm
 import {streetRoom} from '../shopfronts/room.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
+import {limitedMemory} from '../../../render/levels.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 
 // Unlabelled display cases behind the bronze frames. The room is sampled
@@ -36,10 +37,11 @@ export function displays(){
     const room=streetRoom(pane,dir,code.y,code.z,bool(true),night,max(size.x,size.y))
     const n=normalWorldGeometry,reflected=reflect(positionWorld.sub(cameraPosition).normalize(),n)
     const edge=pow(one.sub(clamp(normalize(ray).z,0,1)),2)
-    // These arches appear in the shop reflection pass itself. Read the
+    // Phones use a dimmer sky to keep the room visible. Elsewhere read the
     // street grid directly so the pass never samples its own target.
-    const street=houseView(positionWorld,reflected,skyAt(tones,reflected),tones.sunDir)
-    return room.add(street.mul(edge.mul(.55).add(.16)))
+    const sky=skyAt(tones,reflected)
+    const street=limitedMemory?sky:houseView(positionWorld,reflected,sky,tones.sunDir)
+    return room.add(street.mul(edge.mul(.55).add(limitedMemory?.08:.16)))
   })()
   function make(list:readonly DisplayCase[]){
     if(!list.length)return

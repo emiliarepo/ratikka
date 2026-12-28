@@ -64,7 +64,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'|'releaseMenuPrograms'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -353,7 +353,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     /** Whether something in view is still left out. A paused game must keep drawing. */
     get busy(){return on&&(after>0||[...working,...queue].some(item=>item.seen))},
     /** Start holding once a few whole pictures have been drawn. */
-    begin(pictures=3){on=true;after=pictures},
+    begin(pictures=3){
+      display.releaseMenuPrograms?.()
+      display.releaseMenuPrograms=undefined
+      on=true
+      after=pictures
+    },
     /** Draw everything at once again, as behind a loading cover. */
     end(){on=false},
     /** Whether this has been in the picture as it is now, and so will not be left out. */
