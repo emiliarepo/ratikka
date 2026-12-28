@@ -50,6 +50,7 @@ export interface Form {
 }
 interface Sky {season:Season;weather:Weather;live:boolean}
 export interface TripPages {
+  readonly type:string
   readonly stage:{game:Session;table:DutyTable;routes:Routes}
   readonly page:HTMLElement
   readonly nested:boolean
@@ -286,7 +287,7 @@ export class Trip{
         if(e.key!=='Enter'||e.isComposing)return
         // The result takes the focus, and the same key press must not start the trip there.
         e.preventDefault()
-        page.querySelector<HTMLButtonElement>('.trip-found button')?.click()
+        if(!e.repeat)page.querySelector<HTMLButtonElement>('.trip-found button')?.click()
       }
     }
     const selection=this.selection()
@@ -481,12 +482,15 @@ export class Trip{
     let ground:Spot['ground']
     // Without city data the trip itself reports the problem.
     try{ground=await landing({...spot.point},this.g,stop)}catch{return}
-    if(this.form.spot!==spot)return
+    if(this.form.spot!==spot||this.pages.type!=='trip')return
     spot.ground=ground
     if(ground)return
     spot.note='No safe place to stand here'
+    if(this.sub)return
     this.render('keep')
-    this.pages.page.querySelector<HTMLElement>('[data-main]')?.focus({preventScroll:true})
+    const {page}=this.pages
+    const target=page.querySelector<HTMLElement>('[data-main]')??page.querySelector<HTMLElement>('#heading')
+    target?.focus({preventScroll:true})
   }
   /** A tram or train on the map, or found by its number. */
   board({uid}:Pick<ActiveRun,'uid'>,frame:'local'|'keep'='keep'){
@@ -633,6 +637,8 @@ export class Trip{
       }
       const [h,m]=n.value.split(':').map(Number)
       this.setTime(Math.floor(this.time/86400)*86400+h*3600+m*60)
+      // Changing focus commits the time just before the next button receives its click.
+      return this.update()
     }else return
     this.again(n.id)
   }
@@ -672,7 +678,7 @@ export class Trip{
         Object.assign(f,{key:d.key,index:f.index&&stop>=first&&stop<=last?stop:first})
       }
       this.render(f.spot?'keep':'line')
-      this.pages.page.querySelector<HTMLElement>('[data-line="'+line+'"]')?.focus({preventScroll:true})
+      this.pages.page.querySelector<HTMLElement>('[data-line="'+line+'"]')?.focus()
     }else if(action==='way'){
       const from=this.direction,to=this.pages.directions.find(d=>d.key===value),call=f.spot?.lines.get(from.line)?.find(c=>c.key===value)
       if(!to)return true
@@ -738,8 +744,9 @@ export class Trip{
     if(mode==='walk'&&spot?.search&&spot.ground===undefined){
       // Pressed before the ground was read. Nobody should start against a wall for being quick.
       void spot.search.then(()=>{
+        if(!spot.search)return
         delete spot.search
-        if(this.form.spot===spot&&spot.ground!==null)this.launch(mode)
+        if(this.pages.type==='trip'&&!this.sub&&this.form.spot===spot&&spot.ground!==null)this.launch(mode)
       })
       return
     }

@@ -140,6 +140,7 @@ export class Controls{
     const a=this.app,c=e.code,command=commands[c]
     const target=e.target instanceof Element?e.target:null
     if(e.defaultPrevented||e.metaKey||e.ctrlKey||a.loading||a.interrupted)return
+    if(e.repeat&&e.key==='Enter'){e.preventDefault();return}
     if(e.repeat&&(command||!this.keys[c])){
       if(a.playing&&(command||move.includes(c)))e.preventDefault()
       return
