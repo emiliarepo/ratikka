@@ -954,6 +954,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
+    // What loading left behind goes while the tiles come, and what the tiles left before the first frame.
+    if(limitedMemory)void collect()
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     note('city tiles')
@@ -973,6 +975,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
     await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
+    if(limitedMemory&&gameMode!=='menu')await collect()
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
