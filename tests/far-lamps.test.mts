@@ -91,3 +91,14 @@ test('both lamp scales share one binding and refreshing either preserves the oth
   assert.ok(!data.subarray(0,half).some(Boolean))
   assert.ok(data.subarray(half).some(Boolean))
 })
+
+test('park lanterns and street arms use the same height and light across districts',()=>{
+  for(const x of [-8000,200,700]){
+    const path=shine('post',.62,x,0,0,0)!,street=shine('post',1,x,0,0,0)!
+    assert.equal(path[1],5.04)
+    assert.equal(street[1],7.89)
+    assert.ok(path[6]<street[6])
+    const tile={props:[['light',x,0,0,0,.62],['light',x,0,0,0,1]]} as unknown as Tile
+    assert.deepEqual(streetLights(tile),[path,street])
+  }
+})
