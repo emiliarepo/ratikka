@@ -27,6 +27,7 @@ export interface ControlPlayer extends PadPlayer {
   action:(name:ControlCommand)=>void
 }
 
+type Hold=number|'Enter'|' '|'click'
 const endEvents:readonly ('pointerup'|'pointercancel'|'lostpointercapture')[]=['pointerup','pointercancel','lostpointercapture']
 const commands:Partial<Record<string,ControlCommand>>={
   KeyG:'bird',KeyN:'photo',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'trip',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
@@ -54,7 +55,8 @@ export class Controls{
   readonly touch:HTMLElement
   keys:Partial<Record<string,boolean>>={}
   readonly pointers=new Map<number,[number,number]>()
-  readonly holds=new Map<number,HTMLElement>()
+  readonly holds=new Map<Hold,HTMLElement>()
+  private clickLeft=0
   mx=0
   my=0
   /** Turn by keys, from -1 to 1. It eases in and out, so the view neither starts nor stops with a jerk. */
@@ -107,7 +109,23 @@ export class Controls{
     this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&(app.metro||app.stage.lens.bird||!this.desk.double(e)))app.action('reset')}
     this.touch.onpointerdown=e=>this.press(e)
     this.touch.onpointermove=e=>this.stick(e)
-    for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e))
+    this.touch.onkeydown=e=>{
+      if(e.key!=='Enter'&&e.key!==' '||e.altKey||e.ctrlKey||e.metaKey)return
+      if(!(e.target instanceof HTMLButtonElement&&e.target.dataset.hold))return
+      e.preventDefault()
+      if(!e.repeat)this.hold(e.key,e.target)
+    }
+    this.touch.onkeyup=e=>{if(e.key==='Enter'||e.key===' ')this.release(e.key)}
+    this.touch.addEventListener('focusout',e=>{
+      for(const [id,b] of this.holds)if(typeof id==='string'&&b===e.target)this.release(id)
+    })
+    this.touch.onclick=e=>{
+      // Assistive activation has no corresponding up event. Give it a short press.
+      if(e.detail||!(e.target instanceof HTMLButtonElement&&e.target.dataset.hold))return
+      this.hold('click',e.target)
+      this.clickLeft=.12
+    }
+    for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e.pointerId))
     window.addEventListener('blur',()=>this.clear())
   }
   /** The control that runs a prompted action on the device in the player's hands. */
@@ -123,7 +141,7 @@ export class Controls{
     this.desk.clear()
     for(const [id,b] of this.holds){
       b.classList.remove('pressed')
-      if(b.hasPointerCapture(id))b.releasePointerCapture(id)
+      if(typeof id==='number'&&b.hasPointerCapture(id))b.releasePointerCapture(id)
     }
     for(const id of this.pointers.keys())if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id)
     const g=this.app.game
@@ -196,21 +214,26 @@ export class Controls{
     }
     this.pointers.set(e.pointerId,[x,y])
   }
+  private hold(id:Hold,b:HTMLElement){
+    this.release(id)
+    this.holds.set(id,b)
+    b.classList.add('pressed')
+  }
   press(e:PointerEvent){
     if(!(e.target instanceof Element))return
     const b=e.target.closest('[data-hold]')
     if(!(b instanceof HTMLElement))return
     b.setPointerCapture(e.pointerId)
-    b.classList.add('pressed')
-    this.holds.set(e.pointerId,b)
+    this.hold(e.pointerId,b)
     if(b.dataset.hold==='pad'){this.stickId=e.pointerId;this.stick(e)}
     e.preventDefault()
   }
-  release(e:Pick<PointerEvent,'pointerId'>){
-    const b=this.holds.get(e.pointerId)
-    if(b)b.classList.remove('pressed')
-    this.holds.delete(e.pointerId)
-    if(this.stickId===e.pointerId){
+  release(id:Hold){
+    const b=this.holds.get(id)
+    if(!b)return
+    this.holds.delete(id)
+    if(![...this.holds.values()].includes(b))b.classList.remove('pressed')
+    if(this.stickId===id){
       this.stickId=null
       this.mx=this.my=0
       const lever=el('lever')
@@ -234,7 +257,7 @@ export class Controls{
     this.last=key
     const t=this.touch
     t.hidden=!a.playing||!a.settings.touch||!!a.stage.lens.free||a.hidden
-    for(const pointerId of this.holds.keys())this.release({pointerId})
+    for(const id of this.holds.keys())this.release(id)
     if(t.hidden)return
     if(a.stage.lens.bird)t.innerHTML=birdPad
     else if(mode==='walk'||(!a.metro&&g.standing)){
@@ -251,6 +274,10 @@ export class Controls{
   sample(dt:number):ControlAxes{
     const a=this.app,g=a.stage.game,k=this.keys
     const x=this.axes
+    if(this.holds.has('click')){
+      if(this.clickLeft<=0)this.release('click')
+      else this.clickLeft-=dt
+    }
     const pad=this.pad.axes
     let press=pad.power,brake=pad.brake
     for(const b of this.holds.values()){
