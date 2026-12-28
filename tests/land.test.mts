@@ -146,3 +146,20 @@ test('a late mirror refresh fades back in without an extra draw',()=>{
   assert.ok(land.freshness(0,false,false,false)>.97)
   land.dispose()
 })
+
+test('shore distance ignores the viewing direction and traffic follows the street survey',()=>{
+  const land=createLand(.2),eye={x:-96,y:3,z:96}
+  const tiles=new Map([['-1_0',tile(-1,0,flat(-160))],['0_0',tile(0,0,flat(1000))]])
+  land.update(eye,tiles,1,false)
+  assert.ok(land.surroundings(eye).distance<10)
+  assert.ok(land.surroundings({...eye,y:210}).distance>200)
+  assert.equal(land.surroundings(eye).density,0)
+  const road={...tile(0,0,flat(1000)).tile,dim:194,factor:1,ground:new Uint8Array(194**2).fill(7)}
+  tiles.set('0_0',{tile:road})
+  land.update(eye,tiles,2,false)
+  const at=(x:number)=>land.surroundings({...eye,x})
+  assert.ok(at(95).density>at(-95).density)
+  assert.ok(Math.abs(at(1).density-at(-1).density)<.03)
+  assert.equal(at(180).distance,Math.hypot(160,2.8))
+  land.dispose()
+})
