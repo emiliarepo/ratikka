@@ -247,6 +247,18 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
+      if(street){
+        // The portrait bakes in the shade between sprays. Restore its
+        // diffuse albedo and turn the crown towards the same open sky.
+        const summer=select(broad,u.broadleaf.mul(u.autumn.oneMinus()),0)
+        // A flat crown sees too little of the high sun and too much
+        // low light through the whole sheet in the evening.
+        const high=u.sky?smoothstep(.22,.68,u.sky.sunDir.y).mul(u.sky.sunBright):float(0)
+        const skylight=u.sky?mix(.82,1,u.sky.sunBright):float(1)
+        const exposure=mix(vec3(1.01,1.11,1.18).mul(skylight),vec3(1.73,2.1,1.96),high)
+        tint.mulAssign(mix(vec3(1),exposure,summer))
+        facing.addAssign(up().mul(summer.mul(.09)))
+      }
       if(fade==='shrub'){
         // Grass receives light from above, even at the foot of the tuft.
         // A crown's outward normals turn that part away from the sky.
@@ -269,12 +281,15 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         shown.mulAssign(select(uv().x.lessThan(0),u.broadleaf,1))
         const bark=at.x.greaterThan(.75)
         const leaves=at.y.greaterThan(.75).and(at.x.lessThan(.5))
+        // Each spray enters as a unit at a slightly different distance.
+        const order=attribute<'vec3'>('color','vec3').g
+        shown.assign(select(leaves,smoothstep(order.mul(.56),order.mul(.56).add(.44),shown),shown))
         // The same exposed side collects blown snow on every trunk,
         // independent of tree rotation and of the direction of view.
         const outward=normalize(matrix.mul(vec4(normalGeometry,0)).xyz)
         const drift=smoothstep(.78,.99,dot(outward,vec3(-.84,.22,.49)))
         close.assign(vec3(select(bark,drift.mul(u.broadleaf.oneMinus()),0),select(leaves,1,0),-2))
-        const green=vec3(.62,.86,.54)
+        const green=vec3(.304,.43,.32)
         const foliage=mix(own,own.mul(green),u.broadleaf.mul(u.autumn.oneMinus()))
         tint.assign(select(bark,vec3(.91),foliage))
         facing.assign(modelViewMatrix.mul(matrix.mul(vec4(normalGeometry,0))).xyz)
@@ -410,6 +425,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       bare.assign(mix(bare,vec3(grey(bare)).mul(vec3(1.03,1.03,.88)),leafy.mul(.17)))
     }
     const colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
+    if(street)colour.g.assign(select(close.z.lessThan(-1.5).and(close.y.greaterThan(.5)),attribute<'vec3'>('color','vec3').r.mul(tint.g),colour.g))
     spray.assign(grey(bare))
     if(level){
       // Light filters through the thinner sprays at the edge of a crown.

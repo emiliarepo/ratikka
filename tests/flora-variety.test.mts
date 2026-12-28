@@ -358,7 +358,13 @@ test('each phone spray fades as a whole triangle and only leaves grow extra summ
         const flags=mask(index.getX(i))
         assert.equal(mask(index.getX(i+1)),flags)
         assert.equal(mask(index.getX(i+2)),flags)
-        if(flags&1)shoots++
+        if(flags&1){
+          shoots++
+          const order=shape.attributes.color.getY(index.getX(i))
+          assert.ok(order>=0&&order<=1)
+          assert.equal(shape.attributes.color.getY(index.getX(i+1)),order)
+          assert.equal(shape.attributes.color.getY(index.getX(i+2)),order)
+        }
       }
       assert.equal(shoots>0,name!=='pine')
       shape.dispose()

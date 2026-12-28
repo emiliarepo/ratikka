@@ -171,7 +171,10 @@ export function geometry(m:TreeModel,species:number) {
     position.push(...p)
     normal.push(...n)
     uv.push((summerOnly?-1:1)*(cell%4+u)/4,(secondary?-1:1)*(1-(Math.floor(cell/4)+v)/4))
-    color.push(s,s,s)
+    // The grey shade needs only red and blue. Green stores one fade
+    // order for all corners of a spray without another vertex buffer.
+    const order=initialLevel.compact&&id<2&&tip ? .5+.5*Math.sin(tip.x*137+tip.y*213+tip.z*97):s
+    color.push(s,order,s)
   }
   function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
@@ -255,7 +258,15 @@ export function geometry(m:TreeModel,species:number) {
     s*=id===4?.67+.42*openness:id<2?.16+1.28*openness**1.6:.35+.78*openness
     // Keep each spray on its own twig. At arm's length the projected
     // crown's full spread would put a leaf the size of a hand overhead.
-    if(phone)q.lerp(p,secondary?.52:.39)
+    if(phone){
+      q.lerp(p,secondary?.52:.39)
+      // Tuck isolated outer tips back into the crown.
+      const reach=Math.hypot(p.x,p.z)
+      const low=Math.min(1,Math.max(0,(.59-p.y)*8))
+      const inset=Math.min(.27,Math.max(0,reach/r-.58)*.76+low*.18)
+      q.x-=p.x*inset
+      q.z-=p.z*inset
+    }
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
   secondary=initialLevel.compact&&id<2
