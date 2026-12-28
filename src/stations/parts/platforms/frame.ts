@@ -150,10 +150,11 @@ export class Batch {
     }
     const {positions,colors}=this.buffers
     if(typeof color==='number')base.setHex(color)
-    positions.set(a,at)
-    positions.set(b,at+3)
-    positions.set(c,at+6)
-    positions.set(d,at+9)
+    // Copying so few numbers with `set` takes longer than one by one.
+    positions[at]=a[0];positions[at+1]=a[1];positions[at+2]=a[2]
+    positions[at+3]=b[0];positions[at+4]=b[1];positions[at+5]=b[2]
+    positions[at+6]=c[0];positions[at+7]=c[1];positions[at+8]=c[2]
+    positions[at+9]=d[0];positions[at+10]=d[1];positions[at+11]=d[2]
     for(let j=0;j<4;j++){
       if(typeof color!=='number')base.setHex(color[j])
       const k=at+j*3
