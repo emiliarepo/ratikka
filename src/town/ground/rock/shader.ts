@@ -2,7 +2,7 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cross,dFdx,dFdy,dot,float,floor,fract,ivec2,length,max,min,mix,normalize,pow,property,select,sign,smoothstep,sqrt,step,
   texture,vec2,vec3,vec4} from 'three/tsl'
-import {limitedMemory} from '../../../render/levels.js'
+import {compactOnly} from '../../../render/levels.js'
 import {among} from '../../../render/gpu/nodes.js'
 
 // Bedrock for the ground shader. All coordinates are world metres, sampled on
@@ -107,7 +107,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     // noise it already read. Elsewhere this matches rockRelief.
     const bend=vec3(warp.x,warp.y.add(warp.z.mul(2)),mid.a.sub(.5)).toVar()
     // On phones the city always supplies tier zero, including after a quality change.
-    if(!limitedMemory)If(tier.greaterThan(0),()=>{
+    if(!compactOnly)If(tier.greaterThan(0),()=>{
       const u=dx.xz.div(256),v=dy.xz.div(256)
       const noise=(uv:V2,a:V2,b:V2)=>grad(uv.div(256),a,b).r
       bend.assign(vec3(noise(p.xz.mul(.7).add(p.y.mul(.31)),u,v),noise(p.zx.mul(.6).sub(p.y.mul(.27)).add(31),u.yx,v.yx),
@@ -123,7 +123,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     tone.mulAssign(stone.y.sub(.5).mul(mix(.12,.16,cut)).add(1))
     const height=mid.b.mul(.05).add(fine.r.mul(.012)).toVar()
     const tilt=stone.xyz.sub(.5).mul(mix(.09,.17,cut)).toVar()
-    if(!limitedMemory)If(tier.greaterThan(0).and(near.mul(cut).greaterThan(.02)),()=>{
+    if(!compactOnly)If(tier.greaterThan(0).and(near.mul(cut).greaterThan(.02)),()=>{
       const {stone:chip,edge:side}=blocks(seen,q.add(9).add(fine.rgb.sub(.5).mul(.05)),vec3(.62,.41,.53))
       const broken=cut.mul(step(.34,stone.w)).mul(near).toVar()
       seam.assign(max(seam,broken.mul(.5).mul(smoothstep(.4,.6,mid.r)).mul(seamOf(side,axis,step(vec3(.3),chip.xyz),float(.009),pixel))))
@@ -158,7 +158,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
       height.subAssign(groove.mul(.028))
       tone.mulAssign(one.sub(groove.mul(.63)).add(drilled.mul(line(abs(bore.sub(.053)),.012)).mul(.55)))
     })
-    if(!limitedMemory)If(tier.greaterThan(1).and(pixel.lessThan(.03)),()=>{
+    if(!compactOnly)If(tier.greaterThan(1).and(pixel.lessThan(.03)),()=>{
       const mica=tri(131)
       const sharp=near.mul(one.sub(smoothstep(.006,.03,pixel))).toVar()
       If(pixel.lessThan(.003),()=>{mica.assign(mix(mica,tri(389),one.sub(smoothstep(.0012,.003,pixel)).mul(.5)))})
@@ -169,7 +169,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     height.subAssign(seam.mul(.02))
     // Rain draws dark streaks and rust down a face.
     const streak=fine.a.mul(.25).add(mid.a.mul(.45)).add(.12).toVar()
-    if(!limitedMemory)If(tier.greaterThan(0).and(steep.greaterThan(.02)),()=>{
+    if(!compactOnly)If(tier.greaterThan(0).and(steep.greaterThan(.02)),()=>{
       const stretch=vec2(1.9,.13).div(256)
       streak.assign(mix(grad(p.zy.mul(stretch),dx.zy.div(128),dy.zy.div(128)),grad(p.xy.mul(stretch),dx.xy.div(128),dy.xy.div(128)),
         sides.z.div(sides.x.add(sides.z).add(.001))).r)
@@ -184,7 +184,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     // Pale lichen in round spots, dark lichen in broad stains.
     If(cut.lessThanEqual(.9),()=>{
       const spots=fine.b.toVar()
-      if(!limitedMemory)If(tier.greaterThan(0),()=>{spots.assign(tri(3.7).b)})
+      if(!compactOnly)If(tier.greaterThan(0),()=>{spots.assign(tri(3.7).b)})
       const lichen=smoothstep(.60,.70,mid.a.mul(.55).add(spots.mul(.45))).mul(one.sub(cut.mul(.75)))
       tone.assign(mix(tone,vec3(.40,.41,.345).mul(fine.g.mul(.4).add(.8)),lichen.mul(.55)))
     })
@@ -203,7 +203,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
   // Turf hangs on a bank until it is too steep to root, then earth shows.
   function bankAt(turf:V3,near:F){
     const broad=tri(.8),tuft=tri(4.6),blade=tuft.brga.toVar()
-    if(!limitedMemory)If(tier.greaterThan(0),()=>{blade.assign(tri(23))})
+    if(!compactOnly)If(tier.greaterThan(0),()=>{blade.assign(tri(23))})
     const bare=smoothstep(.40,.62,one.sub(n.y).mul(.62).add(broad.r.sub(.5).mul(.55)).add(tuft.g.sub(.5).mul(.34)))
     const earth=vec3(.17,.118,.072).mul(tuft.b.mul(.5).add(blade.r.mul(.34)).add(.62))
     const stony=mix(earth,vec3(.30,.275,.24).mul(blade.b.mul(.6).add(.7)),smoothstep(.74,.8,tuft.a).mul(.8))
@@ -273,7 +273,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
           cover.assign(1)
           If(weight.lessThanEqual(.985),()=>{
             const ragged=float(0).toVar()
-            if(!limitedMemory)If(tier.greaterThan(0),()=>{ragged.assign(tri(9).r.sub(.5).mul(.34))})
+            if(!compactOnly)If(tier.greaterThan(0),()=>{ragged.assign(tri(9).r.sub(.5).mul(.34))})
             cover.assign(smoothstep(.40,.52,weight.add(tri(1.9).g.sub(.5).mul(.62)).add(ragged)))
           })
           If(cover.greaterThan(.01),()=>{

@@ -5,7 +5,7 @@ import {Fn,abs,bool,cameraPosition,clamp,dot,float,fwidth,instanceColor,max,norm
 import {streetRoom} from '../shopfronts/room.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
-import {limitedMemory} from '../../../render/levels.js'
+import {compactOnly} from '../../../render/levels.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 
 // Unlabelled display cases behind the bronze frames. The room is sampled
@@ -40,8 +40,8 @@ export function displays(){
     // Phones use a dimmer sky to keep the room visible. Elsewhere read the
     // street grid directly so the pass never samples its own target.
     const sky=skyAt(tones,reflected)
-    const street=limitedMemory?sky:houseView(positionWorld,reflected,sky,tones.sunDir)
-    return room.add(street.mul(edge.mul(.55).add(limitedMemory?.08:.16)))
+    const street=compactOnly?sky:houseView(positionWorld,reflected,sky,tones.sunDir)
+    return room.add(street.mul(edge.mul(.55).add(compactOnly?.08:.16)))
   })()
   function make(list:readonly DisplayCase[]){
     if(!list.length)return

@@ -69,8 +69,9 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
   const root=await mkdtemp(join(tmpdir(),'ratikka-vendor-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const three=join(root,'node_modules','three')
+  const naming="export function names(){return ['nodeVar','nodeConst','nodeUniform']}\n"
   const files=[
-    ['build/three.webgpu.js',"export {core} from './three.core.js'\nexport {geometry} from './geometry.js'\nexport {ArrayNode} from './three.nodes.js'\n"],
+    ['build/three.webgpu.js',"export {core} from './three.core.js'\nexport {geometry} from './geometry.js'\nexport {ArrayNode} from './three.nodes.js'\n"+naming],
     ['build/three.tsl.js',"export {core} from './three.core.js'\n"],
     ['build/geometry.js',"export {geometry} from './nested/primitive.js'\n"],
     ['build/nested/primitive.js','export const geometry=1\n'],
@@ -110,7 +111,17 @@ export { Node, ArrayNode };
   const result=await run(process.execPath,[join(root,'scripts','vendor.mjs')])
   assert.match(result.stdout,/Prepared 7 offline Three\.js files/)
   for(const [folder,copied] of [['',files],['addons',addons],['basis',basis]] as const)
-    for(const [path,data] of copied)assert.equal(await readFile(join(root,'web','vendor',folder,path),'utf8'),data)
+    for(const [path,data] of copied){
+      const built=await readFile(join(root,'web','vendor',folder,path),'utf8')
+      if(path==='build/three.webgpu.js'){
+        assert.equal(built.split('export function names')[0],data.slice(0,-naming.length))
+        const {names}=await import(pathToFileURL(join(root,'web','vendor',folder,path)).href)
+        for(const limitedMemory of [false,true])for(const isWebGPUBackend of [false,true]){
+          const generated=names.call({renderer:{limitedMemory,backend:{isWebGPUBackend}}})
+          assert.deepEqual(generated,limitedMemory&&isWebGPUBackend?['rV','rC','rU']:['nodeVar','nodeConst','nodeUniform'])
+        }
+      }else assert.equal(built,data)
+    }
 
   // The numbers move to the class itself, and the names stay where they were.
   const {Node,ArrayNode}=await import(pathToFileURL(join(root,'web','vendor','build','three.nodes.js')).href) as

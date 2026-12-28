@@ -85,6 +85,9 @@ const phoneFilm:Level={...presets[2],description:'Smoother edges, reflected ligh
   passes:2,grassReach:9,sharpen:false}
 export const levels:readonly Level[]=limitedMemory?[...presets.slice(0,3),phoneFilm]:presets
 export const maximum=levels.length-1
+/** No quality change can request the full rock or street reflection shader. */
+export const compactOnly=levels.every(level=>level.compact)
+
 /** The lowest step that a ride may fall to by itself. The one below has no sun shadows, lamp light or scanned stone, so
  * every shader would be built anew. On a phone that takes 100 to 170 MB at once, and Safari closes the page. */
 export const lowestStep=(index:number)=>limitedMemory?Math.min(index,recommended):0
