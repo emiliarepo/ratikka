@@ -151,3 +151,14 @@ def test_a_rising_side_road_meets_the_street_without_a_step_or_a_lip():
     assert np.allclose(result[48:53, 47:50], np.linspace(2.3, 3.8, 5)[:, None])
     assert np.array_equal(result[53:], h[53:])
     assert np.array_equal(result[:49], h[:49])
+
+
+def test_lowering_a_junction_cannot_move_a_cliff_to_a_level_side_road():
+    from compiler.ramps import junctions
+    through = sh.LineString([(10, 48), (48, 48), (90, 48)])
+    branch = sh.LineString([(48, 75), (48, 48)])
+    h = np.full((SIZE, SIZE), 23.7)
+    h[48:, 47:50] = 25.7+.1*(AXIS[48:, None]-48)
+    ways = [(through, 1.75, 1), (branch, 1.75, 2)]
+    free = np.ones_like(h, bool)
+    assert np.array_equal(junctions(h, ways, free), h)

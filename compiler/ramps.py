@@ -136,6 +136,13 @@ def junctions(h, ways, free):
             cut = free[j, i] & (rise > TENDER) & (blocked | (h[j, i]-support[j, i] > TENDER))
             if not cut.any():
                 continue
+            # A level driveway can look like a ridge across the street.
+            # Keep its mouth if even the steepest join would leave a step.
+            if blocked:
+                branches = [branch.interpolate(SLOT if branch.coords[0] == tip else -SLOT)
+                            for branch, _ in ends[tip].values()]
+                if (height(h, sh.get_coordinates(branches)) > (a+b)/2+SLOT*SMALL).any():
+                    continue
             out[j[cut], i[cut]] = np.minimum(out[j[cut], i[cut]], level[cut])
             if blocked or len(ends[tip]) != 1:
                 continue
