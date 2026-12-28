@@ -100,8 +100,16 @@ device. Ship this client together with the city containing the access rules and 
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
   A driver with a reservation may clear a stopped tram before another lane that is still
   waiting for that tram and has room to stop before the merge.
+- A grant to enter a turn and a reservation for a later turn on the same crossing both
+  give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
+  cyclist check the driver on the approach, in the turn and still clearing the exit.
+  The zipper compares the two drivers’ grants before deciding who can still brake.
+  A request for a gap gives no grant. Room beyond the turn and time before a tram
+  arrives remain separate conditions.
 - Before a turn, drivers check whether an oncoming cyclist can reach it while accelerating
   at 1.1 m/s² up to 4 m/s. A rider waiting for another vehicle has to let it pass first.
+  If that driver has stopped for the rider, the rider can finish crossing the front
+  of the vehicle with the same five centimetres of clearance as along its side.
 - When stopped before an earlier crossing, a driver gives back an unused turn
   reservation that keeps another driver in front of a tram.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
