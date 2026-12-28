@@ -565,3 +565,12 @@ def test_mapped_faces_do_not_pull_a_diagonal_stair_into_the_bank(stage, ways):
     result = rw.read(path)
     assert result['retaining']
     assert not rw.layers(result)[(abs(z-x+40) <= 1) & (x >= 95) & (x <= 105), 1:].any()
+
+
+def test_a_level_stair_landing_only_replaces_the_path_it_carries():
+    landing = sh.LineString([(0, 0), (4, 0)])
+    street = sh.LineString([(4, -10), (4, 10)])
+    ways = rw.Ways([landing, street], [1., 2.])
+    slab = dict(way='stair-w1', source='stair', outline=[[-1, -1], [4, -1], [4, 1], [-1, 1]])
+    assert list(ways.entered([slab]).tree.geometries) == [street]
+    assert list(ways.entered([dict(slab, meshLevels=True)]).tree.geometries) == [landing, street]
