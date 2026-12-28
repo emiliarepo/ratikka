@@ -32,15 +32,33 @@ function unitOf(rows:readonly (readonly number[])[]){
   return at<UNITS.length?at:-1
 }
 
+/** Lists of many records in one block, which can move to another thread. */
+export interface Packed {
+  fields:readonly string[]
+  /** For every record in turn, where the list of each field begins, or -1. */
+  at:Int32Array<ArrayBuffer>
+  whole:Uint8Array<ArrayBuffer>
+  exact:Float64Array<ArrayBuffer>
+  others:unknown[]
+}
+
 /** A growing block of whole numbers of 32 bits, and what is not a list of numbers beside it. Most of them are small, as
  * tables keep only the step from one row to the next, so a number takes one byte for every seven bits that it needs. */
 class Store {
-  private whole=new Uint8Array(4096)
+  private whole:Uint8Array<ArrayBuffer>=new Uint8Array(4096)
   private length=0
   private doubles:number[]=[]
-  private exact=new Float64Array()
-  private readonly others:unknown[]=[]
+  private exact:Float64Array<ArrayBuffer>=new Float64Array()
+  private others:unknown[]=[]
   private readonly known=new Map<unknown,number>()
+
+  static of({whole,exact,others}:Pick<Packed,'whole'|'exact'|'others'>){
+    const store=new Store()
+    store.whole=whole
+    store.exact=exact
+    store.others=others
+    return store
+  }
 
   private put(v:number){
     if(this.length+5>this.whole.length){
@@ -97,10 +115,7 @@ class Store {
   }
   /** Nothing is added after this. */
   close(){
-    this.whole=this.whole.slice(0,this.length)
-    this.exact=Float64Array.from(this.doubles)
-    this.doubles=[]
-    this.known.clear()
+    return {whole:this.whole.slice(0,this.length),exact:Float64Array.from(this.doubles),others:this.others}
   }
   read(at:number):unknown{return this.take({at})}
   private next(cursor:{at:number}){
@@ -174,20 +189,30 @@ function accessor(field:string){
  * and the same one as long as somebody holds it. Changes made inside such a list are lost.
  */
 export function tuckAway(records:readonly object[],fields:readonly string[]){
-  const store=new Store(),places=new Map(fields.map((field,k)=>[field,k]))
-  for(const record of records){
-    const at=new Int32Array(fields.length).fill(-1),put:string[]=[]
-    for(const [field,k] of places){
-      const list:unknown=Reflect.get(record,field)
-      if(!plain(list)||isTucked(record,field))continue
-      at[k]=store.add(list)
-      put.push(field)
-    }
-    if(!put.length)continue
-    rests.set(record,new Rest(store,places,at,rests.get(record)))
-    for(const field of put)Object.defineProperty(record,field,accessor(field))
+  restIn(records,packLists(records,fields))
+}
+
+/** The lists in these fields as one block. The records stay as they are. */
+export function packLists(records:readonly object[],fields:readonly string[]):Packed{
+  const store=new Store(),width=fields.length,at=new Int32Array(records.length*width).fill(-1)
+  for(const [i,record] of records.entries())for(const [k,field] of fields.entries()){
+    // Reading a list that was put away would unpack it.
+    if(isTucked(record,field))continue
+    const list:unknown=Reflect.get(record,field)
+    if(plain(list))at[i*width+k]=store.add(list)
   }
-  store.close()
+  return {fields,at,...store.close()}
+}
+
+/** Give these records the lists of a block that was packed from them, or from their equals. */
+export function restIn(records:readonly object[],packed:Packed){
+  const {fields}=packed,store=Store.of(packed),width=fields.length,places=new Map(fields.map((field,k)=>[field,k]))
+  for(const [i,record] of records.entries()){
+    const at=packed.at.slice(i*width,(i+1)*width)
+    if(at.every(from=>from<0))continue
+    rests.set(record,new Rest(store,places,at,rests.get(record)))
+    for(const [k,field] of fields.entries())if(at[k]>=0)Object.defineProperty(record,field,accessor(field))
+  }
 }
 
 /** Whether the lists in this field were put away. Those do not change, unless others take their place. */

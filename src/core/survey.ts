@@ -1,8 +1,8 @@
 import type {Point} from './route.js'
 
-type Numbers=Int32Array|Float64Array
+type Numbers=Int32Array<ArrayBuffer>|Float64Array<ArrayBuffer>
 /** A run of rows that somebody stored. Routes that share a track share the store. */
-interface Part {store:Numbers;unit:number;from:number;count:number}
+export interface Part {store:Numbers;unit:number;from:number;count:number}
 
 const UNITS=[1,1e3,1e4] as const
 
@@ -31,7 +31,7 @@ abstract class Rows {
   private origin=0
   private store:Numbers
   private unit:number
-  protected constructor(protected readonly parts:readonly Part[],protected readonly width:number){
+  protected constructor(readonly parts:readonly Part[],protected readonly width:number){
     this.length=parts.reduce((n,p)=>n+p.count,0)
     this.store=parts[0]?.store??new Float64Array()
     this.unit=1
@@ -98,7 +98,8 @@ export class Points extends Rows {
     return points instanceof Points?points:new Points([pack(points.length,3,(i,k)=>points[i][k])])
   }
   /** Points whose coordinates, times `unit`, are these whole numbers. */
-  static whole(store:Int32Array,unit:number){return new Points([{store,unit,from:0,count:store.length/3}])}
+  static whole(store:Int32Array<ArrayBuffer>,unit:number){return new Points([{store,unit,from:0,count:store.length/3}])}
+  static from(parts:readonly Part[]){return new Points(parts)}
   static join(lists:readonly Points[]){return new Points(lists.flatMap(p=>p.parts))}
   x(i:number){return this.value(i,0)}
   y(i:number){return this.value(i,1)}
@@ -114,6 +115,7 @@ export class Column extends Rows {
   static of(values:readonly number[]|Column){
     return values instanceof Column?values:new Column([pack(values.length,1,i=>values[i])])
   }
+  static from(parts:readonly Part[]){return new Column(parts)}
   static join(lists:readonly Column[]){return new Column(lists.flatMap(p=>p.parts))}
   at(i:number){return this.value(i,0)}
   slice(from=0,to=this.length){return new Column(this.cut(from,to))}

@@ -18,6 +18,7 @@ import {decodeEdges,decodeBase64} from './edges/index.js'
 import {clamp,mix} from '../../core/route.js'
 import {namesOf} from '../../core/cells.js'
 import {isTucked} from '../../core/tuck.js'
+import {coordinate,crossing,type Crossing} from './decks.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import type {Polygon,WallTile} from '../buildings/walls.js'
 import type {Mesh} from '../../core/triangles.js'
@@ -76,10 +77,6 @@ export interface Shift {
   near:Uint8Array
 }
 
-// Bucket loops must advance by one even for a malformed coordinate.
-function coordinate(n:unknown):n is number {
-  return finite(n)&&Number.isSafeInteger(Math.floor(n))
-}
 function polygon(value:unknown):value is Polygon {
   return list(value)&&value.length>0&&value.every(r=>list(r)&&r.length>=3&&
     r.every(p=>list(p)&&p.length===2&&coordinate(p[0])&&coordinate(p[1])))
@@ -317,10 +314,6 @@ export interface Platform {
   flatLength?:number
   points:Sample[]
 }
-export interface Crossing extends Mesh {
-  way:string; meshLevels?:boolean; axis:number[]; outline:[number,number][]
-  rim:number[][]; flanks?:number[][][]
-}
 /** A crossing and the box around it. */
 interface Bounded {d:Crossing; x0:number; x1:number; z0:number; z1:number}
 export interface LevelPaths {bridges:Bridge[]; platforms:Platform[]; crossings?:Crossing[]}
@@ -376,19 +369,7 @@ function platform(value:unknown):value is Platform {
     width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)&&
     (value.flatLength===undefined||width(value.flatLength)&&value.flatLength>0&&value.flatLength+1.2<=value.end-value.start+1e-6)
 }
-function rim(value:unknown):value is number[][] {
-  return list(value)&&value.every(p=>numbers(p)&&p.length===4)
-}
-const sound=new WeakSet<object>(),extents=new WeakMap<object,readonly [number,number,number,number]>()
-/** Every ground asks for the same decks. Those that rest in one block do not change, and looking at them again would
- * unpack thousands of lists. */
-export const soundDeck=(value:object)=>sound.has(value)
-function crossing(value:unknown):value is Crossing {
-  if(record(value)&&sound.has(value))return true
-  const good=checkCrossing(value)
-  if(good&&isTucked(value,'outline'))sound.add(value)
-  return good
-}
+const extents=new WeakMap<object,readonly [number,number,number,number]>()
 /** The smallest and largest x, then z, of a deck's outline. */
 function extent(d:Crossing){
   const known=extents.get(d)
@@ -397,14 +378,6 @@ function extent(d:Crossing){
   const found=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)] as const
   if(isTucked(d,'outline'))extents.set(d,found)
   return found
-}
-function checkCrossing(value:unknown):value is Crossing {
-  return record(value)&&typeof value.way==='string'&&numbers(value.axis)&&value.axis.length===8&&value.axis[4]>0&&
-    list(value.outline)&&value.outline.length>=3&&value.outline.every(p=>list(p)&&p.length===2&&coordinate(p[0])&&coordinate(p[1]))&&
-    rim(value.rim)&&(value.flanks===undefined||list(value.flanks)&&value.flanks.every(rim))&&
-    (value.meshLevels===undefined||typeof value.meshLevels==='boolean')&&
-    list(value.faces)&&value.faces.every(f=>list(f)&&finite(f[0])&&typeof f[1]==='string'&&
-      list(f[2])&&f[2].length%9===0&&f[2].every(coordinate))
 }
 export function levelPaths(value:unknown):value is LevelPaths {
   return record(value)&&list(value.bridges)&&value.bridges.every(bridge)&&

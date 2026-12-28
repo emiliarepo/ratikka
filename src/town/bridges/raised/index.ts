@@ -6,7 +6,8 @@ import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
-import {bridgeLevel,soundDeck} from '../../ground/spatial.js'
+import {bridgeLevel} from '../../ground/spatial.js'
+import {soundDeck} from '../../ground/decks.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
 

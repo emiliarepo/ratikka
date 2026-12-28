@@ -75,7 +75,8 @@ import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {Points,routesFrom,mod,smooth} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
-import {SHORT_PATHS,fromShort} from '../core/short.js'
+import {SHORT_PATHS} from '../core/short.js'
+import {readShort} from './paths.js'
 import {askEarly,dedupeReads} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
@@ -297,7 +298,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const loadPaths=async()=>{
     const region=(await inventoryP)?.regional
     if(region?.roles.includes(SHORT_PATHS)){
-      const paths=fromShort(await read(SHORT_PATHS),region.hashMap['paths.rc'])
+      const paths=await readShort(await region.checked(SHORT_PATHS),region.hashMap['paths.rc'])
       if(paths)return paths
       console.warn('The short paths belong to other paths')
     }

@@ -6,7 +6,7 @@ import {groundMeta,levelPaths} from '../town/ground/spatial.js'
 import {checkTurns} from '../travel/duties.js'
 import {checkSharing} from '../travel/sharing/index.js'
 import type {fitBridges} from '../town/bridges/index.js'
-import {tuckAway} from '../core/tuck.js'
+import {restSurvey} from './paths.js'
 import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers,type WalkerBundle} from '../life/walkers/index.js'
 import type {CityParts} from './city.js'
 import type {TrafficData as RoadNetwork} from '../life/traffic/index.js'
@@ -90,15 +90,6 @@ export function readSceneData(meta:unknown,paths:unknown,traffic:unknown,pedestr
   return {...readWorld(meta,paths),...readStreetLife(traffic,pedestrians)}
 }
 
-/** Most decks and tracks are far from any one ride, so their lists rest in few blocks of memory. */
-function restSurvey(paths:StagePaths&{rata?:unknown}){
-  const fields=new Set(paths.crossings.flatMap(deck=>Object.keys(deck)))
-  // Read for every deck near the player, many times a second.
-  fields.delete('axis')
-  tuckAway(paths.crossings,[...fields])
-  const {rata}=paths
-  if(record(rata)&&list(rata.lines))tuckAway(rata.lines.filter(record),['points'])
-}
 export function readWorld(meta:unknown,source:unknown){
   const paths=wholeRoutes(source)
   if(!sceneMeta(meta))throw Error('Invalid city.json scene metadata')
