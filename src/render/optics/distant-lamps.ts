@@ -33,7 +33,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       since++
       if(!left||jumped){
         // Tiles come one after another on a ride, so wait for some.
-        if(moved<=apart&&(drawn===changed||since<apart*.6))return
+        if(!jumped&&moved<=apart&&(drawn===changed||since<apart*.6))return
         drawn=changed
         since=0
         map.begin(x,z)
