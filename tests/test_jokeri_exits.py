@@ -69,3 +69,28 @@ def test_no_door_opens_beside_the_track():
     close = Layer([Feature('t', sh.LineString([(0, -3), (24, -3)]), {})])
     assert open_walls(deck, Layer([path('w2', (10, -3), (10, 9))]), flat, STOP, close) == 1
     assert gap(deck, 0.).is_empty and not gap(deck, 5.).is_empty
+
+
+@pytest.mark.parametrize('points', [
+    [(10, -3), (10, 0)],
+    [(10, -3), (10, .09)],
+    [(1, -.15), (22, .15)],
+])
+def test_path_ending_at_or_grazing_a_wall_does_not_open_it(points):
+    deck = tunnel()
+    assert open_walls(deck, Layer([path('w2', *points)]), flat, STOP, TRACK) == 0
+    assert deck == tunnel()
+
+
+def test_path_turning_into_a_stair_opens_the_wall():
+    deck = tunnel()
+    way = path('w2', (2, -.1), (12.5, -.1), (12.5, 3))
+    assert open_walls(deck, Layer([way]), flat, STOP, TRACK) == 1
+    assert gap(deck, 0).length == pytest.approx(2*REACH, abs=.02)
+
+
+def test_a_shallow_stair_crossing_the_wall_keeps_its_way_out():
+    deck = tunnel()
+    stair = path('w2', (7, -.16), (13, .08), highway='steps')
+    assert open_walls(deck, Layer([stair]), flat, STOP, TRACK) == 1
+    assert not gap(deck, 0).is_empty

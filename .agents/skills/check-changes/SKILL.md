@@ -192,3 +192,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Emptying a builder's list with `length=0` keeps its room in Safari | Give its owner a new list, or empty a shared one with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
 | A new three.js makes every list on the page slow in Safari | `scripts/vendor.mts` stops when it no longer finds the numbered getters it moves, and `tests/fast-lists.test.mjs` loads our copy in Safari's script engine on a Mac. |
 | A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |
+| A path grazing a tunnel wall opens a doorway into a bank | `tests/test_jokeri_exits.py` checks a path ending at the lining, a glancing crossing, a turn into a stair and a stair along the wall. |
