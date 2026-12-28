@@ -122,3 +122,32 @@ def test_a_ramp_leaves_no_spikes_at_the_wall(cliff):
     assert np.array_equal(trim_wall(cliff, after, wall), expected)
     assert np.array_equal(trim_wall(after, after, wall), after)
     assert np.array_equal(trim_wall(cliff, after, ~wall), after)
+
+
+def test_a_driveway_does_not_push_a_cone_into_a_level_through_road():
+    from compiler.ramps import junctions
+    through = sh.LineString([(10, 48), (48, 48), (90, 48)])
+    branch = sh.LineString([(48, 48), (48, 75)])
+    h = np.full((SIZE, SIZE), 19.3)
+    h[47:50, 48] = 21.7
+    free = np.ones_like(h, bool)
+    ways = [(through, 1.75, 1), (branch, 1.75, 2)]
+    assert np.allclose(junctions(h, ways, free), 19.3)
+    # A crossing on a different level has no common node.
+    separate = sh.LineString([(10, 48), (90, 48)])
+    assert np.array_equal(junctions(h, [(separate, 1.75, 1), ways[1]], free), h)
+    assert np.array_equal(junctions(h, ways, ~free), h)
+
+
+def test_a_rising_side_road_meets_the_street_without_a_step_or_a_lip():
+    from compiler.ramps import junctions
+    through = sh.LineString([(10, 48), (48, 48), (90, 48)])
+    branch = sh.LineString([(48, 75), (48, 48)])
+    h = np.full((SIZE, SIZE), 2.3)
+    h[50:, 47:50] = 3.8
+    h[49, 48] = 4.2
+    ways = [(through, 3.2, 1), (branch, 1.75, 2)]
+    result = junctions(h, ways, np.ones_like(h, bool))
+    assert np.allclose(result[48:53, 47:50], np.linspace(2.3, 3.8, 5)[:, None])
+    assert np.array_equal(result[53:], h[53:])
+    assert np.array_equal(result[:49], h[:49])
