@@ -730,6 +730,48 @@ def driveway_ends(ground, ways, tracks, surface):
                     ground.lower(area, bank)
 
 
+def join_roofs(decks):
+    """Lift low vertices along a shared way where two tunnel roofs overlap."""
+    roofs = [d for d in decks if '-mouth-' in str(d.get('way')) and d.get('members')]
+    tree = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in roofs])
+    changed = 0
+    for i, a in enumerate(roofs):
+        shape = tree.geometries[i]
+        for j in sorted(tree.query(shape, predicate='intersects')):
+            if j <= i:
+                continue
+            b = roofs[j]
+            seam = shape.intersection(tree.geometries[j])
+            if not seam.area:
+                continue
+            for key in sorted(set(a['members']).intersection(b['members'])):
+                sides = []
+                for deck in (a, b):
+                    points = np.asarray([v for _, name, face in deck['faces'] if name == key for v in face]).reshape(-1, 3)
+                    near = sh.dwithin(seam, sh.points(points[:, [0, 2]]), TOP)
+                    sides.append(np.unique(points[near], axis=0))
+                if min(map(len, sides)) < 2:
+                    continue
+                vertices = np.vstack(sides)
+                level = float(np.median(vertices[:, 1]))
+                # A sloping way or a different storey is not a dip in the seam.
+                if any(abs(np.median(side[:, 1])-level) > EASY for side in sides) or np.ptp(vertices[:, 1]) > STAND:
+                    continue
+                low = {(x, z) for x, y, z in vertices if level-y > EASY}
+                if not low:
+                    continue
+                for deck in (a, b):
+                    for _, _, face in deck['faces']:
+                        for k in range(0, len(face), 3):
+                            if (face[k], face[k+2]) in low:
+                                face[k+1] = max(face[k+1], level)
+                    for point in deck.get('rim', ()):
+                        if (point[0], point[2]) in low:
+                            point[1] = max(point[1], level)
+                changed += 1
+    return changed
+
+
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
@@ -765,7 +807,8 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     release = json.loads((stage/'release.json').read_bytes())
     if areas:
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')
-    if areas or stairs:
+    joined = join_roofs(paths['crossings'])
+    if areas or stairs or joined:
         data = packed(paths)
         write(stage/'city/paths.rc', data)
         release['files']['paths.rc'] = hashlib.sha256(data).hexdigest()

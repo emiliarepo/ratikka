@@ -86,6 +86,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A peak inside a way can survive a comparison with an older map | Run `python -m qa.way_surface CITY STREET_SCAN.json` on both packs. Inspect heights above 25 cm against the local profile and check the excluded decks and stairs in the client. |
 | Furniture cutouts surrounded by a sand court must not expose grass and paving | `tests/test_paving.py` checks a terrace in the court and one beside it |
 | A closed tunnel keeps its bank off the approach | `tests/test_under_decks.py` checks the driveway, closed end and ground beside it |
+| A cycle path on overlapping tunnel roofs keeps one height at their join | `tests/test_under_decks.py` checks the path, infill and rim and leaves a level join alone |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |
