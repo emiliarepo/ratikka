@@ -578,8 +578,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         activity(person,ground,hour,winter,windows,schools,a)
         const sled=person.routine==='pulkka'
         const group=person.routine==='school'&&person.stage==='child'
-        const training=(person.routine==='run'||person.routine==='poles')&&id%3!==0
-        if(group||sled||training){
+        const training=(person.routine==='run'||person.routine==='poles')&&(id%3!==0||hour>=16&&hour<19)
+        const errands=person.routine==='shopping'&&id%2===0
+        if(group||sled||training||errands){
           const friends=group?1+((id>>>5)&1):1
           for(let n=0;n<friends;n++){
             const along=sled?-1.14:n?-.97:-.16,side=sled?0:n?-.29:.87
@@ -596,10 +597,13 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             const companion=people[before]
             if(!companion)continue
             companion.leader=id
-            if(!training)companion.stage='child'
+            if(!training&&!errands)companion.stage='child'
             companion.aid=undefined
             companion.rank=person.rank+.01
-            if(training){
+            if(errands){
+              companion.routine='shopping'
+              companion.hands=person.hands
+            }else if(training){
               companion.routine=person.routine
               companion.dress={kind:'kit',top:id%2?0xf96823:0x3886d5,bottom:0x1b2c47}
               companion.footing=person.footing

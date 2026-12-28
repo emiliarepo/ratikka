@@ -189,7 +189,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.routine==='school'){
       look.bag='school'
-      look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id>>>4)%4]
+      look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id<0?1+(-id>>>5)+(1&id):id>>>4)%4]
     }
     if(person.cityBike){
       look.top='jacket'
