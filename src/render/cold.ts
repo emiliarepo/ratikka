@@ -10,8 +10,10 @@ type Holder=BufferAttribute|InterleavedBuffer
 
 /** Shorter lists are not worth the trouble. */
 const LEAST=8192,RUN=64,LITERAL=128
+/** Where a word was last seen, counted on from list to list. So what earlier lists left behind is too low to count, and the
+ * table need not be cleared for each of the thousands of lists. */
 const seen=new Int32Array(65536),scratch=new Uint8Array(1<<20)
-const slot=(word:number)=>Math.imul(word,0x9e3779b1)>>>16
+let start=1
 
 /** Shapes repeat whole corners, normals and colours. Write each word of 32 bits as it is, or as a run that stood up to
  * 65535 words earlier. Undefined when that saves less than a sixth. */
@@ -19,32 +21,38 @@ export function pack(words:Uint32Array):Uint8Array|undefined{
   const count=words.length,most=Math.floor(count*4*.85)
   // A run costs up to three bytes, and a stretch of literals one more than its words.
   const out=most+LITERAL*4+8<=scratch.length?scratch:new Uint8Array(most+LITERAL*4+8)
+  if(start+count>0x7fffffff){seen.fill(0);start=1}
+  const from=start
+  start+=count
+  // All in one loop: numbers that an inner function shares would be slow to reach.
   let n=0,literal=0,i=0
-  const flush=(to:number)=>{
-    while(literal<to&&n<=most){
-      const end=Math.min(to,literal+LITERAL)
+  for(;;){
+    let run=0,back=0
+    for(;i<count;i++){
+      const word=words[i],at=Math.imul(word,0x9e3779b1)>>>16,j=seen[at]-from
+      seen[at]=from+i
+      if(j<0||words[j]!==word||i-j>65535)continue
+      back=i-j
+      const end=Math.min(count,i+RUN)
+      let to=i+1
+      for(;to<end&&words[to-back]===words[to];to++)seen[Math.imul(words[to],0x9e3779b1)>>>16]=from+to
+      run=to-i
+      break
+    }
+    while(literal<i&&n<=most){
+      const end=Math.min(i,literal+LITERAL)
       out[n++]=end-literal-1
       for(;literal<end;literal++){
         const word=words[literal]
         out[n++]=word;out[n++]=word>>>8;out[n++]=word>>>16;out[n++]=word>>>24
       }
     }
-    return n<=most
-  }
-  seen.fill(-1)
-  while(i<count){
-    const word=words[i],at=slot(word),j=seen[at],back=i-j
-    seen[at]=i
-    if(j<0||words[j]!==word||back>65535){i++;continue}
-    let run=1
-    while(run<RUN&&i+run<count&&words[j+run]===words[i+run])run++
-    if(!flush(i))return
+    if(n>most)return
+    if(!run)return out.slice(0,n)
     if(back<256){out[n++]=LITERAL-1+run;out[n++]=back}
     else{out[n++]=LITERAL+RUN-1+run;out[n++]=back;out[n++]=back>>>8}
-    for(let k=1;k<run;k++)seen[slot(words[i+k])]=i+k
     literal=i+=run
   }
-  return flush(count)?out.slice(0,n):undefined
 }
 
 export function unpack(bytes:Uint8Array,count:number,words=new Uint32Array(count)):Uint32Array<ArrayBuffer>{
