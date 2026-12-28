@@ -100,7 +100,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sauna-break',
     name:'Cooling off on the pavement',
     location:'Kallio',
-    x:551.203,y:18.156,z:-1920.551,yaw:.17145,radius:58,lamps:.76,
+    x:551.186,y:18.156,z:-1920.650,yaw:.17145,radius:58,lamps:.76,
     gate:{fromHour:12,toHour:23},
     timeline:createTimeline([{phase:'tell',duration:8},{phase:'return',duration:5},{phase:'arrive',duration:5},{phase:'reply',duration:8}])
   },
