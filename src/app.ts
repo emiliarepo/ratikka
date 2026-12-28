@@ -1,4 +1,3 @@
-import {bikesOpen} from './travel/bike-hire.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
@@ -222,7 +221,6 @@ export class Player{
     this.stage=stage
     // The stage reads this set on every frame, and the guard keeps it current.
     this.game=stage.game
-    this.game.bikesEnabled=bikesOpen(location.hostname)
     this.settings=settings
     this.score=new Score(settings)
     const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored,onwardTowns(stage.table))

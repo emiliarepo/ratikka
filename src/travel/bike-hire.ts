@@ -9,9 +9,6 @@ export type BikeOffer=
   | {label:'Take a bike'|'Return bike';station:Station;near:number}
   | {label:'Get off'|'Ride bike'|'Get up';full?:boolean}
 
-/** Bikes wait for 3.0. Until then they are on the beta and on a development server. */
-export const bikesOpen=(hostname:string)=>['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]'].includes(hostname)
-
 export class BikeHire{
   private bike:Bicycle|'walking'|undefined
   get active(){return this.bike!==undefined}

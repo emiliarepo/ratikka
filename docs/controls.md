@@ -15,6 +15,7 @@ Press **P** to pause or resume. In menus the arrow keys move to the control in t
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
 | Riding | Press **X** to cycle through 1×, 2×, 4× and 8× speed. Press **Q** to take the controls at normal speed. |
 | Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. When the wheels slip, press **E** or the gamepad’s main button to [sand the rails](events.md#winter-on-the-street). |
+| On a city bike | Press **E** at a rack to take a bike, and at a rack with room to return it. Elsewhere, stop and press **E** to get off and push. Pedal with **W**, brake with **S**, steer with **A** and **D** and ring with **B**. On a touchscreen, the stick pedals, brakes and steers. A wheel can catch in a tram rail at a shallow angle: when the handlebars wobble, steer away. |
 | Ticket | Press **L** at a stop or on board to buy one, or to show it to an [inspector](events.md#ticket-inspectors). **E** and the gamepad’s main button also work while the prompt offers it. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
 

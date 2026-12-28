@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BikeHire,bikesOpen} from '../web/travel/bike-hire.js'
+import {BikeHire} from '../web/travel/bike-hire.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
@@ -62,11 +62,6 @@ test('the street prompt and transfer action move only the bike nearest the playe
   p.x=row.x-row.docks*.375*Math.cos(row.yaw)
   p.z=row.z+row.docks*.375*Math.sin(row.yaw)
   const prompt=()=>surfacePrompt(game,{served:false,departing:false})
-  assert.equal(game.bikeOffer(),undefined)
-  assert.notEqual(prompt()?.label,'Take a bike')
-  journeyCommand('transfer',game)
-  assert.equal(game.bicycle,undefined)
-  game.bikesEnabled=true
   assert.deepEqual(prompt(),{action:'transfer',label:'Take a bike'})
   game.elapsed=60
   assert.deepEqual(journeyCommand('transfer',game),{transition:true})
@@ -90,7 +85,6 @@ test('the street prompt and transfer action move only the bike nearest the playe
 
 test('one press after a fall restores the same heading',()=>{
   const game=tramSession('walk'),row=stations[0],p=game.walker!
-  game.bikesEnabled=true
   Object.assign(p,{x:row.x,z:row.z,bearing:.7})
   journeyCommand('transfer',game)
   const bike=game.bicycle!
@@ -121,12 +115,6 @@ test('passing a tram door cannot board the rider or take a bike aboard',()=>{
   assert.ok(game.board())
 })
 
-test('bike hire is open on the beta and closed in the released game',()=>{
-  for(const hostname of ['beta.ratikka.pages.dev','localhost'])assert.ok(bikesOpen(hostname))
-  for(const hostname of ['ratikka.emiliarepo.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
-    assert.equal(bikesOpen(hostname),false)
-})
-
 test('the nearest return skips full racks and keeps dismount available at one',()=>{
   const a={...stations[0],x:0,z:0,docks:6,bikes:4}
   const b={...a,x:90,bikes:6}
@@ -151,7 +139,6 @@ test('a glancing wheel coasts along a bench, a frontal hit stops and a stopped r
     const game=tramSession('walk'),p=game.walker!
     const side=angle<0?-1:1
     Object.assign(p,{x:angle?side*.5+Math.sin(angle)*.5:0,z:.55+Math.cos(angle)*.5,bearing:-angle})
-    game.bikesEnabled=true
     game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
     game.solids!.stand([{x:0,y:p.y,z:0,r:.25,dz:angle?.68:0,dx:angle?0:.68}])
     const bike=game.bicycle!
@@ -177,7 +164,6 @@ test('a glancing wheel coasts along a bench, a frontal hit stops and a stopped r
 test('brushing a bin deflects the wheel without crossing its edge',()=>{
   const game=tramSession('walk'),p=game.walker!
   Object.assign(p,{x:.42,z:2,bearing:0})
-  game.bikesEnabled=true
   game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
   game.solids!.stand([{x:0,y:p.y,z:0,r:.2}])
   const bike=game.bicycle!

@@ -25,6 +25,7 @@ Start on the [trip page](docs/interface.md#choosing-a-trip): pick a line by colo
 - **Trams** run on lines 1 to 13 and 15, with 1T and 5T at weekends.
 - **Metro** serves 30 stations, with M1 from Kivenlahti to Vuosaari and M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
 - **Commuter trains** serve 35 stations: I and P around the airport loop, plus A to Leppävaara and E, L, U, Y and H west to Kauklahti, coupled into longer trains in the rush.
+- **City bikes** wait at 542 real stations in Helsinki, Espoo and Vantaa. Take one from a rack, ride where you like and return it at another station.
 
 ![A purple and white Sm5 commuter train on the I line at Helsinki Central, with a green train on the far platforms](docs/images/train.jpg)
 
@@ -66,6 +67,7 @@ Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timeke
 | --- | --- |
 | Drive | Hold **W** for power, **S** to brake and **F** for emergency brake. **Space** operates doors, **B** rings the bell, **R** changes ends when stopped and **E** sands slippery rails. See the [X54 desk](docs/controls.md#x54-drivers-desk). |
 | Walk or ride | Move with **WASD** and drag to look. Press **E** to board, sit, stand or step off, **L** for a ticket and **T** to wait at a stop. See [all controls](docs/controls.md). |
+| Cycle | Press **E** at a yellow rack to take or return a bike. Pedal with **W**, brake with **S**, steer with **A** and **D**, and ring with **B**. Cross tram rails at a good angle. |
 | Map and pause | Press **M** for the live map and **P** to pause or resume. |
 
 On touchscreens, use the movement pad and drag elsewhere to look, with touch pedals for driving. If a trip fails to load, see [open issues](https://github.com/emiliarepo/ratikka/issues) or [report it](https://github.com/emiliarepo/ratikka/issues/new/choose).
