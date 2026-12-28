@@ -254,3 +254,70 @@ def ramps(h, ways, held, free, tender=None):
         if len(places) == count:
             break
     return out, places
+
+
+def path_mouths(h, ways, free):
+    """Continue a low street under a narrow ridge at the foot of an uphill path."""
+    streets = {p for line, _, road in ways if road for p in line.coords}
+    out = h.copy()
+    if not streets:
+        return out
+    low = grey_opening(h, size=3)
+    tree = sh.STRtree([line for line, _, _ in ways])
+    distance = np.arange(0, SLOT+STEP, STEP)
+    for line, width, road in ways:
+        if road or line.length < SLOT:
+            continue
+        for tip in (line.coords[0], line.coords[-1]):
+            if tip not in streets:
+                continue
+            path = line if line.coords[0] == tip else sh.reverse(line)
+            at = sh.get_coordinates(sh.line_interpolate_point(path, distance))
+            if (at < 2).any() or (at >= np.array(h.shape[::-1])-2).any():
+                continue
+            y = height(h, at)
+            if y[-1]-y[0] < JUMP or y[-1]-y[0] > STOREY:
+                continue
+            x, z = np.rint(at).astype(int).T
+            ridge = free[z, x] & (h[z, x]-low[z, x] >= SMALL)
+            if not ridge.any():
+                continue
+            # Keep the street and every protected point. Taper the cut at
+            # the sides of the path, leaving the upper landing in place.
+            reach = min(line.length, SLOT+BANK)
+            landing = sh.get_coordinates(path.interpolate(reach))
+            if (landing < 1).any() or (landing >= np.array(h.shape[::-1])-1).any():
+                continue
+            end = height(h, landing)[0]
+            if not JUMP < end-y[0] <= reach*SLOPES[-1]:
+                continue
+            dx, dz = np.rint(tip).astype(int)
+            r = int(np.ceil(reach+width+SIDE))
+            j, i = np.mgrid[max(0,dz-r):min(h.shape[0],dz+r+1), max(0,dx-r):min(h.shape[1],dx+r+1)]
+            dots = sh.points(i, j)
+            along = sh.line_locate_point(path, dots)
+            blend = np.clip((width+SIDE-sh.distance(path, dots))/SIDE, 0, 1)
+            mask = free[j, i] & (along > 0) & (along < reach) & (blend > 0)
+            if not mask.any():
+                continue
+            cells = j[mask], i[mask]
+            along = along[mask]
+            # A straight grade must also meet any low points it crosses.
+            profile = y[0]+(end-y[0])*along/reach
+            for offset, level in zip(distance, y):
+                profile = np.minimum(profile, level+SLOPES[-1]*np.abs(along-offset))
+            cut = np.maximum(0, h[cells]-profile)*blend[mask]
+            if cut.max() > STOREY:
+                continue
+            # A crossing path must not inherit the step.
+            near = tree.query(sh.Point(tip), predicate='dwithin', distance=r+1)
+            tracks = [samples(tree.geometries[n]) for n in near]
+            a = np.concatenate([q[:-2] for q in tracks])
+            b = np.concatenate([q[2:] for q in tracks])
+            was = np.abs(height(out, a)-height(out, b))
+            before = out[cells]
+            out[cells] = np.minimum(before, h[cells]-cut)
+            climb = np.abs(height(out, a)-height(out, b))
+            if ((climb > WORSE[0]) & (climb > was+WORSE[1])).any():
+                out[cells] = before
+    return out

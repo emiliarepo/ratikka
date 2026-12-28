@@ -124,6 +124,34 @@ def test_a_ramp_leaves_no_spikes_at_the_wall(cliff):
     assert np.array_equal(trim_wall(cliff, after, ~wall), after)
 
 
+def test_a_path_meets_the_road_without_a_ridge_between_two_cuts():
+    from compiler.ramps import path_mouths
+    road = sh.LineString([(10, 48), (48, 48), (90, 48)])
+    path = sh.LineString([(48, 48), (48, 62)])
+    h = np.full((SIZE, SIZE), 6.1)
+    h[:50] = 4.7
+    h[51, 47:50] = 4.9
+    ways = [(road, 1.75, 1), (path, 1., 0)]
+    free = np.ones_like(h, bool)
+    free[:50] = False
+    result = path_mouths(h, ways, free)
+    assert result[50, 48] <= 5.2
+    assert np.abs(np.diff(result[48:56, 48])).max() <= .5
+    assert np.array_equal(result[:50], h[:50])
+    assert np.array_equal(path_mouths(h, ways, ~free), h)
+    assert np.array_equal(path_mouths(result, ways, free), result)
+    reverse = [(road, 1.75, 1), (sh.reverse(path), 1., 0)]
+    assert np.allclose(path_mouths(h, reverse, free), result)
+    # A level path across the crest cannot be cut in two.
+    crossing = sh.LineString([(40, 50), (56, 50)])
+    higher = h.copy()
+    higher[50] = 6.7
+    assert np.array_equal(path_mouths(higher, ways+[(crossing, 1., 0)], free), higher)
+    # A path passing the street on another level has no common node.
+    separate = sh.LineString([(10, 48), (90, 48)])
+    assert np.array_equal(path_mouths(h, [(separate, 1.75, 1), ways[1]], free), h)
+
+
 def test_a_driveway_does_not_push_a_cone_into_a_level_through_road():
     from compiler.ramps import junctions
     through = sh.LineString([(10, 48), (48, 48), (90, 48)])
