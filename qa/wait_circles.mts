@@ -105,7 +105,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const traffic=game.roads=openLayer()
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[]
-  const ahead:number[]=[]
+  const ahead:number[]=[],sections=routes[key].stops.map(()=>({empty:0,total:0}))
   const contacts=new Set<string>(),nearby=new Map<string,Hold>()
   let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
   const report=reportDelays(game,traffic)
@@ -150,7 +150,13 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     if(arrived===undefined){
       samples++
-      if(values.time==='16:30')ahead.push(cabCars(game,ground,rows))
+      if(values.time==='16:30'){
+        const count=cabCars(game,ground,rows)
+        ahead.push(count)
+        const section=sections[stop]
+        section.total++
+        if(!count)section.empty++
+      }
     }
     seconds++
     for(const {id,by,x,z} of traffic.flow.waits()){
@@ -215,6 +221,10 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   console.log('  HELD at one-second samples',sum(holds),'s on the ride,',nearbyHeld,'s nearby including the turnaround')
   if(longest)console.log('  LONGEST',longest.seconds,'s at',longest.x,longest.z,'clock',longest.clock,longest.who)
   if(ahead.length){
+    for(const [i,{empty,total}] of sections.entries())if(total){
+      const stops=routes[key].stops
+      console.log('  SECTION',key,i,empty,total,stops[i].name,'to',stops[i+1]?.name)
+    }
     ahead.sort((a,b)=>a-b)
     const mid=Math.floor(ahead.length/2),median=(ahead[mid]+ahead[ahead.length-1-mid])/2
     console.log('  CAB',key,median,'median moving cars visible within 150 m,',ahead.filter(n=>!n).length,'empty of',ahead.length,'seconds')

@@ -56,7 +56,7 @@ export class Tracks {
     // projections, replaying them in the original order even on a loop.
     const cells=new Map<number,[string,number,boolean][]>()
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
-      const id=bin(x+i*reach,z+j*reach),row=this.cells.row(id)
+      const id=bin(x+i*(reach+.7),z+j*(reach+.7)),row=this.cells.row(id)
       if(row<0)continue
       let hits=cells.get(id)
       if(!hits){
@@ -203,11 +203,12 @@ function bend({x,z}:Path,j:number){
   return j===a||!d?0:Math.abs(Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz))*2/d
 }
 // How much further to the side a tram reaches where its track bends.
-const wider=(t:Track,k:number)=>Math.min(.7,12.5*curve(t,k))
+// A section spans the bend even when the segment starts on the straight.
+const wider=(t:Track,k:number)=>Math.min(.7,12.5*Math.max(curve(t,k),curve(t,k+1)))
 // The same for a track around one of its points, over some twelve metres.
 function curve({x,z}:Track,k:number){
   const a=Math.max(0,k-2),b=Math.min(x.length-1,k+1),m=k-1,ux=x[m]-x[a],uz=z[m]-z[a],vx=x[b]-x[m],vz=z[b]-z[m],d=Math.hypot(ux,uz)+Math.hypot(vx,vz)
-  return m<=a?0:Math.abs(Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz))*2/(d||1)
+  return m<=a||m>=b?0:Math.abs(Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz))*2/(d||1)
 }
 // A lane along one track can lie on the track of the other direction too. That part is a crossing of its own.
 const shared=(zones:Zone[])=>zones.flatMap(z=>{

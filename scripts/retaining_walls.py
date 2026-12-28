@@ -170,6 +170,13 @@ class Ways:
         area = sh.box(x, z, x+SIZE, z+SIZE)
         return burned([way.intersection(area).buffer(half) for way, half, _ in self.corridors(area, self.widest)], i, k)
 
+    def stair_beds(self, i, k):
+        """Ground stairs still present after removing flights on independent decks."""
+        x, z = i*T-HALO, k*T-HALO
+        area = sh.box(x, z, x+SIZE, z+SIZE)
+        return burned([self.tree.geometries[n].buffer(self.half[n], cap_style='square') for n in
+                       self.tree.query(area, predicate='dwithin', distance=self.widest) if self.stairs[n]], i, k)
+
     def streets(self, area):
         """The ground that cars need in an area. A wall stands beside it."""
         return [self.tree.geometries[n].intersection(area).buffer(CARS, cap_style='flat')
@@ -761,6 +768,10 @@ def opened(stage, i, k):
             x, z = np.rint(wall[:, :2]).astype(int).T
             if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
                 align_face(wall, even, dx, dz, mapped=True)
+    # A face beside a flight can pull its vertices sideways and fold a
+    # triangle across the steps even when no height has changed.
+    stairs = stage.ways.stair_beds(i, k)
+    dx[stairs] = dz[stairs] = 0
     return h, paint, (walls, dx, dz, even)
 
 

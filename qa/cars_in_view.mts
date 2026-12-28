@@ -101,12 +101,12 @@ function ride(key:string,rate:number){
   tiles?.start(eye)
   while(Math.abs(game.train.s-start)<from+metres&&game.key===key&&game.clock<clock+3600){
     game.advance(1/hz)
-    const was=eye,dt=game.clock-last,now=new Map<number,Row>()
+    const was=eye,dt=game.clock-last,now=new Map<number,Row>(),underground=new Set<number>()
     eye=chase(game);last=game.clock
     if(tiles)tiles.frame(eye,frames/hz)
     else loadTiles(dir,ground,eye.x,eye.z)
     if(!game.roads&&frames/hz>=late)game.roads=traffic
-    if(game.roads)for(const a of traffic.visible(game.clock,eye))now.set(a.id,{...a,layer:a.kind==='cycle'?'cycle':'road',kind:a.type??a.kind})
+    if(game.roads)for(const a of traffic.visible(game.clock,eye,underground))now.set(a.id,{...a,layer:a.kind==='cycle'?'cycle':'road',kind:a.type??a.kind})
     if(frames++&&Math.abs(game.train.s-start)>=from){
       const note=(what:string,row:Row,seat:Eye)=>{
         if(!inside(seat,row)||hidden(seat,row))return
@@ -114,7 +114,7 @@ function ride(key:string,rate:number){
       }
       for(const a of now.values()){
         const old=before.get(a.id)
-        if(inside(eye,a))seen++
+        if(!underground.has(a.id)&&inside(eye,a))seen++
         if(!old)note('appears',a,eye)
         else if(Math.hypot(a.x-old.x,a.z-old.z)>Math.max(a.speed,old.speed,1)*dt*1.3+.5){
           note(`jumps ${Math.hypot(a.x-old.x,a.z-old.z).toFixed(1)} m`,a,eye)

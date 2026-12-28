@@ -19,6 +19,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, every lift ridden to each of its floors, and the walls along the ways. Two jobs run them side by side with `qa/side_by_side.py` | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | The files in `tests/` that can need a city, in three shards. The checks of the pull request run all the others | Ubuntu, no browser |
+| `passages` | Compare simulated traffic at Hesperian puisto, Mäkelänkatu and Runeberginkatu with weekday counts at 08:00, noon and 16:30. Each job runs `qa/passage_counts.mts` on one street. | Ubuntu, no browser |
 | `platforms` | The first noon ride in each direction with people waiting on platforms, phone traffic and a 4× ride. | Ubuntu, no browser |
 | `departures` | Four noon departures each way on 2, 3, 4, 9 and 11. Compare the same vehicle IDs and count waits over a minute per hour of driving. | Ubuntu, no browser |
 | `junctions` | Replay eight pairs of rides that exposed queues at junctions. Keep both directions in the same process, as in `traffic`. Also fail on a nearby hold over a minute. | Ubuntu, no browser |

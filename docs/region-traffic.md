@@ -74,12 +74,16 @@ device. Ship this client together with the city containing the access rules and 
   a one-way street. For the departure rate, named street totals on separated
   carriageways are divided equally before distributing demand over lanes. On a
   counted arterial the peak caps are 700 departures per hour for a single
-  lane or 1,000 per lane on a wider carriageway. On start and after a jump the
+  lane or 1,000 per lane on a wider carriageway. An undivided arterial with one lane
+  each way that continues into another arterial allows one departure every 2.5 seconds
+  at peak (1,440 per hour). Each driver still needs space to enter.
+  On start and after a jump the
   initial spacing uses 68% of posted speed on these roads to allow for signals.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
   Six passes spread this reduction back along the approaches. Waiting on one road
-  does not cut off departures on unconnected roads.
+  does not cut off departures on unconnected roads. Unmeasured side streets near tram
+  lines can start local trips beyond view even when all their approaches are loaded.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
   where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
   roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
@@ -88,7 +92,24 @@ device. Ship this client together with the city containing the access rules and 
   before the point where two paths first touch. After 12 to 31 seconds, longer the larger the main
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
-  light would. A straight arterial movement away from rails gets up to sixteen seconds.
+  light would. A through movement on a counted arterial gets up to sixteen seconds off the rails.
+  Where both approach and exit are clear of tracks, traffic continuing along a counted arterial
+  can get the same sixteen seconds across a tram crossing. Every car still checks for a gap between trams
+  and space beyond the tracks.
+- Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
+  of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
+  A driver with a reservation may clear a stopped tram before another lane that is still
+  waiting for that tram and has room to stop before the merge.
+- A grant to enter a turn and a reservation for a later turn on the same crossing both
+  give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
+  cyclist check the driver on the approach, in the turn and still clearing the exit.
+  The zipper compares the two drivers’ grants before deciding who can still brake.
+  A request for a gap gives no grant. Room beyond the turn and time before a tram
+  arrives remain separate conditions.
+- Before a turn, drivers check whether an oncoming cyclist can reach it while accelerating
+  at 1.1 m/s² up to 4 m/s. A rider waiting for another vehicle has to let it pass first.
+  If that driver has stopped for the rider, the rider can finish crossing the front
+  of the vehicle with the same five centimetres of clearance as along its side.
 - When stopped before an earlier crossing, a driver gives back an unused turn
   reservation that keeps another driver in front of a tram.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
@@ -113,7 +134,8 @@ follows scheduled trams and checks the boxes of each tram section against both h
 
 Every lane and turn knows where it lies on tracks, for cars and for long vehicles. Such a zone runs along
 a track in the direction of the trams, or it is a crossing. Where a lane leaves too little room beside the
-opposite track, it moves towards its own.
+opposite track, it moves towards its own. The clearance check includes the swing of
+a tram section at both ends of each track segment, even across a search cell boundary.
 
 - Before a zone a driver needs a permit, which holds all zones up to the first place off the tracks where the
   whole vehicle can stand. The driver counts the gap they leave at rest and the distance from the stop
@@ -232,7 +254,8 @@ after the last available daily count. That figure cannot set a target for throug
 
 The 16:30 rides in `qa/wait_circles.mts` count moving passenger cars once a
 second before arrival. The CAB line gives the median and the number of seconds
-with none visible. It uses the front section of the tram, a centred desktop
+with none visible. SECTION splits those seconds by the last stop reached.
+The check uses the front section of the tram, a centred desktop
 view at 16:9 and 66° vertical field of view, and a 150 m radius. A building
 roof above the sightline to the car excludes it. This estimate omits occlusion
 by window pillars, trees and other vehicles.

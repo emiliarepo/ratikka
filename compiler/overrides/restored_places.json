@@ -209,9 +209,15 @@
     "walls": true
   },
   "finish": {
-    "drop": ["stair-w60431355"],
+    "drop": ["stair-w60431355", "stair-w60431352"],
     "deck": ["w909296452", "w1201638719", "w1204366709/1"],
     "at": [
+      [1046, -6507, 10, "the bank folded across the steps of w642780115"],
+      [-600, -3461, 10, "the stair slab of w60431352 stood across the Messukeskus ramp"],
+      [1997, -1629, 9, "the edge of the wall closed the middle of the steps of w637973428"],
+      [1635, -1535, 10, "the waterfront railing cut through the wooden path w1498842557"],
+      [1621, -1543, 10, "the far end of the wooden path w1498842557 fell below its railing"],
+      [1628, -1539, 9, "join the two ends of the bank along w1498842557"],
       [-784, -3603, 10, "a retaining wall closed w5231855"],
       [-706, -3781, 10, "a retaining wall closed w24399023"],
       [-855, 959, 10, "a retaining wall closed w1266275020"],

@@ -22,10 +22,9 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number}
 interface Cyclist extends Foreign {
   cycle:true
-  waitingFor?:number
   ahead(seconds:number,accelerate?:boolean):Box
 }
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
@@ -1858,8 +1857,11 @@ function brakingPath(b:Foreign){
 }
 // A rider already beside a stopped car can pass within the usual safety
 // margin. Keep five centimetres clear of the actual body at every step.
-function alongside(p:RoadSample,b:Foreign){
-  return !b.speed&&p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35)
+function canPassClose(a:Actor,b:Foreign){
+  // If the driver has stopped for this rider, the rider can finish
+  // crossing the bonnet with the same clearance as along the flank.
+  const p=a.p
+  return !b.speed&&(b.waitingFor===a.id||p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35))
 }
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
@@ -1870,7 +1872,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const dot=p.tx*b.tx+p.tz*b.tz
     const oncoming=a.actor.kind==='cycle'&&dot<=-.7&&wait<20
     if(!oncoming&&!besides(p,b,wait))continue
-    const margin=alongside(p,b)?.05:.35
+    const margin=canPassClose(a.actor,b)?.05:.35
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
@@ -1977,7 +1979,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         speed=0
       }
       for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)){
-        const margin=alongside(a.p,b)?.05:.15
+        const margin=canPassClose(a,b)?.05:.15
         if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
       }
       for(const {test,train} of rails)if(test(p,.1)&&

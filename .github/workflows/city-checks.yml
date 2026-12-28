@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions, passages]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -330,6 +330,21 @@ jobs:
         run: |
           read -ra lines <<< "$LINES"
           node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  passages:
+    name: Traffic counts ${{ matrix.site }}
+    if: "inputs.suite == 'passages'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        site: [A07, B08, A05]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+      - run: node qa/passage_counts.mjs web/city "${{ matrix.site }}"
 
   ui:
     name: Page, ${{ matrix.name }}

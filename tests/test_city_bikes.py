@@ -35,3 +35,21 @@ def test_square_keeps_a_through_walk_and_avoids_the_entrance(monkeypatch):
     assert abs(rack['x']) > 4 + rack['docks']*city_bikes.PITCH/2
     pavement[z > 1.5] = False
     assert city_bikes.fit(None, 0, 0, 4, [])[0] is None
+
+
+def test_client_station_buildings_and_covered_walks_stay_clear(tmp_path):
+    import gzip
+    import json
+
+    paths = dict(crossings=[], platforms=[], bridges=[], rata=dict(access=[]))
+    (tmp_path/'paths.rc').write_bytes(gzip.compress(json.dumps(paths).encode()))
+    (tmp_path/'trunk').mkdir()
+    (tmp_path/'trunk/metro.rc').write_bytes(gzip.compress(b'{"stations":[]}'))
+    door = dict(entrances=[dict(x=8061.44, z=-5011.17)])
+    (tmp_path/'vuosaari.json').write_text(json.dumps(dict(stations=[door])))
+    access = city_bikes.station_access(tmp_path)
+
+    for x, z in [(1720.24, -1964.74), (1248.7, -15997.25), (8054.32, -5010.5)]:
+        assert len(access.query(Point(x, z), predicate='intersects'))
+    for x, z in [(1730.58, -1969.08), (1255.48, -15989.03), (8048.09, -5007.26)]:
+        assert not len(access.query(Point(x, z), predicate='intersects'))
