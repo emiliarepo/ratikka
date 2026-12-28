@@ -59,7 +59,15 @@ export function errands(part:Part){
       case 'sweep':case 'shovel':{
         const snow=p.routine==='shovel',z=-.63+.19*Math.sin(time*3)
         box(base,0xbc8e58,0,.69,z+.19,.29,0,0,.043,1.35,.043)
-        box(base,snow?red:steel,0,.11,z,-.36,0,0,.48,.2,snow?.29:.09)
+        if(!snow)box(base,steel,0,.11,z,-.36,0,0,.48,.2,.09)
+        else{
+          // Six thin strips follow the curve up from the steel cutting edge.
+          box(base,steel,0,.014,z-.2,0,0,0,.5,.016,.045)
+          for(let i=0;i<6;i++){
+            const angle=(i+.5)*Math.PI/12
+            box(base,red,0,.23-.215*Math.cos(angle),z-.19+.215*Math.sin(angle),-angle,0,0,.5,.014,.061)
+          }
+        }
       }
     }
   }
