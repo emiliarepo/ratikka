@@ -977,7 +977,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
     await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
-    if(limitedMemory&&gameMode!=='menu')await collect()
+    if(limitedMemory&&gameMode!=='menu'){
+      await collect()
+      // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
+      note('city')
+      cityOnly=true
+      try{frame(0,{})}finally{cityOnly=false}
+      await collect()
+    }
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
@@ -1118,6 +1125,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     story.extend(`, drawn with ${memory.geometries}/${memory.textures} on the graphics chip and ${memory.programs} shaders`)
   }
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
+  /** Stop a frame once the city is ready. */
+  let cityOnly=false
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
     if(settle.busy&&!inMetro)return
@@ -1258,6 +1267,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
     for(const hall of halls)hall.resident?.(city.ground.tiles)
+    if(cityOnly)return
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)

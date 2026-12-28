@@ -54,7 +54,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
   /** Safari sends nothing to the graphics card before the shaders that were ordered earlier are done. All pictures and shapes
    * of the street would then arrive at once at the end, with a copy of each on its way, which is more than a phone has room
    * for. So they go first, a few at a time. */
-  async function send(frame:()=>void){
+  async function send(frame:()=>void,note:(step:string)=>void){
     const {render}=display
     let found:ReturnType<typeof unsent>|undefined
     display.render=(root,eye)=>{
@@ -63,7 +63,9 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     }
     try{frame()}finally{display.render=render}
     // The first frame gets a good part of the street ready.
+    note('room for pictures')
     await tidy()
+    note('to the graphics card')
     let load=0
     const sent=async(more:number)=>{
       if((load+=more)<LOAD)return
@@ -84,7 +86,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
     note('pictures')
-    await send(frame)
+    await send(frame,note)
     let view=0
     const next=()=>display.alone(async()=>{
       const ready=collect(view++,frame,note)
