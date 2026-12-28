@@ -9,7 +9,7 @@ import {eastRoutes} from '../web/stations/metro/admission/routes.js'
 import {approachCrossed,EastWalk,readEastCheckpoint} from './fixtures/east-walk.mjs'
 import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
-import {readEastService} from '../web/travel/metro/data.js'
+import {readMetro,readReleasedEastService} from '../web/travel/metro/data.js'
 
 const asset='a'.repeat(64)
 import type {Point} from '../web/stations/parts/platforms/frame.js'
@@ -24,14 +24,20 @@ test('unverified pack, loose source and neighboring immutable role cannot issue 
   await assert.rejects(activateReleasedEast({
     revision:'b'.repeat(64),appSource:'a'.repeat(64),city:{},cityBytes:old,hashMap:{'metro-world.rc':await releaseHash(old)},checked:async()=>old,
   }),/approval/)
-  for(const value of [undefined,{}, {stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}]){
-    assert.throws(()=>readEastService(value),/coverage|private preview/)
+  const world={manifestSha256:asset,inventorySha256:asset,fitSha256:asset}
+  const preview={stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}
+  for(const value of [undefined,{},preview]){
+    assert.throws(()=>readMetro(value),/coverage/)
+    assert.throws(()=>readReleasedEastService(value,world,asset),/coverage/)
     assert.equal(eastAccess(value),undefined)
     assert.equal(nativeStreetPair(value),undefined)
     assert.equal(eastAsset(value,'tiles/38_-25.rc'),undefined)
     const untouched={key:'38_-25',buildings:[]} as unknown as Parameters<typeof fitEastTile>[0]
     assert.equal(fitEastTile(untouched,value),untouched)
   }
+  const pack={...preview,week:'2026-01-05',directions:[{},{}],train:{}}
+  assert.throws(()=>readMetro({...pack,version:1}),/private preview/)
+  assert.throws(()=>readReleasedEastService({...pack,version:2},world,asset),/private preview/)
 })
 test('large station meshes keep late floor and wall offsets across grid cells',()=>{
   const root=new Group(),y=6.905000123
