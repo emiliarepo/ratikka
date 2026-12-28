@@ -1,6 +1,6 @@
 """Give paths and streets of a stage a ramp where the ground jumps. See compiler/ramps.py.
 
-It runs before scripts/retaining_walls.py, which then holds up the sides of a ramp.
+It runs before and after scripts/retaining_walls.py, which holds up the sides of a ramp.
 
     python scripts/ramp_ground.py STAGE TILE...      # or --all
 """
@@ -15,6 +15,7 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
+from scipy.ndimage import grey_opening
 import shapely as sh
 import shapely.affinity
 
@@ -25,11 +26,12 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.ramps import REACH, ramps  # noqa: E402
+from compiler.retaining import FIN, STEP as EDGE  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
-from scripts.retaining_walls import WET, packed, read, seams, write  # noqa: E402
+from scripts.retaining_walls import WET, layers, packed, read, seams, write  # noqa: E402
 
 T = 192
 SIDE = 4      # Tiles worked on together, each way, with one more around them
@@ -84,6 +86,14 @@ def beds(paths, train=TRAIN):
     return sh.STRtree(out), np.array(low)
 
 
+def trim_wall(before, after, wall):
+    """Lower a point held up by a wall if a ramp cut away the last square of bank supporting it."""
+    level = grey_opening(after, size=(2, 2))
+    old = before-grey_opening(before, size=(2, 2))
+    peak = wall & (before == after) & (old < EDGE) & (after-level > FIN)
+    return np.where(peak, level, after)
+
+
 def convert(job):
     """New bytes of the tiles of one block that get a ramp, and the ramps in them."""
     city, names, keep, doors = job
@@ -91,13 +101,22 @@ def convert(job):
     lo = np.min(cells, axis=0)-1
     size = (np.max(cells, axis=0)+2-lo)[::-1]*T+1
     h, solid, houses = np.full(size, WET/100), [], []
+    shifted = np.zeros(size, bool)
+    walls = []
     for k in range(size[0]//T):
         for i in range(size[1]//T):
             path = city/f'tiles/{lo[0]+i}_{lo[1]+k}.rc'
             if path.exists():
                 tile = read(path)
-                h[k*T:k*T+T+1, i*T:i*T+T+1] = unpack_heights(tile['hPlanes'])/100
-                solid += [(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).buffer(WALL), 1) for r in tile.get('retaining') or ()]
+                part = np.s_[k*T:k*T+T+1, i*T:i*T+T+1]
+                if tile.get('shift'):
+                    ground = layers(tile)
+                    h[part] = ground[..., 0]/100
+                    shifted[part] = ground[..., 1:].any(axis=2)
+                else:
+                    h[part] = unpack_heights(tile['hPlanes'])/100
+                    shifted[part] = False
+                walls += [(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).buffer(WALL), 1) for r in tile.get('retaining') or ()]
                 houses += [sh.Polygon(p[0]) for b in tile['buildings'] for p in b.get('rings') or () if len(p[0]) > 2]
             else:
                 # The world ends here, which is no cliff.
@@ -117,11 +136,16 @@ def convert(job):
     solid += [(layer.geometries[n], 1) for layer in SOLID for n in layer.query(area, predicate='intersects')]
     solid += [(sh.Point(a, b).buffer(r), 1) for a, b, r in doors if area.contains(sh.Point(a, b))]
     solid += [(sh.box(i*T, k*T, i*T+T, k*T+T).buffer(1), 1) for i, k in keep if area.intersects(sh.box(i*T, k*T, i*T+T, k*T+T))]
-    free = (burn(solid) == 0) & (h > .3)
+    open_ground = (burn(solid) == 0) & (h > .3)
+    wall = burn(walls) != 0
+    free = open_ground & ~wall
     held = burn([(tree.geometries[n].buffer(half[n], cap_style='flat'), int(n)+1) for n in found if road[n]])
     found = sorted(found, key=lambda n: (not road[n], n))
     rows = [(shapely.affinity.translate(tree.geometries[n], -x, -z), half[n], int(n)+1 if road[n] else 0) for n in found]
-    fresh, places = ramps(h, rows, held, free, burn([(q.buffer(HOUSE), 1) for q in houses]) > 0)
+    tender = burn([(q.buffer(HOUSE), 1) for q in houses]) > 0
+    fresh, places = ramps(h, rows, held, free, tender)
+    if places and shifted.any():
+        fresh = trim_wall(h, fresh, shifted & open_ground & wall & ~tender & (held == 0))
     out = {}
     for name, (i, k) in zip(names, cells):
         a, b = (i-lo[0])*T, (k-lo[1])*T

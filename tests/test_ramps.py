@@ -106,3 +106,19 @@ def test_only_the_ground_right_beside_a_train_track_stays():
     for x, reach in ((0, 2.2), (50, 4)):
         assert len(tree.query(sh.Point(x+reach-.1, 50), predicate='intersects'))
         assert not len(tree.query(sh.Point(x+reach+.1, 50), predicate='intersects'))
+
+
+def test_a_ramp_leaves_no_spikes_at_the_wall(cliff):
+    from scripts.ramp_ground import trim_wall
+
+    # A diagonal cut leaves two points of the bank touching only at a corner.
+    after = cliff.copy()
+    after[20:30, 40:48] = 10
+    after[24, 44] = after[25, 45] = 12
+    wall = np.zeros_like(after, bool)
+    wall[24, 44] = wall[25, 45] = True
+    expected = after.copy()
+    expected[wall] = 10
+    assert np.array_equal(trim_wall(cliff, after, wall), expected)
+    assert np.array_equal(trim_wall(after, after, wall), after)
+    assert np.array_equal(trim_wall(cliff, after, ~wall), after)
