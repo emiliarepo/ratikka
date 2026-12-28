@@ -53,7 +53,7 @@ test('each mirror is prepared after the one before, and the target is given back
       busy--
     }} as unknown as Display
   await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
-  assert.deepEqual(notes,['pictures','room for pictures','to the graphics card',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
+  assert.deepEqual(notes,['pictures','room for pictures','to the graphics card','pictures sent',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
   assert.deepEqual(seen,[mirror,camera])
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)

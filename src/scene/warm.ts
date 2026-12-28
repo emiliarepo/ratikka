@@ -3,8 +3,10 @@ import {drawable,missing} from '../render/hold.js'
 import {paintAhead} from '../render/drawn.js'
 import type {Display} from '../render/gpu/display.js'
 
-/** Bytes that go to the graphics card together. */
-const LOAD=8<<20
+/** Bytes that go to the graphics card together, and after how many the copies that stayed behind are collected. */
+const LOAD=4<<20,COPIES=32<<20
+/** Milliseconds in which Safari returns what the last collection found. */
+const REST=700
 const bytes=({image}:Texture)=>{
   const {width=1,height=1,depth=1}=(image??{}) as {width?:number;height?:number;depth?:number}
   return width*height*Math.max(1,depth)*4
@@ -26,7 +28,7 @@ export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behin
 /** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
  * `again` has the reflections drawn anew, and `tidy` makes room before much arrives. */
-export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=>Promise<unknown>=async()=>{}){
+export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=>Promise<unknown>=async()=>{},rest=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms))){
   /** Run a whole frame, but only collect what one of its views of the city would
    * draw. The list has to be taken at that moment: right after it, rooms that are
    * far away show again and Three would put all of them on the graphics card. */
@@ -70,12 +72,17 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     // The first frame gets a good part of the street ready.
     note('room for pictures')
     await tidy()
+    await rest(REST)
     note('to the graphics card')
-    let load=0
+    let load=0,copies=0
     const sent=async(more:number)=>{
+      copies+=more
       if((load+=more)<LOAD)return
       load=0
       await display.drawn()
+      if(copies<COPIES)return
+      copies=0
+      await tidy()
     }
     for(const map of found?.maps??[]){
       const steps=paintAhead(map)
@@ -83,6 +90,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
       display.initTexture(map)
       await sent(bytes(map))
     }
+    note('pictures sent')
     for(const shape of found?.shapes??[])await sent(display.sendShape(shape))
     await display.drawn()
   }

@@ -58,6 +58,7 @@ import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
 import {createBehind} from '../render/behind.js'
+import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
@@ -583,6 +584,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       restAgain=now+10000
       return
     }
+  }
+  if(limitedMemory&&metro)for(const {group} of [...halls,...components,...westRooms])if(group){
+    const around=new T.Box3().setFromObject(group).expandByScalar(20),at=new T.Vector3()
+    const doors=metro.stations.flatMap(s=>s.entrances).filter(({x,y,z})=>around.containsPoint(at.set(x,y,z)))
+    if(doors.length)splitStoreys(group,Math.min(...doors.map(door=>door.y))-1.5)
   }
   await restShapes(still())
   dedupedTrunk?.stop()
