@@ -35,6 +35,8 @@ export class Patrol {
   readonly officers:readonly [Worker,Worker]
   /** Seconds left to show a ticket. */
   patience=PATIENCE
+  /** True when the player was noticed because they sprinted past. */
+  sprinted=false
   private readonly direction:number
   private searched=false
   private cleared=false
@@ -88,7 +90,9 @@ export class Patrol {
     // So a casual stroll past often works. Running down the car does not.
     if(!o.seen)o.slow=.4+.6*this.random()
     o.seen=!o.checking&&ahead>-.1&&ahead<1.6?o.seen+dt:0
-    return o.seen>o.slow||player.speed>3.3&&Math.abs(ahead)<7
+    const sprinting=player.speed>3.3&&Math.abs(ahead)<7
+    if(o.seen>o.slow||sprinting){this.sprinted=sprinting;return true}
+    return false
   }
   private stand(o:Worker,player:Spot,distance:number,dt:number){
     const side=Math.sign(o.z-player.z)||-this.direction,[lo,hi]=this.cabin.reach
