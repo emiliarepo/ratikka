@@ -60,6 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
+          set -o pipefail
           existing=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$TAG" | cut -f1)
           if [ -z "$existing" ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
@@ -101,6 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
+          set -o pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
           previous=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V | grep -FxB1 "$TAG" | head -1)
           { echo "## What's new"; echo; node scripts/release.mjs --notes
