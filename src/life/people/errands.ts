@@ -8,9 +8,12 @@ export function errands(part:Part){
   return (base:Matrix4,p:StreetPerson,time:number)=>{
     switch(p.routine){
       case 'shopping':
-        box(base,0xcba462,.32,.54,-.09,0,0,0,.2,.4,.34)
-        for(const s of [-1,1])box(base,0x92703f,.32,.78,-.09+s*.048,s*-.72,0,0,.024,.17,.025)
-        box(base,0x628a3a,.32,.76,.01,-.3,0,0,.15,.13,.12)
+        for(const side of [-1,1]){
+          const x=side*.35
+          box(base,side<0?0xd4a15b:0x328c75,x,.55,-.09,0,0,0,.24,.4,.37)
+          for(const s of [-1,1])box(base,0x754727,x,.8,-.09+s*.048,s*-.72,0,0,.028,.17,.025)
+          box(base,side<0?0x65943b:0xe7be77,x,.78,.01,-.3,0,0,.15,.17,.12)
+        }
         break
       case 'poles':
         for(const hand of [p.hands?.left,p.hands?.right])if(hand){
