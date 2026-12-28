@@ -32,9 +32,10 @@ function unitOf(rows:readonly (readonly number[])[]){
   return at<UNITS.length?at:-1
 }
 
-/** A growing block of whole numbers, and what is not a list of numbers beside it. */
+/** A growing block of whole numbers of 32 bits, and what is not a list of numbers beside it. Most of them are small, as
+ * tables keep only the step from one row to the next, so a number takes one byte for every seven bits that it needs. */
 class Store {
-  private whole=new Int32Array(4096)
+  private whole=new Uint8Array(4096)
   private length=0
   private doubles:number[]=[]
   private exact=new Float64Array()
@@ -42,12 +43,15 @@ class Store {
   private readonly known=new Map<unknown,number>()
 
   private put(v:number){
-    if(this.length===this.whole.length){
-      const wider=new Int32Array(this.length*2)
+    if(this.length+5>this.whole.length){
+      const wider=new Uint8Array(this.whole.length*2)
       wider.set(this.whole)
       this.whole=wider
     }
-    this.whole[this.length++]=v
+    // The sign goes last, so that small negative numbers are short too.
+    let rest=(v<<1^v>>31)>>>0
+    for(;rest>127;rest>>>=7)this.whole[this.length++]=rest&127|128
+    this.whole[this.length++]=rest
   }
   add(value:unknown):number{
     const at=this.length
@@ -82,7 +86,13 @@ class Store {
       for(const row of rows)for(let k=0;k<row.length;k++)this.doubles.push(row[k])
     }else{
       this.put(unit)
-      for(const row of rows)for(let k=0;k<row.length;k++)this.put(Math.round(row[k]*UNITS[unit]))
+      const last=new Int32Array(rows[0].length)
+      for(const row of rows)for(let k=0;k<row.length;k++){
+        const value=Math.round(row[k]*UNITS[unit])
+        // Both ways the step may run over 32 bits, and comes out right.
+        this.put(value-last[k]|0)
+        last[k]=value
+      }
     }
   }
   /** Nothing is added after this. */
@@ -93,25 +103,30 @@ class Store {
     this.known.clear()
   }
   read(at:number):unknown{return this.take({at})}
+  private next(cursor:{at:number}){
+    let value=0
+    for(let shift=0;;shift+=7){
+      const byte=this.whole[cursor.at++]
+      value|=(byte&127)<<shift
+      if(byte<128)return value>>>1^-(value&1)
+    }
+  }
   private take(cursor:{at:number}):unknown{
-    const {whole}=this
-    let kind=whole[cursor.at++]
-    if(kind===OTHER)return this.others[whole[cursor.at++]]
+    let kind=this.next(cursor)
+    if(kind===OTHER)return this.others[this.next(cursor)]
     if(kind===LIST){
-      const list=new Array<unknown>(whole[cursor.at++])
+      const list=new Array<unknown>(this.next(cursor))
       for(let k=0;k<list.length;k++)list[k]=this.take(cursor)
       return list
     }
     const doubled=kind===DOUBLES
-    if(doubled)kind=whole[cursor.at++]
-    const count=whole[cursor.at++],width=whole[cursor.at++],head=whole[cursor.at++]
-    const source=doubled?this.exact:whole,unit=doubled?1:UNITS[head]
-    let from=doubled?head:cursor.at
-    if(!doubled)cursor.at+=count*width
-    const rows=new Array<number[]>(count)
+    if(doubled)kind=this.next(cursor)
+    const count=this.next(cursor),width=this.next(cursor),head=this.next(cursor)
+    const last=new Int32Array(doubled?0:width),rows=new Array<number[]>(count)
+    let from=head
     for(let i=0;i<count;i++){
       const row=new Array<number>(width)
-      for(let k=0;k<width;k++)row[k]=source[from++]/unit
+      for(let k=0;k<width;k++)row[k]=doubled?this.exact[from++]:(last[k]=last[k]+this.next(cursor)|0)/UNITS[head]
       rows[i]=row
     }
     return kind===FLAT?rows[0]:rows
