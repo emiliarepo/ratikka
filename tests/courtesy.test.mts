@@ -56,12 +56,30 @@ function replay(hz:number,seconds:number,at:(clock:number,game:Session)=>{x:numb
 }
 
 for(const hz of [15,60]){
-  test(`${hz} Hz: a stopped cyclist makes room for a waiting driver`,()=>{
+  test(`${hz} Hz: a tram following a creeping bike gets past without contact`,()=>{
+    let moved=false
+    const {game,seen}=replay(hz,65,(_,g)=>{
+      if(!g.bicycle){
+        g.walker!.bearing=Math.PI/2
+        g.hire.use({label:'Take a bike',station:{...stations[0]},near:0},g.walker!)
+        return {x:300,z:0}
+      }
+      if(g.aside.active)moved=true
+      if(!moved)g.bicycle.speed=.55
+    })
+    assert.ok(moved)
+    assert.equal(game.bicycle!.speed,0)
+    assert.ok(game.traffic.some(t=>t.s>game.walker!.x+20))
+    assert.ok(!seen.some(e=>e.does==='wait'))
+  })
+  for(const mode of ['stopped','creeping','pushing'])test(`${hz} Hz: a ${mode} cyclist makes room for a waiting driver`,()=>{
     const station={...stations[0],x:300,z:5}
     const {game}=replay(hz,PATIENCE+3,(_,g)=>{
-      if(g.bicycle)return
+      if(g.hire.active)return
       g.bikesEnabled=true
       g.hire.use({label:'Take a bike',station,near:0},g.walker!)
+      if(mode==='pushing')g.hire.use({label:'Get off'},g.walker!)
+      if(mode==='creeping')g.bicycle!.speed=1.5
       g.roads={advance(){},room:()=>Infinity,waitingFor:()=>true,clearForBike:p=>p.z>=7}
       return {x:300,z:5}
     })

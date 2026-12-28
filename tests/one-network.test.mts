@@ -884,7 +884,7 @@ test('a car takes the height of a newly loaded bridge over a trench',()=>{
 
 test('drivers follow a bicycle until there is room to pass both handlebars',()=>{
   const main=road('Through road','primary',CARS|BUSES,[[-900,0],[900,0]])
-  for(const hz of [15,60])for(const kind of ['car','bus'] as const)for(const speed of [0,4]){
+  for(const hz of [15,60])for(const kind of ['car','bus'] as const)for(const speed of [0,.55,4]){
     const margin=speed?1:.5,width=kind==='car'?.95:1.28
     for(const clearance of [.17,margin-.03,margin+.03]){
       const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
@@ -902,7 +902,7 @@ test('drivers follow a bicycle until there is room to pass both handlebars',()=>
         if(i===hz*12&&clearance<margin)assert.ok(Math.abs(car.speed-speed)<.5)
       }
       assert.equal(passed,clearance>=margin)
-      assert.equal(streets.waitingFor(playerId),!speed&&!passed)
+      assert.equal(streets.waitingFor(playerId),speed<1&&!passed)
       if(!speed&&!passed){
         assert.ok(!streets.clearForBike(rider))
         rider.z+=3
