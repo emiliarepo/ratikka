@@ -51,7 +51,7 @@ jobs:
           OLD: ${{ inputs.against }}
         run: |
           pip install --quiet -r requirements.txt
-          python scripts/check_sources.py fetch .local/light/extent --light
+          python scripts/check_sources.py fetch .local/light/extent --ways
           python -m qa.map_checks fetch "$NEW" .local/maps/new
           python -m qa.map_checks fetch "${OLD:-$(cat deploy/city.sha256)}" .local/maps/old
       - name: Look for lost houses, open seams and tight bridges

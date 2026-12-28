@@ -104,12 +104,13 @@ def upload(packed):
     print('https://'+HOST+'/'+prefix+'release.json')
 
 
-def fetch(packed, light=False):
+def fetch(packed, subset=None):
     """Keep files that already match, so an interrupted download resumes."""
     base = f'/checks/{SET}/'
     files = json.loads(get(base+'release.json', SET, host=HOST))
-    if light:
-        files = {'manifest.json': files['manifest.json']}
+    if subset:
+        names = ('manifest.json', 'ways.jsonl.gz') if subset == 'ways' else ('manifest.json',)
+        files = {name: files[name] for name in names}
     packed.mkdir(parents=True, exist_ok=True)
 
     def one(item):
@@ -121,18 +122,20 @@ def fetch(packed, light=False):
         list(pool.map(one, files.items()))
 
 
-def unpack(packed, extent, light=False):
+def unpack(packed, extent, subset=None):
     """The folders of the source cache. The checks name its sheets from the folder above."""
     (extent/'osm').mkdir(parents=True)
     about = json.loads((packed/'manifest.json').read_text())
     (extent/'manifest.json').write_text(json.dumps(about | dict(dem=[os.path.relpath(packed/name, extent.parent) for name in about['sheets']])))
-    if light:
+    if subset == 'light':
+        return
+    with gzip.open(packed/'ways.jsonl.gz') as source, (extent/'osm/features.jsonl').open('wb') as target:
+        shutil.copyfileobj(source, target)
+    if subset == 'ways':
         return
     import numpy as np
     import rasterio
     from rasterio.transform import Affine
-    with gzip.open(packed/'ways.jsonl.gz') as source, (extent/'osm/features.jsonl').open('wb') as target:
-        shutil.copyfileobj(source, target)
     # The sheets hold both surveys already. The one of the city says for all of the area that it has no height.
     (extent/'helsinki/raw').mkdir(parents=True)
     with rasterio.open(extent/'helsinki/raw/terrain.tif', 'w', driver='GTiff', height=10, width=10, count=1, dtype='float32', crs=3879,
@@ -145,15 +148,17 @@ def main():
     parser.add_argument('what', choices=('pack', 'upload', 'fetch', 'unpack'))
     parser.add_argument('path', type=Path)
     parser.add_argument('--packed', type=Path, help='where the packed files are kept')
-    parser.add_argument('--light', action='store_true', help='only the area of the map, which every part of the compiler wants')
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument('--ways', dest='subset', action='store_const', const='ways', help='the area and mapped ways without survey sheets')
+    subset.add_argument('--light', dest='subset', action='store_const', const='light', help='only the area of the map, which every part of the compiler wants')
     args = parser.parse_args()
     path = args.path.resolve()
     if args.what in ('pack', 'upload'):
         return dict(pack=pack, upload=upload)[args.what](path)
     packed = (args.packed or path.with_name(path.name+'-packed')).resolve()
     if args.what == 'fetch':
-        fetch(packed, args.light)
-    unpack(packed, path, args.light)
+        fetch(packed, args.subset)
+    unpack(packed, path, args.subset)
 
 
 if __name__ == '__main__':
