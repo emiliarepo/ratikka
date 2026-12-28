@@ -129,6 +129,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const hidden=earless(look)||['headscarf','earflaps','towel'].includes(look.hat)
   if(detail)for(const side of [-1,1]){
     const x=side*.0312,y=.1135,h=.0069*face.eyes,w=.0143*face.eyes,n=near?12:6
+    if(look.eyesClosed){disc(x,y,w,.0013,n,.002,.001,ink(0x412e29));continue}
     disc(x,y,w,h,n,.0012,.0042,ink(0xe9e1d7),ink(0xb59788))
     disc(x-side*.0006,y+.0002,.0064*face.eyes,h*.92,near?10:6,.0042,.0014,shade(ink(look.iris),1.1),shade(ink(look.iris),.45))
     if(near){
