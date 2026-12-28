@@ -19,10 +19,10 @@ def found(floor=5., **more):
     return list(rail_passages.find(STREET, TRACKS, lambda x, z: floor, **more))
 
 
-def bed(folder, rows):
+def bed(folder, rows, spans=()):
     (folder/'tiles').mkdir(exist_ok=True)
     pack(folder/'tiles/0_-25.rc', dict(h=base64.b64encode(np.full((193, 193), 500, '<i2').tobytes()).decode()))
-    ring_north.grade(folder, TRACKS, [], [], preserved=[rail_passages.trench(r[1], r[2]) for r in rows])
+    ring_north.grade(folder, TRACKS, [], spans, preserved=[rail_passages.trench(r[1], r[2]) for r in rows])
     with gzip.open(folder/'tiles/0_-25.rc') as f:
         return np.frombuffer(base64.b64decode(json.load(f)['h']), '<i2').reshape(193, 193)/100
 
@@ -34,6 +34,14 @@ def test_the_bed_leaves_the_street_open_and_carries_on_beside_it(tmp_path):
     assert h[row, 60] == h[row, 120] == pytest.approx(11.62, abs=.01)
     # Without the rule the same street is filled.
     assert bed(tmp_path, [])[row, 90] == pytest.approx(11.62, abs=.01)
+
+
+def test_existing_railway_span_keeps_the_lower_street_open(tmp_path):
+    rim = [[x, 11.6, Z+z] for x, z in ((80, -3), (100, -3), (100, 8), (80, 8), (80, -3))]
+    h = bed(tmp_path, [], [dict(id='w1', points=rim, road=5., thickness=1.)])
+    row = Z+25*192
+    assert (h[row-6:row+11, 87:94] == 5).all()
+    assert h[row, 60] == h[row, 120] == pytest.approx(11.62, abs=.01)
 
 
 def test_the_way_out_of_a_short_tunnel_stays_open_too(tmp_path):
