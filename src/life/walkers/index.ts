@@ -1,3 +1,4 @@
+import {shopping as carryShopping} from '../people/errands.js'
 import {activity,campuses,localPlaces} from './routines.js'
 import type {Tile} from '../../town/ground/spatial.js'
 import {ageOf} from '../people/body/look.js'
@@ -631,8 +632,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             companion.aid=undefined
             companion.rank=person.rank+.01
             if(errands){
-              companion.routine='shopping'
-              companion.hands=person.hands
+              carryShopping(companion)
             }else if(training){
               companion.routine=person.routine
               companion.dress={kind:'kit',top:id%2?0xf96823:0x3886d5,bottom:0x1b2c47}

@@ -1,3 +1,4 @@
+import {shopping} from '../people/errands.js'
 import {cellDistance,cellKey,SIZE,type Ground,type Tile} from '../../town/ground/spatial.js'
 import {ageOf} from '../people/body/look.js'
 import type {StreetPerson} from '../people/index.js'
@@ -44,8 +45,7 @@ export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean
   }
   if(hour<6||hour>=21)return
   if((local||p.id%3!==1)&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2)){
-    p.routine='shopping'
-    p.hands={right:[.35,.86,-.09],left:[-.35,.86,-.09]}
+    shopping(p)
     return
   }
   if(p.id%5>(hour<10||hour>=16||winter?3:1))return

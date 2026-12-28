@@ -1,4 +1,4 @@
-import {errands} from './errands.js'
+import {errands,purchase} from './errands.js'
 import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
@@ -162,7 +162,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.routine==='school'?'school ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
@@ -188,6 +188,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    if(person.routine==='shopping'){
+      const item=purchase(id)
+      look.bag=item===0?'backpack':item===1?'tote':'none'
+    }
     if(person.routine==='school'){
       look.bag='school'
       look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id<0?1+(-id>>>5)+(1&id):id>>>4)%4]
