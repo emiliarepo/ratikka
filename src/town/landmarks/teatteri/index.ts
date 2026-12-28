@@ -1,5 +1,5 @@
 import {drawnPicture} from '../../../render/drawn.js'
-import {normalSteps} from '../../../render/panels.js'
+import {normalSteps,spend} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
 type Point = readonly [x:number,y:number,z:number]
@@ -487,7 +487,7 @@ export function* teatteriSteps(){
       p[i+j]=data[2*i+j]
       c[i+j]=data[2*i+j+3]
     }
-    data.length=0
+    spend(data)
     geometry.setAttribute('position',new T.BufferAttribute(p,3))
     geometry.setAttribute('color',new T.BufferAttribute(c,3))
     yield
