@@ -417,10 +417,12 @@ export class Display extends WebGPURenderer {
     return {...nodes,colorNode}
   }
   /** The four samples of a pixel are of no use once they are mixed. Three then need not write them
-   * out, and a browser that knows of temporary pictures gives them no memory on a phone. */
+   * out, and a browser that knows of temporary pictures gives them no memory on a phone. Any other keeps them all the same,
+   * and there a phone draws a large picture in several parts, see parts.ts. */
   _getFrameBufferTarget():RenderTarget|null{
     const target=(super['_getFrameBufferTarget' as never] as ()=>RenderTarget|null).call(this)
-    return target&&Object.assign(target,{storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
+    const keep=!!this.parts
+    return target&&Object.assign(target,{storeMultisampledColorBuffer:keep,storeMultisampledDepthBuffer:keep,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
   }
   /** The last pass covers the whole canvas and needs no depth. Three would load the old colours
    * and depth first and store the depth again, which a phone pays for in every picture. */
@@ -632,7 +634,8 @@ export class Display extends WebGPURenderer {
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
     }
-    if(!backend.gl&&lowMemory)this.parts=new Parts(backend as unknown as ConstructorParameters<typeof Parts>[0],this.info)
+    const {GPUTextureUsage:uses={}}=globalThis as {GPUTextureUsage?:object}
+    if(!backend.gl&&lowMemory&&!('TRANSIENT_ATTACHMENT' in uses))this.parts=new Parts(backend as unknown as ConstructorParameters<typeof Parts>[0],this.info)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
