@@ -20,7 +20,16 @@ test('shader nodes still answer to numbers',async()=>{
   assert.equal((vec3(1,2,3) as unknown as {type:string}[])[0]?.constructor.name,'ArrayElementNode')
 })
 
-test('Safari frees an emptied list after three.js has loaded',{skip:existsSync(jsc)?false:"needs Safari's script engine"},()=>{
+test('three.js leaves the lists of the page alone',async context=>{
+  // An object with numbers that others already inherit from is what slows every list down in Safari.
+  const {Node}=await import(pathToFileURL(three).href) as {Node:{prototype:object}}
+  const parent=Object.getPrototypeOf(Node.prototype) as object
+  assert.ok(Object.hasOwn(Node.prototype,'0')&&Object.hasOwn(Node.prototype,'31'),'the class itself has the numbers')
+  assert.ok(!('0' in parent)&&!('31' in parent),'and what it inherits from has none, see scripts/vendor.mts')
+  if(!existsSync(jsc)){
+    context.diagnostic("The kept room was not measured. That needs Safari's script engine, so a Mac.")
+    return
+  }
   const folder=mkdtempSync(join(tmpdir(),'lists-')),script=join(folder,'lists.mjs')
   // Of twelve lists of a megabyte. The collector may still see the last one on the stack.
   const kept=(setup:string)=>{
