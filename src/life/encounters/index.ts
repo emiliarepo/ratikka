@@ -1,4 +1,5 @@
 import {roofSnow} from './roof.js'
+import {iceFishing} from './fishing.js'
 import {stairwell} from './stairwell.js'
 import {terraces} from './fronts.js'
 import {kerb} from './kerb.js'
@@ -100,6 +101,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
   group.name='Hetki'
   let rave:Rave|undefined
   const clearing=roofSnow(pool.part,people,ground,ways,fronts)
+  const fishing=iceFishing(pool.part,people,ground,ways)
   const sunshine=terraces(pool.part,people,ground,ways,fronts)
   const digging=kerb(pool.part,people,ground,ways)
   const neighbour=stairwell(pool.part,people,ground,ways,fronts)
@@ -149,6 +151,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
     if(clearing(ctx,eye,clock,blocked))group.visible=true
+    if(fishing(ctx,eye,clock))group.visible=true
     if(sunshine.draw(ctx,eye,clock,blocked))group.visible=true
     if(digging(ctx,eye,clock,blocked))group.visible=true
     if(neighbour(ctx,eye,clock,game?.walker??ctx.walker))group.visible=true
