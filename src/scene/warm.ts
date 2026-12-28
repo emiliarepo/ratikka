@@ -1,6 +1,7 @@
 import {Frustum,Matrix4,type BufferGeometry,type Camera,type Object3D,type Scene,type Texture} from 'three'
 import {drawable,missing} from '../render/hold.js'
 import {paintAhead} from '../render/drawn.js'
+import {createParts} from '../core/parts.js'
 import type {Display} from '../render/gpu/display.js'
 
 /** Bytes that go to the graphics card together, and after how many the copies that stayed behind are collected. */
@@ -72,9 +73,10 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     try{frame()}finally{display.render=render}
     // The first frame gets a good part of the street ready.
     note('room for pictures')
-    await tidy()
-    await rest(REST)
-    note('to the graphics card')
+    const parts=createParts()
+    await parts.wait('memory',tidy())
+    await parts.wait('rest',rest(REST))
+    note('to the graphics card'+parts.told())
     let load=0,copies=0
     const sent=async(more:number)=>{
       copies+=more

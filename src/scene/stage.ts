@@ -9,9 +9,10 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
+import {createParts} from '../core/parts.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
-import {works as builder} from '../core/works.js'
+import {complete,works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -666,6 +667,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
+  const timing=createParts()
   let pendingStreet:Promise<void>|undefined,streetInstalled=false,hurryStreet=false
   async function paceStreet<T>(steps:Generator<unknown,T,void>,budget=6):Promise<T>{
     let since=performance.now()
@@ -693,7 +695,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }))
       const walkersP=bulkLoad(loadWalkers)
       const streetsP=trafficP.then(async data=>{
-        if(!sliced)return loadStreets(data)
+        if(!sliced){
+          const net=await allRoads(data,meta.bounds,paths.platforms)
+          return timing.of('roads',()=>createStreets(net,data,routes,city.ground,far.land))
+        }
         if(!hurryStreet)await nextPaint()
         const net=await allRoads(data,meta.bounds,paths.platforms)
         return paceStreet(createStreetsSteps(net,data,routes,city.ground,far.land))
@@ -701,7 +706,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const [streets,walkers]=await Promise.all([streetsP,walkersP])
       game.roads=life.installTraffic(streets)
       if(!hurryStreet)await nextPaint()
-      await paceStreet(life.installWalkersSteps(city.ground,paths,walkers))
+      const people=life.installWalkersSteps(city.ground,paths,walkers)
+      if(hurryStreet)timing.of('walkers',()=>complete(people))
+      else await paceStreet(people)
       streetInstalled=true
     })().finally(()=>{pendingStreet=undefined;hurryStreet=false})
     await pendingStreet
@@ -995,34 +1002,39 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(limitedMemory)void collect()
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
+    timing.told()
     note('city tiles')
     // The menu opens without waiting for the far skyline to download.
-    await Promise.all([city.prepare(pos,report,all,gameMode==='menu'?0:undefined),streetP,fleetP])
+    await Promise.all([city.prepare(pos,report,all,gameMode==='menu'?0:undefined,timing),streetP,fleetP])
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
-    note('vehicles')
-    if(gameMode!=='menu')game.start(options)
+    note('vehicles'+timing.told())
+    if(gameMode!=='menu')timing.of('start',()=>game.start(options))
     if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     lens.free=null
     lens.reset()
-    fleet.setRoute(game.key,game.number,game.stock)
-    if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
+    timing.of('trams',()=>{
+      fleet.setRoute(game.key,game.number,game.stock)
+      if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
+    })
     lastMirror=false
-    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group])
+    await timing.wait('shapes',restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]))
     if(limitedMemory&&gameMode!=='menu'){
-      await collect()
+      await timing.wait('memory',collect())
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
-      note('city')
+      note('city'+timing.told())
       cityOnly=true
-      try{frame(0,{})}finally{cityOnly=false}
+      try{timing.of('picture',()=>frame(0,{}))}finally{cityOnly=false}
       // The distant houses would come in the first seconds of the ride, when a phone has the least room.
-      for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
-      await collect()
+      timing.of('far houses',()=>{
+        for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
+      })
+      await timing.wait('memory',collect())
     }
-    note('shaders')
+    note('shaders'+timing.told())
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
     cadence.forgive()

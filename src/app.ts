@@ -779,7 +779,7 @@ export class Player{
           return
         }
         this.endShift()
-        await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
+        await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step.startsWith('shaders')))
         this.resumeShift(home?undefined:options.shift)
         progress(.97)
         if(home)this.menu()

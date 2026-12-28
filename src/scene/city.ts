@@ -1,4 +1,5 @@
 import type {Level} from '../render/levels.js'
+import {createParts,type Parts} from '../core/parts.js'
 import {hydrate} from '../town/ground/spatial.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -907,7 +908,7 @@ export class CityView {
       await pause()
     }
   }
-  async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
+  async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000,parts:Parts=createParts()){
     this.failed.clear()
     this.preparing=true
     const deferHorizon=patience===0&&!all
@@ -920,7 +921,7 @@ export class CityView {
       generation=this.generation
       for(;;){
         if(this.generation!==generation)return
-        this.process(40)
+        parts.of('tiles',()=>this.process(40))
         const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
         progress(complete/Math.max(1,important.length))
         if(complete===important.length)break
@@ -935,10 +936,12 @@ export class CityView {
     }
     await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
     if(this.generation!==generation)return
-    this.layLand(true)
-    // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
-    this.horizon.pump(18,this.mobile?12:24)
-    this.horizon.flush(this.mobile)
+    parts.of('far land',()=>{
+      this.layLand(true)
+      // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
+      this.horizon.pump(18,this.mobile?12:24)
+      this.horizon.flush(this.mobile)
+    })
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
   /** Metres of ground above a point, or none where the ground has not loaded. */
