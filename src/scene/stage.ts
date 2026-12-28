@@ -995,7 +995,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     await nextPaint()
     started=true
-    fetchScans()
+    // On a phone the sun, the shaders and the stone do not all come at once.
+    if(limitedMemory&&gameMode!=='menu')setTimeout(()=>void collect().then(fetchScans),2500)
+    else fetchScans()
     fetchLamps()
     deferAdverts(false)
   }
