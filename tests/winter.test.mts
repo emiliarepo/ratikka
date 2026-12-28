@@ -206,6 +206,17 @@ test('everyone breathes at a steady pace, and faster when they run',()=>{
   puffs.dispose()
 })
 
+test('the first steam cloud asks for its upload at the door, then fades from the shared batch',()=>{
+  const puffs=createPuffs()
+  puffs.add('steam',61217,551,20,-1920,0,1.3,-2.6,2.4,.8,2,.97)
+  puffs.update(61217.5,0)
+  assert.deepEqual(puffs.mesh.geometry.boundingSphere?.center.toArray(),[551,20,-1920])
+  assert.equal(puffs.mesh.visible,true)
+  puffs.update(61220,0)
+  assert.equal(puffs.mesh.visible,false)
+  puffs.dispose()
+})
+
 test('about one car in forty clears snow',()=>{
   let n=0
   for(let id=0;id<8000;id++)n+=Number(clearsSnow({id,type:'car'}))
