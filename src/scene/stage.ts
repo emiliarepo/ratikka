@@ -707,6 +707,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
+  let storyRoute:string|undefined
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
@@ -979,7 +980,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
-    stories.reset(gameMode==='menu'?()=>0:Math.random)
+    storyRoute=undefined
+    stories.reset(()=>0)
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1316,7 +1318,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
-    if(!menu&&!foreseeing&&!covered)stories.begin(game.clock,game.walking,camera.position,forward)
+    if(!menu&&!foreseeing&&!covered){
+      if(game.walking)storyRoute=undefined
+      else if(storyRoute!==game.key){
+        storyRoute=game.key
+        stories.ride(game.route,game.train.s,hetki.itinerary(ctx.hour),ctx)
+      }
+      stories.begin(game.clock,game.walking,camera.position,forward,game.train.s)
+    }
     if(!menu){
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(game,ctx.night,camera,level.detail,level.compact)

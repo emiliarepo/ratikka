@@ -2,7 +2,7 @@
 
 Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](sound.md#when-speech-plays), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
 
-A ride can have up to two background stories, at least five minutes apart. On foot, they come at least ten minutes apart. Some trips stay quiet. The browser remembers which stories you saw and gives less familiar ones priority. Inspections, driving faults and obstacles on the tracks still happen on their own schedules and count toward the total.
+The first half minute of a ride stays clear of background stories. The game draws zero, one or two for the route, at least five minutes apart. On foot, they come at least ten minutes apart. The browser remembers which stories you saw and gives them at least five trips off. Inspections, driving faults and obstacles on the tracks still happen on their own schedules and count toward the total.
 
 ## Spotter’s notebook
 

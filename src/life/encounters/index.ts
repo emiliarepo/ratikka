@@ -29,10 +29,11 @@ import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
 import {neighbourhood} from './neighbourhood.js'
 import {seasonalProps,seasonalStreet} from './seasons.js'
-import {popups,type Rave} from './popups.js'
+import {popups,lawns,programme,type Rave} from './popups.js'
 import type {Land,Ways} from './clearing.js'
 import {winterLights} from './winter.js'
-import {createSetPieces,type SetPieceSite} from './setpieces.js'
+import {scenes as sketches} from '../sketches/scenes.js'
+import {createSetPieces,setPieceSites,type SetPieceSite} from './setpieces.js'
 import {sceneLamps} from './lamps.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../../town/ground/spatial.js'
@@ -108,6 +109,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
   const gatherings=popups(pool.part,visitSeed,ways,shine)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces,shine)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
+  const stops:Site[]=[]
   let sites=empty
   for(const scene of scenes){
     const d=paths.platforms.find(p=>p.code===scene.code)
@@ -115,6 +117,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     const cast=place(d,scene,ground)
     if(!cast)continue
     const site:Site={...scene,cast}
+    stops.push(site)
     if(isStreetRole(cast[0].role)){
       let arrivals=0
       site.show=visitChoice((key,hour)=>{
@@ -204,7 +207,25 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     pool.flush()
     return speaker
   }
-  return {group,update,freeWindow:sunshine.windows,get rave(){return rave},
+  function itinerary(hour:number){
+    const places:import('../stories.js').Place[]=[...pieces??setPieceSites,...sketches]
+    for(const s of stops){
+      const p=s.cast[0]
+      places.push({id:p.role,x:p.x,z:p.z,gate:{fromHour:s.from,toHour:s.to,
+        seasons:s.season?[s.season]:s.seasons,weather:s.weather}})
+    }
+    for(const [i,[x,z]] of lawns.entries()){
+      const id=programme(i,hour,visitSeed)
+      if(id)places.push({id,x,z,gate:{}})
+    }
+    const stop=paths.platforms.find(p=>p.code==='H0102')
+    if(stop?.s){
+      const [x,,z]=stop.points[Math.floor(stop.points.length/2)]
+      places.push({x,z,id:'sofa',gate:{fromHour:9,toHour:20}})
+    }
+    return places
+  }
+  return {group,update,itinerary,freeWindow:sunshine.windows,get rave(){return rave},
     /** Everybody in the encounters of the last frame. */
     cast:people.cast,
     /** What the scenes lit in the last frame. */
