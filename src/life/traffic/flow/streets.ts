@@ -70,6 +70,17 @@ export class Streets {
   visible(clock:number,focus:{x:number;z:number}){
     return [...this.flow.visible(clock,focus.x,focus.z),...this.cycles?.update({dt:0,clock,focus,limit:Infinity,range:320})??[]]
   }
+  waitingFor(id:number){return this.flow.waitingFor(id)}
+  /** A stopped rider needs room for both wheels beside the queue and oncoming traffic. */
+  clearForBike(at:{x:number;y:number;z:number}){
+    for(const {p,speed} of this.users){
+      const dx=at.x-p.x,dz=at.z-p.z
+      if(Math.abs(at.y-p.y)>2.6||Math.abs(dx*p.tz-dz*p.tx)>p.w+.93+.5)continue
+      const ahead=dx*p.tx+dz*p.tz
+      if(ahead>=-p.h-1&&ahead<=p.h+Math.max(12,speed*2))return false
+    }
+    return true
+  }
   /** Who stands in front of a tram. */
   blocker(t:Tram,dir=1){const id=this.clearance.blocker(t,dir)?.id;return id===undefined?this.cycles?.blocker(t,dir):Math.floor(id/2)}
   begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.clearance.refresh([])}
@@ -103,7 +114,7 @@ export class Streets {
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.
       const {parts,spec}=this.body(t),forward=t.flip?1:-1
-      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true,uid:t.uid})
+      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true,uid:t.uid,waitingFor:tram.queuedBehind})
     }
     if(this.cycles){
       const trains=this.flow.waitingForRider?trams.map(t=>{
@@ -114,7 +125,7 @@ export class Streets {
       }):trams
       this.cycles.advance(dt,trains,focus,clock)
       // A cyclist still reacting to cars must also be visible to their drivers.
-      this.cycles.cyclists((bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead}))
+      this.cycles.cyclists(bike=>this.bodies.push(bike))
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))
