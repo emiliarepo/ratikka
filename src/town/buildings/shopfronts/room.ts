@@ -238,8 +238,12 @@ function paint(c:CanvasRenderingContext2D,house=false){
           rect(204,0,1,end+37,cream)
           disc(205,end+38,2,dark,5)
         }
-        const x=pair===1?150:52,y=pair===1?208:247
-        if(pair===1||kind===0||kind===6){
+        const x=pair===1?157:kind===0?47:198,y=pair===1?208:247
+        if(kind===2||kind===0||kind===6){
+          c.translate(x,y)
+          const scale=kind===2?.86:kind===0?.67:1
+          c.scale(scale,scale)
+          c.translate(-x,-y)
           shape('#9c5334',[x-20,y-33],[x+20,y-33],[x+15,y],[x-15,y])
           rect(x-22,y-36,44,7,'#bf714a')
           rect(x-2,y-87,4,52,'#394d33')
@@ -614,7 +618,7 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
   const colour=mix(back.rgb,front.rgb,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
-  const bulb=upper?select(upper.and(seed.greaterThan(.71)),vec3(.59,.78,1),vec3(1,.51,.19)):vec3(1,.51,.19)
+  const bulb=upper?select(upper.and(seed.greaterThan(.71)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
   const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
   return colour.mul(mix(vec3(.44,.45,.46),warm,night))
 }
