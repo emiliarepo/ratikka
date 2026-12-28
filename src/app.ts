@@ -696,6 +696,7 @@ export class Player{
       await this.closeShow()
       await this.stage.prepare({mode:'menu'})
       this.menu()
+      get('journeys').querySelector<HTMLButtonElement>('[data-do=screensaver]')?.focus({preventScroll:true})
     })
   }
   /** Begin to measure a journey that has just started. */

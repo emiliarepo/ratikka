@@ -1,3 +1,4 @@
+import {gamepads} from '../ui/gamepad/index.js'
 import {createWakeLock} from './wake.js'
 import {createPadPress} from './pad.js'
 import type {Host,Part,Take} from './part.js'
@@ -19,11 +20,12 @@ const PATIENCE=9
 /** Runs one part without the interface until the player touches anything. */
 export class Screensaver{
   private readonly node=document.createElement('section')
+  private readonly wake=document.createElement('button')
   private readonly line=document.createElement('p')
   private readonly choice=document.createElement('nav')
   private readonly listeners=new AbortController()
   private readonly awake=createWakeLock()
-  private readonly pad=createPadPress(()=>navigator.getGamepads?.()??[])
+  private readonly pad=createPadPress(gamepads)
   private said:string|undefined
   /** Seconds since the choice opened. */
   private asked:number|undefined
@@ -31,16 +33,18 @@ export class Screensaver{
   private constructor(private readonly part:Part,private readonly leave:(take?:Take)=>void){
     this.node.id='screensaver'
     this.line.setAttribute('role','status')
-    this.choice.hidden=true
+    this.wake.setAttribute('aria-label','Screensaver')
+    this.wake.onclick=()=>this.press()
     this.choice.setAttribute('aria-label','Screensaver')
-    this.node.append(this.line,this.choice)
+    this.node.append(this.wake,this.line,this.choice)
     document.body.append(this.node)
     document.body.classList.add('screensaver')
+    this.close()
     const {signal}=this.listeners,options={signal,capture:true}
     window.addEventListener('pointerdown',e=>{
       // The game underneath must not take the same press for a command.
-      e.stopImmediatePropagation()
       if(this.asked!==undefined&&e.target instanceof Node&&this.choice.contains(e.target))return
+      e.stopImmediatePropagation()
       e.preventDefault()
       this.press()
     },options)
@@ -49,7 +53,11 @@ export class Screensaver{
       e.stopImmediatePropagation()
       if(this.asked!==undefined&&choosing.has(e.key)){
         this.asked=0
-        if(e.key.startsWith('Arrow'))this.step(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1)
+        if(e.key==='Tab'||e.key.startsWith('Arrow')){
+          e.preventDefault()
+          const forward=e.key==='Tab'?!e.shiftKey:e.key==='ArrowRight'||e.key==='ArrowDown'
+          this.step(forward?1:-1)
+        }else if(e.repeat)e.preventDefault()
         return
       }
       e.preventDefault()
@@ -74,6 +82,7 @@ export class Screensaver{
       return b
     }
     this.choice.replaceChildren(...offers.map(({label,take})=>button(label,take)),button('Return to menu'))
+    this.wake.hidden=true
     this.choice.hidden=false
     this.asked=0
     document.body.classList.add('asked')
@@ -86,6 +95,8 @@ export class Screensaver{
   private close(){
     this.asked=undefined
     this.choice.hidden=true
+    this.wake.hidden=false
+    this.wake.focus({preventScroll:true})
     document.body.classList.remove('asked')
   }
   frame(seconds:number){
