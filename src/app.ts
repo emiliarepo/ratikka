@@ -184,7 +184,8 @@ export class Player{
   readonly today=today
   get metro(){return this.subway?.world}
   /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
-  shift:DriverShift|null=null
+  get shift(){return this.game.duty}
+  set shift(value:DriverShift|null){this.game.duty=value}
   private antics?:Antics
   private show?:Screensaver
   /** Counts journeys, so that a word typed in one does not start in the next. */
@@ -808,7 +809,6 @@ export class Player{
     const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
     this.shift=fits?shift:null
     if(this.troubles&&fits&&record(saved))shift.trouble=TroubleCase.restore(saved.trouble,shift.legs.map(leg=>leg.line===TROUBLED?this.stage.routes[leg.key]:undefined))
-    g.onward=this.shift?.onward
   }
   /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */
   private followShift(dt:number){
@@ -819,11 +819,7 @@ export class Player{
       if(j||!g.parked)this.endShift()
       return
     }
-    if(!j&&g.key!==shift.leg.key){
-      if(g.key!==shift.onward)return this.endShift()
-      shift.turn()
-      g.onward=shift.onward
-    }
+    if(!j&&g.key!==shift.leg.key)return this.endShift()
     if(shift.done)return
     const {trouble}=shift,{news,lost}=j?{news:undefined,lost:0}:this.trouble.update(shift,dt,car.held),call=trouble&&news&&troubleCall(trouble,news)
     if(call){
@@ -843,7 +839,6 @@ export class Player{
   private endShift(){
     this.trouble.clear()
     this.shift=null
-    this.game.onward=undefined
   }
   adjustClock(t:number){
     if(this.shift&&!this.shift.done)tell('The shift ended because the clock changed.')

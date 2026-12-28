@@ -43,7 +43,7 @@ test('the checkpoint requested by a cab change already belongs to the next trip'
   const table=new Timetable(routes,{week:'2026-12-07',routes:Object.fromEntries(Object.keys(routes).map(k=>[k,[]]))})
   const game=new Session(routes,Object.assign(table,{turns}))
   game.start({mode:'drive',key:keys[0],index:1,time:200})
-  game.onward=shift.onward
+  game.duty=shift
   shift.observe(1,200,{...game.drivenCar()!,doorsOpen:true})
   const before=shift.result()
   const effect=journeyCommand('reverse',game)
