@@ -58,7 +58,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   const relief=!initialLevel.compact
   const wavesAt=Fn(()=>{
     const p=modelWorldMatrix.mul(vec4(positionLocal,1)).xz.toVar()
-    const d=length(p.sub(cameraPosition.xz)).toVar()
+    const d=length(vec3(p.x,0,p.y).sub(cameraPosition)).toVar()
     const sum=vec3(0).toVar()
     const wave=(x:number,z:number,amplitude:number,end:number)=>{
       const frequency=Math.sqrt(9.81*Math.hypot(x,z))
@@ -78,14 +78,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const eye=cameraPosition.sub(surface).toVar(),d=length(eye).toVar(),v=eye.div(d).toVar()
     const uv=turn(surface.xz,.84,-.544).toVar(),phase=u.t.mul(wind.mul(.73).add(.35)).toVar()
     const shelter=smoothstep(.04,.51,coast(96).r).toVar()
-    // Close coverage follows the waterline. The wider footprint carries
-    // the same bank material out into the bay, across tile boundaries.
+    // Only the nearest three-metre cells can expose a natural bed.
+    // The wider footprint is for sheltered ice, including at quays.
     const edge=coast(3).toVar(),bay=coast(9).toVar()
     const bank=edge.r.mul(.43).add(bay.r.mul(.57)).toVar()
-    const cover=edge.gba.mul(.61).add(bay.gba.mul(.39)).toVar()
+    const cover=edge.gba
     const amount=dot(cover,vec3(1)).toVar()
     const bedMix=cover.div(max(.001,amount)).toVar()
-    const shallows=smoothstep(.008,.22,amount).mul(smoothstep(.22,.74,amount.div(max(.045,bank)))).toVar()
+    const shallows=smoothstep(.008,.22,amount).mul(smoothstep(.22,.74,amount.div(max(.045,edge.r)))).toVar()
     const rime=noise(uv.mul(1.7)).mul(.38).add(noise(uv.mul(.36)).mul(.62)).toVar()
     const freeze=u.snow.mul(smoothstep(.08,.28,max(bank,amount).add(rime.sub(.5).mul(.31)))).toVar()
     const swell=slope(uv.mul(.017).add(vec2(.006,-.027).mul(phase))).toVar()
@@ -111,7 +111,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       r.addAssign(swellField.xy.mul(exposed))
     }
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
-    const fresnel=pow(one.sub(c),4.6).mul(.91).add(.035).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
+    const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
     If(u.showMirror.greaterThan(.5),()=>{
       const w=vMirror.w.toVar(),m=vMirror.xy.div(max(.02,w)).mul(.5).add(.5).toVar()
@@ -134,11 +134,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       sky.assign(mix(sky,image,valid))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))
     })
-    const deep=mix(vec3(.003,.033,.052),vec3(.003,.094,.108),smoothstep(.04,.51,c)).toVar()
-    // Clear Baltic water has a cooler, green-blue body below the
-    // reflected horizon. Keep the low sun and storm palette independent.
-    deep.assign(mix(deep,vec3(.009,.076,.091),clearSea.mul(gust.mul(.36).add(.56))))
-    fresnel.mulAssign(one.sub(clearSea.mul(smoothstep(.04,.44,c).mul(.17).add(.12))))
+    const deep=mix(vec3(.019,.071,.093),vec3(.007,.039,.055),smoothstep(.04,.51,c)).toVar()
     // A sheltered harbour keeps reflected hulls and walls legible even
     // away from grazing incidence. Stones show through the thinner water.
     fresnel.assign(mix(fresnel,max(fresnel,.42),shelter.mul(one.sub(shallows.mul(.63)))))
@@ -185,10 +181,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       If(fade.greaterThan(0),()=>{shade.assign(sunVisibility.mul(fade).mul(one.sub(passes(seaShadow,q.add(vec3(0,0,towardsSun))))))})
     })
     openSky.mulAssign(one.sub(shade))
-    deep.mulAssign(one.sub(shade.mul(.83)).mul(gust.mul(.7).add(swell.y.mul(.66)).add(.41).add(lanes.mul(.43))))
-    // Broad broken slopes mask one another close to the horizon.
-    // The undisturbed mirror still meets each bridge footing.
-    if(!initialLevel.compact)fresnel.mulAssign(one.sub(lanes.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
+    // Wind lanes change the reflected slopes, not the colour of the sea.
+    deep.mulAssign(one.sub(shade.mul(.56)).mul(gust.mul(.38).add(swell.y.mul(.31)).add(.78)))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
     if(relief){
       // A low eye looks through the shoulder of a crest into the sky.
@@ -198,7 +192,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const high=smoothstep(.018,.19,swellField.z).mul(moving).toVar()
       const low=smoothstep(.008,.137,swellField.z.negate()).mul(moving)
       col.mulAssign(one.sub(low.mul(.38)))
-      col.addAssign(vec3(.006,.102,.091).mul(high).mul(openSky.mul(.74).add(.26)))
+      col.addAssign(vec3(.009,.034,.042).mul(high).mul(openSky.mul(.74).add(.26)))
       const broken=smoothstep(.17,.43,chop.y.add(fine.x.mul(.4)).add(gust.sub(.5).mul(.43)))
       const white=high.mul(broken).mul(smoothstep(.33,.86,wind))
       col.assign(mix(col,skyMid.mul(.63).add(vec3(.27,.29,.26)),white.mul(.74)))
@@ -206,7 +200,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.
     const crest=max(0,swell.y.mul(.7).add(chop.y.mul(.65))),sss=pow(max(0,dot(sunDir,v.negate())),3).mul(.55).add(.25)
-    col.addAssign(mix(vec3(.02,.19,.18),vec3(.12,.15,.046),shallows).mul(sunBright).mul(openSky).mul(crest).mul(sss).mul(one.sub(fresnel.mul(.65))).mul(one.sub(night)))
+    col.addAssign(mix(vec3(.02,.065,.083),vec3(.12,.15,.046),shallows).mul(sunBright).mul(openSky).mul(crest).mul(sss).mul(one.sub(fresnel.mul(.65))).mul(one.sub(night)))
     const foam=smoothstep(.42,.82,wind).mul(smoothstep(.34,.68,chop.y.mul(1.2).add(gust.mul(.55)))).mul(one.sub(smoothstep(40,650,d)))
     col.assign(mix(col,mix(skyMid,vec3(.92,.95,.97),.65).mul(one.sub(night.mul(.55))),foam.mul(.28).mul(one.sub(shelter))))
     col.assign(mix(col,vec3(.77,.85,.82).mul(one.sub(night.mul(.92))).mul(one.sub(shade.mul(.52))),breaker.mul(.62)))
@@ -231,8 +225,6 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const pathLength=d.mul(u.haze).toVar()
     const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea)
     const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
-    const streak=smoothstep(60,340,d).mul(clearSea).mul(openSky)
-    col.mulAssign(mix(vec3(1),vec3(.54,.71,.83).mul(gust.mul(.32).add(.83)),streak))
     col.assign(mix(col,rim,fog))
     return vec4(col,1)
   })()
