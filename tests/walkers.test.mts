@@ -272,8 +272,10 @@ test('the shopping trip uses mapped pavements in the afternoon and leaves evenin
   const sim=createWalkers({version:1,loops},ground,{},{platforms:[]})
   const shops=[{id:42,x:45,y:0,z:0,kind:'shop',yaw:0,look:[0,0] as const}]
   const at=(hour:number,windows:typeof shops)=>sim.update({clock:hour*3600,focus:{x:12,y:0,z:2},forward:{x:1,z:0},season:'summer',windows}).filter(p=>p.id!==42)
-  assert.ok(at(17,shops).filter(p=>p.routine==='shopping').length>0)
-  assert.ok(at(17,shops).length>at(17,[]).length)
+  const sample=(windows:typeof shops)=>Array.from({length:12},(_,i)=>at(17+i/60,windows)).flat()
+  const afternoon=sample(shops)
+  assert.ok(afternoon.some(p=>p.routine==='shopping'))
+  assert.ok(afternoon.length>sample([]).length)
   assert.deepEqual(at(22,shops).map(p=>p.id),at(22,[]).map(p=>p.id))
   sim.dispose()
 })

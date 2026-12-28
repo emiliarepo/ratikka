@@ -28,7 +28,7 @@ function nearbyPosts(tile:Tile|undefined){
 }
 interface LoopActor {local?:boolean;sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
-interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local():readonly LoopActor[];rush():readonly LoopActor[]}
+interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local(focus:Planar):readonly LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
   season?:string;weather?:string
   roads?:Roads
@@ -254,6 +254,7 @@ export function pedestrianIndex(){
     }
     return found
   }
+  const empty:LoopActor[]=[]
   function activate({coords,bits,start,end,seed,hot,busy}:Span):Loop{
     const xy=coords.subarray(2*start,2*end),flags=bits.subarray(start,end)
     const d=new Float64Array(flags.length+1)
@@ -271,9 +272,21 @@ export function pedestrianIndex(){
       })
     }
     let extra:LoopActor[]|undefined,local:LoopActor[]|undefined
+    let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
+    for(let i=0;i<xy.length;i+=2){
+      west=Math.min(west,xy[i]);east=Math.max(east,xy[i])
+      north=Math.min(north,xy[i+1]);south=Math.max(south,xy[i+1])
+    }
     return {xy,flags,length,d,actors:people(count,0),
       // A family or shopper roughly every fourteen metres on the busiest part of this path.
-      local:()=>local??=people(Math.ceil(length/14),0x6b44d21b).map(a=>{a.local=true;return a}),
+      local({x,z}){
+        if(x<west-52||x>east+52||z<north-52||z>south+52)return empty
+        if(!local){
+          local=people(Math.ceil(length/14),0x6b44d21b)
+          for(const a of local)a.local=true
+        }
+        return local
+      },
       rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
   }
   // Missing one frame resets lag. Keep only loops in the current neighbourhood.
@@ -484,7 +497,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const away=dist(originProbe,focus)
         if(a.local&&!known){
           if(!schoolRun&&id%2===0)continue
-          if(away>46**2||!framed(originProbe,away))continue
+          if(away>36**2||!framed(originProbe,away))continue
           if(!(schoolRun&&schools.some(p=>dist(p,originProbe)<105**2)||shopping&&windows.some(p=>dist(p,originProbe)<42**2)))continue
         }
         if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
@@ -508,17 +521,23 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     if(nearby)for(const loop of nearby(focus)){
       consider(loop,loop.actors,false)
       if(thick)consider(loop,loop.rush(),true)
-      if(schoolRun||shopping)consider(loop,loop.local(),false)
+      if(schoolRun||shopping)consider(loop,loop.local(focus),false)
     }
     // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
     let take=chosen.length
-    if(take>2*limit){
+    // Nearby companions share their leader's route. Stop probing distant paths once
+    // there are enough leaders to fill the existing draw budget.
+    const probes=schoolRun||shopping?Math.min(limit,36):2*limit
+    if(take>probes){
       chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
-      for(let i=2*limit;i<take;i++)turnAway(chosen[i].a.id,chosen[i].origin)
-      take=2*limit
+      for(let i=probes;i<take;i++)turnAway(chosen[i].a.id,chosen[i].origin)
+      take=probes
     }
+    let locals=0
     for(let idx=0;idx<take;idx++){
       const {loop,a,s,sign,origin}=chosen[idx]
+      // Keep returning groups together and use the remaining places for passers-by.
+      if(a.local&&++locals>7&&!last.has(a.id))continue
       const {id,speed}=a
       const ahead=sampleInto(loop,s+sign*.82,sign,aheadSample),behind=sampleInto(loop,s-sign*.42,sign,behindSample)
       const yaw=facing(ahead.x-behind.x,ahead.z-behind.z)

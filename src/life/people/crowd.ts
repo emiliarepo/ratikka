@@ -63,7 +63,7 @@ function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolea
 }
 
 interface CastEntry {
-  away:number;body?:Body;id:number
+  away:number;body?:Body;id:number;grouped?:boolean
   person?:StreetPerson;time:number;season:string;distance:number;suit:boolean;slot:number;key:string
 }
 const rankOf=(c:CastEntry)=>c.away/(c.body?.level?SLACK**2:1)
@@ -178,6 +178,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     let entry=castPool[idx]
     if(!entry)entry=castPool[idx]={away,body,id,time,season,distance,suit,slot,key}
     else{entry.away=away;entry.body=body;entry.id=id}
+    entry.grouped=person.routine==='school'||person.routine==='shopping'
     if(!body){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
       entry.suit=suit;entry.slot=slot;entry.key=key
@@ -254,7 +255,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     for(let i=0;i<cast.length;i++){
       const entry=cast[i],{away,body,id,person}=entry
       const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
-      const level:Detail=within(1)?2:within(0)?1:0
+      // At the back of a group the plain body still carries its bags. Keep the
+      // closest faces detailed without opening another page for the whole group.
+      const level:Detail=within(1)&&(!entry.grouped||i<4)?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
