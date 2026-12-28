@@ -54,7 +54,7 @@ export function roofSnow(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
   const whistle=part(1,({box})=>box(0xd7e9ed,0,0,0,.047,.045,.105))
   let last=-Infinity
   return (ctx:HetkiFrame,eye:Spot,clock:number,blocked:(p:Spot,r:number)=>boolean)=>{
-    if(ctx.season!=='winter'||ctx.hour<8||ctx.hour>=16||!ground.tiles||!fronts)return false
+    if(ctx.stories&&!ctx.stories.wants('roof')||ctx.season!=='winter'||ctx.hour<8||ctx.hour>=16||!ground.tiles||!fronts)return false
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
       if(!tile?.buildings)continue
@@ -64,7 +64,7 @@ export function roofSnow(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
       const {x,y,z,dx,dz,top}=p,yaw=Math.atan2(-dz,dx),base=transform(null,x,y,z,0,yaw)
       const at=(s:number,r:number)=>({x:x+s*dx-r*dz,y,z:z+s*dz+r*dx})
       const guard=at(-3.95,2.1),pile=at(0,1.48)
-      if(blocked(guard,.63))continue
+      if(blocked(guard,.63)||ctx.stories&&!ctx.stories.show('roof',p))continue
       const t=clock%28,signal=t>=11.4&&t<12.6,stop=t>=11.4&&t<21||blocked(pile,2.25)
       if(signal&&clock-last>2&&Math.hypot(x-eye.x,z-eye.z)<35){ctx.whistle?.();last=clock}
       for(const s of [-1,1])trestle(base,undefined,s*3.3,0,2)

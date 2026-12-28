@@ -9,7 +9,7 @@ import type {StreetPerson} from '../life/people/index.js'
 
 interface Parts {
   game:Session
-  life:{extra:{people:StreetPerson[]}}
+  life:{stories?:import('../life/stories.js').Stories;extra:{people:StreetPerson[]}}
   city:{ground:Pick<Ground,'surface'>}
   signals:{temporary?:TemporarySignal}
   winter:{quiet:boolean}
@@ -55,8 +55,10 @@ export function createTrouble({game,life,city,signals,winter}:Parts){
       const seen:Seen={leg:trip,s:train.s,speed,acceleration:train.acceleration,stop:train.dockingStop(),
         doors:train.open?'open':train.doors>0?'closing':'shut',rang,called,held}
       called=false
+      const before=trouble.phase
       const lost=trouble.lost(dt,speed),news=trouble.update(dt,seen)
       apply(trouble)
+      if(before==='ahead'&&news&&news!=='over')life.stories?.action('fault',game.clock)
       if(news==='over'&&trouble.ending==='ran')game.passSignal()
       return {news,lost}
     },

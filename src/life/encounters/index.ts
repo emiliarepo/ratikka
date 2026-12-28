@@ -21,7 +21,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
-export interface HetkiFrame {whistle?:()=>void;steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {stories?:import('../stories.js').Stories;whistle?:()=>void;steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
@@ -143,10 +143,10 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,clock,NaN,ctx.season,.3)
     })
-    const gathering=gatherings(eye,ground,ctx.hour,clock,(a,t)=>{
+    const gathering=ctx.stories&&!ctx.stories.wants()?undefined:gatherings(eye,ground,ctx.hour,clock,(a,t)=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,t,NaN,ctx.season,.35)
-    })
+    },ctx.stories)
     rave=gathering?.rave
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
@@ -155,7 +155,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     if(sunshine.draw(ctx,eye,clock,blocked))group.visible=true
     if(digging(ctx,eye,clock,blocked))group.visible=true
     if(neighbour(ctx,eye,clock,game?.walker??ctx.walker))group.visible=true
-    if(setPieces(eye,ground,ctx,clock,blocked,
+    if((!ctx.stories||ctx.stories.wants())&&setPieces(eye,ground,ctx,clock,blocked,
       s=>{
         const d=(s.x-eye.x)**2+(s.y+1.5-eye.y)**2+(s.z-eye.z)**2
         if(d<nearest){nearest=d;speaker=s}
@@ -176,12 +176,14 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
       const near=Math.abs(center.y-eye.y)<=22&&(eye.x-center.x)**2+(eye.z-center.z)**2<=radius**2
       site.watching=!!site.show&&near
       const moment=center.role==='kamppi'?visit(near,game?.key??'',ctx.hour):undefined
-      if(site.show&&!site.show(near,game?.key??'',ctx.hour))continue
+      if(!ctx.stories&&site.show&&!site.show(near,game?.key??'',ctx.hour))continue
       if(!near)continue
-      if(!site.show&&(ctx.hour<site.from||ctx.hour>=site.to))continue
+      if((ctx.stories||!site.show)&&(ctx.hour<site.from||ctx.hour>=site.to))continue
       if(site.season&&site.season!==ctx.season)continue
       if(site.seasons&&!site.seasons.includes(ctx.season))continue
       if(site.weather&&(!ctx.weather||!site.weather.includes(ctx.weather)))continue
+      if(center.role==='kamppi'&&!moment)continue
+      if(ctx.stories&&!ctx.stories.show(center.role,center))continue
       const time=moment||site.show?clock:ctx.time
       for(const anchor of site.cast){
         const actor=moment!==undefined?kamppiActor(anchor,moment,time):

@@ -37,7 +37,7 @@ export function gooseFamily(ground:Habitat){
     return Math.abs(p.y-q.y)<2&&Math.abs(u*q.tz-v*q.tx)<1.05&&Math.abs(u*q.tx+v*q.tz)<q.half+4
   }
   function wait(p:Point){return !!site&&occupied(p,site)}
-  function update(clock:number,season:string|undefined,eye:Point,cars:readonly Point[],others:Body[],previous?:Point,walkers:readonly Point[]=[]){
+  function update(clock:number,season:string|undefined,eye:Point,cars:readonly Point[],others:Body[],previous?:Point,walkers:readonly Point[]=[],stories?:import('../stories.js').Stories){
     const day=clock%86400
     if(season!=='summer'||day<7*3600||day>=19*3600||clock<last||clock-last>16||
       site&&(Math.hypot(site.x-eye.x,site.z-eye.z)>85||previous&&Math.hypot(site.x-previous.x,site.z-previous.z)<450)){
@@ -45,7 +45,7 @@ export function gooseFamily(ground:Habitat){
     }
     const check=Math.floor(clock)!==Math.floor(last)
     last=clock
-    if(!site&&check&&season==='summer'&&day>=7*3600&&day<19*3600-16&&day%240<6){
+    if(!site&&(stories?stories.wants('family'):check&&day%240<6)&&season==='summer'&&day>=7*3600&&day<19*3600-16){
       search:for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         const tile=ground.tiles?.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
         if(!tile)continue
@@ -56,6 +56,7 @@ export function gooseFamily(ground:Habitat){
             cars.some(p=>Math.hypot(x-p.x,z-p.z)<24))continue
           const candidate=familySite(ground,row)
           if(!candidate||walkers.some(p=>occupied(p,candidate)))continue
+          if(stories&&!stories.show('family',candidate))continue
           site=candidate
           start=clock;break search
         }

@@ -78,7 +78,7 @@ export function iceFishing(part:Part,people:Company,ground:Land,ways:Ways){
     ball(0x192939,.012,.062,-.026,.011,.011,.011)
   })
   return (ctx:HetkiFrame,eye:Spot,clock:number)=>{
-    if(ctx.season!=='winter'||ctx.hour<8||ctx.hour>=17||!ground.tiles)return false
+    if(ctx.stories&&!ctx.stories.wants('ice')||ctx.season!=='winter'||ctx.hour<8||ctx.hour>=17||!ground.tiles)return false
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const key=cellKey(eye.x+i*SIZE,eye.z+j*SIZE),tile=ground.tiles.get(key)
       if(!tile?.ground)continue
@@ -90,6 +90,7 @@ export function iceFishing(part:Part,people:Company,ground:Land,ways:Ways){
       }
       const bay=cache.get(tile)
       if(!bay||Math.hypot(eye.x-bay.x,eye.z-bay.z)>95||Math.abs(eye.y-bay.y)>16)continue
+      if(ctx.stories&&!ctx.stories.show('ice',bay))continue
       const {x,y,z,dx,dz}=bay,yaw=Math.atan2(-dz,dx),base=transform(null,x,y,z,0,yaw)
       const t=clock%90,visit=t>=36&&t<52
       const travel=Math.min(1,Math.max(0,(t-37)/5),Math.max(0,(51-t)/5))

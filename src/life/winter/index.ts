@@ -164,6 +164,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       if(cue==='report'||cue==='engine')sound.antic(cue==='report'?'radio':'engine')
       winter.on?.(cue)
     })
+    life.stories?.action(visitors==='geese'?'family':visitors==='movers'?'sofa':'parked',game.clock)
     const obstacle=car??crossing
     game.obstacle=(s,direction)=>direction>0&&obstacle&&game.key===route?obstacle.room(s,half()):Infinity
     winter.visitors=undefined
