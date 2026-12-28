@@ -1,3 +1,4 @@
+import {bankSurface} from '../winter/banks.js'
 import {cellKey,SIZE} from '../../town/ground/spatial.js'
 import {smooth} from '../../core/route.js'
 import {transform,type Part} from '../people/kit.js'
@@ -46,7 +47,7 @@ export function kerb(part:Part,people:Company,ground:Land,ways:Ways){
     [0,1.18,2.7],[.55,1.21,2.67],[1.12,1.17,2.56],[1.46,1.1,2.19],
     [1.73,1.03,1.79],[1.91,.84,1.48],[2.04,.45,.87],[2.07,.1,.23],
   ],16))
-  const snow=part(10,({ball})=>ball(0xe4eff7,0,0,0,1,1,1))
+  const snow=part(28,({ball})=>ball(0xe4eff7,0,0,0,1,1,1))
   const brushHead=part(1,({box})=>{
     box(0xe9a33b,0,0,0,.045,.045,1.08)
     box(0x282e37,0,-.04,-.52,.23,.09,.08)
@@ -70,7 +71,7 @@ export function kerb(part:Part,people:Company,ground:Land,ways:Ways){
       const t=clock-started,travel=smooth((t-12)/6)
       const brush=t>=6&&t<8,shock=t>=8&&t<12,moving=t>=12&&t<18
       const dig=t<6||t>=18&&t<24,stroke=Math.sin(clock*4)
-      const x=start.x+(end.x-start.x)*travel,z=start.z+(end.z-start.z)*travel,y=ground.surface(x,z).y
+      const x=start.x+(end.x-start.x)*travel,z=start.z+(end.z-start.z)*travel,y=bankSurface(tile,x,ground.surface(x,z).y,z)
       if(blocked({x,y,z},.9))continue
       const yaw=moving||shock&&t>10?Math.atan2(-u,-v):Math.atan2(-v*side,u*side)
       const person={x,y,z,yaw,id:castId(a[6],0),tall:1}
@@ -90,6 +91,12 @@ export function kerb(part:Part,people:Company,ground:Land,ways:Ways){
         const elapsed=t-(car===a?0:18),left=1-smooth(elapsed/6)
         if(left>.001){
           mantle(base,undefined,0,0,0,0,0,0,1,left,1)
+          // Uneven cut at the bumper, with a solid lip and clods from the shovel.
+          for(let n=0;n<6;n++){
+            const h=[.68,.78,.62,.55,.49,.38][n]*left
+            snow(base,undefined,(n-2.5)*.33,.75*h,2.13+.09*Math.sin(n*4),0,0,0,.32,h,.47)
+          }
+          for(let n=0;n<3;n++)snow(base,undefined,-side*(.66+n*.17),.055,2.59-.23*n,0,0,0,.16,.12+.04*n,.23)
           for(const s of [-1,1])snow(base,undefined,s*.81,.38*left,0,0,0,0,.32,1.08*left,2.36)
         }
         if(left<.999)snow(base,undefined,-side*1.05,.08,1.32,0,0,0,.49,.59*(1-left),.97)
