@@ -20,7 +20,7 @@ export function dogs(part:Part,shade:Instance){
   function bone(frame:Matrix4,colour:number,x:number,y:number,z:number,u:number,v:number,r:number,w=r){
     taper(frame,colour,x,y,z,Math.atan2(v-z,u-y),0,0,r,Math.hypot(u-y,v-z),w)
   }
-  return (base:Matrix4,id:number,dog:Dog,distance:number,waiting:boolean)=>{
+  return (base:Matrix4,id:number,dog:Dog,distance:number,waiting:boolean,far=false)=>{
     const breed=id%4,coat=coats[breed],terrier=breed===0,spitz=breed===1,hound=breed===3
     const scale=terrier?.67:spitz?.91:hound?1.18:1.12
     const {side,rise,sniff}=dog,sit=waiting&&!sniff
@@ -38,6 +38,10 @@ export function dogs(part:Part,shade:Instance){
       const jointY=fold?.076:h*(rear?.34:.46)+lift
       const jointZ=fold?.262:footZ*.56+end*.092+(rear?.062:.04)
       const shoulderY=h-(rear?drop:0),shoulderZ=end*(sit?.168:.19)
+      if(far){
+        bone(body,coat,x,.015,footZ,shoulderY,shoulderZ,.052,.066)
+        continue
+      }
       const kneeY=fold?.094:shoulderY*.7+lift*.5,kneeZ=rear?(fold?.055:.143+stride*s*.05):jointZ
       bone(body,coat,x,kneeY,kneeZ,shoulderY+.058,shoulderZ,.069*width,rear?.111:.084)
       bone(body,coat,x,jointY,jointZ,kneeY+.026,kneeZ,.045*width,rear?.061:.051)
@@ -61,17 +65,18 @@ export function dogs(part:Part,shade:Instance){
     oval(head,spitz||terrier?0xffeedc:coat,0,-.041,-muzzle*.62,0,0,0,.075,.057,muzzle*.57)
     oval(head,ink,0,-.016,-muzzle*1.14,0,0,0,.034,.027,.026)
     for(const s of sides){
-      oval(head,ink,.064*s,.023,-.11,0,0,0,.018,.02,.018)
+      if(!far)oval(head,ink,.064*s,.023,-.11,0,0,0,.018,.02,.018)
       const colour=terrier?0x85451e:spitz?0xab501f:hound?ink:0x9b5729
       if(spitz||terrier)ear(head,colour,.071*s,.065,.016,terrier?-.55:.14,0,-s*.24,1,spitz?1:.69,1)
       else oval(head,colour,.114*s,hound?.036:-.039,.016,hound?.89:.19,0,s*.14,.033,hound?.071:.117,.064)
     }
     // A slack lead falls below the straight line between the hand and collar.
     const dx=side-.29,dy=rise+neckY*scale-1,dz=-.55+neckZ*scale
+    const steps=far?1:5
     let y=1
-    for(let i=1;i<=5;i++){
-      const t=i/5,next=1+dy*t-.4*t*(1-t),u=next-y
-      bar(base,0xb62f1d,.29+dx*(t-.1),(y+next)/2,-.23+dz*(t-.1),Math.atan2(-u,dz/5),Math.atan2(dx/5,Math.hypot(u,dz/5)),0,.013,.013,Math.hypot(dx/5,u,dz/5)+.003)
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,next=1+dy*t-.4*t*(1-t),u=next-y
+      bar(base,0xb62f1d,.29+dx*(t-.5/steps),(y+next)/2,-.23+dz*(t-.5/steps),Math.atan2(-u,dz/steps),Math.atan2(dx/steps,Math.hypot(u,dz/steps)),0,.013,.013,Math.hypot(dx/steps,u,dz/steps)+.003)
       y=next
     }
   }
