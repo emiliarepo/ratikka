@@ -359,11 +359,65 @@ def stair_links(ways, land, decks, built):
     return [part for d in decks for part in [*before.get(d.id, ()), d]]+more
 
 
+def stair_house(buildings, stair, foot, top, tracks):
+    """Match only a small, unmeasured station shell enclosing the whole flight."""
+    along = np.array([top.x-foot.x, top.y-foot.y])/stair.length
+    for house in buildings.near(stair):
+        if house.get('tyyppi') != 'Asemarakennus' or house.get('mesh_count') or not house.g.covers(stair):
+            continue
+        if any(track.distance(house.g) < 2 for track in tracks):
+            continue
+        local = (sh.get_coordinates(house.g)-[foot.x, foot.y]) @ np.array([[-along[1], along[0]], along])
+        left, start = local.min(axis=0)
+        right, end = local.max(axis=0)
+        width, depth = right-left, end-start
+        if 2.4 < width < 4 and depth < stair.length+2 and house.g.area > .94*width*depth:
+            return dict(id=house.id, bounds=np.round([left, right, start, end], 2).tolist())
+
+
+def service_stairs(ways, ground, decks, buildings):
+    """A closed stair from a sheltered Metro island carries the end of its service bridge.
+
+    Keep it out of the walking mesh. Only the foot is needed in addition to the slab axis.
+    """
+    for deck in decks:
+        if deck.get('source') != 'road' or len(deck.get('members', ())) != 1:
+            continue
+        bridge = ways.by_id.get(deck.get('members')[0])
+        if not bridge or bridge.get('access') != 'no' or bridge.get('highway') != 'footway' or bridge.get('bridge') != 'yes':
+            continue
+        x, z, u, v, length, *_ = deck.get('axis')
+        ends = [sh.Point(x, z), sh.Point(x+length*u, z+length*v)]
+        # The roof follows a single straight span. Both end frames need
+        # room for their posts clear of the tracks below.
+        if any(w.get('railway') in ('rail', 'subway') for end in ends for w in ways.near(end, 3)):
+            continue
+        for stair in ways.near(deck.g, ONTO):
+            if not is_stair(stair) or stair.get('access') != 'no' or len(stair.g.coords) != 2:
+                continue
+            top, foot = sorted(map(sh.Point, stair.g.coords), key=deck.g.distance)
+            if min(end.distance(top) for end in ends) > ONTO or foot.distance(deck.g) < 1 or stair.g.length < 3:
+                continue
+            if not any(w.get('railway') == 'platform' and w.get('shelter') == 'yes' for w in ways.near(foot, .1)):
+                continue
+            tracks = [w.g for w in ways.near(stair.g, TRACK) if w.get('railway') == 'subway']
+            if not tracks or any(track.distance(stair.g) < 3 for track in tracks):
+                continue
+            # The platform edge stands about 80 cm above the ground between the rails.
+            base = float(ground([foot.coords[0]])[0])+.8
+            if AIR < height(deck, top.coords[0])-base <= stair.g.length*1.25:
+                deck.p['serviceStair'] = [round(foot.x, 2), round(base, 2), round(foot.y, 2)]
+                if house := stair_house(buildings, stair.g, foot, top, tracks):
+                    deck.p['serviceHouse'] = house
+                break
+
+
 def prepare(city):
     """Give the stairs their flights once every bridge has its height."""
     ways = getattr(city, 'bridge_ways', city.ways)
     out = flights(ways, city.land, city.crossings)
     base = len(city.crossings)
     decks = stair_links(ways, city.land, city.crossings, {m for d in out for m in d.get('members')})
+    service_stairs(ways, city.land.height, decks, city.buildings)
     city.crossings = Layer([*decks, *out])
     city.counts['bridge_stairs'] = len(city.crossings)-base

@@ -194,3 +194,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A new three.js makes every list on the page slow in Safari | `scripts/vendor.mts` stops when it no longer finds the numbered getters it moves, and `tests/fast-lists.test.mjs` loads our copy in Safari's script engine on a Mac. |
 | A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |
 | A path grazing a tunnel wall opens a doorway into a bank | `tests/test_jokeri_exits.py` checks a path ending at the lining, a glancing crossing, a turn into a stair and a stair along the wall. |
+| A closed service bridge ends in mid-air at a station | `tests/test_bridge_stairs.py` checks both ends against nearby tracks. `tests/railings.test.mts` checks the roof and foot, the locked deck and an ordinary open bridge. |

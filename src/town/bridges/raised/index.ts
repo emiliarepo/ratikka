@@ -6,13 +6,13 @@ import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
-import {bridgeLevel,soundDeck} from '../../ground/spatial.js'
+import {bridgeLevel,soundDeck,serviceHouse,type ServiceHouse} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
 
 type Face=[kind:number,id:unknown,positions:number[]]
 type Support=[x:number,y:number,z:number,tx:number,tz:number,flank:boolean|number]
-type Deck=DeckAxis & {name?:string|null,depth?:number|null,faces:Face[],rim:Vertex[],flanks?:Vertex[][],supports?:Support[]}
+type Deck=DeckAxis & {name?:string|null,depth?:number|null,faces:Face[],rim:Vertex[],flanks?:Vertex[][],supports?:Support[],serviceStair?:Point,serviceHouse?:ServiceHouse}
 
 function face(value:unknown):value is Face{
   return list(value)&&finite(value[0])&&numbers(value[2])&&value[2].length%9===0
@@ -24,7 +24,8 @@ function support(value:unknown):value is Support{
 function crossing(value:unknown):value is Deck{
   // The ground has looked at the lists of its decks already.
   return record(value)&&(value.name==null||typeof value.name==='string')&&
-    optionalNumber(value.depth)&&(soundDeck(value)||deckAxis(value)&&rows(value.faces,face)&&rim(value.rim)&&
+    (value.serviceHouse===undefined||serviceHouse(value.serviceHouse)&&value.serviceStair!==undefined)&&
+    optionalNumber(value.depth)&&(value.serviceStair===undefined||numbers(value.serviceStair)&&value.serviceStair.length===3)&&(soundDeck(value)||deckAxis(value)&&rows(value.faces,face)&&rim(value.rim)&&
     (value.flanks===undefined||rows(value.flanks,rim)))&&(value.supports===undefined||rows(value.supports,support))
 }
 
@@ -94,6 +95,7 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
     }
     slab.axis(p,0,-.268,0,span*1.94,.571,1.45,0xa8a496)
   }
+  if(d.serviceStair)serviceBridge(slab,d,d.serviceStair)
   const size=slab.p.length
   const main=slab.mesh(mat,'deck '+(d.name||d.way),true)
   if(main){
@@ -102,6 +104,72 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
     main.geometry.setAttribute('lane',new BufferAttribute(attrs,3))
   }
   return main
+}
+// A locked flight up from an island is part of the structure, outside the passenger network.
+function serviceBridge(slab:Batch,d:Deck,[fx,fy,fz]:Point){
+  const [x,z,u,v,length]=d.axis
+  const reverse=(fx-x)*u+(fz-z)*v>length/2
+  const tx=reverse?-u:u,tz=reverse?-v:v
+  const a=reverse?x+u*length:x,b=reverse?z+v*length:z
+  const level=(s:number)=>bridgeLevel(d.axis,a+s*tx,b+s*tz)
+  const bridge={x:a,y:level(0),z:b,tx,tz}
+  const run=Math.hypot(fx-a,fz-b),rise=bridge.y-fy
+  if(run<2||rise<=0||rise>run*1.5)return
+  const stair={x:fx,y:fy,z:fz,tx:(a-fx)/run,tz:(b-fz)/run}
+  const steel=0x46545b,trim=0x99a6a8,roof=0x58666d
+  // Put the two bents under the landings. The track between them stays clear.
+  for(const s of [0,length]){
+    const h=level(s)
+    for(const side of [-.85,.85]){
+      slab.axis(bridge,side,h/2-bridge.y,s,.28,h,.28,steel)
+      slab.axis(bridge,side,h-bridge.y+1.15,s,.09,2.3,.09,steel)
+    }
+    slab.axis(bridge,0,h-bridge.y-(d.depth??.55)-.15,s,2.35,.35,.48,concrete)
+  }
+  const cover=(s:number,r:number,h:number)=>xyz(bridge,r,level(s)-bridge.y+h,s)
+  slab.beam(cover(-1.32,0,2.38),cover(length+.55,0,2.38),2.68,.16,roof)
+  for(const r of [-1.22,1.22]){
+    slab.beam(cover(-1.31,r,2.24),cover(length+.55,r,2.24),.1,.2,trim)
+    for(let i=0;i<=4;i++){
+      const s=length*i/4
+      slab.beam(cover(s,r,0),cover(s,r,2.25),.082,.082,steel)
+    }
+  }
+  // The mapped step line ends at the centre of the landing.
+  const climb=run-1.22,count=Math.min(100,Math.ceil(rise/.18))
+  for(let i=0;i<count;i++)slab.axis(stair,0,rise*(i+.5)/count,climb*(i+.5)/count,1.78,rise/count+.01,climb/count+.01,0x939b9c)
+  const p=(s:number,r:number,h:number)=>xyz(stair,r,h+rise*s,s*climb)
+  for(const r of [-.94,.94]){
+    slab.beam(p(0,r,-.09),p(1,r,-.09),.16,.33,steel)
+    for(const h of [.54,1.06,2.26])slab.beam(p(0,r,h),p(1,r,h),.075,.075,trim)
+    for(let i=0;i<=4;i++)slab.beam(p(i/4,r,-.1),p(i/4,r,2.34),.085,.085,steel)
+  }
+  const house=d.serviceHouse
+  if(house){
+    const [left,right,start,end]=house.bounds,w=right-left,mid=(left+right)/2
+    const cap=rise+2.55,span=end-start,centre=(start+end)/2
+    const panel=0xa9ada6,frame=0x465759
+    // Enclose the risers behind a plinth and the upper flight behind vertical fins.
+    for(const side of [left+.1,right-.1]){
+      slab.axis(stair,side,1.25,centre,.14,4.5,span,panel)
+      for(let i=0;i<=18;i++)slab.axis(stair,side,(cap+3.5)/2,start+i*span/18,.14,cap-3.5,.18,frame)
+      for(const h of [3.5,cap-.2])slab.axis(stair,side,h,centre,.19,.16,span,trim)
+    }
+    slab.axis(stair,mid,(cap-1)/2,start+.07,w-.08,cap+1,.14,panel)
+    slab.axis(stair,mid,(cap-1)/2,end-.07,w-.08,cap+1,.14,frame)
+    slab.axis(stair,mid,cap,centre,w+.25,.22,span+.28,roof)
+    slab.axis(stair,mid,cap-.2,centre,w+.16,.18,span+.2,trim)
+    // The closed leaves face the platform fence.
+    for(const sign of [-1,1]){
+      slab.axis(stair,mid+sign*.44,1.12,start-.035,.86,2.24,.08,steel)
+      slab.axis(stair,mid+sign*.44,1.59,start-.09,.68,.8,.03,0x263e42)
+      slab.axis(stair,mid+sign*.11,1,start-.14,.04,.32,.055,trim)
+    }
+    slab.axis(stair,mid,2.38,start-.23,2.14,.11,.44,frame)
+    for(let i=0;i<8;i++)slab.axis(stair,mid,cap-1-i*.14,start-.04,w-.58,.094,.1,frame)
+  }else slab.beam(p(0,0,2.4),p(1,0,2.4),2.18,.14,roof)
+  for(let i=-6;i<=6;i++)slab.axis(bridge,i*.14,1,length,.045,2,.045,steel)
+  for(const h of [.13,1.91])slab.axis(bridge,0,h,length,1.84,.085,.065,steel)
 }
 function details(d:Deck,fittings:MeshLambertMaterial){
   const well=d.flanks?.[0]

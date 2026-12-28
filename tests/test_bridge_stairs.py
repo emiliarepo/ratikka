@@ -230,3 +230,37 @@ def test_boardwalk_treads_end_where_the_bank_flattens(crest):
     assert axis[5] == 10
     assert axis[6] == pytest.approx(8+.5*crest, abs=.2)
     assert axis[1]+axis[3]*axis[4] == pytest.approx(crest, abs=.5)
+
+
+def test_closed_stair_to_a_sheltered_island_is_structure_only():
+    def service(access='no', stairs='no', track=4, shelter='yes', reverse=False):
+        bridge = way('span', [(0, 0), (12, 0)], highway='footway', bridge='yes', access=access)
+        ends = [(0, 5), (0, 0)]
+        stair = way('steps', ends[::-1] if reverse else ends, highway='steps', access=stairs)
+        platform = way('edge', [(0, 5), (0, 30)], railway='platform', shelter=shelter)
+        metro = way('track', [(track, -10), (track, 30)], railway='subway')
+        deck = Feature('span', sh.box(-1, -1, 13, 1),
+                       dict(source='road', members=['span'], axis=[0, 0, 1, 0, 12, 18, 18, 0]))
+        bridge_stairs.service_stairs(Layer([bridge, stair, platform, metro]), Land().height, [deck], Layer([]))
+        return deck.get('serviceStair')
+
+    assert service() == service(reverse=True) == [0, 11.8, 5]
+    assert service(access='yes') is None
+    assert service(stairs='yes') is None
+    assert service(track=2) is None
+    assert service(track=11) is None
+    assert service(shelter='no') is None
+
+
+def test_only_the_unmeasured_station_shell_around_the_whole_stair_is_replaced():
+    foot, top = sh.Point(0, 0), sh.Point(0, 6)
+    stair = sh.LineString([foot, top])
+
+    def shell(kind='Asemarakennus', mesh=0, end=6.5):
+        house = Feature('hut', sh.box(-1.5, -.5, 1.5, end), dict(tyyppi=kind, mesh_count=mesh))
+        return bridge_stairs.stair_house(Layer([house]), stair, foot, top, [])
+
+    assert shell() == dict(id='hut', bounds=[-1.5, 1.5, -.5, 6.5])
+    assert shell(kind='Asuinrakennus') is None
+    assert shell(mesh=32) is None
+    assert shell(end=5) is None

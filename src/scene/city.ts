@@ -232,6 +232,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   yield
   const atlas=eastAccess(metro),fine=level.stations==='high'
   const replacements=new Set([...cityReplacements(expanded),...rata?.shells??[],...fit?.shells??[],...atlas?eastShells:[]])
+  for(const d of paths.crossings)if(d.serviceHouse)replacements.add(d.serviceHouse.id)
   const east=atlas?yield* atlas.sceneSteps(level.stations,paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-')),level.compact):undefined
   if(east)ground.eastAccess=east.street
   yield
