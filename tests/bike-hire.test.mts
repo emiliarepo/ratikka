@@ -263,3 +263,23 @@ test('Continue keeps the hired bike through riding, a fall and pushing without t
     assert.equal(game.hire.active,false)
   }finally{game.hire.reset()}
 })
+
+test('a fresh session restores a single hire and rejects damaged bike saves',()=>{
+  const game=tramSession('walk'),row=stations[0],count=row.bikes
+  Object.assign(game.walker!,{x:row.x,z:row.z})
+  journeyCommand('transfer',game)
+  const saved=game.save()
+  game.hire.reset()
+  assert.ok(saved?.mode==='walk'&&saved.bike)
+  for(const patch of [{station:''},{index:-1},{ride:{heading:0,speed:5,down:1}},{ride:{}}])
+    assert.equal(isSessionSave({...saved,bike:{...saved.bike,...patch}},game.routes),false)
+  const fresh=tramSession()
+  try{
+    fresh.start(saved)
+    assert.equal(fresh.bikeOffer()?.label,'Return bike')
+    assert.equal(row.bikes,count-1)
+    fresh.start({mode:'drive',key:fresh.key,time:100})
+    assert.equal(row.bikes,count)
+    assert.equal(fresh.hire.active,false)
+  }finally{fresh.hire.reset()}
+})
