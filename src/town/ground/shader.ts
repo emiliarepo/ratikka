@@ -350,9 +350,11 @@ export function createGround(u:GroundUniforms){
         albedo.assign(base)
         a.assign(grit.add(1).mul(polish.mul(-.61).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
-          // Some streets are old and some are new. Two turned layers never repeat together.
-          const old=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3))).toVar()
-          If(old.greaterThan(.01),()=>{
+          // The wear map includes sealed utility cuts. Keep both layers
+          // inside carriageway asphalt and clear of the kerb profile.
+          const old=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3)))
+            .mul(one.sub(smoothstep(.01,.35,max(drainage,blend)))).toVar()
+          If(id.equal(7).and(old.greaterThan(.01)),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
             const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
@@ -693,23 +695,8 @@ export function createGround(u:GroundUniforms){
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
-    // Repairs are laid along short saw cuts. Vary their size, bearing
-    // and presence by cell and weather the seam with fixed ground grain.
     if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
-      const grid=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415))).div(5.8)
-      const seed=chance(floor(grid)).toVar()
-      const local=fract(grid).sub(.5).mul(5.8).toVar()
       const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
-      If(seed.greaterThan(.71),()=>{
-        const d=abs(local).sub(vec2(seed.mul(1.7),seed.mul(3).sub(1.84)))
-        const edge=max(d.x,d.y).add(speck.sub(.5).mul(.092)).add(fines.x.sub(.5).mul(.042))
-        const rim=one.sub(smoothstep(.01,width.add(.026),abs(edge))).mul(min(1,float(.035).div(width)))
-        const inside=one.sub(smoothstep(width.negate(),width,edge))
-        const patch=vec3(.093,.089,.083).mul(stain.mul(.45).add(.71)).mul(g.mul(.9).add(.55))
-        albedo.assign(mix(albedo,patch,inside.mul(clear).mul(.82)))
-        albedo.mulAssign(one.sub(rim.mul(clear).mul(.74)))
-        look.lean.mulAssign(one.sub(inside.mul(clear).mul(.68)))
-      })
       // Loose road grit and windblown leaves settle along the kerb.
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
       If(border.greaterThan(.015),()=>{
