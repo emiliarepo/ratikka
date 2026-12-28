@@ -15,7 +15,7 @@ import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {limitedMemory} from './render/levels.js'
 import {createSteady,settled} from './render/steady.js'
-import {createComeback} from './core/comeback.js'
+import {createComeback,type Scene} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createLessons,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
@@ -177,6 +177,8 @@ export class Player{
   resting=false
   interrupted:boolean
   declare warned?:boolean
+  /** What the player was doing when a phone put the page away for the Back button. */
+  declare left?:{to:Scene;start:unknown}
   declare inspector?:Inspector
   private subway?:MetroClient
   private connecting?:Promise<void>
@@ -328,6 +330,7 @@ export class Player{
       if(e.detail&&b.isConnected)b.blur()
     })
     document.addEventListener('visibilitychange',()=>{
+      if(this.left)return
       if(this.show)(document.hidden?stage.sound.suspend():stage.sound.resume())?.catch(()=>{})
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
       if(!document.hidden&&!this.score.ctx&&!settings.muted)this.unlockAudio()
@@ -339,7 +342,13 @@ export class Player{
     })
     window.addEventListener('pagehide',e=>{
       this.save()
-      if(e.persisted)return
+      if(e.persisted){
+        // Safari keeps the whole page for the Back button, so the next one would load on top of it. That is more than a
+        // phone gives. A journey that could not be saved lives only here, so that page stays.
+        if(!limitedMemory||this.warned)return
+        const to=this.doing()
+        this.left={to:to==='journey'?'paused':to,start:this.starting}
+      }
       this.subway?.dispose()
       this.score.dispose()
       stage.hetki.dispose()
@@ -356,6 +365,11 @@ export class Player{
       // Losing the context on purpose is no failure to recover from.
       this.interrupted=true
       releasePage(stage.display,stage.scene)
+    })
+    window.addEventListener('pageshow',()=>{
+      if(!this.left)return
+      comeback.note(this.left.to,this.left.start)
+      location.reload()
     })
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
@@ -374,7 +388,7 @@ export class Player{
         strain.fail()
         learn(api)
       }
-      const to=this.starting?'start':this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
+      const to=this.doing()
       this.steady.choose(graphics.view.graphics)
       this.metro?.silence()
       this.save()
@@ -399,6 +413,12 @@ export class Player{
       if(document.hidden)document.addEventListener('visibilitychange',again,{once:true})
       else again()
     }
+  }
+  /** What a page that starts again has to go back to. */
+  private doing():Scene{
+    if(this.starting)return 'start'
+    if(this.loading||this.game.mode==='menu'&&!this.metro)return 'menu'
+    return this.playing?'journey':'paused'
   }
   describe(save:SessionSave|MetroSave){
     const shift=DriverShift.restore(save.shift)
