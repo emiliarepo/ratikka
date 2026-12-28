@@ -1032,7 +1032,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       timing.of('far houses',()=>{
         for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
       })
-      await timing.wait('memory',collect())
     }
     note('shaders'+timing.told())
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
