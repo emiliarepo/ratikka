@@ -150,6 +150,12 @@ class Ways:
             # A high cutting may carry another way above this one. Stairs and tunnel mouths
             # are explicit connections. Ordinary crossings obey the same limit as through().
             if not entrance:
+                # through() already handles the interior, including a wall running
+                # alongside a footway. Extend only the ends that the body touches.
+                ends = [sh.Point(way.coords[n]) for n in (0, -1) if line.dwithin(sh.Point(way.coords[n]), MIDDLE)]
+                if not ends:
+                    continue
+                way = way.intersection(sh.union_all([p.buffer(REACH+half) for p in ends]))
                 here = sh.shortest_line(line, way)
                 at = line.project(sh.Point(here.coords[0]))
                 along = np.r_[0, np.cumsum(np.hypot(*np.diff(wall[:, :2], axis=0).T))]
