@@ -790,6 +790,7 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeTree(obj)}
     }
+    ;(globalThis as {sayNote?:(line:string)=>void}).sayNote?.('TILE '+tile.key+' '+level)
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]

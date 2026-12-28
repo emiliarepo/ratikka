@@ -31,7 +31,12 @@ export function collect(...[longest,wait,now]:Parameters<typeof look>){
   under=mine
   return mine
 }
-async function look(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
+async function look(...a:Parameters<typeof look0>){
+  const t=performance.now(),r=await look0(...a)
+  ;(globalThis as {sayNote?:(line:string)=>void}).sayNote?.('SWEPT '+r+' '+Math.round(performance.now()-t))
+  return r
+}
+async function look0(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
   const it=last,end=now()+longest
   // Safari returns the empty blocks a few at a time in the seconds afterwards, and starts over at every collection.
   // So stop asking once one has ended, and go on only if it was a quick one.
