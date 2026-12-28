@@ -7,7 +7,7 @@ import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD, ROCK, TRAM
 from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, align_face, build, clear_houses, flatten_specks, pull_teeth, straighten,
-                                trim, turned, within)
+                                trim, tuck_corners, turned, within)
 from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
 
 z, x = np.mgrid[:64, :64].astype(float)
@@ -502,3 +502,47 @@ def test_a_diagonal_low_corner_stays_behind_the_mapped_wall_when_one_axis_reache
     corners = (distance >= -1.5) & (distance < -1) & (z > 6) & (z < 56)
     assert np.min((distance+dx-.3*dz)[corners])/np.hypot(1, .3) > -.3
     assert max(abs(dx).max(), abs(dz).max()) <= FAR
+
+
+def test_paving_meets_both_sides_of_a_wall_beside_steps():
+    wall = np.array([[32.5, 6, 10, 13], [32.5, 56, 10, 13]])
+    h = step(0)
+    h[29, 32] = 10.59
+    h[35, 32] = 10.4
+    fixed = np.zeros_like(FREE)
+    fixed[35, 32] = True
+    dx, dz = np.zeros_like(h), np.zeros_like(h)
+    tuck_corners([wall], h, dx, dz, FREE, fixed)
+    assert h[29, 32] == 10
+    assert h[35, 32] == 10.4
+    assert dx[35, 32] == dz[35, 32] == 0
+    assert 32.2 < 32+dx[32, 32] < 32.5 < 33+dx[32, 33] < 32.8
+    assert not dx[:, :32].any() and not dx[:, 34:].any() and not dz.any()
+    assert not turned(dx, dz, FREE, FREE).any()
+
+
+def test_a_wall_end_keeps_the_grade_and_an_ordinary_path_stays_put():
+    wall = np.array([[32.5, 6, 10, 13], [32.5, 56, 10, 13], [32.5, 56, 10, 13]])
+    h = step(0)
+    h[55:57, 33] -= .64
+    h[55:57, 34] -= 1.24
+    dx, dz = np.zeros_like(h), np.zeros_like(h)
+    before = h.copy()
+    tuck_corners([wall], h, dx, dz, FREE, ~FREE)
+    np.testing.assert_array_equal(h, before)
+    h = 10+x*.04+z*.02
+    dx.fill(0)
+    dz.fill(0)
+    before = h.copy()
+    tuck_corners([wall], h, dx, dz, FREE, ~FREE)
+    np.testing.assert_array_equal(h, before)
+    assert not dx.any() and not dz.any()
+
+
+def test_levelling_paving_does_not_make_a_new_metre_high_edge():
+    wall = np.array([[32.5, 6, 10, 13], [32.5, 56, 10, 13]])
+    h = step(0)
+    h[29, 32] = 10.15
+    h[29, 31] = 11.14
+    tuck_corners([wall], h, np.zeros_like(h), np.zeros_like(h), FREE, ~FREE)
+    assert h[29, 32] == 10.15
