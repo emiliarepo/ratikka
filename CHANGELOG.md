@@ -1,5 +1,15 @@
 # RATIKKA changelog
 
+## 3.0.0 · 2026-12-28
+
+- City bikes are here. Take a yellow bike from any of 542 stations in Helsinki, Espoo and Vantaa, ride where you like and return it at another station.
+- Yellow dots on the map show the stations. Zoom in to see how many bikes each one has.
+- Cross tram rails at a wide angle, or the front wheel slips. If a tram waits behind you, your rider pulls over to let it pass.
+- Street trees have fuller, deeper crowns with loose leaves at the tips, and parked cars have tinted windows and real seats.
+- Streets show asphalt repairs, tar seams, worn wheel paths and rain-dark gutters. The sea is blue-grey again and reflects the clouds.
+- On a phone, buttons also answer after a long press.
+- The front page has a new trailer, with bikes in it.
+
 ## 2.43.0 · 2026-12-28
 
 - The game uses less memory on an iPhone, both when a ride starts and along the way, so Safari is less likely to close it.
