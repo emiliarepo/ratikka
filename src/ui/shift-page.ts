@@ -58,7 +58,7 @@ export function shiftPage({shift,previous}:FinishedShift){
     ...signals?[['Signals',signals+' passed at stop',0]] as const:[]]
   const trouble=shift.trouble&&troubleReport(shift.trouble)
   return head('Shift done',{over:`Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}`})+`
-    <div class="scroll shift-result"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
+    <div class="scroll shift-result" tabindex="0"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
     <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>${trouble?`<p class="trouble"><b>Trouble</b>${trouble}</p>`:''}
     <blockquote><p lang="fi">”${fi}”</p><small>${en}</small></blockquote></div>
     <footer><button class="confirm" data-do="another">Another shift${icon('arrow')}</button></footer>`
