@@ -127,7 +127,7 @@ function mountShell():BootShell{
   let pages:ReturnType<typeof earlyPages>|undefined,requested:Request|undefined
   let failed=false,graphicsChanged=false,unreadable=false
   const root=requireNode('menu')
-  let chosen:Record<string,unknown>|undefined
+  let chosen:unknown
   let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
   let metroDeparture:BootShell['metroDeparture']
   const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
@@ -154,12 +154,11 @@ function mountShell():BootShell{
         trip=planner(pages.dialogs.app)
         trip.tab=pages.dialogs.tab
         pages.dialogs=trip
-        const {mode,key,index}=chosen??{},route=typeof key==='string'&&Object.hasOwn(trip.stage.routes,key)?trip.stage.routes[key]:undefined
-        if(route&&typeof key==='string'&&journeyMode(mode)&&typeof index==='number'&&index>=0&&index<route.serviceCount-1)
-          Object.assign(trip.form,{mode,key,index})
       }
       root.hidden=true
       trip.show('trip')
+      if(chosen)trip.trip.resume(chosen)
+      chosen=undefined
       return
     }
     if(!pages){
@@ -338,9 +337,9 @@ function mountShell():BootShell{
   }
   const savedChoice=recovering(()=>loading('A new version is arriving. One moment.',true,false),
     ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip',
-      form:trip&&{mode:trip.form.mode,key:trip.form.key,index:trip.form.index}}))
+      choice:trip?.trip.kept}))
   if(plain(savedChoice)){
-    if(plain(savedChoice.form))chosen=savedChoice.form
+    chosen=savedChoice.choice
     const {pending,departure,metroDeparture,trip}=savedChoice
     if(pending==='depart'&&plain(departure)&&typeof departure.key==='string'&&journeyMode(departure.mode))
       shell.depart({...departure,key:departure.key,mode:departure.mode})
