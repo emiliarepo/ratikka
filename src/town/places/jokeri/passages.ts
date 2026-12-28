@@ -18,6 +18,9 @@ export function addPassageLights(root:Object3D,paths:unknown){
       throw new Error('Bad passage lining')
     }
     const [left,right]=d.lining
+    // At Huopalahti the roof steps down over the stop. The tile band stays
+    // 90 cm above the platform (17.27 m), even under the lower ceiling.
+    const band=(p:Vertex):Point=>d.way==='w1302561872'?[p[0],18.17,p[2]]:below(p,5.88)
     const openings=d.openings??[]
     if(!rows(openings,numbers))throw Error('Bad passage openings')
     const shell=new Batch(),lamps=new Batch()
@@ -46,7 +49,7 @@ export function addPassageLights(root:Object3D,paths:unknown){
         }
         const side=p===a?0:1
         if(!openings.some(([face,index])=>face===side&&index===i-1))
-          shell.beam(below(p,5.88),below(q,5.88),.12,.18,0x28655f)
+          shell.beam(band(p),band(q),.12,.18,0x28655f)
       }
     }
     shell.add(root,lining,'Tunnel lining')

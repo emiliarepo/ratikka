@@ -1,3 +1,4 @@
+import {tramStair} from './huopalahti-plan.js'
 import type {Cut} from './ground-cuts.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
@@ -223,12 +224,30 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
   if(ids.has('w30727334')&&ids.has('w30727336'))
     for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
+    // Keep the outside bank out of the two packed rail stairs, from
+    // the lower landing through the slot in the platform above.
+    for(const [s,r,low,high] of [[-18.05,.35,16.96,22.54],[-16.5,18.91,17.02,22.48]] as const){
+      // The treads belong to the city tile. The station ground survey
+      // needs the supporting slab beneath them to cut the sloping bank.
+      const a=r-1.5,b=r+1.5,end=-36.6
+      const foot=(d:number)=>xyz(hoplax,d,low-.5-hoplax.y,s)
+      const head=(d:number)=>xyz(hoplax,d,high-.5-hoplax.y,end)
+      m.quad(foot(a),head(a),head(b),foot(b),0x89857e)
+      for(const d of [a,b])m.axis(hoplax,d,-2.4,(s+end)/2,.12,6.8,s-end,0xb9b4a8)
+      cuts.push({p:hoplax,s:[end,s],r:[a,b],lined:true})
+    }
+    // A footing under each tiled turn closes the seam where the bank
+    // drops below the floor. Keep the cut faces behind the room lining.
+    for(const [s0,s1,r0,r1,y] of [[-18.55,-13.95,-13.7,-9.7,16.96],[1.5,5.85,-33.1,-29,16.98]] as const){
+      m.axis(hoplax,(r0+r1)/2,y-.5-hoplax.y,(s0+s1)/2,r1-r0,.16,s1-s0,0x89857e)
+      cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1],above:y-.04,below:y+3,lined:true})
+    }
     for(const [r0,r1,s0,s1] of [[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
       cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1]})
   }
   function surface(x:number,z:number,y:number){
     if(x> -2750||z> -5200||z< -9200||!Number.isFinite(y))return null
-    return deckAt(paths,x,z,y)
+    return (junction&&tramStair(x,z,y))||deckAt(paths,x,z,y)
   }
   // The packed tram lining extends above rail level. Only the two upper
   // walking strips cross its walls. Keep all lower collisions and stair jambs.

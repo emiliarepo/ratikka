@@ -163,3 +163,28 @@ test('shore distance ignores the viewing direction and traffic follows the stree
   assert.equal(at(180).distance,Math.hypot(160,2.8))
   land.dispose()
 })
+
+test('winter ice uses regional shores, excludes bridges and needs loaded water',()=>{
+  const land=createLand(.2),eye={x:0,z:0},sea=tile(0,0,flat(-120))
+  const active=new Map([['0_0',sea],['-1_0',tile(-1,0,flat(100))]])
+  land.update(eye,active,1,false)
+  assert.equal(land.iceLevel(64,64,'winter'),undefined)
+  const hills=new Uint8Array(80*80*2)
+  const region={regional:true,step:8,columns:320,rows:320,bounds:[-1280,-1280,1280,1280] as const,hills}
+  land.survey(region,[])
+  assert.equal(land.iceLevel(64,64,'winter'),undefined)
+  for(let z=0;z<80;z++)for(let x=0;x<80;x++)if(x<40||x>46)hills[(z*80+x)*2]=22
+  land.survey(region,[])
+  assert.equal(land.iceLevel(64,64,'winter'),.2)
+  assert.equal(land.iceLevel(-10,96,'winter'),undefined)
+  assert.equal(land.iceLevel(64,64,'summer'),undefined)
+  land.survey(region,[],[{x:64,z:64,yaw:Math.PI/2,winterPassage:80}])
+  for(const x of [1,64,140])assert.equal(land.iceLevel(x,64,'winter'),undefined)
+  land.survey(region,[{way:'deck',kind:'road',a:0,b:192,left:5,right:5,points:[[0,5,64,1,0],[192,5,64,1,0]]}])
+  assert.equal(land.iceLevel(64,64,'winter'),undefined)
+  assert.equal(land.iceLevel(64,128,'winter'),.2)
+  active.delete('0_0')
+  land.update(eye,active,2,false)
+  assert.equal(land.iceLevel(64,128,'winter'),undefined)
+  land.dispose()
+})

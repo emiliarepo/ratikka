@@ -141,7 +141,7 @@ export class MenuControls{
     const b=requireNode('foot').querySelector('[data-do="mute"]')
     if(!(b instanceof HTMLButtonElement))throw new Error('Missing mute control')
     const silent=muted
-    b.setAttribute('aria-label',b.title=silent?'Enable audio':'Mute audio')
+    b.setAttribute('aria-label',b.title=silent?'Unmute audio':'Mute audio')
     b.innerHTML=icon(silent?'mute':'speaker')
     write('now',now)
     const m=requireNode('title-motion')

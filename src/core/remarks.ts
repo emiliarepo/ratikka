@@ -30,7 +30,7 @@ export const helpLines=[
   'The driver helped you aside. You are welcome.',
   'You were assisted. The assistance is free of charge.',
   'Patience is a virtue. The timetable is not.',
-  'The driver walked you off the track and said nothing. Helsinki style.',
+  'The driver walked you off the track and said nothing.',
   'Service resumes. You were the disruption.',
   'The driver moved you with a look.',
   'Your stop has been closed. Please use another one.',

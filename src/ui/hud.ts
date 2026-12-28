@@ -176,7 +176,7 @@ export class HUD{
     const rate=m?.rate??g.rate,button=get('rate')
     present(button,mode==='ride'&&(s.touch||rate>1))
     write('rate',rate+'×')
-    button.title=`Playback speed · ${rate}× (X)`
+    button.title=`Ride speed · ${rate}× (X)`
     button.setAttribute('aria-label',button.title)
     const doors=document.getElementById('touch-doors')
     if(doors instanceof HTMLButtonElement&&trip){

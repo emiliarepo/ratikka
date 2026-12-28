@@ -1,7 +1,7 @@
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
-  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
+  max,min,mix,mod,modelViewMatrix,normalGeometry,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
 import {initialLevel} from '../../render/levels.js'
@@ -172,21 +172,22 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   const close=varyingProperty('vec3','crownDetail')
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const cut=[.38,.29,.2][level],covered=property('float','floraCovered')
+  const street=initialLevel.compact&&level===2&&!fade
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar(),y2=position.y.mul(position.y).toVar()
     // Seeded rotation and a small lean vary the silhouette while keeping the foot fixed.
-    p.z.addAssign(sin(phase).mul(.035).mul(y2))
     const bend=sin(phase.add(u.time.mul(1.35))).add(sin(phase.mul(2.7).add(u.time.mul(3.1)).add(position.y.mul(6))).mul(.36))
     const sway=u.wind.mul(.009).mul(bend).mul(y2)
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
-    const own=pair?packed.abs():packed
+    const own=pair||street?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
     instanceColor.assign(vec3(1))
-    if(level){
+    const project=()=>{
+      p.z.addAssign(sin(phase).mul(.035).mul(y2))
       // Red carries the atlas index in addition to the instance tint.
       const projection=floor(own.x.mul(.5)).toVar()
       const cell=level===2?mod(projection,8).toVar():projection
@@ -246,6 +247,18 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
+      if(street){
+        // The portrait bakes in the shade between sprays. Restore its
+        // diffuse albedo and turn the crown towards the same open sky.
+        const summer=select(broad,u.broadleaf.mul(u.autumn.oneMinus()),0)
+        // A flat crown sees too little of the high sun and too much
+        // low light through the whole sheet in the evening.
+        const high=u.sky?smoothstep(.22,.68,u.sky.sunDir.y).mul(u.sky.sunBright):float(0)
+        const skylight=u.sky?mix(.82,1,u.sky.sunBright):float(1)
+        const exposure=mix(vec3(1.01,1.11,1.18).mul(skylight),vec3(1.73,2.1,1.96),high)
+        tint.mulAssign(mix(vec3(1),exposure,summer))
+        facing.addAssign(up().mul(summer.mul(.09)))
+      }
       if(fade==='shrub'){
         // Grass receives light from above, even at the foot of the tuft.
         // A crown's outward normals turn that part away from the sky.
@@ -253,7 +266,36 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         facing.assign(select(grass,up().add(facing.mul(.23)),facing))
         tint.mulAssign(select(grass,vec3(.5,.71,.85).mul(mix(1.82,.81,position.y)),vec3(1)))
       }
-    }else{
+    }
+    if(street){
+      const mesh=packed.y.lessThan(0)
+      const range=distance(origin.xz,u.eye.xz).toVar()
+      const travel=smoothstep(8,15,range).toVar()
+      shown.assign(select(mesh,travel.oneMinus(),select(packed.z.lessThan(0),travel,1)))
+      If(mesh,()=>{
+        p.x.addAssign(sway)
+        // The extra twigs and sprays fade first. Both ends of every
+        // small triangle use the same sign so they collapse together.
+        at.assign(uv().abs())
+        shown.mulAssign(select(uv().y.lessThan(0),smoothstep(5,9,range).oneMinus(),1))
+        const bark=at.x.greaterThan(.75)
+        const leaves=at.y.greaterThan(.75).and(at.x.lessThan(.5))
+        // Each spray enters as a unit at a slightly different distance.
+        const order=attribute<'vec3'>('color','vec3').g
+        shown.assign(select(leaves,smoothstep(order.mul(.56),order.mul(.56).add(.44),shown),shown))
+        // The same exposed side collects blown snow on every trunk,
+        // independent of tree rotation and of the direction of view.
+        const outward=normalize(matrix.mul(vec4(normalGeometry,0)).xyz)
+        const drift=smoothstep(.78,.99,dot(outward,vec3(-.84,.22,.49)))
+        close.assign(vec3(select(bark,drift.mul(u.broadleaf.oneMinus()),0),select(leaves,1,0),-2))
+        const green=vec3(.304,.43,.32)
+        const foliage=mix(own,own.mul(green),u.broadleaf.mul(u.autumn.oneMinus()))
+        tint.assign(select(bark,vec3(.91),foliage))
+        facing.assign(modelViewMatrix.mul(matrix.mul(vec4(normalGeometry,0))).xyz)
+      }).Else(project)
+    }else if(level)project()
+    else{
+      p.z.addAssign(sin(phase).mul(.035).mul(y2))
       // Pull the smaller sprays inward about their own branch tips. The same
       // corner stays on the twig at every distance, in wind and in shadow.
       const sprig=attribute<'vec4'>('sprig','vec4')
@@ -286,7 +328,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     }
     const placed=matrix.mul(vec4(p,1)).xyz.toVar()
     // Bury the cut end of the winter portrait without lowering its crown.
-    if(level===2&&fade!=='shrub')placed.y.subAssign(u.broadleaf.oneMinus().mul(position.y.oneMinus()).mul(.085))
+    if(level===2&&fade!=='shrub')placed.y.subAssign(u.broadleaf.oneMinus().mul(position.y.oneMinus()).mul(street?step(0,packed.y).mul(.085):.085))
     if(fade==='shrub'){
       // Leave the crown upright. Bury the uphill corner and extend only
       // the downhill foot to the ground as the card turns about the root.
@@ -313,6 +355,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const warm=mix(vec3(.95,.98,1),vec3(1.25,1.18,1.03),smoothstep(-.4,.74,sun))
       tint.mulAssign(mix(vec3(1),warm,max(0,close.z).mul(u.sky.sunBright)))
     }
+    if(street)return select(shown.lessThanEqual(0),origin,placed)
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
     // Stagger neighbours without moving the outer edge beyond the resident tile.
@@ -359,6 +402,16 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         texel.assign(mix(texel,vec4(red,detail.gb,detail.a),close.z))
       })
     }
+    if(street)If(close.z.lessThan(-1.5),()=>{
+      // Compare the area of a pixel in the spray with its longest
+      // dimension squared. A grazing leaf fades before it becomes a line.
+      const area=dx.x.mul(dy.y).sub(dx.y.mul(dy.x)).abs()
+      const span=max(dot(dx,dx),dot(dy,dy))
+      const face=smoothstep(.12,.42,area.div(max(span,1e-10)))
+      texel.a.mulAssign(mix(1,face,close.y))
+      const dust=close.x.mul(smoothstep(.035,.22,texel.g)).mul(.32)
+      texel.rgb.assign(mix(texel.rgb,vec3(.84,.89,.95),dust))
+    })
     const summer=level?step(cell,1).mul(u.broadleaf).mul(u.autumn.oneMinus()):float(0)
     const green=summer.mul(smoothstep(.002,.022,texel.g.sub(texel.b))).toVar()
     const bare=(level?leafColour(texel.rgb,green):texel.rgb).toVar()
@@ -371,6 +424,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       bare.assign(mix(bare,vec3(grey(bare)).mul(vec3(1.03,1.03,.88)),leafy.mul(.17)))
     }
     const colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
+    if(street)colour.g.assign(select(close.z.lessThan(-1.5).and(close.y.greaterThan(.5)),attribute<'vec3'>('color','vec3').r.mul(tint.g),colour.g))
     spray.assign(grey(bare))
     if(level){
       // Light filters through the thinner sprays at the edge of a crown.
@@ -399,7 +453,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Erode filtered leaf edges in texture space. The opaque cores overlap
     // while the branches trade places, with no stipple pinned to the screen.
     const share=fade==='in'?shown:shown.oneMinus()
-    const density=(fade?crownCoverage(texel.a,spray,share):texel.a).toVar()
+    const density=(street?crownCoverage(texel.a,spray,shown):fade?crownCoverage(texel.a,spray,share):texel.a).toVar()
     if(!fine){
       if(!initialLevel.compact)return vec4(bare.mul(colour),density)
       // An edge one pixel wide, however large the picture is drawn.
@@ -419,7 +473,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   const tile=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   // Winter street crowns share the conifer columns but transmit no leaf light.
   const broad=tile.equal(5).and(at.y.greaterThan(.125))
-  const cell=level===2?select(initialLevel.compact?broad.or(close.z.lessThan(0)):broad,1,tile):tile
+  const projected=level===2?select(initialLevel.compact?broad.or(close.z.lessThan(0)):broad,1,tile):tile
+  const cell=street?select(close.z.lessThan(-1.5),tile.add(8),projected):projected
   const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered,level===2)
   m.side=DoubleSide
   m.alphaTest=cut

@@ -31,7 +31,7 @@ function choose(o:Offers):Prompt|null{
   if(o.stand)return {action:'transfer',label:'Stand up'}
   const d=o.doors
   if(d?.open&&d.duty.departing)return {action:'doors',label:'Close doors'}
-  if(d?.skip&&(d.open||d.duty.served))return {action:'wait',label:'Skip the wait'}
+  if(d?.skip&&(d.open||d.duty.served))return {action:'wait',label:'Skip wait'}
   if(o.exit&&(!d||d.open))return {action:'transfer',label:'Step out'}
   if(d?.closed&&!d.duty.served)return {action:'doors',label:'Open doors'}
   if(o.end)return {action:'reverse',label:o.end}

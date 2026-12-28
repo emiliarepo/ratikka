@@ -170,7 +170,8 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       // Pale petals in loose clusters. Blossoming species tint them pink.
       for(let i=0;i<46;i++) {
         const a=i*2.4,d=140*Math.sqrt(r()),x=256+Math.sin(a)*d,y=256+Math.cos(a)*d*.9
-        for(let j=0;j<5;j++) oval(x+Math.sin(j*1.3)*11,y+Math.cos(j*1.3)*9,9+r()*5,6+r()*4,j,'#fff4f2')
+        const size=initialLevel.compact?.35:1
+        for(let j=0;j<5;j++) oval(x+Math.sin(j*1.3)*11*size,y+Math.cos(j*1.3)*9*size,(9+r()*5)*size,(6+r()*4)*size,j,'#fff4f2')
       }
     }
     return
@@ -248,7 +249,9 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
   const front=view%2===1,rotation=view-Number(front)
   const r=random(315+rotation*13+id),birch=id===0,maple=id===2,street=view>=2
   const bark=birch?'#84837e':'#56534a'
-  const foot=street?260:birch?342:364
+  // The lowest sprays must clear a walker as they do on the nearby mesh.
+  // Leave room for both the outer twigs and the leaves below each fork.
+  const foot=street?260:birch?273:280
   const axis=(y:number)=>256+Math.sin(y*.022+rotation)*15*(1-y/498)
   c.lineCap='round'
   // End the leader inside the upper fork, below the loose terminal sprays.
@@ -283,7 +286,7 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
   for(let i=0;i<10;i++){
     const side=i%2?1:-1,t=i/9
     const spread=i===9?16:i===3||i===6?38:94+r()*51
-    const x=256+side*spread*(1-t*t*(maple?.23:.49))
+    const x=256+side*spread*(1-t*t*(maple?.23:.49))*(i<2?.61:1)
     const y=foot-(foot-85)*t+(r()-.5)*43
     const low=Math.max(118,Math.min(foot+32,y+54+r()*55)),joint=axis(low)
     const elbow=joint+(x-joint)*(.18+r()*.37),rise=y+(low-y)*(.22+.46*r())
@@ -295,7 +298,7 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     const length=(birch?68:maple?90:82)*(.76+.31*r())
     for(let j=0;j<10;j++){
       const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
-      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.73)
+      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.61)
       // The half-size atlas and its first mip must both retain a stem
       // across the gaps between sprays, even on a diagonal.
       line(c,x,y,u,v,4,limb)

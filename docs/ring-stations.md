@@ -622,6 +622,19 @@ The [exit check](#can-passengers-get-out) covers all four stations.
   w84948357 in the south, w85547462 and w85547461 in the north), a lift in the
   south (n3522511513, n3522511533) and a lift to tram 15 (n4548292513,
   n3522511350). The middle stairs w84722929 and w84722930 belong to the city.
+  On 28 December 2026 HSL still listed the November 2023 diagram.
+  The tram crossing w140593846 meets w25423951 behind the lining. The
+  floor here follows the foot of the stairs to tracks 3 and 4 at 16.96 m.
+  The other side turns into the street stair w890933910 via w890933912.
+  The 3 m ceiling height and the positions of the lamps are estimates.
+  The platform at tracks 1 and 2 needs an opening above the upper steps
+  of w84722930. Its walking surface follows the 34 treads packed by
+  `compiler/jokeri_station.py`, from 17.02 m to 22.48 m.
+  The terrain fitter sees the station but does not see the treads in the
+  city tile. Both stairwells therefore include a supporting slab half a
+  metre below the line of the treads, clear of the lower platform edge.
+  The short street stair rises from 17.22 m to about 18.94 m. Its eleven
+  steps are an estimate from that rise and the mapped end of the flight.
   The stairs of tracks 1 and 2 begin beyond the end of their platform. The map,
   the building register and the 2026 aerial picture agree on that: a flat-roofed
   house goes on where the platform ends.
@@ -637,7 +650,7 @@ The [exit check](#can-passengers-get-out) covers all four stations.
   tracks (w777949077). The heights of the underpasses are estimates.
   Colours and shapes follow photographs: the
   [tram stop](https://commons.wikimedia.org/wiki/File:Tram_stop_at_Huopalahti_railway_station_with_tram_on_line_15_on_an_afternoon_in_December_2025.jpg)
-  with red and yellow tiles under warm lamps, the
+  with red and yellow tiles, a green band along the back wall and warm lamps, the
   [platforms](https://commons.wikimedia.org/wiki/File:Huopalahti_station_platforms_(2021-09-11).jpg) with grey bricks
   by the tracks and red ones in the middle, and the
   [wooden house of 1903](https://commons.wikimedia.org/wiki/File:Huopalahti_station_building_(2021-09-11).jpg).

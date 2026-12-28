@@ -1,3 +1,4 @@
+import type {RegionalRelief} from '../../render/land.js'
 import {finite,list,record} from '../../core/rc.js'
 import {decodeBase64} from './edges/index.js'
 import {readFarHeights} from './elevations.js'
@@ -81,7 +82,7 @@ export class Residents<T>{
 }
 
 /** The 8 m ground beyond the tiles, as far as the player may soon see. */
-export class FarGround{
+export class FarGround implements RegionalRelief{
   readonly columns:number
   readonly rows:number
   /** The first point of the grid, counted in steps from the middle of the city. */

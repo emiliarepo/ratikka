@@ -63,6 +63,11 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Huopalahti, north stairs from tracks 1 and 2':[hoplax,22.63,17.4,[17.6,112],[17.6,134.7],[-10.5,134.7]],
   'Huopalahti, north stairs from tracks 3 and 4':[hoplax,22.71,19.4,[.5,112],[.5,134.7],[28,134.7],[46,134.7]],
   'Huopalahti, north underpass to Angervotie':[hoplax,17.4,22.1,[17.6,134.7],[-10.5,134.7],[-10.5,151]],
+  'Huopalahti, diagonal turn from the tram stop to the uphill path':[hoplax,17.14,19.34,[-43,-10.3],[-50.4,-11.5],[-50.4,-16.8],[-54,-17.3],[-67,-17]],
+  'Huopalahti, west street to the tram stop':[hoplax,19.7,17.22,[-45.8,7.6],[-42,4.8],[-39.9,4.8],[-31.9,4.6],[-31,3.8],[-31.1,1.7],[-28.2,.6],[-23.5,-2],[-14.6,-2.1]],
+  'Huopalahti, street beside the crossing to tracks 3 and 4':[hoplax,17.13,22.71,[-39,-17.5],[-11.7,-17.5],[.4,-17.5],[.4,-36.8]],
+  'Huopalahti, tram crossing to tracks 3 and 4':[hoplax,17.23,22.71,[-11.7,-12],[-11.7,-17.5],[.4,-17.5],[.4,-36.8]],
+  'Huopalahti, tram stop to tracks 1 and 2':[hoplax,17.02,22.65,[19,-10],[19,-15.6],[18.82,-37.4]],
   'Huopalahti, across the tram stop and along the wall to the street':[hoplax,17.23,19.7,[-11.7,-12],[-11.7,1.1],[-28,1.1],[-31,1.2],[-31,3.8],[-31.9,4.6],[-39.9,4.8],[-42,4.8],[-45.8,7.6]],
   'Huopalahti, tram platform 11 to the lift to tracks 1 and 2':[hoplax,17.1,17.27,[33,1.2],[33,4.4],[21.2,4.5]],
   'Huopalahti, street in the east to the lift to tracks 1 and 2':[hoplax,17.5,17.27,[41,4.4],[36,3.6],[33,3.6],[21.2,4.5]],
@@ -153,6 +158,23 @@ function world(){
   const west=paths.crossings.some(c=>c.way.startsWith('w462166790-mouth'))
   return {rata,ground,open,west}
 }
+
+test('the ground clears both Huopalahti tram stair feet and stays under the tracks between them',{skip},()=>{
+  const {rata}=world()
+  const tile=hydrate(read('tiles/-16_-29'))
+  rata.inTheWay(tile)
+  const {removed}=rata.fitGround(tile)
+  for(const [across,foot] of [[.4,-18.1],[19,-16.6]])for(const side of [-1,0,1]){
+    for(let s=foot;s>=-30;s-=.25){
+      const {x,z}=at(hoplax,[across+side,s])
+      assert.ok(removed(x,z),`bank on stair at ${across+side}, ${s}`)
+    }
+  }
+  for(let s=-20;s>=-30;s--){
+    const {x,z}=at(hoplax,[7,s])
+    assert.equal(removed(x,z),false)
+  }
+})
 
 test('every way at the stations with many ways in is open',{skip},t=>{
   const {rata,ground,open,west}=world(),faults:string[]=[]
