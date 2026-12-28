@@ -327,7 +327,7 @@ def build(limit=None,workers=3):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
     OUT.mkdir(parents=True,exist_ok=True)
     robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
-    city=City()
+    city=City(workers)
     from . import kaisa,kansi,metrosilta,north,sompa,vanhahalli
     station,metro,quay_steps,repaired,report,shared,rails=level(city)
     info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
