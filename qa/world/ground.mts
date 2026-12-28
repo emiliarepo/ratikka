@@ -168,13 +168,12 @@ export class World{
   }
   tile(x:number,z:number):Tile|undefined{
     const key=cellKey(x,z),{tiles,keys}=this.ground
-    if(!keys.has(key))return
+    if(!keys.has(key)||this.broken.has(key))return
     let tile=tiles.get(key)
     if(!tile){
       try{tile=hydrate(this.read('tiles/'+key+'.rc'))}catch(error){
         // The game cannot open it either. Go on without it, so that one bad tile does not hide the rest.
         this.broken.set(key,error instanceof Error?error.message:String(error))
-        keys.delete(key)
         return
       }
       this.opened.add(key)

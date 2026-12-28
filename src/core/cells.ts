@@ -69,3 +69,11 @@ export class Sealed {
     return row<0?undefined:this.list.subarray(this.starts[row],this.starts[row+1])
   }
 }
+
+const sets=new WeakMap<readonly string[],ReadonlySet<string>>()
+/** The names of a list as a set, which is the same one for everybody who asks. */
+export function namesOf(list:readonly string[]){
+  let names=sets.get(list)
+  if(!names)sets.set(list,names=new Set(list))
+  return names
+}

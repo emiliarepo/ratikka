@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {vec2} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
+import {namesOf} from '../../core/cells.js'
 import {SIZE,cellDistance,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
@@ -271,7 +272,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   /** Told of distant ground some time before its cuts are asked for. */
   survey?:(x:number,z:number,size:number)=>void,finishSurvey?:(x:number,z:number,size:number)=>Work<void>){
   const [x,z,x1,z1]=meta.bounds
-  const cells=meta.cells&&new Set(meta.cells)
+  const cells=meta.cells&&namesOf(meta.cells)
   const {step}=far,nx=far.columns-1,nz=far.rows-1
   const shared={...weather.u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
   const ground=createGround(shared)

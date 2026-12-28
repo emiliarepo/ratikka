@@ -1,6 +1,7 @@
 import {isTrain,lineStocks,trainNames} from '../../vehicles/train-type.js'
 import {lineStock} from '../../vehicles/metro-stock.js'
 import {lineKey,type Routes} from '../../core/route.js'
+import {namesOf} from '../../core/cells.js'
 import type {Session,SessionTraffic,StartOptions} from '../../travel/session.js'
 import type {Direction} from './lines.js'
 import type {MetroLine} from '../map/index.js'
@@ -38,7 +39,7 @@ export function metroDirection(metro:MetroLine){
 // One row per boarding direction. Only compiled routes provide running positions.
 export function catalogue({network,routes,meta}:CatalogueStage){
   assertDirectory(network)
-  const cells=new Set(meta.cells),directions:LineDirection[]=[]
+  const cells=namesOf(meta.cells),directions:LineDirection[]=[]
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
     const dir:LineDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}

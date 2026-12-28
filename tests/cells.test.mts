@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Cells} from '../web/core/cells.js'
+import {Cells,namesOf} from '../web/core/cells.js'
 
 test('packed lists hold what a map of arrays holds, in the same order',()=>{
   let seed=7
@@ -26,4 +26,11 @@ test('nothing at all is fine too',()=>{
   const sealed=new Cells().seal()
   assert.equal(sealed.get(0),undefined)
   assert.equal(sealed.row(-5),-1)
+})
+
+test('everybody who asks for the names of one list gets the same set',()=>{
+  const list=['0_0','0_1','0_0'],names=namesOf(list)
+  assert.deepEqual([...names],['0_0','0_1'])
+  assert.equal(namesOf(list),names)
+  assert.notEqual(namesOf([...list]),names)
 })
