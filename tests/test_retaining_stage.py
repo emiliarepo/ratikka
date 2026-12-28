@@ -592,3 +592,19 @@ def test_paving_under_a_rail_crossing_preserves_only_the_mapped_path(stage):
     ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
     assert ground[70, 55] == 10
     assert ground[70, 65] == ground[45, 55] == 16
+
+
+def test_a_folded_deck_outline_still_covers_both_sides_of_the_crossing(stage):
+    city = stage/'city'
+    paths = rw.read(city/'paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[48, 10, 0], [48, 10, 150]])])
+    paths['crossings'] = [dict(way='w1', source='road', axis=[30, 70, 1, 0, 60, 19, 19, 0],
+                               outline=[[30, 55], [90, 85], [90, 55], [30, 85]])]
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:100, 50:53] = h[40:100, 68:71] = 1600
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    ground = rw.Stage(city).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert ground[70, 51] == ground[70, 69] == 10
