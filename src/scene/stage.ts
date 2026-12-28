@@ -949,11 +949,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await Promise.all([prepareStreet(),city.prepare(point),prepareSurfaceFleet()])
   }
   /** Ready the streets that a Metro ride cannot see yet, or the picture in which it leaves the tunnel would build
-   * their shaders. The loading cover must be up. */
-  async function prepareStreets(sealed=false){
+   * their shaders. So would the first look from the cab into the rest of the player's own `train`. The loading cover must be up. */
+  async function prepareStreets(sealed=false,train?:T.Object3D){
     if(!started){started=true;fetchScans();fetchLamps();deferAdverts(false)}
     if(sealed)await city.prepareMouth()
     else await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
+    // A phone never builds a shader in a frame, and has no room for what nobody may look at.
+    if(train&&!limitedMemory)await hold.gather(0,o=>within(o,train),4000)
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
