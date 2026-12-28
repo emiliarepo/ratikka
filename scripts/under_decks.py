@@ -10,6 +10,7 @@ scripts/ramp_ground.py.
 """
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -730,6 +731,34 @@ def driveway_ends(ground, ways, tracks, surface):
                     ground.lower(area, bank)
 
 
+def close_cracks(decks):
+    """Fill triangular cracks between street surfaces rounded to centimetres."""
+    changed = 0
+    for deck in decks:
+        if deck.get('source') != 'slab' or not deck.get('meshLevels'):
+            continue
+        faces = deck['faces']
+        if not any(src == 'infill' for _, src, _ in faces):
+            continue
+        points = np.asarray([v for _, _, face in faces for v in face]).reshape(-1, 3)
+        triangles = sh.polygons(points[:, [0, 2]].reshape(-1, 3, 2))
+        heights = {(x, z): y for x, y, z in points}
+        for part in sh.get_parts(sh.union_all(triangles)):
+            for ring in part.interiors:
+                if len(ring.coords) != 4:
+                    continue
+                corners = list(ring.coords)[:-1]
+                if not all(p in heights for p in corners):
+                    continue
+                longest = max(math.dist(a, b) for a, b in zip(corners, corners[1:]+corners[:1]))
+                if 2*sh.Polygon(ring).area > .01*longest:
+                    continue
+                face = [v for x, z in (reversed(corners) if ring.is_ccw else corners) for v in (x, heights[x, z], z)]
+                faces.append([PAVE, 'infill', face])
+                changed += 1
+    return changed
+
+
 def join_roofs(decks):
     """Lift low vertices along a shared way where two tunnel roofs overlap."""
     roofs = [d for d in decks if '-mouth-' in str(d.get('way')) and d.get('members')]
@@ -808,7 +837,8 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     if areas:
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')
     joined = join_roofs(paths['crossings'])
-    if areas or stairs or joined:
+    cracks = close_cracks(paths['crossings'])
+    if areas or stairs or joined or cracks:
         data = packed(paths)
         write(stage/'city/paths.rc', data)
         release['files']['paths.rc'] = hashlib.sha256(data).hexdigest()
