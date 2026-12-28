@@ -30,16 +30,21 @@ jobs:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          version=$(jq -r .version package.json)
+          set -o pipefail
+          version=$(jq -er .version package.json)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           publish=false
-          if [ "$EVENT" = push ] && git fetch --quiet --depth=1 origin "$BEFORE"; then
-            [ "$(git show "$BEFORE:package.json" | jq -r .version)" = "$version" ] || publish=true
+          # A new release branch has no previous commit. Other pushes must be compared.
+          if [[ "$EVENT" = push && ! "$BEFORE" =~ ^0+$ ]]; then
+            git fetch --quiet --depth=1 origin "$BEFORE"
+            previous=$(git show "$BEFORE:package.json" | jq -er .version)
+            [ "$previous" = "$version" ] || publish=true
           fi
           # A manual run builds the same downloads as workflow artifacts and publishes nothing.
           [ "$publish" = true ] || [ "$EVENT" = workflow_dispatch ] && build=true || build=false
           # A fix for an older version must not replace a newer one on the web.
-          highest=$({ git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/v||'; echo "$version"; } | sort -V | tail -1)
+          tags=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/v||')
+          highest=$(printf '%s\n' "$tags" "$version" | sort -V | tail -1)
           [ "$highest" = "$version" ] && newest=true || newest=false
           printf 'version=%s\npublish=%s\nbuild=%s\nnewest=%s\n' "$version" "$publish" "$build" "$newest" | tee -a "$GITHUB_OUTPUT"
 
