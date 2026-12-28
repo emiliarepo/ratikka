@@ -423,7 +423,7 @@ test('dogs share the ground shade and keep opposite diagonal paws planted',async
     draw(base,breed,{side:.38,rise:.07,sniff:false},0,false)
     pool.flush()
     const shadow=group.children.find(o=>o.name==='Foot shadows')!.children[0] as InstancedMesh
-    assert.equal(shadow.count,1)
+    assert.equal(shadow.count,3)
     const feet:number[]=[]
     for(const mesh of group.children)if(mesh instanceof InstancedMesh)
       for(let i=0;i<mesh.count;i++){

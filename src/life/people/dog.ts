@@ -3,7 +3,7 @@ import {sides,transform,type Instance,type Part} from './kit.js'
 
 export interface Dog {side:number;rise:number;sniff:boolean}
 
-const coats=[0xffeed9,0xc96a26,0xd59c53,0x443938]
+const coats=[0xffeed9,0xb87843,0xd59c53,0x443938]
 const ink=0x211c1e,white=0xffffff
 
 export function dogs(part:Part,shade:Instance){
@@ -28,7 +28,8 @@ export function dogs(part:Part,shade:Instance){
     const hip=terrier?.29:hound?.5:.404,h=hip+.014*Math.abs(stride)
     const width=hound?.74:spitz?1.11:1
     transform(base,side,rise,-.78,0,0,0,scale,scale,scale,body)
-    shade(body,undefined,0,.022,0,0,0,0,.65,1,.85)
+    shade(body,undefined,0,.041,0,0,0,0,.76,1,.94)
+    if(!far)for(const z of [-.21,.19])shade(body,undefined,0,.043,z,0,0,0,.38,1,.34)
     const drop=sit?hip-.147:0
     trunk(body,coat,0,h-drop*.5,0,Math.atan2(drop,.42),0,0,width,spitz?1.13:1,sit?1.15:1)
     for(const s of sides)for(const end of sides){
