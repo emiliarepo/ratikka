@@ -19,9 +19,9 @@ def found(floor=5., **more):
     return list(rail_passages.find(STREET, TRACKS, lambda x, z: floor, **more))
 
 
-def bed(folder, rows, spans=()):
+def bed(folder, rows, spans=(), level=500):
     (folder/'tiles').mkdir(exist_ok=True)
-    pack(folder/'tiles/0_-25.rc', dict(h=base64.b64encode(np.full((193, 193), 500, '<i2').tobytes()).decode()))
+    pack(folder/'tiles/0_-25.rc', dict(h=base64.b64encode(np.full((193, 193), level, '<i2').tobytes()).decode()))
     ring_north.grade(folder, TRACKS, [], spans, preserved=[rail_passages.trench(r[1], r[2]) for r in rows])
     with gzip.open(folder/'tiles/0_-25.rc') as f:
         return np.frombuffer(base64.b64decode(json.load(f)['h']), '<i2').reshape(193, 193)/100
@@ -38,9 +38,12 @@ def test_the_bed_leaves_the_street_open_and_carries_on_beside_it(tmp_path):
 
 def test_existing_railway_span_keeps_the_lower_street_open(tmp_path):
     rim = [[x, 11.6, Z+z] for x, z in ((80, -3), (100, -3), (100, 8), (80, 8), (80, -3))]
-    h = bed(tmp_path, [], [dict(id='w1', points=rim, road=5., thickness=1.)])
+    span = dict(id='w1', points=rim, road=5., thickness=1.)
+    h = bed(tmp_path, [], [span])
     row = Z+25*192
     assert (h[row-6:row+11, 87:94] == 5).all()
+    high = bed(tmp_path, [], [span], level=1400)
+    assert high[row, 103] == pytest.approx(11.62, abs=.01)
     assert h[row, 60] == h[row, 120] == pytest.approx(11.62, abs=.01)
 
 
