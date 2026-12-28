@@ -10,10 +10,10 @@ export interface Pair {
 export type Situation='fined'|'expiredRecent'|'expiredOld'|'wrongZone'|'winter'|'nextStop'
 export type SimpleKey=Exclude<Notice,'caught'|'pockets'>|'launch'|'slide'|'metroSlide'|'landed'|'snowLanded'|'seaLanded'|'stone'|'sorry'|'indeed'|'running'|'finedAsk'
 
-/** C-zone commuter rail stations where an AB ticket is no longer valid. */
+/** Commuter train stations in zone C, where an AB ticket is no longer valid. */
 const cZone=new Set([
-  'Aviapolis','Kivistö','Vehkala','Vantaankoski','Martinlaakso','Louhela',
-  'Leinelä','Lentoasema','Koivukylä','Rekola','Tuomarila','Espoo','Kauklahti',
+  'Hiekkaharju','Tikkurila','Rekola','Koivukylä','Korso','Leinelä','Lentoasema',
+  'Aviapolis','Kivistö','Vehkala','Tuomarila','Espoo','Kauklahti',
 ])
 export const inCZone=(stop:string|undefined)=>!!stop&&cZone.has(stop)
 

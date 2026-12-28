@@ -189,8 +189,8 @@ test('inspector excuse and reply come as matched pairs and use the situation whe
   assert.equal(d.pair({expiredFor:12}).id,'expiredRecent')
   assert.equal(d.pair({expiredFor:3600}).id,'expiredOld')
   assert.equal(d.pair({train:true,stop:'Aviapolis'}).id,'wrongZone')
-  assert.equal(inCZone('Pasila'),false)
-  assert.equal(inCZone('Kauklahti'),true)
+  for(const stop of ['Pasila','Martinlaakso','Vantaankoski'])assert.equal(inCZone(stop),false,stop)
+  for(const stop of ['Tikkurila','Kauklahti'])assert.equal(inCZone(stop),true,stop)
   assert.equal(d.pair({season:'winter'}).id,'winter')
   assert.equal(d.pair({nearStop:true}).id,'nextStop')
   for(const p of inspectorPairs){

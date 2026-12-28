@@ -180,12 +180,10 @@ export class Tickets {
     }else if(line==='caught'){
       this.vehicle?.rise()
       this.held=0
-      if(this.pendingReply){
-        this.sayText(this.pendingReply.text,4)
-        this.pendingReply=undefined
-      }else{
-        this.tell(this.dialogue.caught(),2400)
-      }
+      // Without captions the notice is the only thing that explains what happens.
+      if(this.pendingReply&&this.app.settings.captions)this.sayText(this.pendingReply.text,4)
+      else this.tell(this.dialogue.caught(),2400)
+      this.pendingReply=undefined
     }else{
       if(line==='thanks')this.pendingReply=undefined
       this.say(line,line==='hello'?5:4)
