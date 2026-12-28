@@ -182,10 +182,10 @@ test('Hall boards sort both directions together or show one per portrait screen'
   const split=createDisplays(data,'high',[{...door,departureScreens:[track]}])
   const surface=door.group.children.at(-1)!.children[1]
   assert.ok(surface instanceof Mesh&&surface.material instanceof MeshBasicMaterial)
-  const texture=surface.material.map!.image as HTMLCanvasElement
-  assert.equal(texture.width/texture.height,16/9)
   painted.length=0
   split.update(eye,time)
+  const texture=surface.material.map!.image as HTMLCanvasElement
+  assert.equal(texture.width/texture.height,16/9)
   const line=data.routes[1],index=line.stations.findIndex(s=>s.id===door.station)
   assert.ok(painted.includes(line.stations[index+1].fi))
   assert.deepEqual(painted.filter(s=>s.startsWith('Laituri ')),['Laituri 2   Plattform 2'])
