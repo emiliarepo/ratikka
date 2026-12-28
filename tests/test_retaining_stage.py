@@ -643,3 +643,50 @@ def test_a_lower_way_never_cuts_a_stair_or_tunnel_mouth(entrance):
     mask = ways.protected(0, 0)
     ways.clear_humps(0, 0, survey, fitted, mask)
     assert mask[rw.HALO+20, rw.HALO+20]
+    assert np.array_equal(ways.keep_surface(0, 0, survey, fitted, mask), survey)
+
+
+def test_a_level_path_does_not_restore_an_isolated_tip_of_the_bank_at_its_edge():
+    line = sh.LineString([(10, 20), (40, 20)])
+    ways = rw.Ways([line], [1.75])
+    fitted = np.full((rw.SIZE, rw.SIZE), 14.42)
+    survey = fitted.copy()
+    row, col = rw.HALO+21, rw.HALO+20
+    # The centre line stays level. One metre to its side, a corner of
+    # the original bank falls inside the path after the rest was cut.
+    survey[row:row+4, col] = 17.28
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    joined = ways.keep_surface(0, 0, survey, fitted, mask)
+    assert joined[row, col] == fitted[row, col]
+    # A supported ledge is part of the bank.
+    fitted[row+1, col:col+2] = 17.28
+    survey[row:row+2, col:col+2] = 17.28
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    joined = ways.keep_surface(0, 0, survey, fitted, mask)
+    assert np.array_equal(joined[row, col:col+2], survey[row, col:col+2])
+
+
+def test_a_narrow_way_across_a_cut_keeps_its_own_height():
+    ways = rw.Ways([sh.LineString([(10, 20), (40, 20)])], [.95])
+    fitted = np.full((rw.SIZE, rw.SIZE), 14.42)
+    survey = fitted.copy()
+    survey[rw.HALO+20, rw.HALO+10:rw.HALO+41] = 17.28
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    assert np.array_equal(ways.keep_surface(0, 0, survey, fitted, mask), survey)
+
+
+def test_a_restored_tip_can_have_a_short_tail_but_a_true_ridge_keeps_its_height():
+    line = sh.LineString([(10, 20), (40, 20)])
+    ways = rw.Ways([line], [1.75])
+    fitted = np.full((rw.SIZE, rw.SIZE), 16.)
+    survey = fitted.copy()
+    row, col = rw.HALO+20, rw.HALO+20
+    survey[row:row+2, col:col+3] = 16.7
+    survey[row, col] = 17.5
+    mask = ways.protected(0, 0)
+    assert np.allclose(ways.keep_surface(0, 0, survey, fitted, mask), fitted)
+    survey[row:row+2, col-8:col+9] = 16.7
+    assert np.array_equal(ways.keep_surface(0, 0, survey, fitted, mask), survey)
