@@ -5,6 +5,7 @@ import {AmbientLight,BoxGeometry,DataTexture,DirectionalLight,Float32BufferAttri
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {createFronts} from '../web/town/buildings/shopfronts/index.js'
+import {pane} from '../web/render/rainlight/shaders.js'
 import {displays} from '../web/town/buildings/stone/display.js'
 import {eveningLight,roomLight} from '../web/render/room-light.js'
 import {platformReflections} from '../web/stations/parts/platforms/reflection.js'
@@ -45,6 +46,19 @@ function settle(display:Display,scene:Scene,cam:PerspectiveCamera,frames=25){
   }
 }
 
+test('stone windows can be drawn into the shop reflection without reading it back',async t=>{
+  const {display}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,1.5,5)
+  const scene=new Scene(),cases=displays()
+  scene.add(cases.make([{x:0,y:1.5,z:0,nx:0,nz:1,w:2,h:2,arch:.2,id:2,house:1}])!)
+  const sample=t.mock.method(pane.image,'sample')
+  settle(display,scene,cam,2)
+  assert.ok(display.info.render.drawCalls>0)
+  assert.equal(sample.mock.callCount(),0)
+  cases.dispose()
+})
+
 test('shopfronts and stone displays settle into render bundles and still update when night changes',async()=>{
   const {card,display}=await setup()
   const cam=new PerspectiveCamera(50,16/9,.5,200)
@@ -69,7 +83,7 @@ test('shopfronts and stone displays settle into render bundles and still update 
   }
   const cases=displays()
   for(let i=0;i<4;i++){
-    const mesh=cases.make([{x:i*12+6,y:1.5,z:1,nx:0,nz:1,w:2,h:2,arch:.2,id:i}])
+    const mesh=cases.make([{x:i*12+6,y:1.5,z:1,nx:0,nz:1,w:2,h:2,arch:.2,id:i,house:1}])
     if(mesh)scene.add(mesh)
   }
 
