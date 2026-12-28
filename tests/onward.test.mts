@@ -130,3 +130,20 @@ test('Metro trains go on for the map and the paused trip does not',{skip:!geomet
   assert.equal(j.clock,clock)
   assert.equal(j.train!.s,s)
 })
+
+test('Walk waits for the map once and only starts while the trip is open',async()=>{
+  for(const leave of [false,true]){
+    const table=fixture(),starts:string[]=[]
+    const pages={type:'trip',stage:{game:{mode:'menu',key},table,routes:table.routes},directions:[{key}],settings:{time:null},
+      app:{async start(){starts.push('walk')}},map:{entrances:()=>[]}}
+    const trip=new Trip(pages as unknown as TripPages)
+    const point={x:1,z:2}
+    trip.form.spot={name:'Spot',note:'',point,lines:new Map(),from:'',search:Promise.resolve()}
+    const button={dataset:{mode:'walk'}} as HTMLElement
+    trip.act('launch',button)
+    trip.act('launch',button)
+    if(leave)pages.type='pause'
+    await Promise.resolve()
+    assert.deepEqual(starts,leave?[]:['walk'])
+  }
+})

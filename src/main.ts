@@ -4,6 +4,7 @@ import {liveTitle} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import type {MetroStart} from './travel/metro/journey.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
+import {answerLongPress} from './ui/long-press.js'
 import {requireNode} from './ui/art.js'
 import {MenuControls,conditions,failure,loading,skyNames,tell} from './ui/title.js'
 import {clock,helsinkiTime} from './core/clock.js'
@@ -220,6 +221,7 @@ function mountShell():BootShell{
   }
   const onKey=(e:KeyboardEvent)=>{
     if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
+    if(e.repeat&&(e.key==='Enter'||e.code==='Escape')){e.preventDefault();return}
     if(pages?.dialogs.type){
       if(e.code==='Escape'||e.code==='KeyM'&&pages.dialogs.type==='trip'&&!(e.target instanceof Element&&e.target.matches('select,input'))){
         if(e.code==='KeyM')close()
@@ -354,6 +356,7 @@ document.addEventListener('visibilitychange',()=>trace.end(document.hidden?'back
 window.addEventListener('pagehide',()=>trace.end('closed'))
 window.addEventListener('pageshow',()=>trace.end(document.hidden?'background':'open'))
 
+answerLongPress(document)
 if(shouldBypass())void boot()
 else{
   const shell=mountShell()
