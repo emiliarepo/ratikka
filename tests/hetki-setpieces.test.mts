@@ -288,3 +288,30 @@ test('sauna steam follows the opening door and the people coming out',()=>{
   assert.deepEqual(at(22),[])
   h.dispose()
 })
+
+test('the snow crew reserves the roof edge, pauses for a shortcut and leaves walking lines open',()=>{
+  const shell={id:'flat',base:0,top:11,mesh:false,rings:[],tri:new Int16Array()}
+  const tile={plants:[],props:[],buildings:[shell]}
+  const ground={surface:(x:number,z:number)=>({x,z,y:0,kind:'pavement',blocked:false,tile:'0_0'}),
+    tiles:new Map([['0_0',tile]])}
+  const fronts={flat:[{wall:[10,10,24,10],doors:[],shops:[]}]}
+  const make=(through:boolean)=>createHetki({paths:{platforms:[]},routes:{},ground,fronts,pieces:[],
+    ways:()=>through?[[10,11,24,11]]:[]})
+  const scene=make(false),path=make(true),eye={x:16,y:1.6,z:22}
+  let calls=0
+  function at(time:number,season='winter',h=scene){
+    h.update({season,time,hour:10,whistle:()=>calls++},eye)
+    return h.cast.filter(p=>p.wears==='hardhat')
+  }
+  assert.equal(at(2,'summer').length,0)
+  assert.equal(at(2,'winter',path).length,0)
+  assert.deepEqual(at(5).map(p=>p.y),[0,11])
+  assert.ok(scene.cast.some(p=>p.pose==='walk'&&p.z>13))
+  at(11.6);at(11.9)
+  assert.equal(calls,1)
+  assert.equal(at(16)[1].bow,.16)
+  assert.ok(scene.cast.some(p=>p.pose==='walk'&&p.z<11))
+  assert.ok(snapshot(scene).length>1)
+  scene.dispose()
+  path.dispose()
+})
