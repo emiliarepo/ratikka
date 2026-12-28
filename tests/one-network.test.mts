@@ -1017,6 +1017,37 @@ test('a crossing inside braking distance still needs a permit before the car ent
   }
 })
 
+for(const hz of [15,60])test('a merge queue leaves room for the car holding its tram at '+hz+' Hz',()=>{
+  const flags=CARS|1
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Join','primary',flags,[[-900,300],[0,0]]),
+    road('Exit','primary',flags,[[0,0],[900,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.tracks=new Tracks([{key:'1-0',x:[-10,-10],z:[-100,100],y:[10,10],s:[0,200]}])
+  const tram={key:'1-0',s:82,speed:0,top:14,half:13,queuedBehind:123}
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,123,'car',872,4))
+  for(let i=1;i<=hz*16;i++){
+    const time=i/hz
+    if(i===hz/5){
+      const end=Math.hypot(900,300)
+      assert.ok(flow.accept(16,321,'car',end-20,0))
+      assert.ok(flow.accept(16,322,'car',end-27,0))
+    }
+    flow.advance(at+time,0,0,[],time>=.2&&time<=6?[tram]:[])
+    if(time<.2)continue
+    const cars=flow.visible(at+time,0,0)
+    assert.equal(cars.length,3)
+    const bodies=cars.map(car=>covers(car)[0])
+    for(const [j,a] of bodies.entries())for(const b of bodies.slice(j+1))assert.ok(!overlaps(a,b))
+    if(time===6){
+      assert.ok(cars.find(c=>c.id===123)!.x>15)
+      assert.ok(cars.filter(c=>c.id!==123).every(c=>c.x<0))
+    }
+    if(time===16)assert.ok(cars.every(c=>c.x>15))
+  }
+})
+
 for(const hz of [15,60])test('a reserved crossing takes its turn at a merge at '+hz+' Hz',()=>{
   const flags=CARS|1
   const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
