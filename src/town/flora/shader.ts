@@ -194,7 +194,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         if(initialLevel.compact){
           // Same bearing and root as the distant portrait. Only its texel scale changes.
           const quadrant=vec2(step(1,cell).mul(step(cell,1)),step(7,cell).oneMinus())
-          const detail=vec2(view,1).add(quadrant.mul(.5)).add(uv().sub(vec2(.5,0))).mul(.25)
+          const detail=vec2(step(8,projection).mul(2),1).add(quadrant.mul(.5)).add(uv().sub(vec2(.5,0))).mul(.25)
           const strength=smoothstep(30,48,distance(origin.xz,cameraPosition.xz)).oneMinus()
           close.assign(vec3(detail,select(broad,strength.mul(u.broadleaf),0)))
         }
@@ -316,6 +316,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     if(level===2&&initialLevel.compact){
       If(close.z.greaterThan(0),()=>{
         const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2)).toVar()
+        // The leading sprays move across the deeper boughs as the eye
+        // rounds the trunk. Keep the offset inside the atlas gutter.
+        const bearing=normalize(cameraPosition.xz.sub(positionWorld.xz))
+        const shift=dot(bearing,vec2(.8,.6)).mul(.0032)
+        const front=texture(atlas,close.xy.add(vec2(shift.add(.25),0))).grad(dx.mul(1.45),dy.mul(1.45))
+        detail.rgb.assign(mix(detail.rgb,front.rgb,front.a))
+        detail.a.assign(max(front.a,detail.a))
         // Resolve leaf-sized changes in light from the original spray.
         // Mirrored coordinates keep neighbouring repeats continuous.
         const near=smoothstep(8,19,distance(positionWorld,cameraPosition)).oneMinus()
@@ -323,10 +330,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
           const fold=fract(close.xy.mul(32)).mul(2).sub(1).abs()
           const patch=texture(atlas,fold.mul(.101).add(vec2(.3245,.8245))).grad(dx.mul(12.93),dy.mul(12.93))
           const leaf=smoothstep(.008,.045,detail.g.sub(detail.b))
-          const light=clamp(patch.g.sub(.18).mul(3),-.43,.55)
+          const light=clamp(mix(patch.g,patch.r,u.autumn).sub(mix(.18,.42,u.autumn)).mul(3.6),-.54,.72)
           detail.rgb.mulAssign(float(1).add(light.mul(leaf).mul(near)))
           // The same leaves break up the outline, which the small picture rounds off.
-          detail.a.addAssign(light.mul(near).mul(detail.a.mul(detail.a.oneMinus())).mul(3.4))
+          detail.a.addAssign(light.mul(near).mul(detail.a.mul(detail.a.oneMinus())).mul(2.7))
         })
         // Preserve the brown bark but keep the red channel of isolated
         // summer edge samples within the range of the surrounding foliage.
@@ -340,7 +347,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     if(level===2&&initialLevel.compact){
       // On a phone one texel holds several leaves, which share their light.
       // The painted lime tips and black gaps belong to single leaves.
-      const even=clamp(mix(.17,.3,u.autumn).div(max(grey(bare),.02)),.5,3.2).pow(.52)
+      const even=clamp(mix(.17,.3,u.autumn).div(max(grey(bare),.02)),.5,3.2).pow(.32)
       const leafy=step(cell,1).add(step(6.5,cell)).mul(u.broadleaf).mul(smoothstep(.2,.45,bare.g.sub(bare.b).div(max(bare.g,.01))))
       bare.mulAssign(mix(1,even,leafy))
       bare.assign(mix(bare,vec3(grey(bare)).mul(vec3(1.03,1.03,.88)),leafy.mul(.17)))
