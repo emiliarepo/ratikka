@@ -4,31 +4,65 @@ import type {StreetPerson} from '../people/index.js'
 import {apart,hash,type Pavement,type Spot} from './windows.js'
 
 export type Routine='school'|'run'|'poles'|'shopping'|'sweep'|'shovel'|'pulkka'|'kick'
-export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[]){
+const sports=[0xf8462c,0x04b3bc,0xc0e32a,0xd1368c]
+const snowPath=new Set(['pavement','asphalt pavement','gravel','meadow','ground','soil','garden'])
+const greenEdge=new Set(['water','meadow','trees','garden','sand','shrub'])
+
+const schoolsByTile=new WeakMap<Tile,{x:number;z:number}[]>()
+/** The packed campus class includes school and day-care buildings. */
+export function campuses(ground:Ground,focus:{x:number;z:number}){
+  const found:{x:number;z:number}[]=[]
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const tile=ground.tiles?.get(cellKey(focus.x+i*SIZE,focus.z+j*SIZE))
+    if(!tile)continue
+    let nearby=schoolsByTile.get(tile)
+    if(!nearby){
+      nearby=[]
+      for(const building of tile.buildings)if(building.kind==='campus'){
+        const [x,z]=building.rings[0][0][0]
+        nearby.push({x,z})
+      }
+      schoolsByTile.set(tile,nearby)
+    }
+    found.push(...nearby)
+  }
+  return found
+}
+
+export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>){
   if(p.dog||p.aid||p.crossing)return
   const age=ageOf(p.id)
+  if(p.id%4===0&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2)){
+    p.stage='child'
+    p.routine='school'
+    return
+  }
   if(age<17){
     if(hour>=7&&hour<9||hour>=13&&hour<16)p.routine='school'
     return
   }
   if(hour<6||hour>=21)return
-  if(p.id%3===0&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<32**2)){
+  if(p.id%3!==1&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2)){
     p.routine='shopping'
-    p.hands={right:[.31,.84,-.09]}
+    p.hands={right:[.35,.86,-.09],left:[-.35,.86,-.09]}
     return
   }
-  if(p.id%5>1)return
+  if(p.id%5>(hour<10||hour>=16||winter?3:1))return
   const dx=Math.cos(p.yaw),dz=-Math.sin(p.yaw)
-  const green=(s:number)=>['water','meadow','trees','garden','sand'].includes(ground.surface(p.x+s*dx,p.z+s*dz).kind)
-  if(!green(4)&&!green(-4))return
+  const green=(s:number)=>greenEdge.has(ground.surface(p.x+s*dx,p.z+s*dz).kind)
+  if(!green(4)&&!green(-4)&&!green(10)&&!green(-10)&&!(winter&&p.id%4===0))return
   const phase=p.id%2
-  if(winter&&p.id%7<3){
+  if(winter&&p.id%7<5){
     const sign=phase?1:-1
     const foot=ground.surface(p.x+sign*dz,p.z-sign*dx)
-    if(foot.blocked||foot.missing||Math.abs(foot.y-p.y)>.12||!['gravel','meadow','ground','soil'].includes(foot.kind))return
-    p.routine=phase?'pulkka':'kick'
-    p.hands=phase?{right:[.26,.9,.28]}:{left:[-.25,1,-.38],right:[.25,1,-.38]}
-  }else if(age>48||winter){
+    if(!foot.blocked&&!foot.missing&&Math.abs(foot.y-p.y)<.12&&snowPath.has(foot.kind)){
+      p.routine=phase?'pulkka':'kick'
+      p.hands=phase?{right:[.26,.9,.28]}:{left:[-.25,1,-.38],right:[.25,1,-.38]}
+      return
+    }
+  }
+  p.dress={kind:'kit',top:sports[(p.id>>>5)%sports.length],bottom:0x22334a}
+  if(age>48||winter){
     p.routine='poles'
     const swing=.22*Math.sin(p.x*dz*4-p.z*dx*4)
     p.hands={left:[-.31,1,-.17+swing],right:[.31,1,-.17-swing]}
@@ -48,7 +82,7 @@ export function localPlaces(ground:Ground,ways:Pavement['ways']){
       const bench=kind==='seat'
       if(!bench&&(kind!=='bin'||!tile.buildings.length))continue
       const id=-hash('yard'+key)
-      if(id%3!==0)continue
+      if(id%3===0)continue
       const yaw=Math.PI-angle,dx=-Math.sin(yaw),dz=-Math.cos(yaw)
       const u=x+(bench?.05:1.55)*dx,v=z+(bench?.05:1.55)*dz
       const front=ground.surface(u+dx*.62,v+dz*.62),p=ground.surface(u,v)
