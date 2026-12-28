@@ -47,6 +47,23 @@ test('MLNRV II dimensions, deck and capacity', () => {
   car.dispose();
 });
 
+test('the first stair rail stays on the passenger side of the cab', () => {
+  const car = createValmet();
+  const front = spec.doors[0];
+  const rails = new Set<number>();
+  for (const mesh of car.sections[0].group.children) {
+    if (!(mesh instanceof T.Mesh) || mesh.name !== 'paint') continue;
+    const {position, surfaceId} = mesh.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const dz = position.getZ(i) - front.z;
+      if (surfaceId.getX(i) === 4 && Math.abs(position.getX(i) - .51) < .03 &&
+          Math.abs(position.getY(i) - 1.85) < .03 && Math.abs(dz) < .9) rails.add(Math.sign(dz));
+    }
+  }
+  assert.deepEqual([...rails], [1]);
+  car.dispose();
+});
+
 test('the grab handle above the textile seat is moulded and its posts are steel', () => {
   const car = createValmet();
   const seat = car.seats.find(s => s.section === 0 && s.x < -.8)!;
