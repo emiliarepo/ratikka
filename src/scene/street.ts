@@ -437,6 +437,7 @@ export class Neighbours{
   guests:readonly StreetPerson[]=[]
   /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
   shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
+  freeWindow?:(spot:{x:number;y:number;z:number})=>boolean
   private windows?:ReturnType<typeof createWindows>
   private glide=new Glide()
   private previous=NaN
@@ -551,7 +552,8 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    this.people=this.fade(this.walkers.update({clock,roads:traffic?.flow,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    const windows=this.windows?.near(focus)
+    this.people=this.fade(this.walkers.update({clock,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
@@ -597,6 +599,7 @@ export class Neighbours{
       season:ctx.season??'summer',
       detail:this.detail,
       mobile:this.mobile,
+      fronts:this.shops?.fronts,
       threats:this.threats,
     })
   }

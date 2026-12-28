@@ -203,3 +203,38 @@ test('a rail crossing a block corner protects the adjacent cells on each level',
   assert.equal(tracks(-38,-26,4),false)
   assert.equal(tracks(-24,-24,4),true)
 })
+
+test('jackdaws gather at autumn dusk and summer geese graze by water',()=>{
+  const lawn=flatGround('meadow')
+  const flock=(season:string,hour:number)=>sampleTileHabitats(lawn,0,0,season,hour*3600)
+  assert.ok(flock('autumn',17).filter(a=>a.species==='jackdaw').length>=4)
+  assert.ok(!flock('autumn',12).some(a=>a.species==='jackdaw'))
+  assert.ok(!flock('summer',17).some(a=>a.species==='goose'))
+  const coast={surface(x:number,z:number){return {...lawn.surface(x,z),kind:x<85?'water':'meadow',y:0,id:255}}}
+  assert.ok(sampleTileHabitats(coast,0,0,'summer').some(a=>a.species==='goose'&&!a.swimming))
+  assert.ok(!sampleTileHabitats(coast,0,0,'winter').some(a=>a.species==='goose'))
+})
+
+test('the autumn flock uses one shadowless batch and comes down on mapped crowns',async()=>{
+  const {perches,wheel,silhouette}=await import('../web/life/wildlife/roost.js')
+  const tile={plants:Array.from({length:10},(_,i)=>[i*3,2,6,14,'birch',i])} as unknown as Tile
+  const seats=perches(tile)
+  assert.equal(seats.length,60)
+  const flock=new THREE.InstancedMesh(silhouette(),new THREE.MeshLambertMaterial(),88)
+  const centre=new THREE.Matrix4()
+  let landed=0
+  for(let second=0;second<36;second++){
+    flock.count=0
+    wheel(flock,seats,second)
+    assert.equal(flock.count,60)
+    for(let i=0;i<60;i++){
+      flock.getMatrixAt(i,centre)
+      assert.ok(centre.elements.every(Number.isFinite))
+      if(Math.abs(centre.elements[13]-seats[i].y)<.00001)landed++
+    }
+  }
+  assert.ok(landed>=60)
+  flock.geometry.dispose()
+  flock.material.dispose()
+  flock.dispose()
+})

@@ -14,6 +14,7 @@ export type SetPieceId=
   |'wrong-queue'
   |'wedding-queue'
   |'nihti-lift'
+  |'sauna-break'
   |'sauna-raft'
   |'kayak-convoy'
   |'lucia-procession'
@@ -94,6 +95,14 @@ export const setPieceSites:readonly SetPieceSite[]=[
       {phase:'pan',duration:3},
       {phase:'descend',duration:4}
     ])
+  },
+  {
+    id:'sauna-break',
+    name:'Cooling off on the pavement',
+    location:'Kallio',
+    x:551.186,y:18.156,z:-1920.650,yaw:.17145,radius:58,lamps:.76,
+    gate:{fromHour:12,toHour:23},
+    timeline:createTimeline([{phase:'tell',duration:8},{phase:'return',duration:5},{phase:'arrive',duration:5},{phase:'reply',duration:8}])
   },
   {
     id:'sauna-raft',
@@ -245,10 +254,10 @@ export const setPieceSites:readonly SetPieceSite[]=[
     x:510,y:1.92,z:-903,yaw:3.14,radius:96,
     gate:{seasons:['summer'],fromHour:8,toHour:20},
     timeline:createTimeline([
-      {phase:'scrub',duration:4},
-      {phase:'wring',duration:3},
-      {phase:'hang',duration:4},
-      {phase:'breeze',duration:4}
+      {phase:'scrub',duration:7},
+      {phase:'wring',duration:2},
+      {phase:'hang',duration:6},
+      {phase:'breeze',duration:5}
     ])
   },
   {
@@ -428,6 +437,36 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     box(0xe3564c,1.35,1.08,1.65,.08,.48,.42)
   })
   const saunaGlow=part(1,({box})=>box(0xffc766,0,1.45,.92,.95,.65,.05),'lamp')
+  const porch=part(1,({box,loft,rod,ball})=>{
+    const cedar=0x9e5931
+    box(0x48291f,0,1.56,1.224,6.3,3.12,.082)
+    for(let i=0;i<42;i++)box(i%2?0x603728:0x703f2c,-3.075+i*.15,1.56,1.19,.15,3.12,.1)
+    box(ink,0,1.21,1.12,1.32,2.42,.13)
+    for(const x of [-2.84,-1.23])box(ink,x,.22,.68,.09,.44,.49)
+    for(let j=0;j<4;j++)box(cedar,-2.04,.45,.47+j*.13,2.03,.07,.121)
+    for(let j=0;j<3;j++){
+      const x=1.28+j*.68
+      rod(ink,new V(x,1.81,1.14),new V(x,1.87,.98),.025)
+      box([0x96afa4,0xf6e0cb,0xe29d76][j],x,1.37,1.025,.42,.89,.075)
+      box(white,x,1.02,.98,.42,.07,.026)
+    }
+    loft(cedar,[[0,.16,.16],[.27,.2,.2],[.29,.21,.21]],12,2.78,0,.47)
+    rod(ink,new V(2.78,.27,.47),new V(3,.72,.48),.019)
+    ball(ink,3,.72,.48,.07,.05,.07)
+  })
+  const saunaDoor=part(1,({box})=>{
+    for(let i=0;i<9;i++)box(i%2?0x9c5e33:0x8e532b,.064+i*.125,1.15,0,.122,2.3,.09)
+    box(0xe4c085,.98,1.06,-.085,.06,.36,.1)
+  })
+  const saunaSign=part(1,({box,rod})=>{
+    box(0xffcc79,0,1.15,1.04,1.16,2.3,.02)
+    const letters=[[[1,0],[0,0],[0,1],[1,1],[1,2],[0,2]],[[0,2],[.5,0],[1,2],[.75,1],[.25,1]],
+      [[0,0],[0,2],[1,2],[1,0]],[[0,2],[0,0],[1,2],[1,0]]]
+    for(const [j,glyph] of [0,1,2,3,1].entries()){
+      const path=letters[glyph].map(([x,y])=>new V((2-j)*.38+(.5-x)*.24,2.96-y*.2,1.045))
+      for(let i=1;i<path.length;i++)rod(0xff3020,path[i-1],path[i],.023)
+    }
+  },'lamp')
   const smokePuff=part(8,({ball})=>ball(0xe8eef5,0,0,0,.22,.22,.22))
 
   // Merihaansilta kayaks + paddles
@@ -491,16 +530,46 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   const panniers=part(1,({box})=>{
     for(const sx of sides)box(0xf5c418,sx*.17,.58,.6,.13,.33,.34)
   })
-  const dryingRack=part(2,({rod})=>{
-    for(const sx of [-1.25,1.25])rod(0x8c6642,new V(sx,0,0),new V(sx,1.65,0),.045)
-    rod(0x8c6642,new V(-1.35,1.62,0),new V(1.35,1.62,0),.04)
+  const dryingRack=part(1,({rod,box,ball,loft})=>{
+    const oak=0x9b7750,steel=0x9aaab0
+    for(const x of [-3.34,0,3.34])rod(oak,new V(x,0,-1.23),new V(x,1.72,-1.23),.046)
+    rod(oak,new V(-3.42,1.64,-1.23),new V(3.42,1.64,-1.23),.054)
+    for(let i=0;i<30;i++){
+      const edge=Math.min(i,29-i)
+      const colour=edge===0?0x94826d:edge===1?0x826e59:edge===2?0x71604e:i%2?0x645546:0x594f42
+      box(colour,0,.014,-1.41+i*.126,6.83,.026,.121)
+    }
+    for(const s of sides){
+      const x=2.41*s
+      for(let i=0;i<8;i++)box(oak,x+(i-3.5)*.123,.76,.93,.119,.09,2.52)
+      for(const end of sides)for(const leg of sides)box(oak,x+.39*leg,.38,.93+1.09*end,.085,.76,.085)
+      const tap=x+s*.48
+      rod(steel,new V(tap,0,.58),new V(tap,1.21,.58),.024)
+      rod(steel,new V(tap,1.21,.58),new V(x,1.21,.58),.021)
+      rod(steel,new V(x,1.21,.58),new V(x,1.1,.58),.024)
+      rod(0xb7d2e0,new V(x,1.1,.58),new V(x,.84,.58),.008)
+      loft(0x398693,[[0,.127,.127],[.29,.17,.17],[.31,.184,.184]],12,s*1.83,.03,1.82)
+      loft(0xe4b436,[[0,.058,.058],[.18,.06,.06],[.22,.025,.025]],9,tap,.81,1.54)
+      box(0xe8ecdb,tap,1.045,1.54,.06,.04,.06)
+      for(let i=0;i<29;i++)ball(0xeaf0e8,x+.28*Math.sin(i*7),.863,.93+.69*Math.cos(i*4),.042,.028,.039)
+    }
   })
-  const ragRug=part(4,({box})=>{
-    box(white,0,-.48,0,.64,.96,.04)
-    box(0xd9483b,0,-.22,0,.65,.14,.05)
-    box(0x2d6ea3,0,-.52,0,.65,.14,.05)
-    box(0xf0c239,0,-.78,0,.65,.14,.05)
+  const brush=part(2,({box})=>{
+    box(0xc5813f,0,0,0,.2,.08,.105)
+    box(0xf7eed3,0,-.05,0,.19,.042,.098)
   })
+  const rugs=[[0x273b58,0xf5eddb,0xae373b],[0x437466,0xf5d290,0x513e38],[0xe3b453,0x9e4234,0xf8e6c6],
+    [0x526fa0,0xe3e1ce,0x68334f],[0xac3d3c,0xede4c9,0x264160],[0x3c7581,0xf3e3c2,0xd78f32]]
+    .map((colours,n)=>part(1,({box})=>{
+      const length=1.17+n%3*.143
+      for(let i=0;i<20;i++){
+        const colour=colours[(i%5===0?2:i%3===0?1:i+n)%3]
+        box(colour,0,-(i+.5)*length/20,0,.84,length/20+.001,.036)
+      }
+      for(let j=0;j<16;j++)box(0xe9e0ca,(j-7.5)*.052,-length-.036,0,.023,.081,.017)
+    }))
+  const roll=part(2,({rod})=>rod(white,new V(-.42,0,0),new V(.42,0,0),.142,.142,12))
+  const drip=part(16,({ball})=>ball(0x9fcddd,0,0,0,.009,.038,.009))
   const orangeSofa=part(1,({box})=>{
     box(0xd96624,0,.38,0,2.35,.42,.92)
     box(0xc9581b,0,.78,.36,2.35,.58,.24)
@@ -645,7 +714,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   return function updateSetPieces(
     eye:Pick<Anchor,'x'|'y'|'z'>,
     ground:Pick<Ground,'surface'>,
-    ctx:GateContext,
+    ctx:GateContext & {steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
     clock:number,
     blocked:ClearanceCheck,
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
@@ -748,6 +817,38 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
               left:[-.2,1.1,-.5],right:work?[.2,1.42+.1*Math.sin(clock*4+i),-.46]:[.2,1.1,-.5],
               look:[work?.12*Math.sin(clock*2+i):.4*Math.sin(clock*.7+i*2),work?.15:-.05]})
           }
+          break
+        }
+        case 'sauna-break':{
+          porch(base)
+          saunaSign(base)
+          const moving=beat.phase==='return'||beat.phase==='arrive'
+          const opening=moving?Math.min(1,beat.elapsed*2,(5-beat.elapsed)*2):0
+          if(opening>.25&&ctx.steam){
+            const e=base.elements,x=.32*Math.sin(clock*4)
+            ctx.steam(site.x+e[0]*x+e[8]*.77,groundY+2.03,site.z+e[2]*x+e[10]*.77,
+              -e[8]*2.6+x,-e[10]*2.6,true)
+          }
+          saunaDoor(base,white,-.57,0,.98,0,.18+opening*.98)
+          for(const n of [0,1])person(place,n,{at:[-2.56+n,.71],yaw:-.43+n*.62,pose:'sit',seat:.46,
+            stage:n?'old':undefined,robe:!n,towel:!!n,look:[n?.52:-.6,.04*Math.sin(clock*2+n)]})
+          for(const n of [0,1]){
+            const local=(b:BeatState)=>b.phase==='return'?smooth((b.elapsed-n*1.9)/2.5):
+              b.phase==='arrive'?1-smooth((b.elapsed-n*1.9)/2.5):0
+            const t=local(beat)
+            if(t>.97)continue
+            const nod=beat.phase==='tell'?Math.max(0,1-Math.abs(beat.elapsed-7)*2):0
+            const guest=person(place,n+2+(beat.phase==='arrive'||beat.phase==='reply'?2:0),{
+              at:b=>[(n?2.16:1.04)*(1-local(b)),.94*local(b)],yaw:n?1.18:-1.04,
+              robe:!!n,towel:!n,fade:Math.min(1,(1-t)*6),look:[.22*Math.sin(clock*2),-.4*nod],
+              ...(!moving&&n?{right:[.31,1.22+.1*Math.sin(clock*5),-.37] as Spot}:{})})
+            if(beat.phase==='arrive'||beat.phase==='reply'&&beat.elapsed<2){
+              const e=guest.elements
+              ctx.steam?.(e[12]+.21*Math.sin(clock*3+n),e[13]+1.36,e[14]-.2,.11,-.16,false)
+            }
+          }
+          if(beat.phase==='tell')person(place,6,{at:b=>[-3.4+6.8*b.progress,-.64],yaw:-Math.PI/2,
+            fade:Math.min(1,beat.elapsed*2,(8-beat.elapsed)*2),look:[0,0]})
           break
         }
         case 'sauna-raft':{
@@ -935,20 +1036,35 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           break
         }
         case 'carpet-wash':{
-          const rugTints=[0xf0e4ce,0xe4eef5,0xf7e3d4,0xe8f2e4]
-          dryingRack(base,white,-1.6,0,-1.1)
-          dryingRack(base,white,1.6,0,-1.1)
-          for(let i=0;i<4;i++){
-            const rx=i<2?-2.1+i*.95:1.1+(i-2)*.95
-            const sway=Math.sin(clock*2.2+i*1.1)*(beat.phase==='breeze'?.22:.05)
-            ragRug(base,rugTints[i],rx,1.58,-1.1,sway,0,0)
+          dryingRack(base)
+          const hang=(n:number,x:number)=>{
+            const sway=.053*Math.sin(clock*2.2+n)
+            for(const side of sides)rugs[n](base,white,x,1.69,-1.23+side*.058,sway,0,0,1,side<0?.93:1,1)
+            for(let j=0;j<2;j++){
+              const f=(clock*1.56+n*.42+j*.34)%1
+              drip(base,white,x+(j-.5)*.57,(.44-n%3*.143)*(1-f),-1.18)
+            }
           }
-          // Each works on the rug in front of them.
+          for(const [i,x] of [-2.84,-1.87,-.91,1.53].entries())hang(i,x)
           for(const n of [0,1]){
-            const scrub=beat.phase==='scrub'?.14*Math.sin(clock*8+n*2):0,rest=beat.phase==='breeze'
-            const h=beat.phase==='hang'?1.5:beat.phase==='wring'?1.02:1.12
-            person(place,n,{at:[n?1.1:-1.15,-.5],yaw:0,bow:rest?0:.14,dress:{top:n?0xd6963a:0x3a6e5c},
-              ...(rest?{look:[n?.5:-.5,.02]}:{left:[-.17,h-scrub,-.5],right:[.17,h+scrub,-.5],look:[0,beat.phase==='hang'?.12:-.25]})})
+            const s=n?1:-1,wash=beat.phase==='scrub',waiting=beat.phase==='breeze'
+            const carry=(b:BeatState)=>b.phase==='hang'?smooth(b.progress*2.4):b.phase==='breeze'?1:0
+            const yieldGap=(b:BeatState)=>n?(b.phase==='hang'?smooth((b.progress-.49)*2.25):b.phase==='breeze'?1:0):0
+            const along=(b:BeatState)=>s*1.59*(1-carry(b))+(.45+n*.81)*carry(b)+1.55*yieldGap(b)
+            const x=along(beat),z=.94-1.47*carry(beat)
+            const stroke=.41*Math.sin(clock*4.8+n)
+            const smoothDown=waiting&&n?.32*Math.sin(beat.elapsed*3):0
+            const lifted=beat.phase==='hang'?smooth((beat.progress-(n?.84:.35))*7):waiting?1:0
+            const height=wash?.94:1.04+lifted*.58+smoothDown
+            person(place,n,{at:b=>[along(b),.94-1.47*carry(b)],yaw:wash?-s*Math.PI/2:0,
+              bow:wash?.49:waiting?.11:0,dress:{kind:'kit',top:n?0xd6963a:0x3a6e5c,bottom:n?0x354968:0x673e41},
+              left:[-.24,height,-.52],right:[wash?stroke:.24,height,wash?-.66:-.52],
+              look:[beat.phase==='hang'?-s*.75:0,wash?-.52:lifted*.17]})
+            if(wash){
+              for(const side of sides)rugs[4+n](base,white,s*2.41,.822,1.02,side*Math.PI/2,0,0,1,.76,1)
+              brush(base,white,s*2.25,.931,.94+s*stroke)
+            }else if(lifted<.95)roll(base,n?0x3c7581:0xac3d3c,x,height,z-.49)
+            else hang(4+n,n?2.81:.45)
           }
           break
         }

@@ -154,6 +154,12 @@ export function crownCoverage(alpha:F,light:F,share:F){
   return alpha.mul(smoothstep(start,start.add(.42),share))
 }
 
+/** The dark centre of a bare tree would reach full coverage in both
+ * meshes. Switch once, in the outer third of the usual overlap. */
+export function treeTransition(travel:F,blue:F){
+  return select(blue.lessThan(0),step(.72,travel),travel)
+}
+
 /** Let the brightest green tips transmit less blue. The atlas carries the
  * leaf colour past every edge, so nothing here corrects for coverage. */
 export function leafColour(rgb:V3,green:F){
@@ -175,7 +181,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const bend=sin(phase.add(u.time.mul(1.35))).add(sin(phase.mul(2.7).add(u.time.mul(3.1)).add(position.y.mul(6))).mul(.36))
     const sway=u.wind.mul(.009).mul(bend).mul(y2)
     at.assign(uv())
-    const own=referenceAttribute('instanceColor','vec3') as unknown as V3
+    const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
+    const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
+    const own=pair?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
     instanceColor.assign(vec3(1))
     if(level){
@@ -183,22 +191,28 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const projection=floor(own.x.mul(.5)).toVar()
       const cell=level===2?mod(projection,8).toVar():projection
       at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
+      const compact=level===2&&initialLevel.compact
+      const broad=cell.lessThan(2).or(cell.equal(7))
+      const winter=broad.and(u.broadleaf.lessThan(.5))
       // The maple occupies the empty rear quadrant of grass. Its three-layer
       // stand-in still samples the other empty grass slice for that quadrant.
       if(level===2){
-        const broad=cell.lessThan(2).or(cell.equal(7))
         const view=floor(fract(phase.mul(1.37)).mul(select(broad,2,4))).add(step(8,projection).mul(2))
         const corner=vec2(mod(view,2),float(1).sub(floor(view.mul(.5))))
         const local=uv().sub(vec2(.5,0)).mul(.5).add(corner.mul(.25))
         const cornerOrigin=select(cell.equal(7),vec2(1.5,.5),vec2(mod(cell,4).add(.5),1))
-        if(initialLevel.compact){
-          // Same bearing and root as the distant portrait. Only its texel scale changes.
-          const quadrant=vec2(step(1,cell).mul(step(cell,1)),step(7,cell).oneMinus())
+        at.assign(select(cell.lessThan(4).or(cell.equal(7)),cornerOrigin.add(local).mul(.25),at))
+        if(compact){
+          // A regular avenue can repeat the position phase. In winter,
+          // choose a drawing by the independent seed in the tree tint.
+          const maple=select(winter.and(cell.greaterThan(0)),fract(own.z.mul(13)).lessThan(.5),cell.equal(7))
+          const quadrant=select(maple,vec2(0),vec2(step(1,cell),1))
           const detail=vec2(step(8,projection).mul(2),1).add(quadrant.mul(.5)).add(uv().sub(vec2(.5,0))).mul(.25)
           const strength=smoothstep(30,48,distance(origin.xz,cameraPosition.xz)).oneMinus()
-          close.assign(vec3(detail,select(broad,strength.mul(u.broadleaf),0)))
+          // In winter each pair of depth slices holds two separate bare crowns.
+          at.assign(select(winter,detail.add(vec2(floor(fract(own.y.mul(17)).mul(2)).mul(.25),0)),at))
+          close.assign(vec3(detail,select(winter,-1,select(broad,strength,0))))
         }
-        at.assign(select(cell.lessThan(4).or(cell.equal(7)),cornerOrigin.add(local).mul(.25),at))
       }
       if(level===1)at.assign(select(cell.equal(5).and(position.z.lessThan(0)),at.add(vec2(-.125,-.125)),at))
       tint.assign(vec3(own.x.sub(projection.mul(2)),own.yz))
@@ -209,8 +223,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         const group=mix(vec3(.32,.54,.67),vec3(1.38,1.16,.65),smoothstep(-1.3,1.3,patch))
         tint.mulAssign(mix(vec3(1),group,smoothstep(165,360,distance(origin.xz,cameraPosition.xz))))
       }
-      // Mirror the same atlas projection at both distances.
-      const x=position.x.mul(select(fract(phase).lessThan(.5),-1,1)).add(sway).toVar()
+      // Never flip a bare portrait into the mirror image of its neighbour.
+      const flip=fract(phase).lessThan(.5)
+      const x=position.x.mul(select(compact?flip.and(winter.not()):flip,-1,1)).add(sway).toVar()
       // A tree's bearing depends on eye position only. Panning inside
       // the tram must not spin the crown or move its foot.
       const eye=cameraPosition.xz.sub(origin.xz).toVar(),front=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
@@ -221,7 +236,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Compensate for the atlas gutter and the small upright view of
       // a tall tree when its folded branches become a single projection.
       p.y.addAssign(shoulder.mul(.012))
-      x.addAssign(sin(phase.mul(3.1)).mul(.058).mul(shoulder))
+      // A slant on the whole card moves the bare trunk away from its
+      // 3D counterpart. Keep both rooted on the same upright axis.
+      const lean=sin(phase.mul(3.1)).mul(.058).mul(shoulder)
+      x.addAssign(initialLevel.compact?lean:select(winter,0,lean))
       x.mulAssign(float(1).sub(shoulder.mul(.114).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
@@ -293,7 +311,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     if(level===2&&initialLevel.compact&&u.sky){
       const sun=dot(normalize(facing),cameraViewMatrix.mul(vec4(u.sky.sunDir,0)).xyz)
       const warm=mix(vec3(.95,.98,1),vec3(1.25,1.18,1.03),smoothstep(-.4,.74,sun))
-      tint.mulAssign(mix(vec3(1),warm,close.z.mul(u.sky.sunBright)))
+      tint.mulAssign(mix(vec3(1),warm,max(0,close.z).mul(u.sky.sunBright)))
     }
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
@@ -301,7 +319,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(travel)
+    shown.assign(pair?treeTransition(travel,packed.z):travel)
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()
@@ -399,7 +417,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const tile=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
-  const cell=level===2?select(tile.equal(5).and(at.y.greaterThan(.125)),1,tile):tile
+  // Winter street crowns share the conifer columns but transmit no leaf light.
+  const broad=tile.equal(5).and(at.y.greaterThan(.125))
+  const cell=level===2?select(initialLevel.compact?broad.or(close.z.lessThan(0)):broad,1,tile):tile
   const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered,level===2)
   m.side=DoubleSide
   m.alphaTest=cut
