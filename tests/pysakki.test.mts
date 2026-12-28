@@ -35,7 +35,7 @@ test('short kerb has five flat Valmet landings and a continuous walking strip',(
   for(const width of [1.39,NaN,Infinity])assert.throws(()=>createStop({width}),RangeError)
 })
 
-test('nothing solid lies in one plane with the glass of a shelter',t=>{
+test('shelter feet flare at the pavement and solids stay clear of glass',t=>{
   const pen:unknown=new Proxy(()=>pen,{get:(_,key)=>key==='width'?1:key===Symbol.toPrimitive?()=>1:pen,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({width:1,height:1,getContext:()=>pen})}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
@@ -52,6 +52,9 @@ test('nothing solid lies in one plane with the glass of a shelter',t=>{
     const underSeat=new Vector3(width-.15-.38,shadows[0].a.y,code==='H0872'?4.8:1.08)
     assert.ok(shadows.some(t=>t.containsPoint(underSeat)))
     const solid=faces('body').map(t=>({middle:t.getMidpoint(new Vector3()),normal:t.getNormal(new Vector3())}))
+    const foot=solid.filter(({middle:p})=>Math.abs(p.x-(width-.15))<.125&&
+      Math.abs(p.z-(code==='H0872'?3.3:0))<.125&&p.y>0&&p.y<.2)
+    assert.ok(foot.some(({normal:n})=>n.y>.1&&n.y<.9),'a sloping collar meets the post')
     let shared=0
     for(const pane of faces('glass')){
       const plane=pane.getPlane(new Plane())

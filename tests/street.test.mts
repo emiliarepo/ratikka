@@ -42,7 +42,7 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
   return sha.digest('hex')
 }
 
-test('street furniture, baked grade and neighbours match the original JS',()=>{
+test('street furniture, baked grade and neighbours stay deterministic',()=>{
   const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
     h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
     blocked:new Uint8Array(4657),walls:[],rails:[],
@@ -94,23 +94,28 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
-  assert.equal(digest(roots,rows),'857ed1731176fa77d0524594bd1bb2069ce437cc339225d622c752e5c6076bc2')
+  assert.equal(digest(roots,rows),'c531c57234ed6ace22d8aa4f27afacb2e3e0ee8cdb4bfc0b518267b11cc4ab90')
   crowd.life.dispose()
 })
 
-test('the rain cap covers the middle of a street bin from above on High',()=>{
+for(const step of [2,5])test(`street bins and bollards have closed tops at step ${step}`,()=>{
   const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
     h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
-    blocked:new Uint8Array(4657),walls:[],rails:[],props:[['bin',44,3.2,82,.2,1,'w']]}
+    blocked:new Uint8Array(4657),walls:[],rails:[],props:[['bin',44,3.2,82,.2,1,'w'],['bollard',46,3.2,82,0,1,'p']]}
   const before=levels.indexOf(initialLevel)
   try{
-    startGraphics(4)
-    const bin=streetScene(tile,0)?.getObjectByName('street furniture')
-    assert.ok(bin instanceof Mesh)
-    const ray=new Raycaster(new Vector3(44.04,5,82.02),new Vector3(0,-1,0))
-    const [hit]=ray.intersectObject(bin)
-    assert.ok(hit&&hit.point.y>4.18&&hit.point.y<=4.2)
-    bin.geometry.dispose()
+    startGraphics(step-1)
+    const metal=streetScene(tile,0)?.getObjectByName('street furniture')
+    assert.ok(metal instanceof Mesh)
+    const down=new Vector3(0,-1,0)
+    for(const [x,roof] of [[44,4.199],[46,4.12]]){
+      const ray=new Raycaster(new Vector3(x+.012,5,82.01),down)
+      const [hit]=ray.intersectObject(metal)
+      assert.ok(hit&&hit.point.y>roof-.019&&hit.point.y<=roof+.001)
+    }
+    const opening=new Raycaster(new Vector3(44,4.06,81),new Vector3(0,0,1))
+    assert.equal(opening.intersectObject(metal).length,0)
+    metal.geometry.dispose()
   }finally{startGraphics(before)}
 })
 

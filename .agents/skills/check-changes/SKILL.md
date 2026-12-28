@@ -168,6 +168,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Drivers must keep using the middle lane where a main road widens | `tests/region-traffic.test.mts` follows cars from both approach lanes into three lanes |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
+| Looking down through a bin or bollard shows the pavement | `tests/street.test.mts` checks the tops on steps 2 and 5 and the opening under the rain cap. `tests/pysakki.test.mts` checks the feet of both kinds of shelter. |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
 | A station may close between two poster draws | `tests/adverts.test.mts` disposes a paused poster sheet and resumes the painter. No closed bitmap may reach the canvas |
 | The red and white Metro strip continues through name boards without a brightness step | Compare the near end of the right-hand strip at Rautatientori and Espoonlahti on phone and High. Keep the fascia in the same full-light inks as the signs |
