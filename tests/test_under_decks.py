@@ -334,3 +334,17 @@ def test_return_flight_reaches_the_street_across_a_buried_landing(clear, tmp_pat
     # A short path on level ground needs no slab.
     clear(ways, deck=False, crest=10.)
     assert not read(tmp_path/'city/paths.rc')['crossings']
+
+
+def test_a_winding_stair_leaves_the_lower_path_open(clear, tmp_path):
+    steps = dict(highway='steps', bridge='yes')
+    turn = [(50, 30), (49, 31), (50, 32), (51, 31), (50, 30.2),
+            (48.8, 31), (50, 32), (51, 31), (51, 29), (49, 29), (48, 31), (49, 32), (50, 33)]
+    straight = [(60, 30+z/3) for z in range(10)]
+    _, before, after = clear([('w1', steps, turn[::-1]), ('w2', steps, straight)], deck=False, floor=[(33, 13.7)])
+    assert np.array_equal(before, after)
+    stair, = read(tmp_path/'city/paths.rc')['crossings']
+    assert stair['members'] == ['w1']
+    assert stair['axis'][5:7] == [10, 13.7]
+    assert all(not rail for _, y, _, rail in stair['rim'] if y < 10.4)
+    assert any(rail for _, y, _, rail in stair['rim'] if y > 11)

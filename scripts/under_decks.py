@@ -604,6 +604,43 @@ def switchbacks(ground, ways, rails, decks, rows):
     return places
 
 
+def spirals(ground, rails, decks, rows):
+    """Fit a winding stair between two paths on different levels of a bank."""
+    built = {m for d in decks for m in d.get('members', ())}
+    places = []
+    for line, half, stair, bridge, ident in rows:
+        if not (stair and bridge) or ident in DRAWN or ident in built or len(line.coords) < 8:
+            continue
+        p = np.array(line.coords)
+        span = np.linalg.norm(p[-1]-p[0])
+        if span < 1 or line.length < 3*span:
+            continue
+        low, high = ground.at(p[[0, -1]])
+        if high < low:
+            p, low, high = p[::-1], high, low
+        if not ROOM < high-low < 2.5*ROOM:
+            continue
+        # The map winds in to the centre of the stair. Keep the outer turn where
+        # two full turns would leave too little headroom over the lower path.
+        radius = np.linalg.norm(p-p[0], axis=1)
+        close = np.flatnonzero(radius < .5)
+        if len(close) < 2 or radius[:close[-1]].max() < 1:
+            continue
+        run = sh.LineString([p[0], *p[close[-1]+1:]])
+        if not STAIR[0] < (high-low)/run.length < STAIR[1] or run.length < 2*span:
+            continue
+        steps = flight(f'stair-{ident}', run, low, high, min(1.2, 2*(half-SHOULDER)), [ident])
+        if steps is None or rails.beds.query(steps.g, predicate='intersects').size:
+            continue
+        # The path goes on across the foot. Start the guards above the first two risers.
+        for rail in steps.p['rim']:
+            if rail[1]-low < HUMP:
+                rail[3] = 0.
+        decks.append(steps.p)
+        places.append((round(p[0, 0]), round(p[0, 1]), round(float(high-low), 1), ident))
+    return places
+
+
 def flights(ground, ways, rails, decks, standing, rows):
     """Bring up the landing and the stair that lead down from the side of a bridge. The survey smears both into the
     bank. `rows` are the ways of `mapped`. Returns the places."""
@@ -686,6 +723,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
     stairs = flights(ground, ways, rails, paths['crossings'], standing, rows)
     stairs += switchbacks(ground, ways, rails, paths['crossings'], rows)
+    stairs += spirals(ground, rails, paths['crossings'], rows)
     print(len(stairs), 'stairs built beside bridges and banks')
     release = json.loads((stage/'release.json').read_bytes())
     if areas:
