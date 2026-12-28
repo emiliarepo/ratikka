@@ -461,6 +461,7 @@ export class Session{
   private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
+    this.aside.reset()
     this.hire.reset()
     const loop=work&&mode==='drive'?nightLoop(route):undefined
     this.work=work&&loop?new NightWork(work,loop.from,loop.to):undefined
