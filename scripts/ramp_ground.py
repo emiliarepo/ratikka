@@ -94,7 +94,7 @@ def trim_wall(before, after, wall):
     return np.where(peak, level, after)
 
 
-def convert(job):
+def convert(job, restored=False):
     """New bytes of the tiles of one block that get a ramp, and the ramps in them."""
     city, names, keep, doors = job
     city, cells = Path(city), [tuple(map(int, n.split('_'))) for n in names]
@@ -144,7 +144,12 @@ def convert(job):
     rows = [(shapely.affinity.translate(tree.geometries[n], -x, -z), half[n], int(n)+1 if road[n] else 0) for n in found]
     tender = burn([(q.buffer(HOUSE), 1) for q in houses]) > 0
     graded = junctions(h, rows, free & ~tender & ~shifted)
+    if restored and np.array_equal(graded, h):
+        return {}, []
     fresh, places = ramps(graded, rows, held, free, tender)
+    if restored:
+        previous, _ = ramps(h, rows, held, free, tender)
+        fresh = np.where((np.abs(previous-h) <= .25) & (np.abs(fresh-previous) >= .005), fresh, h)
     if places and shifted.any():
         fresh = trim_wall(h, fresh, shifted & open_ground & wall & ~tender & (held == 0))
     out = {}
@@ -156,6 +161,9 @@ def convert(job):
         tile = read(city/f'tiles/{name}.rc')
         before = unpack_heights(tile['hPlanes'])
         ground = np.where(np.abs(fresh[part]-h[part]) < .005, before, np.rint(fresh[part]*100)).astype('<i2')
+        if restored:
+            out[name] = ground
+            continue
         move(tile, ground)
         out[name] = packed(tile)
     own = set(cells)
@@ -164,6 +172,43 @@ def convert(job):
 
 
 RULES = code(__file__, 'convert')  # Read with the modules, see scripts/remember.py
+
+
+def refit(city, cells, places, keep, doors, source=GEODATA/'osm/features.jsonl'):
+    """Refit only the restored interiors. Read every neighbour before returning any changed tiles."""
+    from scripts import retaining_walls as rw
+    global WAYS, SOLID
+    WAYS, apart = mapped(source)
+    paths = read(city/'paths.rc')
+    decks = [sh.Polygon(c['outline']).buffer(DECK) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
+    SOLID = sh.STRtree(decks), beds(paths)[0], sh.STRtree(apart)
+    stage = rw.Stage(city, keep, doors, rw.Ways.mapped(source))
+    changed = {}
+    z, x = np.indices((T+1, T+1))
+    inner = np.s_[rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    for i, k in sorted(cells):
+        if (i, k) in keep:
+            continue
+        name = f'{i}_{k}'
+        tile = read(city/f'tiles/{name}.rc')
+        before = unpack_heights(tile['hPlanes'])
+        h, paint, free = stage.window(i, k)
+        h[inner] = before/100
+        fresh = stage.ways.stair_edges(i, k, h, free & np.isin(paint, (*rw.WALKED, rw.GRASS)))
+        after = np.rint(fresh[inner]*100).astype('<i2')
+        # The second ramp pass over restored ground must leave unrelated
+        # slopes alone. Keep only the difference due to the junction.
+        road = convert((city, [name], keep, doors), restored=True)[0].get(name)
+        if road is not None:
+            after = np.where(road != before, road, after)
+        inside = np.zeros_like(before, bool)
+        for a, b, radius in places:
+            if i*T-radius <= a <= i*T+T+radius and k*T-radius <= b <= k*T+T+radius:
+                inside |= np.hypot(i*T+x-a, k*T+z-b) < radius
+        if (inside & (after != before)).any():
+            move(tile, np.where(inside, after, before))
+            changed[f'tiles/{name}.rc'] = packed(tile)
+    return changed
 
 
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
