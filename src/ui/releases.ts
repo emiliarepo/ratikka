@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.41.0',
+    date:'2026-12-28',
+    notes:[
+      'On an iPhone, a ride shows its first picture about 14 seconds sooner. Phones also use less memory for buildings, bridges and stations.',
+      'Drivers wait behind a cyclist until they can pass with a metre to spare.',
+      'Cars in road tunnels no longer appear on the street above or hold up trams there.',
+      'Snow lies deeper between the tram rails and rolls into soft white banks along the kerbs.',
+      'Nearby trees have more light and shade between their branches, most of all in autumn.',
+      'On an upright phone, the Metro cab keeps all its main instruments in sight.'
+    ]
+  },
+  {
     version:'2.40.0',
     date:'2026-12-27',
     notes:[
