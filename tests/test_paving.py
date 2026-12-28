@@ -61,3 +61,14 @@ def test_track_bed_keeps_its_shape_without_the_slivers():
     assert not out.intersects(sh.box(12, 0, 28, 3))
     assert out.symmetric_difference(cut).area == pytest.approx(20*.3, abs=.2)
     assert paving.bed(bed).equals(bed)
+
+
+def test_unrendered_terraces_continue_a_sand_court_but_leave_the_walk_alone():
+    from compiler.layout import SAND, court_under_terrace
+
+    inset = Feature('inset', sh.box(3, 0, 5, 3), dict(alatyyppi='Terassit'))
+    beside = Feature('beside', sh.box(7, -3, 9, 0), dict(alatyyppi='Terassit'))
+    court = Feature('court', sh.box(0, 0, 10, 6).difference(inset.g), dict(paatyyppi='Kentät', alatyyppi='Pelikenttä'))
+    streets = Layer([court, inset, beside])
+    assert court_under_terrace(inset, streets) == SAND
+    assert court_under_terrace(beside, streets) is None
