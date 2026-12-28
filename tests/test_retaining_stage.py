@@ -549,3 +549,19 @@ def test_a_path_to_a_tunnel_keeps_the_ground_at_the_end_of_the_way(stage, ways):
     assert np.array_equal(rw.layers(tile)[50, 82:111], before[50, 82:111])
     assert bodies(tile).distance(sh.Point(100.85, 50)) >= .95
     assert bodies(tile).intersects(sh.LineString([(85, 70), (115, 70)]))
+
+
+def test_mapped_faces_do_not_pull_a_diagonal_stair_into_the_bank(stage, ways):
+    ways(('w1', {'highway': 'steps', 'width': '2'}, [(95, 55), (105, 65)]),
+         ('w2', {'barrier': 'retaining_wall'}, [(90, 52), (110, 72)]),
+         ('w3', {'barrier': 'retaining_wall'}, [(90, 48), (110, 68)]))
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    z, x = np.indices((193, 193))
+    h = np.where(z-x > -39, 1000, 600)
+    tile['hPlanes'] = fold(h.astype('<i2'))
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1)
+    result = rw.read(path)
+    assert result['retaining']
+    assert not rw.layers(result)[(abs(z-x+40) <= 1) & (x >= 95) & (x <= 105), 1:].any()

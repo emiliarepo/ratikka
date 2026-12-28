@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 2.42.0 · 2026-12-28
+
+- New bridges on the map: Valkopaadentie crosses the Metro tracks in Vuosaari, and the cycle bridge on Ristiretkeläistenkatu joins both banks.
+- Roads meet their bridges without a step on Linnanrakentajantie, and lane markings continue over the bridges there, on Mechelininkatu and at Malmi.
+- At Malmi, stairs lead from the path under Kirkonkyläntie up to the bridge.
+- A solid wall holds up the airport taxi road, and humps are gone from pavements and cycle paths.
+- You can walk into Kulosaari Metro station through entrance A again.
+
 ## 2.41.0 · 2026-12-28
 
 - On an iPhone, a ride shows its first picture about 14 seconds sooner. Phones also use less memory for buildings, bridges and stations.
