@@ -3,14 +3,17 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {float,floor,int,ivec2,positionWorld,texture,vec4} from 'three/tsl'
 import {frustumOf} from './depth.js'
 import {smooth} from '../core/route.js'
-import {flag,pair} from './gpu/nodes.js'
+import {flag,four,pair} from './gpu/nodes.js'
 import {openings,type Keep} from './gpu/openings.js'
-import {SIZE,type Tile} from '../town/ground/spatial.js'
+import type {FarGround} from '../town/ground/far-ground.js'
+import {SIZE,type Bridge,type Tile} from '../town/ground/spatial.js'
 
 type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'|'buildings'>>
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
 const CELL=3
 export const MIRROR_REACH=480
+// Fraction of land around a point at which the winter sheet is solid.
+export const ICE_COVER=.47
 const PER=SIZE/CELL
 /** Tiles along one side of the map. They reach at least 576 m from the eye. */
 const SPAN=8
@@ -107,6 +110,61 @@ export function createLand(level:number){
     return loaded||!camera?Math.sqrt(best):Infinity
   }
   const streets=new Float32Array(slots.length)
+  // One grey sample per 64 metres. Unlike the near coast this survey
+  // stays fixed when a tile leaves the view or the player moves inland.
+  const sheet=new T.DataTexture(new Uint8Array(1),1,1,T.RedFormat)
+  sheet.magFilter=sheet.minFilter=T.LinearFilter
+  sheet.unpackAlignment=1
+  sheet.needsUpdate=true
+  const region=four(),winterMap=texture(sheet)
+  function survey(land:Pick<FarGround,'regional'|'hills'|'step'|'columns'|'rows'|'bounds'>,bridges:readonly Bridge[],
+    sites:readonly {x:number;z:number;yaw:number;winterPassage?:number}[]=[]){
+    if(!land.regional)return
+    const width=Math.ceil(land.columns/8),height=Math.ceil(land.rows/8),step=land.step*8
+    const [west,north]=land.bounds,stride=Math.ceil(land.columns/4)
+    const data=new Uint8Array(width*height),rows=new Uint8Array(data.length)
+    // Count raised ground half a kilometre in each direction. Two sliding
+    // sums keep setup linear in the number of cells.
+    const r=Math.round(512/step),side=2*r+1
+    for(let z=0;z<height;z++){
+      const dry=(x:number)=>x>=0&&x<width&&land.hills[4*(z*stride+x)]>16?1:0
+      let n=0
+      for(let x=-r;x<width;x++){
+        n+=dry(x+r)-dry(x-r-1)
+        if(x>=0)rows[z*width+x]=n
+      }
+    }
+    for(let x=0;x<width;x++){
+      let n=0
+      for(let z=-r;z<height;z++){
+        n+=(rows[(z+r)*width+x]??0)-(rows[(z-r-1)*width+x]??0)
+        if(z>=0)data[z*width+x]=Math.round(255*n/(side*side))
+      }
+    }
+    function open(x:number,z:number){
+      const a=Math.round((x-west)/step),b=Math.round((z-north)/step)
+      if(a>=0&&a<width&&b>=0&&b<height)data[b*width+a]=0
+    }
+    // A constriction under a bridge carries a current even in a quiet bay.
+    for(const {points} of bridges)for(let i=1;i<points.length;i++){
+      const [x,,z]=points[i-1],[u,,v]=points[i]
+      const count=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/(step*.4)))
+      for(let j=0;j<=count;j++)open(x+(u-x)*j/count,z+(v-z)*j/count)
+    }
+    // Keep the full swept hull of a winter vessel between open samples.
+    // The sea interpolates between four of them at any point in its run.
+    for(const {x,z,yaw,winterPassage:reach} of sites)if(reach){
+      const count=Math.ceil(2*reach/(step*.4))
+      for(let j=0;j<=count;j++){
+        const along=reach*(2*j/count-1)
+        const u=x+Math.sin(yaw)*along,v=z+Math.cos(yaw)*along
+        for(const a of [-.5,.5])for(const b of [-.5,.5])open(u+a*step,v+b*step)
+      }
+    }
+    sheet.image={data,width,height}
+    sheet.needsUpdate=true
+    region.value.set(west-step/2,north-step/2,1/(step*width),1/(step*height))
+  }
   let share=0,fresh=1,delayed=false,inView=false
   const uniforms={land:texture(map),landFrom:pair(NaN,NaN),underground:flag()}
   // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
@@ -149,6 +207,20 @@ export function createLand(level:number){
       share=cut?target:share+(target-share)*(1-Math.exp(-4*dt))
       if(share<.001)share=0
       return share
+    },
+    survey,
+    shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    /** Require loaded water and a margin inside the irregular sheet edge.
+     * Callers still check the whole footprint for obstructions. */
+    iceLevel(x:number,z:number,season:string){
+      if(season!=='winter')return
+      const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE),tile=slots[(k&SPAN-1)*SPAN+(i&SPAN-1)]
+      if(tile?.i!==i||tile.k!==k||tile.h[Math.floor(z-k*SIZE)*(SIZE+1)+Math.floor(x-i*SIZE)]>=level*100)return
+      const {data,width,height}=sheet.image,m=region.value
+      const u=(x-m.x)*m.z*width-.5,v=(z-m.y)*m.w*height-.5,a=Math.floor(u),b=Math.floor(v)
+      if(!data||a<0||b<0||a+1>=width||b+1>=height)return
+      const row=(k:number)=>data[k*width+a]*(1-u+a)+data[k*width+a+1]*(u-a)
+      if(row(b)*(1-v+b)+row(b+1)*(v-b)>=255*(ICE_COVER+.06))return level
     },
     coast(radius:number){
       const uv=positionWorld.xz.div(CELL*WIDTH)
@@ -197,6 +269,6 @@ export function createLand(level:number){
       }
       if(changed)map.needsUpdate=true
     },
-    dispose(){map.dispose()}
+    dispose(){sheet.dispose();map.dispose()}
   }
 }
