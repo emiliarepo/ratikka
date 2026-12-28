@@ -78,5 +78,7 @@ test('Continue stays inside a tunnel while a new map pin at the same spot starts
     assert.deepEqual(fresh.walker,saved.point)
     fresh.start({mode:'walk',key,time:40,point:saved.point})
     assert.equal(fresh.walker?.y,12)
+    fresh.start({...saved,point:{...saved.point,x:8,z:4}})
+    assert.equal(fresh.walker?.y,12,'a blocked floor falls back to safe ground')
   }
 })
