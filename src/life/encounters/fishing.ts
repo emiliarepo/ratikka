@@ -72,8 +72,10 @@ export function iceFishing(part:Part,people:Company,ground:Land,ways:Ways){
   })
   const line=part(3,({box})=>box(0x495960,0,-.5,0,.009,1,.009))
   const catchFish=part(1,({ball})=>{
-    ball(0xb7bd82,0,0,0,.035,.086,.025)
-    ball(0xef6729,0,-.087,0,.037,.029,.012)
+    ball(0xdce9f0,0,0,0,.047,.106,.032)
+    ball(0x7796a4,-.031,0,0,.019,.089,.026)
+    ball(0xb5cdd9,0,-.108,0,.056,.031,.013)
+    ball(0x192939,.012,.062,-.026,.011,.011,.011)
   })
   return (ctx:HetkiFrame,eye:Spot,clock:number)=>{
     if(ctx.season!=='winter'||ctx.hour<8||ctx.hour>=17||!ground.tiles)return false
@@ -91,7 +93,7 @@ export function iceFishing(part:Part,people:Company,ground:Land,ways:Ways){
       const {x,y,z,dx,dz}=bay,yaw=Math.atan2(-dz,dx),base=transform(null,x,y,z,0,yaw)
       const t=clock%90,visit=t>=36&&t<52
       const travel=Math.min(1,Math.max(0,(t-37)/5),Math.max(0,(51-t)/5))
-      const lift=clock%270-68,fish=lift>=0&&lift<4
+      const lift=clock%270-68,fish=lift>=0&&lift<14
       flask(base,undefined,-.5,0,.1)
       hole(base,undefined,6,0,-.93)
       for(let n=0;n<3;n++){
@@ -99,18 +101,18 @@ export function iceFishing(part:Part,people:Company,ground:Land,ways:Ways){
         seat(base,undefined,s,0,r)
         hole(base,undefined,s,0,r-.93)
         const id=castId('fishing'+key,n),away=n===0&&visit
-        const reach=n===0&&fish?smooth(Math.min(lift,4-lift)):0
+        const reach=n===0&&fish?smooth(Math.min(lift,14-lift)):0
         const walk=away&&travel>0&&travel<1
         const u=s+(away?travel*6:0),v=away?r-.39:r
         people.draw({id,x:x+u*dx-v*dz,y,z:z+u*dz+v*dx,yaw:yaw+(walk?(t<44?-1:1)*Math.PI/2:0),
           pose:away?walk?'walk':'stand':'sit',seat:.41,tall:1,speed:walk?1.2:0,
-          look:[0,-.48+reach*.31],bow:away&&!walk?.59:walk?0:.22,
+          look:[-.49*reach,-.48+reach*.31],bow:away&&!walk?.59:walk?0:.22,
           dress:{top:[0xa53b29,0x235159,0x354e81][n],bottom:0x293848,cap:0xd9a349},
-          hands:away?undefined:{right:[.06,.77+reach*.51,-.39],left:[-.17,.59,-.34]}},clock,away?(t<44?travel:2-travel)*6:0)
+          hands:away?undefined:{right:[.06+.39*reach,.77+reach*.51,-.39],left:[-.17,.59,-.34]}},clock,away?(t<44?travel:2-travel)*6:0)
         const h=away?.44:.77+reach*.51
-        rod(base,undefined,s,h,r-.36)
-        line(base,undefined,s,h,r-.93,0,0,0,1,h-.07-reach*.7,1)
-        if(reach>.16)catchFish(base,undefined,s,.07+reach*.7,r-.93,0,clock*5,.21*Math.sin(clock*20))
+        rod(base,undefined,s+.45*reach,h,r-.36)
+        line(base,undefined,s+.45*reach,h,r-.93,0,0,0,1,h-.07-reach*.98,1)
+        if(reach>.16)catchFish(base,undefined,s+.45*reach,.07+reach*.98-.094,r-.93,0,.41*Math.sin(clock*3),.21*Math.sin(clock*20))
       }
       return true
     }
