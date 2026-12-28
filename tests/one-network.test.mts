@@ -1228,13 +1228,17 @@ test('a car yields to the last gosling and its parent on a coastal zebra, then c
     assert(flow.accept(0,123,'car',from,6))
     family.update(t-240,'summer',eye,[],[],eye)
     assert.equal(family.birds.length,0)
-    family.update(t-240+1,'summer',eye,[eye],[])
+    family.update(t-240+1,'summer',eye,[],[],undefined,[eye])
+    assert.equal(family.birds.length,0)
+    family.update(t-240+2,'summer',eye,[eye],[])
     assert.equal(family.birds.length,0)
     let waited=false,passed=false
     for(let i=0;i<22*hz;i++){
       const now=t+i/hz,others:Streets['others'][number][]=[]
       family.update(now,'summer',eye,[],others)
       if(!i){
+        assert(family.wait({...eye,z:4.2}))
+        assert(!family.wait({...eye,x:2}))
         assert.equal(family.birds.length,6)
         assert.equal(family.birds.filter(a=>a.scale<.6).length,4)
       }

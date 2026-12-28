@@ -32,7 +32,12 @@ export function familySite(ground:Habitat,[kind,x,y,z,yaw,size]:Tile['props'][nu
 export function gooseFamily(ground:Habitat){
   const birds:Animal[]=[]
   let site:Zebra|undefined,start=0,last=-Infinity
-  function update(clock:number,season:string|undefined,eye:Point,cars:readonly Point[],others:Body[],previous?:Point){
+  function occupied(p:Point,q:Zebra){
+    const u=p.x-q.x,v=p.z-q.z
+    return Math.abs(p.y-q.y)<2&&Math.abs(u*q.tz-v*q.tx)<1.05&&Math.abs(u*q.tx+v*q.tz)<q.half+4
+  }
+  function wait(p:Point){return !!site&&occupied(p,site)}
+  function update(clock:number,season:string|undefined,eye:Point,cars:readonly Point[],others:Body[],previous?:Point,walkers:readonly Point[]=[]){
     const day=clock%86400
     if(season!=='summer'||day<7*3600||day>=19*3600||clock<last||clock-last>16||
       site&&(Math.hypot(site.x-eye.x,site.z-eye.z)>85||previous&&Math.hypot(site.x-previous.x,site.z-previous.z)<450)){
@@ -49,8 +54,10 @@ export function gooseFamily(ground:Habitat){
           if(row[0]!=='zebra'||Math.hypot(x-eye.x,z-eye.z)>68||Math.abs(y-eye.y)>14||
             previous&&Math.hypot(x-previous.x,z-previous.z)<450||
             cars.some(p=>Math.hypot(x-p.x,z-p.z)<24))continue
-          site=familySite(ground,row)
-          if(site){start=clock;break search}
+          const candidate=familySite(ground,row)
+          if(!candidate||walkers.some(p=>occupied(p,candidate)))continue
+          site=candidate
+          start=clock;break search
         }
       }
     }
@@ -77,5 +84,5 @@ export function gooseFamily(ground:Habitat){
       }
     }
   }
-  return {birds,update}
+  return {birds,update,wait}
 }

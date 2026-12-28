@@ -525,7 +525,7 @@ export class Neighbours{
         const rider={...game.walker,tx:Math.sin(heading),tz:-Math.cos(heading),speed:game.bicycle?.speed??game.pace}
         others.push(game.hire?.active?{...rider,id:playerId,cycle:true,h:.93,w:.38}:{...rider,h:.5,w:.5})
       }
-      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese)
+      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese,this.people)
       if(this.wildlife.family.birds.length)this.lastFamily=this.wildlife.family.birds[0]
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
@@ -557,7 +557,7 @@ export class Neighbours{
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
     const windows=this.windows?.near(focus)
-    this.people=this.fade(this.walkers.update({clock,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
