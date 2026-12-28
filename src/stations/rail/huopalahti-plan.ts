@@ -82,6 +82,8 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     // Beside both southern stairs a floor leads on to the lifts.
     floor('w345608042',-114.85,NORTH,1.8,3.3,TOP),floor('w852607669',-114.85,NORTH,-2.8,-1.4,TOP),floor('w345608056',NORTH,FRONT,-2.8,3.3,TOP),
     floor('w345608044',-114.85,-119.7,14.9,19.6,EAST),floor('w345608060',-119.7,BAY,18.1,19.6,EAST),floor('w345608041',BAY,FRONT,14.9,19.6,EAST),
+    // The west opening climbs to the path behind the tram stop.
+    {id:'w1006092771',line:[k.spot(-13.95,-50.11,16.81),k.spot(-17.5,-50.11,17.92)],width:3.12,steps:7,dug:true},
     // The short stair rises from the bend at the back of the tram stop.
     {id:'w890933910',line:[k.spot(4.6,-33.1,17.22),k.spot(4.8,-39.9,18.94)],width:2.5,steps:11,dug:true},
     // The street ends of the northern underpass.
@@ -141,7 +143,7 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
       rim:[corner(-16.15,-9.7,16.96),corner(-16.15,-.9,16.96),corner(-18.55,-.9,16.96),corner(-18.55,-9.7,16.96)],
       open:{1:true,3:true},lamps:[[k.at(-17.35,-9.4),k.at(-17.35,-1.2)]]},
     {id:'w84005919',height:{walls:19.96},finish:tramHall,
-      rim:[corner(-16.15,-13.7,16.96),corner(-18.55,-13.7,16.96),corner(-18.55,-16.2,16.61),corner(-16.15,-16.2,16.61)],
+      rim:[corner(-16.15,-13.7,16.96),corner(-18.55,-13.7,16.96),corner(-18.55,-18,16.61),corner(-16.15,-18,16.61)],
       open:{0:true,2:true}},
     // Landings under the railway meet the first tread of each packed flight.
     {id:'w25423951',height:3,finish:tramHall,
@@ -150,10 +152,6 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     {id:'w1069833801',height:3,finish:tramHall,
       rim:[corner(-16.58,17.55,17.02),corner(-16.58,20.45,17.02),corner(-11.8,20.45,17.02),corner(-11.8,17.55,17.02)],
       open:{0:true,2:true},lamps:[[k.at(-16.3,19),k.at(-12.2,19)]]},
-    // The west opening reaches the uphill path beside the tram lining.
-    {id:'w1006092771',height:2.9,finish:tramHall,
-      rim:[corner(-13.95,-51.67,16.81),corner(-13.95,-48.55,16.81),corner(-17.5,-48.55,17.83),corner(-17.5,-51.67,18.02),corner(-16.3,-51.67,17.47)],
-      open:{0:true,2:true,3:true},lamps:[[k.at(-14.35,-50.1),k.at(-17.15,-50.1)]]},
     // The turn from the opposite platform to the street stairs.
     {id:'w890933912',height:3,finish:tramHall,
       rim:[corner(1.5,-33.1,16.98),corner(1.5,-29,16.98),corner(5.85,-29,16.98),corner(5.85,-33.1,17.22),corner(3.35,-33.1,17.22)],
