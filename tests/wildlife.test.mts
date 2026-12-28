@@ -116,6 +116,7 @@ test('sampleTileHabitats matches forest, waterfront, and urban square habitats',
   }
   const waterfront = sampleTileHabitats(shore, 0, 0, 'summer')
   assert.ok(waterfront.some(s => s.swimming))
+  assert.ok(sampleTileHabitats(shore, 0, 0, 'winter').every(s => !s.swimming))
   assert.ok(waterfront.every(s => s.swimming ? s.x > 64 && s.y === .2 : s.x <= 64 && s.y === 1.2))
   for (const s of waterfront) {
     assert.ok(['seagull', 'duck', 'mallard_hen', 'goose', 'swan'].includes(s.species), `unexpected waterfront species: ${s.species}`)

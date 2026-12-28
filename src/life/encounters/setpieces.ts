@@ -46,6 +46,8 @@ export interface SetPieceSite {
   readonly yaw:number
   readonly radius:number
   readonly water?:boolean
+  /** Metres either side of the centre kept navigable along the hull in winter. */
+  readonly winterPassage?:number
   readonly voice?:string
   /** Light after dark from the scene's own lamps, from 0 to 1. */
   readonly lamps?:number
@@ -186,7 +188,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'katajanokka-ferry',
     name:'Baltic ferry looming at Katajanokka',
     location:'Katajanokka',
-    x:1450,y:0.2,z:710,yaw:1.96,radius:700,water:true,
+    x:1450,y:0.2,z:710,yaw:1.96,radius:700,water:true,winterPassage:80,
     gate:{fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'approach',duration:16},
@@ -199,7 +201,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'icebreaker-quay',
     name:'Harbour icebreaker channel',
     location:'Kauppatori / Katajanokka',
-    x:450,y:0.2,z:400,yaw:0,radius:160,water:true,
+    x:450,y:0.2,z:400,yaw:0,radius:160,water:true,winterPassage:25,
     gate:{seasons:['winter'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'break',duration:6},
