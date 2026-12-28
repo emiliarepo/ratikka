@@ -72,7 +72,7 @@ function stride(leg: THREE.Group, body: THREE.Group, t: number, distance: number
 
 const feeding = {
   pigeon: [.67, 1.36], seagull: [.42, 1.43], duck: [.43, 1.25], mallard_hen: [.43, 1.25],
-  crow: [.59, 1.26], magpie: [.59, 1.26], great_tit: [.49, 1.27], goose: [.4, 1.51], swan: [.38, 1.21],
+  jackdaw: [.59, 1.26], crow: [.59, 1.26], magpie: [.59, 1.26], great_tit: [.49, 1.27], goose: [.4, 1.51], swan: [.38, 1.21],
 }
 
 export function poseWildlife(rig: WildlifeRigInstance, sp: Species, clip: AnimClip, u: number, spread = 1, bank = 0) {

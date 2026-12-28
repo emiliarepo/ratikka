@@ -122,13 +122,23 @@ function choose(ground: Habitat, a: Animal, list: readonly Animal[], fleeing: bo
   const bird = isBird(sp) && !a.swimming
   const home = Math.atan2(a.home.x - a.x, a.home.z - a.z)
   const far = Math.hypot(a.home.x - a.x, a.home.z - a.z) > (bird ? 5 : 8)
+  if (a.feeding && !fleeing && !far) {
+    // At scraps one gull rushes its neighbour, who takes a short flight.
+    const rival = list.find(b=>b!==a && b.feeding && !b.flight && b.state==='idle' && (b.x-a.x)**2+(b.z-a.z)**2<3**2)
+    if (rival) {
+      a.yaw = Math.atan2(rival.x-a.x,rival.z-a.z)
+      rival.bearing = a.yaw
+      rival.state = 'alert'
+      rival.wait = .18
+    }
+  }
   const speed = wildlife[sp].speed
   const stride = strideLength(sp)
   for (let i = 0; i < 7; i++) {
     const k = key + i * 19
     const yaw = fleeing ? a.bearing + ((i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * .47) :
       far ? home + (random(k) - .5) * 1.92 : a.yaw + (random(k) - .5) * tau
-    const flying = bird && i < 5 && (fleeing || far || sp === 'great_tit' && random(key + 3) < .42)
+    const flying = bird && i < 5 && (fleeing || far || a.feeding && random(key + 3) < .46 || sp === 'great_tit' && random(key + 3) < .42)
     const range = flying ? fleeing ? 8 + random(k + 2) * 6 : Math.min(10, Math.max(4, Math.hypot(a.home.x - a.x, a.home.z - a.z))) :
       speed * ((fleeing ? 6.3 : 1.6) + random(k + 1) * 2.6)
     const distance = Math.round(range / stride) * stride
