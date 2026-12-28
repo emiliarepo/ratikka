@@ -105,12 +105,19 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
         const dx=Math.cos(p.yaw),dz=-Math.sin(p.yaw)
         const minute=Math.floor(clock/60)
         if(p.minute!==minute){
-          const places:number[]=[]
+          // Each chair keeps its owner. As the shade advances, the displaced
+          // guests fill a second row from the sunny end, leaving the tables behind.
+          const places:number[]=[],front:number[]=[]
           for(let n=0;n<8;n++){
             const along=(n-3.5)*1.1,x=p.x+along*dx,z=p.z+along*dz
-            let offset=NaN
-            for(const r of [0,.62,-.62])if(sunlit(ground,x+r*dz,p.y+1.18,z-r*dx,sun)){offset=r;break}
-            places.push(offset)
+            places.push(sunlit(ground,x,p.y+1.18,z,sun)?n:NaN)
+            if(sunlit(ground,x+.78*dz,p.y+1.18,z-.78*dx,sun))front.push(n+8)
+          }
+          const left=Number.isFinite(places[0])
+          if(left)front.reverse()
+          for(let i=0;i<8;i++){
+            const n=left?7-i:i
+            if(!Number.isFinite(places[n])&&front.length)places[n]=front.pop()!
           }
           p.previous=p.minute===minute-1?p.places:places
           p.places=places
@@ -119,20 +126,22 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
         const seats=p.places!
         if(!seats.some(Number.isFinite))continue
         for(let n=0;n<8;n++){
-          const along=(n-3.5)*1.1,here=seats[n],then=p.previous![n]
-          const x=p.x+along*dx,z=p.z+along*dz
-          if(!(n%2))table(transform(null,x+.55*dx,p.y,z+.55*dz,0,p.yaw))
-          const t=smooth((clock%60)/2.5),moving=t<1&&Number.isFinite(then)&&Number.isFinite(here)&&then!==here
-          const r=moving?then+(here-then)*t:here||0
-          const a=x+r*dz,b=z-r*dx
-          if(blocked({x:a,y:p.y,z:b},.49))continue
-          chair(transform(null,a,p.y+(moving?.15:0),b,0,yaw))
+          const here=seats[n],then=p.previous![n],tableAt=(n-3)*1.1
+          if(!(n%2))table(transform(null,p.x+tableAt*dx,p.y,p.z+tableAt*dz,0,p.yaw))
           if(!Number.isFinite(here))continue
-          const id=castId(p.id,n)
-          if(!moving&&n%4===0)rug(transform(null,a,p.y,b,0,yaw))
-          people.draw({id,x:a,y:p.y,z:b,yaw,pose:moving?'walk':'sit',seat:.46,tall:1,sunbath:!moving,
-            speed:moving?.39:0,look:[0,moving?-.2:Math.asin(sun.y)*.65],
-            hands:moving?{left:[-.27,.74,.1],right:[.27,.74,.1]}:undefined},clock,t*.62)
+          const t=smooth((clock%60)/4),moving=t<1&&Number.isFinite(then)&&then!==here
+          const slot=moving?then%8+(here%8-then%8)*smooth((t-.18)/.82):here%8
+          const along=(slot-3.5)*1.1
+          const r=moving?.78*(then>=8?1:smooth(t/.18))*(here>=8?1:smooth((1-t)/.18)):here>=8?.78:0
+          const a=p.x+along*dx+r*dz,b=p.z+along*dz-r*dx
+          if(blocked({x:a,y:p.y,z:b},.49))continue
+          const id=castId(p.id,n),hop=moving?.085*Math.abs(Math.sin(t*Math.PI*5)):0
+          const seat=transform(null,a,p.y+hop,b,0,yaw)
+          chair(seat)
+          if(n%4===0)rug(seat)
+          people.draw({id,x:a,y:p.y+hop,z:b,yaw,pose:'sit',seat:.46,tall:1,sunbath:true,
+            look:[0,moving?-.2:Math.asin(sun.y)*.65],
+            hands:moving?{left:[-.27,.74,.1],right:[.27,.74,.1]}:undefined},clock)
         }
         return true
       }
