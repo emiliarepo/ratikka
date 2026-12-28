@@ -235,7 +235,6 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   const lines=networkLayer(network,coveredAt)
   const anchors=new WeakMap<object,XY|null>()
   const labelled=new LineLabels(),signSides=new WeakMap<MetroEntrance,XY>()
-  const still=matchMedia('(prefers-reduced-motion: reduce)')
   const nowhere:readonly Place[]=[]
   const plainly=(p:Place):XY=>screen(p.x,p.z)
   let places=nowhere,placeAt=plainly
@@ -481,7 +480,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
-    if(labelled.draw(g,w<480,mapColours().paper,now,still.matches,placeAt))invalidate(false)
+    if(labelled.draw(g,w<480,mapColours().paper,now,input.still(),placeAt))invalidate(false)
     const car=follow===undefined?undefined:traffic.find(t=>t.uid===follow),at=car&&routes[car.key]?.pose(car.s)
     if(selection&&at)Object.assign(selection,{x:at.x,z:at.z})
     const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection
