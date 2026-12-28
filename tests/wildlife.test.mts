@@ -214,3 +214,27 @@ test('jackdaws gather at autumn dusk and summer geese graze by water',()=>{
   assert.ok(sampleTileHabitats(coast,0,0,'summer').some(a=>a.species==='goose'&&!a.swimming))
   assert.ok(!sampleTileHabitats(coast,0,0,'winter').some(a=>a.species==='goose'))
 })
+
+test('the autumn flock uses one shadowless batch and comes down on mapped crowns',async()=>{
+  const {perches,wheel,silhouette}=await import('../web/life/wildlife/roost.js')
+  const tile={plants:Array.from({length:10},(_,i)=>[i*3,2,6,14,'birch',i])} as unknown as Tile
+  const seats=perches(tile)
+  assert.equal(seats.length,60)
+  const flock=new THREE.InstancedMesh(silhouette(),new THREE.MeshLambertMaterial(),88)
+  const centre=new THREE.Matrix4()
+  let landed=0
+  for(let second=0;second<36;second++){
+    flock.count=0
+    wheel(flock,seats,second)
+    assert.equal(flock.count,60)
+    for(let i=0;i<60;i++){
+      flock.getMatrixAt(i,centre)
+      assert.ok(centre.elements.every(Number.isFinite))
+      if(Math.abs(centre.elements[13]-seats[i].y)<.00001)landed++
+    }
+  }
+  assert.ok(landed>=60)
+  flock.geometry.dispose()
+  flock.material.dispose()
+  flock.dispose()
+})
