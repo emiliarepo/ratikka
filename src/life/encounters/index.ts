@@ -1,3 +1,4 @@
+import {roofSnow} from './roof.js'
 import {iceFishing} from './fishing.js'
 import {stairwell} from './stairwell.js'
 import {terraces} from './fronts.js'
@@ -20,7 +21,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
-export interface HetkiFrame {steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {whistle?:()=>void;steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
@@ -99,6 +100,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
   const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined
+  const clearing=roofSnow(pool.part,people,ground,ways,fronts)
   const fishing=iceFishing(pool.part,people,ground,ways)
   const sunshine=terraces(pool.part,people,ground,ways,fronts)
   const digging=kerb(pool.part,people,ground,ways)
@@ -148,6 +150,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     rave=gathering?.rave
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
+    if(clearing(ctx,eye,clock,blocked))group.visible=true
     if(fishing(ctx,eye,clock))group.visible=true
     if(sunshine.draw(ctx,eye,clock,blocked))group.visible=true
     if(digging(ctx,eye,clock,blocked))group.visible=true

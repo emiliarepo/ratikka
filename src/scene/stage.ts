@@ -707,6 +707,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs),farTrains=createFarTrains()
+  const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
@@ -1328,7 +1329,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,steam:winter.steam,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()
