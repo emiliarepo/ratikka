@@ -272,19 +272,3 @@ test('light from the front of the stage falls on the band',t=>{
     assert.ok(light>.5,`the musician at ${side} m gets ${light.toFixed(2)}`)
   }
 })
-
-test('sauna steam follows the opening door and the people coming out',()=>{
-  const site=setPieceSites.find(s=>s.id==='sauna-break')!
-  const h=makeFixture()
-  const at=(clock:number)=>{
-    const emitted:boolean[]=[]
-    h.update({...activeCtx(site,clock),steam:(_x,_y,_z,_dx,_dz,door)=>emitted.push(door)},
-      {...site,z:site.z-6},{})
-    return emitted
-  }
-  assert.deepEqual(at(4),[])
-  assert.deepEqual(at(9),[true])
-  assert.ok(at(15).includes(false))
-  assert.deepEqual(at(22),[])
-  h.dispose()
-})

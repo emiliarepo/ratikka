@@ -44,13 +44,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       return near
     }
   }
-  let rolling=false
   const winter={
-    steam(x:number,y:number,z:number,dx:number,dz:number,door:boolean){
-      if(!rolling)return
-      puffs.add('steam',game.clock,x,y,z,dx,door?1.55:1.9,dz,door?2.45:1.65,
-        door?.58:.19,door?1.88:.77,door?.83:.51)
-    },
     puffs,
     /** Told about everything worth a caption. */
     on:undefined as ((cue:Cue)=>void)|undefined,
@@ -87,7 +81,6 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     /** One frame, after the vehicles have moved and before the street is drawn. */
     update(dt:number,{season,night}:Light,camera:T.PerspectiveCamera){
       const now=game.clock,step=now-last,flows=step>0&&step<1,before=last
-      rolling=flows&&Math.floor(now*3)!==Math.floor(before*3)
       last=now
       const cold=season==='winter',t=game.train
       if(flows&&game.mode==='drive'&&t instanceof Cab){

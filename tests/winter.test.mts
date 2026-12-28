@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,BufferAttribute,Group,Texture} from 'three'
 import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
-import {createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
+import {bankSurface,createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
 import {Levels} from '../web/town/ground/spatial.js'
 import {roofLip} from '../web/life/winter/roofs.js'
 import {exhales} from '../web/life/winter/breath.js'
@@ -79,6 +79,9 @@ test('banks stand far ahead of the eye, and rise from the ground where they come
   // The first tile is there at once, as after a jump.
   const first=step(new Map([['0_0',{tile:street}]]))
   assert.deepEqual(first.map(o=>o.matrixWorld.elements[13]),[0])
+  const ridge=layBanks(street,railMap({})).find(h=>h.high>.3&&h.next)!
+  assert.ok(bankSurface(street,ridge.x,ridge.y,ridge.z)>ridge.y+.1)
+  assert.equal(bankSurface(street,40,0,70),0)
   // The next one is 212 m away. It has one draw, and never jumps.
   const both=new Map([['0_0',{tile:street}],['1_0',{tile:far}]])
   let before:number|undefined
@@ -99,6 +102,7 @@ test('banks stand far ahead of the eye, and rise from the ground where they come
   assert(banks.heaps<laid*.6)
   banks.update(eye,both,false,true,now)
   assert.equal(banks.group.children.length,0)
+  assert.equal(bankSurface(street,ridge.x,ridge.y,ridge.z),ridge.y)
   banks.dispose()
 })
 

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {playerId} from '../web/town/ground/solids.js'
+import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
@@ -436,4 +437,16 @@ test('dogs share the ground shade and keep opposite diagonal paws planted',async
     assert.ok(feet.some(z=>z<-.78)&&feet.some(z=>z>-.78))
   }
   pool.dispose()
+})
+
+test('shoppers carry their own load in zero, one or both hands',()=>{
+  const counts=new Set<number>()
+  for(let id=1;id<=64;id++){
+    const a=person(id),b=person(id)
+    shopping(a)
+    shopping(b)
+    assert.deepEqual(a.hands,b.hands)
+    counts.add(Number(!!a.hands?.left)+Number(!!a.hands?.right))
+  }
+  assert.deepEqual(counts,new Set([0,1,2]))
 })

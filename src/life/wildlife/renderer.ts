@@ -1,4 +1,4 @@
-import {silhouette, wheel, type perches} from './roost.js'
+import {flockLimit, silhouette, wheel, type perches} from './roost.js'
 import * as T from 'three'
 import {instantiateWildlifeRig, poseWildlife, type WildlifeRigInstance} from './animate.js'
 import {createWildlifeRigs, type AnimalRigDef, type Species} from './models.js'
@@ -62,8 +62,8 @@ export function wildlifeRenderer() {
   const material = dress(new T.MeshLambertMaterial({vertexColors:true}), {}, streetLight())
   const ripple = new T.MeshBasicMaterial({color:0xc2e0dc, transparent:true, opacity:.28, depthWrite:false})
   const batches: T.InstancedMesh[] = []
-  function batch(name: string, geo: T.BufferGeometry, cast: boolean, surface: T.Material = material) {
-    const mesh = new T.InstancedMesh(geo, surface, maxVisible)
+  function batch(name: string, geo: T.BufferGeometry, cast: boolean, surface: T.Material = material, capacity = maxVisible) {
+    const mesh = new T.InstancedMesh(geo, surface, capacity)
     mesh.name = name
     mesh.count = 0
     mesh.visible = false
@@ -87,7 +87,7 @@ export function wildlifeRenderer() {
     return {rig, parts, far}
   }
   const animals = new Map(Object.values(createWildlifeRigs()).map(def => [def.species, model(def)]))
-  const flock = batch('Evening flock', silhouette(), false)
+  const flock = batch('Evening flock', silhouette(), false, material, flockLimit)
   const wake = batch('Wake', new T.RingGeometry(.975, 1, 24).rotateX(-Math.PI/2), false, ripple)
   const ring = new T.Object3D()
   function draw(a: Animal, light: boolean) {

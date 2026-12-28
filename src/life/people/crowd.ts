@@ -1,4 +1,4 @@
-import {errands} from './errands.js'
+import {errands,purchase} from './errands.js'
 import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
@@ -63,7 +63,7 @@ function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolea
 }
 
 interface CastEntry {
-  away:number;body?:Body;id:number
+  away:number;body?:Body;id:number;grouped?:boolean
   person?:StreetPerson;time:number;season:string;distance:number;suit:boolean;slot:number;key:string
 }
 const rankOf=(c:CastEntry)=>c.away/(c.body?.level?SLACK**2:1)
@@ -162,7 +162,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
@@ -178,6 +178,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     let entry=castPool[idx]
     if(!entry)entry=castPool[idx]={away,body,id,time,season,distance,suit,slot,key}
     else{entry.away=away;entry.body=body;entry.id=id}
+    entry.grouped=person.routine==='school'||person.routine==='shopping'
     if(!body){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
       entry.suit=suit;entry.slot=slot;entry.key=key
@@ -188,6 +189,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const look=lookOf(id,person.sunbath?'winter':season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
+    if(person.routine==='shopping'){
+      const item=purchase(id)
+      look.bag=item===0?'backpack':item===1?'tote':'none'
+    }
     if(person.routine==='school'){
       look.bag='school'
       look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id<0?1+(-id>>>5)+(1&id):id>>>4)%4]
@@ -252,10 +257,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // While a scene opens, everybody gets a body before anybody gets details.
     let quota=opening?PLAIN:1,waiting=false
     let up:(()=>void)|undefined,down:(()=>void)|undefined,made=false
+    // Leave one near slot free while two neighbours trade places in a group.
+    const groups=cast.some(entry=>entry.grouped)
     for(let i=0;i<cast.length;i++){
       const entry=cast[i],{away,body,id,person}=entry
       const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
-      const level:Detail=within(1)?2:within(0)?1:0
+      // At the back of a group the plain body still carries its bags. Keep the
+      // closest faces detailed without opening another page for the whole group.
+      const level:Detail=within(1)&&(!groups||i<3)?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
