@@ -2,6 +2,7 @@ import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,t
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraPosition,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {MIRROR_REACH} from './land.js'
 import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
@@ -130,7 +131,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // the last loaded shore tile or the mirror refresh cadence.
       const edge=min(m,vec2(1).sub(m))
       const valid=smoothstep(0,.065,min(edge.x,edge.y)).mul(step(0,w))
-        .mul(u.showMirror).mul(one.sub(smoothstep(280,620,d))).toVar()
+        .mul(u.showMirror).mul(one.sub(smoothstep(280,MIRROR_REACH,d))).toVar()
       // Hot reds clip first. Keep the silhouettes, then reconstruct the solar
       // streak below in scene light.
       const image=min(look(reflection,clamp(m,0,1)).rgb,vec3(1)).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()

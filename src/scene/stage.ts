@@ -1352,7 +1352,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Streaming can keep every frame busy during a flight. On Ultra the
     // moving eye needs a fresh view even while the shore is being built.
     const followMirror=mirrorMoved&&(level.deep||game.paused&&!lens.bird)
-    const drawMirror=mirror&&(cut||!lastMirror||followMirror||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
+    const due=tick%mirrorStride===0
+    const drawMirror=mirror&&sky.land.waterInView&&(cut||!lastMirror||followMirror||(!heavyAdvance&&!tileBuilt&&due))
+    const strength=share*sky.land.freshness(dt,drawMirror,mirror&&mirrorMoved&&due,cut||!lastMirror)
     part('mirror and light')
     if(drawMirror){
       stationsNear(p,()=>{
@@ -1364,9 +1366,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           if(!tile.userData.quay)hide.push(tile)
           else for(const child of tile.children)if(child!==tile.userData.quay)hide.push(child)
         }
-        try{sky.reflect(camera,share,true,hide)}finally{hide.length=base}
+        try{sky.reflect(camera,strength,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
-    }else sky.reflect(camera,share,false,mirrorHide)
+    }else sky.reflect(camera,strength,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)

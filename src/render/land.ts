@@ -10,6 +10,7 @@ import {SIZE,type Tile} from '../town/ground/spatial.js'
 type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'>>
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
 const CELL=3
+export const MIRROR_REACH=480
 const PER=SIZE/CELL
 /** Tiles along one side of the map. They reach at least 576 m from the eye. */
 const SPAN=8
@@ -79,7 +80,7 @@ export function createLand(level:number){
     camera.updateMatrixWorld()
     frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     const p=camera.position
-    let best=480**2
+    let best=MIRROR_REACH**2,loaded=false
     for(let n=0;n<slots.length;n++){
       const tile=slots[n]
       if(!tile)continue
@@ -89,6 +90,7 @@ export function createLand(level:number){
       for(let row=0;row<16;row++){
         const b=z+row*12
         for(let mask=water[n*16+row];mask;mask&=mask-1){
+          loaded=true
           const a=x+(31-Math.clz32(mask&-mask))*12
           const d=(a+6-p.x)**2+(b+6-p.z)**2
           if(d>=best)continue
@@ -100,9 +102,9 @@ export function createLand(level:number){
         }
       }
     }
-    return Math.sqrt(best)
+    return loaded?Math.sqrt(best):Infinity
   }
-  let share=0
+  let share=0,fresh=1,delayed=false,inView=false
   const uniforms={land:texture(map),landFrom:pair(NaN,NaN),underground:flag()}
   // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
   const cell=floor(positionWorld.xz.div(CELL)),at=cell.sub(uniforms.landFrom),wrap=(v:Node<'float'>)=>int(v).bitAnd(int(WIDTH-1))
@@ -112,12 +114,25 @@ export function createLand(level:number){
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    // A missed refresh can leave an old shore in the texture for many
+    // frames. Fade towards the sky until the next scheduled draw.
+    freshness(dt:number,draw:boolean,missed:boolean,cut:boolean){
+      if(draw)delayed=false
+      else if(missed)delayed=true
+      const target=delayed?0:1
+      fresh=cut?1:fresh+(target-fresh)*(1-Math.exp(-4*dt))
+      return fresh
+    },
+    get waterInView(){return inView},
     mirror(camera:T.PerspectiveCamera,dt:number,cut:boolean){
-      const target=camera.position.y<.3?0:smooth((480-visibleDistance(camera))/320)
+      const distance=camera.position.y<.3?Infinity:visibleDistance(camera)
+      inView=distance<MIRROR_REACH
+      if(!Number.isFinite(distance)){share=0;return 0}
+      const target=smooth((MIRROR_REACH-distance)/(MIRROR_REACH-160))
       // A camera cut has no previous picture to blend from.
       share=cut?target:share+(target-share)*(1-Math.exp(-4*dt))
       if(share<.001)share=0
-      return target>0?share:0
+      return share
     },
     coast(radius:number){
       const uv=positionWorld.xz.div(CELL*WIDTH)
