@@ -575,7 +575,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
       if(season&&people.length>count&&people[count].d<58**2){
         const person=people[count]
-        activity(person,ground,hour,winter,windows,schools)
+        activity(person,ground,hour,winter,windows,schools,a)
         const sled=person.routine==='pulkka'
         const group=person.routine==='school'&&person.stage==='child'
         const training=(person.routine==='run'||person.routine==='poles')&&id%3!==0
@@ -622,7 +622,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
     }
     if(season&&hour>=7&&hour<20)places(focus,site=>{
-      if(!inView(site,dist(site,focus))||(site.bench?season!=='summer'||weather==='rain':hour>11))return
+      if(dist(site,focus)>58**2||!inView(site,dist(site,focus))||(site.bench?season!=='summer'||weather==='rain':hour>(winter?15:11)))return
       if(conflict(site,0,0,rails,AHEAD)||conflict(site,0,0,bodies,AHEAD))return
       const count=people.length
       submit(site.id,site,site.yaw,0)
