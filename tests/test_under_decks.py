@@ -348,3 +348,48 @@ def test_a_winding_stair_leaves_the_lower_path_open(clear, tmp_path):
     assert stair['axis'][5:7] == [10, 13.7]
     assert all(not rail for _, y, _, rail in stair['rim'] if y < 10.4)
     assert any(rail for _, y, _, rail in stair['rim'] if y > 11)
+
+
+def test_two_tunnel_roofs_carry_one_level_path_across_their_join():
+    from scripts.under_decks import join_roofs
+
+    def roof(key, x, low):
+        return dict(way=key+'-mouth-0', members=['w1'], outline=[[x, 0], [x+4, 0], [x+4, 6], [x, 6]],
+                    faces=[[24, 'w1', [3, 27, 1, 4, low, 2, 3, 27, 3]], [1, 'infill', [4, low, 2, 5, 24, 4, 3, 27, 3]]],
+                    rim=[[4, low, 2, 0]], walls=[])
+    a, b = roof('a', 0, 27), roof('b', 3, 26.24)
+    assert join_roofs([a, b]) == 1
+    assert b['faces'][0][2][4] == b['faces'][1][2][1] == b['rim'][0][1] == 27
+    assert b['faces'][1][2][4] == 24
+    assert join_roofs([a, b]) == 0
+    assert join_roofs([a, roof('b', 3, 26.95)]) == 0
+
+
+def test_a_closed_tunnel_keeps_its_roof_but_the_driveway_reaches_the_bank(clear, monkeypatch):
+    monkeypatch.setattr(under_decks, 'SHUT', {'w1'})
+    ways = [('w1', dict(highway='service', tunnel='yes', layer='-1'), [(100, 30), (100, 60)]),
+            ('w2', dict(highway='service'), [(100, 60), (100, 95)])]
+    _, before, after = clear(ways, deck=False, floor=[(slice(65, 75), 10.)])
+    assert np.all(after[63:66, 100] == 10.)
+    assert 10 < after[62, 100] < before[62, 100]
+    assert np.array_equal(after[:62], before[:62])
+    assert np.array_equal(after[:, 105:], before[:, 105:])
+
+
+def test_a_centimetre_crack_in_a_slab_carries_a_foot_but_a_wider_opening_stays_open():
+    # The tips of the pavement and infill disagree by one centimetre.
+    def slab(width):
+        a, b, c = [0, 10, 0], [width, 10, 0], [0, 10.1, 2]
+        left, right, top = [-2, 10, -1], [2, 10, -1], [0, 10.2, 4]
+        return dict(source='slab', meshLevels=True, faces=[
+            [7, 'street', left+c+a+left+top+c+left+a+b+left+b+right],
+            [6, 'infill', right+b+c+right+c+top],
+        ])
+
+    crack, opening = slab(.01), slab(.5)
+    before = json.dumps(opening)
+    assert under_decks.close_cracks([crack, opening]) == 1
+    assert json.dumps(opening) == before
+    face = np.reshape(crack['faces'][-1][-1], (3, 3))
+    assert sorted(face.tolist()) == [[0, 10, 0], [0, 10.1, 2], [.01, 10, 0]]
+    assert under_decks.close_cracks([crack]) == 0

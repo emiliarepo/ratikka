@@ -1,3 +1,4 @@
+import {mockCanvas} from './station-canvas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -19,9 +20,7 @@ interface Position {x:number,y:number,z:number}
 
 /** Every railway station of the city, built at once. */
 function world(){
-  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  mockCanvas()
   const paths=read('paths'),rata=createRata(paths)
   assert.ok(rata&&levelPaths(paths)&&paths.crossings)
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)

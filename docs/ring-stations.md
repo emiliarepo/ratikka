@@ -201,7 +201,10 @@ The local bridge and lift checks below cover both ends of Malmi.
 `src/stations/rail/malmi.ts` draws the hall over the tracks: bronze panels
 with rounded edges, the wide café window, the white plant room and tower, and
 the glazed bridges with their coloured stripes. The south end meets the road
-bridge at 23.66 m, through the opening in its railing. Panel sizes and the
+bridge at 24.45 m through the opening in its railing. The Malmin asematie
+lift joins the other footway at 26.03 m. These are the deck heights in the
+3.1.0 city. Check both landings and the gap in the footway railing when
+the bridge changes. Panel sizes and the
 exact stripe order are estimates from photos.
 
 The August 2025 Malminkartano map places 1 on the west, 2 on the

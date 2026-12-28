@@ -10,6 +10,7 @@ scripts/ramp_ground.py.
 """
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -31,6 +32,7 @@ from compiler.layout import PATH_WIDTH, PAVE, ROAD_WIDTH, width  # noqa: E402
 from compiler.road_decks import DRAWN, SEAT  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.regional_rail import decks as slabs_below  # noqa: E402
+from compiler.tunnel_mouths import SHUT  # noqa: E402
 from scripts import metro_room  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
@@ -69,7 +71,7 @@ LEVEL = 8     # Half metres that it can be level in between
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
 
 
-def mapped(source):
+def mapped(source, driveways=None):
     """Streets and paths that lie on the ground or below it, with half their width, the bridges that a client model
     draws as areas, and the ground of every way that lies on it, stairs too."""
     lines, half, ids, drawn, standing = [], [], [], [], []
@@ -85,6 +87,8 @@ def mapped(source):
             if (len(points) > 1 and (kind in PATH_WIDTH or kind in ROAD_WIDTH) and tags.get('area') != 'yes' and
                     all(tags.get(k, 'no') == 'no' for k in ('tunnel', 'indoor')) and tags.get('layer', '0') in ('0', '1')):
                 line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+                if driveways is not None and kind == 'service' and tags.get('bridge', 'no') == 'no':
+                    driveways.add(ident)
                 standing.append((line, width(tags, kind)/2+SHOULDER, kind == 'steps', tags.get('bridge', 'no') != 'no', ident))
             if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or kind == 'steps' or tags.get('area') == 'yes' or
                     tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
@@ -695,10 +699,113 @@ def flights(ground, ways, rails, decks, standing, rows):
     return places
 
 
+def driveway_ends(ground, ways, tracks, surface):
+    """Continue a level driveway to the foot of a closed tunnel bank. The roof and the track bed stay."""
+    for n, name in enumerate(ways.ids):
+        if name not in SHUT:
+            continue
+        for end in (0, -1):
+            tip = ways.lines[n].coords[end]
+            for m, first in ways.ends[ways.key(tip)]:
+                if m == n or ways.ids[m] not in surface:
+                    continue
+                line = ways.lines[m] if first == 0 else sh.reverse(ways.lines[m])
+                if line.length < OUT:
+                    continue
+                approach = sh.get_coordinates(sh.line_interpolate_point(line, [0, OUT/2, OUT*.75, OUT]))
+                head, *street = ground.at(approach)
+                level = max(street)
+                if not np.isfinite([head, *street]).all() or head-level < ROOM or np.ptp(street) > EASY:
+                    continue
+                # A bank at an entrance can be a real crest on another road.
+                apron = substring(line, TOP, OUT/2).buffer(ways.half[m]+SIDE, cap_style='flat')
+                if any(j not in (n, m) for j in ways.tree.query(apron, predicate='intersects')):
+                    continue
+                area = tracks.beside(apron)
+                if not area.is_empty:
+                    # Keep a bank against the closed end, tapering down to the
+                    # driveway instead of leaving a vertical cut at its head.
+                    def bank(points):
+                        along = sh.line_locate_point(line, sh.points(points))
+                        return np.interp(along, [TOP, 2*TOP], [head, level])
+                    ground.lower(area, bank)
+
+
+def close_cracks(decks):
+    """Fill triangular cracks between street surfaces rounded to centimetres."""
+    changed = 0
+    for deck in decks:
+        if deck.get('source') != 'slab' or not deck.get('meshLevels'):
+            continue
+        faces = deck['faces']
+        if not any(src == 'infill' for _, src, _ in faces):
+            continue
+        points = np.asarray([v for _, _, face in faces for v in face]).reshape(-1, 3)
+        triangles = sh.polygons(points[:, [0, 2]].reshape(-1, 3, 2))
+        heights = {(x, z): y for x, y, z in points}
+        for part in sh.get_parts(sh.union_all(triangles)):
+            for ring in part.interiors:
+                if len(ring.coords) != 4:
+                    continue
+                corners = list(ring.coords)[:-1]
+                if not all(p in heights for p in corners):
+                    continue
+                longest = max(math.dist(a, b) for a, b in zip(corners, corners[1:]+corners[:1]))
+                if 2*sh.Polygon(ring).area > .01*longest:
+                    continue
+                face = [v for x, z in (reversed(corners) if ring.is_ccw else corners) for v in (x, heights[x, z], z)]
+                faces.append([PAVE, 'infill', face])
+                changed += 1
+    return changed
+
+
+def join_roofs(decks):
+    """Lift low vertices along a shared way where two tunnel roofs overlap."""
+    roofs = [d for d in decks if '-mouth-' in str(d.get('way')) and d.get('members')]
+    tree = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in roofs])
+    changed = 0
+    for i, a in enumerate(roofs):
+        shape = tree.geometries[i]
+        for j in sorted(tree.query(shape, predicate='intersects')):
+            if j <= i:
+                continue
+            b = roofs[j]
+            seam = shape.intersection(tree.geometries[j])
+            if not seam.area:
+                continue
+            for key in sorted(set(a['members']).intersection(b['members'])):
+                sides = []
+                for deck in (a, b):
+                    points = np.asarray([v for _, name, face in deck['faces'] if name == key for v in face]).reshape(-1, 3)
+                    near = sh.dwithin(seam, sh.points(points[:, [0, 2]]), TOP)
+                    sides.append(np.unique(points[near], axis=0))
+                if min(map(len, sides)) < 2:
+                    continue
+                vertices = np.vstack(sides)
+                level = float(np.median(vertices[:, 1]))
+                # A sloping way or a different storey is not a dip in the seam.
+                if any(abs(np.median(side[:, 1])-level) > EASY for side in sides) or np.ptp(vertices[:, 1]) > STAND:
+                    continue
+                low = {(x, z) for x, y, z in vertices if level-y > EASY}
+                if not low:
+                    continue
+                for deck in (a, b):
+                    for _, _, face in deck['faces']:
+                        for k in range(0, len(face), 3):
+                            if (face[k], face[k+2]) in low:
+                                face[k+1] = max(face[k+1], level)
+                    for point in deck.get('rim', ()):
+                        if (point[0], point[2]) in low:
+                            point[1] = max(point[1], level)
+                changed += 1
+    return changed
+
+
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
-    *found, drawn, standing = mapped(source)
+    driveways = set()
+    *found, drawn, standing = mapped(source, driveways)
     ways, ground, places = Ways(*found), Ground(stage/'city', keep), []
     paths = read(stage/'city/paths.rc')
     bridges = {}
@@ -717,6 +824,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
             places += more
             if not more:
                 break
+    driveway_ends(ground, ways, rails, driveways)
     for area in drawn:
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
@@ -728,7 +836,9 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     release = json.loads((stage/'release.json').read_bytes())
     if areas:
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')
-    if areas or stairs:
+    joined = join_roofs(paths['crossings'])
+    cracks = close_cracks(paths['crossings'])
+    if areas or stairs or joined or cracks:
         data = packed(paths)
         write(stage/'city/paths.rc', data)
         release['files']['paths.rc'] = hashlib.sha256(data).hexdigest()

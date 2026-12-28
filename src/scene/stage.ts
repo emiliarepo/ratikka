@@ -70,7 +70,7 @@ import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
-import {Points,routesFrom,mod} from '../core/route.js'
+import {Points,routesFrom,mod,smooth} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {askEarly,dedupeReads} from '../core/early.js'
@@ -363,6 +363,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}
+  let watery=.04,trafficBed=.04
   const sound=createSoundscape(line=>{
     talk.on?.(line!==null)
     if(!caption)return
@@ -755,7 +756,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const along of [-9,0,9])for(const side of [-1,1])
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
-  let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
+  let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   const settled=new T.Vector3(Infinity,0,0)
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
@@ -1077,7 +1078,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(draw){
       marine.update(outdoor,eye.position)
       weatherFX(outdoor,{view:'exterior'},0,eye,vehicles)
-      sky.reflect(eye,false,false)
+      sky.reflect(eye,0,false)
       lastMirror=false
       // Old street actors have no place at the new eye or service time.
       const traffic=[fleet.group,life.group,signals.group]
@@ -1236,7 +1237,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
     const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
-    platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
+    const cut=settled.distanceTo(camera.position)>40
+    platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
     ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
@@ -1248,7 +1250,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)
-    const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
@@ -1270,7 +1271,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastMirror=false
       lastShadowChanged=-1
       sound.speaking(0)
-      updateSound(step,wet,false)
+      updateSound(step,false)
       if(atStation){
         // Whoever just came aboard may have left a cloud of breath on the platform.
         winter.update(step,ctx,camera)
@@ -1288,10 +1289,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('city')
     const cityBegan=performance.now()
     const reflective=level.reflections
-    // Under the ground no water is in view. The first frame outside draws a new mirror.
-    const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     // The street stays hidden while the station lighting settles, too.
     city.update(camera,forward,ctx,heavyAdvance,performance.now(),atStation?'warm':sealed)
+    const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
+      ?sky.land.mirror(camera,dt,cut||dt===0):0
+    const mirror=share>0
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1347,7 +1349,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=mirrorMoved?level.mirrorStride:level.stillMirror
-    const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
+    // A fixed-step recording needs every moving view. During play give
+    // tile uploads two frames of breathing room, even on Ultra.
+    const busy=heavyAdvance||tileBuilt
+    const followMirror=mirrorMoved&&(game.paused&&!lens.bird||level.deep&&(!!city.recording||mirrorSkipped>=2))
+    const due=tick%mirrorStride===0
+    const drawMirror=mirror&&sky.land.waterInView&&(cut||!lastMirror||followMirror||(!busy&&due))
+    mirrorSkipped=mirror&&mirrorMoved&&!drawMirror?mirrorSkipped+1:0
+    // A scheduled one- or two-frame wait is short enough to reproject
+    // the previous image. Longer delays on lower settings ease to sky.
+    const late=mirrorSkipped>0&&due&&(!level.deep||mirrorSkipped>2)
+    const strength=share*sky.land.freshness(dt,drawMirror,late,cut||!lastMirror)
     part('mirror and light')
     if(drawMirror){
       stationsNear(p,()=>{
@@ -1359,9 +1371,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           if(!tile.userData.quay)hide.push(tile)
           else for(const child of tile.children)if(child!==tile.userData.quay)hide.push(child)
         }
-        try{sky.reflect(camera,mirror,true,hide)}finally{hide.length=base}
+        try{sky.reflect(camera,strength,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
-    }else sky.reflect(camera,mirror,false,mirrorHide)
+    }else sky.reflect(camera,strength,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -1439,13 +1451,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(shaded&&!foreseeing)shadows.submitted()
     spent.picture=performance.now()-drawBegan
     tick++
-    if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
+    if(!menu&&!lens.bird)updateSound(step,true,silent?undefined:hetki.rave)
     if(!menu&&game.walking&&farTrains.warns(game,game.walker)){
       sound.antic('warning')
       if(settings.captions)showCaption('Varokaa ohittavaa junaa. / Se upp för passerande tåg.',5)
     }
   }
-  function updateSound(step:number,wet:boolean,streetFleet:boolean,stage?:typeof hetki.rave){
+  function updateSound(step:number,streetFleet:boolean,stage?:typeof hetki.rave){
     const p=camera.position
     let close=null,distance=1e3
     if(game.walking){
@@ -1453,7 +1465,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
     const t=game.walking?close?.entry:game.train
     const route=close?.train.route??game.route
-    ctx.watery=wet?.83:.04
+    const {distance:shore,density}=sky.land.surroundings(p)
+    const ease=1-Math.exp(-step/1.5)
+    watery+=(.04+.79*smooth((150-shore)/125)-watery)*ease
+    trafficBed+=(.04+.89*density-trafficBed)*ease
+    ctx.watery=watery
     const side=camera.matrixWorld.elements
     const range=stage?Math.hypot(stage.x-p.x,stage.y-p.y,stage.z-p.z):0
     const rave=stage?{set:stage.set,distance:range,
@@ -1464,7 +1480,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
       bridge:!!(t&&route.bridgeAt(t.s)),cycling:game.bicycle,footfall:game.walking&&!game.bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
-      volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:indoors?.2:p.x<670?.93:p.x>4100?.48:.23})
+      volume:settings.volume*(settings.effects??1),muted:settings.muted,watery,city:indoors?.2:trafficBed})
   }
   resize()
   progress(.65)

@@ -1,5 +1,5 @@
 import {drawnPicture} from '../../../render/drawn.js'
-import {normalSteps} from '../../../render/panels.js'
+import {normalSteps,spend} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
 type Point = readonly [x:number,y:number,z:number,gain?:number]
@@ -378,7 +378,7 @@ export function* ateneumSteps(){
   }
   yield
   const masonry=yield* mesh(solid),windows=yield* mesh(bright),glass=yield* mesh(dim)
-  solid.length=bright.length=dim.length=0
+  spend(solid,bright,dim)
   const map=drawnPicture(1024,112,pen=>{
     pen.fillStyle='#ffdc96'
     pen.font='bold 54px Georgia, serif'

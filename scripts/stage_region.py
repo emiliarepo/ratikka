@@ -40,7 +40,7 @@ from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import wire_anchors
+from scripts import restore_ground, wire_anchors
 from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
@@ -392,21 +392,29 @@ def last_steps(output, cells, doors, jobs=3):
     print('Walls made whole:', house_cuts.mend(output), flush=True)
 
 
-def finish(output, cells, doors):
+def finish(output, cells, doors, restore_from=None):
     """Run the last steps. `before` keeps the files that they replace, so that a trial can run them again on a few tiles."""
     city, before = output/'city', output/'before'
     (before/'tiles').mkdir(parents=True)
     names = [*(f'tiles/{key}.rc' for key in cells), 'paths.rc', 'traffic.rc']
     for name in names:
         os.link(city/name, before/name)
+    (before/'doors.json').write_text(json.dumps(doors))
+
+    def restore(when):
+        if restore_from is not None:
+            changed, edges = restore_ground.restore(output, restore_from, when)
+            print(when, 'restored', len(changed), 'tiles, rough edges', edges, flush=True)
+
+    restore('before')
     last_steps(output, cells, doors)
+    restore('after')
     for name in names:
         if (before/name).samefile(city/name):
             (before/name).unlink()
-    (before/'doors.json').write_text(json.dumps(doors))
 
 
-def assemble(folders, live, output, doors):
+def assemble(folders, live, output, doors, restore_from=None):
     """Pack a city whose newest files come first in folders. The last folder has all of them."""
     own = [at for name, at in doors.items() if name in fitted()]
     doors = list(doors.values())
@@ -478,7 +486,7 @@ def assemble(folders, live, output, doors):
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
     ground_book.write(output, 'published places', AUTHORED)
-    finish(output, cells, [(*d, SILL[1]) for d in own])
+    finish(output, cells, [(*d, SILL[1]) for d in own], restore_from)
     ground_book.write(output, 'other last steps', SOIL)
     for line in report(ground_book.close(output)):
         print(line, flush=True)
@@ -514,6 +522,7 @@ def main():
     parser.add_argument('--hsl', type=Path, help='HSL timetable. Adds the trains of the coast line and the main line')
     parser.add_argument('--long-distance', type=Path, help='made by compiler/sources/rails/long_distance.py')
     parser.add_argument('--work', type=Path, help='keep the railway steps here and reuse them')
+    parser.add_argument('--restore-from', type=Path, help='older city directory for the before and after ground passes')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Choose a new output')
@@ -530,7 +539,7 @@ def main():
             folders.insert(0, work/'coast')
         (Path(tmp)/'stage').mkdir()
         ground_book.carry(work, Path(tmp)/'stage')
-        assemble(folders, args.live, Path(tmp)/'stage', entrances(args.pbf))
+        assemble(folders, args.live, Path(tmp)/'stage', entrances(args.pbf), args.restore_from)
         (Path(tmp)/'stage').rename(args.output)
 
 

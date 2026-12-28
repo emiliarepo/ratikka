@@ -324,8 +324,7 @@ export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactE
       if(!last)continue
       const mid=(s+last.s)/2
       if(!runs.some(([a,b])=>a<=mid&&mid<=b)){
-        const messenger=key==='12-0'?last.i>1590:key==='12-1'?last.i<4900:true
-        segments.push(...last.p,...p,last.i,i,messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(last.s))?1:0)
+        segments.push(...last.p,...p,last.i,i,!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(last.s))?1:0)
       }
       if(i-start>=185||i===n){
         wires(route.pose((start+i)*route.step/2),segments,block,layer,finish,defer)

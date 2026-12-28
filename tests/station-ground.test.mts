@@ -1,3 +1,4 @@
+import {mockCanvas,stationCanvas} from './station-canvas.mjs'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
@@ -212,18 +213,11 @@ const city=process.env.RATIKKA_CITY??'web/city'
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null
 
-function stationCanvas(){
-  return new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-}
-
 test('no cut at any ring station leaves a hole in the ground',t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
   const paths=read('paths')
   if(!record(paths)||!record(paths.rata))return t.skip('No ring line')
-  const context=stationCanvas()
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  mockCanvas()
   const rata=createRata(paths,true)
   assert.ok(rata)
   const lines=record(paths.routes)&&paths.routes['A-0']?['I-0','P-0','A-0','E-0','L-0']:['I-0','P-0']
@@ -366,8 +360,7 @@ test('a commuter train can finish Pasila before the immediate build distance',t=
   if(!record(route)||!Array.isArray(route.stops))return t.skip('No A train')
   const stop:unknown=route.stops.find((s:unknown)=>record(s)&&s.name==='Pasila')
   assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number'&&typeof stop.s==='number')
-  const context=stationCanvas()
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  mockCanvas()
   const rata=createRata(paths,true)
   assert.ok(rata)
   const {x,z,s}=stop
@@ -385,8 +378,7 @@ test('a station stays whole while a tile is fitted to it',async t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
   const paths=read('paths'),stops=record(paths)&&record(paths.routes)&&record(paths.routes['I-0'])&&paths.routes['I-0'].stops
   if(!Array.isArray(stops))return t.skip('No ring line')
-  const context=stationCanvas()
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  mockCanvas()
   const rata=createRata(paths,true)
   assert.ok(rata)
   const at=(name:string)=>{

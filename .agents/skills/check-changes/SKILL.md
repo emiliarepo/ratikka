@@ -59,6 +59,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
+| A phone picture check waits forever on the title screen | Open the local stage with `/?stage` in `qa.settled_shaders` and `qa.immersion` when the test needs a running city before a journey is chosen. |
+| A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
@@ -82,6 +85,15 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
 | The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
+| A peak inside a way can survive a comparison with an older map | Run `python -m qa.way_surface CITY STREET_SCAN.json` on both packs. Inspect heights above 25 cm against the local profile and check the excluded decks and stairs in the client. |
+| Furniture cutouts surrounded by a sand court must not expose grass and paving | `tests/test_paving.py` checks a terrace in the court and one beside it |
+| A closed tunnel keeps its bank off the approach | `tests/test_under_decks.py` checks the driveway, closed end and ground beside it |
+| A crack between two materials on a raised street can stop a walker | `tests/test_under_decks.py` fills an enclosed centimetre crack and preserves a wider opening. Walk from Itäkeskus A to tram 15 and back with `qa/metro_transfers.mjs` |
+| A cycle path on overlapping tunnel roofs keeps one height at their join | `tests/test_under_decks.py` checks the path, infill and rim and leaves a level join alone |
+| Keeping a path open must leave the tip of a cut bank off its edge | `tests/test_retaining_stage.py` compares a level path, a supported ledge, a narrow ridge, stairs and a tunnel mouth |
+| A driveway cannot push a mound into the through road | `tests/test_ramps.py` compares a shared node, a separate crossing and protected ground |
+| Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
+| Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |
@@ -172,3 +184,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A retaining wall can bend a stair across its own path even when every height is unchanged | The diagonal flight in `tests/test_retaining_stage.py` checks the sideways shifts between two mapped walls, including both landings. |
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
 | Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
+| A reflection must not appear at a district boundary | `tests/land.test.mts` checks water in front of and behind the camera, a newly loaded shore, distance, a hill and a camera cut. |
+| Emptying a builder's list with `length=0` keeps its room in Safari | Give its owner a new list, or empty a shared one with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
+| A new three.js makes every list on the page slow in Safari | `scripts/vendor.mts` stops when it no longer finds the numbered getters it moves, and `tests/fast-lists.test.mjs` loads our copy in Safari's script engine on a Mac. |
+| A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |

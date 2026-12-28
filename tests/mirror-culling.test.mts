@@ -24,7 +24,7 @@ test('sky.reflect hides excluded layers during mirror render and restores visibi
   const sky=createSky(scene,renderer)
   const camera=new PerspectiveCamera(54,16/9,0.2,4000)
   camera.position.set(1000,12,0)
-  sky.reflect(camera,true,true,[shown,alreadyHidden])
+  sky.reflect(camera,1,true,[shown,alreadyHidden])
 
   assert.deepEqual(observed,{shown:false,alreadyHidden:false,kept:true})
   assert.equal(shown.visible,true)
@@ -48,7 +48,7 @@ test('sky.reflect restores visibility even if mirror render throws',()=>{
   const sky=createSky(scene,renderer)
   const camera=new PerspectiveCamera(54,16/9,0.2,4000)
   camera.position.set(1000,12,0)
-  assert.throws(()=>sky.reflect(camera,true,true,[shown]),/boom/)
+  assert.throws(()=>sky.reflect(camera,1,true,[shown]),/boom/)
   assert.equal(shown.visible,true)
 })
 
