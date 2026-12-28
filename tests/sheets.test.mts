@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {drawnPicture,shrunk} from '../web/render/drawn.js'
-import {Sheets} from '../web/render/gpu/sheets.js'
+import {Sheets,measure} from '../web/render/gpu/sheets.js'
+import {chill,isPacked} from '../web/render/cold.js'
 
 /** A card, and an eye that rides along x past a sign three metres wide at the origin. */
 function street(width=1024,y=0,shop=false){
@@ -77,4 +78,33 @@ test('the names of shops, which their material calls a sheet, are treated alike'
   g.first(200)
   g.ride(20,1)
   assert.deepEqual(g.sent,[true,false])
+})
+
+test('shapes that rest packed are measured all the same, and go on resting',()=>{
+  const plain=new T.PlaneGeometry(120,30,80,20).translate(-40,7,3),packed=plain.clone()
+  const lists=[packed.attributes.position,packed.attributes.uv,packed.index!].map(list=>list as T.BufferAttribute)
+  for(const list of lists)chill(list,list===packed.index)
+  assert.ok(lists.some(isPacked))
+  const resting=lists.map(isPacked),cubes=measure(plain,1024,512)
+  assert.ok(cubes.length>50)
+  assert.ok(cubes.every(({min,max,sharp})=>min.x<max.x&&max.x-min.x<9&&Math.abs(sharp-1024/120)<20))
+  assert.deepEqual(measure(packed,1024,512),cubes)
+  assert.deepEqual(measure(plain.toNonIndexed(),1024,512),cubes)
+  assert.deepEqual(lists.map(isPacked),resting)
+})
+
+test('a shape with two pictures is measured once for each, not at every look',()=>{
+  const {sheets,first}=street(),shape=new T.PlaneGeometry(3,3),card=[0,1].map(()=>drawnPicture(1024,1024,function*(){yield}))
+  first(200)
+  const wall=new T.Mesh(shape,card.map(map=>new T.MeshBasicMaterial({map}))),camera=new T.PerspectiveCamera(60,1,.1,1000)
+  camera.position.x=100
+  camera.updateMatrixWorld()
+  let reads=0
+  const {uv}=shape.attributes
+  Object.defineProperty(shape.attributes,'uv',{get(){reads++;return uv}})
+  sheets.meet(wall,camera)
+  const once=reads
+  assert.ok(once)
+  for(let i=0;i<20;i++)sheets.meet(wall,camera)
+  assert.equal(reads,once)
 })
