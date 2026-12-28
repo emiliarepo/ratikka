@@ -51,11 +51,15 @@ def card(kind, text, small, width, folder):
         write(cover, (size[0]/2, 497*k), 'Map data © OpenStreetMap contributors · HSL · City of Helsinki · National Land Survey of Finland', face(14*k, 580), 'ms')
         write(cover, (size[0]/2, 516*k), 'openstreetmap.org/copyright · '+ADDRESS+'/data', face(14*k, 580), 'ms')
         return cover
-    plain = kind == 'place'
+    plain = kind in ('place', 'fact')
     cover = shade(size, .26 if plain else .45, 170)
     left = 500 if kind == 'right' else 52
     base = 540-48-(33 if small else 0)-(0 if plain else 15)
-    write(cover, (left*k, base*k), text, face((33 if plain else 46)*k, 700 if plain else 760))
+    font = face((33 if plain else 46)*k, 700 if plain else 760)
+    if kind == 'fact':
+        write(cover, (size[0]-left*k, base*k), text, font, 'rs')
+    else:
+        write(cover, (left*k, base*k), text, font)
     if small:
         write(cover, (left*k, (base+33)*k), small, face(23*k, 600))
     if not plain:

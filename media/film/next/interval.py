@@ -1,4 +1,4 @@
-"""Vuoroväli, the trailer: 45 bars on the grid of its music. All times are beats, 28 frames each at 60 a second.
+"""Vuoroväli, the trailer: 53 bars on the grid of its music. All times are beats, 28 frames each at 60 a second.
 
 .venv/bin/python media/film/next/interval.py CITY         print the cue sheet and look for mistakes, without a browser
 Places are named by stop, so another city moves them.
@@ -12,8 +12,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/'trailer'))
+import cycles  # noqa: E402
 import shots as kit  # noqa: E402
-from shots import WORLD, beside, between, glide, person, platform, rings, shot, station  # noqa: E402
+from shots import WORLD, beside, between, glide, platform, rings, shot, station  # noqa: E402
 
 CITY = None
 ROOFS = {'bw179049897', 'bw322325721'}  # Outlines that the game draws as an open platform roof.
@@ -130,7 +131,7 @@ def tiles():
         return shot('t-'+name.lower(), 1, line, stop(line, name, -16), 9, hour, 52, sky=weather,
                     cam={'in': 'track', 'eye': [[0, 38, right, 2.3], [1, 35, right, 2.3]], 'look': [[0, 4, 0, 2.2], [1, 8, 0, 2.2]]})
     grid = [[metro('Kivenlahti'), train('Aviapolis', 'P-0', 4.6), tram('Kalasatama', '13-0'), metro('Siilitie', -20, -3.7, hour=17, hide=[])],
-            [train('Huopalahti', 'P-0', 4.6), metro('Itäkeskus', 26, -7, hide=[]), metro('Lauttasaari', 32), tram('Huutokonttori', '9-0', hour=16)],
+            [train('Huopalahti', 'P-0', 4.6), metro('Itäkeskus', 26, -7, 2.65, hide=[]), metro('Lauttasaari', 32), tram('Huutokonttori', '9-0', hour=16)],
             [metro('Tapiola', 27, -7), tram('Karhupuisto', '9-0', hour=22, weather=WET), train('Pasila', 'P-0', 4.2), metro('Urheilupuisto')],
             [train('Leppävaara', 'E-0', 4.6), metro('Aalto-yliopisto', 40), tram('Nihti', '12-0', hour=20), train('Tuomarila', 'U-0', -4)],
             [metro('Kamppi', 32), train('Kivistö', 'P-0', 3.3), tram('Kaivopuisto', '3-1', hour=18, weather=SUN), metro('Hakaniemi', 30, -5.4, 3, stock='M100')],
@@ -182,11 +183,12 @@ def board():
             shot('white', 4, '4-0', stop('4-0', 'Kansallismuseo', 90), 10, 8.1, 40, sky=SNOW, hide=['people'], cam={'in': 'track', 'eye': [[0, 45, 2.7, 1.7], [4, 43.5, 2.7, 1.7]], 'look': [[0, 18, 0, 2.2], [4, 32, 0, 2.1]]}),
             shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, 2.7, 1.1], [2, 19, 2.7, 1], [4, 6.5, 2.9, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
-        (8, 'Drive, ride, walk', [
-            shot('cabtram', 4, '5-0', stop('5-0', 'Tove Janssonin', 12), 12, 13, 64, view='cab', angle=[.02, -.03], sky=SUN),
+        (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .02], sky=FALL, warm=3),
-            shot('seat', 4, '12-0', bridge, 14, 20.6, 62, view='saloon', seat=24, angle=[-2.1, .02], sky=sky('summer', 'clear', hour=[[0, 4.6]])),
-            person('walk', 4, '', '4-0', stop('4-0', 'Lasipalatsi', -60), [[0, -4, -.65, 1.7], [4, -3.4, -.65, 1.7]], [[0, 6, 0, 1.5]], 12.5, 55, sky=SUN),
+            shot('seat', 4, '12-0', bridge, 14, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
+            shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13, 46, scene='person', tracksBehind=True, warm=.3, sky=SUN,
+                 cam={'in': 'person', 'eye': [[0, -.85, -3.2, 1.26]], 'look': [[0, .15, 0, 1]]}),
+            cycles.ride('cycle', 4, cycles.bridge),
         ]),
         (12, 'On your phone', [
             # phone.py makes it from what is on its glass and the first two beats of the ride.
@@ -195,13 +197,13 @@ def board():
         ]),
         (14, 'From the trains to the Metro', [
             shot('take', 6, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], skip=2*kit.BEAT, cam=dict(**WORLD, **hall)),
-            shot('compass', 10, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], cam=dict(**WORLD, **compass)),
-            station('deep', 4, 'Rautatientori', [[0, 21.4, -6, 3.5], [4, 5, -4.7, 2.9]], [[0, -20, -4.6, 2.6], [4, -34, -4, 2.2]], hide=['water']),
+            shot('compass', 8, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], cam=dict(**WORLD, **compass)),
+            station('deep', 6, 'Rautatientori', [[0, 21.4, -6, 3.5], [6, 5, -4.7, 2.9]], [[0, -20, -4.6, 2.6], [6, -34, -4, 2.2]], hide=['water']),
         ]),
         (19, 'Ticket?', [
             # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
             kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clear',
-                    throw=dict(kind='snow', far=22, toward=[325, -20], up=2.2, fov=48)),
+                    throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=48)),
             station('kaitaa', 2, 'Kaitaa', [[0, 25, -8, 3.6], [2, 21, -8.1, 4.6]], [[0, -14, -5, 5.6], [2, -24, -4, 6]], hide=['water']),
         ]),
         (23, 'Stations and stops', [
@@ -220,7 +222,8 @@ def board():
                  cam={'in': 'track', 'eye': [[0, 32.9, 11.8, 5.1], [2, 28.9, 12.8, 6.2]], 'look': [[0, 7.2, -2.8, 2.2], [2, 6.2, -3.8, 2]]}),
             dict(name='mosaic', kind='tiles', frames=8*kit.BEAT, tiles=tiles()),
         ]),
-        (29, 'Night', [
+        (29, 'City bikes', cycles.sequence()),
+        (35, 'Night', [
             # The render of the first trailer: contact on the third beat, and the street lights up on the fifth.
             dict(name='wire', kind='render', frames=4*kit.BEAT, of=[]),
             # Dark, and most shops are still open.
@@ -233,12 +236,9 @@ def board():
             kit.lux('orbit', 4, 372.34, 261.87, 1.85, -1.46),
             platform('pasila', 4, 47336, 18, [[0, 8, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
         ]),
-        (34, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
-        (36, 'Flat out', [
+        (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
+        (42, 'Flat out', [
             shot('under', 2, '1-0', 4470, 12, 13, 58, sky=SUN, cam=dict(eye=[[0, 30, -4.6, 1.3], [2, 21, -4.4, 1.4]], look=[[0, 0, 0, 2.8]])),
-            # Four in the afternoon is the busiest hour of the day on Ring I.
-            shot('ring', 4, *IDLE, 16, 34, sky=SUN, warm=8,
-                 cam=dict(**WORLD, eye=[[0, -4200, 24.5, -7219], [4, -4020, 20.5, -7217]], look=[[0, -4120, 18, -7219], [4, -3930, 16.2, -7219]], roll=[[0, 5], [4, -3]])),
             # Along a kerb full of cars in Vallila, while a tram goes by.
             shot('kerb', 2, '9-0', 5268, 10, 17.4, 50, sky=SUN, warm=4,
                  cam=dict(**WORLD, eye=[[0, *rail('9-0', 5303.5, 5.2, 1.75)], [2, *rail('9-0', 5299.5, 5.2, 1.65)]], look=[[0, *rail('9-0', 5281, .6, 1.3)], [2, *rail('9-0', 5277, .4, 1.3)]])),
@@ -253,7 +253,7 @@ def board():
             # Its last two beats melt into the map.
             shot('bridge', 14, '12-0', bridge, 14, 21.6, 56, tail=2*kit.BEAT, sky=sky('summer', 'clouds', hour=[[0, 21.95]], air=[[0, 1], [7, 1], [13, .2]]), shade=dict(at=[*rail('12-0', bridge+90)], half=330), cam=dict(**WORLD, **up)),
         ]),
-        (44.5, 'All of it', [
+        (49.5, 'All of it', [
             # atlas.py follows the camera of the bridge for two beats and then goes its own way.
             dict(name='home', kind='render', frames=18*kit.BEAT, of=[]),
         ]),
@@ -265,9 +265,11 @@ def board():
 WORDS = [
     ('rise', 0, 6, 'line', 'This is Helsinki.', ''),
     ('rise', 10, 6, 'line', 'You can get on.', ''),
-    ('cabtram', 0, 8, 'line', 'Drive', ''),
+    ('cabtrain', 0, 4, 'line', 'Drive', ''),
     ('seat', 0, 4, 'line', 'Ride', ''),
     ('walk', 0, 4, 'line', 'Walk', ''),
+    ('cycle', 0, 4, 'line', 'Cycle', ''),
+    ('borrow', 0, 4, 'fact', '542 city bike stations', ''),
     ('sign', 0, 4, 'line', 'Real departures and delays', ''),
     ('phone', 0, 6, 'line', 'On your phone too', ''),
     ('take', 0, 0, 'place', 'Helsinki Central', ''),
@@ -281,12 +283,12 @@ WORDS = [
 ]
 # The 30-second cut: bar of its music, shot, first beat in it, beats.
 SHORT = [
-    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'white', 0, 2), (6, 'banaani', 2, 2), (8, 'cabtram', 0, 2), (8, 'walk', 0, 2),
+    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'white', 0, 2), (6, 'banaani', 2, 2), (8, 'cycle', 0, 2), (8, 'walk', 0, 2),
     (11, 'niittykumpu', 0, 1), (11, 'finnoo', 0, 1), (11, 'mosaic', 0, 2), (18, 'ticket', 0, 3), (18, 'ticket', 5, 1), ('wind', 'ticket', 6, 4),
     (35, 'korkeasaari', 0, 2), (35, 'koff', 0, 2), (36, 'spring', 0, 1), (36, 'summer', 0, 1), (36, 'autumn', 0, 1), (36, 'winter', 0, 1), (39, 'bridge', 0, 8), ('up', 'bridge', 10, 4), ('home', 'home', 14, 4),
 ]
 # Loud notes and hits of the tune, by bar, in beats. A cut on one of them, or on the beat of the drums, lands.
-HITS = {13: [0, 1.5, 2.5, 3, 3.5], 19: [0, 2.75], 21: [2], 22: [0, 2], 23: [0, 1, 2], 24: [0, 2], 25: [0, 2], 26: [0], 27: [0, 1, 2, 3], 28: [0, 1, 2, 3], 40: [0, 1, 2, 3], 43: [0]}
+HITS = {13: [0, 1.5, 2.5, 3, 3.5], 19: [0, 2.75], 21: [2], 22: [0, 2], 23: [0, 1, 2, 3], 24: [0, 2], 25: [0, 2], 26: [0, 2], 27: [0, 1, 2, 3], 28: [0, 1, 2, 3], 45: [0, 1, 2, 3], 48: [0]}
 
 
 def houses(x, z):
@@ -331,6 +333,16 @@ def check(rows):
     for bar, part, shots in rows:
         if at != (bar-1)*4:
             faults.append(f'{part} starts at beat {at}, bar {bar} at {(bar-1)*4}')
+        for grid in (s for s in shots if s['kind'] == 'tiles'):
+            for cell in range(grid.get('columns', 2)**2):
+                cursor = 0
+                for beat, corner, tile in grid['tiles']:
+                    if corner == cell:
+                        if beat*kit.BEAT != cursor:
+                            faults.append(f"{tile['name']} leaves a gap or overlaps another tile")
+                        cursor += tile['frames']
+                if cursor != grid['frames']:
+                    faults.append(f"{grid['name']} cell {cell} ends at frame {cursor}")
         for s in [t for m in shots for t in (m, *(q[2] for q in m.get('tiles', [])))]:
             beats, tile = s['frames']/kit.BEAT, s['name'].startswith('t-')
             if not tile:
@@ -356,8 +368,8 @@ def check(rows):
                 faults.append(f"{s['name']} stands in {', '.join(map(str, stuck))}")
             s['turn'] = round(max(turns), 0) if turns else None
             at += 0 if tile else beats
-    if at != 192:
-        faults.append(f'{at} beats, the music has 192')
+    if at != 212:
+        faults.append(f'{at} beats, the music has 212')
     ends = 0, ''
     for name, b, n, kind, text, _ in sorted(WORDS, key=lambda w: where[w[0]][0]+w[1]):
         start = where[name][0]+b

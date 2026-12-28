@@ -26,12 +26,18 @@ def export(web):
     from export import EXPORT
     from graphics import IMPORTS
     poses = """
- const parts=[];tram.group.traverse(o=>{if(!o.isMesh)parts.push(o)})
- const read=o=>[...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()]
- const set=h=>{tram.update({speed:0,doors:0,night:.75,wireHeight:h});return parts.map(read)}
- const low=set(3.98),high=set(5.5),moving=parts.filter((_,i)=>low[i].some((v,j)=>Math.abs(v-high[i][j])>1e-6))
- moving.forEach((o,i)=>{o.name='pantograph'+i})
- window.poses=Array.from({length:HEIGHTS},(_,k)=>{set(3.98+1.52*k/(HEIGHTS-1));return Object.fromEntries(moving.map(o=>[o.name,read(o)]))})
+ const collectors=[]
+ tram.group.traverse(o=>{if(o.isMesh&&o.parent.name==='Collector')collectors.push(o)})
+ const set=h=>tram.update({speed:0,doors:0,night:.75,wireHeight:h})
+ const read=o=>Array.from(o.geometry.attributes.position.array)
+ set(3.98)
+ const low=collectors.map(read)
+ set(5.5)
+ const moving=collectors.filter((o,i)=>read(o).some((v,j)=>Math.abs(v-low[i][j])>1e-6))
+ if(moving.length!==1)throw Error('Expected one moving collector')
+ const arm=moving[0]
+ arm.name='pantograph'
+ window.poses=Array.from({length:HEIGHTS},(_,k)=>{set(3.98+1.52*k/(HEIGHTS-1));return read(arm)})
 """.replace('HEIGHTS', str(HEIGHTS))
     marker = ' tram.group.traverse(o=>{\n   if(!o.isMesh)return'
     assert marker in EXPORT
@@ -53,7 +59,7 @@ def ease(x):
 
 def scene(width, metal=True):
     import bpy
-    from mathutils import Quaternion, Vector
+    from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -145,17 +151,24 @@ def scene(width, metal=True):
     # The shoe that slides on the wire is the part that ends up highest.
     poses = json.loads((OUT/'poses.json').read_text())
 
+    arm = bpy.data.objects['pantograph']
+    # glTF may reorder vertices. Match each to its raised position on import.
+    def points(row):
+        return [(x, -z, y) for x, y, z in zip(row[::3], row[1::3], row[2::3])]
+    raised = points(poses[-1])
+    index = {tuple(round(v, 5) for v in point): i for i, point in enumerate(raised)}
+    vertices = arm.data.vertices
+    order = [index[tuple(round(v, 5) for v in vertex.co)] for vertex in vertices]
+
     def raise_to(up):
-        for name, (x, y, z, qx, qy, qz, qw, sx, sy, sz) in poses[min(HEIGHTS-1, round(up*(HEIGHTS-1)))].items():
-            ob = bpy.data.objects[name]
-            ob.rotation_mode = 'QUATERNION'
-            ob.location = (x, -z, y)
-            ob.rotation_quaternion = Quaternion((qw, qx, -qz, qy))
-            ob.scale = (sx, sz, sy)
-    raise_to(1)
-    bpy.context.view_layer.update()
-    shoe = max((bpy.data.objects[n].matrix_world.translation for n in poses[-1]), key=lambda v: v.z)
-    along, top = shoe.y, shoe.z+.02
+        pose = points(poses[round(up*(HEIGHTS-1))])
+        for vertex, i in zip(vertices, order):
+            vertex.co = pose[i]
+        arm.data.update()
+
+    highest = [arm.matrix_world @ Vector(p) for p in raised if p[2] > 5.49]
+    shoe = sum(highest, Vector()) / len(highest)
+    along, top = shoe.y, max(p.z for p in highest)
     print('SHOE', tuple(shoe), flush=True)
 
     # The current itself: a glow at a moving point on the contact wire.
