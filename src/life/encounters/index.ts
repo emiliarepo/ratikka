@@ -146,7 +146,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     rave=gathering?.rave
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
-    if(sunshine(ctx,eye,clock,blocked))group.visible=true
+    if(sunshine.draw(ctx,eye,clock,blocked))group.visible=true
     if(digging(ctx,eye,clock,blocked))group.visible=true
     if(neighbour(ctx,eye,clock,game?.walker??ctx.walker))group.visible=true
     if(setPieces(eye,ground,ctx,clock,blocked,
@@ -196,7 +196,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     pool.flush()
     return speaker
   }
-  return {group,update,get rave(){return rave},
+  return {group,update,freeWindow:sunshine.windows,get rave(){return rave},
     /** Everybody in the encounters of the last frame. */
     cast:people.cast,
     /** What the scenes lit in the last frame. */

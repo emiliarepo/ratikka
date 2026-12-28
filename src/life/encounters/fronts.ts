@@ -84,7 +84,7 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
     box(0x905637,0,.75,0,.62,.06,.65)
     for(const s of [-1,1])ball(0xfaf1d9,s*.19,.832,0,.057,.063,.057)
   })
-  return (ctx:HetkiFrame,eye:Spot,clock:number,blocked:(p:Spot,r:number)=>boolean)=>{
+  function select(ctx:HetkiFrame,eye:Spot,clock:number){
     if(ctx.season!=='spring'||ctx.weather!=='clear'||ctx.hour<10||ctx.hour>17||!ground.tiles||!fronts)return false
     const sun=sunPosition(Math.floor(clock/60)/60,'spring'),yaw=Math.atan2(-sun.x,-sun.z)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
@@ -114,6 +114,15 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
             if(sunlit(ground,x+.78*dz,p.y+1.18,z-.78*dx,sun))front.push(n+8)
           }
           const left=Number.isFinite(places[0])
+          // When fewer than eight places are sunny, keep the others seated
+          // at the edge of the shade until the whole terrace closes.
+          if(front.length||places.some(Number.isFinite)){
+            const missing=places.filter(Number.isNaN).length
+            for(let i=0;i<8&&front.length<missing;i++){
+              const slot=left?8+i:15-i
+              if(!front.includes(slot))left?front.push(slot):front.unshift(slot)
+            }
+          }
           if(left)front.reverse()
           for(let i=0;i<8;i++){
             const n=left?7-i:i
@@ -125,27 +134,43 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
         }
         const seats=p.places!
         if(!seats.some(Number.isFinite))continue
-        for(let n=0;n<8;n++){
-          const here=seats[n],then=p.previous![n],tableAt=(n-3)*1.1
-          if(!(n%2))table(transform(null,p.x+tableAt*dx,p.y,p.z+tableAt*dz,0,p.yaw))
-          if(!Number.isFinite(here))continue
-          const t=smooth((clock%60)/4),moving=t<1&&Number.isFinite(then)&&then!==here
-          const slot=moving?then%8+(here%8-then%8)*smooth((t-.18)/.82):here%8
-          const along=(slot-3.5)*1.1
-          const r=moving?.78*(then>=8?1:smooth(t/.18))*(here>=8?1:smooth((1-t)/.18)):here>=8?.78:0
-          const a=p.x+along*dx+r*dz,b=p.z+along*dz-r*dx
-          if(blocked({x:a,y:p.y,z:b},.49))continue
-          const id=castId(p.id,n),hop=moving?.085*Math.abs(Math.sin(t*Math.PI*5)):0
-          const seat=transform(null,a,p.y+hop,b,0,yaw)
-          chair(seat)
-          if(n%4===0)rug(seat)
-          people.draw({id,x:a,y:p.y+hop,z:b,yaw,pose:'sit',seat:.46,tall:1,sunbath:true,
-            look:[0,moving?-.2:Math.asin(sun.y)*.65],
-            hands:moving?{left:[-.27,.74,.1],right:[.27,.74,.1]}:undefined},clock)
-        }
-        return true
+        return {p,seats,dx,dz,yaw,sun}
       }
     }
     return false
   }
+  function windows(ctx:HetkiFrame,eye:Spot){
+    const site=select(ctx,eye,ctx.clock??ctx.time)
+    if(!site)return
+    const {p,dx,dz}=site
+    return (spot:Spot)=>{
+      const x=spot.x-p.x,z=spot.z-p.z
+      return Math.abs(x*dx+z*dz)>4.65||Math.abs(x*dz-z*dx)>1.5||Math.abs(spot.y-p.y)>2
+    }
+  }
+  function draw(ctx:HetkiFrame,eye:Spot,clock:number,blocked:(p:Spot,r:number)=>boolean){
+    const site=select(ctx,eye,clock)
+    if(!site)return false
+    const {p,seats,dx,dz,yaw,sun}=site
+    for(let n=0;n<8;n++){
+      const here=seats[n],then=p.previous![n],tableAt=(n-3)*1.1
+      if(!(n%2))table(transform(null,p.x+tableAt*dx,p.y,p.z+tableAt*dz,0,p.yaw))
+      if(!Number.isFinite(here))continue
+      const t=smooth((clock%60)/4),moving=t<1&&Number.isFinite(then)&&then!==here
+      const slot=moving?then%8+(here%8-then%8)*smooth((t-.18)/.82):here%8
+      const along=(slot-3.5)*1.1
+      const r=moving?.78*(then>=8?1:smooth(t/.18))*(here>=8?1:smooth((1-t)/.18)):here>=8?.78:0
+      const a=p.x+along*dx+r*dz,b=p.z+along*dz-r*dx
+      if(blocked({x:a,y:p.y,z:b},.49))continue
+      const id=castId(p.id,n),hop=moving?.085*Math.abs(Math.sin(t*Math.PI*5)):0
+      const seat=transform(null,a,p.y+hop,b,0,yaw)
+      chair(seat)
+      if(n%4===0)rug(seat)
+      people.draw({id,x:a,y:p.y+hop,z:b,yaw,pose:'sit',seat:.46,tall:1,sunbath:true,
+        look:[0,moving?-.2:Math.asin(sun.y)*.65],
+        hands:moving?{left:[-.27,.74,.1],right:[.27,.74,.1]}:undefined},clock)
+    }
+    return true
+  }
+  return {draw,windows}
 }
