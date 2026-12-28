@@ -14,13 +14,13 @@
   <a href="https://tramdle.emiliarepo.dev/">Tramdle Daily Puzzle</a>
 </p>
 
-Step into the cab of a Helsinki tram, ride the Metro out to Espoo or catch a commuter train around the airport loop and west to Kauklahti. Whenever something catches your eye, step off, wander the streets and station halls on foot, and board whatever rolls in next. [Play in your browser](https://ratikka.emiliarepo.dev/) (and watch the trailer) on a computer, phone or [gamepad](docs/controls.md#gamepad), or [play offline](#play-offline).
+Step into the cab of a Helsinki tram, ride the Metro out to Espoo or catch a commuter train around the airport loop and west to Kauklahti. Whenever something catches your eye, step off, wander the streets and station halls on foot, and board whatever rolls in next. [Play in your browser](https://ratikka.emiliarepo.dev/) on a computer, phone or [gamepad](docs/controls.md#gamepad), watch the trailer there, or [play offline](#play-offline).
 
 ![A line 12 tram crossing Kruunuvuorensilta at sunset](docs/images/bridge.jpg)
 
 ## Around the region
 
-Start on the [trip page](docs/interface.md#choosing-a-trip): pick a line by colour, click a stop on the map or search for a place, then choose **Drive**, **Ride** or **Walk**. On the live map (**M**), trams and trains keep moving while your trip is paused, so you can tap one to board it on its way.
+Pick a line, stop or place on the [trip page](docs/interface.md#choosing-a-trip), then choose **Drive**, **Ride** or **Walk**. On the live map (**M**), trams and trains keep moving while your trip is paused; tap any vehicle to board it.
 
 - **Trams** run on lines 1 to 13 and 15, with 1T and 5T at weekends.
 - **Metro** serves 30 stations, with M1 from Kivenlahti to Vuosaari and M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
@@ -31,7 +31,7 @@ Start on the [trip page](docs/interface.md#choosing-a-trip): pick a line by colo
 
 ![A purple and white Sm5 commuter train on the I line at Helsinki Central, with a green train on the far platforms](docs/images/train.jpg)
 
-Alongside the purple Sm5, the 106-metre green Sm7, older Sm4 and weekday-rush Sm2 share the main line with InterCity, Pendolino and night trains, which stop at Helsinki Central, Pasila and Tikkurila and rush past other platforms behind a warning chime.
+Alongside the purple Sm5, the 106-metre green Sm7, older Sm4 and weekday-rush Sm2 share the main line with InterCity, Pendolino and night trains. Long-distance trains call at Helsinki Central, Pasila and Tikkurila and pass other platforms behind a warning chime.
 
 ![Double-deck InterCity trains, a Pendolino, an Sm2 and an Sm5 under the glass roof of Helsinki Central](docs/images/intercity.jpg)
 
@@ -41,17 +41,17 @@ Step off to wander the rebuilt stations on foot, from the vaulted hall and lit A
 
 ## Today’s Helsinki
 
-New trips start in [today’s Helsinki](docs/interface.md#now-in-helsinki) season, weather and clock, or you can set your own. While the game follows Helsinki, commuter and long-distance trains run as late as the real ones, and station boards show their tracks, delays and cancellations. Rain leaves wet puddles that slowly dry, while winter piles ploughed snowbanks beside the tracks, sends orange plough tractors down the streets and makes the rails slippery enough to call for sand.
+New trips start in [today’s Helsinki](docs/interface.md#now-in-helsinki) season, weather and clock, or you can set your own. While following Helsinki, commuter and long-distance trains match real delays, and station boards show their tracks, delays and cancellations. Rain leaves puddles that dry over time; winter piles snowbanks beside the tracks, sends orange plough tractors down the streets and makes rails slippery enough to need sand.
 
 ![A line 12 tram beside rough ploughed snowbanks in low winter sun](docs/images/snow.jpg)
 
 ## Tickets and street life
 
-Press **L** at a stop or on board for a free ticket, because two very serious [ticket inspectors](docs/events.md#ticket-inspectors) sometimes climb aboard. Outdoors, they send fare-dodgers flying into a hedge or snowbank; indoors, they bring out curling brooms and curl you along the platform. Try to board an InterCity or Pendolino, and they explain why HSL tickets are not valid there either.
+Press **L** at a stop or on board for a free ticket; two [ticket inspectors](docs/events.md#ticket-inspectors) sometimes board. Outdoors, they send fare-dodgers flying into a hedge or snowbank; indoors, they bring out curling brooms and curl you along the platform. Try to board an InterCity or Pendolino, and they explain why HSL tickets are not valid there either.
 
-![Two ticket inspectors with curling brooms beside a red M300 train at Urheilupuisto Metro station](docs/images/inspectors.jpg)
+![Two ticket inspectors with curling brooms beside an orange M300 train at Urheilupuisto Metro station](docs/images/inspectors.jpg)
 
-Shopping streets bustle with walkers, prams and wheelchairs under balconies and framed windows, while rounder cars, bending lorries and lit buses roll past after dark.
+Shopping streets fill with walkers, prams and wheelchairs, while cars, articulated lorries and lit buses roll past after dark.
 
 ![Helsinginkatu at autumn dusk, with a lit tram at the stop, people on the platform, street lamps in the red trees and lit windows above](docs/images/dusk.jpg)
 
@@ -61,22 +61,22 @@ Keep an eye on the streets too. [Street scenes](docs/events.md) come and go with
 
 ## Driving and controls
 
-Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timekeeping, smoothness, doors and speed. To pause and look around, press **N** for [photo mode](docs/controls.md#photo-mode) to adjust the sky and lens, or **G** for [Bird mode](docs/controls.md#bird-mode) to fly above the city. Both hold your journey until you return.
+Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timekeeping, smoothness, doors and speed. Press **N** for [photo mode](docs/controls.md#photo-mode) to adjust the sky and lens, or **G** for [Bird mode](docs/controls.md#bird-mode) to fly above the city; both pause your journey until you return.
 
 ![The view from a Valmet tram cab in heavy rain on an evening along Aleksanterinkatu](docs/images/cab.jpg)
 
 | Action | Keyboard and mouse |
 | --- | --- |
 | Drive | Hold **W** for power, **S** to brake and **F** for emergency brake. **Space** operates doors, **B** rings the bell, **R** changes ends when stopped and **E** sands slippery rails. See the [X54 desk](docs/controls.md#x54-drivers-desk). |
-| Walk or ride | Move with **WASD** and drag to look. Press **E** to board, sit, stand or step off, **L** for a ticket and **T** to wait at a stop. See [all controls](docs/controls.md). |
+| Walk or ride | Move with **WASD** and drag to look. Press **E** to board, sit, stand or step out, **L** for a ticket and **T** to wait at a stop. See [all controls](docs/controls.md). |
 | Cycle | Press **E** at a yellow rack to take or return a bike. Pedal with **W**, brake with **S**, steer with **A** and **D**, and ring with **B**. Cross tram rails at a good angle. |
-| Map and pause | Press **M** for the live map and **P** to pause or resume. |
+| Map and pause | Press **M** for the live map and **Esc** or **P** to pause or resume. |
 
 On touchscreens, use the movement pad and drag elsewhere to look, with touch pedals for driving. If a trip fails to load, see [open issues](https://github.com/emiliarepo/ratikka/issues) or [report it](https://github.com/emiliarepo/ratikka/issues/new/choose).
 
 ## Play offline
 
-Desktop previews for macOS (Apple silicon), Windows (x64) and Linux (x64) live on the [releases page](https://github.com/emiliarepo/ratikka/releases). Each archive packs the whole city (about 1.3 GB) to run offline. Both the web and desktop versions draw with WebGPU and fall back to WebGL 2.
+Desktop builds for macOS (Apple silicon), Windows (x64) and Linux (x64) are on the [releases page](https://github.com/emiliarepo/ratikka/releases). Each archive packs the whole city (about 1.3 GB) to run offline. Both the web and desktop versions draw with WebGPU and fall back to WebGL 2.
 
 Because the previews are unsigned, your system asks you to confirm on first launch. They do not update themselves, though the main menu tells you when a newer version is ready to download. See [installation notes](desktop/INSTALL.md) for each system.
 
