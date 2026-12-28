@@ -31,6 +31,7 @@ from compiler.layout import PATH_WIDTH, PAVE, ROAD_WIDTH, width  # noqa: E402
 from compiler.road_decks import DRAWN, SEAT  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.regional_rail import decks as slabs_below  # noqa: E402
+from compiler.tunnel_mouths import SHUT  # noqa: E402
 from scripts import metro_room  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
@@ -69,7 +70,7 @@ LEVEL = 8     # Half metres that it can be level in between
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
 
 
-def mapped(source):
+def mapped(source, driveways=None):
     """Streets and paths that lie on the ground or below it, with half their width, the bridges that a client model
     draws as areas, and the ground of every way that lies on it, stairs too."""
     lines, half, ids, drawn, standing = [], [], [], [], []
@@ -85,6 +86,8 @@ def mapped(source):
             if (len(points) > 1 and (kind in PATH_WIDTH or kind in ROAD_WIDTH) and tags.get('area') != 'yes' and
                     all(tags.get(k, 'no') == 'no' for k in ('tunnel', 'indoor')) and tags.get('layer', '0') in ('0', '1')):
                 line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+                if driveways is not None and kind == 'service' and tags.get('bridge', 'no') == 'no':
+                    driveways.add(ident)
                 standing.append((line, width(tags, kind)/2+SHOULDER, kind == 'steps', tags.get('bridge', 'no') != 'no', ident))
             if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or kind == 'steps' or tags.get('area') == 'yes' or
                     tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
@@ -695,10 +698,43 @@ def flights(ground, ways, rails, decks, standing, rows):
     return places
 
 
+def driveway_ends(ground, ways, tracks, surface):
+    """Continue a level driveway to the foot of a closed tunnel bank. The roof and the track bed stay."""
+    for n, name in enumerate(ways.ids):
+        if name not in SHUT:
+            continue
+        for end in (0, -1):
+            tip = ways.lines[n].coords[end]
+            for m, first in ways.ends[ways.key(tip)]:
+                if m == n or ways.ids[m] not in surface:
+                    continue
+                line = ways.lines[m] if first == 0 else sh.reverse(ways.lines[m])
+                if line.length < OUT:
+                    continue
+                approach = sh.get_coordinates(sh.line_interpolate_point(line, [0, OUT/2, OUT*.75, OUT]))
+                head, *street = ground.at(approach)
+                level = max(street)
+                if not np.isfinite([head, *street]).all() or head-level < ROOM or np.ptp(street) > EASY:
+                    continue
+                # A bank at an entrance can be a real crest on another road.
+                apron = substring(line, TOP, OUT/2).buffer(ways.half[m]+SIDE, cap_style='flat')
+                if any(j not in (n, m) for j in ways.tree.query(apron, predicate='intersects')):
+                    continue
+                area = tracks.beside(apron)
+                if not area.is_empty:
+                    # Keep a bank against the closed end, tapering down to the
+                    # driveway instead of leaving a vertical cut at its head.
+                    def bank(points):
+                        along = sh.line_locate_point(line, sh.points(points))
+                        return np.interp(along, [TOP, 2*TOP], [head, level])
+                    ground.lower(area, bank)
+
+
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
-    *found, drawn, standing = mapped(source)
+    driveways = set()
+    *found, drawn, standing = mapped(source, driveways)
     ways, ground, places = Ways(*found), Ground(stage/'city', keep), []
     paths = read(stage/'city/paths.rc')
     bridges = {}
@@ -717,6 +753,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
             places += more
             if not more:
                 break
+    driveway_ends(ground, ways, rails, driveways)
     for area in drawn:
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
