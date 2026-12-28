@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 3.1.0 · 2026-12-28
+
+- South of Pasila on line 7, two flights of stairs climb the wall. At Suomenlahdentie, a spiral staircase reaches the footpath below.
+- Under Hakamäentie, a false hill beside the railway is gone, and the path between the bridge piers is open.
+- Footpaths and driveways stay level beside retaining walls, and nothing spikes through the railing on the waterfront.
+- On phones, shop signs and street signs turn sharp when you come close again.
+
 ## 3.0.0 · 2026-12-28
 
 - City bikes are here. Take a yellow bike from any of 542 stations in Helsinki, Espoo and Vantaa, ride where you like and return it at another station.
