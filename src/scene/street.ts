@@ -207,8 +207,9 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
-const isClassic=(x:number,z:number,size:number)=>size===1&&x<490&&z> -520
-const poleLight=(p:LinePose,size:number):Lamp=>isClassic(p.x,p.z,size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
+// The lamp register marks path lights with a 5 m post (PARK_SIZE).
+const isClassic=(size:number)=>size===.62
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
   [...xyz(p,1.035,7.89*size),15*size,123*size*size,.95,.92,.88]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
@@ -242,7 +243,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     if(lobby(x,z))continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
     if(type==='light'){
-      light(p,props,lanterns,isClassic(x,z,size),size)
+      light(p,props,lanterns,isClassic(size),size)
       lamps.push(poleLight(p,size))
       if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.73,.73,.12)
     }
