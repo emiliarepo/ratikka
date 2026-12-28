@@ -288,3 +288,31 @@ test('sauna steam follows the opening door and the people coming out',()=>{
   assert.deepEqual(at(22),[])
   h.dispose()
 })
+
+test('the shore path overlooks level inland ice, away from open sea and bridge decks',async()=>{
+  const {fishingBay}=await import('../web/life/encounters/fishing.js')
+  const shore=()=>[[70,80,110,80] as const]
+  const water=(y:number,bridge=false)=>({surface:(x:number,z:number)=>({
+    x,z,y:z<83?y+.4:y,kind:z<83?'gravel':bridge&&x>85?'bridge':'water',
+    id:z<83?9:255,blocked:z>=83,tile:'0_0'})})
+  const bay=fishingBay(water(23),shore,0,0)
+  assert.ok(bay&&bay.y===23)
+  assert.equal(fishingBay(water(0),shore,0,0),null)
+  assert.equal(fishingBay(water(23,true),shore,0,0),null)
+  assert.equal(fishingBay(water(23),()=>[],0,0),null)
+  const tile={plants:[],props:[],ground:new Uint8Array([255])}
+  const ground={...water(23),tiles:new Map([['0_0',tile]])}
+  const h=createHetki({paths:{platforms:[]},routes:{},ground,ways:shore,pieces:[]})
+  const at=(time:number,season='winter')=>{
+    h.update({season,time,hour:11},{...bay.bank,y:25})
+    return h.cast.map(p=>[p.id,p.x,p.z,p.pose])
+  }
+  assert.equal(at(0,'spring').length,0)
+  const still=at(2)
+  assert.equal(still.length,3)
+  assert.deepEqual(at(32),still)
+  assert.equal(at(40)[0][3],'walk')
+  assert.equal(at(44)[0][3],'stand')
+  assert.deepEqual(at(54),still)
+  h.dispose()
+})
