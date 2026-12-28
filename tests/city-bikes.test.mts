@@ -53,7 +53,6 @@ test('walk up, take a bike, ride 30 m and accept a return at every paved rack',{
   }
   function depart(row:typeof stations[number]){
     const game=new Session(fixture.routes,fixture.table,ground)
-    game.bikesEnabled=true
     const furnish=()=>{
       const bodies:Solid[]=[]
       draw(row,45,bodies,false)

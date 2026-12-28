@@ -6,6 +6,19 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.0.0',
+    date:'2026-12-28',
+    notes:[
+      'City bikes are here. Take a yellow bike from any of 542 stations in Helsinki, Espoo and Vantaa, ride where you like and return it at another station.',
+      'Yellow dots on the map show the stations. Zoom in to see how many bikes each one has.',
+      'Cross tram rails at a wide angle, or the front wheel slips. If a tram waits behind you, your rider pulls over to let it pass.',
+      'Street trees have fuller, deeper crowns with loose leaves at the tips, and parked cars have tinted windows and real seats.',
+      'Streets show asphalt repairs, tar seams, worn wheel paths and rain-dark gutters. The sea is blue-grey again and reflects the clouds.',
+      'On a phone, buttons also answer after a long press.',
+      'The front page has a new trailer, with bikes in it.'
+    ]
+  },
+  {
     version:'2.43.0',
     date:'2026-12-28',
     notes:[

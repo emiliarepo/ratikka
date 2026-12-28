@@ -76,7 +76,6 @@ for(const hz of [15,60]){
     const station={...stations[0],x:300,z:5}
     const {game}=replay(hz,PATIENCE+3,(_,g)=>{
       if(g.hire.active)return
-      g.bikesEnabled=true
       g.hire.use({label:'Take a bike',station,near:0},g.walker!)
       if(mode==='pushing')g.hire.use({label:'Get off'},g.walker!)
       if(mode==='creeping')g.bicycle!.speed=1.5
@@ -89,7 +88,6 @@ for(const hz of [15,60]){
     const station={...stations[0],x:300,z:0}
     const {game,seen}=replay(hz,75,(time,g)=>{
       if(g.bicycle)return
-      g.bikesEnabled=true
       g.hire.use({label:'Take a bike',station,near:0},g.walker!)
       return {x:300,z:0}
     })

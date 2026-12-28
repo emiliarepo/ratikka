@@ -241,6 +241,7 @@ function credits(back:boolean){
     <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
     <h3>Network and timetable</h3>
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
+    <p>City bike stations: <a href="https://hri.fi/data/en_GB/dataset/hsl-n-kaupunkipyoraasemat" target="_blank" rel="noopener">HSL</a> and the City of Vantaa, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Racks are placed to fit the street, and the number of bikes is simulated.</p>
     <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
     <h3>Weather</h3>
     <p>Current weather from the <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">Finnish Meteorological Institute</a> open data, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified to one of six skies.</p>
