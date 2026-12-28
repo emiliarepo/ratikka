@@ -19,7 +19,7 @@ const house=(kind:string,extra:object={})=>({id:'balcony',kind,seed:7,floors:5,y
   rings:[[[[80,90],[112,90],[112,102],[80,102]]]],...extra})
 const tile=(height:number):Tile=>({x:0,z:0,key:'0_0',factor:1,dim:194,ground:new Uint8Array(194**2),h:new Int16Array(193**2).fill(height),
   blocked:new Uint8Array(4657),buildings:[]}) as unknown as Tile
-const doors=(b:ReturnType<typeof house>)=>paintedWalls(b,96,96)!.walls.flatMap(w=>w.openings.filter(o=>o.balcony))
+const doors=(b:ReturnType<typeof house>,height=0)=>paintedWalls(b,96,96,undefined,tile(height).h)!.walls.flatMap(w=>w.openings.filter(o=>o.balcony))
 const build=(b:ReturnType<typeof house>,height=0)=>{const out:Instance[]=[];hangingBalconies(b as never,b,tile(height),undefined,out);return out}
 /** Parts that reach further out than a railing at the door. */
 const reach=(parts:readonly Instance[])=>parts.filter(([m])=>Math.abs(m.elements[14]-96)>6.3)
@@ -42,9 +42,14 @@ test('a balcony hangs clear of the people below, and a door without one gets a r
   const free=reach(build(house('functional')))
   assert.ok(free.length)
   for(const [m] of free)assert.ok(m.elements[13]>4.2)
-  const b=house('functional'),parts=build(b,1400)
+  const b=house('functional'),parts=build(b,600)
+  const exposed=doors(b,600)
+  assert.equal(exposed.length,doors(b).length)
+  assert.ok(exposed.length)
   assert.equal(reach(parts).length,0,'the ground is too near')
-  assert.equal(parts.length,doors(b).length*3)
+  assert.equal(parts.length,exposed.length*3)
+  assert.equal(doors(b,1400).length,0)
+  assert.equal(build(b,1400).length,0,'a buried doorway needs no railing')
 })
 
 test('close phone windows have a thin folded sill and no bars over the plaster or arch',()=>{
