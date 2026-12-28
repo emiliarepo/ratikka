@@ -214,7 +214,7 @@ export class Player{
       this.connecting=undefined
       this.metroFailed=true
       console.warn('Metro unavailable',error)
-      tell('The metro could not load. Check the connection and try again.')
+      tell('Metro could not load. Check your connection and try again.')
     })
   }
 
@@ -313,7 +313,7 @@ export class Player{
       // The planner came before the city, and still asks the start page for its journeys.
       else if(this.pages.transit)this.pages.transit={service:this.pages.transit.service,launch:options=>void this.startMetro(options)}
     }
-    else if(this.metroFailed)tell('The metro could not load. Check the connection and reload the game.',6000)
+    else if(this.metroFailed)tell('Metro could not load. Check your connection and reload the game.',6000)
     // Start immediately when local policy allows playback. A browser that
     // suspends the context keeps the preference and unlocks on a gesture.
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
@@ -511,7 +511,7 @@ export class Player{
       }catch(error){
         console.warn('Saved metro journey unavailable',error)
         this.stale=true
-        tell('The saved metro journey could not load. Try Continue again.')
+        tell('The saved Metro journey could not load. Try Continue again.')
       }
     })
   }
@@ -1274,7 +1274,7 @@ async function boot(shell?:BootShell){
   else if(shell?.launch&&pending==='continue'&&!continuing){
     await stage.prepare({mode:'menu'})
     player.menu()
-    tell('This saved journey is no longer available.')
+    tell('This saved journey is no longer available. Choose a new trip.')
   }
   else if(pending)void player.action(pending)
   else if(shell?.requested)player.open(shell.requested)
