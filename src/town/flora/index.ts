@@ -53,6 +53,7 @@ export function createFlora(sky?:SkyUniforms) {
   const shapes=[...models.map(geometry),distant(true),distant(false)]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
 
+  const nearby=new Set<(x:number,z:number)=>void>()
   const matrix=new Matrix4(),tint=new Color(),scale=new Vector3()
   // Samples are consumed in a fixed order so tint, size and season stay
   // reproducible at every level of detail.
@@ -70,6 +71,7 @@ export function createFlora(sky?:SkyUniforms) {
   }
 
   function makeTile(plants:readonly Shoot[],level=0,blend:boolean|'small'=false,roots=false) {
+    const paired=initialLevel.compact&&blend===true
     const group=new Group(), buckets=new Map<number,[Shoot,number][]>()
     const patches=roots?new Batch():undefined
     for(const plant of plants) {
@@ -93,10 +95,10 @@ export function createFlora(sky?:SkyUniforms) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
       const card=level===2&&blend!=='small'
-      const mesh=new InstancedMesh(shapes[key],blend==='small'?small:blend?(level===0?near:proxy):materials[level],count)
+      const mesh=new InstancedMesh(shapes[key],paired?materials[2]:blend==='small'?small:blend?(level===0?near:proxy):materials[level],count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count)
       mesh.castShadow=card || level===0 && (woody(key)||key===4)
-      mesh.receiveShadow=level===0
+      mesh.receiveShadow=level===0&&!paired
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
         const [x,y,z,h,,seed,,east,south]=plant
@@ -135,15 +137,55 @@ export function createFlora(sky?:SkyUniforms) {
         for(let i=0;i<ids.length;i++){
           colour(seeds[i],ids[i],level,tint)
           if(winter&&crown[ids[i]]<2)tint.b=-tint.b
+          // The two signs let the phone draw wood and distant portraits
+          // with the same material and the same vertex layout.
+          if(paired){
+            if(level)tint.b=-tint.b
+            else tint.g=-tint.g
+          }
           mesh.setColorAt(i,tint)
         }
         if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true
       }
     }
     recolour()
+    // Submit only trees whose transition can be seen. Repartition the
+    // existing arrays in place, keeping a buffer beyond the fade radius.
+    let lastX=Infinity,lastZ=Infinity
+    function selectNear(x:number,z:number){
+      if((x-lastX)**2+(z-lastZ)**2<16)return
+      lastX=x;lastZ=z
+      for(const [mesh,ids,seeds] of meshes){
+        const transforms=mesh.instanceMatrix,colors=mesh.instanceColor!
+        let n=0,changed=false
+        for(let i=0;i<ids.length;i++){
+          if((transforms.array[i*16+12]-x)**2+(transforms.array[i*16+14]-z)**2>19**2)continue
+          if(i!==n){
+            // Each mesh holds one species. Its seed follows the transform.
+            const seed=seeds[i];seeds[i]=seeds[n];seeds[n]=seed
+            matrix.fromArray(transforms.array,n*16)
+            transforms.copyAt(n,transforms,i)
+            mesh.setMatrixAt(i,matrix)
+            mesh.getColorAt(n,tint)
+            colors.copyAt(n,colors,i)
+            mesh.setColorAt(i,tint)
+            changed=true
+          }
+          n++
+        }
+        mesh.count=n
+        mesh.visible=n>0
+        if(changed)transforms.needsUpdate=colors.needsUpdate=true
+      }
+    }
+    if(paired&&!level){
+      nearby.add(selectNear)
+      selectNear(uniforms.eye.value.x,uniforms.eye.value.z)
+    }
     const contact=patches?.add(group,shade,'Tree roots')
     const disposeTile=()=>{
       if(!tiles.delete(group)) return
+      nearby.delete(selectNear)
       for(const [mesh] of meshes) mesh.dispose()
       contact?.geometry.dispose()
       group.clear()
@@ -177,5 +219,5 @@ export function createFlora(sky?:SkyUniforms) {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,near,proxy,small,map,shade]) resource.dispose()
   }
-  return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

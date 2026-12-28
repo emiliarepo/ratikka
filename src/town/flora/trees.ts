@@ -2,6 +2,7 @@ type Limb=[Vector3,Vector3,number,number,number]
 interface Card {p:Vector3;w:number;h:number;yaw:number;angle:number;tilt:number;shade:number}
 export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
 import { BufferGeometry, Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three'
+import {initialLevel} from '../../render/levels.js'
 import { random } from '../../core/random.js'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
@@ -161,6 +162,7 @@ export function geometry(m:TreeModel,species:number) {
   // Four signed bytes on the shared mesh. The first three point back to the
   // supporting twig, the last varies the fullness of whole clusters together.
   const sprig:number[]=[]
+  let secondary=false,summerOnly=false
   function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number,tip?:Vector3) {
     if(tip){
       const offset=(v:number)=>Math.round(Math.max(-1,Math.min(1,v*3))*127)
@@ -168,13 +170,14 @@ export function geometry(m:TreeModel,species:number) {
     }else sprig.push(0,0,0,0)
     position.push(...p)
     normal.push(...n)
-    uv.push((cell%4+u)/4,1-(Math.floor(cell/4)+v)/4)
+    uv.push((summerOnly?-1:1)*(cell%4+u)/4,(secondary?-1:1)*(1-(Math.floor(cell/4)+v)/4))
     color.push(s,s,s)
   }
   function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
   const bark=(y:number)=>.13+.73*(1-Math.exp(-17*y))
   for(const [a,b,w,v,sides] of m.limbs) {
+    secondary=initialLevel.compact&&id<2&&v===0
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
     // Put the ridge of a bough on top, where it can hold winter snow.
@@ -199,7 +202,23 @@ export function geometry(m:TreeModel,species:number) {
     }
     // Snow sits along the upper face of the wood. Wind leaves short,
     // asymmetric cushions, thinner and less frequent near the tips.
-    if(sides!==8&&w>.002&&(v>0||id===4)&&Math.abs(axis.y)<(id===4?.96:.78)){
+    if(initialLevel.compact&&id<4&&sides!==8&&w>.0009&&Math.abs(axis.y)<.96){
+      // A low rounded drift follows the upper face to the next joint.
+      // Let the two ridges overlap a little at forks and taper at tips.
+      const k=position.length/3
+      const thick=w>.0024
+      for(const t of thick?[-.09,.47,1.08]:[-.09,1.08]){
+        const radius=Math.max(0,w+(v-w)*t)
+        const load=Math.min(1,radius/.003)
+        const crest=1.48+.23*Math.sin(a.y*146+b.x*182+t*6)+load*(t<0?1.32:.67)
+        for(const cross of [-1,0,1]){
+          const round=thick&&t!==.47?.8:1
+          const q=a.clone().lerp(b,t).addScaledVector(side,cross*radius*(.91+.2*load)*round).addScaledVector(right,(cross?.52:crest*round)*radius)
+          vertex(q,right,cell,.5,.92,cross?.81:1.12)
+        }
+      }
+      for(const i of thick?[0,1,3,4]:[0,1])index.push(k+i,k+i+1,k+i+3,k+i+3,k+i+1,k+i+4)
+    }else if(sides!==8&&w>.002&&(v>0||id===4)&&Math.abs(axis.y)<(id===4?.96:.78)){
       const k=position.length/3
       const drift=.5+.5*Math.sin(b.y*157+a.x*23+b.z*127)
       const start=.11*drift,end=v?.95-.35*drift:.79
@@ -219,6 +238,7 @@ export function geometry(m:TreeModel,species:number) {
   // One rounded envelope per species plus a smaller lobe around each twig.
   // Bake the falloff into the shared mesh, independent of wind and camera.
   const centre=[.59,.57,.72,.44,.47][id]
+  const phone=initialLevel.compact&&id<2
   function leaf(q:Vector3,p:Vector3,w:number,h:number,s:number,u:number,v:number) {
     if(id>=5) {
       const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36)
@@ -233,8 +253,12 @@ export function geometry(m:TreeModel,species:number) {
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
     s*=id===4?.67+.42*openness:id<2?.16+1.28*openness**1.6:.35+.78*openness
+    // Keep each spray on its own twig. At arm's length the projected
+    // crown's full spread would put a leaf the size of a hand overhead.
+    if(phone)q.lerp(p,secondary?.52:.39)
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
+  secondary=initialLevel.compact&&id<2
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
   if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
     const {p,w,h,yaw,shade}=m.cards[i],across=radial(yaw,1,0)
@@ -246,12 +270,13 @@ export function geometry(m:TreeModel,species:number) {
     }
     quad(k)
   }
-  for(const {p,w,h,yaw,angle,tilt,shade} of m.cards) {
+  for(const [i,{p,w,h,yaw,angle,tilt,shade}] of m.cards.entries()) {
+    secondary=phone&&i%2===1
     const axis=radial(yaw,1,0)
     const right=radial(yaw+Math.PI/2,1,0).applyAxisAngle(axis,angle)
     const vertical=up.clone().applyAxisAngle(axis,angle).applyAxisAngle(right,tilt)
     const k=position.length/3
-    const curved=id<2
+    const curved=id<2&&!phone
     if(curved) {
       // The centre sits on the twig. Fold the skirt back toward the branch.
       index.push(k,k+1,k+4,k+1,k+3,k+4,k+3,k+2,k+4,k+2,k,k+4)
@@ -270,6 +295,25 @@ export function geometry(m:TreeModel,species:number) {
       leaf(q,p,w,h,shade*(.88+.39*(q.y-p.y)/h),x*.94+.5,.5-y*.94)
     }
     if(curved) leaf(p,p,w,h,shade*.96,.5,.5)
+    if(phone){
+      // A pair of short lateral shoots curls around each outer fork.
+      // Snow and bare twigs belong to the woody centre only.
+      summerOnly=true
+      secondary=false
+      for(const side of [-1,1]){
+        const spread=radial(yaw+side*1.1,1,0)
+        const lift=up.clone().applyAxisAngle(spread,side*.73+angle*.4)
+        const tip=p.clone().addScaledVector(right,w*.21*side).addScaledVector(vertical,h*(.12+.09*side))
+        const start=position.length/3
+        for(const y of [-.5,.5])for(const x of [-.5,.5]){
+          const q=tip.clone().addScaledVector(spread,x*w*.94).addScaledVector(lift,y*h*.91)
+          q.y=Math.min(1,q.y)
+          leaf(q,tip,w,h,shade*(.91+.24*y),x*.94+.5,.5-y*.94)
+        }
+        quad(start)
+      }
+      summerOnly=false
+    }
   }
   const mesh=buffers(position,normal,uv,color,index)
   mesh.setAttribute('sprig',new Int8BufferAttribute(sprig,4,true))
