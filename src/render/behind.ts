@@ -22,23 +22,24 @@ const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m a
 
 /** Finds what stands wholly behind the houses. A phone must not draw it: the graphics driver stores every triangle in the view,
  * seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
-export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly Object3D[],now=()=>performance.now()){
-  const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set(roots)
-  let looks=0,open=true
+export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now()){
+  const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
+  let looks=0,open=true,street=0
   function roof(x:number,z:number){
     const i=Math.floor(x/192),k=Math.floor(z/192),row=tiles.get(i+'_'+k)
     if(!row||row.tile.x!==i*192||row.tile.z!==k*192)return -Infinity
     return row.house?.userData.skyline?.[Math.floor((z-k*192)/4)*48+Math.floor((x-i*192)/4)]??-Infinity
   }
-  /** Whether at least nine metres of houses stand between the eye and the box in the direction of this point. Its own roofs do not count. */
-  function blocked({min,max}:Box3,x:number,y:number,z:number){
+  /** Whether at least nine metres of houses stand between the eye and the box in the direction of this point. Its own roofs do not
+   * count. What lies `under` the street has the ground over it as well. */
+  function blocked({min,max}:Box3,x:number,y:number,z:number,under:boolean){
     const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,far=Math.hypot(dx,dz)
     const enter=(from:number,by:number,low:number,high:number)=>from<low?(low-from)/by:from>high?(high-from)/by:0
     const end=Math.min(far*Math.max(enter(eye.x,dx,min.x,max.x),enter(eye.z,dz,min.z,max.z))-3,REACH)
     let through=0
-    for(let d=3;d<end;d+=3){
-      const t=d/far
-      if(roof(eye.x+dx*t,eye.z+dz*t)>eye.y+dy*t){if(++through===3)return true}
+    for(let d=3;d<(under?Math.min(far,REACH):end);d+=3){
+      const t=d/far,u=eye.x+dx*t,w=eye.z+dz*t,v=eye.y+dy*t
+      if(d<end&&roof(u,w)>v||under&&ground(u,w)>v){if(++through===3)return true}
       else through=0
     }
     return false
@@ -51,8 +52,9 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     const wide=max.x-min.x,deep=max.z-min.z,gap=near*STEP
     const across=Math.max(1,Math.ceil(wide/gap)),along=Math.max(1,Math.ceil(deep/gap))
     if(across+along>MOST)return false
-    for(let i=0;i<=across;i++)for(const z of [min.z,max.z])if(!blocked(box,min.x+wide*i/across,max.y,z))return false
-    for(let i=1;i<along;i++)for(const x of [min.x,max.x])if(!blocked(box,x,max.y,min.z+deep*i/along))return false
+    const under=max.y<street-1
+    for(let i=0;i<=across;i++)for(const z of [min.z,max.z])if(!blocked(box,min.x+wide*i/across,max.y,z,under))return false
+    for(let i=1;i<along;i++)for(const x of [min.x,max.x])if(!blocked(box,x,max.y,min.z+deep*i/along,under))return false
     return true
   }
   function belongs(o:Object3D){
@@ -79,8 +81,9 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     begin(camera:Camera,all=false){
       eye.setFromMatrixPosition(camera.matrixWorld)
       looks=all?Infinity:LOOKS
-      // From a roof, and from under one, the grid says nothing.
-      open=eye.y-ground(eye.x,eye.z)<HIGH&&roof(eye.x,eye.z)<eye.y
+      // From a roof, from under one and from below the ground this says nothing.
+      street=ground(eye.x,eye.z)
+      open=eye.y-street<HIGH&&eye.y>street&&roof(eye.x,eye.z)<eye.y
     },
     hides(o:Object3D){
       if(!open||!(o instanceof Mesh)||o instanceof InstancedMesh||o instanceof SkinnedMesh||!o.frustumCulled||!belongs(o)||[o.material].flat().some(shifts))return false

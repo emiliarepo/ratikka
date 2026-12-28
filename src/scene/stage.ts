@@ -839,8 +839,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   if(limitedMemory){
+    // Not the Metro itself, whose trains move.
     const {terrain,...standing}=city.layers,roof=new T.Vector3()
-    display.behind=createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),Object.values(standing))
+    display.behind=createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),[...Object.values(standing),eastern?.scenery.group,...[...halls,...components,...westRooms].map(({group})=>group)])
   }
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.

@@ -64,3 +64,19 @@ test('a shape that was packed before anybody measured it stays in view',()=>{
   chill(many.attributes.position as never)
   assert.equal(hides(known),false)
 })
+
+test('the ground hides a hall below the street, but not the stairs that come up from it',()=>{
+  const {thing,hides,skyline}=street(),hall=thing(180,4),stairs=thing(180,4)
+  skyline.fill(-99)
+  assert.equal(hides(hall),false)
+  hall.position.y=-8
+  hall.updateMatrixWorld()
+  stairs.position.y=-1
+  stairs.updateMatrixWorld()
+  const {thing:again,hides:sees,skyline:none}=street(),deep=again(180,4)
+  none.fill(-99)
+  deep.position.y=-8
+  deep.updateMatrixWorld()
+  assert.equal(sees(deep),true)
+  assert.equal(hides(stairs),false)
+})

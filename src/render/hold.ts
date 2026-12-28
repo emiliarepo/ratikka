@@ -306,6 +306,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
         if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,Object.assign(new T.Mesh(o.geometry,other),{receiveShadow:o.receiveShadow}))
         if(!m.visible||known.get(m)?.has(key)&&!gone(m))continue
         if(sampled&&missing(display,m).length){
+          if(display.behind?.hides(o))continue
           const sk=shaderKey(m,key),cand=wanted(o,m,key,all(o)),prev=sampled.get(sk)
           if(!prev||before(cand,prev)<0)sampled.set(sk,cand)
           continue
