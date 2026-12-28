@@ -110,6 +110,8 @@ Some things need a full bake: the far horizon, lamps, traffic and walking routes
 
 ## The regional city
 
+Before switching to the first map with yard stairs, release the client that accepts a wall and a stair way as the two sources (`w…`, `w…`). Version 3.4.0 rejects the entire tile when the first source is a wall. Keep its map available to older clients. The new reader also accepts the existing municipal stair and way pairs (`s…`, `w…`).
+
 The published city covers the whole Metro, the Ring Rail loop, the coast line to Kauklahti, the main line north and long-distance trains. It starts from the central list followed by `,15`.
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
