@@ -61,7 +61,7 @@ const presets=[
   {description:'Long views, fine shadows and grass blades.',
     detail:2,compact:false,pixels:8.3e6,ratio:2,resolution:1,sharpen:false,
     shadows:true,shadowSize:4096,shadowStride:4,stillStride:6,shadowReach:5,
-    tiles:{radius:640,coarse:2600,high:250,mid:420},tileLimit:Infinity,scans:'full',lighting:'film',passes:3,
+    tiles:{radius:640,coarse:2600,high:195,mid:360},tileLimit:Infinity,scans:'full',lighting:'film',passes:3,
     shore:true,reflections:true,rainlight:3,mirrorStride:1,stillMirror:6,crowd:2,stations:'high',grassReach:46,deep:true},
 ] as const satisfies readonly Level[]
 
