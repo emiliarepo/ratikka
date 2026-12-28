@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.3.1',
+    date:'2026-12-28',
+    notes:[
+      'The game holds less memory on phones and computers, also on long walks.',
+      'A side street that ended at a mound of asphalt is open, and fewer spikes stick up beside paths, ramps and tunnel mouths.',
+      'You can walk from Itäkeskus Metro entrance A to tram 15 without catching on a crack in the pavement.',
+      'Paving beside outdoor stairs follows the climb, and the cycle path on Kiviporanpolku no longer dips between the tunnel roofs.',
+      'Steam rolls out over the sauna door in Kallio.',
+      'Distant winter trees have finer, lighter branches.'
+    ]
+  },
+  {
     version:'3.3.0',
     date:'2026-12-28',
     notes:[
