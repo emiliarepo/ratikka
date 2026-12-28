@@ -75,9 +75,23 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     zoom(Math.exp(clamp(-amount*(e.ctrlKey?.009:.002),-.8,.8)),...position(e))
     changed(true);wheelTimer=setTimeout(()=>changed(),120)
   }
+  function centre(){
+    stop()
+    const [w,h]=middle()
+    pick(w/2,h/2)
+  }
+  canvas.onclick=e=>{if(!e.detail)centre()}
   canvas.onkeydown=e=>{
-    const dir={ArrowUp:[0,70],ArrowDown:[0,-70],ArrowLeft:[70,0],ArrowRight:[-70,0]}[e.key]
-    if(dir)move(dir[0],dir[1])
+    if(e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault()
+      if(!e.repeat)centre()
+      return
+    }
+    // A single step fits inside a tram's hit area. Hold the key to cross the map.
+    const d=e.repeat?70:12
+    const dir={ArrowUp:[0,d],ArrowDown:[0,-d],ArrowLeft:[d,0],ArrowRight:[-d,0]}[e.key]
+    if(dir){stop();move(dir[0],dir[1])}
     else if(e.key==='+'||e.key==='=')zoom(1.6)
     else if(e.key==='-')zoom(1/1.6)
     else if(e.key==='Home')fit()

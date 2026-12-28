@@ -62,6 +62,11 @@ function navigate(app:Menu,action:PadNavigation){
     else items.at(i<=0?-1:i-1)?.focus()
     return
   }
+  if(current instanceof HTMLCanvasElement){
+    const key=action==='accept'?'Enter':'Arrow'+action[0].toUpperCase()+action.slice(1)
+    current.dispatchEvent(new KeyboardEvent('keydown',{key}))
+    return
+  }
   if(action==='accept'){
     if(current instanceof HTMLButtonElement||current instanceof HTMLAnchorElement||current?.matches('summary')||
       (current instanceof HTMLInputElement&&current.type==='checkbox'))current.click()

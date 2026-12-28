@@ -136,3 +136,4 @@
 @media(max-width:374px) and (orientation:portrait){.line-groups:has(.line-group){--across:7}}
 @media(max-width:620px) and (max-height:530px) and (orientation:landscape){.line-groups:has(.line-group){--across:8}}
 @media(max-width:350px){#page h2{font-size:var(--text-6)}.trip-way{gap:var(--space-4)}.trip-way .segment button{padding-inline:0;font-size:var(--text-2)}.segment[aria-label=Day] i{display:none}.trip-search input{padding:0 var(--space-2) 0 38px;font-size:var(--text-3)}.trip-search .icon{left:11px}.line-groups:has(.line-group){--across:6;gap:var(--space-2);margin-inline:-6px}.trip-go button{font-size:var(--text-3);gap:.35em}}
+#atlas>div:has(canvas:is(:focus-visible,[data-pad-focus])):after{content:'';position:absolute;left:var(--map-x);top:var(--map-y);translate:-50% -50%;width:12px;height:12px;border-radius:50%;border:2px solid var(--ivory);outline:2px solid var(--petrol);pointer-events:none}
