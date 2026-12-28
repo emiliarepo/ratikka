@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {existsSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {test} from 'node:test'
+import {pathToFileURL} from 'node:url'
+
+const jsc='/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc'
+
+// The copy that the game loads, not the one in node_modules.
+const three=join(process.cwd(),'web/vendor/build/three.nodes.js')
+
+test('shader nodes still answer to numbers',async()=>{
+  const {mat4,vec3}=await import(pathToFileURL(three).href) as Pick<typeof import('three/tsl'),'mat4'|'vec3'>
+  const view=mat4().toVar() as unknown as {type:string}[][]
+  assert.equal(view[1]?.constructor.name,'ArrayElementNode')
+  assert.equal(view[1],view[1])
+  assert.equal(view[1]?.[2]?.constructor.name,'ArrayElementNode')
+  assert.equal((vec3(1,2,3) as unknown as {type:string}[])[0]?.constructor.name,'ArrayElementNode')
+})
+
+test('Safari frees an emptied list after three.js has loaded',{skip:existsSync(jsc)?false:"needs Safari's script engine"},()=>{
+  const folder=mkdtempSync(join(tmpdir(),'lists-')),script=join(folder,'lists.mjs')
+  const kept=(setup:string)=>{
+    writeFileSync(script,`globalThis.self=globalThis.window=globalThis
+${setup}
+globalThis.held=[]
+gc();gc()
+const before=gcHeapSize()
+for(let k=0;k<4;k++){
+  const list=[]
+  for(let i=0;i<40000;i++)list.push(i*.37,i*.11+.5,i)
+  Reflect.set(list,'length',0)
+  held.push(list)
+}
+gc();gc()
+print((gcHeapSize()-before)/2**20)`)
+    return Number(execFileSync(jsc,['-m',script],{encoding:'utf8'}).trim().split('\n').at(-1))
+  }
+  try{
+    assert.ok(kept(`await import(${JSON.stringify(three)})`)<1,'three.js makes every list of the page keep its room, see scripts/vendor.mts')
+    // What three.js did: a number on an object that others already inherit from.
+    assert.ok(kept("const parent={};Object.create(parent);Object.defineProperty(parent,'0',{get(){return 1}})")>3,'this test no longer sees slow lists')
+  }finally{
+    rmSync(folder,{recursive:true})
+  }
+})
