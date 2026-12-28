@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.4.0 · 2026-12-28
+
+- Ground-floor windows show rooms: stairwells, bikes, laundry, desks, lamps and plants. In the evening some are lit and some are dark.
+- In winter, anglers sit by holes in the ice beside lakeside paths. In summer, watch for goslings near the shore.
+- Little street scenes vary from trip to trip and leave more quiet stretches between them.
+- There is sometimes an extra sofa at Lasipalatsi.
+- On a phone, lines and departures are ready sooner after you ask for a trip.
+- On a computer, moving from the Metro cab to the saloon right after a ride starts no longer stops the picture for up to a second.
+
 ## 3.3.1 · 2026-12-28
 
 - The game holds less memory on phones and computers, also on long walks.
