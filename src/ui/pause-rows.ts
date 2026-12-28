@@ -23,6 +23,6 @@ export function pauseNavigation({display,changeTrip,choices,diagram,home}:PauseR
     (choices?.bird?'<div class="pair">'+row('bird','Bird','bird','G')+row('photo','Photo','lens','N')+'</div>':'')+
     (display.kind==='shortcuts'?row('notebook','Spotter’s notebook','notebook'):'')+
     row('help','Controls','key')+
-    row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
+    row('home',home==='plain'?'Return to menu':'Save and return to menu','alight')+
     '</nav></div>'
 }

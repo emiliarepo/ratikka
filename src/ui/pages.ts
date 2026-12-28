@@ -69,7 +69,7 @@ export class Pages extends Dialogs<PlannerHost>{
     this.map=createMap(requireNode('atlas'),{meta,routes,network,offered:()=>lineRows(this.directions),onPick:pick,onStop:pick,
       covered:()=>this.covered(),
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
-      onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
+      onOutside:()=>tell('Outside the playable area. Choose a spot on land or a bridge.'),
       onTram:e=>{if(this.type==='trip')this.trip.board(e)},
       onReached:step=>this.app.mapReached?.(step)})
   }

@@ -105,7 +105,7 @@ export class Photo extends Bird{
     this.busy=true
     try{
       const file=await snapshot(this.player.stage)
-      if(!file)return tell('The photo could not be saved.')
+      if(!file)return tell('Could not save the photo. Try again.')
       if(share)await navigator.share({files:[file]})
       else{
         download(file)
@@ -113,7 +113,7 @@ export class Photo extends Bird{
       }
     }catch(error){
       // Closing the share sheet is not a failure.
-      if(!(error instanceof DOMException&&error.name==='AbortError'))tell('The photo could not be shared.')
+      if(!(error instanceof DOMException&&error.name==='AbortError'))tell('Could not share the photo. Try again or save it instead.')
     }finally{this.busy=false}
   }
   override action(a:string):void|Promise<void>{
