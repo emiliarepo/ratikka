@@ -630,8 +630,13 @@ class Stage:
                 near &= ~burn(solid)
             if kept:
                 near &= ~burn(kept)
-            spans = [deck.buffer(SKIRT) for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]
-                     if len(self.rails.query(deck.intersection(area), predicate='intersects'))]
+            spans = []
+            for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]:
+                # Rounded edges can cross. Keep both lobes when clipping the footprint to this window.
+                if not deck.is_valid:
+                    deck = sh.make_valid(deck)
+                if len(self.rails.query(deck.intersection(area), predicate='intersects')):
+                    spans.append(deck.buffer(SKIRT))
             below = None
             if spans:
                 protected = [tree.geometries[n] for tree in (self.rails, self.berths, self.landings)
