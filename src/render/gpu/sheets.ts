@@ -1,5 +1,5 @@
-import {InstancedMesh,Mesh,PerspectiveCamera,SkinnedMesh,Vector3,Matrix4,type BufferGeometry,type Camera,type Material,type Object3D,type Texture} from 'three'
-import {glance} from '../cold.js'
+import {BufferAttribute,InstancedMesh,InterleavedBuffer,InterleavedBufferAttribute,Mesh,PerspectiveCamera,SkinnedMesh,Vector3,Matrix4,type BufferGeometry,type Camera,type Material,type Object3D,type Texture} from 'three'
+import {lend} from '../cold.js'
 import {drawnSize,paintAhead,shrink,shrunk} from '../drawn.js'
 import type {Steps} from '../../core/works.js'
 
@@ -20,6 +20,7 @@ const EVERY=6,SHARE=3
 const DEEP=1,ASIDE=6
 
 type Drawn=Mesh<BufferGeometry>
+type Attribute=BufferGeometry['attributes'][string]
 /** The shapes in one cube, and how many pixels of the sheet the sharpest of them shows in a metre. */
 interface Cube {min:Vector3;max:Vector3;sharp:number}
 interface Sheet {readonly users:Set<Drawn>;full:number}
@@ -32,24 +33,39 @@ function sheetOf(material:Material):Texture|undefined{
 }
 const own=(o:Object3D):o is Drawn=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)
 
-function measure({attributes,index}:BufferGeometry,wide:number,high:number):Cube[]{
-  const {position,uv}=attributes,cubes=new Map<string,Cube>()
-  if(!position||!uv)return []
-  const corner=[0,1,2].map(()=>new Vector3()),middle=new Vector3(),count=index?.count??position.count
+/** The numbers of a list as a plain copy. A list that rests packed stays packed. */
+const numbers=(list:Attribute,parts:number)=>lend(()=>{
+  const {count,itemSize,normalized}=list,own=list instanceof InterleavedBufferAttribute
+    ?new InterleavedBufferAttribute(new InterleavedBuffer(list.data.array,list.data.stride),itemSize,list.offset,normalized)
+    :new BufferAttribute(list.array,itemSize,normalized)
+  const out=new Float32Array(count*parts)
+  for(let i=0;i<count;i++)for(let k=0;k<parts;k++)out[i*parts+k]=own.getComponent(i,k)
+  return out
+})()
+
+// Goes through every triangle of a station's signs, so nothing may be made for each of them.
+export function measure({attributes,index}:BufferGeometry,wide:number,high:number):Cube[]{
+  if(!attributes.position||!attributes.uv)return []
+  const p=numbers(attributes.position,3),uv=numbers(attributes.uv,2),order=index&&lend(()=>index.array.slice())()
+  const cubes=new Map<number,Cube>(),count=order?.length??p.length/3
+  const side=(a:number,b:number)=>{
+    const far=Math.hypot(p[a*3]-p[b*3],p[a*3+1]-p[b*3+1],p[a*3+2]-p[b*3+2])
+    return far>1e-3?Math.hypot((uv[a*2]-uv[b*2])*wide,(uv[a*2+1]-uv[b*2+1])*high)/far:0
+  }
+  const cell=(a:number,b:number,c:number,k:number)=>Math.floor((p[a*3+k]+p[b*3+k]+p[c*3+k])/(3*CUBE))+32768
   for(let i=0;i+2<count;i+=3){
-    const at=[0,1,2].map(k=>index?index.getX(i+k):i+k)
-    for(const [k,p] of corner.entries())p.fromBufferAttribute(position,at[k])
-    let sharp=0
-    for(let k=0;k<3;k++){
-      const a=at[k],b=at[(k+1)%3],far=corner[k].distanceTo(corner[(k+1)%3])
-      if(far>1e-3)sharp=Math.max(sharp,Math.hypot((uv.getX(a)-uv.getX(b))*wide,(uv.getY(a)-uv.getY(b))*high)/far)
-    }
+    const a=order?order[i]:i,b=order?order[i+1]:i+1,c=order?order[i+2]:i+2
+    const sharp=Math.max(side(a,b),side(b,c),side(c,a))
     if(!sharp)continue
-    middle.copy(corner[0]).add(corner[1]).add(corner[2]).divideScalar(3*CUBE).floor()
-    const key=middle.toArray().join()
+    const key=(cell(a,b,c,0)*65536+cell(a,b,c,1))*65536+cell(a,b,c,2)
     let cube=cubes.get(key)
     if(!cube)cubes.set(key,cube={min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),sharp:0})
-    for(const p of corner){cube.min.min(p);cube.max.max(p)}
+    const {min,max}=cube
+    for(let k=0;k<3;k++){
+      const at=(k===0?a:k===1?b:c)*3
+      min.set(Math.min(min.x,p[at]),Math.min(min.y,p[at+1]),Math.min(min.z,p[at+2]))
+      max.set(Math.max(max.x,p[at]),Math.max(max.y,p[at+1]),Math.max(max.z,p[at+2]))
+    }
     cube.sharp=Math.max(cube.sharp,sharp)
   }
   return [...cubes.values()]
@@ -65,7 +81,8 @@ export interface Card {/** As it is now. */holds(map:Texture):boolean;/** In any
  */
 export class Sheets {
   private readonly sheets=new Map<Texture,Sheet>()
-  private readonly measured=new WeakMap<BufferGeometry,{map:Texture;cubes:Cube[]}>()
+  /** A shape can show several pictures, one for each of its materials. */
+  private readonly measured=new WeakMap<BufferGeometry,WeakMap<Texture,Cube[]>>()
   private readonly eye=new Vector3()
   private readonly at=new Vector3()
   private readonly back=new Matrix4()
@@ -83,12 +100,14 @@ export class Sheets {
     return this.pixels>0
   }
   private cubes({geometry}:Drawn,map:Texture){
-    let it=this.measured.get(geometry)
-    if(it?.map!==map){
+    let own=this.measured.get(geometry)
+    if(!own)this.measured.set(geometry,own=new WeakMap())
+    let cubes=own.get(map)
+    if(!cubes){
       const {width,height}=shrunk(map)
-      this.measured.set(geometry,it={map,cubes:glance(()=>measure(geometry,width*Math.abs(map.repeat.x),height*Math.abs(map.repeat.y)))()})
+      own.set(map,cubes=measure(geometry,width*Math.abs(map.repeat.x),height*Math.abs(map.repeat.y)))
     }
-    return it!.cubes
+    return cubes
   }
   /** Whether the full sheet is needed for this, when it starts so many times and metres before it shows. */
   private needs(o:Drawn,map:Texture,times:number,metres:number){
