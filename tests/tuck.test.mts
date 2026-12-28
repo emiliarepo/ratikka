@@ -38,3 +38,11 @@ test('an altered copy shares the lists that were put away',()=>{
   assert.equal(homeOf(copy.rim),homeOf(row.rim))
   assert.deepEqual(copy.faces,row.faces)
 })
+
+test('numbers of every size come back exactly',()=>{
+  const far=2**31-1,rows=[[far,-far-1,0],[-far-1,far,-1],[0,0,1],[127,-128,64],[-64,63,far]]
+  const record={rows,flat:[far,-far-1,5],fine:[[.0001,-214748.3648],[214748.3647,0]],mixed:[[1,2],'a',[3]]}
+  const before=structuredClone(record)
+  tuckAway([record],['rows','flat','fine','mixed'])
+  assert.deepEqual(record,before)
+})

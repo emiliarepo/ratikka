@@ -8,6 +8,8 @@ interface Stop {readonly id:string;readonly platform:readonly (readonly [number,
 
 // Metres above and below the eye, and away from it, that can be seen from a platform or a train. The eye is this far above the platform.
 const HEIGHT=10,REACH=245,EYE=[1,3]
+// After so many metres somebody who may go down looks again for what was left out below.
+const AGAIN=20
 
 /** Prepares the stations ahead: builds deferred rooms in slices, and warms the parts that always exist. */
 export function createApproach(display:Display,scene:Scene,layer:Object3D,
@@ -20,7 +22,24 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
   works.prepare=primer.prepare
   const places=stops.map(({id,platform})=>({id,centre:[0,1,2].map(i=>platform.reduce((sum,p)=>sum+p[i],0)/platform.length)}))
   let behind:ReturnType<typeof works.add>|undefined
+  let below:ReturnType<typeof works.add>|undefined,looked:{x:number;z:number}|undefined
+  /** Halls under the street that somebody rode over. Get them ready once the player has left the street vehicle, or it goes under. */
+  function descend({x,z}:Eye){
+    if(display.behind?.riding){
+      if(below)works.cancel(below)
+      below=looked=undefined
+    }else if(!below&&!(looked&&Math.hypot(looked.x-x,looked.z-z)<AGAIN)){
+      looked={x,z}
+      const groups=primer.under
+      if(groups.length)below=works.add(function*(){
+        yield* primer.inside(groups,(u,_,w,r)=>Math.hypot(u-x,w-z)-r<REACH)
+        below=undefined
+      },2)
+    }
+  }
   function forget(){
+    if(below)works.cancel(below)
+    below=undefined
     if(behind)works.cancel(behind)
     behind=undefined
     for(const job of jobs.values())works.cancel(job)
@@ -32,6 +51,7 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
       works.covered=riding
       works.follow(eye)
       primer.turn()
+      descend(eye)
       if(!riding&&!jobs.size)return
       // Street and tunnel need different shaders. In the street, only a walker near a station sees one.
       const where=riding?'below ':'above '

@@ -12,7 +12,7 @@ const bytes=({image}:Texture)=>{
   return width*height*Math.max(1,depth)*4
 }
 /** What this eye sees, as far as it is not on the graphics card yet. */
-export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behind'>>,root:Object3D,eye:Camera){
+export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behind'|'sheets'>>,root:Object3D,eye:Camera){
   const maps=new Set<Texture>(),shapes=new Set<BufferGeometry>()
   root.updateMatrixWorld()
   const {coordinateSystem,reversedDepth}=eye as Camera&{reversedDepth:boolean}
@@ -20,6 +20,7 @@ export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behin
   root.traverseVisible(o=>{
     if(!drawable(o)||!o.layers.test(eye.layers)||o.frustumCulled&&!view.intersectsObject(o)||display.behind?.hides(o))return
     shapes.add(o.geometry)
+    display.sheets?.meet(o,eye)
     for(const material of [o.material].flat())if(material.visible)for(const map of missing(display,material))maps.add(map)
   })
   return {maps,shapes}

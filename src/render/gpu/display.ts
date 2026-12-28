@@ -2,7 +2,7 @@ import type {Behind} from '../behind.js'
 import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {CanvasTexture,Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -10,6 +10,7 @@ import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
+import {Sheets} from './sheets.js'
 import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
@@ -70,7 +71,7 @@ interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node
 interface Internals {_geometries:{has(shape:BufferGeometry):boolean;initGeometry(shape:BufferGeometry):void}
   _attributes:{get(of:object):{version?:number};update(of:object,kind:number):void};_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(map:Texture,...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -302,6 +303,8 @@ export class Display extends WebGPURenderer {
   idle:Idle|undefined
   /** Takes canvas pictures off the graphics card once they are far behind. */
   idlePictures:IdlePictures|undefined
+  /** On a phone, large painted sheets are small until somebody is near. */
+  sheets:Sheets|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
@@ -431,6 +434,7 @@ export class Display extends WebGPURenderer {
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
     this.idle?.drawn(list)
     this.idlePictures?.drawn(list,pass?undefined:camera)
+    this.sheets?.drawn(list)
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
@@ -605,6 +609,12 @@ export class Display extends WebGPURenderer {
       for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
     })
     const pictures=this.idlePictures
+    if(pictures&&lowMemory)this.sheets=new Sheets({
+      holds:map=>this.holds(map),
+      has:map=>pictures.there(map),
+      renew:map=>{if(map instanceof CanvasTexture)pictures.renew(map,()=>{this.initTexture(map)})},
+      height:()=>this.domElement.height,
+    })
     if(pictures){
       const {_bindings}=this as unknown as Records,{getForRender}=_bindings
       _bindings.getForRender=record=>{

@@ -15,10 +15,12 @@ const AGE=400,MOVED=3,SHARE=.03
 const LATE=2
 /** Looks in one picture. */
 const LOOKS=24
+/** From a vehicle in the street nobody sees what lies this many metres below it, not even through a stairwell. */
+const DEEP=4
 /** A sample for every 1.7 degrees of a thing, and not more than this many. */
 const STEP=.03,MOST=60
 
-interface Known {box?:Box3|null;at:number;x:number;z:number;far:number;hidden:boolean}
+interface Known {box?:Box3|null;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
 
 /** Its shader puts it somewhere else than its box. */
 const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m as {vertexNode?:unknown}).vertexNode
@@ -27,7 +29,7 @@ const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m a
  * seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
 export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now()){
   const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
-  let looks=0,open=true
+  let looks=0,open=true,riding=false,above=0
   function roof(x:number,z:number){
     const i=Math.floor(x/192),k=Math.floor(z/192),row=tiles.get(i+'_'+k)
     if(!row||row.tile.x!==i*192||row.tile.z!==k*192)return -Infinity
@@ -48,8 +50,8 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     return false
   }
   /** Whether the ground above it covers all of it. */
-  function buried({min,max}:Box3){
-    for(let i=0;i<=4;i++)for(let k=0;k<=4;k++)if(!(ground(min.x+(max.x-min.x)*i/4,min.z+(max.z-min.z)*k/4)>max.y+1))return false
+  function buried({min,max}:Box3,by=1){
+    for(let i=0;i<=4;i++)for(let k=0;k<=4;k++)if(!(ground(min.x+(max.x-min.x)*i/4,min.z+(max.z-min.z)*k/4)>max.y+by))return false
     return true
   }
   /** Look along the upper edge of its box. Nothing of it rises above that line from where the eye is. */
@@ -84,25 +86,49 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     const box=new Box3().copy(geometry.boundingBox!).applyMatrix4(matrixWorld)
     return [...box.min,...box.max].every(Number.isFinite)?box:undefined
   }
+  const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&![o.material].flat().some(shifts)
+  function look(o:Mesh){
+    let it=known.get(o)
+    if(!it)known.set(o,it={at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false})
+    return it
+  }
+  /** Whether this lies deep below the street that a vehicle rides on. */
+  function under(o:Mesh){
+    const it=look(o)
+    if(it.box===undefined)it.box=boxOf(o)??null
+    // Ground that is not there yet may come.
+    return !!it.box&&(it.deep||=buried(it.box,DEEP))
+  }
   return {
-    /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. */
-    begin(camera:Camera,all=false){
+    /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. `aboard`
+     * when the eye is in a vehicle and not on foot. */
+    begin(camera:Camera,all=false,aboard=false){
       eye.setFromMatrixPosition(camera.matrixWorld)
       looks=all?Infinity:LOOKS
       // From a roof, from under one and from below the ground this says nothing.
       const street=ground(eye.x,eye.z)
       open=eye.y-street<HIGH&&eye.y>street&&roof(eye.x,eye.z)<eye.y
+      riding=aboard&&eye.y-street<HIGH&&eye.y>street
+      above=riding?eye.y-street:0
     },
+    /** Whether the eye rides in the street. */
+    get riding(){return riding},
+    /** Metres of its eye over the street. Zero anywhere else. */
+    get above(){return above},
+    /** Whether this lies too deep to be seen from the vehicle in the street. */
+    under:(o:Object3D)=>riding&&fixed(o)&&under(o),
     hides(o:Object3D){
-      if(!open||!(o instanceof Mesh)||o instanceof InstancedMesh||o instanceof SkinnedMesh||!o.frustumCulled||!belongs(o)||[o.material].flat().some(shifts))return false
-      let it=known.get(o)
-      if(!it)known.set(o,it={at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false})
+      if(!open&&!riding||!fixed(o))return false
+      const it=look(o)
+      if(riding&&it.deep)return true
+      if(!open)return false
       const moved=Math.hypot(eye.x-it.x,eye.z-it.z)/Math.max(MOVED,it.far*SHARE)
       if(moved<1&&now()-it.at<AGE*Math.max(1,it.far/NEAR))return it.hidden
       // Without time for another look it is soon in view.
       if(looks<=0)return moved<LATE&&it.hidden
       looks--
       if(it.box===undefined)it.box=boxOf(o)??null
+      if(riding&&under(o))return true
       it.at=now();it.x=eye.x;it.z=eye.z
       it.far=it.box?Math.hypot(Math.max(it.box.min.x-eye.x,eye.x-it.box.max.x,0),Math.max(it.box.min.z-eye.z,eye.z-it.box.max.z,0)):0
       return it.hidden=!!it.box&&concealed(it.box)

@@ -80,3 +80,18 @@ test('the ground hides a hall below the street, but not the stairs that come up 
   assert.equal(sees(deep),true)
   assert.equal(hides(stairs),false)
 })
+
+test('from a vehicle in the street a hall deep below it is left out, also near by, and a shallow one is not',()=>{
+  const {camera,behind,thing}=street(),hall=thing(10,3),passage=thing(12,3)
+  hall.position.y=-8
+  passage.position.y=-3
+  for(const o of [hall,passage])o.updateMatrixWorld()
+  behind.begin(camera,true,true)
+  assert.deepEqual([hall,passage].map(o=>[behind.under(o),behind.hides(o)]),[[true,true],[false,false]])
+  behind.begin(camera,true)
+  assert.deepEqual([behind.under(hall),behind.hides(hall)],[false,false],'somebody on foot may stand on the stairs')
+  camera.position.y=-6
+  camera.updateMatrixWorld()
+  behind.begin(camera,true,true)
+  assert.deepEqual([behind.under(hall),behind.hides(hall)],[false,false],'the tram is in a tunnel')
+})
