@@ -135,3 +135,23 @@ def test_a_check_sees_only_the_files_that_it_names(tmp_path, monkeypatch):
     broken = checks.Check((sys.executable, '-c', 'import sys;open(sys.argv[1]+"/report.json","w");raise ValueError', '{out}'), (), compare=('true',))
     monkeypatch.setitem(checks.CHECKS, 'service', broken)
     assert not checks.run('service', stage, tmp_path/'late')
+
+
+@pytest.mark.parametrize('option', ['--light', '--ways'])
+def test_map_source_subsets_without_survey(tmp_path, monkeypatch, option):
+    from scripts import check_sources as sources
+
+    line = b'["w1",{"highway":"service"},[[1,2],[3,4]]]\n'
+    files = {'manifest.json': b'{"sheets":["survey-0.tif"]}', 'ways.jsonl.gz': gzip.compress(line)}
+    release = {name: sources.sha(data) for name, data in files.items()} | {'survey-0.tif': 'unused'}
+    files['release.json'] = json.dumps(release).encode()
+    monkeypatch.setattr(sources, 'get', lambda path, digest, host: files[path.split('/')[-1]])
+    extent = tmp_path/'extent'
+    monkeypatch.setattr(sys, 'argv', ['check_sources.py', 'fetch', str(extent), option])
+    sources.main()
+    if option == '--ways':
+        assert (extent/'osm/features.jsonl').read_bytes() == line
+    else:
+        assert not (extent/'osm/features.jsonl').exists()
+        assert not (tmp_path/'extent-packed/ways.jsonl.gz').exists()
+    assert (extent/'manifest.json').is_file()
