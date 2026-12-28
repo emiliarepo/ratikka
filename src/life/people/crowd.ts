@@ -187,7 +187,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
-    if(person.routine==='school')look.bag='school'
+    if(person.routine==='school'){
+      look.bag='school'
+      look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id>>>4)%4]
+    }
     if(person.cityBike){
       look.top='jacket'
       look.pattern='plain'
