@@ -652,7 +652,7 @@ def whole_drop(wall, h, paint):
     return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
 
 
-def tuck_corners(walls, h, dx, dz, paved, fixed):
+def tuck_corners(walls, h, dx, dz, paved, fixed, *, slide=None):
     """Keep the steep triangles between two paved levels inside the masonry.
 
     Use the actual shifted corners and the same diagonal as the walking surface.
@@ -711,12 +711,20 @@ def tuck_corners(walls, h, dx, dz, paved, fixed):
             steep[c] |= spans
     # The wall extends 30 cm each way. Aim inside it, leaving room for
     # rounding and bends, and leave points already well inside alone.
-    take = near & ~fixed[z, x] & steep[z, x] & (offset > .21) & (distance < 1.65)
+    take = near & steep[z, x] & (offset > .21) & (distance < 1.65)
     if not take.any():
         return
-    delta = spot+normal*(side*.12)[:, None]-grid
+    delta = np.clip(spot+normal*(side*.12)[:, None]-grid, -FAR, FAR).round(2)
+    free = ~fixed[z, x]
+    if slide is not None:
+        # Only the low side can draw back under a bridge or away from a railway.
+        # Backing off a move below can only shorten it.
+        free |= (side < 0) & (np.linalg.norm(grid+delta-p, axis=1) <= slide[z, x])
+    take &= free
+    if not take.any():
+        return
     old = dx.copy(), dz.copy()
-    dx[z[take], x[take]], dz[z[take], x[take]] = np.clip(delta[take], -FAR, FAR).round(2).T
+    dx[z[take], x[take]], dz[z[take], x[take]] = delta[take].T
 
     def areas(east, south):
         b, a = np.indices(h.shape)
