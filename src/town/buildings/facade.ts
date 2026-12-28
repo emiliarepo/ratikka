@@ -413,19 +413,22 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const panel=mix(vec3(.27,.255,.235).mul(weave.mul(.3).add(.82)),vec3(.70,.70,.68),step(.5,strip))
       wall.assign(panel.mul(one.sub(seam.mul(.35))).mul(mix(.45,1,smoothstep(0,.05,wp.y.sub(2)))).mul(one.sub(line(headRoom,.05,dd.y).mul(.3))))
     }).ElseIf(style.equal(15),()=>{halls(wall,metres,rise,headRoom,n,v,refl,dist,seed)}).Else(()=>{
-      If(grounded,()=>{
-        If(wp.y.lessThan(footed),()=>{
-          // Cast concrete from the soil up to just above the floor.
-          const slab=vec3(.33,.325,.31).mul(noise(metres.mul(vec2(1.7,2.9)).add(seed)).mul(.2).add(.9))
-          const concrete=mix(slab,wall,select(masonry,.38,0))
-          wall.assign(concrete.mul(one.sub(line(footed.sub(wp.y),.012,dd.y).mul(.4))))
-        })
-      }).ElseIf(wp.y.lessThan(.21).and(office.not()),()=>{
-        const row=wp.y.mul(6.5).add(.22).toVar(),block=vec2(wp.x.mul(2.35).add(mod(floor(row),2).mul(.5)),row).toVar()
+      // Set two courses of stone into the foot of the wall. The upper
+      // course stays level on sloping streets, even where the soil rises.
+      If(wp.y.lessThan(footed.add(.085)).and(grounded.or(office.not())),()=>{
+        const top=footed.add(select(wood.or(newbuild),0,.085))
+        const row=wp.y.sub(top).mul(8).toVar()
+        const block=vec2(metres.x.div(1.16).add(mod(floor(row),2).mul(.5)),row).toVar()
         const inside=fract(block),edge=min(inside,one.sub(inside))
-        const join=one.sub(smoothstep(.004,.035,min(edge.x.mul(2.4),edge.y))).mul(one.sub(smoothstep(.003,.028,dd.y)))
-        const plinth=mix(wall,vec3(.236,.209,.179),.65).mul(hash(block).mul(.31).add(.76))
-        wall.assign(mix(plinth.mul(one.sub(close.mul(.49).mul(join))),wall,smoothstep(.156,.18,wp.y)))
+        const gap=min(edge.x.mul(1.16),edge.y.mul(.4))
+        const width=max(metre.x,metre.y).mul(.53).add(.002)
+        const join=one.sub(smoothstep(.004,width.add(.019),gap)).mul(min(1,float(.035).div(width)))
+        const grain=noise(metres.mul(vec2(8,15)).add(seed))
+        const granite=mix(vec3(.114,.112,.12),vec3(.39,.357,.31),hash(block.add(seed)))
+        const stone=mix(granite,wall,select(masonry,.26,.12)).mul(grain.mul(.58).add(.71))
+        const reveal=line(abs(top.sub(wp.y).sub(.009)),.008,dd.y)
+        const face=stone.mul(one.sub(join.mul(.79)).add(reveal.mul(.81)))
+        wall.assign(mix(wall,face,one.sub(smoothstep(top.sub(dd.y),top.add(dd.y),wp.y)).mul(close)))
       })
       // Road spray rises unevenly above the stone base. Keep it below
       // the windows, with a damp band near the foot of the wall.
@@ -436,9 +439,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       })
       // A thin dark seam follows the pavement even on a sloping street. The lip above it catches the sky.
       If(rise.lessThan(.25).and(office.not()),()=>{
-        const lip=footed.sub(wp.y),width=dd.y.add(.001)
+        const lip=footed.add(select(wood.or(newbuild),0,.085)).sub(wp.y),width=dd.y.add(.001)
         const edge=line(abs(lip.sub(.009)),.008,width).mul(.32).sub(line(abs(lip.sub(.026)),.008,width).mul(.38))
-        const shade=one.sub(smoothstep(0,.075,rise)).mul(.42)
+        const shade=one.sub(smoothstep(0,.11,rise)).mul(.68)
         wall.mulAssign(one.add(edge.mul(close)).mul(one.sub(shade)))
       })
       const broad=max(dd.x,dd.y).toVar()
