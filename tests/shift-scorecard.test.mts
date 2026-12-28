@@ -59,9 +59,7 @@ test('ShiftTracker awards 100% (A) for smooth stops and deducts for emergency br
   assert.ok(rough.comfort < 85, `expected comfort < 85, got ${rough.comfort}`)
   assert.notEqual(rough.grade, 'A')
 
-  tracker.reset(route)
-  assert.equal(tracker.summary().stopsServed, 0)
-  assert.equal(tracker.summary().comfort, 100)
+  assert.deepEqual(new ShiftTracker(route,tracker.save()).summary(),rough)
 })
 
 function atPlatform(){
@@ -97,4 +95,13 @@ for(const park of [false,true])test('Continue keeps the score of a '+(park?'park
   fresh.start(save)
   if(park)assert.ok(fresh.board())
   assert.deepEqual(fresh.shiftSummary(),score)
+})
+
+test('Continue rejects a score with a stop outside the driven route or invalid penalties',()=>{
+  const game=atPlatform(),save=game.save()
+  assert.ok(save?.mode==='drive'&&save.manual.score)
+  for(const patch of [{served:[-1]},{served:[game.route.serviceCount]},{slipSeconds:-1},{hardBrakes:.5},{inHardBrake:0}]){
+    const manual:unknown={...save.manual,score:{...save.manual.score,...patch}}
+    assert.equal(isSessionSave({...save,manual},game.routes),false)
+  }
 })
