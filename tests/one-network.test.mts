@@ -304,6 +304,7 @@ test('a stopped tram held by the same queue lets its head clear the crossing',()
     if(x>-3)assert.ok(flow.limit('9-1',96)<102,'tram waits for the rear to clear')
     return x
   }
+  assert.ok(cross(0,1)>-3,'the tram waits directly behind the lead car')
   assert.ok(cross(0,7)>-3)
   assert.ok(cross(1,7)<-5,'moving tram')
   assert.ok(cross(0)<-5,'tram free to start')

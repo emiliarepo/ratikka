@@ -937,6 +937,7 @@ export class Flow{
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }
   private queueBehind(i:number,id:number){
+    if(this.id[i]===id)return true
     const c=this.cars
     for(let j=this.behind[i];j>=0;j=this.behind[j]){
       if(c.v[j]>=.05||c.s[i]-c.half[i]-c.s[j]-c.half[j]>=4)return false
