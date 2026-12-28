@@ -181,3 +181,39 @@ def test_heal_slivers_two_pass_clears_stepped_curb_seam():
     g[4, 2] = GROUND
     healed = heal_slivers(g)
     assert int((healed[1:-1, 1:-1] == GROUND).sum()) == 0
+
+
+def test_plants_on_cycle_asphalt_and_road_setts():
+    from compiler.bake import filter_paved_plants
+    from compiler.layout import ASPHALT_CYCLE, ROADSETTS, SETT
+
+    for factor in (1, 3):
+        surface = np.full((T*factor+2, T*factor+2), GRASS, np.uint8)
+        surface[1, 1:4] = ASPHALT_CYCLE, ROADSETTS, SETT
+        plants = [[-T+(i+.5)/factor, 2., .1, 1., 'bush', i] for i in range(4)]
+        assert filter_paved_plants(plants, surface, -1, 0, factor) == plants[2:]
+
+
+def test_packed_plant_check_flags_generated_plants_on_both_finishes():
+    from compiler.layout import ASPHALT_CYCLE, ROADSETTS
+
+    for material in (ASPHALT_CYCLE, ROADSETTS):
+        plants = [[1., 2., 3., 1., 'bush', 1], [4., 2., 3., 9., 'maple', 2, 't2']]
+        assert plant_findings(tile(flat(), material, plants=plants)) == [
+            dict(x=1., z=3., reasons=['paved'])]
+
+
+def test_surveyed_tree_needs_a_grate_or_a_bed_at_the_trunk():
+    from shapely import box
+    from compiler.bake import filter_paved_plants
+    from compiler.geo import Feature, Layer
+    from compiler.layout import ASPHALT_CYCLE, ROADSETTS
+    from compiler.paving import GRATE
+
+    streets = Layer([Feature('s1', box(2, 0, 3, 1), dict(alatyyppi=GRATE)),
+                     Feature('s2', box(8, 0, 8.3, 1), dict(alatyyppi='Nurmikko'))])
+    surface = np.full((T+2, T+2), ASPHALT_CYCLE, np.uint8)
+    surface[1, 1:6] = ROADSETTS
+    trees = [[x, 2., .5, 9., 'maple', i, f't{i}'] for i, x in enumerate((1.7, 4.6, 8.2, 8.4))]
+    plants = trees + [trees[0][:6], trees[2][:6]]
+    assert filter_paved_plants(plants, surface, 0, 0, 1, streets) == [trees[0], trees[2]]
