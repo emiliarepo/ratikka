@@ -10,7 +10,7 @@ import argparse
 from pathlib import Path
 
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 COMPARE = """async ([index,distance,turn,up,aboard])=>{
@@ -57,15 +57,14 @@ def main():
         def expose(route):
             response = route.fetch()
             source = response.text()
-            needle = 'return function draw('
+            needle = 'return Object.assign(draw,'
             assert source.count(needle) == 1
-            route.fulfill(response=response, body=source.replace(needle, 'return window.stationCulling = function draw('))
+            route.fulfill(response=response, body=source.replace(needle, 'return window.stationCulling = Object.assign(draw,'))
 
         page.route('**/scene/nearby.js*', expose)
         expose_player(page)
         install(page)
-        page.goto(url, wait_until='commit')
-        page.wait_for_function('window.player?.subway?.cityJourney')
+        open_stage(page, url)
         count = page.evaluate('player.stage.streetAccess.portals.components.length')
         worst = 0
         for index in range(args.part[0], count, args.part[1]):

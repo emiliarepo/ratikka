@@ -15,7 +15,7 @@ from pathlib import Path
 
 from qa.browser import ROOT, chromium
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import pinned_city
 
 RECORD = r"""async()=>{
@@ -131,8 +131,7 @@ def record(stage, web, quality, phone):
             route.fulfill(body=code.replace('Math.random()', '.5'), content_type='text/javascript')
         page.route('**/scene/metro-client.js', fixed)
         install(page)
-        page.goto(url, wait_until='commit')
-        page.wait_for_function('window.player?.subway?.cityJourney')
+        open_stage(page, url)
         found = page.evaluate(RECORD)
     found['city']['messages'] = sorted(set(errors))
     return json.loads(json.dumps(found))

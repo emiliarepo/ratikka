@@ -5,14 +5,15 @@ Each direction is driven in stretches of three seconds spread over the line, at
 15 and 60 steps a second, by day and at night, in the cab and outside. The Metro
 (--line M1) is ridden from every station. No stretch may bring up a fault, a
 failed tile or a console error. At the end the graphics process is crashed for
-real. The game has to go on by itself at the same place, and ask the second time.
+real. The game must resume at the same place until it runs out of lighter graphics,
+then ask before reloading again.
 """
 import argparse
 from base64 import b64decode
 from collections import Counter
 from pathlib import Path
 
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 DRIVE = """async ([key,at,view,hz,hour])=>{
@@ -73,7 +74,6 @@ RIDE = """async()=>{
   await a.start({mode:'drive',key:'12-0',index:6,time:13*3600})
   if(!a.playing)throw Error('No journey')
   a.save()
-  window.crashed=true
   return a.game.train.s
 }"""
 
@@ -95,12 +95,18 @@ def main():
                                    dict(viewport=dict(width=960, height=600))))
         page.set_default_timeout(120000)
         page.on('console', lambda m: m.type in ('error', 'warning') and said.update([m.text[:220]]))
-        page.on('pageerror', lambda e: bad.append(str(e)))
+        crashing = False
+
+        def page_error(error):
+            # Chromium rejects unfinished shader queries when we kill its graphics process.
+            if crashing and str(error) == 'Instance dropped error in getCompilationInfo':
+                return
+            bad.append(str(error))
+
+        page.on('pageerror', page_error)
         expose_player(page)
-        page.goto(url + ('?webgl' if args.webgl else ''), wait_until='commit')
-        page.wait_for_function('window.player')
+        open_stage(page, url + ('?webgl' if args.webgl else ''))
         metro = args.line.startswith('M')
-        page.wait_for_function('window.player.subway?.cityJourney')
         for direction in (0, 1):
             key = f'{args.line}-{direction}'
             for i in range(40 if metro else args.points):
@@ -114,15 +120,33 @@ def main():
                 if row['faults'] or row['error'] or row['failed']:
                     bad.append(f"{key} {row['s']:.0f} m: {row['error']} {row['failed'][:2]} {row['faults'][:1]}"[:700])
         at = page.evaluate(RIDE)
-        crash = lambda: browser.new_browser_cdp_session().send('Browser.crashGpuProcess')
-        crash()
-        page.wait_for_function('!window.crashed&&window.player?.playing&&!player.loading')
-        back = page.evaluate('[player.game.key,player.game.train.s]')
-        print(f'lost card: went on by itself at {back[0]} {back[1]:.0f} m, before {at:.0f} m')
-        if back[0] != '12-0' or abs(back[1] - at) > 60:
-            bad.append('the journey did not go on where it was')
-        crash()
-        page.wait_for_function("!document.querySelector('#retry').hidden", timeout=20000)
+        api = page.evaluate('player.stage.display.api')
+        # Phones step down twice. A desktop resumes once. Both can then fall back to WebGL.
+        recoveries = [api] * (2 if args.phone else 1)
+        if api == 'WebGPU':
+            recoveries.append('WebGL 2')
+        for i, expected in enumerate(recoveries):
+            page.evaluate('window.crashed=true')
+            if i == 0:
+                crashing = True
+                browser.new_browser_cdp_session().send('Browser.crashGpuProcess')
+            else:
+                # Repeated process crashes can disable the browser's GPU. Lose only this page's device.
+                page.evaluate('''() => {
+                  const d = player.stage.display
+                  if (d.backend.gl) d.backend.gl.getExtension('WEBGL_lose_context').loseContext()
+                  else d.onDeviceLost({api:d.api,reason:'unknown',message:'test device loss'})
+                }''')
+            page.wait_for_function('!window.crashed&&window.player?.playing&&!player.loading')
+            crashing = False
+            key, back, renderer = page.evaluate('[player.game.key,player.game.train.s,player.stage.display.api]')
+            print(f'lost card: resumed on {renderer} at {key} {back:.0f} m, before {at:.0f} m', flush=True)
+            assert renderer == expected, (renderer, expected)
+            if key != '12-0' or abs(back - at) > 60:
+                bad.append('the journey did not go on where it was')
+            at = back
+        page.evaluate("player.stage.display.backend.gl.getExtension('WEBGL_lose_context').loseContext()")
+        page.locator('#retry').wait_for(state='visible', timeout=20000)
         print('lost again within a minute:', page.evaluate("document.querySelector('#recovery').innerText").replace('\n', ' | '))
     for text, count in said.most_common(12):
         print(f'{count:4} x {text}')

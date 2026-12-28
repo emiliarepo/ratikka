@@ -11,7 +11,7 @@ import re
 
 from qa.browser import ROOT, chromium
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import pinned_city
 
 # Time the graphics calls that can stall, without counting a nested call twice.
@@ -223,8 +223,7 @@ def open_city(browser, url, slow, trace=False):
     hooked(page, trace)
     expose_player(page)
     install(page)
-    page.goto(url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
+    open_stage(page, url)
     page.locator('#load').wait_for(state='hidden')
     if slow > 1:
         page.context.new_cdp_session(page).send('Emulation.setCPUThrottlingRate', {'rate': slow})

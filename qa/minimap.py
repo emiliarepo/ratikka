@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SIZES = [(744, 1133), (820, 1180), (1024, 768), (1180, 820), (1366, 768), (1920, 1080), (1024, 600)]
@@ -65,8 +65,8 @@ def open_page(browser, url, errors, asked=None, **shape):
     if asked is not None:
         page.on('request', lambda r: asked.append(r.url))
     expose_player(page)
-    page.goto(url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney&&document.getElementById("load").hidden')
+    open_stage(page, url)
+    page.locator('#load').wait_for(state='hidden')
     if SMALL:
         page.evaluate("player.stage.city.meta.extras=[...player.stage.city.meta.extras??[],'minimap.rc']")
     # No notice, inspector or new sky may differ between two runs.
