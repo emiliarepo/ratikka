@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedMesh,MeshLambertMaterial,Vector3,Matrix4,Color} from 'three'
+import {Ground,levelPaths} from '../web/town/ground/spatial.js'
 import {otherBridges} from '../web/town/bridges/raised/index.js'
 import {railings} from '../web/town/bridges/raised/railings.js'
 import type {Vertex} from '../web/render/mesh.js'
@@ -91,4 +92,31 @@ test('bridges are looked at again only after some metres',()=>{
   assert.equal(seen(304),true)
   assert.equal(seen(308),true)
   assert.equal(seen(313),false)
+})
+
+test('a closed island flight supports the slab without adding a public way or a post on the tracks',()=>{
+  const deck={way:'span',axis:[0,0,1,0,12,18,18,0],outline:[[-1,-1],[13,-1],[13,1],[-1,1]],
+    faces:[[6,'span',[0,18,0,12,18,0,12,18,1]]],rim:[[0,18,1,1],[12,18,1,1]]}
+  for(const closed of [false,true]){
+    const paths={bridges:[],platforms:[],crossings:[closed?{...deck,serviceStair:[0,12,5],serviceHouse:{id:'hut',bounds:[-1.5,1.5,-.4,6]}}:deck]}
+    assert.ok(levelPaths(paths))
+    const ground=new Ground({cells:[]},paths)
+    assert.equal(ground.levels.secondary(5,0,18)?.blocked,closed)
+    assert.equal(ground.levels.secondary(0,3,15),null)
+    const {root,update}=otherBridges(paths)
+    update({x:1,z:0})
+    const slab=root.getObjectByName('deck span')
+    assert.ok(slab instanceof Mesh)
+    const points=slab.geometry.attributes.position
+    let roof=false,foot=false,support=false
+    for(let i=0;i<points.count;i++){
+      const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
+      if(y>20&&x>10)roof=true
+      if(z>4.9&&Math.abs(y-12)<.2)foot=true
+      if(y<10&&Math.abs(x)<1)support=true
+      if(x>2&&x<6)assert.ok(y>17)
+    }
+    assert.deepEqual([roof,foot,support],[closed,closed,closed])
+    update({x:5000,z:0})
+  }
 })

@@ -56,12 +56,12 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
-- An uphill pane can be shortened from below when the ground covers it. At least 60 cm of glass must remain.
+- At each generated window, sample the pavement 30 cm outside the wall at both jambs and the middle. If the street rises past the sill, raise the frame above the highest sample. Leave plain wall when less than 60 cm of glass would remain. This can affect several floors above a low courtyard.
 - `streetDoor` in `src/town/buildings/index.ts` gives a long front without a usable door one of its own, in the bay nearest its middle where the pavement meets a floor. On a slope that can be any storey. It needs ground heights, so distant tiles keep the window that was there. The same holds for the walls of passages.
 - The survey cuts a curved or stepped front into many short walls, and each has a middle. `spareDoors` leaves one door within 14 m on those and gives the others a window.
 - `solid/gateways.ts` finds passages through a house from its shell alone: a flat low ceiling with walls along it and open ends. Those walls get no windows, and `facade.ts` lights them from the ends by day and by lamps at night. Recesses, canopies and high ceilings are left alone.
 - `residential/entrances.ts` adds steps, stone surrounds, canopies, lamps, gateway frames and iron gates close by, and nothing on phones. One end of a passage gets a gate, the one whose ground looks most like a street.
-- A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
+- A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Beyond a 41 cm step, look for a level landing in the same bay or along the same wall. Try a 96 cm single door if the double door cannot fit. Keep fitted entrances and the street slope.
 - Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step. A shop leaves out any opening that a station cuts in its wall, such as a Metro door (`visibleStreetRows`).
 
 Packed heights cannot reveal a buried garage, a planted roof or an outside stair. Counts from the audits describe generated openings, never real windows. Distant buildings have no ground heights, so a sill can change as you approach.

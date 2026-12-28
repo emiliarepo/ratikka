@@ -317,8 +317,12 @@ export interface Platform {
   flatLength?:number
   points:Sample[]
 }
+export interface ServiceHouse {id:string; bounds:number[]}
+export function serviceHouse(value:unknown):value is ServiceHouse {
+  return record(value)&&typeof value.id==='string'&&numbers(value.bounds)&&value.bounds.length===4
+}
 export interface Crossing extends Mesh {
-  way:string; meshLevels?:boolean; axis:number[]; outline:[number,number][]
+  way:string; meshLevels?:boolean; serviceStair?:number[]; serviceHouse?:ServiceHouse; axis:number[]; outline:[number,number][]
   rim:number[][]; flanks?:number[][][]
 }
 /** A crossing and the box around it. */
@@ -402,6 +406,8 @@ function checkCrossing(value:unknown):value is Crossing {
   return record(value)&&typeof value.way==='string'&&numbers(value.axis)&&value.axis.length===8&&value.axis[4]>0&&
     list(value.outline)&&value.outline.length>=3&&value.outline.every(p=>list(p)&&p.length===2&&coordinate(p[0])&&coordinate(p[1]))&&
     rim(value.rim)&&(value.flanks===undefined||list(value.flanks)&&value.flanks.every(rim))&&
+    (value.serviceHouse===undefined||serviceHouse(value.serviceHouse)&&value.serviceStair!==undefined)&&
+    (value.serviceStair===undefined||numbers(value.serviceStair)&&value.serviceStair.length===3)&&
     (value.meshLevels===undefined||typeof value.meshLevels==='boolean')&&
     list(value.faces)&&value.faces.every(f=>list(f)&&finite(f[0])&&typeof f[1]==='string'&&
       list(f[2])&&f[2].length%9===0&&f[2].every(coordinate))
@@ -509,7 +515,7 @@ export class Levels{
       if(!Number.isFinite(near))break
     }
     if(!best)return null
-    let blocked=false
+    let blocked=!!best.serviceStair
     for(const rim of [best.rim,...best.flanks||[]])for(let i=1;i<rim.length;i++){
       const a=rim[i-1],b=rim[i]
       if(Math.abs(top-a[1])>1.25)continue
