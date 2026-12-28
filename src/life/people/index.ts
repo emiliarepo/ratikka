@@ -1,3 +1,4 @@
+import {sofaShape} from './sofa.js'
 import type {Shoe} from '../../core/gait.js'
 import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
@@ -80,6 +81,7 @@ export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;signal?:-1|0|1;pitch?:number;type?:string}
 interface LifeFrame {
+  sofa?:Position & {yaw:number}
   time:number
   season?:string
   rain?:boolean
@@ -92,7 +94,7 @@ interface LifeFrame {
 }
 
 import * as THREE from 'three'
-import {batches} from './kit.js'
+import {batches,type Instance} from './kit.js'
 import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -104,13 +106,16 @@ export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
   group.name='Street life'
   const pool=batches(group,glide,light,true)
+  const origin=new THREE.Matrix4()
+  let couch:Instance|undefined
   const people=createPeople(group,pool.part,glide,light)
   const pedestrians=group.children.slice(),car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,pedestrians,
-    update({time,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
+    update({time,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
+      if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
       people.begin(night,rain)
       for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)

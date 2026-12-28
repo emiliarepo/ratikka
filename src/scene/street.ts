@@ -422,6 +422,7 @@ export class Neighbours{
   readonly life:ReturnType<typeof createLife>
   private readonly movers:ReturnType<typeof movers>
   lastMovers?:Point
+  lastSofa?:Point
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
@@ -463,7 +464,7 @@ export class Neighbours{
     this.life.setShadows(true)
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
-    this.movers=movers(paths.platforms,routes,city.ground,this.group)
+    this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide)
     this.group.add(this.fleet.group)
     this.group.add(this.wildlife.group)
@@ -579,12 +580,13 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
-    this.movers(clock,focus,this.people,corridors,this.lastMovers)
+    const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers)
+    if(sofa)this.lastSofa=sofa
     game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
-    this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
+    this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){

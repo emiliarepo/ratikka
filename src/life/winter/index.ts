@@ -65,7 +65,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     /** A new journey. About one winter drive in four meets a car. */
     reset(){
       drop()
-      life.lastMovers=undefined
+      life.lastMovers=life.lastSofa=undefined
       last=NaN;trail=offer=driven=look=0
       choice=winter.random()
       due=choice<.25?450+1100*winter.random():Infinity
@@ -149,6 +149,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     }
     if(!site)return
     const p=game.route.pose(site.s)
+    if(visitors==='movers'&&life.lastSofa&&Math.hypot(p.x-life.lastSofa.x,p.z-life.lastSofa.z)<450)return
     if(life.cars.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2)||life.roadUsers?.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2))return
     if(game.traffic.some(e=>onTrack(e,t.s+10,site.s+60)!==undefined))return
     route=game.key
