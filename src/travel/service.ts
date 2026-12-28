@@ -153,12 +153,16 @@ function bend(route: Route,s: number,curvature: number){
   return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
 }
 
+/** Every so many steps a section notes the time. */
+const MARK=16
+
 export class RunSection {
   start: number
   length: number
   ds: number
-  v: Float64Array
-  t: Float64Array
+  /** The speed after each step. The whole region has a million steps, so the times between the marks come from the speeds. */
+  v: Float32Array
+  private marks: Float64Array
   minimum: number
 
   /** A train can enter or leave the section at speed, where the map ends. */
@@ -168,8 +172,7 @@ export class RunSection {
     if(!(this.length>0))throw Error('Non-increasing stop distances on '+route.key)
     const n=Math.max(2,Math.ceil(this.length/step))
     this.ds=this.length/n
-    this.v=new Float64Array(n+1)
-    this.t=new Float64Array(n+1)
+    this.v=new Float32Array(n+1)
     for(let j=from?0:1;j<(to?n+1:n);j++){
       const {limit:signed,grade,curvature}=route.pose(this.start+j*this.ds,0,here)
       const limit=Math.min(signed/3.6*.991,bend(route,start+j*this.ds,curvature))
@@ -179,8 +182,23 @@ export class RunSection {
     for(let j=n-1;j>=(from?0:1);j--){
       this.v[j]=Math.min(this.v[j],Math.sqrt(this.v[j+1]**2+2*this.ds*1.04))
     }
-    for(let j=1;j<=n;j++)this.t[j]=this.t[j-1]+2*this.ds/(this.v[j-1]+this.v[j])
-    this.minimum=this.t[n]
+    this.marks=new Float64Array(Math.floor(n/MARK)+1)
+    let t=0
+    for(let j=1;j<=n;j++){
+      t+=this.takes(j)
+      if(j%MARK===0)this.marks[j/MARK]=t
+    }
+    this.minimum=t
+  }
+
+  /** Seconds from the step before to this one. */
+  private takes(j: number){return 2*this.ds/(this.v[j-1]+this.v[j])}
+
+  private reached(j: number){
+    const mark=Math.floor(j/MARK)
+    let t=this.marks[mark]
+    for(let i=mark*MARK+1;i<=j;i++)t+=this.takes(i)
+    return t
   }
 
   /** The same section on a route where everything is this much further along. */
@@ -190,16 +208,21 @@ export class RunSection {
 
   /** Seconds after the start at which a run of this duration passes s. */
   timeAt(s: number,duration: number){
-    const d=clamp(s-this.start,0,this.length)/this.ds,i=Math.min(Math.floor(d),this.t.length-2)
-    return (this.t[i]+(this.t[i+1]-this.t[i])*(d-i))*duration/this.minimum
+    const d=clamp(s-this.start,0,this.length)/this.ds,i=Math.min(Math.floor(d),this.v.length-2)
+    return (this.reached(i)+this.takes(i+1)*(d-i))*duration/this.minimum
   }
 
   atInto<T extends {s: number; speed: number; acceleration: number}>(elapsed: number,duration: number,out: T): T{
     const scale=this.minimum/duration
     const t=clamp(elapsed*scale,0,this.minimum)
-    const i=clamp(upperBound(this.t,t)-1,0,this.t.length-2)
-    const dt=t-this.t[i],v=this.v[i]
-    const a=(this.v[i+1]-v)/(this.t[i+1]-this.t[i])
+    const mark=Math.max(0,upperBound(this.marks,t)-1)
+    let i=mark*MARK,from=this.marks[mark],step=this.takes(i+1)
+    while(i<this.v.length-2&&from+step<=t){
+      from+=step
+      step=this.takes(++i+1)
+    }
+    const dt=t-from,v=this.v[i]
+    const a=(this.v[i+1]-v)/step
     out.s=this.start+i*this.ds+dt*(v+.5*dt*a)
     out.speed=(v+dt*a)*scale
     out.acceleration=a*scale*scale

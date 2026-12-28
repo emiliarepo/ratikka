@@ -98,13 +98,17 @@ export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a
   '713169e7dfe5b70101805f150e0239bbf7f73bd4f9d469f19d7013ec88fead6d',
   'c8f556c6681452b0b2117908a1fcc2e54f4ef21a7f6e7f3901b0810674b81515']
 
+/** On its own, because a function made inside `cityFiles` would keep the bytes there as long as the city. */
+const instead=(own:string,bytes:ArrayBuffer,load:(name:string)=>Promise<ArrayBuffer>)=>(name:string)=>
+  name===own?Promise.resolve(bytes):load(name)
+
 /** Keep the regional tile inventory separate from its embedded 16-station archive. */
 export async function cityFiles(revision:string,producer:string,load:(name:string)=>Promise<ArrayBuffer>){
   const bytes=await load('release.json')
   insist(bytes.byteLength<2_097_152&&await releaseHash(bytes)===revision,'Wrong immutable city release')
   const inventory=fromJSON(bytes)
   if(!record(inventory)||inventory.format!==3){
-    const legacy=await releasedMetroFiles(revision,producer,name=>name==='release.json'?Promise.resolve(bytes):load(name))
+    const legacy=await releasedMetroFiles(revision,producer,instead('release.json',bytes,load))
     return {legacy,regional:undefined}
   }
   insist(reviewedRegional.includes(revision)&&
