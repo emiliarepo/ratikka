@@ -47,7 +47,8 @@ test('on a phone, buried rooms wait until the player is close to a door',()=>{
     draw({x,y,z:0},()=>{shown=s.platform.visible},onTrack,aboard)
     return shown
   }
-  assert.equal(platform(50,11.7),true,'walking towards the stairs')
+  assert.equal(platform(25,11.7),true,'walking towards the stairs')
+  assert.equal(platform(50,11.7),false,'only passing in the street')
   assert.equal(platform(100,11.7),false)
   assert.equal(platform(50,12,false,true),false,'passing on a tram')
   assert.equal(platform(20,12,false,true),true,'beside the stairs')
@@ -72,7 +73,8 @@ test('a tram on a phone that passes one door does not bring the platforms far be
     return flags
   }
   assert.deepEqual(seen(-10),[true,false,false,true,true])
-  assert.deepEqual(seen(-10,12,false),[true,true,true,true,true],'on foot one may look down the stairs')
+  assert.deepEqual(seen(-10,12,false),[true,false,false,true,true],'on foot one may look down these stairs')
+  assert.deepEqual(seen(-10,7,false),[true,true,true,true,true],'on the stairs all of it is there')
   assert.deepEqual(seen(-1600).slice(3),[false,true],'a sign too small to see')
 })
 
