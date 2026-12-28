@@ -9,6 +9,7 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
+import {releasePage} from '../render/recovery.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
 import {works as builder,type Work} from '../core/works.js'
@@ -467,6 +468,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(idle)await idle()
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(idle)await idle()
+  if(launch&&limitedMemory){
+    // The browser may keep a page that is left halfway for the Back button. It starts afresh then, so nothing here is needed.
+    const left=(e:PageTransitionEvent)=>{if(e.persisted)releasePage(display,scene)}
+    window.addEventListener('pagehide',left)
+    void launch.then(()=>window.removeEventListener('pagehide',left))
+  }
   if(compact||display.api==='WebGPU')installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
