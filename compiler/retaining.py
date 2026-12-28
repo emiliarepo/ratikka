@@ -652,6 +652,91 @@ def whole_drop(wall, h, paint):
     return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
 
 
+def tuck_corners(walls, h, dx, dz, paved, fixed):
+    """Keep the steep triangles between two paved levels inside the masonry.
+
+    Use the actual shifted corners and the same diagonal as the walking surface.
+    Only the two rows that share a steep triangle need to move sideways. The
+    back of a stair and the foot of a wall may be less than a metre apart.
+    """
+    # Packing a line to centimetres can leave two identical points at a bend.
+    rows = [w[np.r_[True, np.any(np.diff(w[:, :2], axis=0), axis=1)]] for w in walls]
+    rows = [w for w in rows if len(w) > 1]
+    if not rows:
+        return
+    lines = Lines([w[:, :2] for w in rows])
+    z, x = lines.around(h.shape, 3)
+    # Leave the shared edge and its neighbours to the seam pass.
+    inside = (z > 2) & (x > 2) & (x < h.shape[1]-3) & (z < h.shape[0]-3)
+    use = inside & maximum_filter(paved, 3)[z, x]
+    z, x = z[use], x[use]
+    if not len(x):
+        return
+    grid = np.column_stack((x, z))
+    p = grid+np.column_stack((dx[z, x], dz[z, x]))
+    spot, normal, at, distance = lines.nearest(p)
+    foot, top = np.concatenate(rows)[at, 2:].T
+    y = h[z, x]
+    side = np.where(y > (foot+top)/2, 1, -1)
+    offset = ((p-spot)*normal).sum(axis=1)*side
+    # Past an end the normal no longer points at the nearest piece of wall.
+    near = (distance < 2.1) & (top-foot > 1) & (offset >= -.12) & (abs(distance-abs(offset)) < GAP)
+
+    # A single high or low point on a level shelf. Take support only on its
+    # own side. A majority at one height is not enough where a ramp starts.
+    tree = cKDTree(p)
+    # The grid diagonal runs from north-east to south-west.
+    neighbours = np.array([[-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]])
+    for n in np.flatnonzero(near & paved[z, x] & ~fixed[z, x]):
+        q = np.asarray(tree.query_ball_point(p[n], 2.6))
+        d = np.linalg.norm(p[q]-p[n], axis=1)
+        same = near[q] & (side[q] == side[n]) & (d > .35) & (d < 2.6) & (abs(y[q]-y[n]) < .9)
+        shelf = y[q[same]]
+        if len(shelf) < 5:
+            continue
+        mid = np.median(shelf)
+        spread = abs(shelf-mid)
+        if .12 < abs(y[n]-mid) < .75 and np.median(spread) <= .09 and spread.max() < .24:
+            # A shelf ending at a ramp must not make a new metre-high edge.
+            around = h[z[n]+neighbours[:, 0], x[n]+neighbours[:, 1]]
+            if not ((abs(around-y[n]) <= 1) & (abs(around-mid) > 1)).any():
+                h[z[n], x[n]] = mid
+
+    height, width = h.shape
+    cuts = [[np.s_[r:height-1+r, c:width-1+c] for r, c in tri] for tri in TRIANGLES]
+    steep = np.zeros_like(paved)
+    for tri in cuts:
+        spans = np.ptp([h[c] for c in tri], axis=0) > 1
+        for c in tri:
+            steep[c] |= spans
+    # The wall extends 30 cm each way. Aim inside it, leaving room for
+    # rounding and bends, and leave points already well inside alone.
+    take = near & ~fixed[z, x] & steep[z, x] & (offset > .21) & (distance < 1.65)
+    if not take.any():
+        return
+    delta = spot+normal*(side*.12)[:, None]-grid
+    old = dx.copy(), dz.copy()
+    dx[z[take], x[take]], dz[z[take], x[take]] = np.clip(delta[take], -FAR, FAR).round(2).T
+
+    def areas(east, south):
+        b, a = np.indices(h.shape)
+        a, b = a+east, b+south
+        return [(a[q]-a[p])*(b[r]-b[p])-(a[r]-a[p])*(b[q]-b[p]) for p, q, r in cuts]
+
+    # Back off in whole centimetres until no neighbouring face turns over.
+    # An existing thin face may stay as it is, but may not get thinner.
+    limits = [np.minimum(a, .015) for a in areas(*old)]
+    while True:
+        bad = np.zeros_like(paved)
+        for tri, area, limit in zip(cuts, areas(dx, dz), limits):
+            for c in tri:
+                bad[c] |= area < limit-1e-8
+        if not bad.any():
+            break
+        for v, before in zip((dx, dz), old):
+            v[bad] = before[bad]+np.trunc((v[bad]-before[bad])*70)/100
+
+
 def align_face(wall, h, dx, dz, *, mapped=False):
     """Bring the terrain triangles to the coping without changing path heights."""
     line = Lines([wall[:, :2]])

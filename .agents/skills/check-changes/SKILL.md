@@ -183,6 +183,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Distant ground can reach a station before its furniture is ready | `tests/station-ground.test.mts` checks the same openings from a partial survey and a complete station, including the airport’s painted granite. |
 | Timing a railway station must leave its builder arguments alone | Run the rail hook in `qa/station_hitch.py` on the compiled station. The timed call must still have the same arguments in the same order, including the sky. |
 | A restored building changes shape at a distance | `tests/test_restore_ground.py` checks the same mesh and cuts in the tile and both skyline formats, and rejects mismatched sources. |
+| A shelf fitted at the end of a wall can leave a new spike on the ramp | The wall-end test in `tests/test_retaining.py` keeps the slope, and the street scan checks the nearby ways for new spikes. |
 | A retaining wall can bend a stair across its own path even when every height is unchanged | The diagonal flight in `tests/test_retaining_stage.py` checks the sideways shifts between two mapped walls, including both landings. |
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
 | Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
