@@ -9,7 +9,6 @@ WEB can also be a packaged site from scripts/package_site.py, where the scripts 
 import argparse
 from contextlib import contextmanager
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
 
 from qa.browser import PATIENCE, ROOT, chromium, serve, sync_playwright
@@ -31,9 +30,9 @@ def webkit():
 def files(web):
     """The page, and a script that it names, one that it loads before the menu and one that a ride can ask for."""
     if not (web/'app').is_dir():
-        return '/', 'core/route.js', 'stations/metro/kulosaari/scenery.js', 'ui/inspect.js'
-    named = re.findall(r'modulepreload" href="\.\./(app/chunk-[^"]+)"', (web/'play/index.html').read_text())
-    return '/play/', named[-1], *(next((web/'app').glob(name)).relative_to(web).as_posix() for name in ('scenery-*.js', 'inspect-*.js'))
+        return '/', 'main.js', 'core/route.js', 'ui/inspect.js'
+    return '/play/', *(next((web/'app').glob(name)).relative_to(web).as_posix()
+                       for name in ('main-*.js', 'app-*.js', 'inspect-*.js'))
 
 
 class Visit:
@@ -77,8 +76,9 @@ class Visit:
         assert self.loads == loads, f'{self.loads} loads instead of {loads}'
 
 
-def check(browser, base, out, start, station, later):
-    for file in (start, station):
+def check(browser, base, out, start, app, later):
+    # The inline handler retries the entry once. An app import gets six retries over 117 seconds.
+    for file, attempts in ((start, 2), (app, 7)):
         tab = Visit(browser, base)
         tab.open(file, cured=True)
         tab.page.wait_for_function(READY)
@@ -89,10 +89,11 @@ def check(browser, base, out, start, station, later):
 
         tab = Visit(browser, base)
         tab.open(file)
-        tab.told('#problem', 2)
+        tab.page.set_default_timeout(180000*PATIENCE)
+        tab.told('#problem', attempts)
         tab.page.screenshot(path=out/f'never-{'start' if file == start else 'part'}.png')
         tab.again('#problem button')
-        tab.told('#problem', 3)
+        tab.told('#problem', attempts+1)
         tab.missing = None
         tab.page.click('#problem button')
         tab.page.wait_for_function(READY)
