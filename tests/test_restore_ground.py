@@ -221,3 +221,26 @@ def test_restore_mesh_and_cuts_before_and_after_splitting_the_skyline(tmp_path):
         path.write_bytes(restore_ground.packed(tile))
         with pytest.raises(ValueError, match='Different skyline mesh'):
             restore_ground.apply(stage, old/'city', [], houses=houses)
+
+
+def test_finished_ground_keeps_a_levelled_peak_but_restores_a_bank(tmp_path):
+    stage = city(tmp_path/'new', 840, 1, [])
+    old = city(tmp_path/'old', 840, 1, [])
+    tile = read(stage/'city/tiles/0_0.rc')
+    past = read(old/'city/tiles/0_0.rc')
+    h = unpack_heights(past['hPlanes']).astype('<i2')
+    h[60, 60] = 891
+    h[64, 60:62] = 891
+    h[57, 60] = 850
+    h[60, 65] = 891
+    h[60, 66] = 800
+    current = unpack_heights(tile['hPlanes']).copy()
+    current[60, 66] = 800
+    tile['hPlanes'] = fold(current)
+    past['hPlanes'] = fold(h)
+    restore_ground.restored(tile, past, [(60, 60, 12)], finished=True)
+    result = unpack_heights(tile['hPlanes'])
+    assert result[60, 60] == 840
+    assert list(result[64, 60:62]) == [891, 891]
+    assert result[57, 60] == 850
+    assert result[60, 65] == 891
