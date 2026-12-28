@@ -26,9 +26,9 @@ function nearbyPosts(tile:Tile|undefined){
   }
   return posts
 }
-interface LoopActor {sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
+interface LoopActor {local?:boolean;sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
-interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
+interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local():readonly LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
   season?:string;weather?:string
   roads?:Roads
@@ -270,8 +270,11 @@ export function pedestrianIndex(){
           speed:(rand(id+1)*.65+1.02)*paceOf(id)*(aid==='chair'||aid==='pram'?.92:1)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1}
       })
     }
-    let extra:LoopActor[]|undefined
-    return {xy,flags,length,d,actors:people(count,0),rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
+    let extra:LoopActor[]|undefined,local:LoopActor[]|undefined
+    return {xy,flags,length,d,actors:people(count,0),
+      // A family or shopper roughly every fourteen metres on the busiest part of this path.
+      local:()=>local??=people(Math.ceil(length/14),0x6b44d21b).map(a=>{a.local=true;return a}),
+      rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
   }
   // Missing one frame resets lag. Keep only loops in the current neighbourhood.
   let active=new Map<Span|number,Loop>(),previous=NaN
@@ -364,6 +367,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     frame++;previous=clock
     const hour=mod(clock/3600,24),winter=season==='winter'
     const schools=season&&(hour>=7&&hour<9||hour>=13&&hour<16)?campuses(ground,focus):[]
+    const schoolRun=schools.some(p=>dist(p,focus)<132**2)
+    const shopping=season&&hour>=16&&hour<19&&windows.some(p=>dist(p,focus)<56**2)
     const dogShare=hour>=6&&hour<9||hour>=17&&hour<23?.19:.075
     const density=hour>1&&hour<5?.07:hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:
       hour>19?Math.max(.29,(winter?.72:.83)-(hour-19)*.16):winter?.72:.83
@@ -477,6 +482,11 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const sign=Math.sign(speed)
         sampleInto(loop,s,sign,originProbe)
         const away=dist(originProbe,focus)
+        if(a.local&&!known){
+          if(!schoolRun&&id%2===0)continue
+          if(away>46**2||!framed(originProbe,away))continue
+          if(!(schoolRun&&schools.some(p=>dist(p,originProbe)<105**2)||shopping&&windows.some(p=>dist(p,originProbe)<42**2)))continue
+        }
         if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
         // Who rides into a busy place meets the crowd ahead. It does not appear around them.
         if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
@@ -498,6 +508,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     if(nearby)for(const loop of nearby(focus)){
       consider(loop,loop.actors,false)
       if(thick)consider(loop,loop.rush(),true)
+      if(schoolRun||shopping)consider(loop,loop.local(),false)
     }
     // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
     let take=chosen.length
@@ -519,7 +530,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
       const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
-      const dogOwner=!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
+      const dogOwner=!a.local&&!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
       if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
         const posts=nearbyPosts(ground.tiles?.get(base.tile))
         if(posts)for(const [,x,,z] of posts){
@@ -575,7 +586,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
       if(season&&people.length>count&&people[count].d<58**2){
         const person=people[count]
-        activity(person,ground,hour,winter,windows,schools,a)
+        activity(person,ground,hour,winter,windows,schools,a,a.local)
         const sled=person.routine==='pulkka'
         const group=person.routine==='school'&&person.stage==='child'
         const training=(person.routine==='run'||person.routine==='poles')&&(id%3!==0||hour>=16&&hour<19)

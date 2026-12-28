@@ -30,10 +30,10 @@ export function campuses(ground:Ground,focus:{x:number;z:number}){
 }
 
 const verges=new WeakMap<object,{x:number;z:number;yaw:number;green:boolean}>()
-export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,actor:object=p){
+export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,actor:object=p,local=false){
   if(p.dog||p.aid||p.crossing)return
   const age=ageOf(p.id)
-  if(p.id%4===0&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2)){
+  if((local||p.id%4===0)&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2)){
     p.stage='child'
     p.routine='school'
     return
@@ -43,7 +43,7 @@ export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean
     return
   }
   if(hour<6||hour>=21)return
-  if(p.id%3!==1&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2)){
+  if((local||p.id%3!==1)&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2)){
     p.routine='shopping'
     p.hands={right:[.35,.86,-.09],left:[-.35,.86,-.09]}
     return

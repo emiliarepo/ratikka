@@ -264,3 +264,16 @@ test('school runs, snowy paths and quiet evenings change the mix on the same loo
   assert.ok(at(22,'summer').length<at(19,'summer').length)
   sim.dispose()
 })
+
+test('the shopping trip uses mapped pavements in the afternoon and leaves evenings alone',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=[{points:[[0,0,1],[90,0,2],[90,6,3],[0,6,4]] as const}]
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]})
+  const shops=[{id:42,x:45,y:0,z:0,kind:'shop',yaw:0,look:[0,0] as const}]
+  const at=(hour:number,windows:typeof shops)=>sim.update({clock:hour*3600,focus:{x:12,y:0,z:2},forward:{x:1,z:0},season:'summer',windows}).filter(p=>p.id!==42)
+  assert.ok(at(17,shops).filter(p=>p.routine==='shopping').length>0)
+  assert.ok(at(17,shops).length>at(17,[]).length)
+  assert.deepEqual(at(22,shops).map(p=>p.id),at(22,[]).map(p=>p.id))
+  sim.dispose()
+})
