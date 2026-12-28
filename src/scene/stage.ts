@@ -756,7 +756,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const along of [-9,0,9])for(const side of [-1,1])
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
-  let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
+  let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   const settled=new T.Vector3(Infinity,0,0)
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
@@ -1349,12 +1349,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=mirrorMoved?level.mirrorStride:level.stillMirror
-    // Streaming can keep every frame busy during a flight. On Ultra the
-    // moving eye needs a fresh view even while the shore is being built.
-    const followMirror=mirrorMoved&&(level.deep||game.paused&&!lens.bird)
+    // A fixed-step recording needs every moving view. During play give
+    // tile uploads two frames of breathing room, even on Ultra.
+    const busy=heavyAdvance||tileBuilt
+    const followMirror=mirrorMoved&&(game.paused&&!lens.bird||level.deep&&(!!city.recording||mirrorSkipped>=2))
     const due=tick%mirrorStride===0
-    const drawMirror=mirror&&sky.land.waterInView&&(cut||!lastMirror||followMirror||(!heavyAdvance&&!tileBuilt&&due))
-    const strength=share*sky.land.freshness(dt,drawMirror,mirror&&mirrorMoved&&due,cut||!lastMirror)
+    const drawMirror=mirror&&sky.land.waterInView&&(cut||!lastMirror||followMirror||(!busy&&due))
+    mirrorSkipped=mirror&&mirrorMoved&&!drawMirror?mirrorSkipped+1:0
+    // A scheduled one- or two-frame wait is short enough to reproject
+    // the previous image. Longer delays on lower settings ease to sky.
+    const late=mirrorSkipped>0&&due&&(!level.deep||mirrorSkipped>2)
+    const strength=share*sky.land.freshness(dt,drawMirror,late,cut||!lastMirror)
     part('mirror and light')
     if(drawMirror){
       stationsNear(p,()=>{
