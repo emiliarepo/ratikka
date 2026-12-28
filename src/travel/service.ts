@@ -160,8 +160,9 @@ export class RunSection {
   start: number
   length: number
   ds: number
-  /** The speed after each step. The whole region has a million steps, so the times between the marks come from the speeds. */
-  v: Float32Array
+  /** The speed after each step. The whole region has a million steps, so the times between the marks are
+   * worked out again from the speeds, to the last bit: a tram that shifts by a hair changes the game. */
+  v: Float64Array
   private marks: Float64Array
   minimum: number
 
@@ -172,7 +173,7 @@ export class RunSection {
     if(!(this.length>0))throw Error('Non-increasing stop distances on '+route.key)
     const n=Math.max(2,Math.ceil(this.length/step))
     this.ds=this.length/n
-    this.v=new Float32Array(n+1)
+    this.v=new Float64Array(n+1)
     for(let j=from?0:1;j<(to?n+1:n);j++){
       const {limit:signed,grade,curvature}=route.pose(this.start+j*this.ds,0,here)
       const limit=Math.min(signed/3.6*.991,bend(route,start+j*this.ds,curvature))
@@ -209,20 +210,21 @@ export class RunSection {
   /** Seconds after the start at which a run of this duration passes s. */
   timeAt(s: number,duration: number){
     const d=clamp(s-this.start,0,this.length)/this.ds,i=Math.min(Math.floor(d),this.v.length-2)
-    return (this.reached(i)+this.takes(i+1)*(d-i))*duration/this.minimum
+    const from=this.reached(i)
+    return (from+(from+this.takes(i+1)-from)*(d-i))*duration/this.minimum
   }
 
   atInto<T extends {s: number; speed: number; acceleration: number}>(elapsed: number,duration: number,out: T): T{
     const scale=this.minimum/duration
     const t=clamp(elapsed*scale,0,this.minimum)
     const mark=Math.max(0,upperBound(this.marks,t)-1)
-    let i=mark*MARK,from=this.marks[mark],step=this.takes(i+1)
-    while(i<this.v.length-2&&from+step<=t){
-      from+=step
-      step=this.takes(++i+1)
+    let i=mark*MARK,from=this.marks[mark],to=from+this.takes(i+1)
+    while(i<this.v.length-2&&to<=t){
+      from=to
+      to+=this.takes(++i+1)
     }
     const dt=t-from,v=this.v[i]
-    const a=(this.v[i+1]-v)/step
+    const a=(this.v[i+1]-v)/(to-from)
     out.s=this.start+i*this.ds+dt*(v+.5*dt*a)
     out.speed=(v+dt*a)*scale
     out.acceleration=a*scale*scale
