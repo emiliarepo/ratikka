@@ -1,3 +1,5 @@
+import type {Tile} from '../../town/ground/spatial.js'
+import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
 import type {Sill} from './pose.js'
 import type {StreetPerson} from '../people/index.js'
@@ -13,7 +15,17 @@ export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 /** `busy` says from 0 to 1 how many people a place draws. Older cities only know `hot`. */
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean;busy?:number}
-interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
+const lampPosts=new WeakMap<Tile,Tile['props']>()
+function nearbyPosts(tile:Tile|undefined){
+  if(!tile)return
+  let posts=lampPosts.get(tile)
+  if(!posts){
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    lampPosts.set(tile,posts)
+  }
+  return posts
+}
+interface LoopActor {sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
@@ -347,6 +359,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     if(reset){frame++;last.clear();left.clear();lookers.clear();exchange.reset()}
     frame++;previous=clock
     const hour=mod(clock/3600,24)
+    const dogShare=hour>=6&&hour<9||hour>=17&&hour<23?.19:.075
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
     bodies.length=rails.length=people.length=chosen.length=0
     const player=trams.find(t=>t.player)
@@ -500,7 +513,22 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
       const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
-      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
+      const dogOwner=!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
+      if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
+        const posts=nearbyPosts(ground.tiles?.get(base.tile))
+        if(posts)for(const [,x,,z] of posts){
+          const offset=(z-base.z)*dx-(x-base.x)*dz
+          const along=(x-base.x)*dx+(z-base.z)*dz
+          const reach=id%4===0?1.27:id%4===1?1.48:1.67
+          if(Math.abs(offset)>.55||along<reach||along>reach+.16)continue
+          a.sniffUntil=clock+2.3
+          a.sniffSide=offset
+          break
+        }
+      }
+      const sniff=dogOwner&&a.sniffUntil!==undefined&&clock<a.sniffUntil&&clock+2.3>=a.sniffUntil&&!origin.cross&&!ahead.cross&&
+        !conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)
+      const halt=sniff||following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
@@ -526,6 +554,18 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
       const count=people.length
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
+      if(people.length>count&&dogOwner){
+        const person=people[count]
+        for(const side of sniff?[a.sniffSide??.38]:[.38,0,-.38]){
+          const x=person.x+dx*.78-dz*side,z=person.z+dz*.78+dx*side
+          const foot=ground.surface(x,z)
+          if(foot.blocked||foot.missing||foot.kind==='water'||foot.kind==='tracks'||foot.kind==='track'||foot.kind==='ballast'||foot.kind==='platform'||
+            Math.abs(foot.y-person.y)>.24||conflict(foot,0,0,rails,1.2)||conflict(foot,0,0,bodies,0)||walker&&dist(walker,foot)<.65**2)continue
+          person.dog={side,rise:foot.y-person.y,sniff}
+          person.hands={right:[.29,1,-.23]}
+          break
+        }
+      }
       if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
     }
     for(const spot of windows){

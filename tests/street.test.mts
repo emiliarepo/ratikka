@@ -79,6 +79,12 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
         train},
       {night:0,season:'summer'},camera,direction,gait)
     rows.push(crowd.people.map(person=>{
+      if(person.dog){
+        const {dog,hands,...walker}=person
+        assert.equal(dog.rise,0)
+        assert.deepEqual(hands?.right,[.29,1,-.23])
+        return walker
+      }
       if(person.id!==98231)return person
       const {id,x,y,z,yaw,pose,speed,d,footing,look,bow,lean,rise}=person
       assert.ok(footing?.feet&&look)

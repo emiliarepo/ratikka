@@ -20,7 +20,7 @@ test('walker identity, yielding, density and clock resets match the original sim
   const hash=createHash('sha256')
   const walkers=createWalkers(bundle,ground,{}, {platforms:[]})
   try {
-    let count=0
+    let count=0,dogs=0
     for(const start of [28800,28805,3600,28800]){
       for(let i=0;i<60;i++){
         const focus={x:22+i*.2,y:0,z:13},forward=i%2?{x:1,z:0}:undefined
@@ -29,11 +29,16 @@ test('walker identity, yielding, density and clock resets match the original sim
         const people=walkers.update({clock:start+i/30,focus,cars,walker,forward,limit:8})
         assert.ok(people.length<=8)
         count+=people.length
-        // Compare the original poses without the new crossing claim.
-        hash.update(JSON.stringify(people.map(({crossing,...p})=>p)))
+        for(const actor of people)if(actor.dog){
+          dogs++
+          assert.ok(actor.hands?.right)
+          assert.equal(actor.aid,undefined)
+        }
+        // Accessories and crossing claims leave the original paths intact.
+        hash.update(JSON.stringify(people.map(({crossing,dog,hands,...p})=>p)))
       }
     }
-    assert.ok(count>400)
+    assert.ok(count>400&&dogs>0)
     assert.equal(hash.digest('hex'),'2f8e636d1f1cfc686aa208840d55adf2025e0d60f1e8ee5d21c2eb9b1b52cea5')
   } finally {walkers.dispose()}
 })
