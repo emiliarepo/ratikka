@@ -1,4 +1,4 @@
-import {complete} from '../../core/works.js'
+import {complete,type Work} from '../../core/works.js'
 import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
 import * as T from 'three'
@@ -90,18 +90,24 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
   })()
 }
 
+type TrackMap=(i:number,k:number)=>number[]
 /** Track centres near a cell. Mown turf stays below the railheads. */
-export function trackMap(routes:Lines){
+export function trackMap(routes:Lines){return complete(trackSteps(routes))}
+
+/** The same map, made in steps. All tracks of the region would hold up the frame that first sees a lawn. */
+export function* trackSteps(routes:Lines):Work<TrackMap>{
   // Keep contiguous runs of track in each city tile. Copying every segment into
   // a separate grass cell stalls the first frame that sees a lawn.
   const tiles=new Map<number,{points:Points;vehicle?:string;from:number;end:number}[]>()
   const key=(x:number,z:number)=>Math.floor(x/SIZE)+65536*Math.floor(z/SIZE)
   for(const {points:survey,vehicle} of Object.values(routes)){
+    yield
     const points=Points.of(survey)
     for(let from=0;from+1<points.length;){
       const tile=key(points.x(from),points.z(from))
       let end=from+1
       while(end+1<points.length&&key(points.x(end),points.z(end))===tile)end++
+      yield
       const row=tiles.get(tile),run={points,vehicle,from,end}
       if(row)row.push(run)
       else tiles.set(tile,[run])
@@ -279,7 +285,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   material.normalNode=normalViewGeometry
   material.colorNode=colour
   steady(material)
-  let rails:ReturnType<typeof trackMap>|undefined
+  let rails:TrackMap|undefined,laying:Work<TrackMap>|undefined
   // Keep the random sequence and coverage tests for a partly planted cell.
   let next={key:'',tile:undefined as Tile|undefined,taken:new Uint8Array(0),done:0}
 
@@ -291,7 +297,13 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
     if(!green)return cell
-    rails??=trackMap(routes)
+    // The eye can leave this cell meanwhile. The next one carries on with the same map.
+    while(!rails){
+      const step=(laying??=trackSteps(routes)).next()
+      if(step.done)rails=step.value
+      else yield
+    }
+    laying=undefined
     const {n,root,kind,low,high}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
