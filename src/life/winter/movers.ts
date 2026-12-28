@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {smooth,type Routes} from '../../core/route.js'
-import type {Ground,Platform} from '../../town/ground/spatial.js'
+import type {Platform,Surface} from '../../town/ground/spatial.js'
 import type {StreetPerson} from '../people/index.js'
 import {couch,moverId} from './crossing.js'
 
@@ -9,7 +9,7 @@ interface Tram extends Point{doors?:number;speed:number}
 interface Guest extends StreetPerson{d:number}
 
 /** At the back of the wide platform, clear of the shelter, sign and boarding lane. */
-export function movers(platforms:Platform[],routes:Routes,ground:Ground,group:Group){
+export function movers(platforms:Platform[],routes:Routes,ground:{surface(x:number,z:number,y:number):Pick<Surface,'kind'|'source'|'y'|'blocked'>},group:Group){
   const stop=platforms.find(p=>p.code==='H0859'),route=stop&&routes[stop.track]
   const end=stop?.s!==undefined&&route?.pose(stop.s-8,stop.width+.36)
   let sofa:ReturnType<typeof couch>|undefined,start=NaN,arrival=NaN
@@ -21,7 +21,7 @@ export function movers(platforms:Platform[],routes:Routes,ground:Ground,group:Gr
       start=arrival=NaN
       return
     }
-    if(!Number.isFinite(start)||clock<start)start=clock
+    if(!Number.isFinite(start)||clock<start){start=clock;arrival=NaN}
     const t=clock-start,lower=smooth((t-8)/1.6),around=smooth((t-9.6)/1.4),sit=smooth((t-11)/1.4)
     const p=route.pose(stop.s-8-Math.max(0,8-t)*.87,stop.width+.36)
     const y=ground.surface(p.x,p.z,p.y+.27)
