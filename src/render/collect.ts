@@ -58,3 +58,10 @@ export function keepTidy(pace:()=>number,later=(work:()=>void,ms:number)=>{setTi
   }
   later(turn,pace())
 }
+
+/** Have Safari look through everything again and again, this many milliseconds after the last time. Quick collections leave
+ * what has grown old, and on a phone more than 200 MB of it can come together before Safari looks by itself. */
+export function sweep(every:number,all:()=>Promise<unknown>=collect,later=(work:()=>void,ms:number)=>{setTimeout(work,ms)},hidden=()=>document.hidden){
+  const turn=()=>{void (hidden()?Promise.resolve():all()).then(()=>{later(turn,every)})}
+  later(turn,every)
+}
