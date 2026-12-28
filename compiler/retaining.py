@@ -10,7 +10,7 @@ A wall that the map knows stands on its mapped line, also in grass. The ground b
 it decides how high it is, and whether there is a wall at all.
 """
 import numpy as np
-from scipy.ndimage import (binary_closing, binary_opening, distance_transform_edt, gaussian_filter, gaussian_filter1d,
+from scipy.ndimage import (binary_closing, binary_dilation, binary_opening, distance_transform_edt, gaussian_filter, gaussian_filter1d,
                            grey_closing, grey_opening, label, map_coordinates, maximum, maximum_filter, minimum_filter)
 from scipy.spatial import cKDTree
 
@@ -21,6 +21,7 @@ PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE
          STOP, TRAM)
 WET = -1.6    # Height of water
 FIN = 1.2     # Height of a fin beside a cutting that no ground would keep
+PIER = 4.     # Only a ridge a storey high can be mistaken for ground supporting a bridge
 STEP = .5     # Metres between neighbours that make an edge
 TALL = 1.2    # A lower smear is a ramp or a kerb
 ROCKY = 10.   # and a higher one is a rock cutting
@@ -169,7 +170,7 @@ def within(rows, size, extra=1):
             yield rows[a:b]
 
 
-def trim(h, near, paint):
+def trim(h, near, paint, below=None):
     """Take away the fins that a cutting left standing: high ground too narrow to stand by itself.
 
     `near` marks the points that may change. A paved ridge that runs on is the bank of a path, and stays."""
@@ -181,7 +182,12 @@ def trim(h, near, paint):
     z, x = np.mgrid[-6:7, -6:7]
     ridge = np.max([grey_opening(h, footprint=np.abs(x*np.sin(a)-z*np.cos(a)) <= .5)
                     for a in np.linspace(0, np.pi, 8, endpoint=False)], axis=0)
-    level = np.where(np.isin(paint, PAVED), np.maximum(level, ridge), level)
+    paved = np.isin(paint, PAVED)
+    if below is not None:
+        # A stripe of paving under a bridge is no evidence for a high bank where no way runs.
+        bank = below & fin & paved
+        paved &= ~binary_dilation(bank & (h-level > PIER), iterations=2, mask=bank)
+    level = np.where(paved, np.maximum(level, ridge), level)
     # The foot of a fin goes with it.
     fin = near & (maximum_filter(fin.astype('u1'), 5) > 0) & (h > level)
     return np.where(fin, level, h)
