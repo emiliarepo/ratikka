@@ -8,7 +8,7 @@ import {trainBody} from '../web/life/traffic/clearance.js'
 import {Flow} from '../web/life/traffic/flow/index.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
-import {build,exits,pass} from '../web/life/traffic/flow/net.js'
+import {build,exits,pass,TUNNEL} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
 import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
@@ -807,6 +807,36 @@ test('a driver brakes for a cyclist crossing before turning parallel to the stre
     streets.advance(.1,[],focus,at+.1)
     assert.equal(flow.visible(at+.1,0,0)[0].speed<6,direction===1)
   }
+})
+
+test('a driver goes through a tunnel without stopping for the tram above it',()=>{
+  const ways=packedWays(flatWays({ways:packRoads([
+    road('West','secondary',CARS,[[-120,0],[-45,0]]),
+    road('Tunnel','secondary',CARS|8,[[45,0],[-45,0]]),
+    road('East','secondary',CARS,[[45,0],[120,0]]),
+    road('Other','secondary',CARS,[[-120,90],[120,90]]),
+  ])},true)!)
+  assert.equal(ways[1].tunnel,true)
+  const short=build([ways[0],{...ways[1],p:[-45,0,-42,0]},{...ways[2],p:[-42,0,120,0]}],[-125,-125,125,125])
+  assert.ok(short.open.every(rights=>rights===3),'a short covered stretch does not close either approach')
+  const network=build(ways,[-125,-125,125,125])
+  assert.equal(network.points[network.first[1]*2+1],90,'unrelated road keeps its number')
+  assert.deepEqual([...network.flags],[0,0,TUNNEL,0])
+  const flow=new Flow(network,{...flat,paving:(x,z)=>Math.abs(x)<40&&z<10?0:7},undefined,0)
+  flow.tracks=new Tracks([{key:'1-0',x:[0,0],y:[10,10],z:[-100,100],s:[0,200]}])
+  const tram={key:'1-0',s:100,speed:0,top:14,half:13}
+  const body={x:0,y:10,z:0,tx:0,tz:1,h:13,w:1.3,speed:0,tram:true}
+  flow.advance(at,0,0,[body],[tram])
+  assert.ok(flow.accept(0,34,'car',35,8))
+  let hidden=false,emerged=false
+  for(let i=1;i<=200;i++){
+    flow.advance(at+i/10,0,0,[body],[tram])
+    const [car]=flow.visible(at+i/10,0,0)
+    if(!car){assert.ok(flow.holds(34));hidden=true;continue}
+    assert.ok(Math.abs(car.x)>39)
+    if(car.x>55){emerged=true;break}
+  }
+  assert.ok(hidden&&emerged)
 })
 
 test('a car takes the height of a newly loaded bridge over a trench',()=>{

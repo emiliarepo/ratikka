@@ -86,6 +86,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A bus stays off tracks on a roundabout until it has an exit | `tests/one-network.test.mts` loads a local exit after the main road and checks that the bus waits before the track, then crosses |
 | A bus fully ahead of a tram can leave a merge | `tests/one-network.test.mts` checks the same turn with a following tram and one already in the junction |
 | Traffic follows the bridge across a split above a yard and moves evenly on tight turns | `tests/parked-lanes.test.mts` checks deck height and `tests/region-traffic.test.mts` checks the distance a bus covers on a bent turn |
+| A road tunnel stays below the tram even when both approaches use the same street name and speed | `tests/one-network.test.mts` checks the tunnel in reverse, a stationary tram above it, both portals and the unrelated road number. |
 | Passing drivers leave a metre beside a moving bicycle and half a metre beside a stopped one | `tests/one-network.test.mts` checks both sides of each limit for cars and buses at 15 and 60 Hz. `tests/courtesy.test.mts` checks the rider clears a queue. |
 | A bus must not plan a second lap of a roundabout over the rails | `tests/one-network.test.mts` checks a ring with four short arcs. The traffic suite rides 5-0 at noon past the queue at clock 44019. |
 | A driver who reserved a crossing has the same priority at the merge | `tests/one-network.test.mts` checks that the two drivers clear without contact at 15 and 60 Hz. The evening 6-0 reaches the queue at clock 60823. |

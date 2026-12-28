@@ -12,6 +12,7 @@ export interface Way {
   forward:number  // lanes in the direction of the line
   back:number
   bridge:boolean
+  tunnel?:boolean
   ring:boolean
   open?:number    // who may drive it: cars along the line 1 and against it 2, buses 4 and 8. Without it, both
 }
@@ -129,7 +130,7 @@ export function estimate(main:readonly Row[],street:readonly Row[],bridges:Reado
 // Rows packed with a newer city: [rank, flags, forward, back, km/h, daily, x, z, ...]
 // with vertices in decimetres, each a difference from the one before.
 // Higher flags tell of a tunnel, who may drive each way, the bus lanes and their hours. docs/region-traffic.md lists them.
-const ONEWAY=1,BRIDGE=2,RING=4,CARS=0b1001<<4,RIGHTS=0b111111<<4
+const ONEWAY=1,BRIDGE=2,RING=4,TUNNEL=8,CARS=0b1001<<4,RIGHTS=0b111111<<4
 const buses=400       // vehicles a day in a street without cars
 /** One road of the source map: name, class, flags, lanes each way, km/h or 0, and its line in decimetres. */
 export type Road=readonly [string|null,string,number,number,number,number,readonly (readonly [number,number])[]]
@@ -172,7 +173,7 @@ export function packedWays(rows:Int32Array):Way[]{
     for(let j=i+7;j<end;j+=2)p.push((x+=rows[j])/10,(z+=rows[j+1])/10)
     // Rows of an older city do not say who may drive. All were for cars.
     const r=flags&RIGHTS?flags>>4:0b11011
-    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING),open:r&1|r>>2&2|r<<1&4|r>>1&8})
+    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),tunnel:!!(flags&TUNNEL),ring:!!(flags&RING),open:r&1|r>>2&2|r<<1&4|r>>1&8})
   }
   return ways
 }
