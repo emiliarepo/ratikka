@@ -86,7 +86,7 @@ def take(stage, web, places, looks, count=''):
         if count:
             page.add_init_script(f'({count})()')
         expose_player(page)
-        page.goto(url, wait_until='commit')
+        page.goto(url + '/?stage', wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         for look in looks:
             name, _, pixels = look.partition('@')

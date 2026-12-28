@@ -5,6 +5,7 @@ import {If,abs,atan,cameraPosition,clamp,cos,diffuseColor,dot,float,floor,fract,
 import {dress} from '../../../render/dress.js'
 import {seen} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {spend} from '../../../render/panels.js'
 import type {Point} from '../../../render/mesh.js'
 
 export type Kit=ReturnType<typeof detailKit>
@@ -127,7 +128,7 @@ export function detailKit(group:T.Group,night:ReturnType<typeof number>){
     mesh.userData.range=range
     mesh.receiveShadow=material===trim
     group.add(mesh)
-    data.length=0
+    spend(data)
     return mesh
   }
   // Coordinates use bottom and top levels in N2000. Offset is the outer face.

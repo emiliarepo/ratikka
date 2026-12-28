@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {test} from 'node:test'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {promisify} from 'node:util'
 
 const script=(name:string)=>fileURLToPath(new URL('../scripts/'+name+'.mjs',import.meta.url))
@@ -70,13 +70,26 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
   t.after(()=>rm(root,{recursive:true,force:true}))
   const three=join(root,'node_modules','three')
   const files=[
-    ['build/three.webgpu.js',"export {core} from './three.core.js'\nexport {geometry} from './geometry.js'\n"],
+    ['build/three.webgpu.js',"export {core} from './three.core.js'\nexport {geometry} from './geometry.js'\nexport {ArrayNode} from './three.nodes.js'\n"],
     ['build/three.tsl.js',"export {core} from './three.core.js'\n"],
     ['build/geometry.js',"export {geometry} from './nested/primitive.js'\n"],
     ['build/nested/primitive.js','export const geometry=1\n'],
     ['build/three.core.js','export const core=1\n'],
     ['LICENSE','fixture license\n']
   ]
+  // Shader nodes get their numbers as three.js gives them, on an object that others already inherit from.
+  const nodes=`class EventDispatcher {}
+class Node extends EventDispatcher {
+}
+const NodeChaining = Object.create( Object.getPrototypeOf( Node.prototype ) );
+Object.setPrototypeOf( Node.prototype, NodeChaining );
+class ArrayNode extends Node {}
+const proto = { x: { get() { return 'x'; } } };
+for ( let i = 0; i < 32; i ++ ) proto[ i ] = { get() { return i; }, set() {} };
+Object.defineProperties( NodeChaining, proto );
+export { Node, ArrayNode };
+`
+  const nodesFile=join(three,'build','three.nodes.js')
   // The loader for the scans keeps its folders below addons, and what unpacks them goes beside it.
   const addons=[
     ['loaders/KTX2Loader.js',"import {pool} from '../utils/WorkerPool.js'\nimport {Loader} from 'three'\nexport {pool,Loader}\n"],
@@ -91,11 +104,25 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
   for(const [path,data] of addons)await writeFile(jsm(path),data)
   for(const [path,data] of basis)await writeFile(jsm('libs','basis',path),data)
   await writeFile(jsm('libs','basis','basis_transcoder.js'),made.join('\n'))
+  await writeFile(nodesFile,nodes)
+  await writeFile(join(root,'package.json'),'{"type":"module"}')
 
   const result=await run(process.execPath,[join(root,'scripts','vendor.mjs')])
-  assert.match(result.stdout,/Prepared 6 offline Three\.js files/)
+  assert.match(result.stdout,/Prepared 7 offline Three\.js files/)
   for(const [folder,copied] of [['',files],['addons',addons],['basis',basis]] as const)
     for(const [path,data] of copied)assert.equal(await readFile(join(root,'web','vendor',folder,path),'utf8'),data)
+
+  // The numbers move to the class itself, and the names stay where they were.
+  const {Node,ArrayNode}=await import(pathToFileURL(join(root,'web','vendor','build','three.nodes.js')).href) as
+    {Node:{prototype:object};ArrayNode:new()=>Record<string,unknown>}
+  const node=new ArrayNode()
+  assert.deepEqual([node[0],node[31],node.x],[0,31,'x'])
+  assert.ok(Object.hasOwn(Node.prototype,'0')&&!('0' in (Object.getPrototypeOf(Node.prototype) as object)))
+  await writeFile(nodesFile,nodes.replace('Object.defineProperties( NodeChaining, proto );',''))
+  await assert.rejects(run(process.execPath,[join(root,'scripts','vendor.mjs')]),/shader nodes of this Three\.js are others/)
+  await rm(nodesFile)
+  await assert.rejects(run(process.execPath,[join(root,'scripts','vendor.mjs')]),/three\.nodes\.js/)
+  await writeFile(nodesFile,nodes)
 
   // The desktop game allows no code out of text.
   assert.doesNotMatch(await readFile(join(root,'web','vendor','basis','basis_transcoder.js'),'utf8'),/\bFunction\b/)

@@ -72,7 +72,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       // Stop under the shop windows and leave gaps for the doors.
       const sills=wall.openings.map(o=>o.bottom-b.base).filter(y=>y>.25)
       const height=Math.min(profile.plinth.height,...sills.map(y=>y-.05))
-      band(b.base+.08,b.base+height,profile.plinth.depth/2+.02,profile.plinth.depth,spec.plinthColor,Math.min(wall.bottom,b.base))
+      // Project only the coping. A solid slab down to the ground would
+      // cover the block joints and damp course painted on the wall.
+      if(height>.08)band(b.base+.08,b.base+height,profile.plinth.depth/2+.02,profile.plinth.depth,spec.plinthColor,b.base+height-.075)
     }
     if(spec.stringCourse&&levels>=2){
       const belt=b.base+storey

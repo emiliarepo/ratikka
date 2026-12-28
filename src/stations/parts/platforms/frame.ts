@@ -226,7 +226,8 @@ export class Batch {
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
-    this.quads=this.uv.length=0
+    this.uv=[]
+    this.quads=0
     geometry.userData.stationPanels=true
     const mesh=new Mesh(geometry,material)
     mesh.visible=count>0

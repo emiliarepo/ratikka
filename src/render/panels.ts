@@ -49,8 +49,11 @@ function subtract(a:Rect,cut:Rect,out:Rect[]){
 }
 
 /** Empty the lists that a shape was made from. What moves or disposes of the shape later can keep its builder alive, and
- * a landmark has millions of numbers there. */
-export function spend(...lists:unknown[][]){for(const list of lists)list.length=0}
+ * a landmark has millions of numbers there. Use it where several functions share one list. A list with one
+ * owner is better replaced by a new one.
+ * Once Safari has compiled a plain `length=0`, it keeps the room of the longest list for good. `Reflect.set` does not, but
+ * that is a detail of the engine, so tests/spend.test.mts watches it. */
+export function spend(...lists:unknown[][]){for(const list of lists)Reflect.set(list,'length',0)}
 
 export function paintedGeometry(source:Channels,offsets:number[],material:T.Material|T.Material[]){
   return complete(paintedSteps(source,offsets,material))

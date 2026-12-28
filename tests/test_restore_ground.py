@@ -254,3 +254,51 @@ def test_finished_ground_keeps_a_levelled_peak_but_restores_a_bank(tmp_path):
     assert list(result[64, 60:62]) == [891, 891]
     assert result[57, 60] == 850
     assert result[60, 65] == 891
+
+
+def test_restored_ground_is_refitted_before_the_edge_check(tmp_path, monkeypatch):
+    from scripts import ramp_ground
+    from compiler.regional_ground import move
+
+    stage, old = tmp_path/'stage', tmp_path/'old'
+    city(stage, 300, 1, [])
+    city(old, 500, 1, [])
+
+    def profiles(folder, cells, places, keep, doors):
+        assert cells == {(0, 0)}
+        tile = read(folder/'tiles/0_0.rc')
+        h = unpack_heights(tile['hPlanes']).copy()
+        assert h[60, 60] == 500
+        h[60, 60] = 450
+        move(tile, h)
+        return {'tiles/0_0.rc': tile}
+
+    def check(i, k, new, past, after, places):
+        assert (new[60, 60], past[60, 60], after[60, 60]) == (300, 500, 450)
+        return [(1, 60, 60)]
+
+    monkeypatch.setattr(ramp_ground, 'refit', profiles)
+    monkeypatch.setattr(restore_ground, 'rough', check)
+    found = []
+    restore_ground.apply(stage, old/'city', [(60, 60, 12)], profiles=True, found=found)
+    assert found == [(1, 60, 60)]
+
+
+def test_region_build_restores_around_the_last_steps_with_the_same_doors(tmp_path, monkeypatch):
+    from scripts import stage_region
+
+    city(tmp_path, 300, 1, [])
+    (tmp_path/'city/traffic.rc').write_bytes(b'')
+    doors = [[60, 58, 10]]
+    order = []
+
+    def restore(output, source, when):
+        assert source == tmp_path/'old'
+        assert json.loads((output/'before/doors.json').read_text()) == doors
+        order.append(when)
+        return {}, []
+
+    monkeypatch.setattr(restore_ground, 'restore', restore)
+    monkeypatch.setattr(stage_region, 'last_steps', lambda *args: order.append('fit'))
+    stage_region.finish(tmp_path, ['0_0'], doors, tmp_path/'old')
+    assert order == ['before', 'fit', 'after']
