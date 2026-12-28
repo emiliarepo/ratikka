@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.43.0',
+    date:'2026-12-28',
+    notes:[
+      'The game uses less memory on an iPhone, both when a ride starts and along the way, so Safari is less likely to close it.',
+      'On phones, sun shadows and lamp light stay on when the game lowers the graphics to keep a ride smooth.',
+      'More cars are on the move. Drivers use every lane where a main road widens and take turns where lanes merge.'
+    ]
+  },
+  {
     version:'2.42.0',
     date:'2026-12-28',
     notes:[
