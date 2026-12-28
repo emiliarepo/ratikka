@@ -92,6 +92,8 @@ python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
 python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
 ```
 
+The `d26b4353` package used the in-build restoration passes and kept one tile from `99ebf5af`. Levelling the parking aisle at Malminkartano left a 2.32 m step on the adjoining driveway. For this package only, `tiles/-23_-50.rc` and its inventory hash came from the released city. All eight neighbouring tiles matched the release. Both centre walks passed again, and all 19,262 tiles met at their edges.
+
 ### Lay only the ground of the whole region
 
 A trial shows the places that you chose. A new rule for the ground can still close a path anywhere else. So before a full bake, lay the ground of the whole region on top of the last bake:
