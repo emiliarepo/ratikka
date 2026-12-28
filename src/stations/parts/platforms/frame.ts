@@ -1,7 +1,7 @@
 import {projection,type Projection} from './projection.js'
 import {initialLevel} from '../../../render/levels.js'
 import {storingPanels} from '../../../render/packed.js'
-import {panelSteps} from '../../../render/panels.js'
+import {panelSteps,spend} from '../../../render/panels.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
@@ -226,7 +226,8 @@ export class Batch {
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
-    this.quads=this.uv.length=0
+    spend(this.uv)
+    this.quads=0
     geometry.userData.stationPanels=true
     const mesh=new Mesh(geometry,material)
     mesh.visible=count>0
