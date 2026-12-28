@@ -210,3 +210,15 @@ test('a remark never comes twice in a row or right after another',()=>{
   }
   assert.ok([...heard.values()].every(n=>n===20))
 })
+
+test('a tram leaves both wheels clear of cars parked beside the track',async()=>{
+  const {Solids}=await import('../web/town/ground/solids.js')
+  const road=street(),route=track('12-0'),v=vehicle(route,{s:300,speed:5})
+  const car={x:300,y:0,z:3,h:2.43,w:.95,tx:1,tz:0}
+  const solids=new Solids({...road,tiles:new Map([['1_0',{props:[['parked_car',300,0,3,0,1]]}]])})
+  const p={x:300,y:0,z:0},aside=new StepAside()
+  assert.ok(aside.help(p,[v],road,()=>[route.points],at=>solids.clearBike(at,0)))
+  for(let i=0;i<90;i++)aside.update(p,{...p},1/60,[v],road,()=>[route.points])
+  assert.ok(!touches(p,v.blocks(0),.23))
+  for(const z of [p.z-.92,p.z+.92])assert.ok(Math.abs(z-car.z)>car.w||Math.abs(p.x-car.x)>car.h)
+})

@@ -13,7 +13,7 @@ import {stepWalker} from '../core/stride.js'
 import {Courtesy,PATIENCE,type Courteous} from './courtesy.js'
 import type {Priority,RoadUser} from './signals.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
-import {Solids,playerId,type Bystander,type SolidGround} from '../town/ground/solids.js'
+import {Solids,playerId,type Bystander,type SolidGround,type VehicleBox} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
 import type {DrivenCar,Wait} from './driver-shift.js'
@@ -261,7 +261,7 @@ export class Session{
   clock:number
   separation:Separation
   private bikeWait=0
-  roads?:{waitingFor?(id:number):boolean,clearForBike?(at:Position):boolean,begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly RoadTram[],focus?:{x:number,z:number},clock?:number):void}
+  roads?:{stopped?:readonly VehicleBox[];waitingFor?(id:number):boolean,clearForBike?(at:Position):boolean,begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly RoadTram[],focus?:{x:number,z:number},clock?:number):void}
   /** Tram signals. Timetable trams obey them, and a driver can fail to. */
   signals?:Priority
   /** Everybody on the streets nearby, for the signals to see. */
@@ -1029,7 +1029,7 @@ export class Session{
       bike.contact(rail,dt,this.wetSetts||this.snowy)
       bike.step(this.walker,input,dt,this.ground,grip)
     }else stepWalker(this.walker,this.velocity,input,dt,this.ground)
-    const slide=this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders,!!this.bicycle)
+    const slide=this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders,this.bicycle?.heading,this.roads?.stopped)
     this.pacing={x:this.walker.x-x,z:this.walker.z-z}
     if(this.bicycle){
       if(slide!==undefined)this.walker.bearing=this.bicycle.heading=slide
@@ -1040,7 +1040,8 @@ export class Session{
     this.meters+=Math.hypot(this.pacing.x,this.pacing.z)
   }
   private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)
-  private readonly vacant=(p:Position)=>this.solids?.free(p,this.bystanders)??true
+  private readonly vacant=(p:Position)=>!this.solids||this.solids.free(p,this.bystanders)&&
+    (!this.bicycle||this.solids.clearBike(p,this.bicycle.heading,this.roads?.stopped))
   private vehiclesNear(walker:Position){
     const near=this.others.filter(t=>{
       const p=this.routes[t.key].pose(t.s)

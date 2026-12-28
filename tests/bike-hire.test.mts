@@ -189,3 +189,58 @@ test('brushing a bin deflects the wheel without crossing its edge',()=>{
   assert.ok(p.x>.45&&p.z<-1&&bike.speed>3)
   assert.ok(bike.heading>0&&bike.heading<=Math.PI/6)
 })
+
+for(const speed of [2.2,7.4])for(const angle of [0,Math.PI/4,Math.PI/2,Math.PI]){
+  test(`at ${speed} m/s the front tyre clears a car approached at ${angle} radians`,()=>{
+    for(const parked of [true,false]){
+      const game=tramSession('walk'),p=game.walker!
+      const car={x:24,y:p.y,z:24,h:2.43,w:.95,tx:1,tz:0}
+      const dx=Math.cos(angle),dz=Math.sin(angle)
+      Object.assign(p,{x:24+6*dx,z:24+6*dz,bearing:Math.atan2(-dx,dz)})
+      if(parked)game.solids!.stand([{...car,car,r:0}])
+      else game.roads={stopped:[car],room:()=>Infinity,advance(){}}
+      game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+      const bike=game.bicycle!
+      bike.speed=speed
+      for(let i=0;i<240&&bike.speed;i++)game.stride(1/60,{run:true,forward:bike.speed>speed?0:speed===2.2?.08:1})
+      const distance=Math.hypot(p.x-car.x,p.z-car.z)
+      const edge=Math.min(car.h/Math.abs(dx),car.w/Math.abs(dz))
+      assert.equal(bike.speed,0)
+      assert.ok(distance>=edge+.884&&distance<edge+1.25)
+    }
+  })
+}
+
+test('the front tyre stops at a wall and the rider can turn and leave',()=>{
+  const game=tramSession('walk'),p=game.walker!
+  Object.assign(p,{x:0,z:4,bearing:0})
+  game.ground!.move=(q,dx,dz)=>{
+    if(q.z+dz<.32)return false
+    q.x+=dx;q.z+=dz;return true
+  }
+  game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+  for(let i=0;i<180;i++)game.stride(1/60,{forward:1})
+  assert.ok(p.z>.9&&p.z<1)
+  assert.equal(game.bicycle!.speed,0)
+  for(let i=0;i<90;i++)game.stride(1/60,{right:1})
+  for(let i=0;i<90;i++)game.stride(1/60,{forward:1})
+  assert.ok(p.z>2)
+})
+
+test('only a shallow approach follows the wall tangent',()=>{
+  for(const angle of [.2,1.1]){
+    const game=tramSession('walk'),p=game.walker!
+    const heading=Math.PI/2-angle
+    Object.assign(p,{x:0,z:.32+.6*Math.sin(angle),bearing:heading})
+    game.ground!.move=(q,dx,dz)=>{
+      q.x+=dx;q.z=Math.max(.32,q.z+dz);return true
+    }
+    game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+    game.bicycle!.speed=4
+    game.stride(1/60,{forward:1})
+    if(angle<.3){
+      assert.ok(Math.abs(game.bicycle!.heading-Math.PI/2)<1e-6)
+      assert.ok(game.bicycle!.speed>3)
+    }else assert.equal(game.bicycle!.speed,0)
+  }
+})
