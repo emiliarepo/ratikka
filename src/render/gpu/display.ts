@@ -435,8 +435,9 @@ export class Display extends WebGPURenderer {
     this.idle?.drawn(list)
     this.idlePictures?.drawn(list,pass?undefined:camera)
     this.sheets?.drawn(list)
-    if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
-    else direct(list)
+    const seen=pass||scene.overrideMaterial?list:this.behind?.clear(list,camera)??list
+    if(this.recorder&&!pass)this.recorder.draw(seen,camera,scene,lights,direct)
+    else direct(seen)
   }
   /** Give the picture that the canvas is made from back to the graphics card. The next frame makes it anew. */
   letGo(){

@@ -95,3 +95,10 @@ test('from a vehicle in the street a hall deep below it is left out, also near b
   behind.begin(camera,true,true)
   assert.deepEqual([behind.under(hall),behind.hides(hall)],[false,false],'the tram is in a tunnel')
 })
+
+test('a list for the city is drawn without what is hidden, and another view of it whole',()=>{
+  const {camera,thing,behind}=street(),far=thing(180,10),near=thing(90,10),list=[{object:far},{object:near}]
+  behind.begin(camera,true)
+  assert.deepEqual(behind.clear(list,camera),[list[1]])
+  assert.deepEqual(behind.clear(list,new PerspectiveCamera()),list)
+})
