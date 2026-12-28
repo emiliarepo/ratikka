@@ -18,7 +18,18 @@ export class Bicycle{
   railHits=0
   private onRail=false
   private jolt=0
-  contact(crossing:boolean){
+  // Seconds caught in the groove. After a fall the tyre must leave it to catch again.
+  private groove:number|undefined=0
+  contact(rail:'crossing'|'groove'|undefined,dt:number,wet:boolean){
+    if(rail!=='groove')this.groove=0
+    else if(this.groove!==undefined){
+      this.groove=this.canSlip?this.groove+dt:0
+      if(this.groove>=(wet?.6:.75)){
+        this.slip()
+        this.groove=undefined
+      }
+    }
+    const crossing=rail==='crossing'
     if(crossing&&!this.onRail&&this.speed>.4){
       this.railHits++
       this.jolt=1
@@ -39,8 +50,9 @@ export class Bicycle{
     const t=2-this.down
     return Math.max(0,Math.min(1,(t-.22)*2.5,this.down*1.6))
   }
+  private get canSlip(){return !this.safe&&!this.down&&this.speed>=2.1}
   slip(){
-    if(this.safe>0||this.down>0||this.speed<2.1)return
+    if(!this.canSlip)return
     this.down=2
     this.speed=0
     this.grade=0
@@ -104,7 +116,9 @@ export class Bicycle{
     const error=p.bearing-this.heading
     const aim=clamp(Math.atan2(Math.sin(error),Math.cos(error)),-.85,.85)
     const yaw=clamp(this.steering*rate+aim*7,-rate,rate)
-    this.bar=Math.atan(1.11*yaw/Math.max(3.2,this.speed))
+    // The bars and frame rock without taking steering away from the rider.
+    const wobble=this.groove?Math.sin(5*Math.PI*this.groove):0
+    this.bar=Math.atan(1.11*yaw/Math.max(3.2,this.speed))+.16*wobble
     this.turning=Math.abs(yaw)*this.speed>3.5?this.turning+dt:0
     if(grip<.6&&this.speed>3.5&&this.turning>1){
       this.slip()
@@ -113,7 +127,7 @@ export class Bicycle{
     const middle=this.heading+yaw*dt/2
     this.heading+=yaw*dt
     p.bearing=this.heading+aim-clamp(aim*7,-rate,rate)*dt
-    this.lean+=(Math.atan(this.speed*yaw/9.81)-this.lean)*(1-Math.exp(-dt*8))
+    this.lean+=(Math.atan(this.speed*yaw/9.81)+.24*wobble-this.lean)*(1-Math.exp(-dt*8))
 
     const distance=this.speed*dt
     if(!distance)return
