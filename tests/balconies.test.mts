@@ -2,7 +2,7 @@ import {createResidential} from '../web/town/buildings/residential/index.js'
 import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hangingBalconies} from '../web/town/buildings/residential/balconies.js'
+import {hangingBalconies,furnish} from '../web/town/buildings/residential/balconies.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -77,4 +77,59 @@ test('a house from 1922 has an open balustrade even when classified as functiona
   assert.ok(sizes.some(p=>p.x>1.5&&p.z>.7&&p.y<=.12),'thin slab')
   assert.ok(sizes.some(p=>p.x<.03&&p.y>.85&&p.z<.03),'iron bars')
   assert.ok(!sizes.some(p=>p.x>1&&p.y>.4),'no solid panel')
+})
+
+test('seasonal furnishings keep the same flats and leave about half uncluttered',()=>{
+  let summer=0,lights=0
+  for(let i=0;i<200;i++){
+    const flat={x:i*3,z:17,dx:1,dz:0,w:2.4,floor:6+i%4*3,depth:1.2,rail:1,glazed:false}
+    const bright=furnish([flat],false),cold=furnish([flat],true)
+    if(bright.length)summer++
+    if(cold.some(([,tint])=>typeof tint!=='number'&&tint.r>1))lights++
+    assert.deepEqual(furnish([flat],false),bright)
+    assert.equal(cold[0][1],0xf5f9ff)
+    assert.equal(cold.length>1,bright.length>0)
+    assert.ok(bright.every(([,tint])=>typeof tint==='number'))
+    for(const [m] of [...bright,...cold]){
+      assert.ok(m.determinant()>0)
+      assert.ok(Math.abs(m.elements[12]-flat.x)<flat.w/2)
+      assert.ok(m.elements[13]>=flat.floor&&m.elements[13]<flat.floor+2)
+    }
+  }
+  assert.ok(summer>=85&&summer<=115)
+  assert.equal(lights,summer)
+})
+
+test('lit balconies break up a stack and some have only indirect light',()=>{
+  let consecutive=0,lit=0,quiet=0
+  for(let i=0;i<200;i++){
+    const flat={x:83,z:17,dx:1,dz:0,w:2.4,floor:7.45+i*3.48,storey:i,depth:1.2,rail:1,glazed:true,ceiling:2.8}
+    const winter=furnish([flat],true)
+    if(winter.length===1){consecutive=0;continue}
+    assert.ok(++consecutive<=2)
+    lit++
+    if(winter.length===3)quiet++
+  }
+  assert.equal(lit,100)
+  assert.ok(quiet>=20&&quiet<=45)
+})
+
+test('snow, lamps and summer screens share one box batch across a season change',()=>{
+  const kit=createResidential(undefined,{mobile:true})
+  const ground={...tile(0),buildings:[house('functional')]} as unknown as Tile
+  const group=kit.makeTile(ground,0)!
+  const boxes=group.children.filter(o=>o instanceof InstancedMesh&&o.geometry.type==='BoxGeometry')
+  assert.equal(boxes.length,1)
+  const mesh=boxes[0] as InstancedMesh,initial=mesh.count
+  const summer=mesh.instanceMatrix.array.slice(0,initial*16)
+  kit.update({season:'winter'})
+  assert.notDeepEqual(mesh.instanceMatrix.array.slice(0,mesh.count*16),summer)
+  assert.ok(mesh.count<=mesh.instanceMatrix.count)
+  kit.update({season:'summer'})
+  assert.equal(mesh.count,initial)
+  assert.deepEqual(mesh.instanceMatrix.array.slice(0,initial*16),summer)
+  group.userData.dispose()
+  kit.update({season:'winter'})
+  assert.deepEqual(mesh.instanceMatrix.array.slice(0,initial*16),summer)
+  kit.dispose()
 })
