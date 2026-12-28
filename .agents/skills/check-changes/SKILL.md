@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
 | Retaining walls keep the approach to a tunnel open at its surveyed grade | `tests/test_retaining_stage.py` checks the gap at Siniviiva, the packed ground and the wall beside the way. |
 | A city bike shows its yellow panel from the first view of the rear rack | `tests/people.test.mts` checks that the rack and yellow panel draw together even while other materials load. |
@@ -168,3 +169,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A restored building changes shape at a distance | `tests/test_restore_ground.py` checks the same mesh and cuts in the tile and both skyline formats, and rejects mismatched sources. |
 | A retaining wall can bend a stair across its own path even when every height is unchanged | The diagonal flight in `tests/test_retaining_stage.py` checks the sideways shifts between two mapped walls, including both landings. |
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
+| Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |

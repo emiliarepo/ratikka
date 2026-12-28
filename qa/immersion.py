@@ -93,9 +93,13 @@ SCENES = {
     'shop-noon': fly(*SHOP, 13),
     # Allow the scheduled tram to pass the camera before judging the shop light.
     'shop-dusk': fly(*SHOP, 19.1 + 15 / 3600, 'clear', 'autumn'),
+    'repair-kerb': fly([240, 7.8, -769], [239, 5.4, -778], 62, 14, at=800),
+    'repair-baana': fly([-1259, 8, 453], [-1257, 5, 442], 60, 14),
     'setts-low': fly(*SETTS, 18, 'clear', 'autumn'),
     'setts-dusk': fly(*SETTS, 19.1, 'clear', 'autumn'),
     'setts-rain': fly(*SETTS, 14, 'rain', 'autumn'),
+    'sea-above': fly([3280, 300, -580], [3120, 0, -410], 60, 13, at=4000),
+    'sea-evening': fly([2400, 28, -1560], [3080, 0, -1490], 62, 19, at=2900),
     'above-dusk': fly(*ABOVE, 19.1, 'clear', 'autumn'),
     'above-night': fly(*ABOVE, 22.8, 'clear', 'autumn'),
     'cab-corner': ride('cab', '12-0', 315, 13),

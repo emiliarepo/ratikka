@@ -24,9 +24,9 @@ type Drawn=Mesh<BufferGeometry>
 interface Cube {min:Vector3;max:Vector3;sharp:number}
 interface Sheet {readonly users:Set<Drawn>;full:number}
 
-/** The one picture that a material shows on its shape in the plain way. */
+/** The one picture that a material shows on its shape in the plain way. Shops call theirs a sheet. */
 function sheetOf(material:Material):Texture|undefined{
-  const {map}=material as Material&{map?:Texture|null}
+  const {map:plain,sheet}=material as Material&{map?:Texture|null;sheet?:Texture},map=plain??sheet
   // Whoever hears about an upload may count on its size, or have given the source away.
   return map&&!map.onUpdate&&map.channel===0&&(drawnSize(map)??0)>=LEAST?map:undefined
 }

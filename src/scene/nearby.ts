@@ -15,7 +15,7 @@ const REACH=900,STREET=200,BELOW=450,REFRESH=45
 const LANDING=15
 // A sign half a metre high covers a sixth of a dot of a phone from here.
 const SIGNS=1500
-const PHONE={reach:400,street:60,aboard:25}
+const PHONE={reach:400,street:30,aboard:25}
 
 /** A mesh below the doors, and the circle around it on the map. */
 interface Buried {mesh:Mesh;x:number;z:number;radius:number}
@@ -97,8 +97,8 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
       let near=Infinity
       for(const [x,,z] of row.doors)near=Math.min(near,(x-eye.x)**2+(z-eye.z)**2)
       if(near>reach**2||here!==undefined&&row.station!==undefined&&row.station!==here)hide(row.root)
-      else if(phone&&aboard&&!onTrack&&near<=street**2&&eye.y>=row.level-1.5){
-        // A tram passes a door. That shows the stairs behind it, and not the platforms far below.
+      else if(phone&&!onTrack&&near<=street**2&&eye.y>=row.level-1.5){
+        // Somebody passes a door. That shows the stairs behind it, and not the platforms far below.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         for(const {mesh,x,z,radius} of row.buried)if(Math.hypot(x-eye.x,z-eye.z)-radius>street)hide(mesh)
       }

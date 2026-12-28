@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
+import {initialLevel} from '../../../render/levels.js'
 
 export type AtlasUV=[number,number,number,number]
 type Label={uv:AtlasUV;blank:AtlasUV;aspect:number;page:number}
@@ -168,7 +169,12 @@ function paint(c:CanvasRenderingContext2D){
 }
 
 export function makeAtlas(){
-  const texture=sheet(2048,1024,paint)
+  // A phone shows a window with a quarter of these pixels from seven metres away.
+  const scale=initialLevel.compact?.5:1
+  const texture=sheet(2048*scale,1024*scale,c=>{
+    c.scale(scale,scale)
+    paint(c)
+  })
   const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/1024,(x+w)/2048,1-y/1024]
   const panes=Array.from({length:16},(_,i)=>uv(i%4*512+5,Math.floor(i/4)*256+3,502,250))
   const measure=document.createElement('canvas').getContext('2d')

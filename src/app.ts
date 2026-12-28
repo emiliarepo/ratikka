@@ -26,6 +26,7 @@ import {el,requireNode as get} from './ui/art.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
+import {answerLongPress} from './ui/long-press.js'
 import {Controls} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {MinimapLoader} from './ui/map/roomy.js'
@@ -318,6 +319,7 @@ export class Player{
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
     this.stale=true
     window.addEventListener('resize',()=>{stage.resize();this.stale=true})
+    answerLongPress(document)
     document.addEventListener('click',e=>{
       const b=e.target instanceof Element?e.target.closest('button[data-do],button[data-tab],button[data-seat]'):null
       if(!(b instanceof HTMLButtonElement)){if(e.target===el('screen'))this.back();return}
