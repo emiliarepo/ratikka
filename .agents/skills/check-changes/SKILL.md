@@ -174,3 +174,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
 | Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
 | A reflection must not appear at a district boundary | `tests/land.test.mts` checks water in front of and behind the camera, a newly loaded shore, distance, a hill and a camera cut. |
+| Emptying a builder's list with `length=0` keeps its room in Safari | Empty it with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
