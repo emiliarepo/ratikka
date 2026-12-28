@@ -641,7 +641,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }
       If(tower.not().and(wood.not()).and(dist.lessThan(138)).and(deep?grounded.and(surveyed.not()):bool(true)),()=>{
         // Without surveyed eaves use the top of the drawn wall and the band above the shops.
-        const top=headRoom.mul(size.y),extent=one.sub(smoothstep(82,138,dist))
+        const top=headRoom.mul(size.y),extent=initialLevel.compact?one:one.sub(smoothstep(82,138,dist))
         ledge(top,float(.26),select(historic.or(civic),.46,.24),stucco,extent)
         If(historic.or(civic).or(funz),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.15),float(.19),stucco,extent)})
       })
@@ -721,7 +721,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           If(ground.not().and(balcony.not()).and(uv.y.lessThan(sill)).and(dist.lessThan(65)),()=>{
             const ends=line(abs(x.sub(halfW).sub(.012)),noise(metres.mul(vec2(7,.9))).mul(.02).add(.022),dd.x.add(.012))
             const below=sill.sub(uv.y).mul(3.2),dirt=noise(vec2(metres.x.mul(13),metres.y.mul(.35)).add(seed))
-            wall.mulAssign(one.sub(one.sub(fade).mul(ends.mul(.26).add(step(x,halfW).mul(.13).mul(dirt))).mul(exp(below.mul(-2.1))).mul(select(tower,.5,1)).mul(one.sub(smoothstep(33,65,dist)))))
+            const stain=one.sub(fade).mul(ends.mul(.26).add(step(x,halfW).mul(.13).mul(dirt))).mul(exp(below.mul(-2.1))).mul(select(tower,.5,1))
+            wall.mulAssign(one.sub(initialLevel.compact?stain:stain.mul(one.sub(smoothstep(33,65,dist)))))
           })
           const arched=civic.or(historic).and(ground.or(jugend.and(headRoom.lessThan(1.01)))).toVar()
           // The top of a door leaf stays level under an arch.

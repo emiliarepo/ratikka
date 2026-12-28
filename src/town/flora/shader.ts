@@ -298,7 +298,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
     // Stagger neighbours without moving the outer edge beyond the resident tile.
-    const span=fade==='shrub'?float(20):clamp(end.mul(.5),16,initialLevel.deep?125:64)
+    const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
     shown.assign(travel)
