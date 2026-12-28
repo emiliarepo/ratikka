@@ -104,3 +104,17 @@ def test_apply_lidar_1m_has_no_seams_between_strips(tmp_path, monkeypatch):
     res = np.where(valid, lidar - base, 0).astype(np.float32)
     detail = np.clip(res - terrain.gaussian_filter(res, sigma=1.5), -.75, .75)
     assert np.array_equal(terrain.apply_lidar_1m(base, path=tif), np.where(valid, base + detail, base))
+
+
+@pytest.mark.parametrize('shape, transform', [
+    ((2, 1), from_origin(25497000, 6673002, 1, 1)),
+    ((3, 2), from_origin(25497000, 6673002, 1, 1)),
+    ((2, 2), from_origin(25497001, 6673002, 1, 1)),
+    ((2, 2), from_origin(25497000, 6673002, 1, 2)),
+])
+def test_mosaic_refuses_another_grid(tmp_path, monkeypatch, shape, transform):
+    monkeypatch.setattr(hri_dem, 'fetch_tile', lambda *args, **kwargs: (np.ones(shape), transform))
+    out = tmp_path/'dem.tif'
+    with pytest.raises(ValueError, match='25497000'):
+        hri_dem.fetch_dem_mosaic((25497000, 6673000, 25497002, 6673002), out)
+    assert not out.exists()
