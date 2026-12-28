@@ -1020,7 +1020,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       try{frame(0,{})}finally{cityOnly=false}
       // The distant houses would come in the first seconds of the ride, when a phone has the least room.
       for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
-      await collect()
     }
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
