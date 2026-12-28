@@ -17,7 +17,9 @@ interface StreetLife{
 
 export type Visitors='geese'|'movers'
 
-function couch(){
+export const moverId=(side:number)=>9060+side
+
+export function couch(){
   const geometry=shape(({box})=>{
     box(0xad4a22,0,.05,0,1.96,.21,.76)
     box(0xc45628,0,.4,-.31,1.96,.61,.18,-.12)
@@ -95,7 +97,7 @@ export class Crossing{
       this.sofa.rotation.y=yaw+turn
       for(const side of [-1,1]){
         const feet=at(side*1.21*Math.cos(turn),x-side*1.21*Math.sin(turn))
-        extra.people.push({id:9060+side,x:feet.x,y:feet.y,z:feet.z,yaw:yaw+turn+side*Math.PI/2,
+        extra.people.push({id:moverId(side),x:feet.x,y:feet.y,z:feet.z,yaw:yaw+turn+side*Math.PI/2,
           speed:this.leaving&&!this.clear?1.2:0,pose:'walk'})
       }
     }

@@ -1,3 +1,4 @@
+import {movers} from '../life/winter/movers.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
@@ -419,6 +420,8 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  private readonly movers:ReturnType<typeof movers>
+  lastMovers?:Point
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
@@ -460,6 +463,7 @@ export class Neighbours{
     this.life.setShadows(true)
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
+    this.movers=movers(paths.platforms,routes,city.ground,this.group)
     this.fleet=createFleet(this.glide)
     this.group.add(this.fleet.group)
     this.group.add(this.wildlife.group)
@@ -575,6 +579,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
+    this.movers(clock,focus,this.people,corridors,this.lastMovers)
     game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
