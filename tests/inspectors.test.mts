@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {Patrol,type Aboard,type Cabin,type Notice} from '../web/scene/inspectors/patrol.js'
+import {InspectorDialogue,inCZone,lines as inspectorLines,pairs as inspectorPairs} from '../web/scene/inspectors/dialogue.js'
 import {emptyWallet,holdsTicket,inspectorsBoard,readWallet,VALID} from '../web/scene/inspectors/ticket.js'
 import {flight,slide} from '../web/scene/inspectors/landing.js'
 import {escort,platformSlide,type Vehicle} from '../web/scene/inspectors/vehicle.js'
@@ -180,4 +181,55 @@ test('the open door of a long-distance train leads back to the platform',()=>{
   const end=exit.at(exit.length)
   assert.ok(exit.length>2.4&&end.x>3&&end.x<9,JSON.stringify(end))
   assert.equal(shownOut(at(2.2,z)!,game,{surface:()=>({kind:'track',y:0})}),null,'without a platform they only explain')
+})
+
+test('inspector excuse and reply come as matched pairs and use the situation when known',()=>{
+  const d=new InspectorDialogue(seeded(7))
+  assert.equal(d.pair({fined:true,season:'winter'}).id,'fined')
+  assert.equal(d.pair({expiredFor:12}).id,'expiredRecent')
+  assert.equal(d.pair({expiredFor:3600}).id,'expiredOld')
+  assert.equal(d.pair({train:true,stop:'Aviapolis'}).id,'wrongZone')
+  for(const stop of ['Pasila','Martinlaakso','Vantaankoski'])assert.equal(inCZone(stop),false,stop)
+  for(const stop of ['Tikkurila','Kauklahti'])assert.equal(inCZone(stop),true,stop)
+  assert.equal(d.pair({season:'winter'}).id,'winter')
+  assert.equal(d.pair({nearStop:true}).id,'nextStop')
+  for(const p of inspectorPairs){
+    assert.ok(p.excuse.includes(' / '),p.id)
+    assert.ok(p.reply.includes(' / '),p.id)
+  }
+})
+
+test('inspector dialogue never repeats a pair or line in a session until all have been seen',()=>{
+  const d=new InspectorDialogue(seeded(11))
+  const generalCount=inspectorPairs.filter(p=>!p.situation).length
+  const firstRound=Array.from({length:generalCount},()=>d.pair({}).id)
+  assert.equal(new Set(firstRound).size,generalCount)
+  const nextAfterWrap=d.pair({}).id
+  assert.notEqual(nextAfterWrap,firstRound.at(-1))
+
+  const thanksCount=inspectorLines.thanks.length
+  const thanksRound=Array.from({length:thanksCount},()=>d.line('thanks'))
+  assert.equal(new Set(thanksRound).size,thanksCount)
+})
+
+test('dialogue RNG is independent of patrol RNG and sprinting sets Patrol.sprinted',()=>{
+  const runPatrol=(withDialogue:boolean)=>{
+    const rng=seeded(19),dialogue=new InspectorDialogue(seeded(99))
+    const {now,patrol,run,lines}=ride(8,rng)
+    run(120,()=>patrol.asking,()=>{
+      now.open=0
+      if(withDialogue)dialogue.line('hello')
+    })
+    return {asking:patrol.asking,sprinted:patrol.sprinted,z:patrol.officers.map(o=>o.z),lines}
+  }
+  assert.deepEqual(runPatrol(true),runPatrol(false))
+
+  const sprint=ride(8,seeded(5))
+  sprint.run(200,()=>sprint.patrol.asking,()=>{
+    sprint.now.open=0
+    sprint.now.player.speed=4
+    sprint.now.player.z-=4/30
+  })
+  assert.equal(sprint.patrol.asking,true)
+  assert.equal(sprint.patrol.sprinted,true)
 })

@@ -7,21 +7,13 @@ import type {CorridorSection,Direction} from '../../stations/tunnel/alignment.js
 import type {Entrance,Point} from '../../stations/parts/platforms/frame.js'
 
 export type TapiolaCall='through'|'drop-off only'|'pick-up only'
-export const tapiolaPreview='tapiola-local-v1'
-export const eastServicePreview='east-trunk-local-v1'
-const reviewedTapiola='ba06425b4070e213e52fc7480f7cab57cc8a4b04ee9acbc956ce9e8554435612'
 const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
-type Edition='ordinary'|'tapiola'|'east'|'release'
 export interface MetroReleaseWorld{
   manifestSha256:string
   inventorySha256:string
   fitSha256:string
 }
 const tapiolaId='2000103'
-const helmakujaAssets={
-  citySha:'8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1',
-  tileSha:'f3c9b1a2221af380f8296c9b033ff854e4aa2aa4720176dc9d8ee4780970a429',
-} as const
 export interface MetroTrip {
   id:string
   line:'M1'|'M2'
@@ -49,9 +41,6 @@ export interface MetroDirection extends Direction {
 export interface MetroData {
   easternBranch?:'vuosaari'|'mellunmaki'|'both'
   vuosaariDirections?:MetroDirection[]
-  experimental?:typeof tapiolaPreview|typeof eastServicePreview
-  eastProvenance?:{baseSha:string;citySha:string;railStudySha:string;branchReceiptSha:string;
-    portalSha:string;deckSha:string;hertsiApertureOnly:string;worldQualificationPending:true;notDeployable:true}
   tapiolaPocket?:TapiolaPocket
   helmakuja?:{citySha:string;tileSha:string}
   releaseWorld?:MetroReleaseWorld
@@ -68,9 +57,9 @@ const timestamp=(v:string)=>Date.parse(v+'T00:00:00Z')
 function valid(test:unknown,what:string):asserts test{
   if(!test)throw new Error('Invalid metro '+what)
 }
-function station(v:unknown,experimental:boolean,east:boolean):Station{
+function station(v:unknown,east:boolean):Station{
   valid(record(v)&&text(v.id)&&text(v.fi)&&text(v.sv)&&platform(v.platform)&&
-    list(v.entrances)&&(v.entrances.length||(experimental&&v.id===tapiolaId)),'station')
+    list(v.entrances)&&(v.entrances.length||(east&&v.id===tapiolaId)),'station')
   let platforms:Station['platforms']
   if(v.platforms!==undefined){
     valid(list(v.platforms)&&v.platforms.length===2&&v.platforms.every(platform),'side platforms')
@@ -93,7 +82,7 @@ function station(v:unknown,experimental:boolean,east:boolean):Station{
   return {id:v.id,fi:v.fi,sv:v.sv,platform:v.platform,platforms,entrances}
 }
 
-function direction(v:unknown,id:number,stations:Station[],epoch:number,experimental:boolean,east:boolean):MetroDirection{
+function direction(v:unknown,id:number,stations:Station[],epoch:number,east:boolean):MetroDirection{
   valid(record(v)&&(id===0||id===1)&&v.id===id&&list(v.points)&&v.points.length>=2&&
     list(v.stops)&&v.stops.length===stations.length&&list(v.limits)&&list(v.trips)&&v.trips.length,'direction')
   let previous=-Infinity
@@ -160,7 +149,7 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number,experimen
       before=departure
     }
     const access=t.tapiolaCall
-    valid(experimental ? (access==='through'||(t.line==='M2'&&
+    valid(east ? (access==='through'||(t.line==='M2'&&
       (id===0?access==='pick-up only':access==='drop-off only'))) : access===undefined,'experimental call access')
     return {id:t.id,date:t.date,fi:t.fi,sv:t.sv,line:t.line,arrivals:t.arrivals,departures:t.departures,
       ...(access==='through'||access==='drop-off only'||access==='pick-up only'?{tapiolaCall:access}:{})}
@@ -184,72 +173,42 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number,experimen
   return {id,points,limits,trips,stops,...intervals,...(eastLeadouts?{eastLeadouts,corridorSections}:{})}
 }
 
-export function readMetro(v:unknown):MetroData{return decode(v,'ordinary')}
-
-export function readEastService(v:unknown):MetroData{return decode(v,'east')}
+export function readMetro(v:unknown):MetroData{return decode(v)}
 
 /** Decoding the published shape does not grant an access or driving capability. */
 export function readReleasedEastService(v:unknown,world:MetroReleaseWorld,helmakujaTile:string):MetroData{
   valid([world.manifestSha256,world.inventorySha256,world.fitSha256,helmakujaTile].every(digest),'world digests')
-  return decode(v,'release',{world,helmakujaTile})
+  return decode(v,{world,helmakujaTile})
 }
 
-export function readTapiolaPreview(v:unknown):MetroData{return decode(v,'tapiola')}
-
-function decode(v:unknown,edition:Edition,approved?:{world:MetroReleaseWorld;helmakujaTile:string}):MetroData{
-  const released=edition==='release',east=edition==='east'||released
-  const privateEdition=edition==='east'||edition==='tapiola'
-  const extended=privateEdition||released
+function decode(v:unknown,approved?:{world:MetroReleaseWorld;helmakujaTile:string}):MetroData{
+  const east=approved!==undefined
   valid(record(v)&&v.version===(east?2:1)&&text(v.week)&&list(v.directions)&&v.directions.length===2&&
     list(v.stations)&&v.stations.length>=2&&record(v.train),'coverage')
-  const p=v.experimental
-  // Only the sealed asset loader assigns access authority. This parser
-  // refuses the render-only railway study and every old metro archive.
-  valid(privateEdition ? record(p)&&p.id===(east?eastServicePreview:tapiolaPreview)&&p.surveyed===false&&
-    v.stations.length===(east?16:13)&&record(v.stations[0])&&v.stations[0].id===tapiolaId : p===undefined,'private preview')
-  if(released){
+  valid(v.experimental===undefined,'private preview')
+  if(approved){
     const w=v.releaseWorld
-    valid(approved&&Object.keys(v).sort().join()==='directions,releaseWorld,stations,tapiolaPocket,train,version,week'&&
+    valid(Object.keys(v).sort().join()==='directions,releaseWorld,stations,tapiolaPocket,train,version,week'&&
       v.stations.length===16&&record(v.stations[0])&&v.stations[0].id===tapiolaId&&record(w)&&
       Object.keys(w).sort().join()==='fitSha256,inventorySha256,manifestSha256'&&
       w.manifestSha256===approved.world.manifestSha256&&w.inventorySha256===approved.world.inventorySha256&&
       w.fitSha256===approved.world.fitSha256,'published compact corridor binding')
   }else valid(v.releaseWorld===undefined,'published pack is not an ordinary metro archive')
-  let eastProvenance:MetroData['eastProvenance']
-  if(edition==='east'){
-    valid(record(p)&&p.private===true&&p.baseSha===reviewedTapiola&&digest(p.citySha)&&digest(p.railStudySha)&&
-      digest(p.branchReceiptSha)&&digest(p.portalSha)&&digest(p.deckSha)&&digest(p.hertsiApertureOnly)&&
-      p.worldQualificationPending===true&&p.notDeployable===true&&p.original1_2mMarginStillHeld===true&&
-      list(p.allowedModes)&&p.allowedModes.length===2&&p.allowedModes[0]==='ride'&&p.allowedModes[1]==='walk',
-      'eastern local-only proof and scope')
-    eastProvenance={baseSha:p.baseSha,citySha:p.citySha,railStudySha:p.railStudySha,
-      branchReceiptSha:p.branchReceiptSha,portalSha:p.portalSha,deckSha:p.deckSha,hertsiApertureOnly:p.hertsiApertureOnly,
-      worldQualificationPending:true,notDeployable:true}
-  }
   const train=v.train
   valid(train.type==='M300'&&train.length===M300_LENGTH&&train.width===M300_WIDTH&&train.floor===M300_FLOOR&&
     train.doorWidth===M300_DOOR_WIDTH&&numbers(train.doors)&&train.doors.length===M300_DOORS.length&&
     train.doors.every((d,i)=>d===M300_DOORS[i]),'train geometry')
-  const epoch=timestamp(v.week),stations=v.stations.map(s=>station(s,extended,east))
+  const epoch=timestamp(v.week),stations=v.stations.map(s=>station(s,east))
   valid(Number.isFinite(epoch)&&new Set(stations.map(s=>s.id)).size===stations.length,'station inventory')
-  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,extended,east))
+  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,east))
   const island=stations.some(s=>s.id==='1000108')
   valid(directions.every(d=>!!d.underpass===island),'island tracks')
-  const e=record(v.experimental)?v.experimental.helmakuja:undefined
-  const hProof=released&&approved?{citySha:approved.world.manifestSha256,tileSha:approved.helmakujaTile}:
-    e!==undefined?helmakujaAssets:undefined
-  if(hProof){
-    const [h]=stations[0].entrances
-    valid(extended&&(released||record(e)&&e.citySha===helmakujaAssets.citySha&&e.tileSha===helmakujaAssets.tileSha)&&
-      stations[0].entrances.length===1&&h.id==='n6901808975'&&h.label==='H'&&
-      Math.hypot(h.x+7841.472,h.y-8.09740389133882,h.z+554.564)<.001&&
-      Math.hypot(h.landing[0]+7852.096004954455,h.landing[1]+24,h.landing[2]+600.6650356843022)<.001,
-      'Helmakuja geometry')
-  }else if(extended)valid(!stations[0].entrances.length,'unverified Tapiola entrances')
-  return {week:v.week,stations,directions,
-    ...(extended?{tapiolaPocket:levelPocket(readPocket(v.tapiolaPocket),directions)}:{}),
-    ...(privateEdition?{experimental:east?eastServicePreview:tapiolaPreview}:{}),
-    ...(released&&approved?{releaseWorld:approved.world}:{}),
-    ...(eastProvenance?{eastProvenance}:{}),
-    ...(hProof?{helmakuja:hProof}:{})}
+  if(!approved)return {week:v.week,stations,directions}
+  const [h]=stations[0].entrances
+  valid(stations[0].entrances.length===1&&h.id==='n6901808975'&&h.label==='H'&&
+    Math.hypot(h.x+7841.472,h.y-8.09740389133882,h.z+554.564)<.001&&
+    Math.hypot(h.landing[0]+7852.096004954455,h.landing[1]+24,h.landing[2]+600.6650356843022)<.001,
+    'Helmakuja geometry')
+  return {week:v.week,stations,directions,tapiolaPocket:levelPocket(readPocket(v.tapiolaPocket),directions),
+    releaseWorld:approved.world,helmakuja:{citySha:approved.world.manifestSha256,tileSha:approved.helmakujaTile}}
 }

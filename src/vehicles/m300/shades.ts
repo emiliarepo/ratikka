@@ -1,5 +1,5 @@
 import {skyLight,throughCab} from '../desk/light.js'
-import {moulding,brushing,tread,paneLight} from '../saloon/wear.js'
+import {heater,moulding,brushing,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
@@ -72,6 +72,9 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
       select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
+  If(x.sub(1.454).abs().lessThan(.002).and(y.lessThan(1.79)),()=>{
+    colour.mulAssign(heater(1.105,.679,1.4))
+  })
   // The leading cab shares the lining material with the saloon.
   If(spot.z.lessThan(-9.66).and(y.greaterThan(1.75)).and(y.lessThan(2.92)).and(localEye.z.lessThan(-8.1)).and(localEye.z.greaterThan(-10.8)),()=>{
     const incoming=throughCab(at,skyLight,at.z.add(11.1),float(.15),float(1.32),float(3.16))

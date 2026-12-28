@@ -31,14 +31,13 @@ function replay(hz:number,seconds:number,at:(clock:number,game:Session)=>{x:numb
   const game=new Session(routes,table)
   game.ground=ground() as unknown as NonNullable<Session['ground']>
   game.start({mode:'walk',key,index:0,time:98})
-  const {walker}=game
-  assert.ok(walker)
   const seen:Seen[]=[],speeds=new Map<string,number>()
   let nudges=0
   game.onCourtesy=does=>seen.push({clock:game.clock,does})
   game.onAside=()=>nudges++
   for(let i=0;i<seconds*hz;i++){
-    const place=at(game.clock,game)
+    const place=at(game.clock,game),walker=game.walker
+    assert.ok(walker)
     if(place&&!game.aside.active)Object.assign(walker,{...place,y:0})
     game.advance(1/hz)
     let hard=0
@@ -160,5 +159,19 @@ test('the drivers have enough to say, and name nobody',()=>{
       assert.ok(line.length<=70,line)
       assert.doesNotMatch(line,/HSL|HKL|VR\b|Metropolitan/i)
     }
+  }
+})
+
+test('starting another walk while stepping aside leaves the walker at the new location',()=>{
+  for(const hz of [15,60]){
+    let moved=false
+    replay(hz,60,clock=>clock<100?{x:300,z:.2}:undefined,g=>{
+      if(!moved&&g.aside.active){
+        g.start({mode:'walk',key,point:{x:1200,z:6},time:g.clock})
+        moved=true
+      }
+      if(moved)assert.equal(g.walker!.x,1200)
+    })
+    assert.ok(moved)
   }
 })

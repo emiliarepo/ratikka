@@ -90,7 +90,9 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
     if (!low) b.box(0xb9c2c2, s * 1.089, 1.917, pos, 0.045, 1.21, 0.083);
   }
   if (!low) {
+    b.surface(5);
     panel(0xe4e9e7, 0.373, 1.194, 1.087, 0.041);
+    b.surface(0);
     panel(0x243239, 0.379, 0.523, 1.055, 0.028);
   }
 }

@@ -1,4 +1,4 @@
-import {step} from './spatial.js'
+import {step,tabStops} from './spatial.js'
 import {isSection,type Sightings,type Section} from './sightings.js'
 import {levels,maximum,recommended} from '../render/levels.js'
 import {DOOR_DOCKING_METRES} from '../travel/driver-controls.js'
@@ -258,8 +258,7 @@ function credits(back:boolean){
 export function pageKey(e:KeyboardEvent){
   const c=e.code,target=e.target instanceof Element?e.target:null
   if(c==='Tab'){
-    const nodes=Array.from(requireNode('screen').querySelectorAll('button,input,select,a[href],[tabindex="0"]')).filter(
-      (n):n is HTMLElement=>n instanceof HTMLElement&&!!n.getClientRects().length&&!('disabled' in n&&n.disabled))
+    const nodes=tabStops(requireNode('screen'))
     if(!nodes.length)return true
     const first=nodes[0],last=nodes[nodes.length-1],cur=document.activeElement
     if(e.shiftKey&&(cur===first||!(cur instanceof HTMLElement)||!nodes.includes(cur))){last.focus();e.preventDefault()}
@@ -267,7 +266,7 @@ export function pageKey(e:KeyboardEvent){
     return true
   }
   const way=({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'} as const)[c]
-  if(way&&target?.matches('button,a,input[type=checkbox],#heading')){
+  if(way&&target?.matches('button,a,summary,input[type=checkbox],#heading')){
     step(requireNode('page'),way)
     e.preventDefault()
     return true

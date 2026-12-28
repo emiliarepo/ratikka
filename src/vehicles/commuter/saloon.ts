@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {upholstery,pile,tread as aisle,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
+import {heater,upholstery,pile,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {attribute,diffuseColor,materialEmissive,select,varying,vec3} from 'three/tsl'
 import {shelter} from '../../render/gpu/lit.js'
 import {dress,painted} from '../../render/dress.js'
@@ -26,7 +26,7 @@ export interface Trim {
   shelves:boolean
 }
 export const sm5Trim:Trim={cushion:0x8e2436,cushionSide:0x75202e,fabric:0x43424a,headrest:0x8e2436,headrestEdge:0x6a1e2d,
-  floor:0x85848a,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
+  floor:0x686b72,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
   rails:[-.095,.546],screens:[-.2,.68],passage:[-.344,.783],strips:false,shelves:false}
 
 // Form the seat shell from a transverse sweep through the lumbar curve.
@@ -92,7 +92,7 @@ function deck(b:Batch,centre:number,half:number,{stairs,floorAt}:TrainInterior,t
     for(let n=0;n<3;n++){
       const v=z+d*n*tread
       ends.push(v)
-      box(0,.6+rise*(n+1),v+d*.023,3.01,.012,.046,ivory)
+      box(0,.6+rise*(n+1),v+d*.023,3.01,.012,.046,0xeaba39)
       box(0,.6+rise*(n+.5),v,3.04,rise,.016,shadow)
     }
     for(const x of trim.rails){
@@ -210,7 +210,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
         const centreline=(from+to)/2,span=to-from
         const high=floorAt(z+centre)>.85
         const base=high?1.86:1.5,top=high?2.79:2.55
-        box(side*1.51,(base+.6)/2,centreline,.135,base-.6,span,trim.wall)
+        box(side*1.51,(base+.6)/2,centreline,.135,base-.6,span,trim.wall,high?7:6)
         box(side*1.51,(top+3.22)/2,centreline,.141,3.22-top,span,trim.wall)
         for(const [a,v] of [[from,left],[right,to]])box(side*1.51,(top+base)/2,(a+v)/2,.143,top-base,v-a,trim.wall)
         for(const [v,d] of [[left,-1],[right,1]]){
@@ -275,8 +275,10 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
 }
 
 const finish=varying(attribute<'float'>('finishId','float')).setInterpolation('flat','first')
+const wallTone=select(finish.equal(6),heater(.6,.9,1.55),heater(1.12,.74,1.55))
+const lining=select(finish.greaterThan(5),wallTone,1)
 const materialTone=select(finish.equal(2),upholstery,select(finish.equal(3),moulding,
-  select(finish.equal(4),brushing,select(finish.equal(5),aisle,1))))
+  select(finish.equal(4),brushing,select(finish.equal(5),aisle.mul(trainRibs.mul(.48).add(1)),lining))))
 const fittings=select(finish.equal(4),railLight,select(finish.equal(2),pile,vec3(0)))
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){

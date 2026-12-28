@@ -13,6 +13,7 @@ from .building_heights import storeys
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
 from . import robust
 from .spread import spread
+from .sources.hri import geojson_files
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
 # (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
@@ -70,7 +71,7 @@ def hsy_cover(layer, props=None):
 
 
 def _hsy_file(path, sha256, materials=None):
-    if sha256:
+    if sha256 is not None:
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != sha256:
                 raise ValueError(f'HSY land-cover source changed: {path}')
@@ -112,18 +113,11 @@ def hsy_features(root=None, pattern='*', workers=1, materials=None, make=list):
         folder = GEODATA / 'hri/landcover'
         if not folder.exists():
             folder = CACHE / 'hri/landcover'
-    if not folder.exists():
-        return
-    manifest_path = folder / 'manifest.json'
-    hashes = {}
-    if manifest_path.exists():
-        manifest = read(manifest_path)
-        for entry in manifest.get('files', ()):
-            hashes[entry['path']] = entry['sha256']
 
-    def load(path):
-        return list(make(_hsy_file(path, hashes.get(path.name), materials)))
-    for found in spread(load, sorted(folder.glob(f'{pattern}.geojson')), workers):
+    def load(entry):
+        path, digest = entry
+        return list(make(_hsy_file(path, digest, materials)))
+    for found in spread(load, geojson_files(folder, pattern), workers):
         yield from found
 
 

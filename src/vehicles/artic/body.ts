@@ -160,7 +160,11 @@ export function* bodySteps(
       box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
-      if (!low) box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+      if (!low) {
+        b.surface(5);
+        box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+        b.surface(0);
+      }
       const n = Math.max(1, Math.round(l / 1.53));
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;

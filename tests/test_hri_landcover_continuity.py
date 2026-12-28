@@ -362,3 +362,15 @@ def test_motorway_shoulders_are_asphalt_and_street_verges_stay_paving():
     out = list(shoulders(city, strips))
     assert [f.id for f in out] == [f'0/{paved}/shoulder'] and out[0].get('material') == ROAD
     assert out[0].g.area == 100*19 and paved < out[0].get('priority') < -2.78
+
+
+def test_landcover_inventory_applies_to_the_selected_layers(tmp_path):
+    rock = normalize_hsy_collection(
+        {'features': [{'id': 'rock', 'geometry': mapping(_en_box(0, 0, 15, 15))}]},
+        'maanpeite_avokalliot_2024')
+    row = write_normalized(tmp_path/'rock.geojson', rock)
+    lost = dict(row, path='trees.geojson')
+    (tmp_path/'manifest.json').write_text(json.dumps({'files': [row, lost]}))
+    assert len(list(landcover.hsy_features(tmp_path, 'rock*'))) == 1
+    with pytest.raises(ValueError, match='trees.geojson'):
+        list(landcover.hsy_features(tmp_path))

@@ -19,11 +19,14 @@ export function neighbour(from:Box,boxes:readonly Box[],way:Way){
   return best
 }
 
-const controls='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]:not(canvas)'
+export function tabStops(root:HTMLElement){
+  return Array.from(root.querySelectorAll<HTMLElement>('button,input,select,summary,a[href],[tabindex="0"]'))
+    .filter(n=>n.getClientRects().length&&!n.matches(':disabled,[aria-disabled=true]'))
+}
 
 /** Move the focus inside a page of head, scrolling middle and footer. Hidden rows of the middle come before the footer. */
 export function step(page:HTMLElement,way:Way){
-  const nodes=Array.from(page.querySelectorAll<HTMLElement>(controls)).filter(n=>n.getClientRects().length)
+  const nodes=tabStops(page).filter(n=>!n.matches('canvas'))
   const active=document.activeElement
   const current=active instanceof HTMLElement&&nodes.includes(active)?active:null
   if(!current){

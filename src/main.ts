@@ -171,6 +171,7 @@ function mountShell():BootShell{
     root.hidden=false
     root.querySelector<HTMLElement>('[data-do="'+type+'"]')?.focus({preventScroll:true})
   }
+  const back=()=>{if(!pages?.dialogs.back())close()}
   const unavailable=()=>tell('Helsinki could not load. Reload the game to try again.',5500,true)
   if(live)void today.refresh().then(()=>{if(active)update()})
   const start=(action:string)=>{
@@ -192,7 +193,7 @@ function mountShell():BootShell{
       else if(b?.dataset.do==='sample')pages.preview(b.dataset.track)
       else if(b?.dataset.do==='close')close()
       else if(e.target===pages.dialogs.screen||b?.dataset.do==='back'){
-        if(!pages.dialogs.back())close()
+        back()
       }else if(b)pages.dialogs.act(b.dataset.do??'',b)
       return
     }
@@ -221,7 +222,8 @@ function mountShell():BootShell{
     if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
     if(pages?.dialogs.type){
       if(e.code==='Escape'||e.code==='KeyM'&&pages.dialogs.type==='trip'&&!(e.target instanceof Element&&e.target.matches('select,input'))){
-        if(e.code==='KeyM'||!pages.dialogs.back())close()
+        if(e.code==='KeyM')close()
+        else back()
         e.preventDefault()
       }else pages.pageKey(e)
     }else if(e.code==='Escape')cancel()
@@ -260,7 +262,7 @@ function mountShell():BootShell{
     preload(){
       void part(import('./ui/early.js')).then(({earlyPages})=>{
         if(!active)return
-        pages=earlyPages(today,(s,key)=>{
+        pages=earlyPages(today,menu,back,(s,key)=>{
           if(key==='graphics')graphicsChanged=true
           muted=s.muted
           reduced=s.reduced
