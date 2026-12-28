@@ -19,7 +19,7 @@ import type {SkyUniforms} from '../../render/weather.js'
 type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
-type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({sheet:Sheet; sphere:T.Sphere}|undefined)[]}
+type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({shape:T.BufferGeometry; sphere:T.Sphere}|undefined)[]}
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']}
 /** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
 type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
@@ -495,7 +495,11 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         yield
         if(!level)Object.assign(made,yield* nearHoles(cuts,areaOf(g)))
         const cut=yield* carve(sheet,made.holes)
-        if(cut!==sheet)made.levels[level]={sheet:cut,sphere:g.boundingSphere!}
+        if(cut!==sheet){
+          const shape=new T.BufferGeometry()
+          use(shape,cut)
+          made.levels[level]={shape,sphere:g.boundingSphere!}
+        }
       }
     }
     opened.set(tile,made)
@@ -531,7 +535,9 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     // Every mesh gets buffers of its own, because the old one of a tile is dropped after the new one is made.
     const open=levels[level],laid=open?new T.BufferGeometry():nearGeometry(tile,level)
     if(open){
-      use(laid,open.sheet)
+      use(laid,sheetOf(open.shape))
+      // Only the shape that is drawn keeps the numbers, so that they can rest.
+      open.shape=laid
       laid.boundingSphere=open.sphere.clone()
     }
     const field=new T.Mesh(laid,material)
