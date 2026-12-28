@@ -3,6 +3,8 @@
     python scripts/restore_ground.py STAGE CITY before
     python scripts/restore_ground.py STAGE CITY after
     python scripts/restore_ground.py STAGE CITY finish
+    python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
+    python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
 
 compiler/overrides/restored_places.json lists the places as x, z, metres and why. `before` runs on the packed stage, and
 `after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
@@ -134,22 +136,30 @@ def parted(row, area, inside):
     return out
 
 
-def walled(tile, old, places):
+def walled(tile, old, places, keep_matching_walls=False):
     """Give a tile the walls of the older one inside the circles, and the ground that was moved to their faces."""
     i, k = tile['i'], tile['k']
     grid = np.arange(T+1)
     inside = within(places, *np.meshgrid(i*T+grid, k*T+grid)) > 0
     moves = np.where(inside[..., None], layers(old)[..., 1:], layers(tile)[..., 1:])
+    tile.pop('shift', None)
+    if shift := encode_shift(moves[..., 0]/100, moves[..., 1]/100):
+        tile['shift'] = shift
+    # Cutting an unchanged wall at the circle would split it and change its IDs.
+    if keep_matching_walls and all(tile.get(k) == old.get(k) for k in ('retaining', 'walls')):
+        # The packed inventory expects retaining rows after the ground shifts.
+        if 'retaining' in tile:
+            tile['retaining'] = tile.pop('retaining')
+        return
     area = sh.union_all([sh.Point(x, z).buffer(r, 32) for x, z, r in places])
     both = (tile, False), (old, True)
     rows = [part for t, on in both for row in t.get('retaining') or () for part in parted(row, area, on)]
     bodies = [part for t, on in both for ident, rings in t.get('walls') or () if ident.startswith('rw')
               for ring in [sh.make_valid(sh.Polygon(rings[0]))]
               for part in sh.get_parts(ring.intersection(area) if on else ring.difference(area)) if part.geom_type == 'Polygon' and part.area > .02]
-    for key, value in (('shift', encode_shift(moves[..., 0]/100, moves[..., 1]/100)), ('retaining', rows)):
-        tile.pop(key, None)
-        if value:
-            tile[key] = value
+    tile.pop('retaining', None)
+    if rows:
+        tile['retaining'] = rows
     tile['walls'] = [w for w in tile.get('walls') or () if not w[0].startswith('rw')] + \
         [[f'rw{i}_{k}_{n}', [np.round(part.exterior.coords[:-1], 2).tolist()]] for n, part in enumerate(bodies)]
 
@@ -238,7 +248,7 @@ def restore_skyline(target, source, key, house, put):
 
 
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=(),
-          finished=False):
+          finished=False, keep_matching_walls=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -258,7 +268,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         heights = [unpack_heights(t['hPlanes']).astype(float) for t in (tile, old)]
         moved[name] = restored(tile, old, places, finished)
         if walls:
-            walled(tile, old, places)
+            walled(tile, old, places, keep_matching_walls)
         if found is not None:
             found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
         put(name, tile)
@@ -339,12 +349,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
-    parser.add_argument('when', choices=('before', 'after', 'finish'))
+    parser.add_argument('when', choices=('before', 'after', 'finish', 'ways', 'banks'))
     args = parser.parse_args()
     places, edges = json.loads(PLACES.read_text())[args.when], []
     circles = [tuple(row[:3]) for row in places.pop('at')]
     lift = [tuple(row[:6]) for row in places.pop('raise', ())]
-    changed = apply(args.stage, args.city, circles, found=edges, lift=lift, finished=args.when == 'finish', **places)
+    changed = apply(args.stage, args.city, circles, found=edges, lift=lift, finished=args.when in ('finish', 'ways', 'banks'), **places)
     for name, points in changed.items():
         print(name, points)
     for step, x, z in edges:
