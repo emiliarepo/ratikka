@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
+import {Group,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
+import {addPassageLights} from '../web/town/places/jokeri/passages.js'
 import {closedShops} from '../web/render/weather.js'
 import {WINDOW} from '../web/render/gpu/lamplight.js'
 import {LitMaterial} from '../web/render/gpu/lit.js'
@@ -80,4 +81,16 @@ test('mall lamps face the pavement and stay on through the evening',()=>{
       return along>0&&along<length&&Math.abs(offset-.28)<.001&&Math.cos(direction-WINDOW-Math.atan2(dz,-dx))>.999
     }))
   }
+})
+
+test('the stripe at Huopalahti stays level under the lower station ceiling',()=>{
+  const root=new Group()
+  const lining=[0,12].map(x=>[[x,24,0],[x,21.6,3],[x,21.6,6]])
+  addPassageLights(root,{crossings:[{way:'w1302561872',lining}]})
+  const wall=root.getObjectByName('Tunnel lining')
+  assert.ok(wall instanceof Mesh)
+  const p=wall.geometry.getAttribute('position')
+  const band=Array.from({length:p.count},(_,i)=>p.getY(i)).filter(y=>y<20)
+  assert.ok(band.length>0)
+  assert.ok(band.every(y=>Math.abs(y-18.17)<.1))
 })
