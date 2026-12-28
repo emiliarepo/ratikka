@@ -195,3 +195,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |
 | A path grazing a tunnel wall opens a doorway into a bank | `tests/test_jokeri_exits.py` checks a path ending at the lining, a glancing crossing, a turn into a stair and a stair along the wall. |
 | A hillside buries windows or the only usable door | `tests/openings.test.mts` checks a rising street above a courtyard, an unchanged level wall and a landing wide enough for a single door. Compare usable thresholds by bay in the packed city. |
+| A balcony test expects rails across doors buried in a hillside | `tests/balconies.test.mts` checks the same ground height for the doors and their rails, with a second case where the ground covers every opening. |
