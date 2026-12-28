@@ -348,3 +348,14 @@ def test_a_winding_stair_leaves_the_lower_path_open(clear, tmp_path):
     assert stair['axis'][5:7] == [10, 13.7]
     assert all(not rail for _, y, _, rail in stair['rim'] if y < 10.4)
     assert any(rail for _, y, _, rail in stair['rim'] if y > 11)
+
+
+def test_a_closed_tunnel_keeps_its_roof_but_the_driveway_reaches_the_bank(clear, monkeypatch):
+    monkeypatch.setattr(under_decks, 'SHUT', {'w1'})
+    ways = [('w1', dict(highway='service', tunnel='yes', layer='-1'), [(100, 30), (100, 60)]),
+            ('w2', dict(highway='service'), [(100, 60), (100, 95)])]
+    _, before, after = clear(ways, deck=False, floor=[(slice(65, 75), 10.)])
+    assert np.all(after[63:66, 100] == 10.)
+    assert 10 < after[62, 100] < before[62, 100]
+    assert np.array_equal(after[:62], before[:62])
+    assert np.array_equal(after[:, 105:], before[:, 105:])
