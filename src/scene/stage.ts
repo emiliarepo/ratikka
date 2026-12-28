@@ -1322,7 +1322,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
     }else life.guests=[]
     // Whoever is in the present picture stays there.
-    if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
+    if(!foreseeing){
+      life.freeWindow=hetki.freeWindow(ctx,camera.position)
+      life.update(game,ctx,camera,forward,lens.gait)
+    }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,steam:winter.steam,people:life.people},camera.position,game)
