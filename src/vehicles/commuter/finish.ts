@@ -28,6 +28,12 @@ export const GLASS = 1,
   RED = 5,
   STRIP = 6;
 
+/** Of each arrow: its straight side, its tip and how high that is, and its top and bottom. */
+const ARROWS = [
+  [-7.32, -24.41, -2.79, -14.98, 9.53],
+  [7.25, 26.17, -3.31, -14.23, 7.61],
+] as const;
+
 export function brush(c: CanvasRenderingContext2D) {
   function rect(x: number, y: number, w: number, h: number, color: string | CanvasGradient) {
     c.fillStyle = color;
@@ -40,11 +46,24 @@ export function brush(c: CanvasRenderingContext2D) {
     c.fillStyle = color;
     c.fillText(s, x, y, width);
   }
-  return { rect, type };
+  /** The arrows on a door button. As letters they come from a font that the browser looks for when the first train is
+   * painted, which holds up a whole frame. */
+  function arrows(x: number, y: number) {
+    c.fillStyle = '#fff';
+    c.beginPath();
+    for (const [side, tip, height, top, bottom] of ARROWS) {
+      c.moveTo(x + side, y + top);
+      c.lineTo(x + tip, y + height);
+      c.lineTo(x + side, y + bottom);
+      c.closePath();
+    }
+    c.fill();
+  }
+  return { rect, type, arrows };
 }
 
 export function printSm5(c: CanvasRenderingContext2D, line: string, destination: string, number: number) {
-  const { rect, type } = brush(c);
+  const { rect, type, arrows } = brush(c);
   rect(0, 0, 1024, 512, 'white');
   rect(0, 0, 1024, 143, '#100f11');
   c.shadowColor = '#ff8300';
@@ -97,7 +116,7 @@ export function printSm5(c: CanvasRenderingContext2D, line: string, destination:
     c.fillStyle = color;
     c.fill();
   }
-  type('◀ ▶', 675, 356, 26, 61);
+  arrows(675, 356);
   rect(...plate, '#353f48');
   type('Sm5  ' + number, 881, 347, 45, 226);
   type('JUNAKALUSTO OY', 881, 394, 23, 221);
