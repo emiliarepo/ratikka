@@ -158,7 +158,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     display.sheets?.meet(o,camera)
     for(const map of missing(display,material)){
       if(painting?.map!==map)painting={map,steps:paintAhead(map)}
-      while(!painting.steps.next().done)if(now()>end)return false
+      for(let next=painting.steps.next();!next.done;next=painting.steps.next())if(next.value==='wait'&&end<Infinity||now()>end)return false
       painting=undefined
       if(now()>end)return false
       display.initTexture(map)

@@ -20,7 +20,7 @@ const DEEP=4
 /** A sample for every 1.7 degrees of a thing, and not more than this many. */
 const STEP=.03,MOST=60
 
-interface Known {box?:Box3|null;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
+interface Known {box?:Box3|null;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean;covered?:boolean}
 
 /** Its shader puts it somewhere else than its box. */
 const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m as {vertexNode?:unknown}).vertexNode
@@ -99,6 +99,12 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     // Ground that is not there yet may come.
     return !!it.box&&(it.deep||=buried(it.box,DEEP))
   }
+  /** Whether the ground is over all of this. */
+  function covered(o:Mesh){
+    const it=look(o)
+    if(it.box===undefined)it.box=boxOf(o)??null
+    return !!it.box&&(it.covered||=buried(it.box))
+  }
   function hides(o:Object3D){
     if(!open&&!riding||!fixed(o))return false
     const it=look(o)
@@ -134,6 +140,8 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     get above(){return above},
     /** Whether this lies too deep to be seen from the vehicle in the street. */
     under:(o:Object3D)=>riding&&fixed(o)&&under(o),
+    /** Whether the vehicle in the street rides over this. A stairwell may still show a little of it. */
+    covers:(o:Object3D)=>riding&&fixed(o)&&covered(o),
     hides,
     /** What is left of a list to draw. The recordings must not wait for a shape that nobody sees. */
     clear<I extends {object:Object3D}>(list:readonly I[],camera:Camera){

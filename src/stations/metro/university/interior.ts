@@ -1,4 +1,4 @@
-import {complete} from '../../../core/works.js'
+import {complete,type Steps} from '../../../core/works.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {vilhonkatuCorner,cornerSurfaces} from './vilhonkatu.js'
 import {landingBoard,landingStrip,mirrorCeiling} from './finishes.js'
@@ -23,11 +23,14 @@ const island=(s:number,w:number)=>add(add(bottom,walk,s),across,w)
 const opposite=(axis:Plan):Plan=>[-axis[0],-axis[1]]
 type Paint=CanvasRenderingContext2D
 
-function neon(c:Paint){
+/** Wide blurs take the browser far longer than the call that asks for them, so only a few of them fit in a frame. */
+const TUBES=4
+export function* neon(c:Paint):Steps{
   const palette=['#188aff','#59ff51','#ff3c22','#eec638','#264fff','#ff3616','#66fa49']
   const bg=c.createLinearGradient(0,0,0,512)
   bg.addColorStop(0,'#1c1a21');bg.addColorStop(.52,'#090e19');bg.addColorStop(1,'#243347')
   c.fillStyle=bg;c.fillRect(0,0,2048,512)
+  let tubes=0
   for(const depth of [2,1,0]){
     c.save()
     c.globalAlpha=depth===0?1:.21/depth
@@ -45,6 +48,7 @@ function neon(c:Paint){
         c.shadowBlur=size;c.lineWidth=size===9?5:7;c.stroke()
       }
       c.strokeStyle='#fffcfb';c.lineWidth=2.2;c.stroke()
+      if(++tubes%TUBES===0)yield 'wait'
     }
     c.restore()
   }
@@ -198,7 +202,7 @@ function windowDisplay(c:Paint){
 export function universityInterior(group:Group,bankY:(s:number)=>number,high:boolean,kaisa:boolean,vuori:boolean,east:boolean){
   const release:(()=>void)[]=[]
   const art=new Batch(p=>p),sign=concourseSigns(art,'Helsingin yliopisto','Helsingfors universitet')
-  function textured(w:number,h:number,draw:(c:Paint)=>void){
+  function textured(w:number,h:number,draw:(c:Paint)=>Steps|void){
     const map=typeof document==='undefined'?undefined:batchArtwork(w,h,draw)
     const b=new Batch(p=>p,map)
     release.push(()=>map?.dispose())

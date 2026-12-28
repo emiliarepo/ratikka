@@ -89,6 +89,7 @@ export class Sheets {
   /** Pixels of the picture for a metre at a distance of one metre. */
   private pixels=0
   private above=0
+  private covers=(_:Object3D)=>false
   private frame=0
   private work?:{map:Texture;small:boolean;steps:Steps;painted:boolean}
   constructor(private readonly card:Card,private readonly now=()=>performance.now()){}
@@ -117,7 +118,7 @@ export class Sheets {
       const x=Math.max(min.x-at.x,at.x-max.x,0),y=Math.max(min.y-at.y,at.y-max.y,0),z=Math.max(min.z-at.z,at.z-max.z,0)
       const down=(at.y-max.y)*scale
       if(this.above&&down>this.above+DEEP&&Math.hypot(x,z)*scale*this.above/down<ASIDE)continue
-      if(Math.hypot(x,y,z)*scale<SMALLER*pixels*scale/sharp*times+metres)return true
+      if(Math.hypot(x,y,z)*scale<SMALLER*pixels*scale/sharp*times+metres)return !this.covers(o)
     }
     return false
   }
@@ -147,9 +148,10 @@ export class Sheets {
     }
   }
   /** Call once a frame, before it is drawn. `above` is how many metres over the street the eye rides in a
-   * vehicle, and zero anywhere else. */
-  step(camera:Camera,above=0){
+   * vehicle, and zero anywhere else. What the street `covers` for it needs no full sheet. */
+  step(camera:Camera,above=0,covers=(_:Object3D)=>false){
     this.above=above
+    this.covers=covers
     this.frame++
     if(this.work)return this.paint()
     if(this.frame%EVERY||!this.look(camera))return
@@ -177,8 +179,11 @@ export class Sheets {
       return
     }
     if(!work.painted){
-      while(!(work.painted=!!steps.next().done))if(this.now()>=end)return
-      return
+      for(;;){
+        const {done,value}=steps.next()
+        if(done){work.painted=true;return}
+        if(value==='wait'||this.now()>=end)return
+      }
     }
     this.work=undefined
     shrink(map,small?HALVINGS:0)

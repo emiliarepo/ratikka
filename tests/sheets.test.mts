@@ -3,14 +3,15 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {drawnPicture,shrunk} from '../web/render/drawn.js'
 import {Sheets,measure} from '../web/render/gpu/sheets.js'
+import type {Steps} from '../web/core/works.js'
 import {chill,isPacked} from '../web/render/cold.js'
 
 /** A card, and an eye that rides along x past a sign three metres wide at the origin. */
-function street(width=1024,y=0,shop=false){
+function street(width=1024,y=0,shop=false,parts:()=>Steps=function*(){yield}){
   const names={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({drawImage(){}})})}}
   for(const [name,value] of Object.entries(names))Object.defineProperty(globalThis,name,{configurable:true,value})
   let now=0
-  const map=drawnPicture(width,width,function*(){yield})
+  const map=drawnPicture(width,width,parts)
   const sign=new T.Mesh(new T.PlaneGeometry(3,3),Object.assign(new T.MeshBasicMaterial(),shop?{sheet:map}:{map})),card=new Set<T.Texture>(),sent:boolean[]=[]
   sign.position.y=y
   sign.updateMatrixWorld()
@@ -19,9 +20,9 @@ function street(width=1024,y=0,shop=false){
   const at=(x:number)=>{camera.position.x=x;camera.updateMatrixWorld()}
   return {sheets,card,sent,
     first(x:number){at(x);sheets.meet(sign,camera);send()},
-    ride(x:number,seconds:number,above=0){
+    ride(x:number,seconds:number,above=0,covered=false){
       at(x)
-      for(let i=0;i<seconds*60;i++){now+=1000/60;sheets.step(camera,above);sheets.drawn([{object:sign,material:sign.material}])}
+      for(let i=0;i<seconds*60;i++){now+=1000/60;sheets.step(camera,above,()=>covered);sheets.drawn([{object:sign,material:sign.material}])}
     }}
 }
 
@@ -61,6 +62,30 @@ test('a hall under the rails stays small for the tram above it, and not for some
   assert.deepEqual(g.sent,[true])
   g.ride(3,1)
   assert.deepEqual(g.sent,[true,false])
+})
+
+test('what the street covers stays small for a tram beside it, and is full for somebody who walks up to it',()=>{
+  const g=street(1024,-3)
+  g.first(200)
+  g.ride(8,20,2.5)
+  assert.deepEqual(g.sent,[true,false],'a sign in the open is wanted in full')
+  const hall=street(1024,-3)
+  hall.first(200)
+  hall.ride(8,20,2.5,true)
+  assert.deepEqual(hall.sent,[true])
+  hall.ride(8,1)
+  assert.deepEqual(hall.sent,[true,false])
+})
+
+test('a painter that waits gets one frame for each part',()=>{
+  let done=0
+  const g=street(1024,0,false,function*(){for(let i=0;i<20;i++){done++;yield 'wait'}})
+  g.first(200)
+  g.ride(20,.25)
+  assert.ok(done>0&&done<15)
+  assert.deepEqual(g.sent,[true])
+  g.ride(20,1)
+  assert.deepEqual([done,g.sent],[20,[true,false]])
 })
 
 test('a sheet that is no longer on the card is forgotten',()=>{

@@ -67,6 +67,12 @@ test('a picture painted ahead in parts is painted once, also when it is read hal
   assert.deepEqual([done.length,canvas.width],[6,0])
 }))
 
+test('whoever paints ahead hears that the painter waits for another frame',page(()=>{
+  const map=drawnPicture(64,64,function*(){yield;yield 'wait'})
+  assert.deepEqual([...paintAhead(map)],[undefined,'wait',undefined])
+  return Promise.resolve()
+}))
+
 test('the tree atlas can pause and change seasons before its upload',page(async()=>{
   const {atlas}=await import('../web/town/flora/atlas.js')
   const {species,model}=await import('../web/town/flora/trees.js')

@@ -7,7 +7,8 @@ const painted=new WeakMap<object,Picture>()
 export const canvasOf=(source:object)=>painted.get(source)?.canvas
 
 /** Paint a drawn picture before its upload, a part at a time where its painter
- * allows that. It stays until it is read, so upload it soon. */
+ * allows that. It stays until it is read, so upload it soon. A painter yields 'wait' when what it asked of the browser is
+ * enough for one frame. */
 export function* paintAhead(map:Texture):Steps{
   const picture=painted.get(map.source)
   if(picture)yield* picture.ahead()
@@ -92,8 +93,10 @@ export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,
       // One picture may show another, which is then painted as well.
       const before=uploads
       if(uploads!==undefined)uploads++
-      try{if(own.next().done)steps=undefined}finally{uploads=before}
-      yield
+      let next
+      try{next=own.next()}finally{uploads=before}
+      if(next.done)steps=undefined
+      yield next.value
     }
   }})
   Object.defineProperty(map.source,'data',{configurable:true,enumerable:true,get(){

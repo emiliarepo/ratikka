@@ -96,6 +96,17 @@ test('from a vehicle in the street a hall deep below it is left out, also near b
   assert.deepEqual([behind.under(hall),behind.hides(hall)],[false,false],'the tram is in a tunnel')
 })
 
+test('a vehicle rides over what the ground covers, and stairs that come up through it stay open',()=>{
+  const {camera,behind,thing}=street(),hall=thing(10,3),stairs=thing(12,3)
+  hall.position.y=-5
+  stairs.position.y=-1
+  for(const o of [hall,stairs])o.updateMatrixWorld()
+  behind.begin(camera,true,true)
+  assert.deepEqual([hall,stairs].map(o=>[behind.covers(o),behind.hides(o)]),[[true,false],[false,false]])
+  behind.begin(camera,true)
+  assert.equal(behind.covers(hall),false,'somebody on foot can walk down')
+})
+
 test('a list for the city is drawn without what is hidden, and another view of it whole',()=>{
   const {camera,thing,behind}=street(),far=thing(180,10),near=thing(90,10),list=[{object:far},{object:near}]
   behind.begin(camera,true)
