@@ -7,7 +7,7 @@ import {createVoices, seeded, unit} from './voices.js';
 
 export type TramVoice = 'sm2' | 'sm4' | 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
-export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning' | 'loyly' | 'gull' | 'tap' | 'gulp';
+export type Antic = 'whistle' | 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning' | 'loyly' | 'gull' | 'tap' | 'gulp';
 export interface SoundFrame {
   stock?: TramVoice;
   view?: 'cab' | 'saloon' | 'walk' | 'exterior';
@@ -420,7 +420,10 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     }
     /** Single effects outside the running soundscape. Seconds stretches the whistle over a flight. */
     function antic(kind: Antic, seconds = 1) {
-      if (kind === 'ticket') {
+      if (kind === 'whistle') {
+        hit(ground, 2350, .034, .33, 0, 0, 2140, .018);
+        hit(ground, 2440, .023, .27, .03, 0, 2300, .02);
+      } else if (kind === 'ticket') {
         for (const [i, hz] of [988, 1319].entries()) hit(ground, hz, .07, .2, i * .1);
       } else if (kind === 'warning') {
         for (const [i, hz] of [784, 659, 523].entries()) hit(ground, hz, .1, .7, i * .28, 0, hz, .015);
