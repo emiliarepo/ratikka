@@ -14,6 +14,7 @@ import type {Play,Scene} from './staging.js'
 type Point={x:number;y:number;z:number}
 type Surfaces=Pick<Ground,'surface'>
 export interface Moment extends GateContext {
+  stories?:import('../stories.js').Stories
   clock:number
   /** The player on foot. */
   walker?:Point|null
@@ -68,12 +69,13 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
     const within=(s:Scene,r:number)=>(eye.x-s.x)**2+(eye.z-s.z)**2<r*r&&Math.abs(eye.y-s.y)<22
     if(run&&!within(run.scene,KEPT))close()
     if(!run){
+      if(!wanted&&now.stories&&!now.stories.wants())return nobody
       const scene=scenes.find(s=>within(s,SEEN))
       if(scene?.id!==waiting){visit(false,'',0);waiting=scene?.id??'';looked=NaN}
       if(!scene||!isGateOpen(scene.gate,now)||Math.abs(now.clock-looked)<.5)return nobody
       looked=now.clock
       const y=fits(scene,ground)
-      if(y===undefined||wanted!==scene.id&&!visit(true,scene.id,mod(now.hour,24)))return nobody
+      if(y===undefined||wanted!==scene.id&&!(now.stories?now.stories.show(scene.id,scene):visit(true,scene.id,mod(now.hour,24))))return nobody
       run=start(scene,y)
       wanted=undefined
     }

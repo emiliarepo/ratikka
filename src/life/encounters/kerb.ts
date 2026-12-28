@@ -58,7 +58,7 @@ export function kerb(part:Part,people:Company,ground:Land,ways:Ways){
     box(0x263345,0,1.25,0,.2,.045,.045)
   })
   return (ctx:HetkiFrame,eye:Spot,clock:number,blocked:Blocked)=>{
-    if(ctx.season!=='winter'||ctx.hour<6||ctx.hour>=20||!ground.tiles)return false
+    if(ctx.stories&&!ctx.stories.wants('car')||ctx.season!=='winter'||ctx.hour<6||ctx.hour>=20||!ground.tiles)return false
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
       if(!tile)continue
@@ -67,6 +67,7 @@ export function kerb(part:Part,people:Company,ground:Land,ways:Ways){
       if(!found)continue
       const {a,b,start,end,u,v,side,length}=found
       if(Math.hypot(start.x-eye.x,start.z-eye.z)>68||Math.abs(start.y-eye.y)>12)continue
+      if(ctx.stories&&(blocked(start,.9)&&active!==a||!ctx.stories.show('car',start)))continue
       if(active!==a||clock<started){active=a;started=clock}
       const t=clock-started,travel=smooth((t-12)/6)
       const brush=t>=6&&t<8,shock=t>=8&&t<12,moving=t>=12&&t<18
