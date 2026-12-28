@@ -277,8 +277,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         // The extra twigs and sprays fade first. Both ends of every
         // small triangle use the same sign so they collapse together.
         at.assign(uv().abs())
-        shown.mulAssign(select(uv().y.lessThan(0),smoothstep(6,10,range).oneMinus(),1))
-        shown.mulAssign(select(uv().x.lessThan(0),u.broadleaf,1))
+        shown.mulAssign(select(uv().y.lessThan(0),smoothstep(5,9,range).oneMinus(),1))
         const bark=at.x.greaterThan(.75)
         const leaves=at.y.greaterThan(.75).and(at.x.lessThan(.5))
         // Each spray enters as a unit at a slightly different distance.

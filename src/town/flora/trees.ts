@@ -162,21 +162,29 @@ export function geometry(m:TreeModel,species:number) {
   // Four signed bytes on the shared mesh. The first three point back to the
   // supporting twig, the last varies the fullness of whole clusters together.
   const sprig:number[]=[]
-  let secondary=false,summerOnly=false
+  const phone=initialLevel.compact&&id<2
+  // Tuck isolated outer tips and their sprays back into the crown.
+  function inset(p:Vector3){
+    const low=Math.min(1,Math.max(0,(.59-p.y)*8))
+    return Math.min(.27,Math.max(0,Math.hypot(p.x,p.z)/(.5*m.width)-.58)*.76+low*.18)
+  }
+  let secondary=false
+  const summer:number[]=[]
   function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number,tip?:Vector3) {
     if(tip){
       const offset=(v:number)=>Math.round(Math.max(-1,Math.min(1,v*3))*127)
       sprig.push(offset(tip.x-p.x),offset(tip.y-p.y),offset(tip.z-p.z),Math.round(127*Math.sin(tip.x*8+tip.y*13+tip.z*11)))
     }else sprig.push(0,0,0,0)
-    position.push(...p)
+    const scale=phone&&!tip?1-inset(p)*Math.min(1,Math.max(0,(Math.hypot(p.x,p.z)-.04)*8)):1
+    position.push(p.x*scale,p.y,p.z*scale)
     normal.push(...n)
-    uv.push((summerOnly?-1:1)*(cell%4+u)/4,(secondary?-1:1)*(1-(Math.floor(cell/4)+v)/4))
+    uv.push((cell%4+u)/4,(secondary?-1:1)*(1-(Math.floor(cell/4)+v)/4))
     // The grey shade needs only red and blue. Green stores one fade
     // order for all corners of a spray without another vertex buffer.
     const order=initialLevel.compact&&id<2&&tip ? .5+.5*Math.sin(tip.x*137+tip.y*213+tip.z*97):s
     color.push(s,order,s)
   }
-  function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
+  function quad(k:number,target=index) {target.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
   const bark=(y:number)=>.13+.73*(1-Math.exp(-17*y))
   for(const [a,b,w,v,sides] of m.limbs) {
@@ -241,7 +249,6 @@ export function geometry(m:TreeModel,species:number) {
   // One rounded envelope per species plus a smaller lobe around each twig.
   // Bake the falloff into the shared mesh, independent of wind and camera.
   const centre=[.59,.57,.72,.44,.47][id]
-  const phone=initialLevel.compact&&id<2
   function leaf(q:Vector3,p:Vector3,w:number,h:number,s:number,u:number,v:number) {
     if(id>=5) {
       const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36)
@@ -260,16 +267,13 @@ export function geometry(m:TreeModel,species:number) {
     // crown's full spread would put a leaf the size of a hand overhead.
     if(phone){
       q.lerp(p,secondary?.52:.39)
-      // Tuck isolated outer tips back into the crown.
-      const reach=Math.hypot(p.x,p.z)
-      const low=Math.min(1,Math.max(0,(.59-p.y)*8))
-      const inset=Math.min(.27,Math.max(0,reach/r-.58)*.76+low*.18)
-      q.x-=p.x*inset
-      q.z-=p.z*inset
+      const amount=inset(p)
+      q.x-=p.x*amount
+      q.z-=p.z*amount
     }
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
-  secondary=initialLevel.compact&&id<2
+  secondary=phone
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
   if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
     const {p,w,h,yaw,shade}=m.cards[i],across=radial(yaw,1,0)
@@ -279,7 +283,7 @@ export function geometry(m:TreeModel,species:number) {
       q.y=Math.max(0,Math.min(1,p.y+h*(y*.55-.12*Math.abs(x+y))))
       leaf(q,p,w,h,shade*.9,x*.94+.5,.5-y*.94)
     }
-    quad(k)
+    quad(k,phone?summer:index)
   }
   for(const [i,{p,w,h,yaw,angle,tilt,shade}] of m.cards.entries()) {
     secondary=phone&&i%2===1
@@ -291,7 +295,7 @@ export function geometry(m:TreeModel,species:number) {
     if(curved) {
       // The centre sits on the twig. Fold the skirt back toward the branch.
       index.push(k,k+1,k+4,k+1,k+3,k+4,k+3,k+2,k+4,k+2,k,k+4)
-    } else quad(k)
+    } else quad(k,secondary?summer:index)
     for(const y of [-.5,.5]) for(const x of [-.5,.5]) {
       const q=p.clone().addScaledVector(right,x*w).addScaledVector(vertical,y*h)
       if(curved) {
@@ -309,7 +313,6 @@ export function geometry(m:TreeModel,species:number) {
     if(phone){
       // A pair of short lateral shoots curls around each outer fork.
       // Snow and bare twigs belong to the woody centre only.
-      summerOnly=true
       secondary=false
       for(const side of [-1,1]){
         const spread=radial(yaw+side*1.1,1,0)
@@ -321,12 +324,16 @@ export function geometry(m:TreeModel,species:number) {
           q.y=Math.min(1,q.y)
           leaf(q,tip,w,h,shade*(.91+.24*y),x*.94+.5,.5-y*.94)
         }
-        quad(start)
+        quad(start,summer)
       }
-      summerOnly=false
     }
   }
+  // The leaf-only triangles follow the woody crown in the same index
+  // buffer. In winter they never reach the vertex or shadow passes.
+  const winter=index.length
+  index.push(...summer)
   const mesh=buffers(position,normal,uv,color,index)
+  if(summer.length)mesh.userData.winter=winter
   mesh.setAttribute('sprig',new Int8BufferAttribute(sprig,4,true))
   return mesh
 }

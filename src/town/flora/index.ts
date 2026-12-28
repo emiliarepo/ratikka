@@ -201,6 +201,8 @@ export function createFlora(sky?:SkyUniforms) {
     if(next && next!==season) {
       uniforms.autumn.value=next==='autumn'?1:0
       uniforms.broadleaf.value=next==='winter'?0:1
+      for(const shape of shapes)if(shape.userData.winter!==undefined)
+        shape.setDrawRange(0,next==='winter'?shape.userData.winter:Infinity)
       season=next
       map.needsUpdate=true
       for(const tile of tiles.values()) tile.recolour()

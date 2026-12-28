@@ -330,8 +330,10 @@ test('phone wood follows the eye without swapping tree colours or adding a mater
     assert.equal(mesh.count,1)
     assert.equal(mesh.instanceMatrix.array[12],70)
     flora.update({season:'winter'})
+    assert.ok(mesh.geometry.drawRange.count>0&&mesh.geometry.drawRange.count<mesh.geometry.getIndex()!.count)
     flora.eye(0,0,1)
     flora.update({season:'summer'})
+    assert.equal(mesh.geometry.drawRange.count,Infinity)
     assert.equal(mesh.count,2)
     const index=mesh.instanceMatrix.array[12]===0?0:1
     assert.equal(mesh.instanceMatrix.array[index*16+12],0)
@@ -352,13 +354,13 @@ test('each phone spray fades as a whole triangle and only leaves grow extra summ
     for(const name of ['linden','street birch','pine'] as const){
       const id=species.indexOf(name),shape=geometry(model(id),id)
       const {uv}=shape.attributes,index=shape.getIndex()!
-      const mask=(i:number)=>Number(uv.getX(i)<0)+2*Number(uv.getY(i)<0)
+      const mask=(i:number)=>uv.getY(i)<0
       let shoots=0
       for(let i=0;i<index.count;i+=3){
         const flags=mask(index.getX(i))
         assert.equal(mask(index.getX(i+1)),flags)
         assert.equal(mask(index.getX(i+2)),flags)
-        if(flags&1){
+        if(i>=shape.userData.winter){
           shoots++
           const order=shape.attributes.color.getY(index.getX(i))
           assert.ok(order>=0&&order<=1)
