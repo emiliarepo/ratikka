@@ -240,3 +240,19 @@ test('people on a marked crossing walk round a stopped bonnet and clear the lane
   }
   assert.ok(passed>0)
 })
+
+test('school runs, snowy paths and quiet evenings change the mix on the same loops',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'meadow',tile:'fixture'})
+  const loops=Array.from({length:35},(_,i)=>({points:[[0,i*3,i],[90,i*3,i+40],[90,i*3+1,i+80],[0,i*3+1,i+120]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]})
+  const at=(hour:number,season:string)=>sim.update({clock:hour*3600,focus:{x:45,y:0,z:50},limit:200,season})
+  const morning=at(8,'summer')
+  assert.ok(morning.some(p=>p.routine==='school'))
+  assert.ok(morning.some(p=>p.routine==='run'&&p.speed>1.65))
+  assert.ok(!morning.some(p=>p.routine==='pulkka'||p.routine==='kick'))
+  const snow=at(8,'winter')
+  assert.ok(snow.some(p=>p.routine==='pulkka'||p.routine==='kick'))
+  assert.ok(at(22,'summer').length<at(19,'summer').length)
+  sim.dispose()
+})
