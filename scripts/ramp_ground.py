@@ -25,7 +25,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
-from compiler.ramps import REACH, ramps  # noqa: E402
+from compiler.ramps import REACH, junctions, ramps  # noqa: E402
 from compiler.retaining import FIN, STEP as EDGE  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -143,7 +143,8 @@ def convert(job):
     found = sorted(found, key=lambda n: (not road[n], n))
     rows = [(shapely.affinity.translate(tree.geometries[n], -x, -z), half[n], int(n)+1 if road[n] else 0) for n in found]
     tender = burn([(q.buffer(HOUSE), 1) for q in houses]) > 0
-    fresh, places = ramps(h, rows, held, free, tender)
+    graded = junctions(h, rows, free & ~tender & ~shifted)
+    fresh, places = ramps(graded, rows, held, free, tender)
     if places and shifted.any():
         fresh = trim_wall(h, fresh, shifted & open_ground & wall & ~tender & (held == 0))
     out = {}
