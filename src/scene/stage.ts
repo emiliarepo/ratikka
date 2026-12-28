@@ -961,7 +961,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
-    covered=busy=true
+    covered=busy=fleet.hurry=true
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
     display.idlePictures?.release()
@@ -1036,7 +1036,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     await nextPaint()
     started=true
-    busy=false
+    busy=fleet.hurry=false
     // On a phone the sun, the shaders and the stone do not all come at once.
     if(limitedMemory&&gameMode!=='menu'){
       setTimeout(()=>void collect(),700)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera,type BufferGeometry,type Object3D} from 'three'
 import {Route} from '../web/core/route.js'
 import {Fleet} from '../web/scene/fleet.js'
+import {works} from '../web/core/works.js'
 import {createStock} from '../web/vehicles/long-distance/models.js'
 import {createFarTrains} from '../web/vehicles/long-distance/index.js'
 import {vehiclesOf} from '../web/vehicles/long-distance/spec.js'
@@ -66,6 +67,42 @@ test('a Metro prepares one oncoming Artic early and still changes the model at 1
   assert.equal(look(101).seats.length,0)
   assert.ok(look(99).seats.length>0)
   assert.equal(joined,2,'the prepared body is reused')
+})
+
+test('a tram behind the eye is made in steps before a turn shows it, and at once behind the loading cover',()=>{
+  const route=new Route('test',{line:'12',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
+    points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
+  function scene(trams=1){
+    let joined=0
+    const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+    const others=Array.from({length:trams},(_,i)=>({key:'test',s:i,uid:'b'+i,unit:0,run:{number:641+i},stock:'x54',speed:0,doors:0,doorSide:1,direction:1}))
+    const game={mode:'walk',view:'walk',others,ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
+    fleet.setRoute('test')
+    camera.position.set(0,2,-90)
+    joined=0
+    return {fleet,joined:()=>joined,
+      look(back:boolean,times=1){
+        for(let i=0;i<times;i++)fleet.update(game,{time:1,clock:0,night:0,weather:'clear'},camera,false,{x:0,z:back?1:-1},0)
+        return fleet.visible
+      }}
+  }
+  const street=scene()
+  assert.equal(street.look(false).length,0)
+  assert.equal(street.joined(),0,'not all in one picture')
+  street.look(false,300)
+  assert.equal(street.joined(),1)
+  assert.equal(street.fleet.pool.size,0,'out of the picture until then')
+  assert.ok(street.look(true)[0].train.seats.length>0,'in full the moment it is seen')
+  assert.equal(street.joined(),1,'nothing was made in that picture')
+
+  const terminus=scene(8)
+  terminus.look(false,3000)
+  assert.equal(terminus.joined(),3,'not the whole row')
+
+  const start=scene()
+  works.settling=true
+  try{start.look(false)}finally{works.settling=false}
+  assert.equal(start.joined(),1)
 })
 
 test('a surface tram prepared from the bore joins the scene only in the first open frame',()=>{
