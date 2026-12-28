@@ -495,7 +495,11 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     const oak=0x9b7750,steel=0x9aaab0
     for(const x of [-3.34,0,3.34])rod(oak,new V(x,0,-1.23),new V(x,1.72,-1.23),.046)
     rod(oak,new V(-3.42,1.64,-1.23),new V(3.42,1.64,-1.23),.054)
-    for(let i=0;i<30;i++)box(i%2?0x645546:0x594f42,0,.014,-1.41+i*.126,6.83,.026,.121)
+    for(let i=0;i<30;i++){
+      const edge=Math.min(i,29-i)
+      const colour=edge===0?0x94826d:edge===1?0x826e59:edge===2?0x71604e:i%2?0x645546:0x594f42
+      box(colour,0,.014,-1.41+i*.126,6.83,.026,.121)
+    }
     for(const s of sides){
       const x=2.41*s
       for(let i=0;i<8;i++)box(oak,x+(i-3.5)*.123,.76,.93,.119,.09,2.52)
@@ -508,7 +512,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
       loft(0x398693,[[0,.127,.127],[.29,.17,.17],[.31,.184,.184]],12,s*1.83,.03,1.82)
       loft(0xe4b436,[[0,.058,.058],[.18,.06,.06],[.22,.025,.025]],9,tap,.81,1.54)
       box(0xe8ecdb,tap,1.045,1.54,.06,.04,.06)
-      for(let i=0;i<16;i++)ball(0xeaf0e8,x+.28*Math.sin(i*7),.863,.93+.69*Math.cos(i*4),.072,.044,.064)
+      for(let i=0;i<29;i++)ball(0xeaf0e8,x+.28*Math.sin(i*7),.863,.93+.69*Math.cos(i*4),.042,.028,.039)
     }
   })
   const brush=part(2,({box})=>{
