@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Retaining walls keep the approach to a tunnel open at its surveyed grade | `tests/test_retaining_stage.py` checks the gap at Siniviiva, the packed ground and the wall beside the way. |
 | A city bike shows its yellow panel from the first view of the rear rack | `tests/people.test.mts` checks that the rack and yellow panel draw together even while other materials load. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
