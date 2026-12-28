@@ -255,6 +255,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
 | Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
 | A reflection must not appear at a district boundary | `tests/land.test.mts` checks water in front of and behind the camera, a newly loaded shore, distance, a hill and a camera cut. |
+| A page left for the Back button keeps all its memory while the next one loads | `qa/reload.py` sends the events of a kept page and checks that a phone empties it and comes back to the same journey. |
+| A browser driven by Playwright keeps closed pages alive in WebKit | Do not count what closed pages keep there. Use a web view without an inspector. |
 | Emptying a builder's list with `length=0` keeps its room in Safari | Give its owner a new list, or empty a shared one with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
 | A new three.js makes every list on the page slow in Safari | `scripts/vendor.mts` stops when it no longer finds the numbered getters it moves, and `tests/fast-lists.test.mjs` loads our copy in Safari's script engine on a Mac. |
 | A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |

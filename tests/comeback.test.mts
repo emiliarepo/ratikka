@@ -53,3 +53,19 @@ test('a journey that was still being prepared is started again, once',()=>{
   assert.deepEqual(createComeback(store).arrive(),{to:'start',start:trip})
   assert.deepEqual(createComeback(store).arrive(),{to:undefined,start:undefined})
 })
+
+test('a page the player comes back to starts again however often, and does not count as lost graphics',()=>{
+  let time=5e6
+  const store=shelf(),page=()=>createComeback(store,()=>time)
+  for(let i=0;i<3;i++){
+    page().note('paused')
+    assert.equal(page().arrive().to,'paused')
+    assert.equal(page().arrive().to,undefined)
+    time+=1000
+  }
+  assert.equal(page().leave('journey'),true,'nothing was lost before')
+  page().arrive()
+  page().note('start',{key:'12-0'})
+  assert.deepEqual(page().arrive(),{to:'start',start:{key:'12-0'}})
+  assert.equal(page().leave('journey'),false,'the last loss is still remembered')
+})
