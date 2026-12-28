@@ -364,7 +364,15 @@ function winterCrown(c:CanvasRenderingContext2D,kind:number,view:number){
     c.fill()
     if(a>2&&Math.abs(dx)>.46*Math.abs(dy)&&r()<.83){
       const f=r()*.22,g=.67+r()*.3
-      line(c,x+dx*f,y+dy*f-a*.74,x+dx*g,y+dy*g-b*.8,Math.max(2.6,a*.95),'#f2f6fa')
+      // Snow settles on the upper edge. Taper it into the bark at
+      // both ends so a fork does not read as a row of white dashes.
+      const mid=f+(g-f)*.43
+      c.fillStyle='#dce6ee'
+      c.beginPath()
+      c.moveTo(x+dx*f,y+dy*f-a*.6)
+      c.quadraticCurveTo(x+dx*mid,y+dy*mid-a*1.72,x+dx*g,y+dy*g-b*.7)
+      c.quadraticCurveTo(x+dx*mid,y+dy*mid-a*.28,x+dx*f,y+dy*f-a*.6)
+      c.fill()
     }
   }
   function fork(x:number,y:number,angle:number,length:number,radius:number,order:number){
@@ -663,7 +671,15 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   for(let i=0;i<16;i++){
     const kind=i&7
     c.fillStyle=kind===2||kind===3?'#486d48':kind===7?'#6d6d6d':leaves[season]
-    c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
+    const x=i%4*size,y=Math.floor(i/4)*size
+    if(initialLevel.compact&&(i===8||i===10)){
+      // The three rear portraits contain exposed wood. Filtering green
+      // into their silhouettes puts a bright rim around every branch.
+      c.fillRect(x+256,y+256,256,256)
+      c.fillStyle='#494642'
+      c.fillRect(x,y,size,256)
+      c.fillRect(x,y+256,256,256)
+    }else c.fillRect(x,y,size,size)
   }
   c.restore()
 }
