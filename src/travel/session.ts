@@ -1,5 +1,5 @@
 import type {Grooves} from './bike-surface.js'
-import {BikeHire} from './bike-hire.js'
+import {BikeHire,isBikeSave,type BikeSave} from './bike-hire.js'
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
 import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
@@ -104,6 +104,7 @@ export interface StartOptions {
   rideId?:string
   offset?:number
   manual?:Partial<CabState>|null
+  bike?:BikeSave
   parked?:Parked<CabSave>|null
   displaced?:string|null
   meters?:number
@@ -137,7 +138,7 @@ interface OffService {
   offset?:undefined
 }
 export type SessionSave=SaveBase & (
-  | OffService & {mode:'walk',view:'walk'|'follow',point:Pedestrian,manual:null,parked:Parked<CabSave>|null}
+  | OffService & {mode:'walk',view:'walk'|'follow',point:Pedestrian,bike?:BikeSave,manual:null,parked:Parked<CabSave>|null}
   | OffService & {mode:'drive',view:TrainView,point:null,manual:CabSave,parked:null}
   | {mode:'ride',view:TrainView,point:null,manual:null,parked:null,rider:Rider,rideId:string,offset:number}
 )
@@ -179,6 +180,7 @@ function knownRoute(key:unknown,routes:Routes):key is string {
 export function isSessionSave(value:unknown,routes:Routes):value is SessionSave {
   // Keep the fixed clock precise enough for an individual simulation tick.
   if(!record(value)||value.v!==1||!knownRoute(value.key,routes)||
+    (value.bike!==undefined&&(value.mode!=='walk'||!isBikeSave(value.bike)))||
     !finite(value.time)||!Number.isSafeInteger(Math.trunc(value.time/STEP))||
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
     (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&!isTrain(value.stock))||
@@ -458,11 +460,11 @@ export class Session{
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
     this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
   }
-  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
+  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,bike,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     this.aside.reset()
-    this.hire.reset()
+    this.hire.reset(mode==='walk'?bike:undefined)
     const loop=work&&mode==='drive'?nightLoop(route):undefined
     this.work=work&&loop?new NightWork(work,loop.from,loop.to):undefined
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
@@ -1174,7 +1176,7 @@ export class Session{
     const off:OffService={rider:null,rideId:undefined,offset:undefined}
     if(mode==='walk'&&walker&&!isTrainView(view)){
       if(this.ground?.passageSurface?.canSave?.(walker)===false||this.ground?.rata?.canSave?.(walker)===false)return null
-      return {...base,...off,mode,view,point:{...walker},manual:null,
+      return {...base,...off,mode,view,point:{...walker},manual:null,...this.hire.active&&{bike:this.hire.save()},
         parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null}
     }
     if(mode==='drive'&&train instanceof Cab&&isTrainView(view)){
