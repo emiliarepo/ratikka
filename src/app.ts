@@ -299,7 +299,7 @@ export class Player{
     }
     stage.game.onCourtesy=does=>{
       if(does!=='help')stage.sound.bell()
-      if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
+      if(does!=='ring'&&!stage.game.hire.active)remark((does==='wait'?wait:help).next(stage.game.elapsed))
     }
     stage.game.onSignal=()=>tell('That signal said stop.',2600)
     stage.talk.on=talking=>this.score.speech(talking)

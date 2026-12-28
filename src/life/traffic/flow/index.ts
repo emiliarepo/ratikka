@@ -1,3 +1,4 @@
+import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
 import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
@@ -36,6 +37,7 @@ const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
 export const beyond=80         // metres past the last car in sight that trams are known
 const setback=.6      // distance from the junction to the stop line
+const walkingPace=2 // m/s
 const spare=standing+setback      // the driver leaves the standing gap before that line
 const wide=2.7        // two paths closer than this cannot be driven side by side
 interface Exit {f:number;back:boolean;angle:number;weight:number}
@@ -1743,7 +1745,11 @@ export class Flow{
     }
   }
   riderAhead(driver:number){return this.waitingForCycle.get(driver)}
+  // A creeping queue also needs the player to pull over. Keep moving drivers
+  // out of the stopped-driver map used to release cross traffic.
+  private followingPlayer=false
   waitingFor(id:number){
+    if(id===playerId&&this.followingPlayer)return true
     for(const rider of this.waitingForCycle.values())if(rider===id)return true
     return false
   }
@@ -1756,6 +1762,7 @@ export class Flow{
       if(!first)continue
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
+      if(first.cycle&&first.id===playerId&&c.v[i]<walkingPace&&this.room<=standing+walkingPace*reaction)this.followingPlayer=true
       if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1)this.waitingForCycle.set(this.id[i],first.id)
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
@@ -1974,6 +1981,7 @@ export class Flow{
     for(const way of this.ways)this.feed(way)
     const c=this.cars
     this.stops()
+    this.followingPlayer=false
     this.waitingForCycle.clear()
     this.delays?.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
