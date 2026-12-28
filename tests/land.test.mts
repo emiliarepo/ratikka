@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type {DataTexture} from 'three'
+import {PerspectiveCamera,type DataTexture} from 'three'
 import {createLand,dryCells} from '../web/render/land.js'
 
 const flat=(height:number)=>new Int16Array(193**2).fill(height)
@@ -86,5 +86,63 @@ test('a sealed station spreads the shore over frames and an open exit catches up
   assert.deepEqual(shore(),[true,true,false])
   land.update(eye,active,1,true)
   assert.deepEqual(shore(),[true,true,true])
+  land.dispose()
+})
+
+test('the mirror follows loaded water in front of the eye and fades in after a turn',()=>{
+  const land=createLand(.2),camera=new PerspectiveCamera(60,1.6,.1,2000)
+  camera.position.set(-470,8,210)
+  const sea=tile(-3,0,flat(-160))
+  land.update(camera.position,new Map([['-3_0',sea]]),1,false)
+  camera.lookAt(-470,8,300)
+  assert.equal(land.mirror(camera,0,true),0)
+  camera.lookAt(-470,8,0)
+  const first=land.mirror(camera,1/60,false)
+  assert.ok(first>0&&first<.1)
+  for(let i=1;i<60;i++)land.mirror(camera,1/60,false)
+  assert.ok(land.mirror(camera,0,false)>.97)
+  assert.equal(land.mirror(camera,0,true),1)
+  camera.lookAt(-470,8,300)
+  const leaving=land.mirror(camera,1/60,false)
+  assert.ok(leaving>.9&&leaving<1)
+  assert.equal(land.waterInView,false)
+  camera.lookAt(-470,8,0)
+  camera.position.z=510
+  const distance=land.mirror(camera,0,true)
+  assert.ok(distance>0&&distance<1)
+  land.update(camera.position,new Map(),2,false)
+  assert.equal(land.mirror(camera,1/60,false),0)
+  land.dispose()
+})
+
+test('a newly loaded shore eases into a distant reflection and a hill blocks the sea',()=>{
+  const land=createLand(.2),eye=new PerspectiveCamera(55,1,.1,1000)
+  eye.position.set(96,10,530)
+  const tiles=new Map([['0_0',tile(0,0,flat(-160))]])
+  land.update(eye.position,tiles,1,false)
+  const far=land.mirror(eye,0,true)
+  assert.ok(far>0&&far<1)
+  tiles.set('0_1',tile(0,1,flat(-160)))
+  land.update(eye.position,tiles,2,false)
+  const next=land.mirror(eye,1/30,false)
+  assert.ok(next>far&&next<far+.13)
+  tiles.set('0_2',tile(0,2,flat(2400)))
+  land.update(eye.position,tiles,3,false)
+  const behind=land.mirror(eye,1/60,false)
+  assert.ok(behind>0&&behind<next)
+  for(let i=0;i<120;i++)land.mirror(eye,1/60,false)
+  assert.equal(land.mirror(eye,0,false),0)
+  assert.equal(land.mirror(eye,0,true),0)
+  land.dispose()
+})
+
+test('a late mirror refresh fades back in without an extra draw',()=>{
+  const land=createLand(.2)
+  assert.equal(land.freshness(0,true,false,true),1)
+  for(let i=0;i<60;i++)land.freshness(1/60,false,i===0,false)
+  const back=land.freshness(1/60,true,false,false)
+  assert.ok(back>0&&back<.1)
+  for(let i=0;i<60;i++)land.freshness(1/60,false,false,false)
+  assert.ok(land.freshness(0,false,false,false)>.97)
   land.dispose()
 })

@@ -216,8 +216,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(!reflections)mirror.setSize(1,1)
   }
   const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),clip=new T.Matrix4()
-  function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
-    u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
+  function reflect(camera:T.PerspectiveCamera,share:number,draw:boolean,hide?:readonly T.Object3D[]){
+    u.showMirror.value=water.visible&&camera.position.y>=.3?share:0
     if(!u.showMirror.value||!draw)return
     mirror.setSize(sharp?1632:small?272:544,sharp?936:small?156:312)
     copyEye(mirrorCamera,camera)

@@ -252,7 +252,7 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   eye.rotation.set(-.4,.28,.14,'YXZ')
   eye.updateMatrixWorld()
   const original=eye.projectionMatrix.clone()
-  sky.reflect(eye,true,true)
+  sky.reflect(eye,1,true)
   const saved=sky.mirrorClip.value.clone()
   for(const x of [-1,1]){
     const ray=new Vector3(x,-.75,.5).unproject(eye).sub(eye.position)
@@ -263,11 +263,11 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   }
   assert.deepEqual(eye.projectionMatrix,original)
   eye.position.x+=1
-  sky.reflect(eye,true,false)
+  sky.reflect(eye,1,false)
   assert.deepEqual(sky.mirrorClip.value,saved)
   assert.equal(u.showMirror.value,1)
   eye.position.y=.2
-  sky.reflect(eye,true,true)
+  sky.reflect(eye,1,true)
   assert.equal(u.showMirror.value,0)
   assert.ok(sky.water.material.depthWrite&&sky.water.material.depthTest&&!sky.water.material.transparent)
 })
