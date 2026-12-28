@@ -690,10 +690,12 @@ export function judgeWinter({routes,ground,around,read,paths}:World):Verdict[]{
 
 /** Animals are picked for a tile when it loads. Look until each kind has been seen. */
 export function judgeAnimals({ground,load}:World):Verdict[]{
-  const seen=new Map<string,{season:Set<string>;tiles:number}>(),keys=[...ground.keys],times=[['spring',12],['summer',22],['autumn',12],['winter',12]] as const
+  const seen=new Map<string,{season:Set<string>;tiles:number}>(),keys=[...ground.keys]
+  // Jackdaws gather before nightfall. Keep a midday visit as well.
+  const times=[['spring',12],['summer',22],['autumn',12],['autumn',17],['winter',12]] as const
   let looked=0
   for(let n=0;n<600&&(n<60||seen.size<ALL_SPECIES.length);n++){
-    const key=keys[Math.floor(n*.618034%1*keys.length)],[x,z]=key.split('_').map(Number),[season,hour]=times[n%4]
+    const key=keys[Math.floor(n*.618034%1*keys.length)],[x,z]=key.split('_').map(Number),[season,hour]=times[n%times.length]
     load(key)
     looked++
     for(const kind of new Set(sampleTileHabitats(ground,x,z,season,hour*3600).map(a=>a.species))){
