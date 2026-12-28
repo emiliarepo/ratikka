@@ -1,3 +1,4 @@
+import type {Behind} from '../behind.js'
 import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
@@ -278,6 +279,8 @@ class FilteringPipeline extends StandardDrawingPipeline {
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
+  /** On a phone, what stands behind the houses. */
+  behind?:Behind
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */

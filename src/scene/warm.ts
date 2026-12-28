@@ -10,13 +10,13 @@ const bytes=({image}:Texture)=>{
   return width*height*Math.max(1,depth)*4
 }
 /** What this eye sees, as far as it is not on the graphics card yet. */
-export function unsent(display:Pick<Display,'holds'>,root:Object3D,eye:Camera){
+export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behind'>>,root:Object3D,eye:Camera){
   const maps=new Set<Texture>(),shapes=new Set<BufferGeometry>()
   root.updateMatrixWorld()
   const {coordinateSystem,reversedDepth}=eye as Camera&{reversedDepth:boolean}
   const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),coordinateSystem,reversedDepth)
   root.traverseVisible(o=>{
-    if(!drawable(o)||!o.layers.test(eye.layers)||o.frustumCulled&&!view.intersectsObject(o))return
+    if(!drawable(o)||!o.layers.test(eye.layers)||o.frustumCulled&&!view.intersectsObject(o)||display.behind?.hides(o))return
     shapes.add(o.geometry)
     for(const material of [o.material].flat())if(material.visible)for(const map of missing(display,material))maps.add(map)
   })

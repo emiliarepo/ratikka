@@ -155,6 +155,7 @@ export function* chillShapes(root:Object3D):Work{
       if(held.usage!==StaticDrawUsage||!fresh||woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
       // The view must not wake a distant shape to learn where it is.
       if(!geometry.boundingSphere&&attributes.position)geometry.computeBoundingSphere()
+      if(!geometry.boundingBox&&attributes.position)geometry.computeBoundingBox()
       chill(held,corners)
       if((work+=held.count)<20000)continue
       work=0

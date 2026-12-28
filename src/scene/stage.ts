@@ -57,6 +57,7 @@ import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
+import {createBehind} from '../render/behind.js'
 import {createHold} from '../render/hold.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
@@ -837,6 +838,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
+  if(limitedMemory){
+    const {terrain,...standing}=city.layers,roof=new T.Vector3()
+    display.behind=createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),Object.values(standing))
+  }
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
@@ -1202,6 +1207,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
+    display.behind?.begin(camera,covered)
     // The camera can fly across a covered area while the timetable is paused.
     // Unknown ground keeps the last answer, so a ride does not blink between tiles.
     const cover=city.cover(camera.position)
