@@ -65,6 +65,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     /** A new journey. About one winter drive in four meets a car. */
     reset(){
       drop()
+      life.lastGeese=life.lastFamily=undefined
       life.lastMovers=life.lastSofa=undefined
       last=NaN;trail=offer=driven=look=0
       choice=winter.random()
@@ -149,18 +150,21 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     }
     if(!site)return
     const p=game.route.pose(site.s)
+    if(visitors==='geese'&&life.lastFamily&&Math.hypot(p.x-life.lastFamily.x,p.z-life.lastFamily.z)<450)return
     if(visitors==='movers'&&life.lastSofa&&Math.hypot(p.x-life.lastSofa.x,p.z-life.lastSofa.z)<450)return
     if(life.cars.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2)||life.roadUsers?.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2))return
     if(game.traffic.some(e=>onTrack(e,t.s+10,site.s+60)!==undefined))return
     route=game.key
     bell=game.lastBellTime
     if(visitors&&end){
+      if(visitors==='geese')life.lastGeese=p
       if(visitors==='movers')life.lastMovers=p
       crossing=new Crossing(game.route,site.s,visitors,end)
     }else car=new ParkedCar(game.route,site,cue=>{
       if(cue==='report'||cue==='engine')sound.antic(cue==='report'?'radio':'engine')
       winter.on?.(cue)
     })
+    life.stories?.action(visitors==='geese'?'family':visitors==='movers'?'sofa':'parked',game.clock)
     const obstacle=car??crossing
     game.obstacle=(s,direction)=>direction>0&&obstacle&&game.key===route?obstacle.room(s,half()):Infinity
     winter.visitors=undefined

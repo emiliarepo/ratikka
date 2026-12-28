@@ -31,6 +31,7 @@ interface LoopActor {local?:boolean;sniffUntil?:number;sniffSide?:number;id:numb
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local(focus:Planar):readonly LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
+  waitForBirds?:(p:Point)=>boolean
   season?:string;weather?:string
   roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
@@ -413,7 +414,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
   const places=localPlaces(ground,index.ways)
-  function update({season,weather,clock,focus,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -605,7 +606,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
       const sniff=dogOwner&&a.sniffUntil!==undefined&&clock<a.sniffUntil&&clock+2.3>=a.sniffUntil&&!origin.cross&&!ahead.cross&&
         !conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)
-      const halt=sniff||following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
+      const flock=waitForBirds?.({x:ahead.x,y:base.y,z:ahead.z})
+      if(waitForBirds?.(base)&&!last.has(id))continue
+      const halt=flock||sniff||following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)

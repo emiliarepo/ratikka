@@ -1,3 +1,4 @@
+import {gooseFamily} from './family.js'
 import {perches} from './roost.js'
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
 import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
@@ -24,6 +25,7 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
   const ground: Habitat & Pick<Ground, 'tiles'> = {
     surface: (x, z, y) => city.surface(x, z, y), tiles: city.tiles, meta: city.meta, tracks: trackIndex(lines),
   }
+  const family=gooseFamily(ground)
   const renderer = wildlifeRenderer()
   const visible: Animal[] = []
   const crossing: Animal[] = []
@@ -71,10 +73,11 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
       }
     }
     if (visible.length > limit) visible.sort((a, b) => a.d2 - b.d2)
-    for (let i = 0; i < Math.min(limit-crossing.length, visible.length); i++) renderer.draw(visible[i], light)
+    for (let i = 0; i < Math.min(limit-crossing.length-family.birds.length, visible.length); i++) renderer.draw(visible[i], light)
+    for(const a of family.birds)renderer.draw(a,light)
     for(const a of crossing)renderer.draw(a,light)
     if (roost) renderer.roost(roost,clock)
     renderer.flush()
   }
-  return {group: renderer.group, crossing, update, dispose: renderer.dispose}
+  return {group: renderer.group, family, crossing, update, dispose: renderer.dispose}
 }

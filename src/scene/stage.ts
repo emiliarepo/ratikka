@@ -1,3 +1,5 @@
+import {Stories} from '../life/stories.js'
+import {getItem,putItem} from '../ui/preferences.js'
 import {Grooves} from '../travel/bike-surface.js'
 import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
 import {paintPassengers} from '../life/people/portraits.js'
@@ -703,6 +705,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     })().finally(()=>{pendingStreet=undefined;hurryStreet=false})
     await pendingStreet
   }
+  const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
+  life.stories=stories
+  let storyRoute:string|undefined
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
@@ -975,6 +980,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
+    storyRoute=undefined
+    stories.reset(()=>0)
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1311,11 +1318,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
+    if(!menu&&!foreseeing&&!covered){
+      if(game.walking)storyRoute=undefined
+      else if(storyRoute!==game.key){
+        storyRoute=game.key
+        stories.ride(game.route,game.train.s,hetki.itinerary(ctx.hour),ctx)
+      }
+      stories.begin(game.clock,game.walking,camera.position,forward,game.train.s)
+    }
     if(!menu){
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(game,ctx.night,camera,level.detail,level.compact)
       winter.update(step,ctx,camera)
-      life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
+      life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand
       if(delivery&&!delivery.report){
@@ -1326,12 +1341,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else life.guests=[]
     // Whoever is in the present picture stays there.
     if(!foreseeing){
-      life.freeWindow=hetki.freeWindow(ctx,camera.position)
+      life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
       life.update(game,ctx,camera,forward,lens.gait)
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,stories,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()
@@ -1507,7 +1522,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
   return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    scenes,hold,passing,damp,
+    stories,scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

@@ -116,7 +116,7 @@ test('masked shadow passes preserve vertex displacement, transparent flag, and u
     positionNode:positionLocal.add(vec3(0,1.2345,0)),
   })
   const cases=displays()
-  const instanced=cases.make([{x:4,y:1,z:0,nx:0,nz:1,w:2,h:2,arch:.3,id:1}])!
+  const instanced=cases.make([{x:4,y:1,z:0,nx:0,nz:1,w:2,h:2,arch:.3,id:1,house:1}])!
   instanced.castShadow=instanced.receiveShadow=true
 
   const scene=new Scene()

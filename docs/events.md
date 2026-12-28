@@ -2,6 +2,8 @@
 
 Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](sound.md#when-speech-plays), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
 
+The first half minute of a ride stays clear of background stories. The game draws zero, one or two for the route, at least five minutes apart. On foot, they come at least ten minutes apart. The browser remembers which stories you saw and gives them at least five trips off. Inspections, driving faults and obstacles on the tracks still happen on their own schedules and count toward the total.
+
 ## Spotter’s notebook
 
 Open the notebook from the main menu or Pause. A vehicle you board or a stop you reach counts after three quarters of a second. Keep a passing vehicle in view within 55 metres, a stop within 38 metres or a street scene within 32 metres for the same time. Only scenes that are playing count. The small count on Pause can be turned off in the notebook. The browser saves the entries on this device.

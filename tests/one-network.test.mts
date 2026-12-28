@@ -1208,3 +1208,47 @@ test('a driver passes a standing player slowly only with clearance, and gives a 
   assert.ok(passBy(1,false).x< -2.25,'part of the player would be in the lane')
   assert.ok(passBy(1.7,true).x< -2.25,'a person at the crossing goes first')
 })
+
+import {gooseFamily,familySite} from '../web/life/wildlife/family.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import type {Habitat} from '../web/life/wildlife/habitat.js'
+
+test('a car yields to the last gosling and its parent on a coastal zebra, then continues',()=>{
+  const zebra:Tile['props'][number]=['zebra',0,2,0,0,7,'test']
+  const ground:Habitat={tiles:new Map([['0_0',{props:[zebra]} as Tile]]),surface(x,z){
+    const road=Math.abs(z)<3.5,sea=z>35
+    return {x,z,y:sea?0:2,kind:road?'road':sea?'water':'meadow',blocked:false,tile:'0_0',id:road?7:1}
+  }}
+  assert(!familySite({...ground,tracks:()=>true},zebra))
+  const eye={x:0,z:0,y:2},t=43200
+  for(const hz of [15,60])for(const from of [866,854,849,839]){
+    const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[900,0]])]),{surface:()=>({y:2}),deck:()=>undefined,relief:()=>2,paving:()=>7},undefined,0)
+    const streets=new Streets(flow,{}),family=gooseFamily(ground)
+    streets.advance(.1,[],eye,t)
+    assert(flow.accept(0,123,'car',from,6))
+    family.update(t-240,'summer',eye,[],[],eye)
+    assert.equal(family.birds.length,0)
+    family.update(t-240+1,'summer',eye,[],[],undefined,[eye])
+    assert.equal(family.birds.length,0)
+    family.update(t-240+2,'summer',eye,[eye],[])
+    assert.equal(family.birds.length,0)
+    let waited=false,passed=false
+    for(let i=0;i<22*hz;i++){
+      const now=t+i/hz,others:Streets['others'][number][]=[]
+      family.update(now,'summer',eye,[],others)
+      if(!i){
+        assert(family.wait({...eye,z:4.2}))
+        assert(!family.wait({...eye,x:2}))
+        assert.equal(family.birds.length,6)
+        assert.equal(family.birds.filter(a=>a.scale<.6).length,4)
+      }
+      streets.others=others
+      streets.advance(1/hz,[],eye,now)
+      const car=flow.visible(now,0,0)[0]
+      if(car.speed<.2)waited=true
+      for(const b of family.birds)assert(Math.abs(car.x)>2.6||Math.abs(car.z-b.z)>1.25)
+      if(car.x>5){passed=true;break}
+    }
+    assert(waited&&passed)
+  }
+})

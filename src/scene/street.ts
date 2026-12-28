@@ -420,6 +420,9 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  stories?:import('../life/stories.js').Stories
+  lastGeese?:Point
+  lastFamily?:Point
   private readonly movers:ReturnType<typeof movers>
   lastMovers?:Point
   lastSofa?:Point
@@ -528,6 +531,8 @@ export class Neighbours{
         const rider={...game.walker,tx:Math.sin(heading),tz:-Math.cos(heading),speed:game.bicycle?.speed??game.pace}
         others.push(game.hire?.active?{...rider,id:playerId,cycle:true,h:.93,w:.38}:{...rider,h:.5,w:.5})
       }
+      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese,this.people,this.stories)
+      if(this.wildlife.family.birds.length)this.lastFamily=this.wildlife.family.birds[0]
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
@@ -558,7 +563,7 @@ export class Neighbours{
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
     const windows=this.windows?.near(focus)
-    this.people=this.fade(this.walkers.update({clock,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
@@ -580,7 +585,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
-    const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers)
+    const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa
     game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.

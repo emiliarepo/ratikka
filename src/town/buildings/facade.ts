@@ -13,7 +13,7 @@ import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
-import {COMMON,shopRoom} from './shopfronts/room.js'
+import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -858,8 +858,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const lined=mix(mix(interior.mul(.78),interior.mul(1.28),shelf.mul(.45)),vec3(.58,.54,.47),ceiling.mul(.55))
             interior.assign(mix(interior,mix(lined,vec3(.11,.09,.08),floorBand.mul(.55)),close.mul(.85)))
           })
-          // Three neighbouring bays belong to the same shop.
-          const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(entry.not()).and(fade.lessThan(1)).toVar()
+          // Three neighbouring bays belong to the same distant shop.
+          // Skip its shelves while the street room fills the pane.
+          const roomFade=smoothstep(42,65,dist).toVar()
+          const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)).toVar()
           if(rooms)If(roomy,()=>{
             const bay=deep?size:baySize(offset).toVar()
             const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
@@ -1108,6 +1110,18 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const flash=sky.mul(coating.mul(.92).add(.09)).mul(mirrored)
             glow.assign(mix(glow,glow.mul(.38).add(flash.mul(aperture)),opening))
           }
+          // A wide ground-floor bay need not have a business in it.
+          // Named shops have their own glazing in front of this wall.
+          If(ground.and(entry.not()).and(dist.lessThan(65)).and(aperture.greaterThan(.01)),()=>{
+            // The arch masks the room. Keep its blinds and shelves level.
+            const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
+            const at=inset.sub(vec2(one.sub(span.x).mul(.5),sill)).div(span)
+            const pixel=dd.div(span).toVar()
+            const view=streetRoom(at,ang,fullRow,cell.x,historic.or(office).or(funz),night,max(pixel.x,pixel.y))
+            const share=one.sub(roomFade)
+            result.assign(mix(result,vec3(.014,.023,.028),share.mul(aperture)))
+            glow.assign(mix(glow,view.mul(shaded).add(mirror.mul(mirrored).mul(.64)).mul(aperture),share))
+          })
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
