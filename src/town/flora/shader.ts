@@ -154,6 +154,12 @@ export function crownCoverage(alpha:F,light:F,share:F){
   return alpha.mul(smoothstep(start,start.add(.42),share))
 }
 
+/** The dark centre of a bare tree would reach full coverage in both
+ * meshes. Switch once, in the outer third of the usual overlap. */
+export function treeTransition(travel:F,blue:F){
+  return select(blue.lessThan(0),step(.72,travel),travel)
+}
+
 /** Let the brightest green tips transmit less blue. The atlas carries the
  * leaf colour past every edge, so nothing here corrects for coverage. */
 export function leafColour(rgb:V3,green:F){
@@ -175,7 +181,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const bend=sin(phase.add(u.time.mul(1.35))).add(sin(phase.mul(2.7).add(u.time.mul(3.1)).add(position.y.mul(6))).mul(.36))
     const sway=u.wind.mul(.009).mul(bend).mul(y2)
     at.assign(uv())
-    const own=referenceAttribute('instanceColor','vec3') as unknown as V3
+    const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
+    const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
+    const own=pair?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
     instanceColor.assign(vec3(1))
     if(level){
@@ -228,7 +236,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Compensate for the atlas gutter and the small upright view of
       // a tall tree when its folded branches become a single projection.
       p.y.addAssign(shoulder.mul(.012))
-      x.addAssign(sin(phase.mul(3.1)).mul(.058).mul(shoulder))
+      // A slant on the whole card moves the bare trunk away from its
+      // 3D counterpart. Keep both rooted on the same upright axis.
+      const lean=sin(phase.mul(3.1)).mul(.058).mul(shoulder)
+      x.addAssign(initialLevel.compact?lean:select(winter,0,lean))
       x.mulAssign(float(1).sub(shoulder.mul(.114).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
@@ -308,7 +319,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(travel)
+    shown.assign(pair?treeTransition(travel,packed.z):travel)
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

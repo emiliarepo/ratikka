@@ -1,5 +1,6 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {Batch,footprint} from '../../render/mesh.js'
+import {initialLevel} from '../../render/levels.js'
 import {contactShade} from '../../render/dress.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
@@ -128,7 +129,14 @@ export function createFlora(sky?:SkyUniforms) {
     }
     const recolour=()=>{
       for(const [mesh,ids,seeds] of meshes) {
-        for(let i=0;i<ids.length;i++){colour(seeds[i],ids[i],level,tint);mesh.setColorAt(i,tint)}
+        // The near mesh has no species index in the shader. Mark both
+        // halves of a bare tree in the sign of the existing blue tint.
+        const winter=blend===true&&!initialLevel.compact&&season==='winter'
+        for(let i=0;i<ids.length;i++){
+          colour(seeds[i],ids[i],level,tint)
+          if(winter&&crown[ids[i]]<2)tint.b=-tint.b
+          mesh.setColorAt(i,tint)
+        }
         if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true
       }
     }

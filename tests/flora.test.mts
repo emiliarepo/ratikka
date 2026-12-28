@@ -5,7 +5,7 @@ import {BufferAttribute,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {float,property,vec3} from 'three/tsl'
-import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,leafColour} from '../web/town/flora/shader.js'
+import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
@@ -134,6 +134,20 @@ test('solid sprays trade coverage without screen-door holes on a moving camera',
       previous=a
     }
   }
+})
+
+test('bare crowns switch once and evergreens keep the continuous fade',()=>{
+  const travel=property('float','travel'),blue=property('float','blue')
+  const share=treeTransition(travel,blue)
+  let previous=0
+  for(let i=0;i<=100;i++){
+    const [far]=valueOf(share,{travel:i/100,blue:-.8})
+    assert.ok(far===0||far===1)
+    assert.ok(far>=previous)
+    assert.equal(valueOf(share,{travel:i/100,blue:.8})[0],i/100)
+    previous=far
+  }
+  assert.equal(previous,1)
 })
 
 test('crown layers have distinct depth and the background stays a single quad',()=>{
