@@ -92,7 +92,7 @@ python3 scripts/sync_city_r2.py --prepared-v3 .local/regional-v3
 ```
 
 Both commands must print
-`99ebf5af5e54229c4dea7246d9babbfe913c17501ee77177ba2cbeffdf7db04d`
+`d26b435347f473330814302ae0c31ca260e4cac8d019515f0109562de5f527cb`
 for the 28 December candidate. The first copies only public files, compares
 all compact tiles byte for byte and decodes each with the client. The second
 rechecks every file against the inventory and rejects staged symlinks.

@@ -60,7 +60,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
-| A phone picture check waits forever on the title screen | Open the local stage with `/?stage` in `qa.settled_shaders` and `qa.immersion` when the test needs a running city before a journey is chosen. |
+| A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |

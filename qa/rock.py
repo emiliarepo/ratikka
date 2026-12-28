@@ -10,7 +10,7 @@ from pathlib import Path
 
 from qa.graphics import install
 from qa.metro_outer_views import HIDE, RENDER
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 PLACES = {
@@ -66,15 +66,13 @@ def main():
         page.on('console', lambda m: errors.append(m.text[:3000]) if m.type == 'error' else None)
         expose_player(page)
         install(page)
-        page.goto(url, wait_until='commit')
-        page.wait_for_function('window.player?.subway?.cityJourney')
+        open_stage(page, url)
         page.add_style_tag(content=HIDE)
-        page.evaluate("""([quality,season,mobile,weather])=>{
+        page.evaluate("""([quality,season,weather])=>{
           player.loading=true;player.playing=false
           Object.assign(player.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather})
           player.stage.resize()
-          if(mobile)player.stage.city.setMobile(true)
-        }""", [args.quality, args.season, args.mobile, args.weather])
+        }""", [args.quality, args.season, args.weather])
         for name, v in places.items():
             page.evaluate(RENDER, [list(v[:3]), list(v[3:])])
             page.locator('canvas').first.screenshot(path=str(args.out/f'{name}.png'))

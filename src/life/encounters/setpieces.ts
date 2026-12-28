@@ -714,7 +714,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   return function updateSetPieces(
     eye:Pick<Anchor,'x'|'y'|'z'>,
     ground:Pick<Ground,'surface'>,
-    ctx:GateContext & {steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
+    ctx:GateContext,
     clock:number,
     blocked:ClearanceCheck,
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
@@ -824,11 +824,6 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           saunaSign(base)
           const moving=beat.phase==='return'||beat.phase==='arrive'
           const opening=moving?Math.min(1,beat.elapsed*2,(5-beat.elapsed)*2):0
-          if(opening>.25&&ctx.steam){
-            const e=base.elements,x=.32*Math.sin(clock*4)
-            ctx.steam(site.x+e[0]*x+e[8]*.77,groundY+2.03,site.z+e[2]*x+e[10]*.77,
-              -e[8]*2.6+x,-e[10]*2.6,true)
-          }
           saunaDoor(base,white,-.57,0,.98,0,.18+opening*.98)
           for(const n of [0,1])person(place,n,{at:[-2.56+n,.71],yaw:-.43+n*.62,pose:'sit',seat:.46,
             stage:n?'old':undefined,robe:!n,towel:!!n,look:[n?.52:-.6,.04*Math.sin(clock*2+n)]})
@@ -838,14 +833,10 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
             const t=local(beat)
             if(t>.97)continue
             const nod=beat.phase==='tell'?Math.max(0,1-Math.abs(beat.elapsed-7)*2):0
-            const guest=person(place,n+2+(beat.phase==='arrive'||beat.phase==='reply'?2:0),{
+            person(place,n+2+(beat.phase==='arrive'||beat.phase==='reply'?2:0),{
               at:b=>[(n?2.16:1.04)*(1-local(b)),.94*local(b)],yaw:n?1.18:-1.04,
               robe:!!n,towel:!n,fade:Math.min(1,(1-t)*6),look:[.22*Math.sin(clock*2),-.4*nod],
               ...(!moving&&n?{right:[.31,1.22+.1*Math.sin(clock*5),-.37] as Spot}:{})})
-            if(beat.phase==='arrive'||beat.phase==='reply'&&beat.elapsed<2){
-              const e=guest.elements
-              ctx.steam?.(e[12]+.21*Math.sin(clock*3+n),e[13]+1.36,e[14]-.2,.11,-.16,false)
-            }
           }
           if(beat.phase==='tell')person(place,6,{at:b=>[-3.4+6.8*b.progress,-.64],yaw:-Math.PI/2,
             fade:Math.min(1,beat.elapsed*2,(8-beat.elapsed)*2),look:[0,0]})

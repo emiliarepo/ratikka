@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.3.0 · 2026-12-28
+
+- The streets have more people with somewhere to be: children walk to school together, others carry their shopping home, go running or sit down with a neighbour, and in winter someone pulls a child on a sled.
+- Dogs trot on leads, sniff posts and sit while their people wait.
+- In Kallio, sauna-goers cool off on the pavement in towels and robes, even in winter. On clear spring days, café guests in winter coats follow the last of the sun.
+- In winter, a driver digs out a car, checks the number plate and starts again on the next one. At Hakaniemenranta, two rug washers have their eye on the same drying spot.
+- Jackdaws flock over the street at autumn dusk, barnacle geese graze by the water in summer and rabbits come out on the lawns.
+- Winter trees on phones have fine branches with snow on them. On higher graphics settings, a bare tree no longer shows twice as you walk up to it.
+
 ## 3.2.1 · 2026-12-28
 
 - In Safari, the game holds less memory during long walks and rides.

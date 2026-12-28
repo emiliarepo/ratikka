@@ -9,6 +9,14 @@ TROUBLE = """window.trouble=()=>{
 }"""
 
 
+def open_stage(page, url):
+    """Touch screens wait for a journey choice before building the city."""
+    if page.evaluate("matchMedia('(pointer:coarse)').matches"):
+        url += '&stage' if '?' in url else '/?stage'
+    page.goto(url, wait_until='commit')
+    page.wait_for_function('window.player?.subway?.cityJourney')
+
+
 def wait_for_start(page):
     """A software renderer draws the first pictures. The slowest machines take over 90 seconds."""
     page.wait_for_function('window.player?.subway?.cityJourney', timeout=240000)

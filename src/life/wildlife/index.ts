@@ -50,7 +50,7 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
       if (!tile) continue
       if (period === 'autumn dusk') {
         const seats = perches(tile)
-        if (seats.length >= 42) {
+        if (seats.length >= 80) {
           const d = (seats[0].x-focus.x)**2 + (seats[0].z-focus.z)**2
           if (d < best) { best=d; roost=seats }
         }

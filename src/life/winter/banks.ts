@@ -262,6 +262,32 @@ export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnTyp
   }
 }
 
+// Reuse the renderer's three arrays for the occasional footstep on a ploughed bank.
+const profiles=new WeakMap<object,{from:Float32Array;to:Float32Array;form:Float32Array}>()
+export function bankSurface(tile:object,x:number,y:number,z:number){
+  const bed=profiles.get(tile)
+  if(!bed)return y
+  let top=y
+  const {from,to,form}=bed
+  for(let i=0;i<from.length;i+=4){
+    const u=x-from[i],v=z-from[i+2]
+    if(Math.abs(u)>5||Math.abs(v)>5||Math.abs(y-from[i+1])>1)continue
+    const a=to[i]-from[i],b=to[i+2]-from[i+2],t=(a*u+b*v)/(a*a+b*b||1)
+    if(t<0||t>1)continue
+    const angle=form[i],end=form[i+1],width=form[i+2]*(1-t)+form[i+3]*t
+    const across=((u-t*a)*(Math.sin(angle)*(1-t)+Math.sin(end)*t)+(v-t*b)*(Math.cos(angle)*(1-t)+Math.cos(end)*t))/width
+    if(across< -1||across>1.9)continue
+    for(let n=1;n<nearby.length;n++){
+      const [right,rise]=nearby[n]
+      if(across>right)continue
+      const [left,low]=nearby[n-1],h=low+(rise-low)*(across-left)/(right-left)
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(from[i+3]*(1-t)+to[i+3]*t+.12)*h-.12)
+      break
+    }
+  }
+  return top
+}
+
 /** One step of the ridge: x runs along it, y is the height and z the way across, plough side first. */
 function ridge(steps:number,profile:readonly (readonly [number,number])[]){
   const position:number[]=[],normal:number[]=[],index:number[]=[],m=profile.length
@@ -364,6 +390,7 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
       form.set([a.yaw,b.yaw,a.wide,b.wide],n*4)
       lowest=Math.min(lowest,a.y,b.y);highest=Math.max(highest,a.y+a.high,b.y+b.high)
     }
+    profiles.set(bed.tile,{from,to,form})
     const rows=Object.entries({ridgeFrom:from,ridgeTo:to,ridgeForm:form}).map(([name,row])=>[name,new T.InstancedBufferAttribute(row,4)] as const)
     const sphere=new T.Sphere(new T.Vector3(bed.tile.x+SIZE/2,(lowest+highest)/2,bed.tile.z+SIZE/2),SIZE*.71+(highest-lowest)/2+STEP+DEPTH)
     const make=(ridge:typeof low)=>{
@@ -383,7 +410,8 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
     bed.near=make(plainly?light:full)
     bed.far=make(low)
   }
-  function drop(key:string,{near,far}:Bed){
+  function drop(key:string,{near,far,tile}:Bed){
+    profiles.delete(tile)
     for(const mesh of [near,far]){
       mesh?.removeFromParent()
       // All banks share the ridge. Disposing of it here would take it from the others too.
