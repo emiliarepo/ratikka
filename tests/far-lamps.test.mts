@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DataUtils} from 'three'
+import {float} from 'three/tsl'
 import {FarLamps,LampMap,over} from '../web/render/gpu/far-lamps.js'
+import {createDistantLamps} from '../web/render/optics/distant-lamps.js'
 import {lampPlaces} from '../web/render/optics/lamp-places.js'
 import {shine,streetLights} from '../web/scene/street.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -21,6 +23,23 @@ function filled(...lamps:(typeof lamp)[]){
   map.end()
   return map
 }
+
+test('both maps light the first night view, even near the centre of the city',()=>{
+  const layer={visible:true}
+  const city={layers:{objects:layer,buildings:layer,landmarks:layer},active:new Map(),square:[],
+    poles:[[202,8,2,15,120,1,1,1],[1080,8,2,15,120,1,1,1]] as const}
+  for(const x of [240,0]){
+    const far=new FarLamps(over(2.8,30,1.4))
+    const lights=createDistantLamps({initTexture(){}},city,far,float(0),2500)
+    const data=far.near.picture.image.data!,half=data.length/2
+    lights.update({x,z:0},0)
+    assert.ok(!data.some(Boolean))
+    lights.update({x,z:0},1)
+    assert.ok(data.subarray(0,half).some(Boolean),`near light at ${x}`)
+    assert.ok(data.subarray(half).some(Boolean),`wide light at ${x}`)
+    lights.dispose()
+  }
+})
 
 test('a far pool is brightest under its lamp and ends at its reach',()=>{
   const map=filled(lamp),under=at(map,2,2),side=at(map,10,2)
