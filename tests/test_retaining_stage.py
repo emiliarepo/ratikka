@@ -608,3 +608,38 @@ def test_a_folded_deck_outline_still_covers_both_sides_of_the_crossing(stage):
     (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
     ground = rw.Stage(city).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
     assert ground[70, 51] == ground[70, 69] == 10
+
+
+def test_a_level_way_at_the_foot_of_a_wall_loses_the_hump_but_keeps_its_ends():
+    line = sh.LineString([(10, 20), (40, 20)])
+    ways = rw.Ways([line], [1.75])
+    survey = np.full((rw.SIZE, rw.SIZE), 2.6)
+    fitted = survey.copy()
+    row = rw.HALO+20
+    # The upper bank crosses the middle for two metres. The same drop at
+    # the end has no lower way beyond it to say where the ground belongs.
+    survey[row, rw.HALO+20:rw.HALO+22] = 9.1
+    survey[row, rw.HALO+39:rw.HALO+41] = 9.1
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    assert not mask[row, rw.HALO+20:rw.HALO+22].any()
+    assert mask[row, rw.HALO+39:rw.HALO+41].all()
+    # A cut which itself leaves a step is no improvement.
+    fitted[row, rw.HALO+20] -= 1
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    assert mask[row, rw.HALO+20:rw.HALO+22].all()
+
+
+@pytest.mark.parametrize('entrance', ['stairs', 'tunnel'])
+def test_a_lower_way_never_cuts_a_stair_or_tunnel_mouth(entrance):
+    line = sh.LineString([(10, 20), (40, 20)])
+    across = sh.LineString([(20, 20), (20, 40)])
+    ways = (rw.Ways([line, across], [.95, 1.05], stairs=[1]) if entrance == 'stairs' else
+            rw.Ways([line], [.95], tunnels={'w2': (across, 1.)}))
+    survey = np.ones((rw.SIZE, rw.SIZE))
+    fitted = survey.copy()
+    survey[rw.HALO+20, rw.HALO+20] = 2.6
+    mask = ways.protected(0, 0)
+    ways.clear_humps(0, 0, survey, fitted, mask)
+    assert mask[rw.HALO+20, rw.HALO+20]
