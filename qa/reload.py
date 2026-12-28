@@ -101,16 +101,20 @@ def main():
                 if slow:
                     print('the ride was slow, so this start has lighter graphics', flush=True)
 
-            # A page kept for the Back button has to go on as it was. WebKit did not
-            # keep this one in a check, so send the events of a browser that does.
+            # Safari keeps a page for the Back button with all its memory, so a phone empties it and starts it again on
+            # the way back, in the same journey. WebKit did not keep this one in a check, so send its events.
             ride(3)
-            page.evaluate("for(const type of ['pagehide','pageshow'])dispatchEvent(new PageTransitionEvent(type,{persisted:true}))")
-            start = page.evaluate('ratikka.game.clock')
-            page.wait_for_function(f'ratikka.game.clock>{start}+2')
-            state = page.evaluate('''({lost:ratikka.stage.gl.isContextLost(),error:ratikka.stage.gl.getError(),
-              shapes:ratikka.stage.display.info.memory.geometries,readers:ratikka.stage.city.reader.workers.length})''')
-            assert not state['lost'] and state['error'] == 0 and state['shapes'] > 50 and state['readers'], state
-            print('a kept page goes on', state, flush=True)
+            page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
+            left = page.evaluate('({at:ratikka.game.clock,shapes:ratikka.stage.display.info.memory.geometries})')
+            assert left['shapes'] < 50, left
+            def back():
+                with page.expect_navigation():
+                    page.evaluate("setTimeout(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))")
+            menu('back to a kept page', back)
+            page.wait_for_function('ratikka.game.mode==="ride"&&!ratikka.loading')
+            state = page.evaluate("({at:ratikka.game.clock,playing:ratikka.playing,recovery:!document.querySelector('#recovery').hidden})")
+            assert abs(state['at']-left['at']) < 5 and not state['playing'] and not state['recovery'], (left, state)
+            print('a kept page starts again in the same journey, paused', state, flush=True)
             assert not errors, errors
         except Exception:
             story()

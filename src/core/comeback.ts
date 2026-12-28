@@ -21,6 +21,9 @@ export function createComeback(store:Store|undefined,now=()=>Date.now()){
       const changed=Number.isFinite(at)&&change()
       return (changed||!(gap>=0&&gap<WAIT))&&write({at:now(),to,start})
     },
+    /** Leave word for a page that starts again because the player came back to it. No graphics were lost, so this one
+     * may always start again. */
+    note(to:Scene,start?:unknown){write({...read(),to,start})},
     /** What the page before this one was doing. Only its first reader learns it. */
     arrive():Pick<Note,'to'|'start'>{
       const {at,to,start}=read()
