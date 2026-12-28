@@ -350,6 +350,21 @@ def test_a_winding_stair_leaves_the_lower_path_open(clear, tmp_path):
     assert any(rail for _, y, _, rail in stair['rim'] if y > 11)
 
 
+def test_two_tunnel_roofs_carry_one_level_path_across_their_join():
+    from scripts.under_decks import join_roofs
+
+    def roof(key, x, low):
+        return dict(way=key+'-mouth-0', members=['w1'], outline=[[x, 0], [x+4, 0], [x+4, 6], [x, 6]],
+                    faces=[[24, 'w1', [3, 27, 1, 4, low, 2, 3, 27, 3]], [1, 'infill', [4, low, 2, 5, 24, 4, 3, 27, 3]]],
+                    rim=[[4, low, 2, 0]], walls=[])
+    a, b = roof('a', 0, 27), roof('b', 3, 26.24)
+    assert join_roofs([a, b]) == 1
+    assert b['faces'][0][2][4] == b['faces'][1][2][1] == b['rim'][0][1] == 27
+    assert b['faces'][1][2][4] == 24
+    assert join_roofs([a, b]) == 0
+    assert join_roofs([a, roof('b', 3, 26.95)]) == 0
+
+
 def test_a_closed_tunnel_keeps_its_roof_but_the_driveway_reaches_the_bank(clear, monkeypatch):
     monkeypatch.setattr(under_decks, 'SHUT', {'w1'})
     ways = [('w1', dict(highway='service', tunnel='yes', layer='-1'), [(100, 30), (100, 60)]),
