@@ -5,8 +5,16 @@ import {frustumOf} from './depth.js'
 import {smooth} from '../core/route.js'
 import {flag,four,pair} from './gpu/nodes.js'
 import {openings,type Keep} from './gpu/openings.js'
-import type {FarGround} from '../town/ground/far-ground.js'
 import {SIZE,type Bridge,type Tile} from '../town/ground/spatial.js'
+
+export interface RegionalRelief {
+  readonly regional:boolean
+  readonly hills:Uint8Array
+  readonly step:number
+  readonly columns:number
+  readonly rows:number
+  readonly bounds:readonly [number,number,number,number]
+}
 
 type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'|'buildings'>>
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
@@ -117,7 +125,7 @@ export function createLand(level:number){
   sheet.unpackAlignment=1
   sheet.needsUpdate=true
   const region=four(),winterMap=texture(sheet)
-  function survey(land:Pick<FarGround,'regional'|'hills'|'step'|'columns'|'rows'|'bounds'>,bridges:readonly Bridge[],
+  function survey(land:RegionalRelief,bridges:readonly Bridge[],
     sites:readonly {x:number;z:number;yaw:number;winterPassage?:number}[]=[]){
     if(!land.regional)return
     const width=Math.ceil(land.columns/8),height=Math.ceil(land.rows/8),step=land.step*8
