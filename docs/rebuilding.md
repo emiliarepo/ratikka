@@ -83,6 +83,13 @@ Where a new rule makes one place worse and the rule cannot wait, add the place t
 
 For a finished stage, run `scripts/restore_ground.py STAGE CITY finish` once on a copy before adding regional relief. The source city supplies complete bridges, including missing spans, and buildings on matching footprints. A fitted building brings its skyline and wall cuts from that same city. If the meshes disagree, find a source with the same footprint and a matching pair before restoring the building. The stage keeps its checked parking and lamps. The command adjusts their heights and refreshes the lamp index and short paths. Check the ends of adjoining bridges, tile edges, rail clearance and closed ways before accepting the copy.
 
+To reproduce `99ebf5af` from the stage after regional relief (`44d9e4ab`), use the unpacked `city` directory of `c8f556c6` as PREVIOUS_CITY. Run both passes in order on the same writable copy. The first protects 23 places. The second keeps five more banks and wall faces after the first pass has updated the ground. Both keep matching walls intact while restoring their ground offsets.
+
+```sh
+python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
+python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
+```
+
 ### Lay only the ground of the whole region
 
 A trial shows the places that you chose. A new rule for the ground can still close a path anywhere else. So before a full bake, lay the ground of the whole region on top of the last bake:
