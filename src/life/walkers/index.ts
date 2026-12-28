@@ -1,4 +1,5 @@
 import {activity,campuses,localPlaces} from './routines.js'
+import type {Tile} from '../../town/ground/spatial.js'
 import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
 import type {Sill} from './pose.js'
@@ -15,6 +16,16 @@ export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 /** `busy` says from 0 to 1 how many people a place draws. Older cities only know `hot`. */
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean;busy?:number}
+const lampPosts=new WeakMap<Tile,Tile['props']>()
+function nearbyPosts(tile:Tile|undefined){
+  if(!tile)return
+  let posts=lampPosts.get(tile)
+  if(!posts){
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    lampPosts.set(tile,posts)
+  }
+  return posts
+}
 interface LoopActor {sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
@@ -508,11 +519,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
       const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
-      const dogOwner=!a.aid&&rand(id+57)<dogShare&&ageOf(id)>=16
+      const dogOwner=!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
       if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
-        const posts=ground.tiles?.get(base.tile)?.props
-        if(posts)for(const [kind,x,,z] of posts){
-          if(kind!=='light'&&kind!=='bollard')continue
+        const posts=nearbyPosts(ground.tiles?.get(base.tile))
+        if(posts)for(const [,x,,z] of posts){
           const offset=(z-base.z)*dx-(x-base.x)*dz
           const along=(x-base.x)*dx+(z-base.z)*dz
           const reach=id%4===0?1.27:id%4===1?1.48:1.67
