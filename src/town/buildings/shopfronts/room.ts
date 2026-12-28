@@ -84,10 +84,15 @@ function paint(c:CanvasRenderingContext2D,house=false){
       c.rect(0,0,256,256)
       c.clip()
       if(i<12){
-        const light=c.createRadialGradient(159,96,10,159,96,166)
-        light.addColorStop(0,other?'#ffebc5':'#e9dcc0')
-        light.addColorStop(.65,other?'#b89974':'#829798')
-        light.addColorStop(1,'#24313b')
+        // Ivory plaster is common. Painted accent walls, side doors
+        // and broad patches of shade still read across the street.
+        const plaster=['#fffaf0','#94b1bb','#efeae1','#d3ac83','#fcfaf2','#8da298',
+          '#84919b','#bdad93','#e3ded2','#b77d69','#efece7','#b8c2cb']
+        const x=other?76:173
+        const light=c.createRadialGradient(x,97,8,x,97,189)
+        light.addColorStop(0,plaster[kind])
+        light.addColorStop(.58,plaster[kind])
+        light.addColorStop(1,'#394047')
         c.fillStyle=light
         c.fillRect(0,0,256,256)
         rect(0,0,256,27,'#403e39')
@@ -103,44 +108,47 @@ function paint(c:CanvasRenderingContext2D,house=false){
           }
           shape(dark,[0,159],[256,13],[256,19],[0,165])
         }else{
-          if(other){
-            rect(10,53,95,142,'#374c50')
-            for(let y=56;y<190;y+=34){
-              rect(13,y,89,31,'#587175')
-              rect(46,y+6,21,6,dark)
-              rect(47,y+7,19,3,cream)
-            }
-          }else{
-            rect(10,53,95,142,dark)
-            for(let y=87;y<193;y+=34){
-              for(let x=14;x<96;x+=9){
-                const h=13+rand()*18
-                rect(x,y-h,8,h,pick('#827157','#425556','#b15b3b','#bcab8c','#594333'))
-                rect(x+1,y-6,6,2,cream)
+          if(kind===1||kind===8||kind===10){
+            // Shelves occupy a whole wall, or just one side of it.
+            const left=kind===8?132:8,right=kind===1?238:left+115
+            rect(left,46,right-left,150,dark)
+            for(let y=81;y<194;y+=36){
+              for(let j=left+4;j<right-9;j+=10){
+                const h=13+rand()*19
+                rect(j,y-h,9,h,pick('#827157','#425556','#b15b3b','#bcab8c','#594333'))
+                rect(j+1,y-6,7,2,cream)
               }
-              rect(10,y,95,4,wood)
+              rect(left,y,right-left,4,wood)
             }
-          }
-          // Leave some plaster bare. The prints share the room drawing,
-          // so changing a frame never adds work to the glass shader.
-          if(kind%4!==1){
-            const x=kind%3===0?149:168,y=kind%3===1?52:77
-            const w=kind%3===0?78:54,h=kind%3===1?77:49
-            rect(x,y,w,h,other?wood:dark)
-            rect(x+3,y+3,w-6,h-6,cream)
-            rect(x+8,y+8,w-16,h-16,kind%3===2?'#b77452':'#658a91')
-            if(kind%3===0)shape('#314546',[x+8,y+30],[x+26,y+16],[x+42,y+32],[x+w-8,y+23],[x+w-8,y+h-8],[x+8,y+h-8])
-            else if(kind%3===1){
-              disc(x+25,y+27,11,'#ebc781')
-              rect(x+8,y+47,w-16,22,'#224555')
+          }else if(kind===2||kind===9){
+            // An open doorway into an unlit hall, with a bright jamb.
+            const left=kind===2?24:147
+            rect(left,39,89,158,cream)
+            rect(left+6,45,77,152,'#303a3e')
+            rect(left+9,53,51,144,'#4e585a')
+            rect(left+14,60,41,131,'#424a50')
+          }else if(kind===3||kind===4||kind===11){
+            const left=kind===3?39:73,w=kind===11?67:142
+            rect(left,57,w,81,dark)
+            rect(left+4,61,w-8,73,cream)
+            if(kind===4){
+              rect(left+11,68,w-22,59,'#638994')
+              shape('#314546',[84,104],[112,83],[147,106],[181,92],[204,104],[204,127],[84,127])
+            }else if(kind===3){
+              disc(left+37,87,20,'#b85940')
+              rect(left+14,110,114,15,'#2f525e')
             }else{
-              disc(x+31,y+20,10,'#edc389')
-              rect(x+13,y+15,7,26,'#344448')
+              rect(left+10,68,22,57,'#ad5938')
+              rect(left+34,68,23,57,'#28444d')
             }
           }
-          rect(121,160,119,38,wood)
-          rect(120,158,121,4,cream)
-          lampOver(128,49,other?'#894f37':'#3b4545')
+          if(kind===0||kind===5||kind===10){
+            const left=kind===10?132:25
+            rect(left,146,112,51,wood)
+            rect(left,143,112,4,cream)
+            for(let j=0;j<3;j++)rect(left+8+j*35,151,28,40,'#b08155')
+          }
+          if(kind%3!==1)lampOver(x,kind===5?87:49,other?'#894f37':'#3b4545')
         }
       }else{
         if(pair===0){
@@ -157,8 +165,8 @@ function paint(c:CanvasRenderingContext2D,house=false){
           chair(96,1,dark)
           rect(73,154,45,33,'#49362e')
         }else if(pair===1){
-          for(let j=0;j<10;j++)rect(j*5,0,5,243,j%2?'#9b795e':'#c6a889')
-          shape('#6d4840',[234,0],[256,0],[256,256],[209,256],[232,133],[199,0])
+          for(let j=0;j<(other?5:12);j++)rect(j*8,0,8,256,j%2?'#87958c':'#b9c5b9')
+          if(other)shape('#764a3f',[185,0],[256,0],[256,256],[164,256],[198,133])
           rect(52,208,156,7,wood)
           rect(77,139,4,69,dark)
           shape('#cca05e',[62,118],[95,118],[110,153],[47,153])
@@ -593,7 +601,15 @@ export function roomLights(house:F,bay:F){
 // Upstairs the same sheet supplies desks, bookcases and curtains.
 export function upstairsKind(seed:F,office:Node<'bool'>){
   const pair=step(.5,seed)
-  return select(office,pair,select(seed.lessThan(.17),11,pair.add(2)))
+  const home=select(seed.lessThan(.13),11,select(seed.greaterThan(.77),9,pair.add(2)))
+  return select(office,pair,home)
+}
+
+/** The row seed changes by floor. Stepping three bays through ten
+ * back walls visits each once, skipping the two stair landings. */
+export function backWall(row:F,bay:F){
+  const n=mod(floor(row.mul(9.99)).add(bay.mul(3)),10).toVar()
+  return select(n.lessThan(6),n,n.add(2))
 }
 
 let rooms:TextureNode|undefined
@@ -606,19 +622,21 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
   }
   const sheet=rooms,street=streetRoomKind(house,bay,business)
   const kind=(upper?select(upper,upstairsKind(seed,business),street):street).toVar()
-  const origin=vec2(mod(kind,4),float(5).sub(floor(kind.div(4)))).toVar()
+  const wall=upper?select(upper,backWall(house,bay),kind).toVar():kind
   const flip=fract(bay.mul(.38).add(house)).lessThan(.5)
-  function layer(depth:number,row:number){
+  function layer(depth:number,row:number,index:F){
+    const origin=vec2(mod(index,4),float(row).sub(floor(index.div(4))))
     const p=at.sub(slope.mul(depth)).toVar()
     const q=vec2(select(flip,float(1).sub(p.x),p.x),p.y)
-    const uv=origin.add(vec2(0,row)).add(q.clamp(.015,.985)).div(vec2(4,6))
+    const uv=origin.add(q.clamp(.015,.985)).div(vec2(4,6))
     return ((sheet.sample(uv) as unknown as TextureNode).grad(vec2(pixel.mul(.25),0),vec2(0,pixel.div(6))) as unknown as Node<'vec4'>).toVar()
   }
-  const back=layer(.31,0),front=layer(.069,-3)
+  const back=layer(.31,5,wall),front=layer(.069,2,kind)
   const colour=mix(back.rgb,front.rgb,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
-  const bulb=upper?select(upper.and(seed.greaterThan(.71)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
+  const bulb=upper?select(upper.and(seed.greaterThan(.66)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
   const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
-  return colour.mul(mix(vec3(.44,.45,.46),warm,night))
+  const daylight=upper?select(upper.and(seed.lessThan(.13)),.16,1):float(1)
+  return colour.mul(mix(vec3(.44,.45,.46).mul(daylight),warm,night))
 }
