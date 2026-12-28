@@ -1223,7 +1223,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
-    display.behind?.begin(camera,covered)
+    display.behind?.begin(camera,covered,onTram&&!lens.free)
+    display.sheets?.step(camera,display.behind?.above)
     // The camera can fly across a covered area while the timetable is paused.
     // Unknown ground keeps the last answer, so a ride does not blink between tiles.
     const cover=city.cover(camera.position)

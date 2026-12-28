@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createPrimer} from '../web/render/prime.js'
 import {createApproach} from '../web/scene/metro-approach.js'
+import {works} from '../web/core/works.js'
 
 function setup(){
   const scene=new T.Scene(),layer=new T.Group(),view=new T.PerspectiveCamera()
@@ -122,5 +123,33 @@ test('all that a platform shows is ready before the train is near, also a hall a
   idlePictures.taken++
   for(let i=0;i<20;i++){approach.follow(eye,true);approach.work()}
   assert.deepEqual(sent,[over])
+  approach.dispose()
+})
+
+test('a hall under the street waits while a tram rides over it, and is made ready once the player gets off near it',()=>{
+  const scene=new T.Scene(),layer=new T.Group(),halls=new T.Group(),view=new T.PerspectiveCamera()
+  scene.add(layer,halls)
+  const [door,near,far]=[[0,0],[-12,0],[-12,900]].map(([y,x])=>{
+    const o=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial())
+    o.position.set(x,y,0)
+    halls.add(o)
+    o.updateMatrixWorld()
+    return o
+  })
+  const sent:T.Object3D[]=[],behind={riding:true,under(o:T.Object3D){return this.riding&&o.position.y<-4}}
+  const display={ahead:(_:unknown,__:unknown,shapes:T.Object3D[])=>{sent.push(...shapes);return {done:true,ready:Promise.resolve(),dropped:()=>false}},
+    holds:()=>true,getRenderTarget:()=>null,behind}
+  const approach=createApproach(display as unknown as Parameters<typeof createApproach>[0],scene,layer,[halls],[])
+  const draw=()=>{(scene.onBeforeRender as (...args:unknown[])=>void)(display,scene,view)}
+  draw()
+  const frames=(x:number)=>{for(let i=0;i<20;i++){draw();approach.follow({x,y:2,z:0},false);approach.work()}}
+  for(const _ of works.prepare!(halls));
+  frames(0)
+  assert.deepEqual([door,near,far].map(o=>sent.includes(o)),[true,false,false])
+  behind.riding=false
+  frames(0)
+  assert.deepEqual([door,near,far].map(o=>sent.includes(o)),[true,true,false])
+  frames(800)
+  assert.deepEqual([door,near,far].map(o=>sent.includes(o)),[true,true,true])
   approach.dispose()
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {canvasOf,drawnPicture,paintAhead,paintOnlyFor} from '../web/render/drawn.js'
+import {canvasOf,drawnPicture,paintAhead,paintOnlyFor,shrink,shrunk} from '../web/render/drawn.js'
 import {complete} from '../web/core/works.js'
 import {heldBy} from '../web/render/held.js'
 
@@ -50,11 +50,11 @@ test('weighing the scene does not paint',page(async()=>{
 test('a picture painted ahead in parts is painted once, also when it is read half way',page(async()=>{
   const done:number[]=[]
   const map=drawnPicture(64,64,function*(){for(let i=0;i<3;i++){done.push(i);yield}}),canvas=canvasOf(map.source)!
-  const read=paintOnlyFor(()=>map.image as HTMLCanvasElement)
+  const read=paintOnlyFor((map:T.Texture)=>map.image as HTMLCanvasElement)
   const steps=paintAhead(map)
   steps.next()
   assert.deepEqual(done,[0])
-  assert.equal(read().width,64)
+  assert.equal(read(map).width,64)
   assert.deepEqual(done,[0,1,2])
   await Promise.resolve()
   complete(steps)
@@ -62,7 +62,7 @@ test('a picture painted ahead in parts is painted once, also when it is read hal
   complete(paintAhead(map))
   await Promise.resolve()
   assert.deepEqual([done.length,canvas.width],[6,64],'it stays until its upload')
-  assert.equal(read().width,64)
+  assert.equal(read(map).width,64)
   await Promise.resolve()
   assert.deepEqual([done.length,canvas.width],[6,0])
 }))
@@ -83,9 +83,23 @@ test('the tree atlas can pause and change seasons before its upload',page(async(
   complete(steps)
   assert.equal(clears,1)
   assert.equal(itself,0,'an iPhone copies a canvas that is drawn on itself whole, for every spray')
-  const read=paintOnlyFor(()=>map.image as HTMLCanvasElement)
-  assert.equal(read().width,2048)
+  const read=paintOnlyFor((map:T.Texture)=>map.image as HTMLCanvasElement)
+  assert.equal(read(map).width,2048)
   await Promise.resolve()
   assert.equal(canvas.width,0)
   map.dispose()
+}))
+
+test('a picture that is to be small goes up halved, but whoever paints another picture from it sees all of it',page(async()=>{
+  const sign=drawnPicture(1024,512,()=>{}),seen:number[]=[],board=drawnPicture(256,256,()=>{seen.push((sign.image as HTMLCanvasElement).width)})
+  const upload=paintOnlyFor((t:T.Texture)=>{const {width,height}=t.image as HTMLCanvasElement;return [width,height]})
+  shrink(sign,2)
+  assert.deepEqual(shrunk(sign),{width:1024,height:512,small:true})
+  assert.deepEqual(upload(sign),[256,128])
+  await Promise.resolve()
+  assert.deepEqual(upload(board),[256,256])
+  assert.deepEqual(seen,[1024])
+  await Promise.resolve()
+  shrink(sign,0)
+  assert.deepEqual(upload(sign),[1024,512])
 }))

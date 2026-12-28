@@ -102,7 +102,7 @@ export class IdlePictures {
   ){}
 
   /** Three opens an empty record for every picture that somebody asks about. */
-  private there(map:Texture){
+  there(map:Texture){
     const {_textures}=this.three
     return _textures.has(map)&&!!_textures.get(map).initialized
   }
@@ -181,6 +181,15 @@ export class IdlePictures {
     if(this.clock<this.due)return
     this.due=this.clock+PAUSE
     this.release(this.restSeconds)
+  }
+
+  /** Take this off for one that `send` puts in its place at once. */
+  renew(map:CanvasTexture,send:()=>void){
+    if(!this.there(map))return
+    this.three._textures.get(map).onDispose?.()
+    send()
+    const users=this.users.get(map)
+    if(users?.size)this.onEvict(users)
   }
 
   /** Take off what was not drawn for this many seconds and is far behind. All of it without a number. */

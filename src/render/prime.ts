@@ -25,7 +25,7 @@ function bytes({attributes,index}:BufferGeometry){
  * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
  * frame how the scene is drawn, because the same material needs another shader for another target.
  */
-export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>&Partial<Pick<Display,'idlePictures'>>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
+export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>&Partial<Pick<Display,'idlePictures'|'behind'|'sheets'>>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
   const known=new WeakMap<BufferGeometry,Drawn['material']>()
   /** Whether this is on the graphics card. Its pictures leave when it is far behind. */
   const away=({material}:Drawn)=>!!display.idlePictures&&[material].flat().some(m=>display.idlePictures!.gone(m))
@@ -138,6 +138,8 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     const seen=new Set<Texture>(),next:Drawn[]=[]
     let load=0
     for(const o of fresh){
+      const view=passes.at(-1)?.view
+      if(view)display.sheets?.meet(o,view)
       if(!left.dropped(o))for(const map of pictures(o))if(!seen.has(map)&&!display.holds(map)){
         seen.add(map)
         // The browser draws a canvas later than it is told to, and an upload would have to wait for it.
@@ -160,9 +162,15 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       for(const o of last)if(!left.dropped(o))known.set(o.geometry,o.material)
     }
   }
+  // Groups with something deep below the street. A phone has no memory for what its player rides over.
+  const under=new Set<Object3D>()
   function* all(group:Object3D):Steps{
     const shapes:Drawn[]=[]
-    group.traverse(o=>{if(drawn(o))shapes.push(o)})
+    group.traverse(o=>{
+      if(!drawn(o))return
+      if(display.behind?.under(o))under.add(group)
+      else shapes.push(o)
+    })
     yield* prepare(shapes)
   }
   /** The parts of these roots that lie inside a box, whether or not they are shown at the moment. With `back`, only
@@ -181,6 +189,11 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     yield* prepare(shapes.filter(attached))
   }
   return {prepare:all,inside,
+    /** The groups of which `prepare` left out what is deep below the street. Those that were dropped since are empty. */
+    get under():readonly Object3D[]{
+      for(const group of under)if(!group.children.length||!attached(group))under.delete(group)
+      return [...under]
+    },
     turn(){turn++},
     /** What can be seen from below the ground, and whether the streets are out of sight. */
     hide(sight?:Sight){unseen=sight},

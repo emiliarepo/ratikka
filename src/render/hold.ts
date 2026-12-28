@@ -64,7 +64,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -154,7 +154,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   // Paint and upload in different frames. Small pictures can share one.
   let painting:{map:T.Texture;steps:Steps}|undefined
-  function upload(material:T.Material,end:number){
+  function upload(o:Drawn,material:T.Material,end:number){
+    display.sheets?.meet(o,camera)
     for(const map of missing(display,material)){
       if(painting?.map!==map)painting={map,steps:paintAhead(map)}
       while(!painting.steps.next().done)if(now()>end)return false
@@ -168,7 +169,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const {material,key}=item
     // Paint a part at a time first, or the order would paint it all at once.
     if(!item.order){
-      if(phone||!upload(material,end))return false
+      if(phone||!upload(item.o,material,end))return false
       start([item])
     }
     if(!item.order?.done&&now()<item.patience)return false
@@ -186,7 +187,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
-    if(!working.length||working.some(item=>item.order)||!working.every(({material})=>upload(material,end)))return
+    if(!working.length||working.some(item=>item.order)||!working.every(({o,material})=>upload(o,material,end)))return
     for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
@@ -194,7 +195,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const stack:T.Object3D[]=[scene]
     for(let o=stack.pop();o;o=stack.pop()){
       if(!o.visible||never(o))continue
-      if(drawable(o)&&o.layers.test(camera.layers)&&distance(o)<700){
+      if(drawable(o)&&o.layers.test(camera.layers)&&distance(o)<700&&!display.behind?.under(o)){
         const key=shapeKey(o)
         for(const m of [o.material].flat()){
           // A picture takes memory, so it waits until somebody looks. A computer has room for those that are about to be seen.
@@ -299,7 +300,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(!o.visible)continue
       stack.push(...o.children)
       // People share one shape that is never culled, because only its shader knows where they are.
-      if(!drawable(o)||!o.layers.test(camera.layers)||!all(o)&&o.frustumCulled&&distance(o)>metres)continue
+      if(!drawable(o)||!o.layers.test(camera.layers)||!all(o)&&o.frustumCulled&&distance(o)>metres||display.behind?.under(o))continue
       const key=shapeKey(o)
       for(const m of [o.material].flat()){
         const other=standIn(o,m)
@@ -325,7 +326,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const batch=nearby?64:4
     while(items.length&&now()<end){
       // A tile can leave while the ones before it are made ready. The stand-ins are in no scene.
-      const some=items.splice(0,batch).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
+      const some=items.splice(0,batch).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(o,material,Infinity))
       if(!some.length)continue
       // The first full frame already drew everything in view. Let its last
       // off-camera order finish while the shadows start. Keep a single order
