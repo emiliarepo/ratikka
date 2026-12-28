@@ -4,7 +4,7 @@ import {bool,property} from 'three/tsl'
 import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
-import {roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
+import {backWall,roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
@@ -80,6 +80,15 @@ test('upper floors have desks in offices and curtains or books at home',()=>{
   for(const office of [true,false]){
     const kind=upstairsKind(at('seed'),bool(office))
     const row=[.05,.25,.63,.95].map(seed=>valueOf(kind,{seed})[0])
-    assert.deepEqual(row,office?[0,0,1,1]:[11,2,3,3])
+    assert.deepEqual(row,office?[0,0,1,1]:[11,2,3,9])
   }
+})
+
+test('ten adjacent flats have different back walls and none opens onto the stairs',()=>{
+  const wall=backWall(at('row'),at('bay'))
+  const sequence=(row:number)=>Array.from({length:10},(_,bay)=>valueOf(wall,{row,bay})[0])
+  for(const row of [0,.28,.66,1]){
+    assert.deepEqual(new Set(sequence(row)),new Set([0,1,2,3,4,5,8,9,10,11]))
+  }
+  assert.notDeepEqual(sequence(.28),sequence(.66))
 })
