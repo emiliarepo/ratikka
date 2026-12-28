@@ -1,4 +1,4 @@
-import {BRIDGE,heading,ONEWAY,RING,turn,type Net} from './net.js'
+import {BRIDGE,TUNNEL,heading,ONEWAY,RING,turn,type Net} from './net.js'
 
 // What the lanes need from the city. Tiles arrive later than the distant relief.
 export interface Site {
@@ -127,7 +127,7 @@ function onward(net:Net,e:number,last:boolean){
     let angle=.5,found:{f:number;end:boolean}|undefined
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
-      if(f===e||!net.open[f])continue
+      if(f===e||!net.open[f]||net.flags[f]&TUNNEL)continue
       for(const end of [false,true])if((end?net.to[f]:net.from[f])===node){
         // One-way roads carry on in one direction only.
         if(net.flags[e]&net.flags[f]&ONEWAY&&end===last)continue
@@ -177,7 +177,7 @@ function forked(net:Net,e:number,last:boolean){
   const node=last?net.to[e]:net.from[e],[u,v]=heading(net,e,last)
   for(let i=net.at[node];i<net.at[node+1];i++){
     const f=net.meet[i]
-    if(f===e||!net.open[f])continue
+    if(f===e||!net.open[f]||net.flags[f]&TUNNEL)continue
     for(const end of [false,true])if((end?net.to[f]:net.from[f])===node){
       const [a,b]=heading(net,f,end)
       if((u*a+v*b)*(end===last?1:-1)>.85)return true
@@ -252,6 +252,14 @@ function carried(at:readonly (readonly [number,number])[],y:Float64Array,site:Si
 }
 
 export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course{
+  // There is no road surface to sample under the roof. Keep the lanes
+  // open at their mapped width and use the terrain only at the portals.
+  if(net.flags[e]&TUNNEL){
+    const axis=line(net,e),n=axis.x.length
+    const width=new Float64Array(n).fill((net.forward[e]+net.back[e])*3.35)
+    const y=axis.x.map((x,i)=>site.relief(x,axis.z[i])??NaN)
+    return {...axis,y,width,shift:new Float64Array(n),rough:false,open:true}
+  }
   const own=survey(net,e,site,known),{x,z,nx,nz,step:ds,share}=own,{shift,width}=level(net,e,site,known,own)
   const n=x.length,m=n-1,y=new Float64Array(n)
   part(net,e,x,z,nx,nz,shift,ds)

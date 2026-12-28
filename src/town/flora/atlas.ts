@@ -186,7 +186,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       const t=.18+j*.074, a=sx+(x-sx)*t,b=sy+(y-sy)*t
       const u=a+(j%2?1:-1)*(26+r()*55),v=b-15-r()*43
       line(c,a,b,u,v,2,tint(.74))
-      const light=.63+.42*t+r()*.28
+      const light=.71+.58*t+r()*.28
       for(let k=0;k<19;k++) {
         const f=r(), angle=(k%2?1:-1)*(.35+r()*1.25)
         const px=a+(u-a)*f,py=b+(v-b)*f,l=13+r()*13
@@ -245,10 +245,11 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
 /** Paint the existing fine shoots in groups. At the scale of a street
  * tree, each leaf covers only one or two pixels of the portrait. */
 function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
-  const r=random(315+view*13+id),birch=id===0,maple=id===2,street=view>=2
+  const front=view%2===1,rotation=view-Number(front)
+  const r=random(315+rotation*13+id),birch=id===0,maple=id===2,street=view>=2
   const bark=birch?'#84837e':'#56534a'
   const foot=street?260:birch?342:364
-  const axis=(y:number)=>256+Math.sin(y*.022+view)*15*(1-y/498)
+  const axis=(y:number)=>256+Math.sin(y*.022+rotation)*15*(1-y/498)
   c.lineCap='round'
   for(let y=498;y>68;y-=10){
     const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
@@ -266,7 +267,7 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
       c.lineTo(axis(y)+side*(1+7.5*y/498),y)
     }
     c.clip()
-    if(photo)c.drawImage(photo,592+view*68,0,66,512,239,98,34,400)
+    if(photo)c.drawImage(photo,592+rotation*68,0,66,512,239,98,34,400)
     const light=c.createLinearGradient(247,0,265,0)
     light.addColorStop(0,'rgba(200,192,161,.55)')
     light.addColorStop(.58,'rgba(65,60,48,.06)')
@@ -296,13 +297,22 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
       shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
     }
   }
-  for(const {u,v,w,a} of shoots){
+  // Adjacent atlas cells hold the sheltered branches and the leading
+  // sprays of the same tree. Only the rear cell carries the wood.
+  if(front)c.clearRect(0,0,size,size)
+  for(const [i,{u,v,w,a}] of shoots.entries()){
+    if(front!==(i%10<4))continue
     c.save()
     c.translate(u,v)
     c.rotate(a)
     c.scale(1,birch?1.36:maple?.77:.91)
     c.drawImage(sprays,birch?0:512,0,512,512,-w/2,-w/2,w,w)
     c.restore()
+  }
+  if(!front){
+    c.globalCompositeOperation='source-atop'
+    c.fillStyle='rgba(20,36,43,.32)'
+    c.fillRect(0,0,size,size)
   }
 }
 
@@ -515,6 +525,11 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
           // The phone sees one projection of the whole crown.
           c.globalAlpha=Math.min(1,.55+shade*.5)
           if(portrait&&!fine&&!bare&&p.z<0)c.globalAlpha*=.82
+          if(portrait&&cell>=10&&cell<=12&&!bare){
+            // Thin the outer whorls and let the sky show between them.
+            c.globalAlpha*=.78
+            c.scale(.88,.9)
+          }
           c.drawImage(sprays,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
         }

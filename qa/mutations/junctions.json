@@ -10,7 +10,7 @@
   {
     "name": "a junction is entered while somebody crosses",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.crossing(clash[n], this.past[t][n], (Math.sqrt(v * v + 4 * d) - v) / 2 - 1.5))",
+    "from": "if (this.crossing(clash[n], this.past[t][n], by))",
     "to": "if (false)",
     "check": "tests/junction-protocol.test.mjs",
     "fails": "no junction jams"

@@ -120,7 +120,7 @@ type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number
 
 // Outside winter the footfall channel is free. Lay the concrete and its
 // expansion joints there, so they cannot float over the ground or rails.
-function* slabs(rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
+function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
   for(const {a,b,s} of rails(x,z,RADIUS+2)){
     yield
     const l=Math.hypot(b.x-a.x,b.z-a.z)
@@ -138,6 +138,13 @@ function* slabs(rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
       const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
       if(m<-.035||m>l+.035||side>1.12)continue
       const offset=(v*SIDE+u)*2+1
+      if(winter){
+        // The flange clears a furrow either side of the crown. Keep
+        // footprints in green and retain any deeper road wheel mark.
+        const pressure=fade(1-Math.abs(side-.5)/.39)
+        data[offset-1]=Math.max(data[offset-1],Math.round(230*pressure))
+        continue
+      }
       if(lawn){
         // No tyre ruts on grass. The red channel gives the lighter
         // swath of the mower down the middle of the track.
@@ -177,7 +184,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
     }
   yield
   yield* draw(roads,winter)
-  if(rails&&!winter)yield* slabs(rails,x,z,tiles)
+  if(rails)yield* trackWear(winter,rails,x,z,tiles)
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)

@@ -30,6 +30,11 @@ transport, such as Eliel Saarisen tie below Huopalahti station, tunnels, and str
 Every road of the net gets its rights from here as `open`, one value that route choice, new cars and waking up all read. Taxi bits, bus lanes and hours are kept, but nothing uses them yet. Only times count as conditions. Studded tyres, permits and the
 dates of building works do not close a street. Service roads count when they are for buses only and have a name.
 
+The tunnel bit follows the covered part of a road through a join. The net adds
+the extra sections at the end so existing road numbers still seed the same trips.
+Drivers keep their lanes underground. They reappear at the far portal, without
+using the paving or reserving the tracks on the street above.
+
 The step that makes `modes` keeps only lanes that lead round in a loop. It refuses about 2 km of bus
 lanes for their surface, and that cuts off 27 km more. `ways` and `access` have no such rule.
 
@@ -139,7 +144,15 @@ turn and two reaction intervals, up to ten seconds.
 At the edge of the view, a rider returning towards a car or across its path
 must leave room for both to stop. Drivers allow for riders accelerating from
 a stop on bends, including bends between junctions.
-Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
+Drivers follow the rear wheel when a cycle path merges with a lane.
+A driver overtaking a cyclist leaves a metre between the two bodies, or half a metre
+if the cyclist stands still. The player and simulated riders use the same gap.
+After ten seconds holding up a queue, a stationary player moves to a free spot
+beside the lane. A tram rings and brakes as it does for a pedestrian.
+A rider waiting behind someone cannot set off through them. A tram waiting on
+a queue lets the cyclist in front of it clear the crossing, even if the driver
+who needs that space has reserved a conflicting turn.
+At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.
