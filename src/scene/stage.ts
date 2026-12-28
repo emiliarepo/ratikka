@@ -222,6 +222,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     return (typeof load==='function'?load(report):load).then(v=>{report(1);return v})
   }
+  // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
+  const tidy=async()=>{if(limitedMemory)await collect()}
   let metroUnavailable=false
   const getBytes=(name:string)=>patiently(async()=>{
     const response=await fetch(asset(name),{redirect:'error'})
@@ -340,6 +342,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     atPlanner(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
     atPlanner(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
   ])
+  await tidy()
   if(idle)await idle()
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -515,6 +518,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
+  await tidy()
   const details=decorate(city,fronts,compact?undefined:sky.u)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
@@ -1450,6 +1454,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
+  await tidy()
   if(launch){
     title()
     // A Metro departure lights its trains before the first shared street frame.

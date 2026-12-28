@@ -1,7 +1,7 @@
 // Safari collects what a page no longer uses once the page has asked for about as much memory again as it held after the
 // last time. With a city loaded that is more than an iPhone gives to a page, so it closes the page first. A block that
 // nobody writes to takes no memory, but Safari counts it as asked for.
-const ASK=700*2**20,PAUSE=150
+const ASK=700*2**20,PAUSE=40
 
 const wide=ArrayBuffer as new(bytes:number,options:{maxByteLength:number})=>ArrayBuffer
 function ask(){
@@ -31,10 +31,15 @@ export function collect(...[longest,wait,now]:Parameters<typeof look>){
 }
 async function look(longest=2000,wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),now=()=>performance.now()){
   const it=last,end=now()+longest
-  for(;;){
+  // Safari returns the empty blocks a few at a time in the seconds afterwards, and starts over at every collection.
+  // Asking while one is under way only orders the next. So wait for it to end, and ask again if it was a quick one.
+  while(!it.gone&&now()<end){
     if(it.old)it.held=undefined
-    if(it.gone||now()>=end||!ask())break
-    await wait(PAUSE)
+    if(!ask())break
+    const round=mark()
+    while(!round.old&&now()<end)await wait(PAUSE)
+    // The word about the older one comes in the same turn or the next.
+    if(round.old&&!it.gone)await wait(PAUSE)
   }
   last=mark()
   return it.gone
