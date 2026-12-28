@@ -1,4 +1,4 @@
-import {cellKey,SIZE,type Ground,type Tile} from '../../town/ground/spatial.js'
+import {cellDistance,cellKey,SIZE,type Ground,type Tile} from '../../town/ground/spatial.js'
 import {ageOf} from '../people/body/look.js'
 import type {StreetPerson} from '../people/index.js'
 import {apart,hash,type Pavement,type Spot} from './windows.js'
@@ -29,7 +29,8 @@ export function campuses(ground:Ground,focus:{x:number;z:number}){
   return found
 }
 
-export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>){
+const verges=new WeakMap<object,{x:number;z:number;yaw:number;green:boolean}>()
+export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,actor:object=p){
   if(p.dog||p.aid||p.crossing)return
   const age=ageOf(p.id)
   if(p.id%4===0&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2)){
@@ -49,8 +50,14 @@ export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean
   }
   if(p.id%5>(hour<10||hour>=16||winter?3:1))return
   const dx=Math.cos(p.yaw),dz=-Math.sin(p.yaw)
-  const green=(s:number)=>greenEdge.has(ground.surface(p.x+s*dx,p.z+s*dz).kind)
-  if(!green(4)&&!green(-4)&&!green(10)&&!green(-10)&&!(winter&&p.id%4===0))return
+  // A path's verge stays the same between steps. Recheck after a corner or two metres.
+  let verge=verges.get(actor)
+  if(!verge||Math.abs(verge.yaw-p.yaw)>.35||(verge.x-p.x)**2+(verge.z-p.z)**2>4){
+    const green=(s:number)=>greenEdge.has(ground.surface(p.x+s*dx,p.z+s*dz).kind)
+    verge={x:p.x,z:p.z,yaw:p.yaw,green:green(4)||green(-4)||green(10)||green(-10)}
+    verges.set(actor,verge)
+  }
+  if(!verge.green&&!(winter&&p.id%4===0))return
   const phase=p.id%2
   if(winter&&p.id%7<5){
     const sign=phase?1:-1
@@ -95,6 +102,7 @@ export function localPlaces(ground:Ground,ways:Pavement['ways']){
   }
   return (focus:{x:number;z:number},visit:(place:Place)=>void)=>{
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      if(cellDistance(focus.x,focus.z,Math.floor(focus.x/SIZE)+i,Math.floor(focus.z/SIZE)+j)>58)continue
       const tile=ground.tiles?.get(cellKey(focus.x+i*SIZE,focus.z+j*SIZE))
       if(tile)for(const site of cache.get(tile)??places(tile))visit(site)
     }
