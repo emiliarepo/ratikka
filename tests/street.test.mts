@@ -46,7 +46,7 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
     h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
     blocked:new Uint8Array(4657),walls:[],rails:[],
-    props:[['light',7,3.2,17,1.3,1,'l'],['signal',15,3.2,31,.1,1,'s'],
+    props:[['light',7,3.2,17,1.3,.62,'l'],['signal',15,3.2,31,.1,1,'s'],
       ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
       ['rack',70,3.2,80,-1.3,1,'r'],['bin',44,3.2,82,.2,1,'w']]}
   const near=streetScene(tile,0),mid=streetScene(tile,1)
@@ -55,6 +55,10 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   assert.ok(!mid.getObjectByName('contact shade'))
   const roots=[near,mid]
   assert.equal(roots[0].userData.lamps.length,1)
+  const ordinary=streetScene({...tile,props:[['light',7,3.2,17,1.3,1,'street']]},0)!
+  const [x,y,z]=ordinary.userData.lamps[0] as number[]
+  assert.ok(Math.abs(Math.hypot(x-7,z-17)-1.035)<1e-6)
+  assert.ok(Math.abs(y-3.2-7.89)<1e-6)
   assert.equal(streetScene(tile,2),null)
   const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
   ground.surface=(x,z)=>({x,y:3.2,z,kind:'walk',blocked:false,tile:'fixture'})

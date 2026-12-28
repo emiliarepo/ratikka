@@ -7,7 +7,7 @@ import {flag,pair} from './gpu/nodes.js'
 import {openings,type Keep} from './gpu/openings.js'
 import {SIZE,type Tile} from '../town/ground/spatial.js'
 
-type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'>>
+type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'|'buildings'>>
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
 const CELL=3
 export const MIRROR_REACH=480
@@ -76,11 +76,12 @@ export function createLand(level:number){
     }
     return false
   }
-  function visibleDistance(camera:T.PerspectiveCamera){
-    camera.updateMatrixWorld()
-    frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
-    const p=camera.position
-    let best=MIRROR_REACH**2,loaded=false
+  function nearestWater(p:{x:number;z:number},camera?:T.PerspectiveCamera){
+    if(camera){
+      camera.updateMatrixWorld()
+      frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+    }
+    let best=camera?MIRROR_REACH**2:160**2,loaded=false
     for(let n=0;n<slots.length;n++){
       const tile=slots[n]
       if(!tile)continue
@@ -94,16 +95,18 @@ export function createLand(level:number){
           const a=x+(31-Math.clz32(mask&-mask))*12
           const d=(a+6-p.x)**2+(b+6-p.z)**2
           if(d>=best)continue
+          if(!camera){best=d;continue}
           box.min.set(a,level,b)
           box.max.set(a+12,level,b+12)
-          if(!view.intersectsBox(box)||behindHill(p,a+6,b+6))continue
+          if(!view.intersectsBox(box)||behindHill(camera.position,a+6,b+6))continue
           if(d<=160**2)return 160
           best=d
         }
       }
     }
-    return loaded?Math.sqrt(best):Infinity
+    return loaded||!camera?Math.sqrt(best):Infinity
   }
+  const streets=new Float32Array(slots.length)
   let share=0,fresh=1,delayed=false,inView=false
   const uniforms={land:texture(map),landFrom:pair(NaN,NaN),underground:flag()}
   // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
@@ -114,6 +117,19 @@ export function createLand(level:number){
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    surroundings(p:{x:number;y:number;z:number}){
+      // Blend neighbouring surveys so a street does not end at a tile seam.
+      let sum=0,weight=0
+      for(let n=0;n<slots.length;n++){
+        const tile=slots[n]
+        if(!tile)continue
+        const dx=(tile.i+.5)*SIZE-p.x,dz=(tile.k+.5)*SIZE-p.z
+        const w=Math.max(0,1-(dx*dx+dz*dz)/(SIZE*SIZE*1.6))
+        sum+=w*streets[n]
+        weight+=w
+      }
+      return {distance:Math.hypot(nearestWater(p),p.y-level),density:weight?sum/weight:0}
+    },
     // A missed refresh can leave an old shore in the texture for many
     // frames. Fade towards the sky until the next scheduled draw.
     freshness(dt:number,draw:boolean,missed:boolean,cut:boolean){
@@ -125,7 +141,7 @@ export function createLand(level:number){
     },
     get waterInView(){return inView},
     mirror(camera:T.PerspectiveCamera,dt:number,cut:boolean){
-      const distance=camera.position.y<.3?Infinity:visibleDistance(camera)
+      const distance=camera.position.y<.3?Infinity:nearestWater(camera.position,camera)
       inView=distance<MIRROR_REACH
       if(!Number.isFinite(distance)){share=0;return 0}
       const target=smooth((MIRROR_REACH-distance)/(MIRROR_REACH-160))
@@ -165,6 +181,14 @@ export function createLand(level:number){
         water.fill(0,n*16,n*16+16)
         if(tile){
           paintBank(tile,level*100,data,offset,dry)
+          // Sample carriageway cover every 12 m alongside the shore survey.
+          const {ground,dim,factor}=tile
+          let roads=0
+          if(ground&&dim&&factor)for(let z=6;z<SIZE;z+=12)for(let x=6;x<SIZE;x+=12){
+            const id=ground[(z*factor+1)*dim+x*factor+1]
+            if(id===7||id===22||id===25)roads++
+          }
+          streets[n]=Math.min(1,roads/64+(tile.buildings?.length??0)/50)
           for(let row=0;row<PER;row++)for(let col=0;col<PER;col++){
             if(!dry[row*PER+col]&&tile.h[(row*CELL+1)*(SIZE+1)+col*CELL+1]<level*100)
               water[n*16+(row>>2)]|=1<<(col>>2)

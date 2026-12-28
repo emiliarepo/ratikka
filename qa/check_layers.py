@@ -93,11 +93,29 @@ def imports(src):
     return found, strays
 
 
+# A material, a view distance and a surveyed feature can all vary by place.
+# A global effect must not switch at a literal world coordinate.
+WORLD = re.compile(r'\b(?:[a-zA-Z_$][\w$]*\.)?[xz]\s*(?:[<>]=?\s*|\.(?:less|greater)Than(?:Equal)?\(\s*)-?\s*\d{3,}\b')
+
+
+def coordinate_rules(src):
+    for folder in ('render', 'audio', 'scene'):
+        for path in (src/folder).rglob('*.ts'):
+            if folder == 'scene' and path.name != 'stage.ts':
+                continue
+            name = path.relative_to(src).as_posix()
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                for match in WORLD.finditer(line.split('//')[0]):
+                    if match.group().startswith('mapSize.') or name == 'render/optics/steps.ts' and match.group().startswith(('z.', 'centre.z.')):
+                        continue
+                    yield f'{path.relative_to(src)}:{number} uses a world cutoff. Use the local surface or feature instead.'
+
+
 def check(src, exceptions):
     found, strays = imports(src)
     known = {tuple(line.split()) for line in exceptions.strip().splitlines()}
     order = ', '.join(ORDER)
-    return [f'src/{name} is in none of the folders {order}.' for name in sorted(strays)] + [
+    return list(coordinate_rules(src)) + [f'src/{name} is in none of the folders {order}.' for name in sorted(strays)] + [
         f'src/{a} imports {b}, but {b.split("/")[0]}/ comes after {a.split("/")[0]}/.' for a, b in sorted(found - known)] + [
         f'Remove "{a} {b}" from EXCEPTIONS: it is gone.' for a, b in sorted(known - found)]
 

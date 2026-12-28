@@ -34,7 +34,7 @@ test('a contact ribbon keeps its centre on the staggered wire over a rising trac
   const before=levels.indexOf(initialLevel),batches:BufferGeometry[]=[]
   try{
     startGraphics(4)
-    const at=networkWires(routes,{shared:{[key]:[]}},mesh=>{assert.ok(mesh);batches.push(mesh.geometry)},null)
+    const at=networkWires(routes,{shared:{[key]:[]}},mesh=>{assert.ok(mesh);batches.push(mesh.geometry)},null,undefined,{height:()=>5.5,covered:()=>true})
     assert.equal(batches.length,1)
     const {position,wire}=batches[0].attributes
     assert.equal(position.count,48)
@@ -212,4 +212,20 @@ test('network supports can hang from walls or the underside of a bridge',()=>{
     }
     geometry.forEach(g=>g.dispose())
   }
+})
+
+test('open spans carry a messenger regardless of direction and line number',()=>{
+  const sizes:number[]=[]
+  for(const key of ['12-0','12-1','9-0']){
+    const points=Array.from({length:61},(_,i):Point=>[5*i,0,2])
+    const route=new Route(key,{points,length:300,first:0,last:300,speed:points.map(()=>25),stops:[]})
+    networkWires({[key]:route},{shared:{[key]:[]}},mesh=>{
+      assert.ok(mesh)
+      sizes.push(mesh.geometry.attributes.position.count)
+      mesh.geometry.dispose()
+    },null)
+  }
+  assert.equal(sizes.length,3)
+  assert.equal(sizes[0],sizes[2])
+  assert.equal(sizes[1],sizes[2])
 })

@@ -70,7 +70,7 @@ import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
-import {Points,routesFrom,mod} from '../core/route.js'
+import {Points,routesFrom,mod,smooth} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {askEarly,dedupeReads} from '../core/early.js'
@@ -363,6 +363,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}
+  let watery=.04,trafficBed=.04
   const sound=createSoundscape(line=>{
     talk.on?.(line!==null)
     if(!caption)return
@@ -1249,7 +1250,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)
-    const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
@@ -1271,7 +1271,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastMirror=false
       lastShadowChanged=-1
       sound.speaking(0)
-      updateSound(step,wet,false)
+      updateSound(step,false)
       if(atStation){
         // Whoever just came aboard may have left a cloud of breath on the platform.
         winter.update(step,ctx,camera)
@@ -1446,13 +1446,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(shaded&&!foreseeing)shadows.submitted()
     spent.picture=performance.now()-drawBegan
     tick++
-    if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
+    if(!menu&&!lens.bird)updateSound(step,true,silent?undefined:hetki.rave)
     if(!menu&&game.walking&&farTrains.warns(game,game.walker)){
       sound.antic('warning')
       if(settings.captions)showCaption('Varokaa ohittavaa junaa. / Se upp för passerande tåg.',5)
     }
   }
-  function updateSound(step:number,wet:boolean,streetFleet:boolean,stage?:typeof hetki.rave){
+  function updateSound(step:number,streetFleet:boolean,stage?:typeof hetki.rave){
     const p=camera.position
     let close=null,distance=1e3
     if(game.walking){
@@ -1460,7 +1460,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
     const t=game.walking?close?.entry:game.train
     const route=close?.train.route??game.route
-    ctx.watery=wet?.83:.04
+    const {distance:shore,density}=sky.land.surroundings(p)
+    const ease=1-Math.exp(-step/1.5)
+    watery+=(.04+.79*smooth((150-shore)/125)-watery)*ease
+    trafficBed+=(.04+.89*density-trafficBed)*ease
+    ctx.watery=watery
     const side=camera.matrixWorld.elements
     const range=stage?Math.hypot(stage.x-p.x,stage.y-p.y,stage.z-p.z):0
     const rave=stage?{set:stage.set,distance:range,
@@ -1471,7 +1475,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
       bridge:!!(t&&route.bridgeAt(t.s)),cycling:game.bicycle,footfall:game.walking&&!game.bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
-      volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:indoors?.2:p.x<670?.93:p.x>4100?.48:.23})
+      volume:settings.volume*(settings.effects??1),muted:settings.muted,watery,city:indoors?.2:trafficBed})
   }
   resize()
   progress(.65)

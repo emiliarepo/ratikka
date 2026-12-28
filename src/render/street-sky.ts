@@ -1,5 +1,5 @@
 import {DataTexture,LinearFilter} from 'three'
-import {abs,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
@@ -137,14 +137,19 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const height=max(0,p.y.sub(t.b.mul(127.5).sub(32))).toVar()
   const lower=smoothstep(1,14,height).oneMinus().toVar()
   const blocked=mix(t.g.mul(smoothstep(14,29,height).oneMinus()),t.r,lower).add(t.a.mul(.49).mul(lower)).clamp(0,1).toVar()
-  const reach=smoothstep(116,188,max(abs(d.x),abs(d.y))).oneMinus().mul(smoothstep(-.06,.14,u.sunDir.y))
+  // The atlas moves 64 m at a time and takes eight frames to rebuild.
+  // Fade with the eye inside the common area of successive maps, so
+  // publishing a new origin cannot switch the light on a whole block.
+  const away=abs(p.xz.sub(cameraPosition.xz)).toVar()
+  const coverage=smoothstep(84,136,max(away.x,away.y)).oneMinus().toVar()
+  const reach=coverage.mul(smoothstep(-.06,.14,u.sunDir.y))
   // Upper storeys see the bright part of the sky. Near the pavement
   // a sun-facing wall across the street returns a warmer band of light.
   const open=normal?vec3(1.76,1.82,1.93):vec3(1.34,1.31,1.28)
   const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
-  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.oneMinus()}
+  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.
