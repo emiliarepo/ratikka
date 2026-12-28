@@ -1,6 +1,6 @@
 import {drawnPicture} from '../../../render/drawn.js'
 import {complete} from '../../../core/works.js'
-import {normalSteps} from '../../../render/panels.js'
+import {normalSteps,spend} from '../../../render/panels.js'
 import * as T from 'three'
 import type {Scene} from 'three'
 import type {Node,NodeBuilder} from 'three/webgpu'
@@ -246,6 +246,7 @@ export function* ympyraSteps(){
   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   geo.setAttribute('panel',new T.Float32BufferAttribute(panel,4))
   geo.setIndex(indices)
+  spend(pos,rgb,panel,indices)
   yield
   yield* normalSteps(geo)
   yield

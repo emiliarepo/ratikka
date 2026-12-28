@@ -4,6 +4,7 @@ interface Batch {positions:number[];colors:number[]}
 interface Vertex {x:number;y:number;z:number;tint:number}
 type Point=[number,number,number]
 import * as T from 'three'
+import {spend} from '../../../render/panels.js'
 
 
 // East-facing, starboard +Z. One flat-shaded batch and one luminous batch.
@@ -322,6 +323,7 @@ export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(batch.positions,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(batch.colors,3))
+    spend(batch.positions,batch.colors)
     geometry.computeVertexNormals()
     return new T.Mesh(geometry,material)
   }

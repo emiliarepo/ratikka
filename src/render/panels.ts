@@ -48,6 +48,10 @@ function subtract(a:Rect,cut:Rect,out:Rect[]){
   if(t<a.t)out.push({l,r,b:t,t:a.t})
 }
 
+/** Empty the lists that a shape was made from. What moves or disposes of the shape later can keep its builder alive, and
+ * a landmark has millions of numbers there. */
+export function spend(...lists:unknown[][]){for(const list of lists)list.length=0}
+
 export function paintedGeometry(source:Channels,offsets:number[],material:T.Material|T.Material[]){
   return complete(paintedSteps(source,offsets,material))
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Fn,If,attribute,float,floor,fract,fwidth,max,min,mix,mod,smoothstep,uv as place,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
+import {spend} from '../../../render/panels.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {campusSigns} from './signs.js'
 import type {StationParts} from '../station-parts.js'
@@ -287,6 +288,7 @@ export function createYliopisto(parts:StationParts=new Set()){
   const attrs: [string,number[],number][]=[['position',pos,3],['color',rgb,3],['uv',uv,2],['masonry',brickwork,1]]
   for(const [key,data,size] of attrs)
     geo.setAttribute(key,new T.Float32BufferAttribute(data,size))
+  spend(pos,rgb,uv,brickwork)
   geo.computeVertexNormals()
   const noise=new Uint8Array(128*128*4)
   for(let i=0;i<noise.length;i+=4){

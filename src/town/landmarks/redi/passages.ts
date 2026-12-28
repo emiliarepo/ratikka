@@ -80,10 +80,11 @@ export function passages(group:Group,streetA=false,southLift=false,extended=fals
   const road=new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:.65})
   const rail=paint()
   road.shadowSide=rail.shadowSide=BackSide
+  const all=m.i.length
   const mesh=m.add(group,[road,rail],'Junatie ja Kalasataman metroasema',true)
   if(!mesh)throw Error('Missing REDI decks')
   mesh.geometry.addGroup(0,split,0)
-  mesh.geometry.addGroup(split,m.i.length-split,1)
+  mesh.geometry.addGroup(split,all-split,1)
   mesh.userData.range=Infinity
   return {mesh,dispose(){road.dispose();rail.dispose()}}
 }

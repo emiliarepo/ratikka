@@ -169,8 +169,8 @@ function platformMesh(d:TrackPlatform){
       for(const r of [.273,.34,.407,.474])band(r,r+.019,.006,.006,0xe2d7b8)
     }
   }
-  const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
   while(coords.length<m.p.length/3*2)coords.push(-.2,.3)
+  const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
   mesh?.geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
   return mesh
 }
