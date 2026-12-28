@@ -87,12 +87,12 @@ const lining=(vertex:Paint)=>Fn(()=>{
     const shade=smoothstep(.03,.46,depth).mul(.46).add(.54)
     const screens=smoothstep(.08,.33,depth.abs()).oneMinus().mul(across.mul(18).cos().mul(.36).add(.64))
     const pane=smoothstep(.02,.42,reflected.z.add(.72).abs()).oneMinus()
-    const resin=base.mul(moulding).mul(shade).mul(vec3(.71,.81,.9))
+    const resin=base.mul(shade).mul(vec3(.71,.81,.9))
     const sheen=vec3(.035,.056,.073).mul(pane).mul(skyLight).add(vec3(.022,.055,.079).mul(screens))
     // The rounded edge catches a narrow highlight above the shaded knee well.
     const edge=smoothstep(.002,.016,y.sub(2.002).abs()).oneMinus()
     const apron=smoothstep(1.86,2.012,y).mul(.61).add(.18)
-    const bevel=colour.mul(apron).mul(moulding).add(edge.mul(.12))
+    const bevel=wall.mul(apron).add(edge.mul(.12))
     colour.assign(mix(mix(bevel,colour,smoothstep(2.01,2.02,y)),resin.add(sheen),shelf)
       .add(base.mul(incoming).mul(.37).mul(apron)))
   })
@@ -106,7 +106,7 @@ const lining=(vertex:Paint)=>Fn(()=>{
     const pool=smoothstep(.12,1.05,spot.xz.abs().sub(vec2(1.14,9.42)).length()).oneMinus()
     const panel=base.mul(vec3(.55,.63,.72)).mul(seam.mul(.65).add(.35))
     const roof=panel.mul(.48).add(panel.mul(wash)).add(vec3(.25,.22,.17).mul(pool)).add(lip.mul(.073))
-    const trim=base.mul(smoothstep(3.1,3.34,y).mul(.44).add(.31)).mul(moulding)
+    const trim=base.mul(smoothstep(3.1,3.34,y).mul(.44).add(.31))
     colour.assign(select(y.sub(3.3).abs().lessThan(.002),roof,trim))
   })
   return colour
