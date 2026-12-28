@@ -34,8 +34,7 @@ function drawsLight(display:Display){
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity,
   roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
-  // A phone draws it in several parts, see gpu/parts.ts, and each goes on from the samples of the one before.
-  const hdr=scenePicture(1,1,{storeMultisampledColorBuffer:display.limitedMemory,depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
+  const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.markSigns=true
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
@@ -91,6 +90,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const fit=(target:T.RenderTarget,by:number)=>target.setSize(Math.max(1,Math.ceil(w/by)),Math.max(1,Math.ceil(h/by)))
     space.pixel.value.set(1/w,1/h)
     space.size.value.set(w,h)
+    // Drawn in parts, each goes on from the samples of the one before.
+    hdr.storeMultisampledColorBuffer=!!display.parts
     hdr.setSize(w,h)
     range.setSize(w,h)
     if(tier>=2)history?.resize(w,h)
