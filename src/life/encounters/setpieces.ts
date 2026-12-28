@@ -495,6 +495,10 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     for(const sx of [-1.25,1.25])rod(0x8c6642,new V(sx,0,0),new V(sx,1.65,0),.045)
     rod(0x8c6642,new V(-1.35,1.62,0),new V(1.35,1.62,0),.04)
   })
+  const scrubBrush=part(2,({box})=>{
+    box(0xe4b15a,0,0,0,.19,.09,.07)
+    box(0xebe4d8,0,0,-.055,.18,.084,.055)
+  })
   const ragRug=part(4,({box})=>{
     box(white,0,-.48,0,.64,.96,.04)
     box(0xd9483b,0,-.22,0,.65,.14,.05)
@@ -938,17 +942,23 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           const rugTints=[0xf0e4ce,0xe4eef5,0xf7e3d4,0xe8f2e4]
           dryingRack(base,white,-1.6,0,-1.1)
           dryingRack(base,white,1.6,0,-1.1)
-          for(let i=0;i<4;i++){
-            const rx=i<2?-2.1+i*.95:1.1+(i-2)*.95
-            const sway=Math.sin(clock*2.2+i*1.1)*(beat.phase==='breeze'?.22:.05)
-            ragRug(base,rugTints[i],rx,1.58,-1.1,sway,0,0)
-          }
-          // Each works on the rug in front of them.
+          const hang=beat.phase==='hang',rest=beat.phase==='breeze',wring=beat.phase==='wring'
+          // Both reach for the sunny end. The second yields and carries the rug back.
           for(const n of [0,1]){
-            const scrub=beat.phase==='scrub'?.14*Math.sin(clock*8+n*2):0,rest=beat.phase==='breeze'
-            const h=beat.phase==='hang'?1.5:beat.phase==='wring'?1.02:1.12
-            person(place,n,{at:[n?1.1:-1.15,-.5],yaw:0,bow:rest?0:.14,dress:{top:n?0xd6963a:0x3a6e5c},
-              ...(rest?{look:[n?.5:-.5,.02]}:{left:[-.17,h-scrub,-.5],right:[.17,h+scrub,-.5],look:[0,beat.phase==='hang'?.12:-.25]})})
+            const side=n?1:-1
+            const move=(b:BeatState)=>b.phase==='hang'?smooth(b.progress*2)*(n?1-smooth((b.progress-.54)*2.5):1):
+              b.phase==='breeze'&&!n?1-smooth((b.progress-.65)*3):0
+            const reach=move(beat),x=side*(1.55-reach*.85)
+            const scrub=!hang&&!rest&&!wring?.18*Math.sin(clock*8+n*2):0
+            const lift=wring?beat.eased:hang||rest?1:0
+            const height=1.03+.59*lift
+            const sway=Math.sin(clock*2.2+n*1.1)*(rest?.16:.035)
+            ragRug(base,rugTints[n],side*2.35,1.63,-1.1,sway)
+            ragRug(base,rugTints[n+2],x,height,-1.1,rest?sway:0,0,wring?.12*Math.sin(clock*7):0)
+            if(!hang&&!rest&&!wring)scrubBrush(base,white,x+.17,height-.2+scrub,-1)
+            person(place,n,{at:b=>[side*(1.55-move(b)*.85),-.47],yaw:0,bow:rest?0:.32*(1-lift),dress:{top:n?0xd6963a:0x3a6e5c},
+              ...(rest?{look:[side*.86,.02]}:{left:[-.17,height,-.53],right:[.17,height-.2*(1-lift)+scrub,-.53],
+                look:[side*reach*.75,lift*.38-.27]})})
           }
           break
         }
