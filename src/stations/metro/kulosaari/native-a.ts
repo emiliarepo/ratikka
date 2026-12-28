@@ -10,7 +10,7 @@ import {ownsNativeStreetRenderer} from '../admission/native-renderer.js'
 import type {NativeStreetFactoryGroup} from '../admission/native-release-factory.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 import {stationFrame,type Point,type Station} from '../../parts/platforms/frame.js'
-import {nativeUnderpass,gradePrototype,fitted,doorway,sl,transom,corridorLimits} from './native-underpass.js'
+import {nativeUnderpass,gradePrototype,gradedTrack,fitted,doorway,sl,transom,corridorLimits} from './native-underpass.js'
 import {nativeALobby,lobbyLocal,lobbyWorld,lobbyAxis,plan} from './native-lobby.js'
 import {kulosaariA as A} from './source-plan.js'
 
@@ -110,6 +110,18 @@ const sourceIslands=new WeakMap<StreetPortal,Station>()
 export function fitsKulosaariPassengerIsland(portal:StreetPortal,station:Station){
   return sourceIslands.get(portal)===station
 }
+
+/** The planner joined the extensions before the street rooms were built. Apply the
+ * mounted island and its rail height to both services without changing chainages. */
+export function fitKulosaariService(data:MetroData,doors:readonly StreetPortal[]){
+  const door=doors.find(d=>d.entrance===A.entrance)
+  const station=door&&sourceIslands.get(door)
+  if(!station)return
+  data.stations=data.stations.map(s=>s.id===station.id?station:s)
+  data.directions=data.directions.map(gradedTrack)
+  if(data.vuosaariDirections)data.vuosaariDirections=data.vuosaariDirections.map(gradedTrack)
+}
+
 export function createKulosaariNativeA(ground:Ground,station:Station):StreetPortal{
   if(station.id!==A.station||station.platform.some(p=>p[1]!==fitted.deck)||station.entrances[0]?.id!==A.entrance)
     throw Error('Kulosaari A requires the exact joined rail/island fit')
