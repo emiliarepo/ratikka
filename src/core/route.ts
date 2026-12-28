@@ -145,7 +145,10 @@ export class Route {
 
   /** One point more than a piece, so that a pose never needs two of them. */
   private measure(piece: number){
-    const {points,step}=this,from=piece*PIECE,end=Math.min(PIECE,points.length-1-from),values=new Float64Array((PIECE+1)*3)
+    // Only a pose reads a piece, and none of them keeps it. So the oldest one can hold the new numbers.
+    const {points,step}=this,from=piece*PIECE,end=Math.min(PIECE,points.length-1-from),last=kept[oldest]
+    const values=last?.shape[last.piece]??new Float64Array((PIECE+1)*3)
+    if(last)last.shape[last.piece]=undefined
     const bearing=(k:number)=>k>=0&&k<=end?values[k*3]:this.bearing(from+k)
     for(let k=0;k<=end;k++){
       const lo=Math.max(0,from+k-2),hi=Math.min(points.length-1,from+k+2)
@@ -156,8 +159,6 @@ export class Route {
       const lo=Math.max(-from,k-3),hi=Math.min(points.length-1-from,k+3)
       values[k*3+2]=angle(bearing(lo),bearing(hi))/((hi-lo)*step)
     }
-    const last=kept[oldest]
-    if(last)last.shape[last.piece]=undefined
     kept[oldest]={shape:this.#shape,piece}
     oldest=(oldest+1)%KEPT
     return this.#shape[piece]=values

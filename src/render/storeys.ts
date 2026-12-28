@@ -3,20 +3,23 @@ import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,SkinnedMesh,type Objec
 /** A piece must have this many triangles on both sides to be worth two. */
 const LEAST=400
 
-/** The triangles of a list as a shape of their own, with the corners they use and no others. */
-function part(from:BufferGeometry,corners:readonly number[]){
-  const own=new Map<number,number>(),index=corners.map(v=>{
-    let at=own.get(v)
-    if(at===undefined)own.set(v,at=own.size)
-    return at
-  })
-  const shape=new BufferGeometry(),used=[...own.keys()]
-  for(const [name,list] of Object.entries(from.attributes)){
-    const {itemSize:size,array,normalized}=list as BufferAttribute,out=new (array.constructor as Float32ArrayConstructor)(used.length*size)
-    for(const [i,v] of used.entries())for(let k=0;k<size;k++)out[i*size+k]=array[v*size+k]
+/** One of the two halves as a shape of its own, with the corners it uses and no others. A station has hundreds of thousands of
+ * corners, and a list of them that grows would leave a phone with far more memory in pieces than the shapes take. */
+function part(from:BufferGeometry,sides:Uint8Array,side:number,triangles:number){
+  const {index,attributes}=from,own=new Int32Array(attributes.position.count).fill(-1),corners=new Uint32Array(triangles*3),used=new Uint32Array(Math.min(corners.length,own.length))
+  let n=0,count=0
+  for(let t=0;t<sides.length;t++)if(sides[t]===side)for(let i=t*3;i<t*3+3;i++){
+    const v=index?index.getX(i):i
+    if(own[v]<0){used[count]=v;own[v]=count++}
+    corners[n++]=own[v]
+  }
+  const shape=new BufferGeometry()
+  for(const [name,list] of Object.entries(attributes)){
+    const {itemSize:size,array,normalized}=list as BufferAttribute,out=new (array.constructor as Float32ArrayConstructor)(count*size)
+    for(let i=0;i<count;i++)for(let k=0,v=used[i]*size;k<size;k++)out[i*size+k]=array[v+k]
     shape.setAttribute(name,new BufferAttribute(out,size,normalized))
   }
-  shape.setIndex(new BufferAttribute(used.length>65535?new Uint32Array(index):new Uint16Array(index),1))
+  shape.setIndex(new BufferAttribute(count>65535?corners:Uint16Array.from(corners),1))
   shape.name=from.name
   return shape
 }
@@ -38,14 +41,18 @@ export function splitStoreys(root:Object3D,height:number){
     const count=index?.count??position.count
     if(count<LEAST*6)continue
     const [,a,,,,b,,,,c,,,,d]=piece.matrixWorld.elements
-    const deep=(v:number)=>a*position.getX(v)+b*position.getY(v)+c*position.getZ(v)+d<height
-    const above:number[]=[],below:number[]=[]
-    for(let i=0;i<count;i+=3){
-      const corners=[0,1,2].map(k=>index?index.getX(i+k):i+k)
-      ;(corners.every(deep)?below:above).push(...corners)
+    const deep=new Uint8Array(position.count)
+    for(let v=0;v<deep.length;v++)deep[v]=Number(a*position.getX(v)+b*position.getY(v)+c*position.getZ(v)+d<height)
+    // One for each triangle that lies wholly below.
+    const sides=new Uint8Array(Math.ceil(count/3))
+    let below=0
+    for(let t=0;t<sides.length;t++){
+      const i=t*3
+      below+=sides[t]=index?deep[index.getX(i)]&deep[index.getX(i+1)]&deep[index.getX(i+2)]:deep[i]&deep[i+1]&deep[i+2]
     }
-    if(Math.min(above.length,below.length)<LEAST*3)continue
-    const under=new Mesh(part(geometry,below),piece.material)
+    const above=sides.length-below
+    if(Math.min(above,below)<LEAST)continue
+    const under=new Mesh(part(geometry,sides,1,below),piece.material)
     under.name=piece.name
     under.castShadow=piece.castShadow
     under.receiveShadow=piece.receiveShadow
@@ -55,7 +62,7 @@ export function splitStoreys(root:Object3D,height:number){
     Object.defineProperty(under,'material',{get:()=>piece.material,set(){}})
     under.userData=piece.userData
     under.onBeforeRender=piece.onBeforeRender
-    piece.geometry=part(geometry,above)
+    piece.geometry=part(geometry,sides,0,above)
     piece.add(under)
     geometry.dispose()
   }

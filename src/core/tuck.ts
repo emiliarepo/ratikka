@@ -137,32 +137,55 @@ const homes=new WeakMap<object,object>()
 /** The same object for every list that one field gives back, to remember something about it. */
 export const homeOf=(list:object)=>homes.get(list)??list
 
+/** Where the lists of one record rest. There are tens of thousands of fields, so a field has nothing of its own until it is read. */
+class Rest {
+  private readonly lasts:(WeakRef<object>|undefined)[]=[]
+  private readonly homes:object[]=[]
+  constructor(private readonly store:Store,private readonly places:ReadonlyMap<string,number>,private readonly at:Int32Array,
+    private readonly before:Rest|undefined){}
+  read(field:string):unknown{
+    const k=this.places.get(field),at=k===undefined?-1:this.at[k]
+    if(k===undefined||at<0)return this.before?.read(field)
+    const held=this.lasts[k]?.deref()
+    if(held)return held
+    const value=this.store.read(at)
+    if(typeof value==='object'&&value){
+      this.lasts[k]=new WeakRef(value)
+      homes.set(value,this.homes[k]??={})
+    }
+    return value
+  }
+}
+const rests=new WeakMap<object,Rest>()
+
+const accessors=new Map<string,PropertyDescriptor>()
+function accessor(field:string){
+  let found=accessors.get(field)
+  if(!found)accessors.set(field,found={
+    configurable:true,enumerable:true,
+    get(this:object){return rests.get(this)?.read(field)},
+    set(this:object,value:unknown){Object.defineProperty(this,field,{value,configurable:true,enumerable:true,writable:true})},
+  })
+  return found
+}
+
 /**
  * Put the lists in these fields away. A field gives back a new, equal list when it is read,
  * and the same one as long as somebody holds it. Changes made inside such a list are lost.
  */
 export function tuckAway(records:readonly object[],fields:readonly string[]){
-  const store=new Store()
-  for(const record of records)for(const field of fields){
-    const list:unknown=Reflect.get(record,field)
-    if(!plain(list)||isTucked(record,field))continue
-    const at=store.add(list)
-    const home={}
-    let last:WeakRef<object>|undefined
-    Object.defineProperty(record,field,{
-      configurable:true,enumerable:true,
-      get(){
-        const held=last?.deref()
-        if(held)return held
-        const value=store.read(at)
-        if(typeof value==='object'&&value){
-          last=new WeakRef(value)
-          homes.set(value,home)
-        }
-        return value
-      },
-      set(value:unknown){Object.defineProperty(record,field,{value,configurable:true,enumerable:true,writable:true})},
-    })
+  const store=new Store(),places=new Map(fields.map((field,k)=>[field,k]))
+  for(const record of records){
+    const at=new Int32Array(fields.length).fill(-1),put:string[]=[]
+    for(const [field,k] of places){
+      const list:unknown=Reflect.get(record,field)
+      if(!plain(list)||isTucked(record,field))continue
+      at[k]=store.add(list)
+      put.push(field)
+    }
+    if(!put.length)continue
+    rests.set(record,new Rest(store,places,at,rests.get(record)))
+    for(const field of put)Object.defineProperty(record,field,accessor(field))
   }
   store.close()
 }
@@ -172,6 +195,7 @@ export const isTucked=(record:object,field:string)=>!!Object.getOwnPropertyDescr
 
 /** A copy with other values in some fields. The lists that were put away stay so, unlike in a plain copy. */
 export function altered<T extends object>(record:T,changes:Partial<T>):T{
-  const copy=Object.defineProperties({},Object.getOwnPropertyDescriptors(record)) as T
+  const copy=Object.defineProperties({},Object.getOwnPropertyDescriptors(record)) as T,rest=rests.get(record)
+  if(rest)rests.set(copy,rest)
   return Object.assign(copy,changes)
 }

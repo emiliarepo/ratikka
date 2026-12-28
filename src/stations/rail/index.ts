@@ -771,7 +771,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return row
   }
   const {lines,portals:masts}=data,{routes}=paths
-  let plan:Plan|undefined
+  let plan:Pick<Plan,'shift'>|undefined
   function* layTracks():Work<void>{
     const found=yield* turnoutPlan(lines,trainPaths(routes))
     for(const track of found.tracks)yield* lay(track,found.lines,section)
@@ -787,7 +787,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
       row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
     }
-    plan=found
+    // The tracks are laid. Only the wires still ask how far they moved.
+    plan={shift:found.shift}
   }
   /** Plans the switches while the title or a ride goes on. No track is drawn before that is done. */
   const laying=layTracks()
