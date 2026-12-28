@@ -1,3 +1,4 @@
+import type {StreetPerson} from '../people/index.js'
 import {isTrain} from '../../vehicles/train-type.js'
 import type * as T from 'three'
 import {Cab} from '../../travel/drive.js'
@@ -79,7 +80,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       return true
     },
     /** One frame, after the vehicles have moved and before the street is drawn. */
-    update(dt:number,{season,night}:Light,camera:T.PerspectiveCamera){
+    update(dt:number,{season,night}:Light,camera:T.PerspectiveCamera,cast?:readonly StreetPerson[]){
       const now=game.clock,step=now-last,flows=step>0&&step<1,before=last
       last=now
       const cold=season==='winter',t=game.train
@@ -88,6 +89,13 @@ export function createWinter({game,life,ground,sound,half}:Parts){
         driven+=Math.abs(t.speed)*step
         if(t.sand>0&&Math.abs(t.speed)>.2)sand(t,now,step)
       }else offer=0
+      if(cast&&flows&&Math.floor(now*6)!==Math.floor(before*6))for(const p of cast){
+        if(!(p.towel||p.robe)||(p.x-camera.position.x)**2+(p.z-camera.position.z)**2>42**2)continue
+        const n=Math.floor(now*6)+p.id,arm=Math.sin(n*2.7)*.29
+        const h=p.pose==='sit'?.97:1.34
+        puffs.add('breath',now,p.x+arm,p.y+h+.18*Math.cos(n),p.z,.08,1.65,.05,1.6,.14,.76,(cold?.47:.19)*(p.speed?1.5:1))
+        if(p.speed)puffs.add('breath',now,p.x,p.y+1.68,p.z,-.12,1.78,0,1.4,.15,.86,cold?.54:.22)
+      }
       if(cold&&flows){
         breathAll(puffs,life.people,camera.position,before,now)
         throwSnow(puffs,life.cars,camera.position,now,step)

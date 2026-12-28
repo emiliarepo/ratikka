@@ -1274,7 +1274,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       updateSound(step,false)
       if(atStation){
         // Whoever just came aboard may have left a cloud of breath on the platform.
-        winter.update(step,ctx,camera)
+        winter.update(step,ctx,camera,hetki.cast)
         stationsNear(p,()=>withEscalatorView(updatePortals),true,false,true)
         // No sun gets here, so nothing asks for its shadows.
         const {shadow}=sky.sun,{intensity}=shadow
@@ -1311,7 +1311,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!menu){
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(game,ctx.night,camera,level.detail,level.compact)
-      winter.update(step,ctx,camera)
+      winter.update(step,ctx,camera,hetki.cast)
       life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand
