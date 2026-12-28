@@ -29,13 +29,17 @@ const feedback:Readonly<Record<'perfect'|'time'|'smooth'|'doors'|'speed',readonl
     ['Kahvi pysyi kupissa. Epäilyttävää.','My coffee stayed in the cup. Suspicious.'],
     ['Nyökkäsin kuljettajalle. En tee sitä usein.','I nodded at the driver. I don’t do that often.']],
   time:[['Ehdin lukea koko Hesarin. Myös kuolinilmoitukset.','I read the whole paper. Obituaries included.'],
-    ['Odotin. Sitten odotin lisää. Tuttu tunne.','I waited. Then I waited more. A familiar feeling.']],
+    ['Odotin. Sitten odotin lisää. Tuttu tunne.','I waited. Then I waited more. A familiar feeling.'],
+    ['Aikataulu oli lähinnä ehdotus.','The timetable was more of a suggestion.']],
   smooth:[['Korvapuustini on nyt ikkunassa.','My cinnamon bun is now on the window.'],
-    ['Istuin tuntemattoman syliin. Emme puhuneet siitä.','I sat in a stranger’s lap. We did not discuss it.']],
+    ['Istuin tuntemattoman syliin. Emme puhuneet siitä.','I sat in a stranger’s lap. We did not discuss it.'],
+    ['Seisoin koko matkan. En omasta tahdostani.','I stood the whole way. Not by choice.']],
   doors:[['Näin pysäkkini. Se oli kaunis.','I saw my stop go by. It was beautiful.'],
-    ['Ovi pysyi kiinni. Kunnioitan sen päätöstä.','The door stayed shut. I respect its decision.']],
+    ['Ovi pysyi kiinni. Kunnioitan sen päätöstä.','The door stayed shut. I respect its decision.'],
+    ['Aioin jäädä pois. Jäin kuitenkin kyytiin.','I planned to get off. I stayed on instead.']],
   speed:[['Lokki jäi jälkeen. Se näytti loukkaantuneelta.','We overtook a gull. It looked offended.'],
-    ['Perillä ennen kuin ehdin katua lähtöä.','There before I could regret leaving.']]
+    ['Perillä ennen kuin ehdin katua lähtöä.','There before I could regret leaving.'],
+    ['Maisema vaihtui ennen kuin ehdin katsoa.','The view changed before I could look at it.']]
 }
 export function passengerRemark({score,onTime,doors,smooth,speed}:ShiftResult,pick:number){
   const parts=[['time',onTime[1]?onTime[0]/onTime[1]:0],['doors',doors[1]?doors[0]/doors[1]:0],['smooth',smooth/100],['speed',speed/100]] as const
