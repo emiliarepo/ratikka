@@ -1,3 +1,4 @@
+import {terraces} from './fronts.js'
 import {kerb} from './kerb.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {streetLight} from '../../render/lamplight.js'
@@ -13,6 +14,7 @@ type Site=Omit<Scene,'cast'> & {cast:Anchor[];watching?:boolean;show?:(near:bool
 interface Inputs {
   /** The staged scenes of the city. All of them unless given. */
   pieces?:readonly SetPieceSite[]
+  fronts?:unknown
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
@@ -90,11 +92,12 @@ function sessionSeed(){
     ?0:crypto.getRandomValues(new Uint32Array(1))[0]||1
 }
 
-export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
+export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
   const group=new Group(),light=streetLight(),pool=batches(group,undefined,light),people=company(group,pool.part,light),draw=figures(pool.part,people)
   const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined
+  const sunshine=terraces(pool.part,people,ground,ways,fronts)
   const digging=kerb(pool.part,people,ground,ways)
   const gatherings=popups(pool.part,visitSeed,ways,shine)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces,shine)
@@ -141,6 +144,7 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
     rave=gathering?.rave
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
+    if(sunshine(ctx,eye,clock,blocked))group.visible=true
     if(digging(ctx,eye,clock,blocked))group.visible=true
     if(setPieces(eye,ground,ctx,clock,blocked,
       s=>{
