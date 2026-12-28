@@ -13,9 +13,18 @@ test('Rautatientori retains pavilion, waiting-shelter, pavement and sign buffers
   Object.defineProperty(globalThis,'document',{configurable:true,value:{
     createElement(){return {getContext(){return context}}},
   }})
+  // Only a page paints its pictures late.
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:false})})
   let model:unknown
-  try{model=module.createTori()}
+  try{
+    model=module.createTori()
+    // The signs are painted when they are read for the graphics card.
+    assert.equal(words.length,0)
+    if(model&&typeof model==='object'&&'group' in model&&model.group instanceof Group)for(const {material} of model.group.children as Mesh[])
+      if(material instanceof MeshBasicMaterial)assert.ok(material.map?.image)
+  }
   finally{
+    Reflect.deleteProperty(globalThis,'matchMedia')
     if(doc)Object.defineProperty(globalThis,'document',doc)
     else Reflect.deleteProperty(globalThis,'document')
   }
