@@ -897,7 +897,20 @@ export class Flow{
     for(const t of touched){
       const line=turnLine(this.line(this.source[t]),this.line(this.goal[t]),30)
       if(!line)continue
-      // Keep the sample count, so cars already turning stay where they are.
+      // Paving can move the two ends of a bend apart. A car would
+      // cover the longer curve in the old time and jump across it.
+      // Keep its fraction of the turn, including the conflict distances.
+      const scale=line.length/l.length[t]
+      if(scale>1.3){  // same speed tolerance as turnLine
+        l.length[t]=line.length
+        for(let i=this.head[t];i>=0;i=this.behind[i])this.cars.s[i]*=scale
+        for(let j=0;j<this.clash[t].length;j++){
+          const u=this.clash[t][j]
+          this.first[t][j]*=scale
+          this.past[u][this.clash[u].indexOf(t)]*=scale
+        }
+      }
+      // The sample slots stay with the same turn.
       const n=l.count[t],m=line.x.length-1,at=l.first[t]
       for(let i=0;i<=n;i++){
         const f=i*m/n,j=Math.min(m-1,Math.floor(f)),u=f-j

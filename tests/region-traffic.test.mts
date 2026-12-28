@@ -237,6 +237,25 @@ test('two motorway carriageways that join let both queues through',()=>{
   assert.ok(longest<60,'a car stood for '+longest+' s')
 })
 
+test('a driver keeps the same speed when the loaded paving lengthens a bend',()=>{
+  let loaded=false
+  const site:Site={...flat,paving:(x,z)=>loaded?Math.abs((x<-15?z:-x)+4)<3?7:0:undefined}
+  const flow=new Flow(build([way([-500,0,0,0],4),way([0,0,0,500],4)],[-450,-450,450,450]),site,undefined,0)
+  flow.advance(at,0,0)
+  loaded=true
+  for(let i=1;i<=21;i++)flow.advance(at+i/10,0,0)
+  assert.ok(flow.accept(0,876,'car',466,5))
+  let old:FlowCar|undefined
+  for(let i=22;i<120;i++){
+    const clock=at+i/10
+    flow.advance(clock,0,0)
+    const [car]=flow.visible(clock,0,0)
+    if(old)assert.ok(Math.hypot(car.x-old.x,car.z-old.z)<=Math.max(car.speed,old.speed)*.13+.06)
+    old={...car}
+  }
+  assert.ok(old&&old.z>15)
+})
+
 test('lanes run straight on where the paving changes from one section to the next',()=>{
   // The map cuts the road at x=0, and the second half has a lay-by along one side.
   const roads=[way([-1500,0,0,0],4,{speed:19}),way([0,0,1500,0],4,{speed:19}),way([0,0,0,-600],1)]
