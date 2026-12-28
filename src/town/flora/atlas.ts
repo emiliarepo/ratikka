@@ -339,6 +339,70 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   }
 }
 
+/** A winter silhouette for each bearing. Split the leader at unequal
+ * heights, then divide the boughs towards the light. The root stays put. */
+function winterCrown(c:CanvasRenderingContext2D,kind:number,view:number){
+  const r=random(817+kind*113+view*41),birch=kind===0,street=view>=2
+  const lean=(r()-.5)*68,low=(street?277:352)+r()*34
+  const wood=birch?'#aaa59a':'#403a37'
+  c.lineCap='round'
+  function limb(x:number,y:number,u:number,v:number,a:number,b:number,colour:string){
+    // Round the top and shoulders into the gutter without cutting off
+    // the outer twigs. Shared endpoints must move together.
+    const inset=(v:number)=>v<142?19+123*Math.exp((v-142)/123):v
+    const side=(v:number)=>v<256?inset(v):512-inset(512-v)
+    x=side(x);u=side(u);y=inset(y);v=inset(v)
+    const dx=u-x,dy=v-y,len=Math.hypot(dx,dy)||1
+    x-=dx*a*.42/len;y-=dy*a*.42/len
+    const nx=-dy/len,ny=dx/len
+    c.fillStyle=colour
+    c.beginPath()
+    c.moveTo(x-nx*a,y-ny*a)
+    c.lineTo(x+nx*a,y+ny*a)
+    c.lineTo(u+nx*b,v+ny*b)
+    c.lineTo(u-nx*b,v-ny*b)
+    c.fill()
+    if(a>2&&Math.abs(dx)>.46*Math.abs(dy)&&r()<.83){
+      const f=r()*.22,g=.67+r()*.3
+      line(c,x+dx*f,y+dy*f-a*.74,x+dx*g,y+dy*g-b*.8,Math.max(2.6,a*.95),'#f2f6fa')
+    }
+  }
+  function fork(x:number,y:number,angle:number,length:number,radius:number,order:number){
+    const turn=(r()-.5)*.49
+    const colour=order>1?'#403b38':'#554e48'
+    for(let i=0;i<3;i++){
+      angle+=turn*.33+(r()-.5)*.29-Math.sin(angle)*(birch&&order<2?-.21:.12)
+      const u=x+Math.sin(angle)*length/3,v=y-Math.cos(angle)*length/3
+      const next=radius*(order?.81:.61)
+      limb(x,y,u,v,radius,next,colour)
+      if(order&&i===1){
+        const side=r()<.5?-1:1
+        fork(u,v,angle+side*(.42+r()*.7),length*(.45+r()*.29),Math.max(1.29,next*.69),order-1)
+      }
+      x=u;y=v;radius=next
+    }
+    if(!order)return
+    fork(x,y,angle+(r()-.5)*.42,length*(.55+r()*.3),Math.max(1.42,radius*.92),order-1)
+    if(r()<.73)fork(x,y,angle+(r()<.5?-1:1)*(.44+r()*.58),length*.58,Math.max(1.34,radius*.78),order-1)
+  }
+  let x=256,y=498,width=birch?8:11
+  const shoulder=.72+r()*.45
+  for(let i=0;i<13;i++){
+    const t=i/12,v=low-(low-128)*t,u=256+lean*(1-v/498)+(r()-.5)*(i?17:5)
+    const w=(birch?6:8)*(1-t*.79)
+    limb(x,y,u,v,width,w,wood)
+    if(birch)for(let k=0;k<5;k++){
+      const f=r(),left=x+(u-x)*f,top=y+(v-y)*f
+      line(c,left-w*.85,top,left+w*(r()-.25),top-.8,1+r()*2,'#514a44')
+    }
+    const sign=i%2?1:-1
+    const reach=sign<0?shoulder:1.9-shoulder
+    fork(u,v,sign*(.54+r()*.91)*(1-t*.48),(.69+r()*.42)*reach*(109-60*t*t),w*.63+1,3)
+    x=u;y=v;width=w
+  }
+  fork(x,y,lean*.008,33,2.4,2)
+}
+
 function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
   for(let i=0;i<16;i++) {
     if(i)yield
@@ -396,14 +460,15 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
       for(let slot=0,view=0;slot<4;){
         // Compact streets use one card. The three unused depth slices
         // in each of four cells hold a larger birch, lime and maple.
-        if(initialLevel.compact&&i<12&&slot<3&&season!=='winter'){
+        if(initialLevel.compact&&i<12&&slot<3){
           c.save()
           c.translate(slot%2*256,Math.floor(slot/2)*256)
           c.scale(.5,.5)
           c.beginPath()
           c.rect(14,14,484,484)
           c.clip()
-          roadside(c,sprays,slot,i-8,barkPhoto)
+          if(season==='winter')winterCrown(c,slot,i-8)
+          else roadside(c,sprays,slot,i-8,barkPhoto)
           c.restore()
           slot++
           yield
