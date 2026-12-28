@@ -1,3 +1,4 @@
+import '../render/measures.js'
 import {Stories} from '../life/stories.js'
 import {getItem,putItem} from '../ui/preferences.js'
 import {Grooves} from '../travel/bike-surface.js'
