@@ -168,3 +168,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A restored building changes shape at a distance | `tests/test_restore_ground.py` checks the same mesh and cuts in the tile and both skyline formats, and rejects mismatched sources. |
 | A retaining wall can bend a stair across its own path even when every height is unchanged | The diagonal flight in `tests/test_retaining_stage.py` checks the sideways shifts between two mapped walls, including both landings. |
 | Streets on rails cannot run from the area manifest alone | The first map job fetches `--ways`. `tests/test_map_checks.py` checks that this supplies the OSM file without downloading the survey. |
+| Open water stays blue-grey and reflects the sky | Compare `sea-above` and `sea-evening` in `qa.immersion` against the previous build. Check the bridge for a repeating grid and the bay for cloud reflections. |
