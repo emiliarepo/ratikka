@@ -35,6 +35,7 @@ export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}
 export class Streets {
   readonly room:RoadRoom
   private users:User[]=[]
+  readonly stopped:Box[]=[]
   private readonly clearance
   private bodies:Body[]=[]
   /** Whoever else stands or walks on the roads, for the next step. */
@@ -83,7 +84,7 @@ export class Streets {
   }
   /** Who stands in front of a tram. */
   blocker(t:Tram,dir=1){const id=this.clearance.blocker(t,dir)?.id;return id===undefined?this.cycles?.blocker(t,dir):Math.floor(id/2)}
-  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.clearance.refresh([])}
+  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.stopped.length=0;this.clearance.refresh([])}
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
@@ -135,6 +136,8 @@ export class Streets {
       const id=car.id*2+i
       return {id,p,prev:was.get(id)??p,speed:car.speed}
     }))
+    this.stopped.length=0
+    for(const {p,speed} of this.users)if(speed<.1)this.stopped.push(p)
     this.clearance.refresh(this.users)
     if(this.cycles){
       const around=this.users.map(({id,p,speed})=>({...p,id,speed,waitingFor:this.flow.riderAhead(Math.floor(id/2))}))
