@@ -80,7 +80,14 @@ def main():
     town, tv = OUT/'blend', 'scale=out_color_matrix=bt709:out_range=tv'
     film_, short = (OUT/f'cuts/vuorovali-{n}-{args.width}.mp4' for n in ('film', 'short'))
     if args.step == 'check':
-        print(*interval.check(interval.board())[0], sep='\n')
+        faults, _ = interval.check(interval.board())
+        for name, _, _, kind, text, small in interval.WORDS:
+            if name == 'borrow':
+                caption = film.words_kit.card(kind, text, small, args.width, town)
+                if caption.getbbox()[3] > caption.height/3:
+                    faults.append('Move the Senate Square caption into the sky above the bikes')
+        if faults:
+            raise SystemExit('\n'.join(faults))
     elif args.step == 'film':
         recorder(args, 'shoot', '--minutes', args.minutes)
         rest = left(args)
