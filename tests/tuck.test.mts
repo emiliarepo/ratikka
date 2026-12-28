@@ -46,3 +46,16 @@ test('numbers of every size come back exactly',()=>{
   tuckAway([record],['rows','flat','fine','mixed'])
   assert.deepEqual(record,before)
 })
+
+test('lists that are put away in two turns come back from both',()=>{
+  const row=record(),before={...row}
+  tuckAway([row],['rim','axis'])
+  tuckAway([row],['faces','rim','deep'])
+  assert.deepEqual({...row},before)
+  // What takes the place of a list can be put away as well.
+  row.rim=[[5,6,7]]
+  tuckAway([row],['rim'])
+  assert.deepEqual(row.rim,[[5,6,7]])
+  assert.deepEqual(row.axis,before.axis)
+  assert.deepEqual(altered(row,{way:'w3'}).rim,[[5,6,7]])
+})

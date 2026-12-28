@@ -50,18 +50,21 @@ export function lowRoofs(paths:unknown){
     const list=[...corners.values()],xs=list.map(p=>p[0]),zs=list.map(p=>p[2])
     if(list.length)bands.push({x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs),corners:list})
   }
-  // Other streets can pass over the same railway on a bridge.
-  const near=(p:Place,by:number)=>bands.filter(b=>p.x>b.x0-by&&p.x<b.x1+by&&p.z>b.z0-by&&p.z<b.z1+by&&b.corners[0][1]>p.y+2)
-  const over=(p:Place,by:number)=>bridges.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<b.size+by&&b.under(p.x,p.z)>p.y+2)
+  // Other streets can pass over the same railway on a bridge. Every point of the wires asks, so nothing is made for an answer.
+  const near=(b:Band,p:Place,by:number)=>p.x>b.x0-by&&p.x<b.x1+by&&p.z>b.z0-by&&p.z<b.z1+by&&b.corners[0][1]>p.y+2
+  const over=(b:ReturnType<typeof lowBridge>,p:Place,by:number)=>Math.hypot(b.x-p.x,b.z-p.z)<b.size+by&&b.under(p.x,p.z)>p.y+2
   return {
     /** Suspension wires and masts need more room than the roof leaves. */
-    covered:(p:Place)=>near(p,10).some(b=>b.corners.some(c=>Math.hypot(c[0]-p.x,c[2]-p.z)<10))||
-      over(p,10).some(b=>b.under(p.x,p.z)<p.y+airy&&b.away(p.x,p.z)<10),
+    covered(p:Place){
+      for(const b of bands)if(near(b,p,10))for(const c of b.corners)if(Math.hypot(c[0]-p.x,c[2]-p.z)<10)return true
+      for(const b of bridges)if(over(b,p,10)&&b.under(p.x,p.z)<p.y+airy&&b.away(p.x,p.z)<10)return true
+      return false
+    },
     contactHeight(p:Place){
       let h=free
-      for(const b of near(p,reach))for(const [x,y,z] of b.corners)
-        h=Math.min(h,y-drop-p.y+climb*Math.max(0,Math.hypot(x-p.x,z-p.z)-flat))
-      for(const b of over(p,reach))h=Math.min(h,b.under(p.x,p.z)-hang-p.y+climb*Math.max(0,b.away(p.x,p.z)-flat))
+      for(const b of bands)if(near(b,p,reach))for(const c of b.corners)
+        h=Math.min(h,c[1]-drop-p.y+climb*Math.max(0,Math.hypot(c[0]-p.x,c[2]-p.z)-flat))
+      for(const b of bridges)if(over(b,p,reach))h=Math.min(h,b.under(p.x,p.z)-hang-p.y+climb*Math.max(0,b.away(p.x,p.z)-flat))
       return h
     }
   }
