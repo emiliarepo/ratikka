@@ -5,7 +5,7 @@ import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
+  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,step,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -348,10 +348,10 @@ export function createGround(u:GroundUniforms){
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.89).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(-.29).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        a.assign(grit.add(1).mul(smoothstep(.07,.58,polish).mul(-.49).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
-          const old=smoothstep(.31,.58,scatter.mul(.7).add(patina.mul(.3))).toVar()
+          const old=smoothstep(.17,.52,scatter.mul(.7).add(patina.mul(.3))).toVar()
           If(old.greaterThan(.01),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
@@ -361,7 +361,7 @@ export function createGround(u:GroundUniforms){
             const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
             const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(3.1).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            a.mulAssign(mended.mul(5.2).add(1).max(.24).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -508,7 +508,7 @@ export function createGround(u:GroundUniforms){
             const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
             const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
             const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
-            const low=max(polish.sqrt().mul(.135),max(gutter,drainage).mul(.29))
+            const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
             depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
           })
           look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail))
@@ -693,23 +693,27 @@ export function createGround(u:GroundUniforms){
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
-    // Repairs are laid along short saw cuts. Vary their size, bearing
-    // and presence by cell and weather the seam with fixed ground grain.
-    if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
-      const grid=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415))).div(5.8)
+    // A trench leaves a long, saw-cut repair with a bead of sealant.
+    // Keep the aggregate from the scan visible through the newer binder.
+    If(among(id,7,24).and(reach.lessThan(32)).and(snow.lessThan(.01)),()=>{
+      const grid=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415))).div(6.4)
       const seed=chance(floor(grid)).toVar()
-      const local=fract(grid).sub(.5).mul(5.8).toVar()
-      const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
-      If(seed.greaterThan(.71),()=>{
-        const d=abs(local).sub(vec2(seed.mul(1.7),seed.mul(3).sub(1.84)))
-        const edge=max(d.x,d.y).add(speck.sub(.5).mul(.092)).add(fines.x.sub(.5).mul(.042))
-        const rim=one.sub(smoothstep(.01,width.add(.026),abs(edge))).mul(min(1,float(.035).div(width)))
+      If(seed.greaterThan(.42),()=>{
+        const local=fract(grid).sub(.5).mul(6.4).toVar()
+        const along=select(seed.greaterThan(.72),local.xy,local.yx)
+        const offset=fract(seed.mul(9)).sub(.5).mul(3)
+        const d=abs(along.add(vec2(0,offset))).sub(vec2(seed.mul(2).add(.91),fract(seed.mul(7)).add(.37)))
+        const edge=max(d.x,d.y).add(speck.sub(.5).mul(.13)).add(fines.x.sub(.5).mul(.052)).toVar()
+        const width=max(.006,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
+        const rim=one.sub(smoothstep(.013,width.add(.039),abs(edge))).mul(min(1,float(.047).div(width)))
         const inside=one.sub(smoothstep(width.negate(),width,edge))
-        const patch=vec3(.093,.089,.083).mul(stain.mul(.45).add(.71)).mul(g.mul(.9).add(.55))
-        albedo.assign(mix(albedo,patch,inside.mul(clear).mul(.82)))
-        albedo.mulAssign(one.sub(rim.mul(clear).mul(.74)))
-        look.lean.mulAssign(one.sub(inside.mul(clear).mul(.68)))
+        const binder=mix(vec3(.39,.42,.46),vec3(1.48,1.42,1.32),step(.82,seed))
+        albedo.mulAssign(mix(vec3(1),binder,inside.mul(clear)).mul(one.sub(rim.mul(clear).mul(.83))))
+        look.lean.mulAssign(one.sub(inside.mul(clear).mul(.52)))
       })
+    })
+    if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
+      const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
       // Loose road grit and windblown leaves settle along the kerb.
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
       If(border.greaterThan(.015),()=>{
@@ -799,7 +803,7 @@ export function createGround(u:GroundUniforms){
       const light=luminance(albedo).toVar()
       const clean=mix(vec3(light),albedo,select(sett,.68,.81))
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
-      const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.49,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
+      const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
       albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
     })
     // Road granite takes up tyre rubber on both sides of the rails.
