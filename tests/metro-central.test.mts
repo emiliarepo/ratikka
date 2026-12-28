@@ -4,7 +4,7 @@ import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
-import {createStations} from '../web/stations/parts/platforms/index.js'
+import {createStations,onStreet} from '../web/stations/parts/platforms/index.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {centralPlatform} from '../web/stations/metro/central/platform.js'
 import {PassageWalk} from './fixtures/passage-walk.mjs'
@@ -193,3 +193,10 @@ test('a street tram leaves deep platforms unbuilt and a walker gets them a littl
   assert.ok(halls.group.children.find(o=>o.name==='Kamppi')?.visible)
   halls.dispose()
 }))
+
+test('a deep platform rests while the player is in the street away from its doors',()=>{
+  const doors=[{x:0,y:4,z:0},{x:100,y:6,z:0}] as Parameters<typeof onStreet>[0]
+  assert.equal(onStreet(doors,50,5,0),true)
+  assert.equal(onStreet(doors,20,5,0),false,'by a door')
+  assert.equal(onStreet(doors,50,-3,0),false,'in the ticket hall')
+})

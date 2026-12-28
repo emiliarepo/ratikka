@@ -5,12 +5,12 @@ import {drawnPicture,shrunk} from '../web/render/drawn.js'
 import {Sheets} from '../web/render/gpu/sheets.js'
 
 /** A card, and an eye that rides along x past a sign three metres wide at the origin. */
-function street(width=1024,y=0){
+function street(width=1024,y=0,shop=false){
   const names={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({drawImage(){}})})}}
   for(const [name,value] of Object.entries(names))Object.defineProperty(globalThis,name,{configurable:true,value})
   let now=0
   const map=drawnPicture(width,width,function*(){yield})
-  const sign=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshBasicMaterial({map})),card=new Set<T.Texture>(),sent:boolean[]=[]
+  const sign=new T.Mesh(new T.PlaneGeometry(3,3),Object.assign(new T.MeshBasicMaterial(),shop?{sheet:map}:{map})),card=new Set<T.Texture>(),sent:boolean[]=[]
   sign.position.y=y
   sign.updateMatrixWorld()
   const camera=new T.PerspectiveCamera(60,1,.1,1000),send=()=>{card.add(map);sent.push(shrunk(map).small)}
@@ -70,4 +70,11 @@ test('a sheet that is no longer on the card is forgotten',()=>{
   g.sheets.drawn([])
   g.ride(5,0)
   assert.deepEqual(g.sent,[true])
+})
+
+test('the names of shops, which their material calls a sheet, are treated alike',()=>{
+  const g=street(1024,0,true)
+  g.first(200)
+  g.ride(20,1)
+  assert.deepEqual(g.sent,[true,false])
 })

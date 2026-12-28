@@ -660,6 +660,12 @@ export interface PlatformFittings {
   readonly sornainen?:SornainenNorthApron
 }
 
+/** Metres around a street door from where its stairs can be seen. */
+const DOORWAY=30
+/** Whether somebody stands in the street, away from all the doors of a station. */
+export const onStreet=(doors:Station['entrances'],x:number,y:number,z:number)=>
+  y>Math.min(...doors.map(door=>door.y))-1.5&&doors.every(door=>Math.hypot(door.x-x,door.z-z)>DOORWAY)
+
 export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),fittings:PlatformFittings={},defer=false,builder=works){
   const externalTapiola=fittings.tapiola
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
@@ -706,7 +712,7 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
       // Nobody sees a deep platform from the street. A walker can reach it, and has the way down for building it.
       const above=y>centre[1]+DEEP
       room.visit(distance,near&&!above,distance<builder.begin&&!(aboard&&above))
-      host.visible=near&&!!room.live
+      host.visible=near&&!!room.live&&!(above&&onStreet(station.entrances,x,y,z))
     }}]
   })
   for(const room of rooms)group.add(room.group)
