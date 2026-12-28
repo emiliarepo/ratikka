@@ -1,5 +1,5 @@
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
-import {sampleTileHabitats, type Habitat} from './habitat.js'
+import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
 import {trackIndex, type Line} from './tracks.js'
 import {settle, stepAnimal, type Animal, type WildlifeThreat} from './motion.js'
 import {maxVisible, wildlifeRenderer} from './renderer.js'
@@ -15,6 +15,7 @@ export interface WildlifeFrame {
   season: string
   detail: number
   mobile: boolean
+  fronts?: unknown
   threats: readonly WildlifeThreat[]
 }
 
@@ -28,9 +29,10 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
   let cache = new WeakMap<Tile, Animal[]>()
   let season = ''
   function update(frame: WildlifeFrame) {
-    if (season !== frame.season) {
+    const period = gathering(frame.season, frame.clock) ? 'autumn dusk' : frame.season
+    if (season !== period) {
       cache = new WeakMap()
-      season = frame.season
+      season = period
     }
     const {focus, forward, detail, mobile, clock} = frame
     const light = detail === 0 || mobile
@@ -46,7 +48,7 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
       if (!tile) continue
       let list = cache.get(tile)
       if (!list) {
-        list = sampleTileHabitats(ground, tx, tz, season, clock).map(sample => settle(ground, sample))
+        list = sampleTileHabitats(ground, tx, tz, frame.season, clock, frame.fronts).map(sample => settle(ground, sample))
         cache.set(tile, list)
       }
       for (const a of list) {

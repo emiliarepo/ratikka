@@ -203,3 +203,14 @@ test('a rail crossing a block corner protects the adjacent cells on each level',
   assert.equal(tracks(-38,-26,4),false)
   assert.equal(tracks(-24,-24,4),true)
 })
+
+test('jackdaws gather at autumn dusk and summer geese graze by water',()=>{
+  const lawn=flatGround('meadow')
+  const flock=(season:string,hour:number)=>sampleTileHabitats(lawn,0,0,season,hour*3600)
+  assert.ok(flock('autumn',17).filter(a=>a.species==='jackdaw').length>=4)
+  assert.ok(!flock('autumn',12).some(a=>a.species==='jackdaw'))
+  assert.ok(!flock('summer',17).some(a=>a.species==='goose'))
+  const coast={surface(x:number,z:number){return {...lawn.surface(x,z),kind:x<85?'water':'meadow',y:0,id:255}}}
+  assert.ok(sampleTileHabitats(coast,0,0,'summer').some(a=>a.species==='goose'&&!a.swimming))
+  assert.ok(!sampleTileHabitats(coast,0,0,'winter').some(a=>a.species==='goose'))
+})
