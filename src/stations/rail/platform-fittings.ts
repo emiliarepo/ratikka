@@ -42,7 +42,7 @@ const APART=9
 // Across the board, one support on the display and one on the clock.
 const rods=[-.95,.78] as const
 /** What a reader looks through: metres from a board, to each side of its middle, and between their eyes and the board. */
-const READ=[-5,5] as const,ACROSS=.9,EYES=[1.7,2.36] as const
+const READ=[-5,5] as const,ACROSS=.9,EYES=[1.7,2.65] as const
 /** How far a board may move towards an edge of the platform when pillars stand along the middle. */
 const ASIDE=[0,1.4,-1.4]
 const REACH=150,POSTS=21,LIT=11,WAY=5
@@ -140,7 +140,9 @@ const cell=(v:number)=>Math.floor(v/CELL)
 /** Find what already stands near the spots, and the seats that are there. */
 export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
   const found:Point[]=[],all=new Box3(),triangle=new Triangle(),bounds=new Box3(),centre=new Vector3()
-  const view=new Box3(),turned=new Triangle()
+  const view=new Box3(new Vector3(-ACROSS,EYES[0],READ[0]),new Vector3(ACROSS,2.36,READ[1]))
+  // In the last metre the sightline rises past the bottom of the display to the text.
+  const text=new Box3(new Vector3(.42-.8,2.36,-1),new Vector3(.42+.8,EYES[1],1)),turned=new Triangle()
   // Keep one reference per spot. Most of a station is roof or floor, where
   // only the supports directly over a spot can matter.
   const columns=new Map<number,Map<number,Spot[]>>()
@@ -225,8 +227,7 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
           const {tx:a,tz:b}=spot.board
           for(const [from,to] of [[triangle.a,turned.a],[triangle.b,turned.b],[triangle.c,turned.c]])
             to.set((from.x-x)*b-(from.z-z)*a,from.y-y,(from.x-x)*a+(from.z-z)*b)
-          view.min.set(-ACROSS,EYES[0],READ[0]);view.max.set(ACROSS,EYES[1],READ[1])
-          if(view.intersectsTriangle(turned))spot.hidden=true
+          if(view.intersectsTriangle(turned)||text.intersectsTriangle(turned))spot.hidden=true
         }
         if(spot.board&&y1>y+2.94&&x0<=x+1&&x1>=x-1&&z0<=z+1&&z1>=z-1){
           const {tx,tz,supports}=spot.board

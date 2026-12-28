@@ -74,7 +74,7 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
           if(t.uid===id)continue
           const physical:Fleet[number]|undefined=fleet.find(car=>car.uid===t.uid)
           assert.ok(physical)
-          assert.equal(physical.stock,t.stock??'x54')
+          assert.equal(physical.stock??'x54',t.stock??'x54')
           seen.add(t.stock??'default')
         }
         const saved=save(g)

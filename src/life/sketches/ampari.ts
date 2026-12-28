@@ -21,7 +21,7 @@ export function queuePlace(n:number){
  * to ask what the queue was for. The queue stays, on principle.
  */
 export const ampari:Scene={
-  id:'ampari',station:'Kivistö',x:-5408,y:55.51,z:-16142,yaw:.5,room:7.4,length:44,
+  id:'ampari',station:'Kivistö',x:-5418,y:55.73,z:-16128,yaw:.5,room:7.4,length:44,
   gate:{fromHour:8,toHour:18},
   build(part){
     const bucket=bucketPart(part,STOCK)

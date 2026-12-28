@@ -222,14 +222,15 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   if(ids.has('w479888077')){
     const p=malmi
     // The south end leads down from the road bridge, whose railing is open here.
-    const road=23.66
-    route(p,'w25701122',2.8,33,[-.6,18.46,-60],[-.8,road,-73.3])
+    const road=24.44,footway=26.03
+    route(p,'w25701122',2.8,38,[-.6,18.46,-60],[-.8,road,-73.3])
     route(p,'w34939391',5.4,0,[.5,road,-73.3],[.5,road,-75.2])
     route(p,'Eteläpää ylhäällä',8.3,0,[-.95,road,-74.95],[-.95,road,-77.9])
     route(p,'w34939389',2.6,0,[2.05,road,-77.9],[2.05,road+.01,-81.4])
-    for(const [[r,s],[u,v]] of [[[3.2,-73.4],[3.2,-77.9]],[[3.35,-77.9],[3.35,-81.6]],[[.75,-77.9],[.75,-80.7]],
-      [[.75,-77.9],[-5.1,-77.9]],[[-5.1,-77.9],[-5.1,-75.3]],[[3.2,-73.4],[.75,-73.4]]] as const){
-      const n=Math.ceil(Math.hypot(u-r,v-s)/1.6),at=(i:number,h:number)=>xyz(p,r+(u-r)*i/n,road+h,s+(v-s)*i/n)
+    for(const [[r,s],[u,v],height=road] of [[[3.2,-73.4],[3.2,-77.9]],[[3.35,-77.9],[3.35,-81.6]],[[.75,-77.9],[.75,-80.7]],
+      [[.75,-77.9],[-5.1,-77.9]],[[-5.1,-77.9],[-5.1,-75.3]],[[3.2,-73.4],[.75,-73.4]],
+      [[-4.9,-123],[-4.9,-118.3],footway],[[-2.5,-123],[-2.5,-120.9],footway]] as const){
+      const n=Math.ceil(Math.hypot(u-r,v-s)/1.6),at=(i:number,h:number)=>xyz(p,r+(u-r)*i/n,height+h,s+(v-s)*i/n)
       for(let i=0;i<=n;i++)m.beam(at(i,-.1),at(i,1.1),.06,.06,steel)
       for(const h of [.3,.7,1.1])m.beam(at(0,h),at(n,h),h>1?.07:.035,h>1?.07:.035,steel)
     }
@@ -266,8 +267,8 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
       car(p,'n'+id,r,86,-1,26,y,['Asemasilta',r<0?'Ylä-Malmi':'Ala-Malmi'])
     }
     // The lift from Malmin asematie opens to the footway along the road.
-    car(p,'n12589924677',-3.7,-124.2,1,23.9,17.7,['Kirkonkyläntie','Malmin asematie'])
-    route(p,'w1360067969',2.4,0,[-3.7,23.9,-123.2],[-3.7,23.9,-118.6])
+    car(p,'n12589924677',-3.7,-124.2,1,footway,17.7,['Kirkonkyläntie','Malmin asematie'])
+    route(p,'w1360067969',2.4,0,[-3.7,footway,-123.2],[-3.7,footway,-118.6])
     route(p,'w1360067968',2.5,0,[-3.7,17.7,-125.2],[-3.7,17.7,-131])
     for(const s of [-44,-12,24,49])for(const side of [-1,1])
       platformBoard(root,m,p,side*1.72,21.14,s,side<0?'3':'4','Malmi','Malm')

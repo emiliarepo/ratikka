@@ -1,3 +1,4 @@
+import {mockCanvas} from './station-canvas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -20,9 +21,7 @@ const REACH=25
 const skip=!routes.some(([key])=>key==='A-0')&&'no city with trains on the coast line'
 /** All railway stations, and where those of the coast line are. */
 const built=()=>{
-  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  mockCanvas()
   const rata=createRata(paths)
   assert(rata)
   const mapped=asRecord(paths?.rata,'railway').islands,islands=Array.isArray(mapped)?mapped.map(i=>asRecord(i,'platform')):[]

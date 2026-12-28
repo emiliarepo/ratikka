@@ -1,3 +1,4 @@
+import {mockCanvas} from './station-canvas.mjs'
 import {complete} from '../web/core/works.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -34,10 +35,7 @@ type Paths={rata?:{islands:Island[],lines:{points:[number,number,number][]}[]},y
 const TALL=.55
 
 function world(){
-  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
-    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  mockCanvas()
   const paths=read('paths') as Paths,rata=createRata(paths,true)
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths,section)
   if(rata)ground.rata=rata
