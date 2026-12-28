@@ -4,7 +4,7 @@ import {bool,property} from 'three/tsl'
 import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
-import {roomLights,streetRoomKind} from '../web/town/buildings/shopfronts/room.js'
+import {roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
@@ -73,5 +73,13 @@ test('street rooms vary by building and keep one bright bay in three',()=>{
       const lights=row.map((_,bay)=>valueOf(lamp,{house,bay})[0])
       for(const state of [0,1,2])assert.equal(lights.filter(n=>n===state).length,8)
     }
+  }
+})
+
+test('upper floors have desks in offices and curtains or books at home',()=>{
+  for(const office of [true,false]){
+    const kind=upstairsKind(at('seed'),bool(office))
+    const row=[.05,.25,.63,.95].map(seed=>valueOf(kind,{seed})[0])
+    assert.deepEqual(row,office?[0,0,1,1]:[11,2,3,3])
   }
 })

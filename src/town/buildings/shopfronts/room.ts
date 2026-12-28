@@ -121,10 +121,23 @@ function paint(c:CanvasRenderingContext2D,house=false){
               rect(10,y,95,4,wood)
             }
           }
-          rect(149,66,73,55,dark)
-          rect(153,70,65,47,cream)
-          rect(160,77,51,33,'#658a91')
-          shape('#314546',[160,102],[178,86],[194,98],[211,91],[211,110],[160,110])
+          // Leave some plaster bare. The prints share the room drawing,
+          // so changing a frame never adds work to the glass shader.
+          if(kind%4!==1){
+            const x=kind%3===0?149:168,y=kind%3===1?52:77
+            const w=kind%3===0?78:54,h=kind%3===1?77:49
+            rect(x,y,w,h,other?wood:dark)
+            rect(x+3,y+3,w-6,h-6,cream)
+            rect(x+8,y+8,w-16,h-16,kind%3===2?'#b77452':'#658a91')
+            if(kind%3===0)shape('#314546',[x+8,y+30],[x+26,y+16],[x+42,y+32],[x+w-8,y+23],[x+w-8,y+h-8],[x+8,y+h-8])
+            else if(kind%3===1){
+              disc(x+25,y+27,11,'#ebc781')
+              rect(x+8,y+47,w-16,22,'#224555')
+            }else{
+              disc(x+31,y+20,10,'#edc389')
+              rect(x+13,y+15,7,26,'#344448')
+            }
+          }
           rect(121,160,119,38,wood)
           rect(120,158,121,4,cream)
           lampOver(128,49,other?'#894f37':'#3b4545')
@@ -225,8 +238,12 @@ function paint(c:CanvasRenderingContext2D,house=false){
           rect(204,0,1,end+37,cream)
           disc(205,end+38,2,dark,5)
         }
-        const x=pair===1?150:52,y=pair===1?208:247
-        if(pair===1||kind===0||kind===6){
+        const x=pair===1?157:kind===0?47:198,y=pair===1?208:247
+        if(kind===2||kind===0||kind===6){
+          c.translate(x,y)
+          const scale=kind===2?.86:kind===0?.67:1
+          c.scale(scale,scale)
+          c.translate(-x,-y)
           shape('#9c5334',[x-20,y-33],[x+20,y-33],[x+15,y],[x-15,y])
           rect(x-22,y-36,44,7,'#bf714a')
           rect(x-2,y-87,4,52,'#394d33')
@@ -573,15 +590,22 @@ export function roomLights(house:F,bay:F){
   return floor(fract(house.add(bay.div(3))).mul(3))
 }
 
+// Upstairs the same sheet supplies desks, bookcases and curtains.
+export function upstairsKind(seed:F,office:Node<'bool'>){
+  const pair=step(.5,seed)
+  return select(office,pair,select(seed.lessThan(.17),11,pair.add(2)))
+}
+
 let rooms:TextureNode|undefined
 /** Reuse the shop drawings and their two depths. */
-export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,night:F,pixel:F){
+export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,night:F,pixel:F,upper?:Node<'bool'>,seed:F=house){
   if(!rooms){
     const map=drawnPicture(576,864,c=>{c.scale(.5625,.5625);paint(c,true)})
     map.colorSpace=SRGBColorSpace
     rooms=texture(map)
   }
-  const sheet=rooms,kind=streetRoomKind(house,bay,business).toVar()
+  const sheet=rooms,street=streetRoomKind(house,bay,business)
+  const kind=(upper?select(upper,upstairsKind(seed,business),street):street).toVar()
   const origin=vec2(mod(kind,4),float(5).sub(floor(kind.div(4)))).toVar()
   const flip=fract(bay.mul(.38).add(house)).lessThan(.5)
   function layer(depth:number,row:number){
@@ -592,8 +616,9 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
   }
   const back=layer(.31,0),front=layer(.069,-3)
   const colour=mix(back.rgb,front.rgb,front.a).toVar()
-  const state=roomLights(house,bay).toVar()
+  const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
-  const warm=vec3(1,.51,.19).mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
+  const bulb=upper?select(upper.and(seed.greaterThan(.71)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
+  const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
   return colour.mul(mix(vec3(.44,.45,.46),warm,night))
 }
