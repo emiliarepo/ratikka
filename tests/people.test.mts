@@ -410,3 +410,30 @@ test('a winter passenger regains close detail after the previous neighbours leav
     assert.ok(corners(life.group).length>rooms[1].vertices)
   }finally{setSmallCrowd(false);life.dispose()}
 })
+
+test('dogs share the ground shade and keep opposite diagonal paws planted',async()=>{
+  const {Group,Matrix4}=await import('three')
+  const {batches}=await import('../web/life/people/kit.js')
+  const {dogs}=await import('../web/life/people/dog.js')
+  const group=new Group(),pool=batches(group),base=new Matrix4()
+  const shade=pool.part(4,({box})=>box(0,0,0,0,1,.001,1),'shade')
+  const draw=dogs(pool.part,shade)
+  for(let breed=0;breed<4;breed++){
+    pool.reset()
+    draw(base,breed,{side:.38,rise:.07,sniff:false},0,false)
+    pool.flush()
+    const shadow=group.children.find(o=>o.name==='Foot shadows')!.children[0] as InstancedMesh
+    assert.equal(shadow.count,3)
+    const feet:number[]=[]
+    for(const mesh of group.children)if(mesh instanceof InstancedMesh)
+      for(let i=0;i<mesh.count;i++){
+        const m=new Matrix4()
+        mesh.getMatrixAt(i,m)
+        assert.ok(m.elements.every(Number.isFinite))
+        const y=m.elements[13]
+        if(y<.115&&Math.abs(m.elements[12]-.38)>.03)feet.push(m.elements[14])
+      }
+    assert.ok(feet.some(z=>z<-.78)&&feet.some(z=>z>-.78))
+  }
+  pool.dispose()
+})

@@ -1,3 +1,4 @@
+import {stairwell} from './stairwell.js'
 import {terraces} from './fronts.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {streetLight} from '../../render/lamplight.js'
@@ -97,6 +98,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
   group.name='Hetki'
   let rave:Rave|undefined
   const sunshine=terraces(pool.part,people,ground,ways,fronts)
+  const neighbour=stairwell(pool.part,people,ground,ways,fronts)
   const gatherings=popups(pool.part,visitSeed,ways,shine)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces,shine)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
@@ -143,6 +145,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     if(gathering)group.visible=true
     const blocked=(p:Point,r:number)=>!!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))
     if(sunshine(ctx,eye,clock,blocked))group.visible=true
+    if(neighbour(ctx,eye,clock,game?.walker??ctx.walker))group.visible=true
     if(setPieces(eye,ground,ctx,clock,blocked,
       s=>{
         const d=(s.x-eye.x)**2+(s.y+1.5-eye.y)**2+(s.z-eye.z)**2

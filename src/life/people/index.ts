@@ -34,6 +34,7 @@ export interface StreetPerson extends MovingActor {
   lamps?:number
   /** A walking stick in the right hand, a pram to push, or a wheelchair to sit in with the pose `sit`. */
   aid?:Aid
+  dog?:import('./dog.js').Dog
   /** How steeply the ground rises under the pram ahead, as an angle. */
   climb?:number
   /** Where the pram is, in the frame of its owner, when they do not walk straight behind it. */
