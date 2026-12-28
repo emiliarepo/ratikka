@@ -29,7 +29,7 @@ export function hash(text:string){
   n=Math.imul(n^(n>>>15),0x846ca68b)
   return (n^(n>>>16))>>>0
 }
-function apart(x:number,z:number,[a,b,c,d]:readonly [number,number,number,number]){
+export function apart(x:number,z:number,[a,b,c,d]:readonly [number,number,number,number]){
   const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
   return Math.hypot(a+u*t-x,b+v*t-z)
 }
