@@ -10,10 +10,10 @@ import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumb
 import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
 import {stepWalker} from '../core/stride.js'
-import {Courtesy,type Courteous} from './courtesy.js'
+import {Courtesy,PATIENCE,type Courteous} from './courtesy.js'
 import type {Priority,RoadUser} from './signals.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
-import {Solids,type Bystander,type SolidGround} from '../town/ground/solids.js'
+import {Solids,playerId,type Bystander,type SolidGround} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
 import type {DrivenCar,Wait} from './driver-shift.js'
@@ -260,7 +260,8 @@ export class Session{
   private brake=Infinity
   clock:number
   separation:Separation
-  roads?:{begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly RoadTram[],focus?:{x:number,z:number},clock?:number):void}
+  private bikeWait=0
+  roads?:{waitingFor?(id:number):boolean,clearForBike?(at:Position):boolean,begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly RoadTram[],focus?:{x:number,z:number},clock?:number):void}
   /** Tram signals. Timetable trams obey them, and a driver can fail to. */
   signals?:Priority
   /** Everybody on the streets nearby, for the signals to see. */
@@ -1051,7 +1052,7 @@ export class Session{
   /** The driver has waited long enough and sees the player to the side. */
   private help(walker:Position){
     const {ground}=this
-    if(!ground?.surface||!this.aside.help(walker,this.vehiclesNear(walker),ground,this.tracks,this.vacant))return false
+    if(!ground?.surface||!this.aside.help(walker,this.vehiclesNear(walker),ground,this.tracks,p=>this.vacant(p)&&(!this.bicycle||this.roads?.clearForBike?.(p)!==false)))return false
     this.velocity=zero()
     return true
   }
@@ -1132,6 +1133,13 @@ export class Session{
     if(this.mode!=='ride')this.refresh()
     if(this.mode==='ride'&&dt>TICK+1e-9)this.advanceRoadsBetween(before,own,dt)
     else this.advanceRoads(dt)
+    if(this.walking&&this.walker&&this.bicycle?.speed===0&&this.roads?.waitingFor?.(playerId)){
+      this.bikeWait+=dt
+      if(this.bikeWait>=PATIENCE){
+        this.help(this.walker)
+        this.bikeWait=0
+      }
+    }else this.bikeWait=0
     if(!this.walking){this.aside.reset();this.courtesy.reset()}
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.

@@ -56,6 +56,17 @@ function replay(hz:number,seconds:number,at:(clock:number,game:Session)=>{x:numb
 }
 
 for(const hz of [15,60]){
+  test(`${hz} Hz: a stopped cyclist makes room for a waiting driver`,()=>{
+    const station={...stations[0],x:300,z:5}
+    const {game}=replay(hz,PATIENCE+3,(_,g)=>{
+      if(g.bicycle)return
+      g.bikesEnabled=true
+      g.hire.use({label:'Take a bike',station,near:0},g.walker!)
+      g.roads={advance(){},room:()=>Infinity,waitingFor:()=>true,clearForBike:p=>p.z>=7}
+      return {x:300,z:5}
+    })
+    assert.ok(game.walker!.z>=7)
+  })
   test(`${hz} Hz: a stopped cyclist hears the tram and cannot hold it up for good`,()=>{
     const station={...stations[0],x:300,z:0}
     const {game,seen}=replay(hz,75,(time,g)=>{
