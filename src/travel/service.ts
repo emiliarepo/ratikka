@@ -149,7 +149,7 @@ const here={} as Pose
  *  surveyed points is not one of them, so trains are held only by the way the line turns over 100 m. */
 function bend(route: Route,s: number,curvature: number){
   if(route.vehicle!=='sm5')return Math.sqrt(1.02/Math.max(.0005,Math.abs(curvature)))
-  const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.pose(b,0,here).bearing-route.pose(a,0,here).bearing
+  const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.run(b,here).bearing-route.run(a,here).bearing
   return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
 }
 
@@ -175,7 +175,7 @@ export class RunSection {
     this.ds=this.length/n
     this.v=new Float64Array(n+1)
     for(let j=from?0:1;j<(to?n+1:n);j++){
-      const {limit:signed,grade,curvature}=route.pose(this.start+j*this.ds,0,here)
+      const {limit:signed,grade,curvature}=route.run(this.start+j*this.ds,here)
       const limit=Math.min(signed/3.6*.991,bend(route,start+j*this.ds,curvature))
       const acceleration=clamp(1.11-grade*7,.7,1.2)
       this.v[j]=j?Math.min(limit, Math.sqrt(this.v[j-1]**2+2*this.ds*acceleration)):limit

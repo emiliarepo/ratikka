@@ -35,6 +35,18 @@ abstract class Rows {
     }
     return NaN
   }
+  /** The values of the rows from here on, as many as `out` has room for. */
+  read(from:number,out:Float64Array){
+    const {width}=this
+    let at=0
+    for(const part of this.parts){
+      if(from>=part.count){from-=part.count;continue}
+      const {store,unit}=part
+      for(let i=(part.from+from)*width,end=(part.from+part.count)*width;i<end&&at<out.length;)out[at++]=store[i++]/unit
+      if(at===out.length)return
+      from=0
+    }
+  }
   /** Whether both runs of rows are the very same stored numbers. */
   shares(from:number,count:number,other:Rows,at:number){
     const a=this.home(from,count),b=other.home(at,count)
