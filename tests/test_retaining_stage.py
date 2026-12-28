@@ -523,3 +523,29 @@ def test_a_path_along_a_mapped_wall_keeps_its_level_and_the_wall():
     distance = x-70-.2*(z-12)
     beside = (z > 20) & (z < 160) & (abs(distance) < .95)
     assert np.max(abs(distance+dx-.2*dz)[beside]) < .08
+
+
+def test_siniviiva_opens_at_the_last_centimetres_of_the_approach():
+    # w5231855 misses the wall by 2 cm where w5231865 enters its tunnel.
+    end = (-783.838, -3602.652)
+    approach = sh.LineString([(-785.05, -3607), end])
+    tunnel = sh.LineString([end, (-775.486, -3570.344)])
+    ways = rw.Ways([approach], [.95], tunnels={'w5231865': (tunnel, .95)})
+    wall = np.array([[-782.04, -3603.05, 21.52, 23.78], [-783.51, -3602.72, 21.35, 23.25],
+                     [-784.47, -3602.45, 21.4, 23.12], [-786.85, -3601.71, 21.94, 23.88]])
+    pieces = rw.parted(wall, ways.openings(wall))
+    assert pieces and all(rw.outline(piece[:, :2]).distance(sh.Point(end)) > .95 for piece in pieces)
+    # A wall along the bank and another over the buried stretch both stay.
+    assert not ways.openings(np.array([[-787, -3603, 21, 24], [-786, -3599, 21, 24]]))
+    assert not ways.openings(np.array([[-786, -3585, 23, 26], [-775, -3585, 23, 26]]))
+
+
+def test_a_path_to_a_tunnel_keeps_the_ground_at_the_end_of_the_way(stage, ways):
+    ways(('w1', dict(highway='footway', layer='1'), [(82, 50), (100.85, 50)]),
+         ('w2', dict(highway='footway', layer='-1', tunnel='yes'), [(100.85, 50), (120, 50)]))
+    before = rw.layers(tiles(stage)[0])
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    assert np.array_equal(rw.layers(tile)[50, 82:111], before[50, 82:111])
+    assert bodies(tile).distance(sh.Point(100.85, 50)) >= .95
+    assert bodies(tile).intersects(sh.LineString([(85, 70), (115, 70)]))
