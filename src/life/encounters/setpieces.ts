@@ -14,6 +14,7 @@ export type SetPieceId=
   |'wrong-queue'
   |'wedding-queue'
   |'nihti-lift'
+  |'sauna-break'
   |'sauna-raft'
   |'kayak-convoy'
   |'lucia-procession'
@@ -94,6 +95,14 @@ export const setPieceSites:readonly SetPieceSite[]=[
       {phase:'pan',duration:3},
       {phase:'descend',duration:4}
     ])
+  },
+  {
+    id:'sauna-break',
+    name:'Cooling off on the pavement',
+    location:'Kallio',
+    x:589.36,y:29.69,z:-1822.45,yaw:-.606,radius:58,
+    gate:{fromHour:12,toHour:23},
+    timeline:createTimeline([{phase:'tell',duration:4},{phase:'reply',duration:3}])
   },
   {
     id:'sauna-raft',
@@ -751,6 +760,21 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
               wears:'hardhat',dress:{kind:'work',top:i?0xe8772a:0xd9dc35,bottom:0x2b3340,cap:i?0xf4f4ee:0xffd22b},bow:.08,
               left:[-.2,1.1,-.5],right:work?[.2,1.42+.1*Math.sin(clock*4+i),-.46]:[.2,1.1,-.5],
               look:[work?.12*Math.sin(clock*2+i):.4*Math.sin(clock*.7+i*2),work?.15:-.05]})
+          }
+          break
+        }
+        case 'sauna-break':{
+          for(const n of [0,1]){
+            const side=n?1:-1,talk=(beat.phase==='tell')===(n===0)
+            const wave=Math.sin(beat.progress*Math.PI)
+            const me=person(place,n,{at:[.72*side,0],yaw:side*1.17,robe:n===0,towel:n===1,
+              look:[.26*side,talk?.05*Math.sin(clock*4):-.08*wave],
+              ...(talk?{reach:wave,right:[.31,1.22+.12*Math.sin(clock*5),-.37],singing:.012*wave}:{})})
+            const count=ctx.season==='winter'?5:2
+            for(let i=0;i<count;i++){
+              const f=(clock*.61+i/count+n*.3)%1,s=.39*Math.sin(Math.PI*f)
+              smokePuff(me,white,.24*Math.cos(i*4+f),1.23+f*.9,.14+f*.12,0,0,0,s,s*1.8,s)
+            }
           }
           break
         }
