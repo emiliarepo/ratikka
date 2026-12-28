@@ -503,7 +503,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(idle)await idle()
     foundation=steps.next()
   }
-  if(launch)await launch
   const city=new CityView(options,foundation.value)
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
@@ -531,6 +530,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.45)
   await nextPaint()
   await tidy()
+  if(idle)await idle()
   const details=decorate(city,fronts,compact?undefined:sky.u)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
@@ -545,7 +545,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!metro)return rooms
     const {stations}=metro,{ground,reader,suppressed}=city
     // One after another, because each one wraps the pavement of the last.
-    for(const {open} of modules)if(open)rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
+    for(const {open} of modules)if(open){
+      if(idle)await idle()
+      rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
+    }
     return rooms
   })().catch(error=>{
     console.warn('Metro unavailable',error)
@@ -563,7 +566,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(limitedMemory){
     for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
-      if(root)packStationLighting(root)
+      if(!root)continue
+      if(idle)await idle()
+      packStationLighting(root)
     }
     // The others are built on the way there.
     builder.built.add(packStationLighting)
@@ -577,7 +582,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!limitedMemory)return
     let since=performance.now()
     for(const root of roots)for(const _ of chillShapes(root,true))if(performance.now()-since>12){
-      await new Promise(resolve=>setTimeout(resolve,0))
+      if(idle)await idle()
+      else await new Promise(resolve=>setTimeout(resolve,0))
       since=performance.now()
     }
   }
@@ -593,6 +599,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
   }
   if(limitedMemory&&metro)for(const {group} of [...halls,...components,...westRooms])if(group){
+    if(idle)await idle()
     const around=new T.Box3().setFromObject(group).expandByScalar(20),at=new T.Vector3()
     const doors=metro.stations.flatMap(s=>s.entrances).filter(({x,y,z})=>around.containsPoint(at.set(x,y,z)))
     if(doors.length)splitStoreys(group,Math.min(...doors.map(door=>door.y))-1.5)
@@ -600,6 +607,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
+  if(idle)await idle()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
@@ -607,6 +615,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.terminus.showDepartures(routes,source)
   }
   showDepartures(timetabled(table))
+  if(idle)await idle()
   const track=createTrack(rails,paths,table,{mobile:compact})
   game.grooves=new Grooves(track.trackBed)
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
@@ -622,10 +631,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
+  if(idle)await idle()
   const streetLife=pavement(city,track.furniture,game.solids)
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
+  if(idle)await idle()
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
+  if(idle)await idle()
   const platformRooms=()=>metroNetwork?.root.children.flatMap(layer=>layer.children).filter(room=>room.userData.stationId)??[]
   /** The stations around the eye, with their halls and platforms. A door can be 100 m from the far end of a hall. */
   function roomsNear(eye:T.Vector3){
@@ -656,6 +668,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>Points.of(d.points.map(([,x,y,z])=>[x,y,z]))):[]
   const life=await (async()=>{
+    if(idle)await idle()
     if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
@@ -709,6 +722,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
   let storyRoute:string|undefined
+  if(idle)await idle()
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
@@ -1504,6 +1518,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       bridge:!!(t&&route.bridgeAt(t.s)),cycling:game.bicycle,footfall:game.walking&&!game.bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
       volume:settings.volume*(settings.effects??1),muted:settings.muted,watery,city:indoors?.2:trafficBed})
   }
+  // All of this serves any journey. The rest depends on the one that is chosen.
+  if(launch)await launch
   resize()
   progress(.65)
   await nextPaint()
