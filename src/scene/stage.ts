@@ -272,6 +272,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(idle)await idle()
     }
   }
+  /** After a heavy part of the build, let go of what it left behind before the next. Once somebody rides, nothing waits. */
+  const settleDown=async()=>{
+    if(!idle)return
+    await tidy()
+    if(idle)await idle()
+  }
   const start=idle?.()??launch
   const atPlanner=<T>(read:()=>Promise<T>)=>start?start.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
@@ -559,7 +565,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {stations}=metro,{ground,reader,suppressed}=city
     // One after another, because each one wraps the pavement of the last.
     for(const {open} of modules)if(open){
-      if(idle)await idle()
+      await settleDown()
       rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
     }
     return rooms
@@ -580,7 +586,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(!root)continue
-      if(idle)await idle()
+      await settleDown()
       packStationLighting(root)
     }
     // The others are built on the way there.
@@ -620,7 +626,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
-  if(idle)await idle()
+  await settleDown()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
@@ -644,10 +650,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
-  if(idle)await idle()
+  await settleDown()
   const streetLife=pavement(city,track.furniture,game.solids)
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
-  if(idle)await idle()
+  await settleDown()
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   if(idle)await idle()
@@ -1547,6 +1553,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       volume:settings.volume*(settings.effects??1),muted:settings.muted,watery,city:indoors?.2:trafficBed})
   }
   // All of this serves any journey. The rest depends on the one that is chosen.
+  await settleDown()
   if(launch)await launch
   resize()
   progress(.65)
