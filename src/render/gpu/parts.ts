@@ -5,7 +5,7 @@ import type {RenderTarget} from 'three'
 // picture of the street stops in between, keeps all its samples and goes on in another pass, with the same pixels.
 
 /** A pass in this many parts takes about 40 % of the store. Each further one saves less, and reads and writes all samples again. */
-const MOST=3
+const MOST=2
 /** Triangles that are not worth a part of their own. */
 const FEW=200_000
 
