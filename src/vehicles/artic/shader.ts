@@ -2,12 +2,11 @@ import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
-import {upholstery,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
+import {upholstery,pile,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {raised} from '../../render/dress.js'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
@@ -241,20 +240,22 @@ const saloon=seen((sum,light)=>{
     })
     const cloth=threads,footprint=length(fwidth(cloth)).toVar()
     If(surface.lessThan(3.5),()=>{
-      const clarity=resolved,thread=fibre
-      const grain=fract(fract(dot(floor(cloth.mul(3)),vec2(.06711,.005837))).mul(52.982)).sub(.5).toVar()
-      const weave=thread.x.mul(thread.y).mul(.12).add(thread.y.mul(.05)).add(grain.mul(.28))
-        .add(sin(cloth.x.mul(1.7).add(sin(cloth.y.mul(.95)).mul(1.7))).mul(.055))
-      // Moulded plastic grain is three times finer than the fabric; fade before Nyquist.
-      const detail=one.sub(smoothstep(.08,.28,footprint.mul(3)))
-      sum.mulAssign(select(surface.lessThan(2.5),clarity.mul(weave).add(upholstery),detail.mul(grain).mul(.22).add(moulding)))
+      const clarity=resolved
       If(surface.lessThan(2.5),()=>{
+        sum.mulAssign(upholstery)
+        sum.addAssign(pile)
         // Double-stitched side panels, measured from the nearest seat centre.
-        const u=min(abs(abs(p.x).sub(.495)),abs(abs(p.x).sub(.926))).toVar(),a=abs(u.sub(.131)).toVar()
+        const x=abs(p.x),old=valmet.greaterThan(.5)
+        const u=min(abs(x.sub(select(old,.427,.495))),abs(x.sub(select(old,.857,.926)))).toVar()
+        const a=abs(u.sub(select(old,.17,.131))).toVar()
         const seam=one.sub(smoothstep(.001,.0035,a))
         const stitch=one.sub(smoothstep(.0006,.0017,abs(a.sub(.004)))).mul(smoothstep(-.4,.15,sin(cloth.y.mul(3.6))))
-        const edge=smoothstep(.13,.144,u)
-        sum.mulAssign(one.sub(smoothstep(1.39,1.43,p.y)).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
+        const edge=smoothstep(.13,.144,u).mul(one.sub(valmet))
+        sum.mulAssign(max(valmet,one.sub(smoothstep(1.39,1.43,p.y))).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
+      }).Else(()=>{
+        const grain=fract(fract(dot(floor(cloth.mul(3)),vec2(.06711,.005837))).mul(52.982)).sub(.5)
+        const detail=one.sub(smoothstep(.08,.28,footprint.mul(3)))
+        sum.mulAssign(detail.mul(grain).mul(.22).add(moulding))
       })
       sum.addAssign(rgb.mul(grazing.mul(grazing).mul(.25)))
     }).ElseIf(surface.lessThan(4.5),()=>{
@@ -337,10 +338,7 @@ const saloon=seen((sum,light)=>{
 // The merged body carries fabric, the cab desk, steel fittings and distant glazing.
 const threads=vec2(place.x,place.y.add(place.z)).mul(172)
 const resolved=one.sub(smoothstep(.10,.38,length(fwidth(threads))))
-const fibre=sin(threads.mul(6.28318)).toVar()
-const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
-const seatNormal=raised(nap.mul(.00016))
-const finish=select(surface.lessThan(1.5),.38,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
+const finish=select(surface.lessThan(1.5),.38,select(surface.lessThan(2.5),.88,
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
 
@@ -356,7 +354,6 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,interiorLight)
   paint.side=DoubleSide
-  paint.normalNode=seatNormal
   paint.roughnessNode=finish
   paint.metalnessNode=metal
   paint.colorNode=coat
