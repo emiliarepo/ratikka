@@ -1,4 +1,5 @@
 import {Group,MeshBasicMaterial} from 'three'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
 import {createRacks} from '../web/life/people/racks.js'
 import type {Solid} from '../web/town/ground/solids.js'
 import {Session,type Pedestrian} from '../web/travel/session.js'
@@ -39,6 +40,7 @@ const city=process.env.RATIKKA_CITY
 test('walk up, take a bike, ride 30 m and accept a return at every paved rack',{skip:!city},()=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths'),section)
+  ground.redi=createRedi(true,new Set(['kalasatama-street']),true)
   const paving=new Set(['pavement','asphalt pavement','concrete','granite','gravel','setts','quay'])
   const fixture=tramSession()
   const draw=createRacks(new Group(),new MeshBasicMaterial(),ground)

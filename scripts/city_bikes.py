@@ -92,6 +92,15 @@ def station_access(city):
     def station_point(u, v):
         return -200+u*np.cos(angle)+v*np.sin(angle), -100-u*np.sin(angle)+v*np.cos(angle)
     keep.append(sh.LineString([station_point(8.56+2.91, v) for v in (-28.5, -11.5)]).buffer(2))
+    # The client adds the station pavilion and lift after the city is packed.
+    # Local plan and axes from town/landmarks/redi/index.ts.
+    theta = np.arctan2(.222, .975)
+    for footprint in (sh.box(-36, -24, -21, -2), sh.box(-41, -17, -36, -9)):
+        rotated = sh.affinity.rotate(footprint, theta, origin=(0, 0), use_radians=True)
+        keep.append(sh.affinity.translate(rotated, 1742, -1942).buffer(2))
+    # Street hall above the last escalator, from stations/rail/airport-access.ts.
+    axis = sh.LineString([(1241.553, -16000.763), (1247.613, -15994.109)])
+    keep.append(axis.buffer(7, cap_style='flat').buffer(2))
     for crossing in paths['crossings']:
         keep.append(sh.Polygon(crossing['outline']).buffer(.25))
     for platform in paths['platforms']:
@@ -104,11 +113,15 @@ def station_access(city):
         line = sh.LineString([(a, b) for a, _, b in path['points']])
         keep.append(line.buffer(max(1, path['width']/2)))
     metro = json.loads(gzip.decompress((city/'trunk/metro.rc').read_bytes()))
-    for route in [metro, *(json.loads(path.read_bytes()) for path in city.glob('*.json')
-                           if path.stem in ('matinkyla', 'kivenlahti', 'mellunmaki', 'vuosaari'))]:
+    routes = [(metro, 5)]
+    for path in city.glob('*.json'):
+        if path.stem in ('matinkyla', 'kivenlahti', 'mellunmaki', 'vuosaari'):
+            # The eastern branch has covered approaches beyond the doors.
+            routes.append((json.loads(path.read_bytes()), 10 if path.stem == 'vuosaari' else 5))
+    for route, clearance in routes:
         for station in route['stations']:
             for door in station['entrances']:
-                keep.append(sh.Point(door['x'], door['z']).buffer(5))
+                keep.append(sh.Point(door['x'], door['z']).buffer(clearance))
     return sh.STRtree(keep)
 
 
