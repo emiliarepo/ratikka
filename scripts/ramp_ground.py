@@ -25,7 +25,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
-from compiler.ramps import REACH, junctions, ramps  # noqa: E402
+from compiler.ramps import REACH, junctions, path_mouths, ramps  # noqa: E402
 from compiler.retaining import FIN, STEP as EDGE  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -150,6 +150,7 @@ def convert(job, restored=False):
     if restored:
         previous, _ = ramps(h, rows, held, free, tender)
         fresh = np.where((np.abs(previous-h) <= .25) & (np.abs(fresh-previous) >= .005), fresh, h)
+    fresh = path_mouths(fresh, rows, free & ~tender & ~shifted & (held == 0))
     if places and shifted.any():
         fresh = trim_wall(h, fresh, shifted & open_ground & wall & ~tender & (held == 0))
     out = {}
