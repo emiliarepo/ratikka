@@ -29,6 +29,7 @@ import sys
 
 import numpy as np
 import shapely as sh
+from scipy.ndimage import maximum_filter, minimum_filter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -39,6 +40,7 @@ from compiler.height_owners import AUTHORED  # noqa: E402
 from compiler.objects import encode  # noqa: E402
 from compiler.over_tracks import base, raise_to  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
+from compiler.retaining import STEP  # noqa: E402
 from scripts import ground_book  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
@@ -83,6 +85,15 @@ def restored(tile, old, places, finished=False):
     share = np.clip(within(places, *np.meshgrid(i*T+grid, k*T+grid))/EASE, 0, 1)
     before, past = (unpack_heights(t['hPlanes']).astype(float) for t in (tile, old))
     after = np.rint(before+(past-before)*share).astype('<i2')
+    if finished:
+        # Do not bring back a peak that flatten_specks removed on otherwise unchanged ground.
+        ring = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]
+        alone = ~maximum_filter(before != past, footprint=ring, mode='constant', cval=True)
+        level = maximum_filter(before, footprint=ring)
+        half_step = STEP*100/2  # Packed heights are centimetres.
+        flat = level-minimum_filter(before, 3) < half_step
+        peak = alone & flat & (past-before > half_step) & (before == level)
+        after[peak] = before[peak]
     move(tile, after)
     fields = () if finished else (('plants', 0, 2), ('props', 1, 3))
     for field, x, z in fields:
