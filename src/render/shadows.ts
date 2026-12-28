@@ -39,6 +39,7 @@ export function joinCasters(group:T.Object3D){
   mesh.castShadow=true
   mesh.frustumCulled=mesh.perObjectFrustumCulled=mesh.sortObjects=false
   const ids=shapes.map(g=>mesh.addInstance(mesh.addGeometry(g)))
+  shapes.length=0
   for(const part of [...parts,...wholes])part.castShadow=false
   const home=new T.Matrix4(),at=new T.Matrix4()
   const within=(o:T.Object3D|null):boolean=>!o||o===group||o.visible&&within(o.parent)
