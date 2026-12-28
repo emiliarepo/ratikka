@@ -244,7 +244,7 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
 
 /** Paint the existing fine shoots in groups. At the scale of a street
  * tree, each leaf covers only one or two pixels of the portrait. */
-function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
+function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
   const r=random(315+view*13+id),birch=id===0,maple=id===2,street=view>=2
   const bark=birch?'#84837e':'#56534a'
   const foot=street?260:birch?342:364
@@ -301,7 +301,7 @@ function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,
     c.translate(u,v)
     c.rotate(a)
     c.scale(1,birch?1.36:maple?.77:.91)
-    c.drawImage(canvas,birch?0:512,0,512,512,-w/2,-w/2,w,w)
+    c.drawImage(sprays,birch?0:512,0,512,512,-w/2,-w/2,w,w)
     c.restore()
   }
 }
@@ -320,9 +320,16 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   }
 }
 
-function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
+function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
   for(let i=0;i<16;i++) {
     if(i)yield
+    // The crowns are made of the sprays in the first two rows. They come from a copy, because a canvas that is drawn on
+    // itself is copied whole for every single spray. That took an iPhone 15 seconds, longer than Safari puts up with.
+    if(i===8){
+      sprays.width=canvas.width
+      sprays.height=canvas.height/2
+      sprays.getContext('2d')?.drawImage(canvas,0,0)
+    }
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
     c.beginPath()
@@ -377,7 +384,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
           c.beginPath()
           c.rect(14,14,484,484)
           c.clip()
-          roadside(c,canvas,slot,i-8,barkPhoto)
+          roadside(c,sprays,slot,i-8,barkPhoto)
           c.restore()
           slot++
           yield
@@ -390,7 +397,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
         const pruned=views===4&&view>=2&&cell<10
         const tree=models[pruned?(maple?14:cell+4):maple?7:i-8]
         const {limbs,cards,width}=view?turnCrown(tree,view):tree
-        const sprays=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
+        const shoots=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
         c.save()
         c.translate(slot%2*256,Math.floor(slot/2)*256)
         if(views===4)c.translate(view%2*128,Math.floor(view/2)*128)
@@ -476,7 +483,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
             }
           }
         }
-        if(!bare&&!shrub)for(const {p,w,h,yaw,angle,shade} of sprays) {
+        if(!bare&&!shrub)for(const {p,w,h,yaw,angle,shade} of shoots) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
@@ -494,7 +501,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
             // Individual, shaded shoots at the foot of the bush. Break
             // up the straight lower edge before the atlas is filtered.
             c.globalAlpha=.78
-            c.drawImage(canvas,0,512,512,512,-181*w,26*h,360*w,390*h)
+            c.drawImage(sprays,0,512,512,512,-181*w,26*h,360*w,390*h)
           }
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
@@ -508,7 +515,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
           // The phone sees one projection of the whole crown.
           c.globalAlpha=Math.min(1,.55+shade*.5)
           if(portrait&&!fine&&!bare&&p.z<0)c.globalAlpha*=.82
-          c.drawImage(canvas,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
+          c.drawImage(sprays,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
         }
         // Preserve the open silhouette while shading the underside of the crown.
@@ -549,12 +556,13 @@ export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boo
   const texture=drawnPicture(size*4,size*4,function*(c,canvas){
     // A season change or the bark photograph can arrive between crown views.
     // In that case clear the old drawing and finish with the current colours.
-    for(;;){
+    const sprays=document.createElement('canvas')
+    try{for(;;){
       const when=season(),detail=fine(),photo=bark
-      yield* draw(c,canvas,models,when,detail,photo)
+      yield* draw(c,canvas,sprays,models,when,detail,photo)
       if(when===season()&&detail===fine()&&photo===bark)return
       c.clearRect(0,0,canvas.width,canvas.height)
-    }
+    }}finally{sprays.width=sprays.height=0}
   })
   // The painted grain is ready for first use and doubles as an offline
   // fallback. The photographs go into the same atlas as the leaf sprays.
