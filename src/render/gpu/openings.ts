@@ -243,13 +243,24 @@ type Step=(frame:Frame)=>boolean
 type Read={whole:boolean;of:(frame:Frame)=>Value}
 /** What the text may read on the processor. `texelFetch` finds the red of a picture here. */
 export type Place=Readonly<Record<string,Value|((x:number,y:number)=>number)>>
+// Thousands of places are asked about for one tile, so none of this makes a list that it does not give back.
+const item=(v:Value,i:number)=>typeof v==='number'?v:v[i]
 const each=(f:(...of:number[])=>number)=>(...of:Value[]):Value=>{
-  const size=of.reduce<number>((n,v)=>typeof v==='number'?n:v.length,0)
-  if(!size)return f(...of as number[])
-  return Array.from({length:size},(_,i)=>f(...of.map(v=>typeof v==='number'?v:v[i])))
+  let size=0
+  for(const v of of)if(typeof v!=='number')size=v.length
+  const [a,b,c]=of,at=(i:number)=>of.length===1?f(item(a,i)):of.length===2?f(item(a,i),item(b,i)):f(item(a,i),item(b,i),item(c,i))
+  if(!size)return at(0)
+  const out=new Array<number>(size)
+  for(let i=0;i<size;i++)out[i]=at(i)
+  return out
 }
 const list=(v:Value)=>typeof v==='number'?[v]:v
-const sum=(a:Value,b:Value)=>list(a).reduce((n,v,i)=>n+v*list(b)[i],0)
+function sum(a:Value,b:Value){
+  if(typeof a==='number')return a*item(b,0)
+  let n=0
+  for(let i=0;i<a.length;i++)n+=a[i]*item(b,i)
+  return n
+}
 const clampTo=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
 const maths:Readonly<Record<string,(...of:Value[])=>Value>>={
   int:each(Math.trunc),uint:each(v=>v>>>0),bool:each(v=>+!!v),float:v=>v,
@@ -308,7 +319,7 @@ export function openingAt(text:string,known:Place={}):(x:number,y:number,z:numbe
       }
       case 'part':{
         const {of,whole}=value(e.of),at=[...e.name].map(c=>Math.max('xyzw'.indexOf(c),'rgba'.indexOf(c)))
-        return {whole,of:at.length>1?frame=>{const v=list(of(frame));return at.map(i=>v[i])}:frame=>list(of(frame))[at[0]]}
+        return {whole,of:at.length>1?frame=>{const v=of(frame);return at.map(i=>item(v,i))}:frame=>item(of(frame),at[0])}
       }
       case 'item':{
         if(e.of.kind!=='name')throw Error('Only a table has entries')
@@ -328,12 +339,19 @@ export function openingAt(text:string,known:Place={}):(x:number,y:number,z:numbe
         }
         const size=/^i?vec(\d)$/.exec(name)?.[1]
         if(size)return {whole:name[0]==='i',of:frame=>{
-          const all=args.flatMap(a=>list(a.of(frame))),v=all.length===1?Array.from({length:+size},()=>all[0]):all
-          return name[0]==='i'?v.map(Math.trunc):v
+          const all:number[]=[]
+          for(const a of args){
+            const v=a.of(frame)
+            if(typeof v==='number')all.push(v)
+            else for(const n of v)all.push(n)
+          }
+          while(all.length<Number(size)&&args.length===1)all.push(all[0])
+          if(name[0]==='i')for(let i=0;i<all.length;i++)all[i]=Math.trunc(all[i])
+          return all
         }}
-        const f=maths[name]
+        const f=maths[name],[one,two]=args
         return {whole:name==='int'||name==='uint'||name!=='float'&&args.every(a=>a.whole),
-          of:args.length===1?frame=>f(args[0].of(frame)):frame=>f(...args.map(a=>a.of(frame)))}
+          of:args.length===1?frame=>f(one.of(frame)):args.length===2?frame=>f(one.of(frame),two.of(frame)):frame=>f(...args.map(a=>a.of(frame)))}
       }
     }
   }
