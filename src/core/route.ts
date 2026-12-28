@@ -133,15 +133,10 @@ export class Route {
     }).sort((a,b)=>a.a-b.a)
   }
 
-  private bearing(i: number){
-    const {points}=this,a=Math.max(0,i-2),b=Math.min(points.length-1,i+2)
-    return Math.atan2(points.x(b)-points.x(a),-(points.z(b)-points.z(a)))
-  }
-
   /** How much the track turns at a point, in radians for each metre. */
   curve(i: number){
-    const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
-    return angle(this.bearing(lo),this.bearing(hi))/((hi-lo)*this.step)
+    const piece=Math.floor(i/PIECE)
+    return (this.#shape[piece]??this.measure(piece))[(i-piece*PIECE)*3+2]
   }
 
   /** One point more than a piece, so that a pose never needs two of them. */
