@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
   positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
+import {SNOW} from '../../render/materials.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
@@ -347,11 +348,11 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
   })()
   material.colorNode=Fn(()=>{
     const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
-    const tone=vec3(.80,.835,.89).mul(coarse.mul(.17).add(.88).add(fine.mul(.08))).toVar()
+    const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.84).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
     // Road spray stains the foot, leaving the rolled crest clean.
     const clean=smoothstep(.08,.51,rise.add(coarse.sub(.5).mul(.23)))
-    return mix(vec3(.48,.52,.56),tone,clean)
+    return mix(vec3(.21,.245,.29),tone,clean)
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
