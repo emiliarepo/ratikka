@@ -26,7 +26,7 @@ import type {CabSave,CabState,DriveInput} from './drive.js'
 import type {DutyRun} from './duties.js'
 import type {Route,Routes,Stop} from '../core/route.js'
 import type {Car,RoadRoom,RoadTram,SavedCar,TrafficEntry,TrafficTable} from './separation.js'
-import type {Sample,Timetable} from './service.js'
+import {boardingTime,type Sample,type Timetable} from './service.js'
 import type {Horizontal,WalkGround,WalkInput} from '../core/stride.js'
 
 export interface Continuation {
@@ -919,8 +919,7 @@ export class Session{
     const when=this.clock+10
     const first=this.table.nextAt(berth(this.routes[p.key],p.stop),when,1,this.key)[0]
     if(!first)return false
-    const trip=this.table.ride(first.key,first.index,when)
-    const time=Math.max(this.clock,trip.time)
+    const time=Math.max(this.clock,boardingTime(first))
     if(time>this.clock)this.roads?.begin?.()
     this.clock=time
     this.refresh()
