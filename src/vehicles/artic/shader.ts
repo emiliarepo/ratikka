@@ -238,7 +238,7 @@ const saloon=seen((sum,light)=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.36))
       sum.addAssign(rgb.mul(.088).mul(daylight))
     })
-    const cloth=threads,footprint=length(fwidth(cloth)).toVar()
+    const cloth=threads
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
@@ -253,9 +253,9 @@ const saloon=seen((sum,light)=>{
         const edge=smoothstep(.13,.144,u).mul(one.sub(valmet))
         sum.mulAssign(max(valmet,one.sub(smoothstep(1.39,1.43,p.y))).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
       }).Else(()=>{
-        const grain=fract(fract(dot(floor(cloth.mul(3)),vec2(.06711,.005837))).mul(52.982)).sub(.5)
-        const detail=one.sub(smoothstep(.08,.28,footprint.mul(3)))
-        sum.mulAssign(detail.mul(grain).mul(.22).add(moulding))
+        // A broad ceiling reflection follows the moulding around each bend.
+        const highlight=smoothstep(.35,.91,reflect(positionViewDirection.negate(),normalView).y)
+        sum.addAssign(vec3(.045,.054,.058).mul(highlight).mul(grazing.add(.32)))
       })
       sum.addAssign(rgb.mul(grazing.mul(grazing).mul(.25)))
     }).ElseIf(surface.lessThan(4.5),()=>{
