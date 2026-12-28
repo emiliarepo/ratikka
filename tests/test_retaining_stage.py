@@ -574,3 +574,21 @@ def test_a_level_stair_landing_only_replaces_the_path_it_carries():
     slab = dict(way='stair-w1', source='stair', outline=[[-1, -1], [4, -1], [4, 1], [-1, 1]])
     assert list(ways.entered([slab]).tree.geometries) == [street]
     assert list(ways.entered([dict(slab, meshLevels=True)]).tree.geometries) == [landing, street]
+
+
+def test_paving_under_a_rail_crossing_preserves_only_the_mapped_path(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:100, 54:57] = h[40:100, 64:67] = 1600
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[48, 10, 0], [48, 10, 150]])])
+    paths['crossings'] = [dict(way='w1', source='road', axis=[30, 70, 1, 0, 60, 19, 19, 0],
+                               outline=[[30, 55], [90, 55], [90, 85], [30, 85]])]
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(65, 40), (65, 99)])], [1.6])
+    ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert ground[70, 55] == 10
+    assert ground[70, 65] == ground[45, 55] == 16

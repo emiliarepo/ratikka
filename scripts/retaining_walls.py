@@ -51,6 +51,7 @@ T = 192
 STAGE = None
 SIZE = T+1+2*HALO
 CUT = 25.     # A railway cutting can leave fins of ground this far from a track
+SKIRT = 2.    # Include the slope just outside the bridge outline
 TRACKSIDE = 2.6  # Beside a track the cutting or the platform has a face of its own
 FRONT, BACK = .3, .3  # The body of a wall, from its line
 WET = -160
@@ -629,7 +630,14 @@ class Stage:
                 near &= ~burn(solid)
             if kept:
                 near &= ~burn(kept)
-            h = trim(h/100, near, paint)*100
+            spans = [deck.buffer(SKIRT) for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]
+                     if len(self.rails.query(deck.intersection(area), predicate='intersects'))]
+            below = None
+            if spans:
+                protected = [tree.geometries[n] for tree in (self.rails, self.berths, self.landings)
+                             for n in tree.query(area, predicate='intersects')]
+                below = burn(spans) & ~burn([*protected, *self.ways.near(area)])
+            h = trim(h/100, near, paint, below)*100
         # The lowest floor wins, so the highest is burnt first.
         houses = [q for q in sorted(houses, key=lambda q: -q[1]) if not q[0].is_empty and q[0].intersects(area)]
         if houses:

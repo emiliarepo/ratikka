@@ -190,6 +190,23 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:bool
   m.box(0,roof-.07,(front+back)/2,2*w-.72,.02,back-front-.26,0x36393b)
   m.box(0,low+.05,foot+.39,2*w-.52,.075,.29,dark)
   for(const s of [-1,1])for(const z of back-seat>.5?[seat,Math.min(seat+.86,back-.1)]:[seat]){
+    if(!driven){
+      // A sloping back with rounded shoulders and a padded head restraint.
+      // Close each section at the back, where the rear glass exposes it.
+      const cushion=(lowEnd:number,top:number,w:number,d:number,shade:number)=>{
+        const sides=lowEnd<0?5:6
+        const ring=(t:number,scale:number)=>Array.from({length:sides},(_,i):P=>{
+          const a=i*2*Math.PI/sides
+          return [s*x+w*scale*Math.sin(a),low+high*t,z+.09*t-d*scale*Math.cos(a)]
+        })
+        const lower=ring(lowEnd,1),upper=ring(top,.79)
+        m.sheet([[...lower,lower[0]],[...upper,upper[0]]],shade)
+        m.face(upper,shade)
+      }
+      cushion(-.03,.62,.25,.082,0x26282a)
+      cushion(.62,.91,.135,.064,0x373a3d)
+      continue
+    }
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }

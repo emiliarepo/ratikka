@@ -1020,7 +1020,7 @@ export class CityView {
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
-    this.bridges.update(ctx)
+    this.bridges.update(ctx,camera)
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)

@@ -251,7 +251,8 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
   const foot=street?260:birch?342:364
   const axis=(y:number)=>256+Math.sin(y*.022+rotation)*15*(1-y/498)
   c.lineCap='round'
-  for(let y=498;y>68;y-=10){
+  // End the leader inside the upper fork, below the loose terminal sprays.
+  for(let y=498;y>118;y-=10){
     const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
     line(c,x,y,u,y-10,w,bark)
     if(birch)line(c,x-w*.26,y,u-w*.26,y-10,w*.26,'#bcbdba')
@@ -263,7 +264,7 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     c.save()
     c.beginPath()
     for(const side of [-1,1])for(let i=0;i<=40;i++){
-      const y=side<0?498-i*10:98+i*10
+      const y=side<0?498-i*9.5:118+i*9.5
       c.lineTo(axis(y)+side*(1+7.5*y/498),y)
     }
     c.clip()
@@ -284,32 +285,28 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     const spread=i===9?16:i===3||i===6?38:94+r()*51
     const x=256+side*spread*(1-t*t*(maple?.23:.49))
     const y=foot-(foot-85)*t+(r()-.5)*43
-    const low=Math.min(foot+32,y+54+r()*55),joint=axis(low)
+    const low=Math.max(118,Math.min(foot+32,y+54+r()*55)),joint=axis(low)
     const elbow=joint+(x-joint)*(.18+r()*.37),rise=y+(low-y)*(.22+.46*r())
     const limb=birch?'#524e4b':bark
     const knee=joint+(elbow-joint)*.36,high=low+(rise-low)*.59
     line(c,joint,low,knee,high,6-3*t,limb)
-    line(c,knee,high,elbow,rise,4-2*t,limb)
-    line(c,elbow,rise,x,y,2.4,limb)
-    // Fork outwards from the elbow. Leave a notch between the two
-    // tips and let a birch trail below the heavier branch.
-    const length=(birch?68:maple?90:82)*(.66+.46*r())
+    line(c,knee,high,elbow,rise,5-1.5*t,limb)
+    line(c,elbow,rise,x,y,4,limb)
+    const length=(birch?68:maple?90:82)*(.76+.31*r())
     for(let j=0;j<10;j++){
-      const f=(j%5)/4,outer=j>=5
-      const a=(outer?.36:1.88)+r()*.62+t*.41
-      const d=(.26+.74*f)*length
-      const u=(f?x:elbow)+side*(Math.cos(a)*d-14*(1-f))
-      const v=(f?y:rise)+(outer?1:-1)*Math.sin(a)*d*(street?.64:.84)+(birch?27*f:0)
-      line(c,f?x:elbow,f?y:rise,u,v,1.8,limb)
-      shoots.push({u,v,w:(birch?70:maple?95:86)*(.76+.55*r()-.29*f),a:side*a,front:j%5===1||j%5===3})
+      const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
+      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.73)
+      // The half-size atlas and its first mip must both retain a stem
+      // across the gaps between sprays, even on a diagonal.
+      line(c,x,y,u,v,4,limb)
+      shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
     }
   }
   // Adjacent atlas cells hold the sheltered branches and the leading
   // sprays of the same tree. Only the rear cell carries the wood.
   if(front)c.clearRect(0,0,size,size)
-  for(const shoot of shoots){
-    if(front!==shoot.front)continue
-    const {u,v,w,a}=shoot
+  for(const [i,{u,v,w,a}] of shoots.entries()){
+    if(front!==(i%10<4))continue
     c.save()
     c.translate(u,v)
     c.rotate(a)

@@ -577,6 +577,8 @@ export function* turnoutPlan(mapped:readonly MappedLine[],routes:readonly (reado
     add(main,branch,at,false,false)
   }
   for(const {track,head,end} of tips)if(!attached.get(track)?.some(a=>a.joint.head===head))unresolved.push(end.p)
+  // Joints find their shape later and hold on to all that is known here. The routes are of no use to them.
+  probes.clear()
   return {tracks:tracks.filter(t=>!copies.has(t)),joints:joints.filter(j=>!copies.has(j.main)&&!copies.has(j.branch)),unresolved,lines,
     shift(x:number,z:number):[number,number]{
       let best:[number,number]=[x,z],near=.8

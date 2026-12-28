@@ -2,13 +2,17 @@ import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
 import {deckFinish,studyWeather,underDeck} from './finish.js'
-import {Group,Mesh,MeshStandardMaterial,DoubleSide,type MeshStandardMaterialParameters} from 'three'
+import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
 import {supports} from './supports.js'
 import {tower} from './tower.js'
 
 type Lighting={time?:number;night?:number;weather?:string}
+
+/** From this many metres the fine work is thinner than about an eighth of a pixel, for an eye as wide as the driver's. It is three
+ * quarters of a bridge, and the graphics chip of a phone stores every triangle in the view. */
+const FINE=2000,WIDE=1/Math.tan(55*Math.PI/360)
 
 export {section} from './profile.js'
 
@@ -27,7 +31,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const plain=material()
   const materials={
-    plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, fine:plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
@@ -44,7 +48,14 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
     m.finish()
     yield
   }
-  function update({time=0,night=0,weather:sky}:Lighting={}){
+  const fine=group.children.filter((o):o is Mesh=>o instanceof Mesh&&o.name.endsWith(' / fine')),eye=new Vector3()
+  function update({time=0,night=0,weather:sky}:Lighting={},camera?:Camera){
+    if(camera){
+      eye.setFromMatrixPosition(camera.matrixWorld)
+      const reach=FINE*camera.projectionMatrix.elements[5]/WIDE
+      // A bridge stands where it was built.
+      for(const mesh of fine)mesh.visible=mesh.geometry.boundingBox!.distanceToPoint(eye)<reach
+    }
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}
     materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*4.3
     materials.pier.emissiveIntensity=night*.14
