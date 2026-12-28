@@ -65,6 +65,28 @@ test('compact maple crowns have a separate projection from linden and grass',()=
   }finally{restore()}
 })
 
+test('both meshes of a bare tree switch together while pines and summer trees fade',()=>{
+  const restore=stub()
+  try{
+    const flora=createFlora()
+    const plants=stand(['linden','pine'],1)
+    const near=flora.makeTile(plants,0,true),far=flora.makeTile(plants,2,true)
+    const blue=(mesh:unknown,i:number)=>{
+      assert.ok(mesh instanceof InstancedMesh&&mesh.instanceColor)
+      return mesh.instanceColor.getZ(i)
+    }
+    for(const season of ['winter','summer'] as const){
+      flora.update({season})
+      for(let i=0;i<plants.length;i++){
+        const a=blue(near.children[i],0),b=blue(far.children[0],i)
+        assert.equal(a,b)
+        assert.equal(a<0,season==='winter'&&i===0)
+      }
+    }
+    flora.dispose()
+  }finally{restore()}
+})
+
 test('pruned broadleaves use the higher crown projections at every season',()=>{
   const restore=stub()
   try{

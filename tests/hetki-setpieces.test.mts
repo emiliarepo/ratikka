@@ -67,8 +67,8 @@ test('gate evaluation handles seasons, overnight hours, weather and wind',()=>{
   assert.equal(isGateOpen({weather:['rain'],minWind:.7},{hour:12,season:'summer',weather:'clear',wind:.3}),false)
 })
 
-test('all 23 multi-beat set-pieces progress across beats and match at 15 Hz vs 60 Hz',()=>{
-  assert.equal(setPieceSites.length,23)
+test('all 24 multi-beat set-pieces progress across beats and match at 15 Hz vs 60 Hz',()=>{
+  assert.equal(setPieceSites.length,24)
   const h=makeFixture()
   try {
     for(const site of setPieceSites){
@@ -271,4 +271,20 @@ test('light from the front of the stage falls on the band',t=>{
     }
     assert.ok(light>.5,`the musician at ${side} m gets ${light.toFixed(2)}`)
   }
+})
+
+test('sauna steam follows the opening door and the people coming out',()=>{
+  const site=setPieceSites.find(s=>s.id==='sauna-break')!
+  const h=makeFixture()
+  const at=(clock:number)=>{
+    const emitted:boolean[]=[]
+    h.update({...activeCtx(site,clock),steam:(_x,_y,_z,_dx,_dz,door)=>emitted.push(door)},
+      {...site,z:site.z-6},{})
+    return emitted
+  }
+  assert.deepEqual(at(4),[])
+  assert.deepEqual(at(9),[true])
+  assert.ok(at(15).includes(false))
+  assert.deepEqual(at(22),[])
+  h.dispose()
 })

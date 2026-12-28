@@ -14,6 +14,7 @@ export type SetPieceId=
   |'wrong-queue'
   |'wedding-queue'
   |'nihti-lift'
+  |'sauna-break'
   |'sauna-raft'
   |'kayak-convoy'
   |'lucia-procession'
@@ -94,6 +95,14 @@ export const setPieceSites:readonly SetPieceSite[]=[
       {phase:'pan',duration:3},
       {phase:'descend',duration:4}
     ])
+  },
+  {
+    id:'sauna-break',
+    name:'Cooling off on the pavement',
+    location:'Kallio',
+    x:551.186,y:18.156,z:-1920.650,yaw:.17145,radius:58,lamps:.76,
+    gate:{fromHour:12,toHour:23},
+    timeline:createTimeline([{phase:'tell',duration:8},{phase:'return',duration:5},{phase:'arrive',duration:5},{phase:'reply',duration:8}])
   },
   {
     id:'sauna-raft',
@@ -428,6 +437,36 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     box(0xe3564c,1.35,1.08,1.65,.08,.48,.42)
   })
   const saunaGlow=part(1,({box})=>box(0xffc766,0,1.45,.92,.95,.65,.05),'lamp')
+  const porch=part(1,({box,loft,rod,ball})=>{
+    const cedar=0x9e5931
+    box(0x48291f,0,1.56,1.224,6.3,3.12,.082)
+    for(let i=0;i<42;i++)box(i%2?0x603728:0x703f2c,-3.075+i*.15,1.56,1.19,.15,3.12,.1)
+    box(ink,0,1.21,1.12,1.32,2.42,.13)
+    for(const x of [-2.84,-1.23])box(ink,x,.22,.68,.09,.44,.49)
+    for(let j=0;j<4;j++)box(cedar,-2.04,.45,.47+j*.13,2.03,.07,.121)
+    for(let j=0;j<3;j++){
+      const x=1.28+j*.68
+      rod(ink,new V(x,1.81,1.14),new V(x,1.87,.98),.025)
+      box([0x96afa4,0xf6e0cb,0xe29d76][j],x,1.37,1.025,.42,.89,.075)
+      box(white,x,1.02,.98,.42,.07,.026)
+    }
+    loft(cedar,[[0,.16,.16],[.27,.2,.2],[.29,.21,.21]],12,2.78,0,.47)
+    rod(ink,new V(2.78,.27,.47),new V(3,.72,.48),.019)
+    ball(ink,3,.72,.48,.07,.05,.07)
+  })
+  const saunaDoor=part(1,({box})=>{
+    for(let i=0;i<9;i++)box(i%2?0x9c5e33:0x8e532b,.064+i*.125,1.15,0,.122,2.3,.09)
+    box(0xe4c085,.98,1.06,-.085,.06,.36,.1)
+  })
+  const saunaSign=part(1,({box,rod})=>{
+    box(0xffcc79,0,1.15,1.04,1.16,2.3,.02)
+    const letters=[[[1,0],[0,0],[0,1],[1,1],[1,2],[0,2]],[[0,2],[.5,0],[1,2],[.75,1],[.25,1]],
+      [[0,0],[0,2],[1,2],[1,0]],[[0,2],[0,0],[1,2],[1,0]]]
+    for(const [j,glyph] of [0,1,2,3,1].entries()){
+      const path=letters[glyph].map(([x,y])=>new V((2-j)*.38+(.5-x)*.24,2.96-y*.2,1.045))
+      for(let i=1;i<path.length;i++)rod(0xff3020,path[i-1],path[i],.023)
+    }
+  },'lamp')
   const smokePuff=part(8,({ball})=>ball(0xe8eef5,0,0,0,.22,.22,.22))
 
   // Merihaansilta kayaks + paddles
@@ -675,7 +714,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   return function updateSetPieces(
     eye:Pick<Anchor,'x'|'y'|'z'>,
     ground:Pick<Ground,'surface'>,
-    ctx:GateContext,
+    ctx:GateContext & {steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
     clock:number,
     blocked:ClearanceCheck,
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
@@ -778,6 +817,38 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
               left:[-.2,1.1,-.5],right:work?[.2,1.42+.1*Math.sin(clock*4+i),-.46]:[.2,1.1,-.5],
               look:[work?.12*Math.sin(clock*2+i):.4*Math.sin(clock*.7+i*2),work?.15:-.05]})
           }
+          break
+        }
+        case 'sauna-break':{
+          porch(base)
+          saunaSign(base)
+          const moving=beat.phase==='return'||beat.phase==='arrive'
+          const opening=moving?Math.min(1,beat.elapsed*2,(5-beat.elapsed)*2):0
+          if(opening>.25&&ctx.steam){
+            const e=base.elements,x=.32*Math.sin(clock*4)
+            ctx.steam(site.x+e[0]*x+e[8]*.77,groundY+2.03,site.z+e[2]*x+e[10]*.77,
+              -e[8]*2.6+x,-e[10]*2.6,true)
+          }
+          saunaDoor(base,white,-.57,0,.98,0,.18+opening*.98)
+          for(const n of [0,1])person(place,n,{at:[-2.56+n,.71],yaw:-.43+n*.62,pose:'sit',seat:.46,
+            stage:n?'old':undefined,robe:!n,towel:!!n,look:[n?.52:-.6,.04*Math.sin(clock*2+n)]})
+          for(const n of [0,1]){
+            const local=(b:BeatState)=>b.phase==='return'?smooth((b.elapsed-n*1.9)/2.5):
+              b.phase==='arrive'?1-smooth((b.elapsed-n*1.9)/2.5):0
+            const t=local(beat)
+            if(t>.97)continue
+            const nod=beat.phase==='tell'?Math.max(0,1-Math.abs(beat.elapsed-7)*2):0
+            const guest=person(place,n+2+(beat.phase==='arrive'||beat.phase==='reply'?2:0),{
+              at:b=>[(n?2.16:1.04)*(1-local(b)),.94*local(b)],yaw:n?1.18:-1.04,
+              robe:!!n,towel:!n,fade:Math.min(1,(1-t)*6),look:[.22*Math.sin(clock*2),-.4*nod],
+              ...(!moving&&n?{right:[.31,1.22+.1*Math.sin(clock*5),-.37] as Spot}:{})})
+            if(beat.phase==='arrive'||beat.phase==='reply'&&beat.elapsed<2){
+              const e=guest.elements
+              ctx.steam?.(e[12]+.21*Math.sin(clock*3+n),e[13]+1.36,e[14]-.2,.11,-.16,false)
+            }
+          }
+          if(beat.phase==='tell')person(place,6,{at:b=>[-3.4+6.8*b.progress,-.64],yaw:-Math.PI/2,
+            fade:Math.min(1,beat.elapsed*2,(8-beat.elapsed)*2),look:[0,0]})
           break
         }
         case 'sauna-raft':{
