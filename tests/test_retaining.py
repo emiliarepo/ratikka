@@ -184,6 +184,11 @@ def test_a_fin_beside_a_cutting_goes_and_a_bank_stays():
     assert np.array_equal(trim(bank, near, paved, below), np.where(below, 22, bank))
     low = 22+2.*(abs(x-30) < 2)
     assert np.array_equal(trim(low, near, paved, below), low)
+    # The survey can leave a whole pier cap after the narrow fins are gone.
+    cap = 22+8.*(abs(x-30) < 4)
+    assert np.array_equal(trim(cap, near, paved), cap)
+    assert np.array_equal(trim(cap, near, paved, below), np.where(below, 22, cap))
+    assert np.array_equal(trim(cap, near, paved, below & (x != 30))[:, 30], cap[:, 30])
     # A hill, a terrace and a gentle knoll are ground.
     for h in (22+6.*(np.hypot(x-30, z-30) < 6), 22+6.*(x > 30), 22+np.maximum(0, 1-np.hypot(x-30, z-30)/5)):
         assert np.abs(trim(h, near, grass)-h).max() < 1.2
