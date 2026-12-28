@@ -663,7 +663,15 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   for(let i=0;i<16;i++){
     const kind=i&7
     c.fillStyle=kind===2||kind===3?'#486d48':kind===7?'#6d6d6d':leaves[season]
-    c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
+    const x=i%4*size,y=Math.floor(i/4)*size
+    if(initialLevel.compact&&(i===8||i===10)){
+      // The three rear portraits contain exposed wood. Filtering green
+      // into their silhouettes puts a bright rim around every branch.
+      c.fillRect(x+256,y+256,256,256)
+      c.fillStyle='#494642'
+      c.fillRect(x,y,size,256)
+      c.fillRect(x,y+256,256,256)
+    }else c.fillRect(x,y,size,size)
   }
   c.restore()
 }
