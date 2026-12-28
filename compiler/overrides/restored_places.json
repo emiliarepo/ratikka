@@ -331,5 +331,45 @@
     ],
     "level": [["w24474280", 33.916, 33.556], ["w28638573", 7.238, 5.689]],
     "walls": true
+  },
+  "ways": {
+    "at": [
+      [-2591.02, -5200.89, 15, "ground across w777949076"],
+      [-355.68, -3466.11, 11, "way blocked at w33910259"],
+      [5381.27, -13605.09, 10, "way blocked at w1289433617"],
+      [340.85, -97.36, 10, "way blocked at w33186564"],
+      [-6502.09, -811.56, 10, "way blocked at w476091404"],
+      [3017.6, -6784.38, 15, "way blocked at w58069859"],
+      [-6322.08, -1798.88, 15, "way blocked at w1392685794"],
+      [-2415.67, -4695.01, 15, "way blocked at w339731340"],
+      [-3671.75, -4031.56, 14, "way blocked at w177586381"],
+      [-15906.82, -5175.27, 18, "way blocked at w52739461"],
+      [11318.84, -4023.95, 19, "way raised at w1005012677"],
+      [315.26, -9532.24, 20, "spike of ground at w298495983"],
+      [-19138.34, 2040, 12, "spike of ground at w794169122"],
+      [-8238.33, -943.67, 14, "spike of ground at w467206401"],
+      [-11630.44, 764.45, 25, "spike of ground at w348699526"],
+      [-16583.01, 2362.41, 10, "spike of ground at w872711337"],
+      [764.62, -13767.83, 19, "spike of ground at w381711904"],
+      [-16164.01, 2299.32, 10, "spike of ground at w1377205176"],
+      [-489.76, 1577.78, 49, "ground across w28195864"],
+      [-4367, 959, 39, "bank or fold beside a wall"],
+      [3524, -8889, 22, "bank or fold beside a wall"],
+      [-8996, -5918, 10, "bank or fold beside a wall"],
+      [4803, -13961, 10, "spike of ground at w965709663"]
+    ],
+    "walls": true,
+    "keep_matching_walls": true
+  },
+  "banks": {
+    "at": [
+      [-795, 1012, 17, "bank or fold beside a wall"],
+      [-1355, -4261, 38, "way blocked at w1229171769"],
+      [-3016, -10151, 13, "bank or fold beside a wall"],
+      [2108, -1997, 33, "bank or fold beside a wall"],
+      [-2032, 495, 17, "bank or fold beside a wall"]
+    ],
+    "walls": true,
+    "keep_matching_walls": true
   }
 }

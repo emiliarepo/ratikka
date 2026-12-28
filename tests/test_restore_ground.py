@@ -123,6 +123,16 @@ def test_a_circle_gets_the_older_walls(tmp_path):
     assert [w[0] for w in tile['walls']] == ['house', 'rw0_0_0', 'rw0_0_1', 'rw0_0_2']
 
 
+def test_matching_wall_crosses_the_circle_without_a_cut(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    wall = ['rw0_0_8', [[[20, 60], [100, 60], [100, 61], [20, 61]]]]
+    for folder in (stage, old):
+        name = folder/'city/tiles/0_0.rc'
+        name.write_bytes(gzip.compress(json.dumps(dict(read(name), walls=[wall])).encode()))
+    restore_ground.apply(stage, old/'city', [(60, 61, 10)], walls=True, keep_matching_walls=True)
+    assert read(stage/'city/tiles/0_0.rc')['walls'] == [wall]
+
+
 def test_restore_a_whole_bridge_that_now_has_fewer_slabs(tmp_path):
     stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
     beside = slab('w2', 30, 10, 5, 6)

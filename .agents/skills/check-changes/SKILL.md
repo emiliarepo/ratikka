@@ -116,6 +116,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Plaster keeps its scanned grain without black pits | The facade shader limits recess shading to brick and stone. Compare the blank wall in `street-noon` and the windows in `cab-corner-back` at phone width. |
 | A city can bring a new file without a release of the route first | `functions/city/[[path]].js` lists no names under a revision. `tests/city-release.test.mts` asks for a made-up one |
 | The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
+| Restoring ground keeps an identical wall in one piece with its original ID | `tests/test_restore_ground.py` crosses the circle with a matching wall |
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
 | Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
 | A step that changes the triangles of a house also changes its `cuts`, which name them by number | `qa.street_scan` lists every house with a `wall not drawn`. The published city has none |
