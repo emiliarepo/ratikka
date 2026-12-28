@@ -22,6 +22,12 @@ test('a negative cell retains source identity, direction and level landings',()=
   assert.equal(tread(flights,-14.1,-15),undefined)
 })
 
+test('a mapped wall can support an independent stair way',()=>{
+  const source=['w1','w2']
+  assert.deepEqual(decode([{...row,source}])?.[0].source,source)
+  assert.throws(()=>decode([{...row,source:['w2','w2']}]))
+})
+
 test('each source and bed sample can be claimed only once',()=>{
   for(const source of [['s1','w3'],['s3','w2'],['s1'],['s','w3']])
     assert.throws(()=>decode([row,{...row,source,bed:[]}]))

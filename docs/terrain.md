@@ -158,7 +158,9 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 - [Trenches below railways](../compiler/tunnel_mouths.py) keep the level and the surface of the street that leads through them. The survey leaves the railway bridge out, so ground 1.5 m or more below a track shows a trench. A tunnel under a bank stays closed.
 - [Passages through houses](../compiler/passage_floors.py) have a floor wherever they lie on the ground, whatever layer the map gives them.
 - [Level crossings](../compiler/railcross.py) lay asphalt over the track bed where a path or road crosses at grade. Bridge, tunnel and layer tags rule a crossing out. A coloured cycle surface continues only when both ends are coloured.
-- [Stairs](../compiler/steps.py) need a municipal stair polygon, one uphill OSM stair way and support at both landings. The 165 mm rise, spacing, edge strips and rails are estimates, and rails are decorative. The Messuaukio (s42886, w24284593) and Junailijankuja (s43303, w909296456) flights are reviewed cases. Of the 44 hills audited in December, 35 still need inspection.
+- [Stairs](../compiler/steps.py) usually need a municipal stair polygon, one uphill OSM stair way and support at both landings. In a yard, a mapped wall beside the flight can also fix its width. The stair needs its own uphill way and both surveyed landings must agree with the shelves within 30 cm. The 165 mm rise, spacing, edge strips and rails are estimates, and rails are decorative. The Messuaukio (s42886, w24284593) and Junailijankuja (s43303, w909296456) flights are reviewed cases. Of the 44 hills audited in December, 35 still need inspection.
+
+For a mapped retaining wall that turns a corner, the survey must show a continuous drop along at least a third of the line. Looking up to 6 m out on both sides must confirm the same two shelves over at least two thirds. Compare with the ground without the return. Keep the old tile if the change moves a tile edge, blocks a way or leaves a new peak, dip or exposed steep face over a metre high or 2.1 m long.
 
 ## Rock and steep banks
 

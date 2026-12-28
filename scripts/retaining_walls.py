@@ -39,8 +39,9 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CURB, CYCLE,
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
+from compiler.retaining import GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
+from compiler.steps import ground_way  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -112,9 +113,11 @@ class Ways:
 
     Its fields are plain numbers, lists, arrays and trees, so that a digest can tell whether any of it changed."""
     # The arrays that have one value for each shape of a tree.
-    EACH = {'tree': ('half', 'stairs'), 'open': ('wide', 'modelled')}
+    EACH = {'tree': ('half', 'stairs', 'uphill'), 'walls': ('wall_ids',), 'open': ('wide', 'modelled')}
 
     def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
+        self.uphill = np.full(len(half), 0, dtype='i8')
+        self.wall_ids = np.zeros(len(walls), dtype='i8')
         self.stairs = np.zeros(len(half), bool)  # Whether each of the lines is a stair
         self.stairs[list(stairs)] = True
         self.tunnels = [(name, *row) for name, row in (tunnels or {}).items()]  # Name, line and half width
@@ -351,11 +354,14 @@ class Ways:
         way = self.open.geometries[n]
         return substring(way, max(0, at-REACH/2), min(way.length, at+REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat')
 
-    def lost(self, i, k, before, after, walls=()):
+    def lost(self, i, k, before, after, walls=(), fitted=()):
         """The parts of ways that people could walk along before, and where new ground or a wall now stops them."""
         x, z = i*T-HALO, k*T-HALO
         lines, out = sh.MultiLineString([wall[:, :2] for wall in walls]), []
         for n in np.sort(self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects')):
+            # The stairs have a walking surface above their bed.
+            if fitted and n < len(self.uphill) and abs(self.uphill[n]) in fitted:
+                continue
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], before, after)
             if not len(s):
                 continue
@@ -430,6 +436,7 @@ class Ways:
     @classmethod
     def mapped(cls, source):
         lines, half, walls, paths, stairs, tunnels = [], [], [], [], [], {}
+        uphill, wall_ids = {}, []
         railings = {'fence': [], 'handrail': [], 'guard_rail': []}
 
         def local(points):
@@ -441,6 +448,7 @@ class Ways:
                 name, tags, points = json.loads(row)
                 if tags.get('barrier') == 'retaining_wall' and len(points) > 1:
                     walls.append(local(points))
+                    wall_ids.append(int(name[1:]))
                     continue
                 if tags.get('barrier') in railings and len(points) > 1:
                     railings[tags['barrier']].append(local(points))
@@ -459,7 +467,13 @@ class Ways:
                     paths.append(lines[-1])
                 if kind == 'steps':
                     stairs.append(len(lines)-1)
-        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs, tunnels)
+                    if ground_way(tags) and len(points) == 2:
+                        uphill[len(lines)-1] = int(name[1:]) * (1 if tags['incline'] == 'up' else -1)
+        ways = cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs, tunnels)
+        ways.wall_ids = np.array(wall_ids, dtype='i8')
+        for n, way in uphill.items():
+            ways.uphill[n] = way
+        return ways
 
     def above(self, wall):
         """What the map has along the top of a wall, as bits for each of its points."""
@@ -526,6 +540,7 @@ class Ways:
         if gone.any():
             # The tunnels follow the lines in `open`.
             kept = np.r_[~gone, np.ones(len(self.open.geometries)-len(gone), bool)]
+            out.uphill = self.uphill[~gone]
             out.tree, out.half, out.stairs = sh.STRtree(lines[~gone]), self.half[~gone], self.stairs[~gone]
             out.open, out.wide, out.modelled = sh.STRtree(self.open.geometries[kept]), self.wide[kept], self.modelled[kept]
         return out
@@ -845,7 +860,7 @@ def clear_faces(stage, wall, solid):
         yield part
 
 
-def opened(stage, i, k):
+def opened(stage, i, k, returns=None):
     """Walls and ground of a tile as `build` returns them, with openings for the ways through, and the paint."""
     h, paint, free = stage.window(i, k)
     plain = free
@@ -856,7 +871,7 @@ def opened(stage, i, k):
     lines = sh.MultiLineString([line[:, :2] for line in known])
     room = free
     for _ in range(4):
-        found = build(h, paint, free, known, room)
+        found = build(h, paint, free, known, room, returns)
         gaps = [([g for g in stage.ways.through(wall+origin) if not stage.ways.freed(i, k, g, h, found[3])],
                  bool(known) and sh.distance(lines, sh.points(wall[:, :2])).max() < .05) for wall in found[0]]
         lost = stage.ways.lost(i, k, h, found[3], [wall+origin for wall in found[0]])
@@ -958,9 +973,9 @@ def outline(points):
     return body if body.geom_type == 'Polygon' else None
 
 
-def finish(stage, i, k):
+def finish(stage, i, k, returns=None):
     """`shift`, `retaining`, the outlines of a tile, and its ground in centimetres where that changes."""
-    h, paint, (walls, dx, dz, fresh) = opened(stage, i, k)
+    h, paint, (walls, dx, dz, fresh) = opened(stage, i, k, returns)
     inner = np.s_[HALO:-HALO, HALO:-HALO]
     origin = np.array([i*T-HALO, k*T-HALO, 0, 0])
     rows, blocks = [], []
@@ -990,7 +1005,13 @@ def finish(stage, i, k):
 
         def pieces(part):
             for piece in within(part, T):
-                piece = straighten(piece, .06)+origin
+                piece = straighten(piece, .06)
+                # Several little mitres inside one wall thickness give the rail
+                # teeth. Use the same centre line for its body and its guard.
+                if returns and len(piece) > 3 and (np.linalg.norm(np.diff(piece[:, :2], axis=0), axis=1) < FRONT*2).sum() > 1:
+                    if any(np.linalg.norm(line[:, :2]-piece[0, :2], axis=1).min() < FRONT for line in returns):
+                        piece = straighten(piece, FRONT-.06)
+                piece = piece+origin
                 yield from cleared(piece)
         for part, fence in guards(wall, paint, crossed, stage.ways.above(wall+origin)):
             fence = PAINTED if fence == PARAPET and painted else fence
@@ -1070,7 +1091,253 @@ def meet_paving(stage, tile):
         tile.pop('shift', None)
 
 
-def convert(names):
+def shift_corners(points, x, z, h, dx, dz):
+    """Fit the low corner outside both arms of the return."""
+    for left, turn, right in zip(points, points[1:], points[2:]):
+        u, v = (left-turn)[:2], (right-turn)[:2]
+        if min(np.linalg.norm(u), np.linalg.norm(v)) < 2:
+            continue
+        u, v = u/np.linalg.norm(u), v/np.linalg.norm(v)
+        if np.dot(u, v) < -.5:
+            continue
+        sign = np.sign(u[0]*v[1]-u[1]*v[0])
+        q = turn[:2]-(u+v)*sign*LIP
+        near = (np.hypot(x-turn[0], z-turn[1]) < 1.15) & ((h-turn[2:].mean())*sign < 0)
+        tx, tz = q[0]-x+dx, q[1]-z+dz
+        use = near & ((dx != 0) | (dz != 0)) & (abs(tx) <= 1) & (abs(tz) <= 1)
+        dx[use], dz[use] = tx[use], tz[use]
+
+
+def tie_paving(row, points, x, z, h, b, length, low, high):
+    """Meet an existing entrance level along the paved return."""
+    left, right = points[:2, :2]
+    span = np.linalg.norm(right-left)
+    if 3 < span < 8 and np.linalg.norm(left-b) > length:
+        ax = (right-left)/span
+        along = (x-left[0])*ax[0]+(z-left[1])*ax[1]
+        inside = (x-left[0])*ax[1]-(z-left[1])*ax[0]
+        ties = (along > -2.5) & (along < -1) & (inside > 0) & (inside < 1.5)
+        shelf = (along >= -2.2) & (along < span) & (inside >= 0) & (inside < 6) & (h > low+.75)
+        if ties.any() and low+.75 < np.median(h[ties]) < high:
+            y = max(high-span*.14, np.median(h[ties]))
+            target = np.minimum(high, y+(high-y)/span*along)
+            weight = np.clip((6-inside)/3, 0, 1)*np.clip(along+2.25, 0, 1)
+            h[shelf] += weight[shelf]*(target[shelf]-h[shelf])
+            points[0, 3] = y+LIP
+            row[1] = points.ravel().round(2).tolist()
+
+
+def grade_stair(h, s, r, length, half, low, high, side):
+    """Set the bed under the treads and round off the shoulder opposite the wall."""
+    bed = low+np.clip(s/length, 0, 1)*(high-low)-.1
+    take = (r < half+.5) & (s > -.8) & (s < length+1.15)
+    spine = (r < half-.5) & (s > 0) & (s < length)
+    h[take] = np.where(s[take] > length-.45, bed[take], np.minimum(h[take], bed[take]))
+    apron = (r < half+1.15) & (s > -.8) & (s < length-.75) & (abs(h-low) < .5)
+    h[apron] = low
+    h[spine] = bed[spine]
+    # Grade the narrow shoulder opposite the wall down to the toe.
+    shoulder = (side < -.6) & (side > -half-3) & (s > 0) & (s < length+3)
+    for _ in range(10):
+        for i, j in [(0, 1), (1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1)]:
+            delta = np.roll(h, (j, i), axis=(0, 1))-h
+            rough = shoulder & (abs(delta) > EVEN)
+            h[rough] += np.clip(delta[rough], -1, 1)*.25
+
+
+def yard_steps(stage, tile):
+    """Where the public street inventory stops at the gate, look for a mapped stair
+    running beside the return of a wall. The return fixes its width and the two
+    shelves fix its rise. Leave other ways, existing stairs and tile edges alone."""
+    ways = stage.ways
+    if tile.get('steps'):
+        return
+    origin = np.array([tile['i'], tile['k']])*T
+    for row in tile['retaining']:
+        points = np.reshape(row[1], (-1, 4))
+        if len(points) < 3 or np.ptp(points[:, 2:], axis=0).max() > .1:
+            continue
+        wall = sh.LineString(points[:, :2])
+        ids = ways.walls.query(wall, predicate='dwithin', distance=.15)
+        if len(ids) != 1:
+            continue
+        n = ids[0]
+        if not ways.wall_ids[n]:
+            continue
+        mapped = ways.walls.geometries[n]
+        for j in sorted(ways.tree.query(mapped, predicate='dwithin', distance=3)):
+            way = ways.uphill[j]
+            if not way:
+                continue
+            stair = ways.tree.geometries[j]
+            a, b = sh.get_coordinates(stair)[::1 if way > 0 else -1]
+            length = stair.length
+            low, high = points[0, 2]+SUNK, points[0, 3]-LIP
+            count = round((high-low)/.165)
+            if high-low < 1 or not .27 <= length/count <= 1.1:
+                continue
+            # A parallel arm along most of the stair, and a cross wall at its head.
+            u = (b-a)/length
+            across = np.array([u[1], -u[0]])
+            ends = sh.get_coordinates(mapped)-a
+            run, side = ends@u, ends@across
+            arms = (abs(np.diff(side)) < .2) & (abs(np.diff(run)) > .65*length)
+            arms &= (np.minimum(run[1:], run[:-1]) < .25*length) & (np.maximum(run[1:], run[:-1]) > .75*length)
+            if arms.sum() != 1:
+                continue
+            half = abs(side[:-1][arms][0])-BACK/2
+            if not .75 <= half <= 3.5 or abs(half-ways.half[j]) > 1:
+                continue
+            if min(np.linalg.norm(points[[0, -1], :2]-b, axis=1)) > half+1:
+                continue
+            area = stair.buffer(half+1)
+            if not sh.box(*(origin+3), *(origin+T-3)).contains(area):
+                continue
+            if any(tree.query(area, predicate='intersects').size for tree in
+                   (stage.decks, stage.berths, stage.rails, stage.landings)):
+                continue
+            if any(k != j for k in ways.tree.query(substring(stair, .5, length-.5).buffer(half, cap_style='flat'),
+                                                    predicate='intersects')):
+                continue
+            if any(area.intersects(sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]))
+                   for w in tile['retaining'] if w is not row):
+                continue
+            h, dx, dz = layers(tile).astype(float).transpose(2, 0, 1)/100
+            z, x = np.indices(h.shape)
+            x, z = x+dx+origin[0], z+dz+origin[1]
+            s = (x-a[0])*u[0]+(z-a[1])*u[1]
+            offset = (x-a[0])*u[1]-(z-a[1])*u[0]
+            r = abs(offset)
+            toe = (r < half) & (s < 0) & (s > -2)
+            head = (r < half) & (s > length) & (s < length+2)
+            if not toe.any() or not head.any() or abs(np.median(h[toe])-low) > .3 or abs(np.median(h[head])-high) > .3:
+                continue
+            grade_stair(h, s, r, length, half, low, high, offset*np.sign(side[:-1][arms][0]))
+            tie_paving(row, points, x, z, h, b, length, low, high)
+            if len(row) > 2 and row[2] == PARAPET:
+                row[2] = RAILING
+            move(tile, np.rint(h*100).astype('<i2'))
+            shift_corners(points, x, z, h, dx, dz)
+            if shift := encode(dx, dz):
+                tile['shift'] = shift
+            tile['steps'] = [dict(source=[f'w{ways.wall_ids[n]}', f'w{abs(way)}'],
+                                  axis=np.round([*a, *b, 2*half, low, high, count], 4).tolist(), bed=[], landing=.6)]
+            return
+
+
+def rough_ground(tile, grid, z, x):
+    """New teeth on either shelf, long steep faces and exposed steps. Use the same
+    two-metre ring as the street scan and the diagonal that the client draws."""
+    h, dx, dz = grid.transpose(2, 0, 1)/100
+    high, low = np.zeros(h.shape, 'u1'), np.zeros(h.shape, 'u1')
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            if max(abs(a), abs(b)) == 2:
+                other = np.roll(h, (a, b), axis=(0, 1))
+                high += h > other+.4
+                low += h < other-.4
+    zz, xx = np.indices(h.shape)
+    p = np.stack((xx+dx+T*tile['i'], zz+dz+T*tile['k'], h), axis=-1)
+    triangles = np.concatenate([np.stack([p[z+a, x+b] for a, b in tri], axis=1) for tri in TRIANGLES])
+    edges = np.roll(triangles, 1, axis=1)-triangles
+    normal = np.cross(edges[:, 0], edges[:, 1])
+    steep = np.linalg.norm(normal[:, :2], axis=1) > abs(normal[:, 2])*np.tan(np.deg2rad(35))
+    # A moved metre can be twice its old length, but no longer.
+    long = np.linalg.norm(edges[:, :, :2], axis=2).max(1) > 2.1
+    step = np.ptp(triangles[:, :, 2], axis=1) > 1
+    risk = steep & (long | step)
+    if risk.any():
+        # A steep triangle fully inside the masonry is the intended joint.
+        cover = [sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]).buffer(BACK, cap_style='flat')
+                 for w in tile.get('retaining', ())]
+        for flight in tile.get('steps', ()):
+            a, b, c, e, width = flight['axis'][:5]
+            cover.append(sh.LineString([[a, b], [c, e]]).buffer(width/2))
+        visible = sh.difference(sh.polygons(triangles[risk, :, :2]), sh.union_all(cover))
+        # Clip away the part hidden in the wall before measuring the step.
+        parts, owners = sh.get_parts(visible, return_index=True)
+        xy, part = sh.get_coordinates(parts, return_index=True)
+        coeff = normal[risk]
+        gradient = coeff[:, :2]/np.where(abs(coeff[:, 2:]) < 1e-8, 1e-8, coeff[:, 2:])
+        y = (xy*gradient[owners[part]]).sum(1)
+        bottom, top = np.full(len(parts), np.inf), np.full(len(parts), -np.inf)
+        np.minimum.at(bottom, part, y)
+        np.maximum.at(top, part, y)
+        exposed = np.zeros(len(visible), bool)
+        np.logical_or.at(exposed, owners, (sh.area(parts) > GAP) & ((top-bottom > 1) | long[risk][owners]))
+        risk[risk] = exposed
+    return high >= 12, low >= 12, risk
+
+
+def staggered_walk(wall, ground, origin):
+    """Two opposing turns can be the sides of an unmapped stair. Preserve the
+    existing climb where a path fits on each side of the middle arm."""
+    points = wall[:, :2]-origin
+    for a, b, c, d in zip(points, points[1:], points[2:], points[3:]):
+        length = np.linalg.norm(c-b)
+        if length < STAIR:
+            continue
+        along = (c-b)/length
+        across = np.array([-along[1], along[0]])
+        left, right = (a-b)@across, (d-c)@across
+        if left*right >= 0 or min(abs(left), abs(right)) < 2*(FRONT+CLEAR):
+            continue
+        run = b+np.arange(-2, length+2)[:, None]*along
+        for side in (-1, 1):
+            line = run+side*across*(FRONT+CLEAR)
+            h = map_coordinates(ground, line[:, ::-1].T, order=1, mode='nearest')
+            if np.abs(np.diff(h)).max() <= EASY and abs(h[0]-h[-1]) > LOST:
+                return True
+    return False
+
+
+def clear_return(ways, before, after):
+    """Keep the original tile if sharpening a return breaks an approach or its ground."""
+    old, new = layers(before), layers(after)
+    moved = np.any(old != new, axis=2)
+    if moved[[0, -1]].any() or moved[:, [0, -1]].any():
+        return False
+    z, x = np.nonzero(moved[:-1, :-1] | moved[1:, 1:] | moved[:-1, 1:] | moved[1:, :-1])
+    if not len(x):
+        return False
+    was = rough_ground(before, old, z, x)
+    now = rough_ground(after, new, z, x)
+    if any((b & ~a).any() for a, b in zip(was, now)):
+        return False
+    walls = [np.reshape(w[1], (-1, 4)) for w in after.get('retaining', ()) if w not in before.get('retaining', ())]
+    if any(staggered_walk(w, old[..., 0]/100, np.array([after['i'], after['k']])*T) for w in walls):
+        return False
+    flights = {int(f['source'][1][1:]) for f in after.get('steps', ()) if f['source'][0].startswith('w')}
+    return not ways.lost(after['i'], after['k'], np.pad(old[..., 0]/100, HALO, mode='edge'),
+                         np.pad(new[..., 0]/100, HALO, mode='edge'), walls, flights)
+
+
+def taper_ends(old, tile):
+    """Meet the old ground past each end. Allow a longer slope for a taller wall."""
+    a, b = layers(old), layers(tile)
+    changed = np.any(a != b, axis=2)
+    if not changed.any():
+        return
+    z, x = np.nonzero(changed)
+    p = np.column_stack((x, z))+np.array([tile['i'], tile['k']])*T
+    share = np.ones(len(x))
+    for row in tile.get('retaining', ()):
+        if row in old.get('retaining', ()):
+            continue
+        wall = np.reshape(row[1], (-1, 4))
+        for end in wall[[0, -1]]:
+            reach = max(2, (end[3]-end[2]-SUNK-LIP)*1.5)
+            share = np.minimum(share, np.clip((np.linalg.norm(p-end[:2], axis=1)-.5)/reach, 0, 1))
+    b[z, x] = np.rint(a[z, x]+(b[z, x]-a[z, x])*share[:, None])
+    h, dx, dz = b.transpose(2, 0, 1)
+    move(tile, h)
+    if shift := encode(dx/100, dz/100):
+        tile['shift'] = shift
+    else:
+        tile.pop('shift', None)
+
+
+def convert(names, *, recover=True):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
     for name in names:
@@ -1086,7 +1353,8 @@ def convert(names):
                 repaint(tile, cover)
                 out.append((packed(tile), 0.))
             continue
-        shift, rows, blocks, ground, heights = finish(stage, *key)
+        returns = [] if recover else None
+        shift, rows, blocks, ground, heights = finish(stage, *key, returns)
         cover = bank_cover(tile, heights, stage.ways, rows, EASY)
         if cover is not None:
             repaint(tile, cover)
@@ -1101,6 +1369,17 @@ def convert(names):
             move(tile, ground)
         if rows:
             meet_paving(stage, tile)
+        if returns:
+            previous = convert([name], recover=False)[0]
+            before = json.loads(gzip.decompress(previous[0])) if previous else read(stage.city/f'tiles/{name}.rc')
+            if rows:
+                yard_steps(stage, tile)
+            if not clear_return(stage.ways, before, tile):
+                if not tile.get('steps'):
+                    taper_ends(before, tile)
+                if tile.get('steps') or not clear_return(stage.ways, before, tile):
+                    out.append(previous)
+                    continue
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
         length = sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in rows)
         out.append((packed(tile), float(length)))
