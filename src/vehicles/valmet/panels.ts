@@ -159,7 +159,9 @@ export function wall(
     }
     pane(b, point, d, sill, 3.015, low, 0.052, 0.118);
     if (!low) {
+      b.surface(5);
       b.box(lining, side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);
+      b.surface(0);
       b.box(dark, side * 1.072, sill + 0.017, z, 0.081, 0.042, d);
       if (deep) b.rod(dark, [1.077 * side, 1.72, a], [1.077 * side, 1.72, entry], 0.021);
       if (!deep && d > 1.3 && Math.abs(z) > 0.8 && !(index === 0 && z < -1)) {

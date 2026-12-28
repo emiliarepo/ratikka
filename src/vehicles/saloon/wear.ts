@@ -1,4 +1,4 @@
-import {abs,dot,float,floor,fract,fwidth,length,max,min,mix,normalView,positionGeometry,positionView,positionViewDirection,
+import {abs,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
   reflect,sin,smoothstep,varying,vec2,vec3} from 'three/tsl'
 import {lying} from '../../render/materials.js'
 import {grain,speck,speckAt} from '../../render/gpu/grain.js'
@@ -69,3 +69,19 @@ const strip=one.sub(smoothstep(.012,.065,abs(abs(ray.y).sub(.43))))
 const rim=one.sub(abs(dot(normalView,positionViewDirection)))
 export const paneLight=vec3(.94,.93,.84).mul(strip.mul(.24).add(rim.mul(rim).mul(.16)).mul(visible))
 export const railLight=vec3(.86,.89,.92).mul(max(0,strip.mul(.21).add(rim.mul(.17)))).mul(brushing)
+
+// Local metres below the window. A recessed joint on each service panel,
+// countersunk fasteners and a bank of louvres clear of the skirting.
+export function heater(bottom:number,height:number,pitch:number){
+  const y=p.y.sub(bottom),z=abs(fract(p.z.div(pitch)).sub(.5)).mul(pitch)
+  const joint=one.sub(smoothstep(.002,.009,z))
+  const cap=length(vec2(z.sub(.032),abs(y.sub(height*.5)).sub(height*.5-.046)))
+  const screw=one.sub(smoothstep(.006,.011,cap))
+  const end=one.sub(smoothstep(pitch*.39,pitch*.40,z))
+  const bank=smoothstep(height*.22,height*.24,y).mul(one.sub(smoothstep(height*.41,height*.43,y)))
+    .mul(smoothstep(.065,.075,z)).mul(end)
+  const slot=smoothstep(-.4,.15,sin(y.mul(260))).mul(.73).add(.13)
+  const resolved=one.sub(smoothstep(.004,.016,pixel))
+  return one.sub(joint.mul(.54).add(screw.mul(.78)).mul(resolved)
+    .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
+}
