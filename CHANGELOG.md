@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.2.1 · 2026-12-28
+
+- In Safari, the game holds less memory during long walks and rides.
+- At Malmi you can walk from the south stairs onto the bridge and take the lift from Malmin asematie to the footway.
+- The Pitäjänmäki footbridge meets the path without a hump of earth across its north end.
+- Granite blocks with a worn lower course anchor the houses to the pavement.
+- Departure boards at Pasila are easier to see past the overhead signs.
+- The front-page trailer opens more smoothly over Helsinki and the sea.
+
 ## 3.2.0 · 2026-12-28
 
 - Trees, piers and buildings reflect in the water all over the region, not only around line 12.
