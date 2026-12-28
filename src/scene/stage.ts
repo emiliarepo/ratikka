@@ -585,7 +585,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let resting:ReturnType<typeof chillShapes>|undefined,restAgain=0
   function restMore(now:number){
     if(!limitedMemory||now<restAgain)return
-    resting??=(function*(){for(const root of still())yield* chillShapes(root)})()
+    resting??=(function*(){for(const root of rideShapes())yield* chillShapes(root)})()
     for(const end=performance.now()+1;performance.now()<end;)if(resting.next().done){
       resting=undefined
       restAgain=now+10000
@@ -722,6 +722,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
+  const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
   for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
@@ -1011,7 +1012,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
-    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group])
+    await restShapes(rideShapes())
     if(limitedMemory&&gameMode!=='menu'){
       await collect()
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
