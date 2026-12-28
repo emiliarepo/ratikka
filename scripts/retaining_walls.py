@@ -391,10 +391,13 @@ class Ways:
         out.mouths = mouths
         flights = sh.union_all([sh.Polygon(deck['outline']) for deck in decks
                                 if deck.get('source') == 'stair' and not deck.get('onBank')])
+        landings = sh.union_all([sh.Polygon(deck['outline']).buffer(.02) for deck in decks
+                                 if deck.get('source') == 'stair' and not deck.get('meshLevels') and not deck.get('onBank')])
         lines = self.tree.geometries
         gone = np.zeros(len(lines), bool)
         for n in self.tree.query(flights, predicate='intersects') if not flights.is_empty else ():
-            gone[n] = self.stairs[n] and lines[n].intersection(flights).length > ALOFT*lines[n].length
+            gone[n] = (self.stairs[n] and lines[n].intersection(flights).length > ALOFT*lines[n].length or
+                       landings.covers(lines[n]))
         if gone.any():
             # The tunnels follow the lines in `open`.
             kept = np.r_[~gone, np.ones(len(self.open.geometries)-len(gone), bool)]

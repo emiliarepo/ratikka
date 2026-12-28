@@ -24,10 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler.bridge_stairs import flight  # noqa: E402
-from compiler.crossings import grade  # noqa: E402
+from compiler.bridge_stairs import DEPTH, flight, without_rail  # noqa: E402
+from compiler.crossings import grade, triangles  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
+from compiler.layout import PATH_WIDTH, PAVE, ROAD_WIDTH, width  # noqa: E402
 from compiler.road_decks import DRAWN, SEAT  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.regional_rail import decks as slabs_below  # noqa: E402
@@ -542,6 +542,68 @@ def banks(ground, ways, rails, decks, standing, bridges):
     return places
 
 
+def landing_deck(name, cap, half, high, gap):
+    """Level top of a return flight, guarded across its outer end and open at the street."""
+    tip, road = np.asarray(cap.coords)
+    axis = [*tip, *(road-tip)/cap.length, cap.length, high, high, 0.]
+    shape = cap.buffer(half, cap_style='flat')
+    outline = sh.get_coordinates(shape).round(2)
+    rim = [[x, high, z, 1] for x, z in outline]
+    # Cut the two openings separately so the guard between them stays.
+    rim = without_rail(rim, sh.Point(road).buffer(half+SHOULDER))
+    return dict(way=f'stair-{name}', name='', source='stair', ties=False, depth=DEPTH,
+                axis=axis, outline=outline[:-1].tolist(), rim=without_rail(rim, gap),
+                members=[name], faces=[[PAVE, name, triangles(shape, axis)]], supports=[], kinds=[PAVE])
+
+
+def switchbacks(ground, ways, rails, decks, rows):
+    """Carry a stair that doubles back beside itself to the street above a short, buried landing."""
+    built = {m for d in decks for m in d.get('members', ())}
+    places = []
+    for line, reach, stair, bridge, member in rows:
+        if not stair or bridge or member in built or len(line.coords) != 4:
+            continue
+        a, b, c, d = np.asarray(line.coords)
+        # Two long, opposing flights with a short turn in between.
+        if np.linalg.norm(d-a) > line.length/3 or np.linalg.norm(c-b) > line.length/4:
+            continue
+        if (b-a)@(d-c) > -.9*np.linalg.norm(b-a)*np.linalg.norm(d-c):
+            continue
+        for up in (line, sh.reverse(line)):
+            first, last = (Ways.key(up.coords[e]) for e in (0, -1))
+            if first not in ways.ends or len(ways.ends.get(last, ())) != 1:
+                continue
+            n, end = ways.ends[last][0]
+            landing = ways.lines[n] if end == 0 else sh.reverse(ways.lines[n])
+            half = min(reach-SHOULDER, ways.half[n])
+            if len(landing.coords) != 2 or not 2*half < landing.length < REST/2 or ways.ids[n] in built:
+                continue
+            tip, road = np.asarray(landing.coords)
+            # A path that ends on the slope has no upper street to set its level.
+            if not any(m != n for m in ways.tree.query(sh.Point(road), predicate='dwithin', distance=.05)):
+                continue
+            out = (tip-road)/landing.length
+            along = tip-up.coords[-2]
+            if abs(out@along) > .4*np.linalg.norm(along):
+                continue
+            low, head, high = ground.at([up.coords[0], tip, road])
+            # Leave a walkable ramp alone. A rise steeper than 1:1 here belongs to the stair.
+            if not np.isfinite(head) or high-head <= landing.length or not STAIR[0] < (high-low)/up.length < STAIR[1]:
+                continue
+            cap = sh.LineString([tip+out*(half+SIDE), road])
+            run = substring(up, 0, up.length-half+.1)
+            steps = flight(f'stair-{member}', run, low, high, 2*half, [member])
+            if steps is None or rails.beds.query(cap.buffer(half).union(steps.g), predicate='intersects').size:
+                continue
+            steps.p['rim'] = without_rail(steps.p['rim'], sh.Point(up.coords[0]).buffer(half+SHOULDER))
+            gap = substring(up, -2*half, up.length).buffer(half+.1, cap_style='flat')
+            decks.extend([landing_deck(ways.ids[n], cap, half, high, gap), steps.p])
+            built.update((member, ways.ids[n]))
+            places.append((round(tip[0]), round(tip[1]), round(float(high-head), 1), member))
+            break
+    return places
+
+
 def flights(ground, ways, rails, decks, standing, rows):
     """Bring up the landing and the stair that lead down from the side of a bridge. The survey smears both into the
     bank. `rows` are the ways of `mapped`. Returns the places."""
@@ -623,7 +685,8 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
     print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
     stairs = flights(ground, ways, rails, paths['crossings'], standing, rows)
-    print(len(stairs), 'stairs built beside bridges')
+    stairs += switchbacks(ground, ways, rails, paths['crossings'], rows)
+    print(len(stairs), 'stairs built beside bridges and banks')
     release = json.loads((stage/'release.json').read_bytes())
     if areas:
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')

@@ -315,3 +315,22 @@ def test_neighbouring_railway_outlines_are_not_joined_into_another_bridge(tmp_pa
                   outline=[[90, z-2], [110, z-2], [110, z+2], [90, z+2]]) for way, z in [('w2', 60), ('w3', 68)]]
     paths = dict(crossings=decks, rata=dict(lines=[dict(points=[[20., 16., z], [180., 16., z]]) for z in [60, 68]]))
     assert not under_decks.railway_bridges(source, paths)
+
+
+def test_return_flight_reaches_the_street_across_a_buried_landing(clear, tmp_path):
+    ways = [('w1', PATH, [(110, 50), (100, 50)]),
+            ('w2', {'highway': 'steps'}, [(100, 50), (100, 35), (97.5, 35), (97.5, 50)]),
+            ('w3', PATH, [(97.5, 50), (93, 50)]),
+            ('w4', {'highway': 'service'}, [(93, 30), (93, 50), (93, 70)])]
+    _, before, after = clear(ways, deck=False, crest=10., floor=[(np.s_[:, :96], 17.)])
+    landing, flight = read(tmp_path/'city/paths.rc')['crossings']
+    assert landing['axis'][5:7] == [17, 17] and flight['axis'][5:7] == [10, 17]
+    assert landing['members'] == ['w3'] and flight['members'] == ['w2']
+    assert np.array_equal(before[:, 93], after[:, 93])
+    assert not flight.get('onBank')
+    # A raised end without a street does not establish a landing.
+    clear(ways[:-1], deck=False, crest=10., floor=[(np.s_[:, :96], 17.)])
+    assert not read(tmp_path/'city/paths.rc')['crossings']
+    # A short path on level ground needs no slab.
+    clear(ways, deck=False, crest=10.)
+    assert not read(tmp_path/'city/paths.rc')['crossings']
