@@ -54,7 +54,7 @@ let shared:SheenMaterial|undefined,standing:SheenMaterial|undefined
 export const paintwork=(parked=false)=>parked?(standing??=lacquer(true)):(shared??=lacquer(false))
 
 /** Tinted windscreens reveal the shaded interior through the reflected street. */
-export function windscreen(){
-  return dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.38,
+export function windscreen(parked=false){
+  return dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:parked?.68:.38,
     depthWrite:false,shininess:65,specular:0x263039}),{},clearGlass)
 }
