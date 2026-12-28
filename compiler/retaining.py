@@ -174,6 +174,14 @@ def trim(h, near, paint, below=None):
     """Take away the fins that a cutting left standing: high ground too narrow to stand by itself.
 
     `near` marks the points that may change. A paved ridge that runs on is the bank of a path, and stays."""
+    if below is not None and below.any():
+        # A deck two lanes wide can leave a wider ridge than a cutting. Only take it
+        # down where the drop is a full railway clearance and no way uses the bank.
+        z, x = np.mgrid[-4:5, -4:5]
+        level = grey_opening(h, footprint=x*x+z*z <= 4.5**2)
+        bank = near & below & (h-level > FIN)
+        cut = binary_dilation(bank & (h-level > 6), iterations=2, mask=bank)
+        h = np.where(cut, level, h)
     z, x = np.mgrid[-3:4, -3:4]
     level = grey_opening(h, footprint=x*x+z*z <= 12.5)
     fin = near & (h-level > FIN)
