@@ -516,7 +516,7 @@ export function createGround(u:GroundUniforms){
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(loose,()=>{albedo.mulAssign(mix(.83,1.14,patina))})
-      const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
+      const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
         const pavement=select(among(id,7,8,13,22,24,25),0,1)
@@ -664,6 +664,10 @@ export function createGround(u:GroundUniforms){
       const bent=sin(row).mul(.13).add(stain.sub(.5).mul(.39))
       albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,85,reach)))))
     })
+    If(vegetation.and(snow.greaterThan(0)).and(reach.lessThan(46)),()=>{
+      const {mark,close}=tyrePaths(p,across,down)
+      albedo.mulAssign(one.sub(smoothstep(.04,.67,mark).mul(close).mul(snow).mul(.46)))
+    })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
       const bedAt=(at:Node<'ivec2'>)=>{
@@ -766,9 +770,9 @@ export function createGround(u:GroundUniforms){
       const ridge=grown(wind,2.1,.19).sub(grown(wind,2.1,-.19))
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
-      const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
+      const form=face.mul(.19).add(ridge.mul(.11)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
       // Long wind ridges stand out on the undisturbed grassy banks.
-      const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
+      const relief=select(vegetation,face.mul(.14).add(ridge.mul(.09)),0)
       look.drift.mulAssign(form.add(relief).mul(1.39).clamp(-.62,.65).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
     })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
