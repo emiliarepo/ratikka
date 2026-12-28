@@ -419,6 +419,8 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  lastGeese?:Point
+  lastFamily?:Point
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
@@ -523,6 +525,8 @@ export class Neighbours{
         const rider={...game.walker,tx:Math.sin(heading),tz:-Math.cos(heading),speed:game.bicycle?.speed??game.pace}
         others.push(game.hire?.active?{...rider,id:playerId,cycle:true,h:.93,w:.38}:{...rider,h:.5,w:.5})
       }
+      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese)
+      if(this.wildlife.family.birds.length)this.lastFamily=this.wildlife.family.birds[0]
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
