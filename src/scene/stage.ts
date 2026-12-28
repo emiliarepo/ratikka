@@ -11,7 +11,7 @@ import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
-import {works as builder} from '../core/works.js'
+import {works as builder,type Work} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -99,7 +99,8 @@ import {createShadows} from '../render/shadows.js'
 import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
 import {farView} from './far-view.js'
-import {Neighbours} from './street.js'
+import {Neighbours,wildlifeLines} from './street.js'
+import {wildlifeSteps} from '../life/wildlife/index.js'
 import type {TrafficData} from '../life/traffic/index.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
@@ -261,6 +262,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // boundaries check for new input before continuing the very same build.
   let idle=launch&&planning?plannerSteps(launch,planning):undefined
   if(launch)void launch.then(()=>{idle=undefined})
+  /** Work through these steps, with a pause between them in the planner. */
+  async function inSteps<T>(steps:Work<T>){
+    for(;;){
+      const step=steps.next()
+      if(step.done)return step.value
+      if(idle)await idle()
+    }
+  }
   const start=idle?.()??launch
   const atPlanner=<T>(read:()=>Promise<T>)=>start?start.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
@@ -498,12 +507,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])}
   const steps=cityFoundations(options)
   if(idle)await idle()
-  let foundation=steps.next()
-  while(!foundation.done){
-    if(idle)await idle()
-    foundation=steps.next()
-  }
-  const city=new CityView(options,foundation.value)
+  const foundation=await inSteps(steps)
+  const city=new CityView(options,foundation)
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
   for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)
@@ -669,7 +674,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>Points.of(d.points.map(([,x,y,z])=>[x,y,z]))):[]
   const life=await (async()=>{
     if(idle)await idle()
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
+    if(deferredStreet){
+      const animals=await inSteps(wildlifeSteps(city.ground,wildlifeLines(city.rata,routes,metroTracks)))
+      if(idle)await idle()
+      return new Neighbours(city,routes,paths,null,undefined,metroTracks,animals)
+    }
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
