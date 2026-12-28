@@ -6,16 +6,6 @@ export const itisFineLip=[.1,4.1] as const
 const cross=(ax:number,az:number,bx:number,bz:number)=>ax*bz-az*bx
 type Quad=readonly [Point,Point,Point,Point]
 
-/** Verified through the explicitly selected private application pin only. */
-export function readItisFormation(v:unknown,pack:string,city:string,trench:string|undefined){
-  if(!trench||!record(v)||v.schema!=='ratikka:itis-west-formation-view:v1'||
-     v.pack!==pack||v.city!==city||v.trench!==trench||v.private!==true||v.notDeployable!==true||
-     v.surveyedUnderside!==false||v.low!==lower||v.high!==upper||v.apronTop!==apronTop||v.apronFallbackOnly!==true||v.firstCoveredPanel!==24||
-     !Array.isArray(v.fineLip)||v.fineLip.length!==2||v.fineLip[0]!==itisFineLip[0]||v.fineLip[1]!==itisFineLip[1])
-    throw Error('Missing matching private Itäkeskus formation view witness')
-  return true as const
-}
-
 export function readReleasedFormation(v:unknown,trenchSectionSha256:string){
   if(!record(v)||Object.keys(v).sort().join()!==
     'anchor,apronFallbackOnly,apronTop,fineLip,firstCoveredPanel,high,low,mode,trenchSectionSha256'||
