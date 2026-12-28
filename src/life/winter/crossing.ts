@@ -1,3 +1,4 @@
+import {sofaShape} from '../people/sofa.js'
 import * as T from 'three'
 import {smooth,type Route} from '../../core/route.js'
 import {dress} from '../../render/dress.js'
@@ -17,17 +18,10 @@ interface StreetLife{
 
 export type Visitors='geese'|'movers'
 
+export const moverId=(side:number)=>9060+side
+
 function couch(){
-  const geometry=shape(({box})=>{
-    box(0xad4a22,0,.05,0,1.96,.21,.76)
-    box(0xc45628,0,.4,-.31,1.96,.61,.18,-.12)
-    for(const side of [-1,1]){
-      box(0xcc622e,.9*side,.29,0,.2,.4,.78)
-      box(0xe57841,.4*side,.225,.06,.78,.15,.61)
-      box(0xd96834,.4*side,.49,-.17,.77,.44,.17,-.16)
-      for(const z of [-.3,.3])box(0x5b3020,.85*side,-.11,z,.08,.15,.08)
-    }
-  })
+  const geometry=shape(sofaShape)
   const mesh=new T.Mesh(geometry,dress(new T.MeshLambertMaterial({vertexColors:true}),{},streetLight()))
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
@@ -95,7 +89,7 @@ export class Crossing{
       this.sofa.rotation.y=yaw+turn
       for(const side of [-1,1]){
         const feet=at(side*1.21*Math.cos(turn),x-side*1.21*Math.sin(turn))
-        extra.people.push({id:9060+side,x:feet.x,y:feet.y,z:feet.z,yaw:yaw+turn+side*Math.PI/2,
+        extra.people.push({id:moverId(side),x:feet.x,y:feet.y,z:feet.z,yaw:yaw+turn+side*Math.PI/2,
           speed:this.leaving&&!this.clear?1.2:0,pose:'walk'})
       }
     }

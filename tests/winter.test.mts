@@ -328,3 +328,30 @@ test('street traffic waits along the crossing and gets the road back afterwards'
   crossing.draw(streetLife,street)
   assert.equal(boxes.length,0)
 })
+
+import {movers} from '../web/life/winter/movers.js'
+import {moverId} from '../web/life/winter/crossing.js'
+
+test('the same movers rest clear of the doors, and never appear beside their crossing',()=>{
+  const stop={track:'test-0',code:'H0102',side:1,width:4.17,start:470,end:530,s:500,points:[]}
+  const move=movers([stop],{'test-0':line()},{surface:()=>({source:stop.code,y:.27,kind:'platform',blocked:false})})
+  const eye={x:492,y:2,z:0},tram={...eye,y:0,speed:0,doors:1}
+  let sofa:ReturnType<typeof move>
+  function at(t:number,near=false){
+    const people:Parameters<typeof move>[2]=[]
+    sofa=move(43200+t,eye,people,t>=14?[tram]:[],near?eye:undefined)
+    return people
+  }
+  const carrying=at(0)
+  assert.deepEqual(carrying.map(p=>p.id),[moverId(-1),moverId(1)])
+  assert(carrying.every(p=>p.pose==='walk'&&p.hands))
+  const height=sofa!.y
+  const rest=at(13)
+  assert(sofa!.y<height-.4)
+  assert(rest.every(p=>p.pose==='sit'&&p.z>4&&p.speed===0))
+  assert.notDeepEqual(at(14)[0].look,rest[0].look)
+  assert(at(17).every(p=>p.pose==='sit'&&p.look![1]<-.6))
+  assert.deepEqual(at(23),rest)
+  assert.equal(at(24,true).length,0)
+  assert.equal(sofa,undefined)
+})
