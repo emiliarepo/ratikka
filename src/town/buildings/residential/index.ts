@@ -269,14 +269,15 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
+    const builtForWinter=winter
     for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
       const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
       const material=batch===frames||batch===surrounds?trim:opaque?finish:glass
       const homes=batch===solids&&flats.length>0
-      const extra=homes?furnish(flats,winter):[]
-      const capacity=homes?Math.max(extra.length,furnish(flats,!winter).length):0
+      const extra=homes?furnish(flats,builtForWinter):[]
+      const capacity=homes?Math.max(extra.length,furnish(flats,!builtForWinter).length):0
       const mesh=new T.InstancedMesh(geometry,material,batch.length+capacity)
       const write=([matrix,tint]:Instance,i:number)=>{
         mesh.setMatrixAt(i,matrix)
@@ -302,7 +303,10 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       group.add(mesh)
       yield
     }
-    if(refresh)seasonal.add(refresh)
+    if(refresh){
+      if(winter!==builtForWinter)refresh()
+      seasonal.add(refresh)
+    }
     group.userData.dispose=()=>{
       if(refresh)seasonal.delete(refresh)
       meshes.forEach(m=>m.dispose())
