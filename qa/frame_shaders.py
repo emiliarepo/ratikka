@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from qa.browser import ROOT, chromium
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import pinned_city
 
 # Names without places and numbers, for each screen. Take one out once it is mended.
@@ -116,8 +116,7 @@ def main():
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 expose_player(page)
-                page.goto(url, wait_until='commit')
-                page.wait_for_function('window.player?.subway?.cityJourney')
+                open_stage(page, url)
                 found = page.evaluate(RIDE, [RIDES[ride], settings, RIDES[ride].get('frames', args.frames), RATE])
                 page.close()
                 assert not errors and not found['faults'], (errors, found['faults'])

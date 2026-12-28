@@ -22,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, open_stage
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SCENES = {
@@ -255,8 +255,7 @@ def opened(browser, url, phone, errors):
     page.on('pageerror', lambda e: errors.append(str(e)))
     expose_player(page)
     install(page)
-    page.goto(url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
+    open_stage(page, url)
     return page
 
 
