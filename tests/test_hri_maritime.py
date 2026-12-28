@@ -39,3 +39,24 @@ def test_normalize_maritime_collection_flattens_multipoints_deterministically():
     assert norm['features'][1]['properties']['kind'] == 'leading'
     assert norm['features'][1]['properties']['lit'] is True
     assert norm['features'][1]['geometry'] == {'type': 'Point', 'coordinates': [25498166.73, 6671842.295]}
+
+
+def test_only_complete_mark_collections_are_accepted(tmp_path):
+    import json
+    import pytest
+    from shapely import box
+    from compiler.marine import compile_marks
+    from compiler.sources.hri.fetch import write_normalized
+
+    water = box(-10, -10, 10, 10)
+    mark = dict(geometry=dict(type='Point', coordinates=[25497001, 6672998]))
+    row = write_normalized(tmp_path/'marks.geojson', dict(features=[mark]))
+    (tmp_path/'manifest.json').write_text(json.dumps({'files': [row]}))
+    assert compile_marks(water, tmp_path) == [dict(x=1, z=2, kind='buoy', lit=False)]
+    write_normalized(tmp_path/'stale.geojson', dict(features=[]))
+    with pytest.raises(ValueError, match='stale.geojson'):
+        compile_marks(water, tmp_path)
+    (tmp_path/'stale.geojson').unlink()
+    (tmp_path/'marks.geojson').unlink()
+    with pytest.raises(ValueError, match='marks.geojson'):
+        compile_marks(water, tmp_path)
