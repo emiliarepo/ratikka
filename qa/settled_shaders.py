@@ -50,7 +50,8 @@ def check_shaders(browser, url):
     errors = []
     page.on('pageerror', lambda error: errors.append(error.stack))
     expose_player(page)
-    page.goto(url, wait_until='commit')
+    # Phones wait for a journey choice on the title screen. Start the local stage directly.
+    page.goto(url + '/?stage', wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     # Both trams on the bridge at Nihti, where the water mirrors the bridge, the shore and the tram.
     for start in (dict(mode='drive', key='12-0', s=4385, time=43200, view='exterior'),
