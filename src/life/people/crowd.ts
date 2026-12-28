@@ -1,3 +1,4 @@
+import {errands} from './errands.js'
 import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
@@ -76,6 +77,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
+  let props:ReturnType<typeof errands>|undefined
   let dog:ReturnType<typeof dogs>|undefined
   let helps:ReturnType<typeof aids>|undefined
   let shade:Instance|undefined
@@ -160,7 +162,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.sunbath?'sun ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':'')+personKey(season,person,suit,sitting,rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
@@ -186,6 +188,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const look=lookOf(id,person.sunbath?'winter':season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
+    if(person.routine==='school'){
+      look.bag='school'
+      look.bagInk=[0x147bae,0xd92551,0xf7a02b,0x578545][(id<0?1+(-id>>>5)+(1&id):id>>>4)%4]
+    }
     if(person.cityBike){
       look.top='jacket'
       look.pattern='plain'
@@ -221,6 +227,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }else if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
+    if(person.routine)(props??=errands(part))(standing(person),person,time)
     if(person.dog)(dog??=dogs(part,shade??=footShade()))(standing(person),id,person.dog,distance,!person.speed,body.level===0)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
