@@ -69,8 +69,10 @@ INIT="""async()=>{
   const {fitBridges}=await import('./town/bridges/index.js')
   const {asset,file}=await import('./town/ground/files.js')
   const {farView}=await import('./scene/far-view.js')
-  const {routesFrom}=await import('./core/route.js')
-  const [meta,paths,far]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
+  const {routesFrom,wholeRoutes}=await import('./core/route.js')
+  const {initialLevel}=await import('./render/levels.js')
+  const [meta,packed,far]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
+  const paths=wholeRoutes(packed)
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
@@ -78,7 +80,7 @@ INIT="""async()=>{
   display.adopt(eye)
   const sky=createSky(scene,display)
   const horizon=farView(meta,far,async name=>(await fetch(asset(name))).arrayBuffer())
-  const city=new CityView({scene,meta,paths,horizon,weather:sky})
+  const city=new CityView({scene,meta,paths,horizon,weather:sky,level:initialLevel})
   const routes=routesFrom(paths)
   window.r={T,city,sky,display,scene,eye,paths,routes}
   window.hook=()=>{}

@@ -14,6 +14,7 @@ import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
+import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
 import {Ground,bytes} from "../town/ground/spatial.js"
 import {section} from "../town/bridges/index.js"
@@ -521,6 +522,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     Object.assign(metro,eastern.tracks)
     scene.add(eastern.scenery.group)
   }
+  if(western&&metro)fitKulosaariService(metro,doors)
   westRooms=await (async()=>{
     const rooms:StationRoom[]=[]
     if(!metro)return rooms

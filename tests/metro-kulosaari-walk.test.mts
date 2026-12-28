@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
-import {createKulosaariNativeA,fitKulosaariShell,kuloTiles,kulosaariTerrainWouldCut} from '../web/stations/metro/kulosaari/native-a.js'
+import {createKulosaariNativeA,fitKulosaariService,fitKulosaariShell,fitsKulosaariPassengerIsland,kuloTiles,kulosaariTerrainWouldCut} from '../web/stations/metro/kulosaari/native-a.js'
 import {lobbyWorld,plan} from '../web/stations/metro/kulosaari/native-lobby.js'
 import {doorway,gradePrototype,xy} from '../web/stations/metro/kulosaari/native-underpass.js'
 import {stationStep} from '../web/stations/parts/access/walk-surface.js'
@@ -146,5 +146,24 @@ test('a walking shoulder stops at each metal escalator skirt while both belts st
     const p={x,y,z,bearing:.2,pitch:0}
     assert.ok(stationStep(door.contact,p,...room(mid,lane+.24*side)))
     assert.equal(stationStep(door.contact,p,...room(mid,lane+.35*side)),undefined)
+  }
+})
+
+test('both regional services use the island mounted at Kulosaari A',{skip:!geometryDir},t=>{
+  const {ground,data}=geometry(['17_-11','17_-12'])
+  const fitted=gradePrototype(data),station=fitted.stations.find(s=>s.id==='1000108')!
+  const door=createKulosaariNativeA(ground,station)
+  t.after(()=>door.dispose())
+  // The regional planner copies the unfitted archive before the door is built.
+  const joined={...data,stations:[...data.stations],vuosaariDirections:[...data.directions]}
+  assert.ok(!fitsKulosaariPassengerIsland(door,joined.stations.find(s=>s.id===station.id)!))
+  fitKulosaariService(joined,[door])
+  assert.ok(fitsKulosaariPassengerIsland(door,joined.stations.find(s=>s.id===station.id)!))
+  for(const branch of [joined.directions,joined.vuosaariDirections]){
+    for(const [i,d] of branch.entries()){
+      assert.equal(d.stops,data.directions[i].stops)
+      assert.equal(d.trips,data.directions[i].trips)
+      assert.deepEqual(d.points,fitted.directions[i].points)
+    }
   }
 })

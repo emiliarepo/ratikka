@@ -25,7 +25,7 @@ export function gradeCorrection(x:number,existing:number=fitted.packed){
   const [a,b]=fitted.westBlend,[c,d]=fitted.eastBlend
   return x<=a||x>=d?0:(fitted.rail-existing)*smooth((x-a)/(b-a))*smooth((d-x)/(d-c))
 }
-function gradedTrack(d:MetroDirection):MetroDirection{
+export function gradedTrack(d:MetroDirection):MetroDirection{
   return {...d,points:d.points.map(p=>{
     const delta=gradeCorrection(p[1],p[2])
     return delta!==0&&p[3]<-2025&&p[3]>-2146?[p[0],p[1],p[2]+delta,p[3]]:p
