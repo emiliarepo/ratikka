@@ -6,6 +6,7 @@ import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,m
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
 import {seen,type Shape} from '../../render/gpu/lit.js'
+import {initialLevel} from '../../render/levels.js'
 import {ink,painted} from '../../render/dress.js'
 
 type Paint=Node<'vec3'>
@@ -72,9 +73,12 @@ const lining=(vertex:Paint)=>Fn(()=>{
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
       select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
   // The leading cab shares the lining material with the saloon.
-  const inside=localEye.z.lessThan(-8.1).and(localEye.z.greaterThan(-10.8))
-  If(inside.and(spot.z.lessThan(-9.66)).and(y.greaterThan(1.75)).and(y.lessThan(2.92)),()=>{
+  If(spot.z.lessThan(-9.66).and(y.greaterThan(1.75)).and(y.lessThan(2.92)).and(localEye.z.lessThan(-8.1)).and(localEye.z.greaterThan(-10.8)),()=>{
     const incoming=throughCab(at,skyLight,at.z.add(11.1),float(.15),float(1.32),float(3.16))
+    if(!initialLevel.compact){
+      colour.addAssign(base.mul(incoming).mul(.48))
+      return
+    }
     const across=spot.x.sub(localEye.x)
     const shelf=smoothstep(1.97,2.025,y).mul(smoothstep(2.025,2.04,y).oneMinus())
     // The instrument hood shades the back of the shelf. Satin plastic
@@ -92,7 +96,7 @@ const lining=(vertex:Paint)=>Fn(()=>{
     colour.assign(mix(mix(bevel,colour,smoothstep(2.01,2.02,y)),resin.add(sheen),shelf)
       .add(base.mul(incoming).mul(.37).mul(apron)))
   })
-  If(inside.and(y.greaterThan(3.1)).and(spot.z.lessThan(-9.2)),()=>{
+  if(initialLevel.compact)If(localEye.z.lessThan(-8.1).and(localEye.z.greaterThan(-10.8)).and(y.greaterThan(3.1)).and(spot.z.lessThan(-9.2)),()=>{
     // Recessed centre panel with a rolled lip. Light falls in from the
     // windscreen and the two reading lights above the driver's shoulders.
     const joint=x.sub(.42).abs()
