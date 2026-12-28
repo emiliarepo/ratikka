@@ -513,8 +513,8 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     const y=ground(at[0]+.8*u,at[2]+.8*v)
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
   }
-  // Stairs that no other part of the station goes on from end on the ground.
-  for(const {name,walks=[],ways=[],rooms=[],shafts=[]} of coastPlan)for(const w of walks)if(w.steps){
+  // The lower ends of stairs and ramps meet the ground unless another station part continues the walk.
+  for(const {name,walks=[],ways=[],rooms=[],shafts=[]} of coastPlan)for(const w of walks){
     const a=w.line[0],b=w.line[w.line.length-1],[top,foot]=(a[2]??1e3)>(b[2]??1e3)?[a,b]:[b,a]
     if(foot[2]===undefined)continue
     const near=(x:number,z:number)=>Math.hypot(x-foot[0],z-foot[1])<2.5

@@ -22,7 +22,7 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, label, map_coordinates, maximum_filter, maximum_filter1d
+from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, grey_opening, label, map_coordinates, maximum_filter, maximum_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
@@ -35,7 +35,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.edges import repaint  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
+from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, GRASS, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
@@ -74,6 +74,7 @@ AWAY = 9.     # The way itself keeps its ground this far from the wall
 HIGH = 6.5    # No way climbs a wall this high. It goes into a tunnel that the map leaves out
 MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
+CUTBACK = 6.  # Sample beyond a short restored ridge on a path
 LOST = .25    # Nobody meets a smaller change of the ground on a way
 EVEN = .6     # A way that climbs less than this in a metre can be walked
 EASY = .3     # A path comes down this much a metre where a wall took the earth off it
@@ -171,6 +172,46 @@ class Ways:
         area = sh.box(x, z, x+SIZE, z+SIZE)
         return burned([way.intersection(area).buffer(half) for way, half, _ in self.corridors(area, self.widest)], i, k)
 
+    def stair_edges(self, i, k, h, free):
+        """Keep the sides of a straight flight level with the climb down its middle."""
+        origin = np.array([i*T-HALO, k*T-HALO])
+        area = sh.box(*origin, *(origin+SIZE-1))
+        out = h.copy()
+        for n in self.tree.query(area, predicate='intersects'):
+            if not self.stairs[n]:
+                continue
+            line = self.tree.geometries[n]
+            if len(line.coords) != 2 or line.length <= 2*LAND:
+                continue
+            # Stay off the landings and any other way that shares this ground.
+            half = self.half[n]
+            strip = substring(line, LAND, line.length-LAND).buffer(half+CLEAR, cap_style='flat')
+            if self.walls.query(strip, predicate='intersects').size:
+                continue
+            other = [self.open.geometries[m].buffer(self.wide[m]) for m in
+                     self.open.query(strip, predicate='dwithin', distance=self.widest) if m != n]
+            z, x = np.nonzero(free & burned([strip.difference(sh.union_all(other))], i, k))
+            if not len(x):
+                continue
+            dots = sh.points(np.column_stack((x, z))+origin)
+            along = sh.line_locate_point(line, dots)
+            at = sh.get_coordinates(sh.line_interpolate_point(line, along[:, None]+[-LAND, 0, LAND]))-origin
+            before, middle, after = map_coordinates(h, at[:, ::-1].T, order=1, mode='nearest').reshape(-1, 3).T
+            level = (before+after)/2
+            # A fold on either side twists the whole flight. A regular
+            # hillside has no such fold and keeps its original grade.
+            difference = level-h[z, x]
+            if not (np.abs(difference) > EVEN).any():
+                continue
+            safe = ((np.abs(after-before) < 2*LAND) & (np.abs(middle-level) < EVEN)
+                    & (np.abs(difference) < DEEP))
+            distance = sh.distance(dots, line)
+            # A drop outside a level flight belongs to the neighbouring bank.
+            if (np.abs(difference[safe & (distance <= half)]) > LOST).any():
+                blend = np.clip((half+CLEAR-distance)/CLEAR, 0, 1)
+                out[z[safe], x[safe]] = (h[z, x]+difference*blend)[safe]
+        return out
+
     def stair_beds(self, i, k):
         """Ground stairs still present after removing flights on independent decks."""
         x, z = i*T-HALO, k*T-HALO
@@ -209,6 +250,58 @@ class Ways:
             entrances = [way.buffer(half) for way, half, entrance in
                          self.corridors(area, self.widest) if entrance]
             protected[burned(clear, i, k) & (survey > fitted) & ~burned(entrances, i, k)] = False
+
+    def keep_surface(self, i, k, survey, fitted, protected):
+        """Keep the way through a cut without putting the tip of a removed bank back beside it."""
+        joined = np.where(protected, survey, fitted)
+        raised = protected & (survey-fitted > EVEN) & (fitted > WET/100)
+        if not raised.any():
+            return joined
+        # A ledge has a square of ground at its height. A narrower ridge can still
+        # carry a way, so keep the highest crossing profile through each point.
+        support = np.maximum(fitted, grey_opening(joined, size=2))
+        tips = raised & (joined-support > EVEN)
+        # A tip can trail into a ridge along the path. Only take its
+        # neighbours where the fitted bank and both approaches agree.
+        nearby = maximum_filter(tips, 5) & protected & (survey-fitted > LOST)
+        z, x = np.nonzero(nearby)
+        if not len(x):
+            return joined
+        origin = np.array([i*T-HALO, k*T-HALO])
+        points = sh.points(np.column_stack((x, z))+origin)
+        cap = support[z, x]
+        across = fitted[z, x].copy()
+        linked = np.zeros(len(x), bool)
+        for way, half, entrance in self.corridors(sh.MultiPoint(points), self.widest):
+            on = sh.dwithin(points, way, half)
+            if not on.any():
+                continue
+            if entrance:
+                cap[on] = across[on] = joined[z[on], x[on]]
+                continue
+            along = sh.line_locate_point(way, points[on])
+            # A metre each way includes the approach to a landing or the end of a ramp.
+            samples = np.clip(along[:, None]+[-1, 0, 1], 0, way.length)
+            at = sh.get_coordinates(sh.line_interpolate_point(way, samples))-origin
+            middle = map_coordinates(joined, at[:, ::-1].T, order=1, mode='nearest')
+            heights = middle.reshape(-1, 3)
+            # On gentle ground interpolate across the tip. On a steep approach
+            # preserve the upper landing even if it is only a metre long.
+            profile = np.where(np.ptp(heights, axis=1) <= EVEN,
+                               (heights[:, 0]+heights[:, 2])/2, heights.max(axis=1))
+            cap[on] = np.maximum(cap[on], profile)
+            ends = along[:, None]+[-CUTBACK, CUTBACK]
+            at = sh.get_coordinates(sh.line_interpolate_point(way, np.maximum(ends, 0)))-origin
+            sides = map_coordinates(joined, at[:, ::-1].T, order=1, mode='nearest').reshape(-1, 2)
+            level = sides.mean(axis=1)
+            clear = ((ends[:, 0] >= 0) & (ends[:, 1] <= way.length)
+                     & (np.ptp(sides, axis=1) < EASY) & (abs(level-fitted[z[on], x[on]]) < LOST))
+            across[on] = np.maximum(across[on], np.where(clear, level, joined[z[on], x[on]]))
+            linked[on] = True
+        cap = np.where(linked, np.minimum(cap, across), cap)
+        cap = np.where(tips[z, x] | (linked & (across < joined[z, x])), cap, joined[z, x])
+        joined[z, x] = np.where(joined[z, x]-cap > LOST, cap, joined[z, x])
+        return joined
 
     def streets(self, area):
         """The ground that cars need in an area. A wall stands beside it."""
@@ -808,7 +901,7 @@ def opened(stage, i, k):
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
     protected = stage.ways.protected(i, k)
     stage.ways.clear_humps(i, k, h, even, protected)
-    even[protected] = h[protected]
+    even = stage.ways.keep_surface(i, k, h, even, protected)
     dx[protected] = dz[protected] = 0
     # A path keeps its heights, but the steep triangles beside it must
     # still meet the face of the wall instead of projecting through it.
@@ -821,6 +914,8 @@ def opened(stage, i, k):
     # triangle across the steps even when no height has changed.
     stairs = stage.ways.stair_beds(i, k)
     dx[stairs] = dz[stairs] = 0
+    if stairs.any():
+        even = stage.ways.stair_edges(i, k, even, plain & np.isin(paint, (*WALKED, GRASS)))
     return h, paint, (walls, dx, dz, even)
 
 

@@ -18,6 +18,8 @@ const concrete=0x9c978d
 /** Metres east from the middle of the footbridge along the platform, and south from the stairs. */
 const bridge=placing([-4885.1,-5992.5],[25.4,6.4])
 const TOP=29.6,HALL={west:-3.6,east:6.7,north:-4.5,south:5.8},GAP=1.75
+// The pavement across the north landing is 27.34–27.37 m high.
+const northLanding=(offset:number)=>bridge.spot(1+offset,-41.9,27.38)
 const hall:Finish={ceiling:0xd8d2c2,floor:{size:[.6,.6],joint:'#77797a',rows:['#a3a4a1'],grain:10},wall:{size:[1.2,1.2],joint:'#b9bab5',rows:['#dfe0db'],grain:4}}
 const steel=0x56636e,red=0x9c4238
 
@@ -49,10 +51,10 @@ export const pitajanmaki:CoastStation={name:'Pitäjänmäki',sv:'Sockenbacka',de
       open:{0:'window',1:true,2:'window',3:'window',4:true,5:'window',6:'window',7:true,8:'window',9:'window'},
       lamps:[[bridge.at(1.8,HALL.north+.8),bridge.at(1.8,HALL.south-.8)]]}],
   walks:[{id:'w4236258',line:[bridge.spot(-2.9,118.6,23),bridge.spot(0,HALL.south,TOP)],width:3.5},
-    {id:'w4236258',line:[bridge.spot(0,HALL.north,TOP),bridge.spot(1,-41.9,27)],width:3.5},
+    {id:'w4236258',line:[bridge.spot(0,HALL.north,TOP),northLanding(0)],width:3.5},
     {id:'w36812915',line:[bridge.at(26.2,0),bridge.spot(HALL.east,0,TOP)],width:2.6,steps:54,glass:steel}],
   rails:[-1,1].flatMap(e=>[[bridge.spot(-2.9+e*1.7,118.6,23),bridge.spot(e*1.7,HALL.south,TOP)] as const,
-    [bridge.spot(e*1.7,HALL.north,TOP),bridge.spot(1+e*1.7,-41.9,27)] as const]),
+    [bridge.spot(e*1.7,HALL.north,TOP),northLanding(e*1.7)] as const]),
   shafts:[{id:'n3264278029',at:bridge.at(-2.2,.2),upper:TOP,door:bridge.at(-2.2,-2),sameSide:true,to:['Silta','Raiteet 3–4']}],
   walls:[
     // The edges of the pavements towards the road.
