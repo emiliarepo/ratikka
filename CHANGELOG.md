@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.2.0 · 2026-12-28
+
+- Trees, piers and buildings reflect in the water all over the region, not only around line 12.
+- Reflections fade in and out as you move, instead of appearing all at once.
+- On Ultra, detailed trees, windows and lawns reach farther and come into focus gradually.
+- Waves and gulls follow the shore, and traffic is quieter away from streets and houses.
+- Short lamps beside park paths cast warm light in every district.
+- The light on the houses stays steady as you travel between blocks.
+
 ## 3.1.0 · 2026-12-28
 
 - South of Pasila on line 7, two flights of stairs climb the wall. At Suomenlahdentie, a spiral staircase reaches the footpath below.
