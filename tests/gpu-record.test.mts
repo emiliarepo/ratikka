@@ -232,7 +232,7 @@ async function square(record:boolean){
     return shape
   })
   scene.add(new DirectionalLight(),...shapes)
-  return {recorder,shapes,plain,level:own.level,
+  return {display,recorder,shapes,plain,level:own.level,
     draw(view=0){
       card.take()
       display.beginFrame()
@@ -263,6 +263,13 @@ for(const [what,change] of Object.entries(brief))test('what changes for one view
   assert.deepEqual(seen.toSorted(),right.toSorted())
 })
 
+test('a shape hidden behind houses does not keep the others from being recorded',async()=>{
+  const {display,recorder,shapes,draw}=await square(true)
+  const hides=(o:object)=>o===shapes[0]
+  display.behind={hides,clear:list=>list.filter(({object})=>!hides(object)),under:()=>false,begin(){},riding:false,above:0}
+  for(let i=0;i<24;i++)draw()
+  assert.equal(recorder.repeated,5)
+})
 test('an in-place texture update uploads once and keeps steady recordings intact',async()=>{
   const card=createCard()
   card.plug()
