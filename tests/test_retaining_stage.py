@@ -714,3 +714,47 @@ def test_a_fold_outside_a_stair_leaves_its_even_paving_alone():
     h[rw.HALO+21, rw.HALO+20] += .15
     h[rw.HALO+22, rw.HALO+20] += 2.
     assert np.array_equal(ways.stair_edges(0, 0, h, np.ones_like(h, bool)), h)
+
+
+def test_paving_under_a_bridge_reaches_the_wall_but_the_approach_stays_put(stage):
+    scene = rw.Stage(stage/'city')
+    scene.decks = sh.STRtree([sh.box(95, 10, 106, 90), sh.box(95, 60, 106, 90)])
+    scene.axes = [np.array([95, 10, 0, 1, 80, y, y, 0]) for y in (10, 6)]
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    before = rw.layers(tile)
+    rw.meet_paving(scene, tile)
+    after = rw.layers(tile)
+    np.testing.assert_array_equal(after[..., 0], before[..., 0])
+    # At the first crossing the pavement lies four metres below the bridge.
+    assert -50 < after[50, 101, 1] < -20
+    # Neither the upper approach nor a second deck at pavement level may move.
+    np.testing.assert_array_equal(after[50, 100], before[50, 100])
+    np.testing.assert_array_equal(after[70], before[70])
+
+
+def test_only_spare_room_outside_the_rail_margin_can_be_used(stage):
+    scene = rw.Stage(stage/'city')
+    scene.rails = sh.STRtree([sh.box(102.4, 10, 106, 90)])
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    dx = np.zeros((193, 193))
+    dx[40:61, 101] = -.26
+    tile['shift'] = rw.encode(dx, np.zeros_like(dx))
+    rw.meet_paving(scene, tile)
+    after = rw.layers(tile)
+    # The unshifted row still belongs to the track margin. Where the first
+    # fit already cleared it, there is room to hide the last bit of pavement.
+    assert after[30, 101, 1] == 0
+    assert -50 < after[50, 101, 1] < -26
+
+
+def test_a_bridge_drawn_by_the_station_keeps_its_landing(stage):
+    scene = rw.Stage(stage/'city', bridges=rw.Ways([sh.LineString([(101, 50), (110, 50)])], [1.2]))
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    before = rw.layers(tile)
+    rw.meet_paving(scene, tile)
+    after = rw.layers(tile)
+    np.testing.assert_array_equal(after[47:54], before[47:54])
+    assert -50 < after[54, 101, 1] < -20

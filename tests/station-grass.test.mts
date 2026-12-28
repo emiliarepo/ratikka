@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {aboveReach,CELL,sow,sowSteps,survey,trackMap} from '../web/town/flora/blades.js'
+import {aboveReach,CELL,sow,sowSteps,survey,trackMap,trackSteps} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -96,6 +96,17 @@ test('a grass cell sees the same rail on both sides of a tile boundary and on a 
   assert.deepEqual(near(-1,-1),shared)
   assert.deepEqual(near(0,0),shared)
   assert.deepEqual(near(3,0),[24,0,-2,-2,7])
+})
+
+test('the tracks of the region are sorted a tile at a time, and in the same order as at once',()=>{
+  const line=(z:number)=>({points:Array.from({length:4000},(_,j):[number,number,number]=>[j*5,2,z+Math.sin(j/40)*300])})
+  const routes={a:line(0),b:{...line(700),vehicle:'sm5'},c:line(-900)},steps=trackSteps(routes)
+  let pauses=0,step=steps.next()
+  for(;!step.done;step=steps.next())pauses++
+  // A tile holds some forty of these points.
+  assert(pauses>200,`only ${pauses} pauses`)
+  const whole=trackMap(routes)
+  for(let i=0;i<1600;i+=7)for(let k=-110;k<90;k+=3)assert.deepEqual(step.value(i,k),whole(i,k))
 })
 
 test('no grass grows in the gravel of a train track, and a tram lawn and the lawn over a tunnel stay',()=>{

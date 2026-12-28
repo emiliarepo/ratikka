@@ -85,7 +85,7 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
     for(const s of [-1,1])ball(0xfaf1d9,s*.19,.832,0,.057,.063,.057)
   })
   function select(ctx:HetkiFrame,eye:Spot,clock:number){
-    if(ctx.season!=='spring'||ctx.weather!=='clear'||ctx.hour<10||ctx.hour>17||!ground.tiles||!fronts)return false
+    if(ctx.stories&&!ctx.stories.wants('terrace')||ctx.season!=='spring'||ctx.weather!=='clear'||ctx.hour<10||ctx.hour>17||!ground.tiles||!fronts)return false
     const sun=sunPosition(Math.floor(clock/60)/60,'spring'),yaw=Math.atan2(-sun.x,-sun.z)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
@@ -134,6 +134,7 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
         }
         const seats=p.places!
         if(!seats.some(Number.isFinite))continue
+        if(ctx.stories&&!ctx.stories.show('terrace',p))continue
         return {p,seats,dx,dz,yaw,sun}
       }
     }

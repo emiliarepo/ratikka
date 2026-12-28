@@ -620,6 +620,22 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
           c.drawImage(sprays,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
         }
+        if(cell===12&&!shrub){
+          // Low sprays overlap the edge of the card. Leave a ragged
+          // skirt around the roots and let grass show under the sides.
+          const tuft=random(2301+layer)
+          c.globalCompositeOperation='destination-out'
+          c.beginPath()
+          c.moveTo(0,size)
+          for(let x=0;x<=size;x+=4){
+            const side=Math.abs(x-256)/256
+            const gap=16*Math.sin(x*.066)+8*Math.cos(x*.204)+tuft()*14
+            c.lineTo(x,Math.min(498,485-112*side*side-gap))
+          }
+          c.lineTo(size,size)
+          c.fill()
+          c.globalCompositeOperation='source-over'
+        }
         // Preserve the open silhouette while shading the underside of the crown.
         if(cell<13&&!shrub&&(!bare||!portrait)) {
           const shadow=c.createLinearGradient(0,30,0,410)
@@ -647,7 +663,15 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   for(let i=0;i<16;i++){
     const kind=i&7
     c.fillStyle=kind===2||kind===3?'#486d48':kind===7?'#6d6d6d':leaves[season]
-    c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
+    const x=i%4*size,y=Math.floor(i/4)*size
+    if(initialLevel.compact&&(i===8||i===10)){
+      // The three rear portraits contain exposed wood. Filtering green
+      // into their silhouettes puts a bright rim around every branch.
+      c.fillRect(x+256,y+256,256,256)
+      c.fillStyle='#494642'
+      c.fillRect(x,y,size,256)
+      c.fillRect(x,y+256,256,256)
+    }else c.fillRect(x,y,size,size)
   }
   c.restore()
 }

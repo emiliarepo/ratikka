@@ -171,7 +171,7 @@ export function popups(part:Part,seed:number,ways:Ways,shine?:Shine){
   const places=new Map<number,Spot|null>()
   let search:{lawn:number;steps:ReturnType<typeof clearing>}|undefined
   let show:ReturnType<typeof props>|undefined
-  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Land,hour:number,t:number,actor:(a:Anchor,time:number)=>void)=>{
+  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Land,hour:number,t:number,actor:(a:Anchor,time:number)=>void,stories?:import('../stories.js').Stories)=>{
     // The 145 m drawing circles do not overlap.
     for(const [i,[lawnX,lawnZ]] of lawns.entries()){
       if((eye.x-lawnX)**2+(eye.z-lawnZ)**2>145**2)continue
@@ -189,6 +189,7 @@ export function popups(part:Part,seed:number,ways:Ways,shine?:Shine){
       if(!place)continue
       const {x,z}=place,hit=ground.surface(x,z)
       if(hit.blocked||hit.kind!=='meadow'||Math.abs(eye.y-hit.y)>28)continue
+      if(stories&&!stories.show(act,place))continue
       show??=props(part,shine)
       show(act,x,hit.y,z,t)
       const dancing=act==='rave'

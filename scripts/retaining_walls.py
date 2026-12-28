@@ -1021,8 +1021,11 @@ def meet_paving(stage, tile):
     walls = [np.reshape(row[1], (-1, 4))-origin for row in tile['retaining']]
     area = sh.box(i*T, k*T, (i+1)*T, (k+1)*T)
     shapes = [g for g in (*stage.doors, *stage.keep.values()) if g.intersects(area)]
-    for tree in (stage.rails, stage.berths, stage.decks, stage.landings):
-        shapes.extend(tree.geometries[n].buffer(1.5) for n in tree.query(area, predicate='intersects'))
+    # A bridge drawn by a station may have no deck in the crossing inventory.
+    for n in stage.bridges.tree.query(area, predicate='intersects'):
+        line = stage.bridges.tree.geometries[n]
+        shapes.extend(sh.Point(line.coords[end]).buffer(stage.bridges.half[n]+STAIR) for end in (0, -1))
+    shapes.extend(stage.landings.geometries[n].buffer(1.5) for n in stage.landings.query(area, predicate='intersects'))
     shapes.extend(sh.Polygon(q[0]).buffer(1) for b in tile['buildings'] for q in b.get('rings') or () if len(q[0]) > 2)
     fixed = (burned(shapes, i, k) | stage.ways.stair_beds(i, k))[HALO:-HALO, HALO:-HALO]
     f = tile['factor']
@@ -1032,7 +1035,32 @@ def meet_paving(stage, tile):
     fixed[z, x] |= np.isfinite(stage.tram.query(np.column_stack((x, z))+origin[:2], distance_upper_bound=3)[0])
     grid = layers(tile)
     h, dx, dz = grid.transpose(2, 0, 1)/100
-    tuck_corners(walls, h, dx, dz, paved, fixed)
+    # Keep heights beside tracks and decks. A path below the bridge can
+    # still meet its wall if every deck clears a person and the slab above.
+    def margin(tree):
+        return burned([tree.geometries[n].buffer(1.5) for n in tree.query(area, predicate='intersects')],
+                      i, k)[HALO:-HALO, HALO:-HALO]
+
+    rail = margin(stage.rails) | margin(stage.berths)
+    deck = margin(stage.decks)
+    slide = np.zeros_like(h)
+    z, x = np.nonzero((deck | (rail & ((dx != 0) | (dz != 0)))) & ~fixed)
+    if len(x):
+        points = np.column_stack((x, z))+origin[:2]
+        at, pieces = stage.decks.query(sh.points(points), predicate='dwithin', distance=1.5)
+        ceiling = np.full(len(x), np.inf)
+        for n in np.unique(pieces):
+            ids = at[pieces == n]
+            ceiling[ids] = np.minimum(ceiling[ids], grade(stage.axes[n], points[ids]))
+        # The first fit already moved some points out of the rail margin.
+        # Limit the next move to the spare distance at their actual position.
+        moved = points+np.column_stack((dx[z, x], dz[z, x]))
+        spare = np.full(len(x), np.inf)
+        for tree in (stage.rails, stage.berths):
+            (ids, _), distance = tree.query_nearest(sh.points(moved), max_distance=4.5, return_distance=True, all_matches=False)
+            spare[ids] = np.minimum(spare[ids], distance-1.5)
+        slide[z, x] = np.where(ceiling-h[z, x] >= 2.5, spare, 0)
+    tuck_corners(walls, h, dx, dz, paved, fixed | rail | deck, slide=slide)
     ground = np.rint(h*100).astype('<i2')
     if not np.array_equal(ground, grid[..., 0]):
         move(tile, ground)

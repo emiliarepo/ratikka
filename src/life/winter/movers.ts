@@ -12,13 +12,14 @@ export function movers(platforms:Platform[],routes:Routes,ground:{surface(x:numb
   const stop=platforms.find(p=>p.code==='H0102'),route=stop&&routes[stop.track]
   const end=stop?.s!==undefined&&route?.pose(stop.s-8,stop.width+.36)
   let start=NaN,arrival=NaN
-  return (clock:number,eye:Point,people:Guest[],trams:readonly Tram[],old?:Point)=>{
+  return (clock:number,eye:Point,people:Guest[],trams:readonly Tram[],old?:Point,stories?:import('../stories.js').Stories)=>{
     if(!end||!stop?.s||!route||stop.width<4||stop.side!==1)return
     if(Math.hypot(end.x-eye.x,end.z-eye.z)>85||Math.abs(end.y-eye.y)>14||
-      Math.floor(clock/1800)%3!==0||clock%86400<9*3600||clock%86400>=20*3600||old&&Math.hypot(end.x-old.x,end.z-old.z)<450){
+      clock%86400<9*3600||clock%86400>=20*3600||old&&Math.hypot(end.x-old.x,end.z-old.z)<450){
       start=arrival=NaN
       return
     }
+    if(stories&&!stories.show('sofa',end))return
     if(!Number.isFinite(start)||clock<start){start=clock;arrival=NaN}
     const t=clock-start,lower=smooth((t-8)/1.6),around=smooth((t-9.6)/1.4),sit=smooth((t-11)/1.4)
     const p=route.pose(stop.s-8-Math.max(0,8-t)*.87,stop.width+.36)

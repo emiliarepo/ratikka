@@ -4,6 +4,7 @@ import {bool,property} from 'three/tsl'
 import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
+import {roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
@@ -57,4 +58,28 @@ test('shops close through the evening and open again in the morning',()=>{
   for(const hour of [22,23.99,24,26,3,6.9])assert.ok(Math.abs(closedShops(hour)-.8)<1e-9)
   let last=0
   for(let hour=18;hour<=22;hour+=.25){const now=closedShops(hour);assert.ok(now>=last);last=now}
+})
+
+test('street rooms vary by building and keep one bright bay in three',()=>{
+  const lamp=roomLights(at('house'),at('bay'))
+  for(const business of [true,false]){
+    const kind=streetRoomKind(at('house'),at('bay'),bool(business))
+    for(const house of [.03,.28,.66,.97]){
+      const row=Array.from({length:24},(_,bay)=>valueOf(kind,{house,bay})[0])
+      assert.ok(row.every(n=>Number.isInteger(n)&&n>=0&&n<12))
+      assert.ok(row.filter(n=>n===4).length<3)
+      assert.ok(row.every((n,i)=>n>1||i===0||row[i-1]>1))
+      assert.equal(row.includes(0),business)
+      const lights=row.map((_,bay)=>valueOf(lamp,{house,bay})[0])
+      for(const state of [0,1,2])assert.equal(lights.filter(n=>n===state).length,8)
+    }
+  }
+})
+
+test('upper floors have desks in offices and curtains or books at home',()=>{
+  for(const office of [true,false]){
+    const kind=upstairsKind(at('seed'),bool(office))
+    const row=[.05,.25,.63,.95].map(seed=>valueOf(kind,{seed})[0])
+    assert.deepEqual(row,office?[0,0,1,1]:[11,2,3,3])
+  }
 })

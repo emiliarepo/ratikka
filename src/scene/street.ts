@@ -420,6 +420,7 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  stories?:import('../life/stories.js').Stories
   lastGeese?:Point
   lastFamily?:Point
   private readonly movers:ReturnType<typeof movers>
@@ -530,7 +531,7 @@ export class Neighbours{
         const rider={...game.walker,tx:Math.sin(heading),tz:-Math.cos(heading),speed:game.bicycle?.speed??game.pace}
         others.push(game.hire?.active?{...rider,id:playerId,cycle:true,h:.93,w:.38}:{...rider,h:.5,w:.5})
       }
-      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese,this.people)
+      if(this.roadUsers)this.wildlife.family.update(clock,ctx.season,focus,this.roadUsers,others,this.lastGeese,this.people,this.stories)
       if(this.wildlife.family.birds.length)this.lastFamily=this.wildlife.family.birds[0]
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
@@ -584,7 +585,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
-    const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers)
+    const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa
     game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.
