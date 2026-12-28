@@ -577,6 +577,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   for(const p of planes){
     if(!p.spans||!typ||unglazed(use))continue
     const line=soil?.get(p)
+    const wide=p.hi-p.lo>Math.max(6,longest*.4)
+    const streetFront=wide&&typ>=3&&typ<=10
+    let moveDoor=false
+    const outside=grade&&!line&&p.finish===0&&Math.abs(p.ny)<.02?groundLine(grade,p,false):undefined
     if(typ===15){
       p.offset=atlas.length/4
       const shopfront=b.type==='shop'&&p.hi-p.lo>longest*.55&&frontScore(b.seed,p.dx,p.dz)>front-.03
@@ -703,6 +707,34 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           width=.225;sill=Math.max(sill,soil+.3/step);head=.8;rhythm=85
         }
       }
+      // The street may be several floors above the courtyard. Keep the
+      // complete frame above the pavement and leave room for 60 cm of glass.
+      if(outside){
+        const edge=width*pitch,a=outside(center-edge),m=outside(center),beyond=outside(center+edge)
+        const high=Math.max(a,m,beyond)
+        if(entry&&rhythm!==85&&Math.abs(m-y-sill*step)>.41){
+          // Keep the doorway in its own bay if the landing is level and
+          // there is room above it. Otherwise try the nearest usable bay.
+          const raised=(high+.03-y)/step
+          const assigned=streetFront&&Math.abs(m-y-sill*step)>=.6
+          if(!assigned&&high-Math.min(a,m,beyond)<=.35&&raised>=0&&(head-raised)*step>=2.05){
+            sill=raised
+            rhythm=DOOR
+          }else{
+            moveDoor=true
+            atlas.push(0,0,0,0)
+            continue
+          }
+        }
+        if(!entry&&high>y+sill*step){
+          sill=Math.ceil(((high+.05-y)/step+(trim?.085:.03))*255)/255
+          if((head-sill)*step<.6){
+            atlas.push(0,0,0,0)
+            continue
+          }
+          if(balcony||rhythm===BALCONY)rhythm=85
+        }
+      }
       // The recess extends above and below the glass. Byte 85 keeps a
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
@@ -712,8 +744,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
          fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
-    if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
-      streetDoor(b,h,p,levels,step,datum,fits,atlas)
+    const uphillOffice=typ===11&&wide&&p.bottom<=datum+.1&&outside&&outside((p.lo+p.hi)/2)>datum+.41
+    if(h&&!doors&&!spare?.has(p)&&outside&&(moveDoor||uphillOffice||streetFront))
+      streetDoor(h,p,levels,step,datum,fits,atlas,moveDoor)
     // Surveyed trim excludes the usual freestanding pipes. Pick one
     // uninterrupted run for a flush zinc drain on a broad return wall.
     if(fitted&&p.spans>=2&&pitch>=1.8&&p.finish===0&&!p.occupied&&Math.abs(p.ny)<.05){
@@ -760,23 +793,28 @@ function spareDoors(planes:readonly Plane[],base:number,storey:number){
 }
 /** A long wall without a door gets one in the bay closest to its middle where the pavement meets a floor.
  * On a slope that is often one storey above the floor that the survey counts from. */
-function streetDoor(b:Building,h:Int16Array,p:Plane,levels:number,step:number,datum:number,fits:ReturnType<typeof wallCoverage>,atlas:number[]){
+function streetDoor(h:Int16Array,p:Plane,levels:number,step:number,datum:number,fits:ReturnType<typeof wallCoverage>,atlas:number[],relocate:boolean){
   const line=groundLine(h,p),pitch=(p.hi-p.lo)/p.spans,middle=Math.floor(p.spans*.51),cell=(i:number,j:number)=>(p.offset+i*levels+j)*4
-  if(!line||pitch<2)return
+  if(!line||pitch<(relocate?1.5:2))return
   const near=(sill:number,j:number,i:number)=>Math.abs(datum+(j+sill/255)*step-line(p.lo+(i+.5)*pitch))<.6
+  if(atlas[cell(middle,0)+3]===DOOR)return
   if(atlas[cell(middle,0)]&&atlas[cell(middle,0)+1]<51&&near(atlas[cell(middle,0)+1],0,middle))return
-  const half=clamp(.92/pitch,.2,.32)
-  for(let k=0;k<p.spans*2;k++){
-    const i=middle+(k%2?1:-1)*Math.ceil(k/2)
-    if(i<0||i>=p.spans)continue
-    const center=p.lo+(i+.5)*pitch,reach=half*pitch,soil=[center-reach,center,center+reach].map(line)
-    if(Math.max(...soil)-Math.min(...soil)>.35)continue
-    const j=Math.floor((Math.max(...soil)+.5-datum)/step),y=datum+j*step
-    if(j<0||j>=levels)continue
-    const sill=Math.max(.012,(Math.max(...soil)+.03-y)/step),head=Math.min(.94,sill+2.45/step)
-    if((head-sill)*step<2.05||!fits(center-reach-.12,center+reach+.12,y+sill*step+.02,y+(head+.03)*step))continue
-    atlas.splice(cell(i,j),4,Math.round(half*255),Math.round(sill*255),Math.round(head*255),DOOR)
-    return
+  // Preserve the usual entrance first. On a bank a single leaf may fit
+  // a level landing where the wider pair would cross the slope.
+  for(let pass=pitch<2?1:0;pass<=(relocate?1:0);pass++){
+    const half=pass?.48/pitch:clamp(.92/pitch,.2,.32)
+    for(let k=0;k<p.spans*2;k++){
+      const i=middle+(k%2?1:-1)*Math.ceil(k/2)
+      if(i<0||i>=p.spans)continue
+      const center=p.lo+(i+.5)*pitch,reach=half*pitch,soil=[center-reach,center,center+reach].map(line)
+      if(Math.max(...soil)-Math.min(...soil)>.35)continue
+      const j=Math.floor((Math.max(...soil)+.5-datum)/step),y=datum+j*step
+      if(j<0||j>=levels)continue
+      const sill=Math.max(.012,(Math.max(...soil)+.03-y)/step),head=Math.min(pass?.96:.94,sill+2.45/step)
+      if((head-sill)*step<(pass?1.95:2.05)||!fits(center-reach-.12,center+reach+.12,y+sill*step+.02,y+(head+.03)*step))continue
+      atlas.splice(cell(i,j),4,Math.round(half*255),Math.round(sill*255),Math.round(head*255),DOOR)
+      return
+    }
   }
 }
 

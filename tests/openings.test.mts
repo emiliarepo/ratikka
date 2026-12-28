@@ -421,7 +421,7 @@ test('a diagonal crest between jambs counts, missing terrain never clamps or wra
   assert.ok(Number.isNaN(crest(h.subarray(1),0,0,1,1)))
 })
 
-test('only exposed generated sills change, with stable entry, fitted frames and split ownership',()=>{
+test('generated openings follow the pavement while fitted frames and walls outside the tile stay fixed',()=>{
   const kit=buildingKit({})
   const tri=new Int16Array(shell(rect(0,0,11,12)))
   const h=new Int16Array(193**2).fill(110)
@@ -436,8 +436,9 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   const old=atlas(),next=atlas(h)
   assert.ok(next[5]>old[5])
   assert.equal(next[5],Math.ceil((1.15/4+.03)*255))
-  assert.equal(next[29],old[29]) // centre entrance
-  for(let i=0;i<old.length;i++)if(i%12!==5)assert.equal(next[i],old[i])
+  assert.equal(next[29],Math.round(1.13/4*255))
+  assert.equal(next[31],12) // a door at the new level
+  for(let i=0;i<old.length;i++)if(i%12!==5&&i!==31)assert.equal(next[i],old[i])
   assert.deepEqual(atlas(h),next)
   assert.deepEqual(atlas(h,{},9600),atlas(undefined,{},9600))
   assert.deepEqual(atlas(h,{landmark:'custom'}),old)
@@ -445,11 +446,58 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   assert.deepEqual(atlas(h,fitted),atlas(undefined,fitted))
   const drop=h.slice()
   drop.fill(0,97*193,98*193)
-  assert.deepEqual(atlas(drop),next) // exterior crest still corroborates the sill
+  // The door follows the pavement 30 cm outside, even where the crest
+  // under the rest of the frame is higher.
+  const entrance=(grid:Int16Array,expected:Uint8Array,height:number)=>{
+    const data=atlas(grid),row=expected.slice()
+    row[29]=Math.round((height+.03)/4*255)
+    row[31]=12
+    assert.deepEqual(data,row)
+  }
+  entrance(drop,next,.77)
   drop.fill(-100,97*193,98*193)
-  assert.deepEqual(atlas(drop),old)
+  const exposed=old.slice()
+  for(const i of [5,17,41])exposed[i]=Math.ceil((.52/4+.03)*255)
+  entrance(drop,exposed,.47)
   kit.fronts={stepped:[{wall:[-288,-96,-277,-96],shops:[],doors:[{x:1}]}]}
   assert.deepEqual(atlas(h),old)
+  kit.plaster.dispose()
+})
+
+test('a rising street meets each bay separately even above the courtyard floor',()=>{
+  const kit=buildingKit({}),tri=new Int16Array(shell(rect(0,0,11,12)))
+  function wall(h?:Int16Array){
+    const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
+    assert.ok(mesh)
+    const cells=cellsOf(mesh)
+    mesh.geometry.dispose()
+    return cells
+  }
+  const h=new Int16Array(193**2),flat=wall(h)
+  assert.deepEqual(flat,wall())
+  for(let z=0;z<193;z++)for(let x=100;x<193;x++)h[z*193+x]=x<102?520:730
+  const raised=wall(h)
+  assert.equal(raised[7],12) // entrance on the low side
+  assert.ok(raised[5]*4/255<.1)
+  assert.ok(raised[21]*4/255+4>5.2)
+  assert.ok((raised[22]-raised[21])*4/255>=.6)
+  assert.deepEqual([...raised.slice(28,36)],Array(8).fill(0))
+  for(let i=12;i<raised.length;i+=12)assert.deepEqual(raised.slice(i,i+4),flat.slice(i,i+4))
+  kit.plaster.dispose()
+})
+
+test('a single door fits a hillside landing too steep for a pair of doors',()=>{
+  const kit=buildingKit({}),tri=new Int16Array(shell(rect(0,0,11,12)))
+  const h=new Int16Array(193**2)
+  for(let i=0;i<h.length;i++)h[i]=115+25*(i%193-103)
+  const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
+  assert.ok(mesh)
+  const cells=cellsOf(mesh)
+  const door=cells.findIndex((v,i)=>i%4===3&&v===12)-3
+  assert.ok(door>=4)
+  assert.ok(Math.abs(2*cells[door]/255*11/4-.96)<.02)
+  assert.ok((cells[door+2]-cells[door+1])*4/255>=1.9)
+  mesh.geometry.dispose()
   kit.plaster.dispose()
 })
 
@@ -558,6 +606,7 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
+    const highest=tile.h.reduce((a,b)=>Math.max(a,b),-Infinity)/100
     for(const b of tile.buildings){
       const make=(h?:Int16Array)=>kit.build({x:tile.x,z:tile.z,buildings:[b],h},new Set())
       const original=make(),current=make(tile.h)
@@ -623,7 +672,7 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
           moved++
           continue
         }
-        // A shop front below the street becomes a cellar window or plain wall.
+        // The street may rise above several floors on the courtyard side.
         const below=!aligned[i]||aligned[i+3]===85&&a[i+3]!==85
         if(!below)assert.ok(aligned[i+1]>a[i+1]&&aligned[i+1]<aligned[i+2])
         count++
@@ -632,8 +681,11 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
           if(!start||i<start||i>=start+4*f.getZ(j)*f.getW(j))continue
           const row=((i-start)/4)%f.getZ(j)
           if(below){
-            assert.equal(row,0,key+' '+b.id+' loses an opening above the ground floor')
-            assert.ok([3,26,41].includes(a[i+1]),key+' '+b.id+' loses an opening that is no shop front')
+            if(row){
+              const step=(a[start-2]*256+a[start-1])*16/65535
+              assert.ok(typeof b.base==='number'&&highest>=b.base+(row+a[i+1]/255)*step-.02,key+' '+b.id+' loses a window above the highest ground')
+            }
+            if(!aligned[i])assert.deepEqual([...aligned.slice(i,i+4)],[0,0,0,0])
             assert.ok(!aligned[i]||aligned[i+1]<aligned[i+2])
             sunk++
             break
