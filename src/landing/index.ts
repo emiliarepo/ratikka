@@ -145,7 +145,7 @@ async function start(){
   function frame(now:number){
     const target=wanted(),gap=Math.min(60,now-before)
     before=now
-    if(intro<1)intro=clamp((now-born)/1800)
+    if(intro<1)intro=calm.matches?1:clamp((now-born)/1800)
     // The same calm glide at every refresh rate.
     u=calm.matches||Math.abs(target-u)<.0004?target:u+(target-u)*(1-Math.exp(-gap/95))
     show(map.draw(u,intro,clock()))
@@ -156,7 +156,7 @@ async function start(){
   }
   let last30=0
   function rest(now:number){
-    if(moving||u!==0)return
+    if(moving||u!==0||calm.matches)return
     if(now-last30>30){
       last30=now
       map.idle(clock())
@@ -174,10 +174,10 @@ async function start(){
   function ride(to:number,focus=false){
     to=clamp(to,0,last)
     const from=wanted(),a=position(from),b=position(to),distance=Math.abs(b-a)/length()*total
-    const id=++trip,began=performance.now(),time=calm.matches?1:clamp(distance*3100,700,9000)
+    const id=++trip,began=performance.now(),time=clamp(distance*3100,700,9000)
     const go=(now:number)=>{
       if(id!==trip)return
-      const t=clamp((now-began)/time)
+      const t=calm.matches?1:clamp((now-began)/time)
       // An even speed in the middle, so a long ride does not race through its sights.
       const e=t<.2?t*t/.32:t>.8?1-(1-t)*(1-t)/.32:(t-.1)/.8
       scrollTo({top:a+(b-a)*e,behavior:'instant'})
@@ -189,6 +189,7 @@ async function start(){
 
   addEventListener('scroll',wake,{passive:true})
   theme.addEventListener('change',wake)
+  calm.addEventListener('change',wake)
   for(const event of ['wheel','touchstart','pointerdown'])addEventListener(event,()=>{trip++},{passive:true})
   addEventListener('keydown',event=>{
     if(film.open||event.altKey||event.ctrlKey||event.metaKey)return
