@@ -1,3 +1,11 @@
+import {Group,MeshBasicMaterial} from 'three'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
+import {createRacks} from '../web/life/people/racks.js'
+import type {Solid} from '../web/town/ground/solids.js'
+import {Session,type Pedestrian} from '../web/travel/session.js'
+import type {BikeHire} from '../web/travel/bike-hire.js'
+import {journeyCommand} from '../web/ui/journey-command.js'
+import {tramSession} from './fixtures/tram-session.mjs'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {section} from '../web/town/bridges/index.js'
@@ -29,22 +37,88 @@ test('the rack and map agree at every stock level',()=>{
 })
 
 const city=process.env.RATIKKA_CITY
-test('every dock stands on accessible paving in the packed city',{skip:!city},()=>{
+test('walk up, take a bike, ride 30 m and accept a return at every paved rack',{skip:!city},()=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths'),section)
+  ground.redi=createRedi(true,new Set(['kalasatama-street']),true)
   const paving=new Set(['pavement','asphalt pavement','concrete','granite','gravel','setts','quay'])
+  const fixture=tramSession()
+  const draw=createRacks(new Group(),new MeshBasicMaterial(),ground)
+  function load(x:number,z:number){
+    const key=cellKey(x,z)
+    if(!ground.keys.has(key))return
+    const tile=ground.tiles.get(key)??hydrate(read('tiles/'+key))
+    ground.tiles.set(key,tile)
+    return tile
+  }
+  function depart(row:typeof stations[number]){
+    const game=new Session(fixture.routes,fixture.table,ground)
+    game.bikesEnabled=true
+    const furnish=()=>{
+      const bodies:Solid[]=[]
+      draw(row,45,bodies,false)
+      game.solids!.furnish(bodies)
+    }
+    const c=Math.cos(row.yaw),s=Math.sin(row.yaw),half=row.docks*.375
+    for(const x of [-40,40])for(const z of [-40,40])load(row.x+x,row.z+z)
+    furnish()
+    // Try both sides and both ends, starting on the nearest strip of paving outside hire range.
+    for(const gap of [2.6,3.5,5,7])for(const along of [0,.56,-.56,.96,-.96,1])for(const side of [1,-1]){
+      const end=along===1
+      const dx=side*(end?c:s),dz=side*(end?-s:c)
+      const x=row.x+(end?dx*half:c*along*half)+dx*gap
+      const z=row.z+(end?dz*half:-s*along*half)+dz*gap
+      const start=ground.surface(x,z)
+      if(start.blocked||!paving.has(start.kind)||!game.solids!.free(start))continue
+      const bearing=Math.atan2(-dx,dz),p={x,y:start.y,z,bearing,pitch:0}
+      game.startOnFoot(100,p)
+      for(let i=0;i<105&&!game.bikeOffer();i++)game.stride(1/30,{forward:1})
+      const offer=game.bikeOffer()
+      if(offer?.label!=='Take a bike'||offer.station!==row)continue
+      const pickup={...p}
+      for(const degrees of [90,-90,180,135,-135,110,-110,155,-155]){
+        Object.assign(p,pickup,{bearing:bearing+degrees*Math.PI/180})
+        journeyCommand('transfer',game)
+        assert.ok(game.bicycle,row.name)
+        furnish()
+        for(let i=0;i<180;i++){
+          game.stride(1/15,{forward:1})
+          if(Math.hypot(p.x-pickup.x,p.z-pickup.z)>=30)return {hire:game.hire,pickup}
+          if(i>10&&game.bicycle.speed<.05)break
+        }
+        game.hire.reset()
+      }
+      furnish()
+    }
+    assert.fail(row.name+' has no clear 30 m departure from nearby paving')
+  }
+  function dock(hire:BikeHire,at:Pedestrian,row:typeof stations[number]){
+    const offer=hire.offer(at,ground)
+    assert.ok(offer?.label==='Return bike'&&offer.station===row,row.name)
+    hire.use(offer,at)
+    assert.equal(hire.active,false)
+  }
+  let previous:BikeHire|undefined,first:Pedestrian|undefined
   for(const station of stations){
     ground.tiles.clear()
-    for(let i=0;i<station.docks;i++){
+    const c=Math.cos(station.yaw),s=Math.sin(station.yaw)
+    for(let i=0;i<station.docks;i++)for(const across of [0,-.89,.89]){
       const d=(i-(station.docks-1)/2)*.75
-      const x=station.x+d*Math.cos(station.yaw),z=station.z-d*Math.sin(station.yaw)
-      const key=cellKey(x,z)
-      const tile=ground.tiles.get(key)??hydrate(read('tiles/'+key))
-      ground.tiles.set(key,tile)
+      const x=station.x+d*c+across*s,z=station.z-d*s+across*c
+      const tile=load(x,z)
+      assert.ok(tile,station.id)
       const surface=ground.surface(x,z,localSurface(tile,x,z).y)
       assert.ok(!surface.blocked&&paving.has(surface.kind),station.id+' dock '+i+' on '+surface.kind)
     }
+    const {hire,pickup}=depart(station)
+    if(previous)dock(previous,pickup,station)
+    first??=pickup
+    previous=hire
   }
+  assert.ok(first&&previous)
+  load(first.x,first.z)
+  load(stations[0].x,stations[0].z)
+  dock(previous,first,stations[0])
 })
 
 test('availability is part of the name and never a line number in a dot',()=>{
