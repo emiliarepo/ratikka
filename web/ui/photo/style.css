@@ -27,7 +27,7 @@
 #bird form label{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between}
 #bird form input{width:100%;margin:var(--space-2) 0 0;accent-color:var(--amber)}
 #bird form select{min-height:var(--tap);padding:0 var(--space-4);border-radius:var(--round-1);border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
-#bird.photo aside{pointer-events:auto}
+#bird.photo aside{pointer-events:auto;max-height:calc(100% - var(--roof) - var(--floor) - 116px);overflow:auto}
 #bird.photo footer{gap:var(--space-1);align-items:center}
 #bird.photo footer button{min-width:52px;font-size:var(--text-5)}
 @media(max-width:600px){#touch:not([hidden])~#bird.photo footer{bottom:var(--floor)}}

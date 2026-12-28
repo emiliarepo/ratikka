@@ -10,6 +10,7 @@ body{user-select:none;-webkit-user-select:none;isolation:isolate;line-height:1.3
 button,input,select{font:inherit;color:inherit;accent-color:var(--jade)}
 button,select{cursor:pointer;touch-action:manipulation}
 button{color:inherit;background:transparent;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:.56em}
+input[type=range]{min-height:var(--tap)}
 button:disabled,select:disabled{cursor:default;opacity:.5}
 button:focus{outline:none}
 :focus-visible,[data-pad-focus]:focus,.switch input[data-pad-focus]:focus+i{outline:3px solid var(--amber)!important;outline-offset:3px}
