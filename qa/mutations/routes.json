@@ -1,5 +1,13 @@
 [
   {
+    "name": "a lorry approaches a turning rider as if it were a short car",
+    "file": "life/traffic/flow/index.js",
+    "from": "const longTurn = bend && c.half[i] > 3;",
+    "to": "const longTurn = false;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a lorry already crossing a wide junction"
+  },
+  {
     "name": "the cyclist still yields to the driver who has stopped for that rider",
     "file": "life/traffic/index.js",
     "from": "b.waitingFor === a.id || ",

@@ -1770,7 +1770,14 @@ export class Flow{
       const yielding=!o.speed&&o.waitingFor===this.id[i]
       const gain=along<=-.7&&(o.speed>0||!yielding&&this.kind[k]===LANE)?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
       const travel=o.cycle?reaction*(o.speed+gain):o.crossing?reaction*Math.max(o.speed,1):0
-      if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
+      // Inside a wide junction the cyclist can reach a second bend while
+      // the driver brakes at 2 m/s². On a long vehicle allow the rider at
+      // 4 m/s time to pass the front half of the vehicle too.
+      const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
+      const longTurn=bend&&c.half[i]>3
+      const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2+(longTurn?c.half[i]/4:0)):2*reaction
+      const approach=longTurn?Math.max(2*travel,horizon*o.speed):2*travel
+      if(dx*dx+dz*dz>(range+o.h+approach)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
       // Braking for that cyclist as well would hold both of them here.
       if(o.cycle&&along>.7){
@@ -1790,11 +1797,6 @@ export class Flow{
       const sweep=along>-.7?travel/2:travel
       // A street can bend across the cycle path between junctions too.
       const oncoming=o.cycle&&(along<=-.7||along<0&&this.kind[k]===TURN)
-      // Allow one reaction interval to notice the turn and one to brake.
-      // A long turn can cross a winding bike path well after admission.
-      // Let the driver see through the approach and braking distance too.
-      const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
-      const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2):2*reaction
       const q=o.speed?o.ahead?.(horizon):undefined
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
@@ -1837,7 +1839,9 @@ export class Flow{
           // Between junctions only the sampled path protects the rider.
           // Stop before the interval containing the first conflict on
           // both paths. Riders test their way ahead in metre steps.
-          const space=oncoming&&!yielding?2*o.h+(this.kind[k]===LANE?interval+1:0):0
+          // A lorry cannot swing across the path once the cyclist has
+          // stopped at its nose. Keep a vehicle length clear before it.
+          const space=longTurn?2*o.h+2*c.half[i]:oncoming&&!yielding?2*o.h+(this.kind[k]===LANE?interval+1:0):0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
