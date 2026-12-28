@@ -85,3 +85,13 @@ test('the ground sees more sky at both ends of a covered passage than in its mid
   assert.ok(at(10)[0]<middle&&at(34)[0]<middle)
   assert.ok(at(6)[0]<at(10)[0]&&at(38)[0]<at(34)[0])
 })
+
+test('the same wall and pavement retain their samples when the sky map advances 64 m',()=>{
+  const {east,settle,at}=scene()
+  for(let j=0;j<48;j++)east.house.userData.skyline[48*j+29]=28
+  settle(1)
+  const before=at(110)
+  assert.ok(before[0]>0)
+  settle(1,64)
+  assert.deepEqual(at(110),before)
+})
