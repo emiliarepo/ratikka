@@ -39,7 +39,8 @@ export function geometry(keys:string[]){
     assert.equal(t.key,key)
     ground.tiles.set(key,t)
   }
-  return {data,ground,sha,service:metroService(data)}
+  let service:ReturnType<typeof metroService>|undefined
+  return {data,ground,sha,get service(){return service??=metroService(data)}}
 }
 
 /** The released line and week from Aalto University to Herttoniemi. Trains turn back beside the line at
