@@ -93,6 +93,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Keeping a path open must leave the tip of a cut bank off its edge | `tests/test_retaining_stage.py` compares a level path, a supported ledge, a narrow ridge, stairs and a tunnel mouth |
 | A driveway cannot push a mound into the through road | `tests/test_ramps.py` compares a shared node, a separate crossing and protected ground |
 | Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
+| Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
