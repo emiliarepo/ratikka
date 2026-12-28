@@ -178,6 +178,38 @@ class Ways:
         return burned([self.tree.geometries[n].buffer(self.half[n], cap_style='square') for n in
                        self.tree.query(area, predicate='dwithin', distance=self.widest) if self.stairs[n]], i, k)
 
+    def clear_humps(self, i, k, survey, fitted, protected):
+        """A short bank across an otherwise level way can be the top of a wall in the survey.
+        Keep the cut only where it rejoins the same way on both sides, without a step."""
+        high = protected & (survey-fitted > EVEN)
+        z, x = np.nonzero(high)
+        if not len(x):
+            return
+        points = sh.points(x+i*T-HALO, z+k*T-HALO)
+        _, lines = self.tree.query(points, predicate='dwithin', distance=self.widest)
+        clear = []
+        for n in np.unique(lines):
+            if self.stairs[n]:
+                continue
+            way, half = self.tree.geometries[n], self.half[n]
+            s, rows = self.steps(i, k, way, half, survey, fitted)
+            if len(s) < 3:
+                continue
+            (was, _, _), (now, step, _) = rows
+            down = was-now > LOST
+            for run in np.split(np.arange(len(s)), np.flatnonzero(np.diff(down))+1):
+                a, b = run[0], run[-1]
+                if not down[a] or not a or b+1 == len(s) or s[b]-s[a] > REACH:
+                    continue
+                if (step[run].max() <= EASY and (was-now)[run].max() > EVEN and
+                        np.abs(was[[a-1, b+1]]-now[[a-1, b+1]]).max() <= LOST):
+                    clear.append(substring(way, s[a-1], s[b+1]).buffer(half, cap_style='flat'))
+        if clear:
+            area = sh.union_all(clear)
+            entrances = [way.buffer(half) for way, half, entrance in
+                         self.corridors(area, self.widest) if entrance]
+            protected[burned(clear, i, k) & (survey > fitted) & ~burned(entrances, i, k)] = False
+
     def streets(self, area):
         """The ground that cars need in an area. A wall stands beside it."""
         return [self.tree.geometries[n].intersection(area).buffer(CARS, cap_style='flat')
@@ -775,6 +807,7 @@ def opened(stage, i, k):
     even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
     protected = stage.ways.protected(i, k)
+    stage.ways.clear_humps(i, k, h, even, protected)
     even[protected] = h[protected]
     dx[protected] = dz[protected] = 0
     # A path keeps its heights, but the steep triangles beside it must
