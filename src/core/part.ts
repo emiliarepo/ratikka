@@ -16,6 +16,14 @@ export function recovering(notice:()=>void,selected:()=>unknown):unknown{
     if(saved)return JSON.parse(saved)
   }catch{/* No stored departure. */}
 }
+/** Start the page again with what the player has chosen so far. Nothing happens if the next page could not read it. */
+export function restart(){
+  if(say||leaving)return
+  try{
+    sessionStorage.setItem(CHOICE,JSON.stringify(choice?.()??null))
+    location.reload()
+  }catch{/* The page stays as it is, with the choice. */}
+}
 /** The game has started. From now on a missing part is only told. */
 export function started(tell:()=>void){
   say=tell

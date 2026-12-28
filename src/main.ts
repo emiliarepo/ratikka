@@ -1,5 +1,5 @@
 import './core/arrived.js'
-import {part,recovering} from './core/part.js'
+import {part,recovering,restart} from './core/part.js'
 import {liveTitle} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import type {MetroStart} from './travel/metro/journey.js'
@@ -81,6 +81,8 @@ function shouldBypass(){
   return false
 }
 
+/** How far loading has come when the page holds more than what it downloaded. */
+const BUILT=.26
 const journeyMode=(value:unknown)=>value==='ride'||value==='drive'||value==='walk'
 function mountShell():BootShell{
   let started=false,release:()=>void=()=>{}
@@ -125,6 +127,7 @@ function mountShell():BootShell{
   let pages:ReturnType<typeof earlyPages>|undefined,requested:Request|undefined
   let failed=false,graphicsChanged=false,unreadable=false
   const root=requireNode('menu')
+  let chosen:Record<string,unknown>|undefined
   let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
   let metroDeparture:BootShell['metroDeparture']
   const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
@@ -151,6 +154,9 @@ function mountShell():BootShell{
         trip=planner(pages.dialogs.app)
         trip.tab=pages.dialogs.tab
         pages.dialogs=trip
+        const {mode,key,index}=chosen??{},route=typeof key==='string'&&Object.hasOwn(trip.stage.routes,key)?trip.stage.routes[key]:undefined
+        if(route&&typeof key==='string'&&journeyMode(mode)&&typeof index==='number'&&index>=0&&index<route.serviceCount-1)
+          Object.assign(trip.form,{mode,key,index})
       }
       root.hidden=true
       trip.show('trip')
@@ -313,9 +319,28 @@ function mountShell():BootShell{
       setTimeout(clearStill,1900)
     },
   }
+  // Half a city takes hundreds of megabytes, and a phone closes hidden pages that hold much. Start afresh with the same
+  // choice instead. A new page builds nothing before it is seen.
+  const dropped=()=>{
+    if(!launch||!active||pending||shell.share<BUILT)return
+    trace.step('hidden while planning, so the page starts again')
+    restart()
+  }
+  if(launch){
+    // A page that is on its way out is hidden as well, and must not turn round.
+    let away=false
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)setTimeout(()=>{if(!away)dropped()},0)})
+    window.addEventListener('pagehide',()=>{away=true})
+    window.addEventListener('pageshow',e=>{
+      away=false
+      if(e.persisted)dropped()
+    })
+  }
   const savedChoice=recovering(()=>loading('A new version is arriving. One moment.',true,false),
-    ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip'}))
+    ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip',
+      form:trip&&{mode:trip.form.mode,key:trip.form.key,index:trip.form.index}}))
   if(plain(savedChoice)){
+    if(plain(savedChoice.form))chosen=savedChoice.form
     const {pending,departure,metroDeparture,trip}=savedChoice
     if(pending==='depart'&&plain(departure)&&typeof departure.key==='string'&&journeyMode(departure.mode))
       shell.depart({...departure,key:departure.key,mode:departure.mode})
