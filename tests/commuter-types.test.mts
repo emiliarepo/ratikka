@@ -7,6 +7,7 @@ import {Session} from '../web/travel/session.js'
 import {lineStocks,trains} from '../web/vehicles/train-type.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {createTrain,trainTypes} from '../web/vehicles/commuter/index.js'
+import {rise,tread} from '../web/vehicles/commuter/interior.js'
 import {saloon} from '../web/vehicles/commuter/saloon.js'
 import {unitLength} from '../web/vehicles/commuter/coupling.js'
 import {runningTrain} from '../web/vehicles/commuter/service.js'
@@ -38,6 +39,27 @@ const meshes=(root:Group)=>{
   const out:Mesh[]=[]
   root.traverse(o=>{if(o instanceof Mesh){for(const m of [o.material].flat())m.side=DoubleSide;out.push(o)}})
   return out
+}
+
+for(const stock of ['sm2','sm4','sm5','sm7'] as const){
+  test(stock+' has a solid tread behind every stair edge',t=>{
+    const plan=trains[stock]
+    const sections=plan.centres.map(z=>{
+      const group=new Group()
+      group.position.z=z
+      return {group}
+    })
+    const rooms=saloon(sections,plan,trainTypes[stock].trim)
+    t.after(()=>rooms.dispose())
+    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)})
+    const ray=new Raycaster()
+    for(const {at,up} of plan.stairs)for(const sign of [-1,1])for(let n=0;n<3;n++){
+      const z=sign*(at+up*(n+.5)*tread),height=.6+rise*(n+1)
+      ray.set(new Vector3(0,height+.05,z),new Vector3(0,-1,0))
+      const hit=ray.intersectObjects(parts,false)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-height)<.001,'step at '+z+' expected '+height+' got '+hit?.point.y)
+    }
+  })
 }
 
 for(const {stock,length,cars,doors:count,raised,wc} of types){

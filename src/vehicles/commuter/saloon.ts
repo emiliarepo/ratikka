@@ -105,7 +105,9 @@ function deck(b:Batch,centre:number,half:number,{stairs,floorAt}:TrainInterior,t
   ends.sort((a,b)=>a-b)
   for(let j=1;j<ends.length;j++){
     const a=ends[j-1],v=ends[j],z=(a+v)/2
-    const y=.6+Math.round((floorAt(z+centre)-.6)/rise)*rise
+    // The walking ramp passes halfway up a riser at the tread centre.
+    // Each horizontal slab meets the top of that riser in both directions.
+    const y=Math.min(1.12,.6+Math.ceil((floorAt(z+centre)-.6)/rise)*rise)
     box(0,y-.06,z,3.135,.12,v-a,trim.floor)
     for(const x of [-1.4,1.4])box(x,y+.04,z,.044,.08,v-a,steel)
   }
