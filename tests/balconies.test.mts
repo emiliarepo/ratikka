@@ -3,7 +3,9 @@ import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {hangingBalconies,furnish} from '../web/town/buildings/residential/balconies.js'
-import {paintedWalls} from '../web/town/buildings/index.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {decorate,type DecorationCity} from '../web/town/buildings/decoration.js'
+import {buildingKit,paintedWalls} from '../web/town/buildings/index.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -138,3 +140,28 @@ test('snow, lamps and summer screens share one box batch across a season change'
   assert.deepEqual(mesh.instanceMatrix.array.slice(0,initial*16),summer)
   kit.dispose()
 })
+
+test('cancelled streets stop updating their balconies when the season changes',t=>withStationCanvas(()=>{
+  const city:DecorationCity={buildings:buildingKit({}),mobile:true}
+  const details=decorate(city,{})
+  const ground={...tile(0),i:0,k:0,rails:[],props:[],plants:[],buildings:[house('functional')]} as unknown as Tile
+  const writes=t.mock.method(InstancedMesh.prototype,'setMatrixAt')
+  // Leave the street at each possible pause, then keep one complete street.
+  for(let pause=0;;pause++){
+    const job=city.customTile!(ground,0)
+    let step=job.next()
+    for(let i=0;i<pause&&!step.done;i++)step=job.next()
+    if(!step.done){job.return(null);continue}
+    assert.ok(step.value)
+    writes.mock.resetCalls()
+    details.update({season:'winter'})
+    assert.ok(writes.mock.callCount()>0)
+    step.value.userData.dispose()
+    break
+  }
+  writes.mock.resetCalls()
+  details.update({season:'summer'})
+  assert.equal(writes.mock.callCount(),0)
+  details.dispose()
+  city.buildings.plaster.dispose()
+}))
