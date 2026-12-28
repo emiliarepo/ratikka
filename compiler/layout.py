@@ -287,7 +287,7 @@ def bridge_aprons(bridge):
 
 
 class City:
-    def __init__(self):
+    def __init__(self, workers=3):
         self.issues = []
         self.counts = Counter()
         self.ways,self.nodes = osm()
@@ -304,7 +304,7 @@ class City:
         from .height_owners import AUTHORED, STREET, mapped
         self.land.heights.claim(mapped(self))
         with self.land.writing('graded_streets', STREET):
-            graded_streets.apply(self)
+            graded_streets.apply(self, workers)
         self.land.adjust()
         from . import raised_streets
         with self.land.writing('raised_streets', AUTHORED):
