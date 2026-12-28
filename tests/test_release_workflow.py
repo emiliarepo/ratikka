@@ -47,3 +47,44 @@ def test_release_decision(tmp_path, options, expected):
     assert result.returncode == 0, result.stderr
     outputs = dict(line.split('=', 1) for line in (tmp_path / 'outputs').read_text().splitlines())
     assert outputs == dict(version='3.5.0', publish=expected[0], build=expected[1], newest=expected[2])
+
+
+def publish_step(tmp_path, job, tags='', fail=False):
+    next_job = 'web' if job == 'tag' else 'desktop'
+    block = WORKFLOW.read_text().split(f'\n  {job}:\n')[1].split(f'\n  {next_job}:')[0]
+    script = block.split('        run: |\n')[1]
+    stub = """
+    git() {
+      [ "$1" = ls-remote ] || exit 127
+      [ "$FAIL" = 0 ] || return 128
+      for tag in $TAGS; do printf 'abc\\trefs/tags/%s\\n' "$tag"; done
+    }
+    node() { echo '- A new version.'; }
+    gh() {
+      if [ "$1 $2" = 'release view' ]; then return 1; fi
+      echo "$@" > published
+    }
+    """
+    env = dict(os.environ, GITHUB_REPOSITORY='owner/game', TAG='v3.5.0', GITHUB_SHA='abc',
+               FAIL=str(int(fail)), TAGS=tags)
+    return subprocess.run(['bash', '-e', '-c', stub + script], env=env, cwd=tmp_path, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize('job', ['tag', 'notes'])
+def test_failed_tag_lookup_never_publishes(tmp_path, job):
+    result = publish_step(tmp_path, job, fail=True)
+    assert result.returncode != 0
+    assert not (tmp_path / 'published').exists()
+
+
+def test_notes_link_to_previous_version(tmp_path):
+    result = publish_step(tmp_path, 'notes', 'v3.3.0 v3.5.0 v3.4.0')
+    assert result.returncode == 0, result.stderr
+    assert 'compare/v3.4.0...v3.5.0' in (tmp_path / 'notes.md').read_text()
+    assert (tmp_path / 'published').read_text().startswith('release create v3.5.0 ')
+
+
+def test_absent_tag_can_be_created(tmp_path):
+    result = publish_step(tmp_path, 'tag')
+    assert result.returncode == 0, result.stderr
+    assert 'ref=refs/tags/v3.5.0' in (tmp_path / 'published').read_text()
