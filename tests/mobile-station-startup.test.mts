@@ -59,7 +59,7 @@ test('each mirror is prepared after the one before, and the target is given back
   assert.ok(cleared>=seen.length)
 }))
 
-test('pictures in view are on the graphics card before the first shader is ordered',()=>onPage(async()=>{
+test('pictures and shapes in view are on the graphics card before the first shader is ordered',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera(),order:string[]=[],sent=new Set<Texture>()
   const show=(name:string,z:number)=>{
     const map=new DataTexture(new Uint8Array(4),1,1)
@@ -71,7 +71,8 @@ test('pictures in view are on the graphics card before the first shader is order
   show('ahead',-5);show('behind',50)
   const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},
     holds:(map:Texture)=>sent.has(map),initTexture(map:Texture){sent.add(map);order.push(map.name)},
+    sendShape:()=>{order.push('shape');return 0},
     drawn:async()=>{order.push('drawn')},compileAsync:async()=>{order.push('shaders')}} as unknown as Display
   await createWarmup(display,scene,()=>{})(()=>display.render(scene,camera))
-  assert.deepEqual(order,['ahead','drawn','shaders'])
+  assert.deepEqual(order,['ahead','shape','drawn','shaders'])
 }))

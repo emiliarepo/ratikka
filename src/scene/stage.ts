@@ -6,6 +6,7 @@ import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
+import {collect} from '../render/collect.js'
 import {packStationLighting} from '../render/packed.js'
 import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
@@ -867,7 +868,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     surroundings.again()
     lastMirror=false
   }
-  const warm=createWarmup(display,scene,again)
+  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined)
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */
@@ -984,7 +985,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(0,{})
     if(gameMode!=='menu'){
       // After a whole picture, finish the last nearby batch alongside the first shadows.
-      if(limitedMemory)await hold.gather(AROUND,base,12000,'follow')
+      if(limitedMemory){
+        await display.drawn()
+        await collect()
+        await hold.gather(AROUND,base,12000,'follow')
+      }
       hold.begin(limitedMemory?0:undefined)
       covered=false
     }
