@@ -220,7 +220,7 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
     type(short,145,80,15,134,'#183650')
     type(svStreet,145,99,13,134,'#183650',false)
     fill('#006cac',16,167,302,42)
-    type('Laiturit   Perronger',30,192,17,250)
+    type('Laiturit   Plattformar',30,192,17,250)
     type('M',287,194,20,19)
   })
   })
