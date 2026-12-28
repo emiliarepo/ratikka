@@ -348,20 +348,20 @@ export function createGround(u:GroundUniforms){
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.89).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(-.29).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        a.assign(grit.add(1).mul(polish.mul(-.61).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
-          const old=smoothstep(.31,.58,scatter.mul(.7).add(patina.mul(.3))).toVar()
+          const old=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3))).toVar()
           If(old.greaterThan(.01),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
             const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
             const drawn=max(one.x,two.x.mul(.8)).toVar()
             // Close by, a texel is wider than a crack. Keep only its dark middle there.
-            const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
+            const line=mix(smoothstep(.23,.61,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
             const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(3.1).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -508,7 +508,7 @@ export function createGround(u:GroundUniforms){
             const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
             const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
             const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
-            const low=max(polish.sqrt().mul(.135),max(gutter,drainage).mul(.29))
+            const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
             depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
           })
           look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail))
@@ -799,7 +799,7 @@ export function createGround(u:GroundUniforms){
       const light=luminance(albedo).toVar()
       const clean=mix(vec3(light),albedo,select(sett,.68,.81))
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
-      const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.49,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
+      const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
       albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
     })
     // Road granite takes up tyre rubber on both sides of the rails.

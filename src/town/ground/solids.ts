@@ -1,10 +1,12 @@
+import {radius} from '../buildings/walls.js'
 import {SIZE} from './spatial.js'
 import {clamp,smooth} from '../../core/route.js'
 import type {Horizontal} from '../../core/stride.js'
 
 interface Place extends Horizontal {y:number}
+export interface VehicleBox extends Place {tx:number;tz:number;h:number;w:number}
 /** Something upright that a walker goes round: a point, or a line for a bench, with a radius. */
-export interface Solid extends Place {r:number;dx?:number;dz?:number}
+export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox}
 /** Anybody else on foot or on a bicycle. */
 export interface Bystander extends Place {id:string|number;aboard?:boolean}
 export interface SolidTile {
@@ -14,10 +16,11 @@ export interface SolidTile {
 export interface SolidGround {
   tiles?:ReadonlyMap<string,SolidTile>
   rata?:{standing?(x:number,z:number):readonly Solid[]}
+  surface?(x:number,z:number,y:number):{y:number}
   move(p:Place,dx:number,dz:number,slide?:boolean):boolean
 }
 type Cells=Map<number,Solid[]>
-const CELL=6,body=.25,person=.3
+const CELL=6,body=.25,person=.3,tyreReach=.92,glancing=Math.cos(Math.PI/6)
 /** The player's own figure in the list of people. */
 export const playerId=98231
 const cell=(x:number,z:number)=>Math.floor(x/CELL)+65536*Math.floor(z/CELL)
@@ -25,7 +28,8 @@ const low=new Set(['bush','grass','flower'])
 
 // Each solid is filed under every cell from which a walker can touch it.
 function file(cells:Cells,s:Solid){
-  const w=Math.abs(s.dx??0)+s.r+body+.1,d=Math.abs(s.dz??0)+s.r+body+.1
+  const reach=s.car?Math.hypot(s.car.h,s.car.w)+body+.1:0
+  const w=reach||Math.abs(s.dx??0)+s.r+body+.1,d=reach||Math.abs(s.dz??0)+s.r+body+.1
   for(let i=Math.floor((s.x-w)/CELL);i<=Math.floor((s.x+w)/CELL);i++)for(let k=Math.floor((s.z-d)/CELL);k<=Math.floor((s.z+d)/CELL);k++){
     const key=i+65536*k,list=cells.get(key)
     if(list)list.push(s)
@@ -49,7 +53,11 @@ function solids(tile:SolidTile){
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
-    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78))
+    else if(kind==='parked_car'){
+      // Parked cars can turn and shift inside their surveyed bay.
+      const car={x,y,z,tx:Math.cos(yaw),tz:Math.sin(yaw),h:2.43,w:.95}
+      file(cells,{...line(x,y,z,yaw,1.35,.78),car})
+    }
   }
   for(const [x,y,z,height,kind] of tile.plants??[])if(!low.has(kind)&&height>=2.5)file(cells,{x,y,z,r:.14})
   return cells
@@ -73,7 +81,7 @@ export class Solids{
   constructor(private readonly ground:SolidGround){}
   /** Masts, stop signs and shelter benches, which belong to the network and not to a tile. */
   stand(list:Iterable<Solid>){for(const s of list)file(this.fixed,s)}
-  private near(p:Place,people:readonly Bystander[]){
+  private near(p:Place,people:readonly Bystander[],cars?:readonly VehicleBox[]){
     const list:Solid[]=[]
     const take=(s:Solid)=>{if(Math.abs(s.y-p.y)<1.4)list.push(s)}
     const key=cell(p.x,p.z),i=Math.floor(p.x/SIZE),k=Math.floor(p.z/SIZE)
@@ -86,18 +94,63 @@ export class Solids{
       const tile=this.ground.tiles?.get(a+'_'+b)
       if(tile)solids(tile).get(key)?.forEach(take)
     }
+    if(cars)for(const car of cars){
+      const reach=car.h+car.w+body
+      if(Math.abs(p.x-car.x)<reach&&Math.abs(p.z-car.z)<reach)take({x:car.x,y:car.y,z:car.z,r:0,car})
+    }
     const fixed=list.length
     if(this.pass<=0)for(const s of people)if(!s.aboard&&s.id!==playerId&&Math.abs(s.x-p.x)<1&&Math.abs(s.z-p.z)<1)take({x:s.x,y:s.y,z:s.z,r:person})
     return {list,fixed}
   }
   /** Whether nothing stands here. */
   free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}
+  /** A tyre extends .89 m from the rider. The same .25 m clearance
+   * used at the rider's centre also surrounds the forward contact. */
+  private wheel(p:Place,heading:number,reach=tyreReach-body){
+    const x=p.x+reach*Math.sin(heading),z=p.z-reach*Math.cos(heading)
+    // Start the sweep at the tyre's own elevation on a ramp.
+    return {x,y:this.ground.surface?.(x,z,p.y).y??p.y,z}
+  }
+  clearBike(p:Place,heading:number,cars?:readonly VehicleBox[]){
+    // When a tram moves the whole bike aside, both wheels need a landing.
+    for(const q of [p,this.wheel(p,heading),this.wheel(p,heading+Math.PI)]){
+      if(q!==p&&!this.ground.move({...p},q.x-p.x,q.z-p.z))return false
+      if(this.near(q,[],cars).list.some(s=>gap(s,q).d<s.r+body))return false
+    }
+    return true
+  }
   /** Correct the step from `previous` to `p`, where the walls have had their say. */
-  guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[],riding=false){
+  guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[],heading?:number,cars?:readonly VehicleBox[]){
+    if(heading===undefined)return this.correct(p,previous,dt,people,false)
+    const dx=p.x-previous.x,dz=p.z-previous.z
+    if(!dx&&!dz)return
+    // Sweep the front wheel through the same walls and fixed objects
+    // as the rider. Turning in place and walking the bike remain free.
+    // Wall sweeps already include the pedestrian radius. Count it once.
+    const wall=this.wheel(previous,heading,tyreReach-radius),probe={...wall}
+    if(!this.ground.move(probe,dx,dz,true)){this.back(p,previous);return}
+    // A sliding wall sweep removed the inward component of the step.
+    const rx=dx-(probe.x-wall.x),rz=dz-(probe.z-wall.z),removed=Math.hypot(rx,rz)
+    let tangent:number|undefined
+    if(removed>1e-8){
+      const along=(dz*rx-dx*rz)/removed
+      if(Math.abs(along)<glancing*Math.hypot(dx,dz)){this.back(p,previous);return}
+      tangent=Math.atan2(-rz*along,-rx*along)
+    }
+    const from=this.wheel(previous,heading),front={x:from.x+dx-rx,y:from.y,z:from.z+dz-rz}
+    const slide=this.correct(front,from,0,[],true,cars)
+    const x=front.x-from.x,z=front.z-from.z
+    if(Math.hypot(x-dx,z-dz)>1e-8){
+      this.back(p,previous)
+      if(!this.ground.move(p,x,z,true))return
+    }
+    return this.correct(p,previous,dt,people,true,cars)??slide??tangent
+  }
+  private correct(p:Place,previous:Place,dt:number,people:readonly Bystander[],riding:boolean,cars?:readonly VehicleBox[]){
     this.pass-=dt
     const wx=p.x-previous.x,wz=p.z-previous.z,want=Math.hypot(wx,wz)
     if(!want){this.press=Math.max(0,this.press-dt);return}
-    const {list,fixed}=this.near(p,people)
+    const {list,fixed}=this.near(p,people,cars)
     let crowd=false,turned=false,slide:number|undefined
     for(let round=0;round<3;round++){
       let touched=false
@@ -116,7 +169,7 @@ export class Solids{
         if(riding&&i<fixed){
           // A wheel can glance along an edge but cannot sidestep a head-on hit.
           // Align it once so the same contact does not brake it again each tick.
-          if(Math.abs(along)<Math.cos(Math.PI/6)*want){this.back(p,previous);return}
+          if(Math.abs(along)<glancing*want){this.back(p,previous);return}
           slide=Math.atan2(-nz*along,-nx*along)
         }else if(!turned&&Math.abs(along)<.6*want){
           // Met head on, a bench has a nearer end. Rounding must not choose, or the walker turns back and forth.
@@ -166,6 +219,15 @@ export class Solids{
 }
 /** Distance from the middle of a solid, and the way out. */
 function gap(s:Solid,p:Horizontal){
+  if(s.car){
+    const {x,z,tx,tz,h,w}=s.car
+    const u=(p.x-x)*tx+(p.z-z)*tz,v=(p.z-z)*tx-(p.x-x)*tz
+    // Round the bumper corners, so a glancing wheel can follow them.
+    const bevel=.18,a=Math.abs(u)-h+bevel,b=Math.abs(v)-w+bevel
+    const corner=a>0&&b>0,d=corner?Math.hypot(a,b):Math.max(a,b)
+    const along=Math.sign(u)*(corner?a/d:a>b?1:0),across=Math.sign(v)*(corner?b/d:b>=a?1:0)
+    return {d:d-bevel+s.r,nx:along*tx-across*tz,nz:along*tz+across*tx}
+  }
   const {dx=0,dz=0}=s,l=dx*dx+dz*dz
   const t=l?clamp(((p.x-s.x)*dx+(p.z-s.z)*dz)/l,-1,1):0
   const x=p.x-s.x-dx*t,z=p.z-s.z-dz*t,d=Math.hypot(x,z)

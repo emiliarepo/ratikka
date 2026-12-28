@@ -4,7 +4,7 @@ import type {Point} from '../../core/route.js'
 import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
-type Part='plain'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
+type Part='plain'|'fine'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
 type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]
@@ -114,9 +114,15 @@ const inView:Mesh['intersectsFrustum']=function(this:Mesh,frustum){
   return box?frustum.intersectsBox(worldBox.copy(box).applyMatrix4(this.matrixWorld).expandByScalar(.01)):frustum.intersectsObject(this)
 }
 
+/** Railings, cables and bolts thinner than this are fine work. */
+const THIN=.25
+const between=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+const thin=(a:Point,b:Point,c:Point,d:Point)=>Math.min(Math.max(between(a,b),between(c,d)),Math.max(between(b,c),between(d,a)))<THIN
+
 export function batch(name:string,group:Group,materials:Record<Part,Material>,origin:Point) {
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
+    if(key==='plain'&&thin(a,b,c,d))key='fine'
     let part=parts.get(key)
     if(!part)parts.set(key,part={pos:[],rgb:[],tex:[],lit:[]})
     const {pos,rgb,tex,lit}=part

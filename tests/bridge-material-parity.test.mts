@@ -27,6 +27,28 @@ test('a study without a sky has all that a deck reads', () => {
   assert.equal(deckFinish(mat, 'GRAIN', u), mat)
 })
 
+test('the fine work of a bridge goes only where it is far thinner than a pixel', () => {
+  const points = Array.from({length: 53}, (_, i) => [i * 10, 8, 0, 1, 0] as [number, number, number, number, number])
+  const {group, update, dispose} = createBridges([{name: 'span', way: 'test', kind: 'cable', a: 0, b: 520, left: 4.5, right: 13, pylon: 260, piers: [55, 465], points}])
+  const part = (name:string) => group.children.find(o => o.name === 'span / ' + name)!
+  const camera = new THREE.PerspectiveCamera(55, .5)
+  const seen = (x:number, fov = 55) => {
+    camera.position.set(x, 3, 0); camera.fov = fov
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+    update({}, camera)
+    assert.ok(group.children.every(o => o.visible || o === part('fine')))
+    return part('fine').visible
+  }
+  assert.equal(seen(-1900), true)
+  assert.equal(seen(-2100), false)
+  // A long lens brings it back.
+  assert.equal(seen(-2100, 28), true)
+  assert.equal(seen(-10), true)
+  const count = (name:string) => (part(name) as THREE.Mesh<THREE.BufferGeometry>).geometry.index!.count
+  assert.ok(count('fine') > 2 * count('plain'))
+  dispose()
+})
+
 test('bridge profile and secondary deck swatches match terrain palette', () => {
   const palette = groundColours.map(([r,g,b])=>new THREE.Color(r,g,b).getHex())
   const terrainCycle = palette[8]

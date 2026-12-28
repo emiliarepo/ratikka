@@ -290,13 +290,15 @@ function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,
     const limb=birch?'#524e4b':bark
     const knee=joint+(elbow-joint)*.36,high=low+(rise-low)*.59
     line(c,joint,low,knee,high,6-3*t,limb)
-    line(c,knee,high,elbow,rise,4-2*t,limb)
-    line(c,elbow,rise,x,y,2.4,limb)
+    line(c,knee,high,elbow,rise,5-1.5*t,limb)
+    line(c,elbow,rise,x,y,4,limb)
     const length=(birch?68:maple?90:82)*(.76+.31*r())
     for(let j=0;j<10;j++){
       const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
-      const u=x+Math.sin(a)*d,v=y+Math.cos(a)*d*(street?.55:.73)
-      line(c,x,y,u,v,1.8,limb)
+      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.73)
+      // The half-size atlas and its first mip must both retain a stem
+      // across the gaps between sprays, even on a diagonal.
+      line(c,x,y,u,v,4,limb)
       shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
     }
   }
