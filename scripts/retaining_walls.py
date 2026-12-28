@@ -122,13 +122,53 @@ class Ways:
         # Stations and other models draw these tunnels, whatever the ground shows.
         self.modelled = np.array([*[False]*len(half), *(name in MODELLED for name, *_ in self.tunnels)], bool)
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
-        self.widest = self.half.max(initial=0)
+        self.widest = self.wide.max(initial=0)
         self.paths, self.fences, self.rails = (sh.STRtree(list(rows)) for rows in (paths, fences, rails))
 
     def near(self, area):
         """The ground of the ways in an area."""
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
                 for n in np.sort(self.tree.query(area, predicate='intersects'))]
+
+    def corridors(self, area, reach):
+        """Ground paths, stairs and tunnel mouths. Leave the buried stretch to the bank above."""
+        for n in sorted(self.open.query(area, predicate='dwithin', distance=reach)):
+            line = self.open.geometries[n]
+            if n < len(self.half):
+                yield line, self.wide[n], self.stairs[n]
+            else:
+                for end in (line, line.reverse()):
+                    mouth = substring(end, 0, MOUTH)
+                    if mouth.dwithin(area, reach):
+                        yield mouth, self.wide[n], True
+
+    def openings(self, wall):
+        """A wall body can cover a way's last point even when the two centre lines miss."""
+        line = sh.LineString(wall[:, :2])
+        gaps = []
+        for way, half, entrance in self.corridors(line, MIDDLE):
+            # A high cutting may carry another way above this one. Stairs and tunnel mouths
+            # are explicit connections. Ordinary crossings obey the same limit as through().
+            if not entrance:
+                # through() already handles the interior, including a wall running
+                # alongside a footway. Extend only the ends that the body touches.
+                ends = [sh.Point(way.coords[n]) for n in (0, -1) if line.dwithin(sh.Point(way.coords[n]), MIDDLE)]
+                if not ends:
+                    continue
+                way = way.intersection(sh.union_all([p.buffer(REACH+half) for p in ends]))
+                here = sh.shortest_line(line, way)
+                at = line.project(sh.Point(here.coords[0]))
+                along = np.r_[0, np.cumsum(np.hypot(*np.diff(wall[:, :2], axis=0).T))]
+                if np.interp(at, along, wall[:, 3]-wall[:, 2]) > SURE:
+                    continue
+            gaps.append(way.buffer(half+CLEAR, cap_style='square'))
+        return gaps
+
+    def protected(self, i, k):
+        """Survey points under a mapped way keep their height when the bank is fitted."""
+        x, z = i*T-HALO, k*T-HALO
+        area = sh.box(x, z, x+SIZE, z+SIZE)
+        return burned([way.intersection(area).buffer(half) for way, half, _ in self.corridors(area, self.widest)], i, k)
 
     def streets(self, area):
         """The ground that cars need in an area. A wall stands beside it."""
@@ -276,7 +316,8 @@ class Ways:
                 if tags.get('tunnel', 'no') != 'no' and len(points) > 1 and (kind in PATH_WIDTH or kind in ROAD_WIDTH):
                     tunnels[name] = local(points), width(tags, kind)/2
                 if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH and kind != 'bridleway' or tags.get('area') == 'yes' or
-                        tags.get('layer', '0') != '0' or tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
+                        (tags.get('layer', '0') != '0' and not (kind in PATH_WIDTH and tags['layer'] == '1')) or
+                        tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
                         tags.get('tunnel', 'no') not in ('no', 'building_passage')):
                     continue
                 lines.append(local(points))
@@ -636,7 +677,7 @@ def clear_faces(stage, wall, solid):
     if not line.is_simple:
         return
     ways = stage.ways
-    gaps = ways.through(wall, np.inf)
+    gaps = [*ways.through(wall, np.inf), *ways.openings(wall)]
     for tree in (stage.rails, stage.berths, stage.decks, stage.landings, stage.bridges.tree):
         gaps += [tree.geometries[n].buffer(1.5) for n in tree.query(line, predicate='dwithin', distance=1.5)]
     gaps += [q.buffer(1.2) for q in solid if q.dwithin(line, 1.2)]
@@ -651,7 +692,7 @@ def clear_faces(stage, wall, solid):
     for part in parted(wall, gaps) if gaps else [wall]:
         if len(part) < 3 or np.linalg.norm(part[-1, :2]-part[0, :2]) < 6:
             continue
-        if stage.crossed(part).any() or ways.through(part, np.inf):
+        if stage.crossed(part).any() or ways.through(part, np.inf) or ways.openings(part):
             continue
         yield part
 
@@ -710,6 +751,9 @@ def opened(stage, i, k):
     climbs = burned(ways, i, k) | lost
     even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
+    protected = stage.ways.protected(i, k)
+    even[protected] = h[protected]
+    dx[protected] = dz[protected] = 0
     # A path keeps its heights, but the steep triangles beside it must
     # still meet the face of the wall instead of projecting through it.
     if known and climbs.any():
@@ -785,7 +829,8 @@ def finish(stage, i, k):
 
         def cleared(piece, looks=12):
             """A wall without its openings. What is left can end in the next way."""
-            gaps = [*stage.ways.through(piece, SURE), *stage.ways.level(i, k, fresh, piece)] if looks else ()
+            gaps = [*stage.ways.openings(piece), *stage.ways.through(piece, SURE),
+                    *stage.ways.level(i, k, fresh, piece)] if looks else ()
             return [q for rest in parted(piece, gaps) for q in cleared(rest, looks-1)] if gaps else [piece]
 
         def pieces(part):
