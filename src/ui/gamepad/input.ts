@@ -3,7 +3,7 @@ import type {JourneyMode} from '../../travel/session.js'
 export type PadMode=JourneyMode|'bird'|'ui'
 export type Pad=Pick<Gamepad,'mapping'|'id'|'index'|'connected'|'axes'|'buttons'>
 const directions:readonly (''|'up'|'down'|'left'|'right')[]=['','up','down','left','right']
-export type PadNavigation=Exclude<typeof directions[number],''>|'back'|'accept'|'main'
+export type PadNavigation=Exclude<typeof directions[number],''>|'back'|'accept'|'main'|'previous'|'next'
 export type PadAction=Exclude<ReturnType<typeof command>,''>
 
 const unit=(v:number)=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0
@@ -85,6 +85,8 @@ export class Controller{
       if(down(edge,1)||down(edge,9)||down(edge,8))return 'back'
       if(down(edge,0))return 'accept'
       if(down(edge,2))return 'main'
+      if(down(edge,4))return 'previous'
+      if(down(edge,5))return 'next'
       const dir=down(held,12)?1:down(held,13)?2:down(held,14)?3:down(held,15)?4:
         Math.max(Math.abs(x),Math.abs(y))<.38?0:Math.abs(x)>Math.abs(y)?(x<0?3:4):(y<0?1:2)
       const changed=dir!==this.direction

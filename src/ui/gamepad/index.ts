@@ -1,4 +1,4 @@
-import {step} from '../spatial.js'
+import {step,tabStops} from '../spatial.js'
 import {Controller,type PadAction,type PadNavigation} from './input.js'
 import type {Session} from '../../travel/session.js'
 import type {Lens} from '../../scene/lens.js'
@@ -27,7 +27,7 @@ export interface PadPlayer {
 export const metroControlMode=(metro:PadPlayer['metro'])=>metro?.inputMode??metro?.journey.mode
 
 function navigation(action:PadAction|PadNavigation):action is PadNavigation{
-  return action==='back'||action==='accept'||action==='main'||action==='left'||action==='right'||action==='up'||action==='down'
+  return action==='back'||action==='accept'||action==='main'||action==='previous'||action==='next'||action==='left'||action==='right'||action==='up'||action==='down'
 }
 
 function highlight(element:Element|null){
@@ -37,7 +37,9 @@ function highlight(element:Element|null){
   element.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 
-function navigate(app:PadPlayer,action:PadNavigation){
+type Menu=Pick<PadPlayer,'title'|'pages'|'back'>
+
+function navigate(app:Menu,action:PadNavigation){
   const page=app.pages.type
   if(action==='back'){
     if(page)app.back()
@@ -51,17 +53,22 @@ function navigate(app:PadPlayer,action:PadNavigation){
     else if(!page)app.title.buttons[app.title.selected]?.click()
     return
   }
-  const items=Array.from(root.querySelectorAll('button,input,select,a[href],[tabindex="0"]'))
-    .filter(el=>el instanceof HTMLElement&&el.getClientRects().length&&!el.matches(':disabled,[aria-disabled=true]'))
+  const items=tabStops(root)
   const active=document.activeElement
-  const current=active&&items.includes(active)?active:page?null:app.title.buttons[app.title.selected]
+  const current=active instanceof HTMLElement&&items.includes(active)?active:page?null:app.title.buttons[app.title.selected]
+  if(action==='previous'||action==='next'){
+    const i=current?items.indexOf(current):-1
+    if(action==='next')items[i+1===items.length?0:i+1]?.focus()
+    else items.at(i<=0?-1:i-1)?.focus()
+    return
+  }
   if(action==='accept'){
-    if(current instanceof HTMLButtonElement||current instanceof HTMLAnchorElement||
+    if(current instanceof HTMLButtonElement||current instanceof HTMLAnchorElement||current?.matches('summary')||
       (current instanceof HTMLInputElement&&current.type==='checkbox'))current.click()
     return
   }
-  if((page==='changes'||page==='help'||page==='about')&&(action==='up'||action==='down')){
-    const scroll=root.querySelector('.scroll')
+  if(action==='up'||action==='down'){
+    const scroll=current?.matches('.scroll')?current:!current&&page!=='notebook'?root.querySelector('.scroll[tabindex]'):null
     if(scroll instanceof HTMLElement){
       const down=action==='down'
       if(down?scroll.scrollTop+scroll.clientHeight<scroll.scrollHeight-1:scroll.scrollTop>0){
@@ -103,6 +110,42 @@ function navigate(app:PadPlayer,action:PadNavigation){
   step(root,action)
 }
 
+export function menuAction(app:Menu,action:PadNavigation){
+  navigate(app,action)
+  // A change can rebuild the page and focus a replacement control.
+  const active=document.activeElement
+  if(active?.closest('#menu,#screen'))highlight(active)
+}
+
+export function gamepads(){
+  try{return navigator.getGamepads?.()??[]}catch{return []}
+}
+
+/** The front page and the title work before a game loop exists. Poll only while a pad is connected. */
+export function watchMenuPad(accept:(action:PadNavigation)=>void){
+  const pad=new Controller()
+  let frame=0
+  function poll(now:number){
+    const pads=gamepads()
+    if(document.hidden||!document.hasFocus())pad.reset()
+    else{
+      const action=pad.sample(pads,'ui',now,false)
+      if(action&&navigation(action))accept(action)
+    }
+    frame=pads.some(p=>p?.connected)?requestAnimationFrame(poll):0
+  }
+  function connect(){if(!frame)frame=requestAnimationFrame(poll)}
+  const reset=()=>pad.reset()
+  window.addEventListener('blur',reset)
+  window.addEventListener('gamepadconnected',connect)
+  connect()
+  return ()=>{
+    window.removeEventListener('blur',reset)
+    window.removeEventListener('gamepadconnected',connect)
+    cancelAnimationFrame(frame)
+  }
+}
+
 export class GamepadInput extends Controller{
   constructor(){
     super()
@@ -116,18 +159,10 @@ export class GamepadInput extends Controller{
     const {game,settings,stage:{lens}}=app
     if(settings.gamepad===false||app.loading||document.hidden||!document.hasFocus()||lens.free||
       !document.getElementById('load')?.hidden)return this.reset()
-    let pads
-    try{pads=navigator.getGamepads?.()}catch{return this.reset()}
-    if(!pads)return this.reset()
     const mode=!app.playing?'ui':metroControlMode(app.metro)??(game.mode==='menu'?'ui':lens.bird?'bird':game.mode)
-    const action=this.sample(pads,mode,now,!!settings.padSwap,mode==='walk'&&!app.metro&&!!game.bicycle)
+    const action=this.sample(gamepads(),mode,now,!!settings.padSwap,mode==='walk'&&!app.metro&&!!game.bicycle)
     if(mode==='ui'){
-      if(action&&navigation(action)){
-        navigate(app,action)
-        // A form change can rebuild the page and restore focus to a new node.
-        if(!app.playing&&document.activeElement?.matches('button,input,select,a[href],[tabindex="0"]'))
-          highlight(document.activeElement)
-      }
+      if(action&&navigation(action))menuAction(app,action)
       return
     }
     if(!this.context)return
