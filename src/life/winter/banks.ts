@@ -8,6 +8,7 @@ import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
 import {Points,type Lines} from '../../core/route.js'
+import {packed,type Sealed} from '../../core/cells.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a low deck. */
@@ -33,28 +34,35 @@ export function drift(x:number,z:number){
   return (at(i,k)*(1-a)+at(i+1,k)*a)*(1-b)+(at(i,k+1)*(1-a)+at(i+1,k+1)*a)*b
 }
 
+const squareOf=(i:number,k:number)=>i+65536*k
 interface Span {points:Points;first:number;end:number;keep:number}
 type Rails=Pick<Spans,'get'>
 /** The spans of each square. They rest as four numbers each, since a city has many thousands. */
 class Spans {
   private readonly lines:Points[]=[]
-  private readonly squares=new Map<string,number[]>()
-  add(key:string,{points,first,end,keep}:Span){
+  private readonly growing=new Map<number,number[]>()
+  private squares?:Sealed
+  add(key:number,{points,first,end,keep}:Span){
     let line=this.lines.lastIndexOf(points)
     if(line<0)line=this.lines.push(points)-1
-    const row=this.squares.get(key)
+    const row=this.growing.get(key)
     if(row)row.push(line,first,end,keep)
-    else this.squares.set(key,[line,first,end,keep])
+    else this.growing.set(key,[line,first,end,keep])
   }
   /** Variants and duties of a line run over the same survey. One span speaks for all of them. */
-  has(key:string,{points,first,end,keep}:Span){
-    const row=this.squares.get(key)
+  has(key:number,{points,first,end,keep}:Span){
+    const row=this.growing.get(key)
     if(row)for(let i=0;i<row.length;i+=4)
       if(row[i+3]===keep&&row[i+2]-row[i+1]===end-first&&points.shares(first,end-first+1,this.lines[row[i]],row[i+1]))return true
     return false
   }
-  get(key:string):readonly Span[]|undefined{
-    const row=this.squares.get(key),spans:Span[]=[]
+  seal(){
+    this.squares=packed(this.growing)
+    this.growing.clear()
+    return this
+  }
+  get(i:number,k:number):readonly Span[]|undefined{
+    const row=this.squares?.get(squareOf(i,k)),spans:Span[]=[]
     if(!row)return
     for(let i=0;i<row.length;i+=4)spans.push({points:this.lines[row[i]],first:row[i+1],end:row[i+2],keep:row[i+3]})
     return spans
@@ -71,12 +79,12 @@ export function railMap(routes:Lines):Rails{
       const x=Math.floor(points.x(first)/CELL),z=Math.floor(points.z(first)/CELL)
       let end=first+1
       while(end+1<points.length&&Math.floor(points.x(end)/CELL)===x&&Math.floor(points.z(end)/CELL)===z)end++
-      const key=x+'_'+z,span={points,first,end,keep}
+      const key=squareOf(x,z),span={points,first,end,keep}
       if(!map.has(key,span))map.add(key,span)
       first=end
     }
   }
-  return map
+  return map.seal()
 }
 
 /** Things by the square they lie in, to find what is close by. */
@@ -104,7 +112,7 @@ interface Rail {x:number;y:number;z:number;dx:number;dy:number;dz:number;keep:nu
 function railsOf(tile:Tile,rails:Rails){
   const i0=Math.floor(tile.x/CELL),k0=Math.floor(tile.z/CELL),found:Rail[]=[],from=new Squares<Rail>(.5)
   for(let i=i0-1;i<=i0+SIZE/CELL;i++)for(let k=k0-1;k<=k0+SIZE/CELL;k++){
-    const row=rails.get(i+'_'+k)??[]
+    const row=rails.get(i,k)??[]
     for(const {points,first,end,keep} of row)for(let s=first;s<end;s++){
       const [x,y,z]=points.at(s),next=points.at(s+1),rail={x,y,z,dx:next[0]-x,dy:next[1]-y,dz:next[2]-z,keep}
       if(from.at(x,z)?.some(o=>o.x===x&&o.y===y&&o.z===z&&o.dx===rail.dx&&o.dy===rail.dy&&o.dz===rail.dz&&o.keep===rail.keep))continue
@@ -391,7 +399,7 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
       if(raised?.(x,z,y))return false
       rails??=railMap(routes)
       for(let i=Math.floor(x/CELL)-1;i<=Math.floor(x/CELL)+1;i++)for(let j=Math.floor(z/CELL)-1;j<=Math.floor(z/CELL)+1;j++){
-        const tracks=rails.get(i+'_'+j)
+        const tracks=rails.get(i,j)
         if(!tracks)continue
         for(const {points,first,end,keep} of tracks)for(let k=first;k<end;k++){
           const a=points.at(k),b=points.at(k+1),u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
