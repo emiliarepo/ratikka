@@ -2,7 +2,7 @@ import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
-import {upholstery,pile,moulding,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
+import {heater,upholstery,pile,moulding,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -269,8 +269,11 @@ const saloon=seen((sum,light)=>{
       const reflection=vec3(.055,.065,.078).add(vec3(.21,.24,.27).mul(window)).add(vec3(.32,.30,.25).mul(strip))
       sum.assign(glint.add(reflection.mul(brushing)))
     }).Else(()=>{
-      // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+      If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.76)).and(abs(up).lessThan(.1)),()=>{
+        sum.mulAssign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
+      })
+      // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
