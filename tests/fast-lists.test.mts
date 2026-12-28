@@ -22,13 +22,14 @@ test('shader nodes still answer to numbers',async()=>{
 
 test('Safari frees an emptied list after three.js has loaded',{skip:existsSync(jsc)?false:"needs Safari's script engine"},()=>{
   const folder=mkdtempSync(join(tmpdir(),'lists-')),script=join(folder,'lists.mjs')
+  // Of twelve lists of a megabyte. The collector may still see the last one on the stack.
   const kept=(setup:string)=>{
     writeFileSync(script,`globalThis.self=globalThis.window=globalThis
 ${setup}
 globalThis.held=[]
 gc();gc()
 const before=gcHeapSize()
-for(let k=0;k<4;k++){
+for(let k=0;k<12;k++){
   const list=[]
   for(let i=0;i<40000;i++)list.push(i*.37,i*.11+.5,i)
   Reflect.set(list,'length',0)
@@ -39,9 +40,9 @@ print((gcHeapSize()-before)/2**20)`)
     return Number(execFileSync(jsc,['-m',script],{encoding:'utf8'}).trim().split('\n').at(-1))
   }
   try{
-    assert.ok(kept(`await import(${JSON.stringify(three)})`)<1,'three.js makes every list of the page keep its room, see scripts/vendor.mts')
+    assert.ok(kept(`await import(${JSON.stringify(three)})`)<3,'three.js makes every list of the page keep its room, see scripts/vendor.mts')
     // What three.js did: a number on an object that others already inherit from.
-    assert.ok(kept("const parent={};Object.create(parent);Object.defineProperty(parent,'0',{get(){return 1}})")>3,'this test no longer sees slow lists')
+    assert.ok(kept("const parent={};Object.create(parent);Object.defineProperty(parent,'0',{get(){return 1}})")>9,'this test no longer sees slow lists')
   }finally{
     rmSync(folder,{recursive:true})
   }
