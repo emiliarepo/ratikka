@@ -1,5 +1,21 @@
 [
   {
+    "name": "a lorry approaches a turning rider as if it were a short car",
+    "file": "life/traffic/flow/index.js",
+    "from": "const longTurn = bend && c.half[i] > 3;",
+    "to": "const longTurn = false;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a lorry already crossing a wide junction"
+  },
+  {
+    "name": "the cyclist still yields to the driver who has stopped for that rider",
+    "file": "life/traffic/index.js",
+    "from": "b.waitingFor === a.id || ",
+    "to": "",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a rider clears the bonnet"
+  },
+  {
     "name": "a rider checks only the cycle path for a bend",
     "file": "life/traffic/index.js",
     "from": "Math.abs(q.tx * b.tz - q.tz * b.tx) * b.h < b.w + p.w",
@@ -26,7 +42,7 @@
   {
     "name": "a driver sees a crossing bike only when it reaches the lane",
     "file": "life/traffic/flow/index.js",
-    "from": "const q = o.speed ? o.ahead?.(2 * reaction) : undefined;",
+    "from": "const q = o.speed ? o.ahead?.(horizon) : undefined;",
     "to": "const q = undefined;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"
@@ -114,8 +130,8 @@
   {
     "name": "a stationary car reserves the clear space beside it",
     "file": "life/traffic/index.js",
-    "from": "function alongside(p, b) {",
-    "to": "function alongside(p, b) { return false;",
+    "from": "function canPassClose(a, b) {",
+    "to": "function canPassClose(a, b) { return false;",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a cyclist beside a stopped car"
   },

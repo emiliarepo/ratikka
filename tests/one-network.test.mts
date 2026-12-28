@@ -86,6 +86,17 @@ test('a track spanning several cells crosses the lane even when both ends are fa
   assert.deepEqual(tracks.swings(undefined,bridge,undefined),[])
 })
 
+test('a tram section reaches across the straight before the bend in either direction',()=>{
+  const lane={x:[-3,-2],y:[10,10],z:[-3,-3],length:1}
+  for(const reverse of [false,true]){
+    const x=[-8,-4,0,4],z=[0,0,0,4]
+    if(reverse){x.reverse();z.reverse()}
+    const tracks=new Tracks([{key:'bend',x,y:[10,10,10,10],z,s:reverse?[0,5.66,9.66,13.66]:[0,4,8,13.66]}])
+    assert.equal(tracks.zones(lane).length,1)
+    assert.deepEqual(tracks.zones({...lane,z:[-3.5,-3.5]}),[])
+  }
+})
+
 test('a lane that scrapes the other track moves over to its own, and lies on that one alone',()=>{
   const tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-100,1.7],[100,1.7]],[0,200]),'1-1':line('1-1',[[100,-1.7],[-100,-1.7]],[0,200])}))
   const path=(z:number)=>{const x=Array.from({length:41},(_,i)=>-100+5*i);return {x,y:x.map(()=>10),z:x.map(()=>z),length:200}}
@@ -263,6 +274,11 @@ test('a main road in the distance cannot hold a tram beyond the area where drive
 })
 
 test('the front corner of a waiting bus leaves room for a tram as their paths draw together',()=>{
+  // A parallel approach inside the 30 cm reserve also needs a grant.
+  const straight=new Tracks([{key:'straight',x:[-30,130],z:[0,0],y:[10,10],s:[0,160]}])
+  const approach=(z:number)=>straight.swings(undefined,{x:[0,100],y:[10,10],z:[z,z],length:100},undefined)
+  assert.ok(approach(1.28+1.35+.2).length)
+  assert.equal(approach(1.28+1.35+.4).length,0)
   const length=200*Math.hypot(1,.08)
   const points=Array.from({length:101},(_,i):Point=>{
     const x=i*2-50
@@ -470,7 +486,9 @@ test('a bus waits off a roundabout crossing until its exit loads',()=>{
   assert.ok(flow.visible(at+26,0,0)[0].x>30)
 })
 
-for(const shared of [false,true])test('a car stays before the rails when '+(shared?'shared track':'a crossing')+' runs to an unloaded exit',()=>{
+for(const shared of [false,true])for(const waiting of [false,true])
+test('a car stays before the rails when '+(shared?'shared track':'a crossing')+' runs to an unloaded exit'+
+  (waiting?' until a tram needs that exit loaded':''),()=>{
   const flags=CARS|BUSES
   const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
     road('Crossing','primary',flags|1,[[0,0],[60,0]]),
@@ -479,14 +497,15 @@ for(const shared of [false,true])test('a car stays before the rails when '+(shar
   const path:[number,number][]=shared?[[5,-300],[5,1.7],[64,1.7]]:[[53,4],[5,4],[5,-300]]
   const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',path,[0,600])})
   // The main roads are visible before the local exit comes into range.
-  const focus={x:-450,z:0}
+  const focus={x:waiting?-400:-450,z:0}
   streets.advance(.1,[],focus,at)
   assert.ok(flow.accept(0,123,'car',855,8))
   for(let i=1;i<=100;i++)streets.advance(.1,[],focus,at+i/10)
   const [car]=flow.visible(at+10,0,0)
   assert.ok(car&&car.x+2.25<5,JSON.stringify(car))
-  focus.x=-360
-  for(let i=101;i<=260;i++)streets.advance(.1,[],focus,at+i/10)
+  const behind={key:'2-0',s:55,speed:0,top:14,half:13,queuedBehind:123}
+  if(!waiting)focus.x=-360
+  for(let i=101;i<=260;i++)flow.advance(at+i/10,focus.x,0,[],waiting?[behind]:[])
   assert.ok(flow.visible(at+26,0,0)[0].x>65)
 })
 
@@ -654,6 +673,7 @@ test('a car already on a short shared track leaves before the tram behind it',()
   assert.ok(leave(-15,860)<-20,'a driver outside the merge waits')
   assert.ok(leave(-15,880,true)>10,'a distant tram on the crossing behind the car does not hold it')
   assert.ok(leave(-15,880)>10,'the last fourteen metres are already shared')
+  assert.ok(leave(-14,880,true)>10,'the rear has cleared the crossing on the shorter merge too')
 })
 
 test('a van waits for the overhang of an oncoming tram on a bend',()=>{
@@ -674,7 +694,7 @@ test('a van waits for the overhang of an oncoming tram on a bend',()=>{
   }
 })
 
-for(const queue of ['the car on the track','the head of a queue','the rider behind another cyclist'])
+for(const queue of ['the car on the track','the car beyond the stopping point','the head of a queue','the rider behind another cyclist'])
 test('a stopped tram lets the cyclist clear '+queue,()=>{
   const queued=queue==='the head of a queue',pair=queue==='the rider behind another cyclist'
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
@@ -684,7 +704,7 @@ test('a stopped tram lets the cyclist clear '+queue,()=>{
   const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,routes,
     [{kind:'cycle',id:10,edge:0,s:101.675,speed:0},...pair?[{kind:'cycle' as const,id:11,edge:0,s:104.75,speed:0}]:[]])
   const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,routes,bikes),focus={x:0,z:0}
-  const tram={uid:'behind',key:'1-0',s:queued?266:281.675,speed:0,stock:'x54' as const,doors:0}
+  const tram={uid:'behind',key:'1-0',s:queued?266:queue==='the car beyond the stopping point'?278:281.675,speed:0,stock:'x54' as const,doors:0}
   streets.advance(.1,[tram],focus,at)
   assert.ok(flow.accept(0,34,'car',892,0))
   if(queued)for(let n=1;n<=2;n++)assert.ok(flow.accept(0,34+n,'car',892-6.5*n,0))
@@ -736,6 +756,24 @@ test('drivers follow an active cyclist even at the edge of the street simulation
       assert.ok(bike.x-car.x>3.25,'the car must stay behind the cyclist')
       if(i===80)assert.ok(car.x>0&&bike.x>5,'both keep moving')
     }
+  }
+})
+
+test('a rider clears the bonnet of the car that stopped for that rider',()=>{
+  const flow=new Flow(net([road('Main','primary',CARS,[[-900,0],[900,0]])]),flat,undefined,0)
+  const focus={x:0,z:0},tx=-.53,tz=Math.sqrt(1-tx*tx),x=3.6
+  const p:Point[]=[[x-100*tx,10,1.675-100*tz],[x+100*tx,10,1.675+100*tz]]
+  const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
+  const cycles=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4.6,next}]}},flat,{},
+    [{kind:'cycle',id:10,edge:0,s:99.1,speed:0}])
+  const streets=new Streets(flow,{},cycles)
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,34,'car',892,0))
+  for(let i=1;i<=100;i++){
+    streets.advance(.1,[],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0),[bike]=cycles.inspect(focus,210)
+    assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10},.05))
+    if(i===100)assert.ok(car.x>10&&bike.z>5)
   }
 })
 
@@ -811,10 +849,16 @@ test('a driver goes through a tunnel without stopping for the tram above it',()=
   const body={x:0,y:10,z:0,tx:0,tz:1,h:13,w:1.3,speed:0,tram:true}
   flow.advance(at,0,0,[body],[tram])
   assert.ok(flow.accept(0,34,'car',35,8))
-  let hidden=false,emerged=false
+  let hidden=false,emerged=false,last=flow.visible(at,0,0)[0].x
   for(let i=1;i<=200;i++){
     flow.advance(at+i/10,0,0,[body],[tram])
     const [car]=flow.visible(at+i/10,0,0)
+    const underground=new Set<number>()
+    const [tracked]=flow.visible(at+i/10,0,0,0,Infinity,underground)
+    assert.equal(tracked.id,34)
+    assert.ok(Math.abs(tracked.x-last)<2)
+    last=tracked.x
+    assert.equal(underground.has(34),!car)
     if(!car){assert.ok(flow.holds(34));hidden=true;continue}
     assert.ok(Math.abs(car.x)>39)
     if(car.x>55){emerged=true;break}
@@ -940,6 +984,33 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
   }
 })
 
+for(const [make,x] of [['car',50],['lorry',60]] as const)
+test('a '+make+' already crossing a wide junction sees a rider turning across the exit',()=>{
+  const roads=[road('West','primary',CARS,[[-900,0],[0,0]]),
+    road('First','secondary',CARS,[[0,0],[40,0]]),road('Second','primary',CARS,[[40,0],[80,0]]),
+    road('East','secondary',CARS,[[80,0],[900,0]]),
+    ...[0,40,80].map(x=>road('Side','residential',CARS,[[x,0],[x,900]]))]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,10,make,875,7))
+  let previous=7
+  for(let i=1;i<=180;i++){
+    const t=i/10
+    // The rider turns eight metres before the crossing and reaches it at nine seconds.
+    const ahead=(dt:number)=>{
+      const left=(9-t-dt)*4
+      return left>8?{x:x+.8*(left-8),z:1.675-8-.6*(left-8),tx:-.8,tz:.6}:{x,z:1.675-left,tx:0,tz:1}
+    }
+    const bike={...ahead(0),ahead,y:10,h:1,w:.38,speed:4,cycle:true,id:22}
+    flow.advance(at+t,0,0,t>=4?[bike]:[])
+    const [car]=flow.visible(at+t,0,0)
+    if(t>=4)assert.ok(!overlaps(covers(car)[0],bike))
+    if(t>4)assert.ok(previous-car.speed<.5,'no emergency stop')
+    previous=car.speed
+    if(i===180)assert.ok(car.x>x+5)
+  }
+})
+
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
   // Include a rider starting from rest while a driver approaches the bend.
   for(const [rise,offset,s,speed=4,start=870] of [
@@ -997,6 +1068,37 @@ test('a crossing inside braking distance still needs a permit before the car ent
     const [car]=flow.visible(at+i/10,0,0)
     if(i<40)assert.ok(car.x+covers(car)[0].h < -1.35)
     if(i===100)assert.ok(car.x>10)
+  }
+})
+
+for(const hz of [15,60])test('a merge queue leaves room for the car holding its tram at '+hz+' Hz',()=>{
+  const flags=CARS|1
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Join','primary',flags,[[-900,300],[0,0]]),
+    road('Exit','primary',flags,[[0,0],[900,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.tracks=new Tracks([{key:'1-0',x:[-10,-10],z:[-100,100],y:[10,10],s:[0,200]}])
+  const tram={key:'1-0',s:82,speed:0,top:14,half:13,queuedBehind:123}
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,123,'car',872,4))
+  for(let i=1;i<=hz*16;i++){
+    const time=i/hz
+    if(i===hz/5){
+      const end=Math.hypot(900,300)
+      assert.ok(flow.accept(16,321,'car',end-20,0))
+      assert.ok(flow.accept(16,322,'car',end-27,0))
+    }
+    flow.advance(at+time,0,0,[],time>=.2&&time<=6?[tram]:[])
+    if(time<.2)continue
+    const cars=flow.visible(at+time,0,0)
+    assert.equal(cars.length,3)
+    const bodies=cars.map(car=>covers(car)[0])
+    for(const [j,a] of bodies.entries())for(const b of bodies.slice(j+1))assert.ok(!overlaps(a,b))
+    if(time===6){
+      assert.ok(cars.find(c=>c.id===123)!.x>15)
+      assert.ok(cars.filter(c=>c.id!==123).every(c=>c.x<0))
+    }
+    if(time===16)assert.ok(cars.every(c=>c.x>15))
   }
 })
 

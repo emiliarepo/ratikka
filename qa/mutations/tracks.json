@@ -1,5 +1,29 @@
 [
   {
+    "name": "a tram cannot request the exit its driver needs",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.exitsNeeded.has(e) ? 70 : 0",
+    "to": "0",
+    "check": "tests/one-network.test.mjs",
+    "fails": "until a tram needs that exit loaded"
+  },
+  {
+    "name": "a tram reserves a cyclist's path until the last centimetres of approach",
+    "file": "life/traffic/flow/streets.js",
+    "from": "const car = this.clearance.blocker(t);\n                const clearing",
+    "to": "const car = this.clearance.room(t) <= .1 && this.clearance.blocker(t);\n                const clearing",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the car beyond the stopping point"
+  },
+  {
+    "name": "a driver gives way to the merge queue waiting for the same tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "!bound(j, u, d) && this.trams.some(q => q.queuedBehind === this.id[i])",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a merge queue leaves room for the car holding its tram"
+  },
+  {
     "name": "a merge ignores the turn reserved before crossing the rails",
     "file": "life/traffic/flow/index.js",
     "from": "granted = this.owns(i, t)",

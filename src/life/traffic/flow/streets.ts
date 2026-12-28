@@ -67,8 +67,8 @@ export class Streets {
     this.flow.reach={fast:reach.fast*scale,street:reach.street*scale}
     this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
   }
-  visible(clock:number,focus:{x:number;z:number}){
-    return [...this.flow.visible(clock,focus.x,focus.z),...this.cycles?.update({dt:0,clock,focus,limit:Infinity,range:320})??[]]
+  visible(clock:number,focus:{x:number;z:number},underground?:Set<number>){
+    return [...this.flow.visible(clock,focus.x,focus.z,0,Infinity,underground),...this.cycles?.update({dt:0,clock,focus,limit:Infinity,range:320})??[]]
   }
   waitingFor(id:number){return this.flow.waitingFor(id)}
   /** A stopped rider needs room for both wheels beside the queue and oncoming traffic. */
@@ -118,7 +118,9 @@ export class Streets {
     }
     if(this.cycles){
       const trains=this.flow.waitingForRider?trams.map(t=>{
-        if(t.speed||t.doors||this.clearance.room(t)>.1)return t
+        // The tram can stop short of the car's braking limit. Its first
+        // blocker still has to clear, even with room left to roll forward.
+        if(t.speed||t.doors)return t
         const car=this.clearance.blocker(t)
         const clearing=car&&this.flow.cyclistAhead(Math.floor(car.id/2))
         return clearing===undefined?t:{...t,clearing}
@@ -135,8 +137,8 @@ export class Streets {
     }))
     this.clearance.refresh(this.users)
     if(this.cycles){
-      const around=this.users.map(({id,p,speed})=>({...p,id,speed}))
-      for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id})
+      const around=this.users.map(({id,p,speed})=>({...p,id,speed,waitingFor:this.flow.riderAhead(Math.floor(id/2))}))
+      for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id,waitingFor:undefined})
       this.cycles.around(around)
     }
   }

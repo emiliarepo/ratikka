@@ -62,6 +62,11 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
 | Retaining walls keep the approach to a tunnel open at its surveyed grade | `tests/test_retaining_stage.py` checks the gap at Siniviiva, the packed ground and the wall beside the way. |
 | A city bike shows its yellow panel from the first view of the rear rack | `tests/people.test.mts` checks that the rack and yellow panel draw together even while other materials load. |
+| A cyclist can finish passing the bonnet when the driver has stopped for that rider | `tests/one-network.test.mts` checks the gap and both departures at an angled crossing. |
+| A driver cannot leave the rails without a loaded exit and the tram might stop short of that driver | `tests/one-network.test.mts` checks the extra loading distance and a rider holding a car ahead of the stop point. |
+| A driver midway through a wide junction must see a cyclist about to turn across the exit | `tests/one-network.test.mts` checks both clearance and braking after admission. |
+| A longer bend after the tiles load must not speed up the cars | `tests/region-traffic.test.mts` checks the distance travelled at every tick after the paving changes. |
+| A tunnel hides a car only from the surface | `tests/one-network.test.mts` follows its identity and position under the roof, as does `qa/cars_in_view.mts`. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
 | A lost phone session keeps its last known loading step | `tests/phone-check.test.mts` checks the last live poll, a matching saved trace and an unrelated new session. |
@@ -139,6 +144,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
 | At night the lamps outshine their reflections | `tests/tram-windows.test.mts` checks both directions and `tests/lamplight.test.mts` checks tail lights. In `square-night` the two headlights must stay brighter than the separate streaks on the stones |
 | Tram cross-wires end on a wall or a support | `tests/test_wire_anchors.py` checks the first wall, traffic turns and bridge heights. `tests/contact-network.test.mts` checks the mesh ends. Look across Railway Square in `square-noon` and down a narrow street |
+| A turning car can point across a straight cycle path | `tests/traffic-rejoin.test.mts` checks the rider stops until the car clears |
+| A driver cannot enter a crossing before its exit loads | `tests/one-network.test.mts` checks that the car waits outside, then clears the tracks |
+| Drivers must keep using the middle lane where a main road widens | `tests/region-traffic.test.mts` follows cars from both approach lanes into three lanes |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |

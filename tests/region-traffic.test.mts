@@ -237,6 +237,25 @@ test('two motorway carriageways that join let both queues through',()=>{
   assert.ok(longest<60,'a car stood for '+longest+' s')
 })
 
+test('a driver keeps the same speed when the loaded paving lengthens a bend',()=>{
+  let loaded=false
+  const site:Site={...flat,paving:(x,z)=>loaded?Math.abs((x<-15?z:-x)+4)<3?7:0:undefined}
+  const flow=new Flow(build([way([-500,0,0,0],4),way([0,0,0,500],4)],[-450,-450,450,450]),site,undefined,0)
+  flow.advance(at,0,0)
+  loaded=true
+  for(let i=1;i<=21;i++)flow.advance(at+i/10,0,0)
+  assert.ok(flow.accept(0,876,'car',466,5))
+  let old:FlowCar|undefined
+  for(let i=22;i<120;i++){
+    const clock=at+i/10
+    flow.advance(clock,0,0)
+    const [car]=flow.visible(clock,0,0)
+    if(old)assert.ok(Math.hypot(car.x-old.x,car.z-old.z)<=Math.max(car.speed,old.speed)*.13+.06)
+    old={...car}
+  }
+  assert.ok(old&&old.z>15)
+})
+
 test('lanes run straight on where the paving changes from one section to the next',()=>{
   // The map cuts the road at x=0, and the second half has a lay-by along one side.
   const roads=[way([-1500,0,0,0],4,{speed:19}),way([0,0,1500,0],4,{speed:19}),way([0,0,0,-600],1)]
@@ -480,4 +499,43 @@ test('a bus does not speed up halfway across a long bent junction',()=>{
     const d=Math.hypot(turn.x[i]-turn.x[i-1],turn.z[i]-turn.z[i-1])
     assert.ok(d<=step+.01,'expected at most '+step+' m, drove '+d)
   }
+})
+
+test('both through lanes stay in use where an arterial widens to three lanes',()=>{
+  const road=(a:number,b:number,forward:number)=>way([a,0,b,0],4,{oneway:true,forward,back:0,daily:36000})
+  const flow=new Flow(build([road(-1500,0,2),road(0,1500,3)],bounds),flat)
+  const before=new Set<number>(),lanes=new Map<number,Set<number>>()
+  for(let i=0;i<1800;i++){
+    flow.advance(at+i/10,0,20)
+    for(const a of flow.visible(at+i/10,0,20)){
+      if(a.x< -20)before.add(a.id)
+      if(!before.has(a.id)||a.x<=20||a.x>=50)continue
+      const z=Math.round(a.z),ids=lanes.get(z)??new Set<number>()
+      ids.add(a.id);lanes.set(z,ids)
+    }
+  }
+  assert.equal(lanes.size,3)
+  for(const ids of lanes.values())assert.ok(ids.size>5)
+})
+
+test('both arterial lanes can merge past a side street without touching',()=>{
+  const main={oneway:true,back:0,daily:30000}
+  const roads=[way([-1500,0,0,0],4,{...main,forward:2}),way([0,0,1500,0],4,main),
+    way([0,0,0,900],1,{oneway:true,back:0})]
+  const flow=new Flow(build(roads,bounds),flat),before=new Map<number,number>(),passed=new Map<number,Set<number>>()
+  for(let i=0;i<1800;i++){
+    flow.advance(at+i/10,0,20)
+    const cars=flow.visible(at+i/10,0,20).filter(a=>Math.abs(a.x)<90&&Math.abs(a.z)<12)
+    for(const a of cars){
+      if(a.x< -30)before.set(a.id,Math.round(a.z))
+      const z=before.get(a.id)
+      if(z===undefined||a.x<30)continue
+      const ids=passed.get(z)??new Set<number>()
+      ids.add(a.id);passed.set(z,ids)
+    }
+    const bodies=cars.map(box)
+    bodies.forEach((a,j)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,bodies[k],-.25),'touch at '+a.x+','+a.z)})
+  }
+  assert.equal(passed.size,2)
+  for(const ids of passed.values())assert.ok(ids.size>5)
 })
