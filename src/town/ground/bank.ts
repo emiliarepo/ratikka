@@ -2,6 +2,7 @@ import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh} from 'three'
 import {MeshLambertNodeMaterial,type Node} from 'three/webgpu'
 import {attribute,mix,normalWorldGeometry,smoothstep,vec3} from 'three/tsl'
 import {random} from '../../core/random.js'
+import {steady} from '../../render/gpu/nodes.js'
 import type {Boulder} from './rock/field.js'
 import {SIZE,type Tile} from './spatial.js'
 
@@ -68,7 +69,7 @@ export function waterline(tile:Bank,snow:Node<'float'>,autumn:Node<'float'>){
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
   geometry.setAttribute('bank',new Float32BufferAttribute(colours,3))
   geometry.computeVertexNormals()
-  const material=new MeshLambertNodeMaterial()
+  const material=steady(new MeshLambertNodeMaterial())
   const tint=attribute<'vec3'>('bank','vec3')
   const cover=smoothstep(.22,.88,normalWorldGeometry.y).mul(snow)
   const dry=mix(tint,tint.mul(vec3(1.47,.78,.72)),autumn)

@@ -193,7 +193,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const pool=uv().sub(.5)
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
-  const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)})
+  const finish=steady(dressed(new T.MeshLambertMaterial(),{emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}))
   const color=new T.Color()
   let winter=false
   const seasonal=new Set<()=>void>()
@@ -381,5 +381,5 @@ function sillMaterial(){
     const edge=matrix.mul(vec4(positionGeometry.xy,-.12,1)).xyz
     return mix(positionLocal,edge,retreat)
   })()
-  return m
+  return steady(m)
 }

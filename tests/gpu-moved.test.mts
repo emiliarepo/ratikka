@@ -481,6 +481,60 @@ test('people who stand do not have the street around them recorded again and aga
   assert.equal(w.card.recordings()-made,0)
 })
 
+test('a still plain mesh that wrote nothing does not poison drawn.ahead or block bundling, and later material edits still reach GPU',async()=>{
+  const make=async(short:boolean)=>{
+    const card=createCard()
+    card.plug()
+    const display=await createDisplay(card.canvas),{moved,recorder}=display
+    assert.ok(moved&&recorder)
+    moved.on&&=short
+    recorder.on=true
+    display.setSize(320,180,false)
+    const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,16/9,.1,200)
+    cam.position.set(5,4,25);cam.lookAt(5,0,0)
+    scene.add(new T.AmbientLight(0xffffff,1))
+    const mat=new T.MeshLambertMaterial({color:0x446688})
+    const texA=new T.DataTexture(new Uint8Array(16).fill(80),2,2);texA.needsUpdate=true
+    const texB=new T.DataTexture(new Uint8Array(16).fill(180),2,2);texB.needsUpdate=true
+    const mapped=new T.MeshLambertMaterial({map:texA})
+    const box=new T.BoxGeometry(1,1,1)
+    const meshes:T.Mesh[]=[]
+    for(let i=0;i<4;i++){
+      const m=new T.Mesh(box,i<2?mat:mapped)
+      m.position.set(2+i*2,0,2)
+      meshes.push(m)
+      scene.add(m)
+    }
+    const draw=()=>{
+      scene.updateMatrixWorld();cam.updateMatrixWorld()
+      display.beginFrame();display.render(scene,cam)
+      return card.take().sort()
+    }
+    return {card,display,moved,recorder,mat,mapped,texB,meshes,draw}
+  }
+  const full=await make(false),short=await make(true)
+  // All 4 plain meshes (including mapped DataTexture) must settle into a bundle without drawn.ahead eviction.
+  for(let f=0;f<40;f++){
+    assert.deepEqual(short.draw(),full.draw(),'frame '+f)
+  }
+  assert.equal(full.recorder.repeated,4)
+  assert.equal(short.recorder.repeated,4,'plain static meshes settle into bundle without drawn.ahead eviction')
+  // Now mutate colour, opacity, map and visibility on plain materials and verify bit-identical output.
+  for(const [label,edit] of [
+    ['colour',(w:typeof full)=>{w.mat.color.setHex(0xcc5522)}],
+    ['opacity',(w:typeof full)=>{w.mat.opacity=.6;w.mat.transparent=true;w.mat.needsUpdate=true}],
+    ['back opaque',(w:typeof full)=>{w.mat.opacity=1;w.mat.transparent=false;w.mat.needsUpdate=true}],
+    ['map',(w:typeof full)=>{w.mapped.map=w.texB;w.mapped.needsUpdate=true}],
+    ['visibility',(w:typeof full)=>{w.meshes[0].visible=false}],
+  ] as const){
+    edit(full);edit(short)
+    assert.deepEqual(short.draw(),full.draw(),label)
+    assert.deepEqual(short.draw(),full.draw(),'after '+label)
+  }
+  full.display.dispose()
+  short.display.dispose()
+})
+
 test('a texture that changes in every picture leaves the short way open',async()=>{
   const w=await world(true,false)
   let looked=0

@@ -13,6 +13,10 @@ import {puistola} from '../web/stations/rail/puistola.js'
 import {createSky} from '../web/render/weather.js'
 import {Batch} from '../web/render/mesh.js'
 import {editionOf,number} from '../web/render/gpu/nodes.js'
+import {contactShade,lampHead} from '../web/render/dress.js'
+import {headGlare} from '../web/render/gpu/lamplight.js'
+import {createResidential} from '../web/town/buildings/residential/index.js'
+import {waterline} from '../web/town/ground/bank.js'
 import {tapiolaId} from '../web/stations/metro/tapiola/layout.js'
 
 bePage()
@@ -240,5 +244,152 @@ test('the sky reaches WebGPU finishes even without the street lamp grid',async()
   const sky=createSky(scene,display)
   assert.ok(scene.environmentNode)
   sky.sky.material.dispose()
+  display.dispose()
+})
+
+test('lampHead, contactShade, residential trim and reeds are steady and still update for lamps, seasons and snow',async()=>{
+  const {card,display}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(12,6,35);cam.lookAt(12,3,0)
+  const scene=new Scene()
+  scene.add(new AmbientLight(0xffffff,1))
+
+  // 1. lampHead: settles into bundles, updates on emissiveIntensity and headGlare.
+  const head=lampHead(0xffdd9d)
+  assert.notEqual(editionOf(head),undefined)
+  for(let i=0;i<4;i++){
+    const g=new BoxGeometry(1,1,1)
+    g.setAttribute('color',new Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3))
+    const m=new Mesh(g,head)
+    m.position.set(10+i*4,4,10)
+    m.frustumCulled=false
+    scene.add(m)
+  }
+
+  // 2. contactShade: transparent (unbundled) but steady, so static patches do not force FULL refreshes.
+  const shadeMat=contactShade()
+  assert.notEqual(editionOf(shadeMat),undefined)
+  const shadeGeo=new BoxGeometry(2,.05,2)
+  shadeGeo.setAttribute('color',new Float32BufferAttribute(new Float32Array(shadeGeo.attributes.position.count*3).fill(.5),3))
+  const shade=new Mesh(shadeGeo,shadeMat)
+  shade.position.set(12,0,10)
+  shade.frustumCulled=false
+  scene.add(shade)
+
+  // 3. Reeds from waterline(): settle into bundles and update for snow and autumn uniforms.
+  const snow=number(0),autumn=number(0)
+  const stride=193,dim=194,h=new Int16Array(stride*stride),ground=new Uint8Array(dim*dim)
+  for(let z=0;z<stride;z++)for(let x=0;x<stride;x++)h[z*stride+x]=z>96?-20:40
+  for(let z=0;z<dim;z++)for(let x=0;x<dim;x++)ground[z*dim+x]=z>97?0:2
+  const bank=waterline({x:0,z:0,dim,factor:1,h,ground},snow,autumn)
+  assert.ok(bank?.reeds,'expected reeds mesh from waterline()')
+  assert.notEqual(editionOf(bank.reeds.material),undefined)
+  for(let i=0;i<4;i++){
+    const m=new Mesh(bank.reeds.geometry,bank.reeds.material)
+    m.position.set(i*2,0,0)
+    m.frustumCulled=false
+    scene.add(m)
+  }
+
+  // 4. Residential balconies (finish) and window sills (sillMaterial): steady, update on night and season.
+  const res=createResidential(undefined,{level:{passes:2}})
+  const quad=(a:number[],b:number[],c:number[],e:number[])=>[...a,...b,...c,...a,...c,...e]
+  const hw=1200,hd=600,hh=1800
+  const tri=new Int16Array([
+    ...quad([-hw,0,hd],[hw,0,hd],[hw,hh,hd],[-hw,hh,hd]),
+    ...quad([hw,0,-hd],[-hw,0,-hd],[-hw,hh,-hd],[hw,hh,-hd]),
+    ...quad([hw,0,hd],[hw,0,-hd],[hw,hh,-hd],[hw,hh,hd]),
+    ...quad([-hw,0,-hd],[-hw,0,hd],[-hw,hh,hd],[-hw,hh,-hd]),
+    ...quad([-hw,hh,hd],[hw,hh,hd],[hw,hh,-hd],[-hw,hh,-hd]),
+  ])
+  const tile={
+    key:'0_0',x:0,z:0,i:0,k:0,factor:1,dim,version:1,h:new Int16Array(stride*stride),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(stride*stride/8)),edgePixels:{},props:[],plants:[],
+    buildings:[
+      {id:'h1',kind:'apartment',seed:7,base:0,top:18,floors:5,year:1975,tri,rings:[[[[84,90],[108,90],[108,102],[84,102]]]]},
+      {id:'h2',kind:'classic',seed:11,base:0,top:18,floors:5,year:1925,tri,rings:[[[[84,90],[108,90],[108,102],[84,102]]]]},
+    ]
+  }
+  let resOpaque=0
+  for(let i=0;i<4;i++){
+    const g=res.makeTile(tile as never,0)
+    assert.ok(g,'expected residential tile group')
+    g.position.set(i*5,0,0)
+    g.traverse(o=>{
+      if(o instanceof Mesh){
+        o.frustumCulled=false
+        if(!Array.isArray(o.material)&&!o.material.transparent)resOpaque++
+      }
+    })
+    scene.add(g)
+  }
+  assert.ok(resOpaque>=8,'expected both finish and sillMaterial opaque meshes across 4 tiles, got '+resOpaque)
+  const steadyOpaque:Mesh[]=[]
+  scene.traverse(o=>{
+    if(o instanceof Mesh&&!Array.isArray(o.material)&&!o.material.transparent){
+      assert.notEqual(editionOf(o.material),undefined,'expected steady opaque material on '+o.name)
+      steadyOpaque.push(o)
+    }
+  })
+
+  settle(display,scene,cam,30)
+  assert.equal(display.recorder?.repeated,steadyOpaque.length,'all opaque lamp, reed and residential meshes settle into bundles')
+
+  // Verify static contactShade no longer returns FULL (2) on steady frames.
+  const {_nodes}=display as unknown as {_nodes:{needsRefresh(d:unknown):number}},{needsRefresh}=_nodes
+  let shadeRefresh=-1
+  _nodes.needsRefresh=d=>{
+    const need=needsRefresh.call(_nodes,d)
+    if((d as {object?:unknown}).object===shade)shadeRefresh=need
+    return need
+  }
+  card.take()
+  display.beginFrame();display.render(scene,cam)
+  const dayDraw=card.take()
+  _nodes.needsRefresh=needsRefresh
+  assert.ok(shadeRefresh===0||shadeRefresh===1,'steady contactShade should not force FULL refresh, got '+shadeRefresh)
+
+  // Lamps on via emissiveIntensity reaches the GPU.
+  head.emissiveIntensity=2.7
+  display.beginFrame();display.render(scene,cam)
+  const lampsOn=card.take()
+  assert.notDeepEqual(lampsOn,dayDraw,'lampHead emissiveIntensity change must reach GPU')
+
+  // Settle again, then headGlare (renderGroup) updates without leaving bundles.
+  settle(display,scene,cam,40)
+  assert.equal(display.recorder?.repeated,steadyOpaque.length)
+  card.take()
+  display.beginFrame();display.render(scene,cam)
+  const glareBefore=card.take()
+  const prevGlare=headGlare.value
+  headGlare.value=2.5
+  display.beginFrame();display.render(scene,cam)
+  const glareAfter=card.take()
+  headGlare.value=prevGlare
+  assert.equal(display.recorder?.repeated,steadyOpaque.length)
+  assert.notDeepEqual(glareAfter,glareBefore,'headGlare renderGroup uniform must reach GPU while bundled')
+
+  // Reeds autumn + snow (renderGroup) update while staying bundled.
+  autumn.value=1
+  snow.value=.8
+  display.beginFrame();display.render(scene,cam)
+  const winterReeds=card.take()
+  assert.equal(display.recorder?.repeated,steadyOpaque.length)
+  assert.notDeepEqual(winterReeds,glareAfter,'reeds snow/autumn renderGroup uniforms must reach GPU while bundled')
+
+  // Residential night (renderGroup) updates while staying bundled.
+  res.update({night:1,season:'summer'})
+  display.beginFrame();display.render(scene,cam)
+  const nightBalconies=card.take()
+  assert.equal(display.recorder?.repeated,steadyOpaque.length)
+  assert.notDeepEqual(nightBalconies,winterReeds,'residential night uniform must reach GPU while bundled')
+
+  // Residential season toggle rewrites seasonal furnishings (instanceMatrix/instanceColor/count) and reaches GPU.
+  res.update({night:1,season:'winter'})
+  display.beginFrame();display.render(scene,cam)
+  const winterBalconies=card.take()
+  assert.notDeepEqual(winterBalconies,nightBalconies,'residential winter furnishings must reach GPU')
+
+  res.dispose()
   display.dispose()
 })

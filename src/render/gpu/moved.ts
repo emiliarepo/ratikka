@@ -183,7 +183,6 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
   function short(k:Known,{geometry}:Shape,camera:Camera){
     const {drawn,own:parts,spots,tints,restless}=k,{nodes,uniforms,pictures}=parts!
     drawn.camera=camera
-    drawn.ahead=true
     const frame=_nodes.getNodeFrameForRender(drawn)
     for(const node of nodes)frame.updateNode(node)
     for(const p of pictures){
@@ -197,21 +196,24 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
       p.version=texture.version
     }
     // A recording cannot hold what Three looks at every time.
-    let moved=restless
+    let moved=restless,wrote=false
     if(spots&&spots.version!==k.spotted){
       three._attributes.update(spots,VERTEX)
       k.spotted=spots.version
+      wrote=true
     }
     if(tints&&tints.version!==k.tinted){
       three._attributes.update(tints,VERTEX)
       k.tinted=tints.version
+      wrote=true
     }
     for(const list of uniforms){
       if(!list.update())continue
-      moved=true
+      moved=wrote=true
       backend.updateBinding(list)
       if(list.updateRanges.length)list.clearUpdateRanges()
     }
+    if(wrote)drawn.ahead=true
     if(moved)changed(drawn)
     drawn.drawRange=geometry.drawRange
     own.shortened++
