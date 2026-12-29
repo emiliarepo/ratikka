@@ -186,6 +186,56 @@ def test_a_notch_between_a_bridge_and_the_street_behind_it_closes(clear):
     assert np.array_equal(after[:, 105:], before[:, 105:])
 
 
+def test_clearing_a_path_keeps_the_edge_of_a_road_just_outside_the_cut():
+    from shapely import LineString, box
+
+    road = LineString([(10.25, 4), (10.25, 20)])
+    paths = under_decks.Standing([(road, 3., False, False, 'w1')])
+    area = box(0, 0, 10, 10)
+    kept = paths.over(area, LineString([(5, 0), (5, 10)]), box(2, 1, 8, 3))
+    assert kept.covers(box(8, 5, 10, 10))
+    assert kept.disjoint(box(4, 5, 6, 10))
+
+
+def test_the_outer_lane_continues_over_a_path_below_the_corner_of_the_road(tmp_path, monkeypatch):
+    import shapely as sh
+    from compiler.bridge_scan import Scan
+    from compiler.crossings import grade
+    from compiler.layout import ROAD
+
+    monkeypatch.setattr(under_decks, 'survey', lambda: Scan(np.empty((0, 3))))
+    ground = under_decks.Ground(tmp_path)
+    z, x = np.indices((193, 193))
+    bank = 16.-.06*(x-110)
+    ground.tiles[0, 0] = bank.copy()
+    deck = dict(way='w9', axis=AXIS, source='road', kinds=[ROAD])
+    line = sh.LineString([(110., 60.), (142., 60.)])
+
+    def cover():
+        return under_decks.corner(ground, deck, 'w1', 5., line, 16.)
+
+    assert cover() is None
+    ground.tiles[0, 0][(z > 61) & (x < 118)] = 9.
+    cap = cover()
+    axis = cap['axis']
+    assert ground.at([(113., 64.)])[0] == 9
+    assert grade(axis, np.array([[113., 64.]]))[0] > 15.7
+    assert axis[5] == 16 and axis[6] == pytest.approx(16-.06*axis[4])
+    assert axis[6]-axis[5]+4*axis[7] == pytest.approx(0.)
+    assert np.reshape(cap['faces'][0][2], (-1, 3))[:, 1].min() == pytest.approx(axis[6], abs=.01)
+
+    # Deck returns carry on above the bank. A different storey and a
+    # second bridge after a gap must not prolong the approach.
+    points = [[x, 62., 16.] for x in (111, 115, 119, 124, 129, 141)]
+    points.append([134, 61., 10.])
+    monkeypatch.setattr(under_decks, 'survey', lambda: Scan(np.array(points)))
+    assert axis[4] == 8.
+    assert cover()['axis'][4] == 19.
+    # A missing bank across the entire road still belongs to the ground.
+    ground.tiles[0, 0][:, :118] = 9.
+    assert cover() is None
+
+
 def test_another_way_below_keeps_its_ground_when_a_notch_closes(clear):
     lower = ('w2', dict(PATH, layer='-1'), [(113, 20), (113, 100)])
     _, before, after = clear([*BEHIND, lower], crest=16., notch=np.s_[:, 105:116])
@@ -203,6 +253,13 @@ def test_a_short_landing_between_a_bridge_and_a_stair_comes_up_to_both(clear):
     stair = ('w2', {'highway': 'steps'}, [(111.4, 60), (111.4, 80)])
     _, before, after = clear([BEHIND[0], landing, stair], crest=16., notch=np.s_[:, 105:112])
     assert before[60, 111] == 11 and after[60, 109:114] == pytest.approx(16, abs=.05)
+
+
+def test_a_ramp_over_a_railway_keeps_the_gap_below_its_first_slab(clear):
+    ramp = dict(way='w9/ramp1-0', members=['w9'], depth=.45, axis=[110., 60., 1., 0., 8., 16., 15.2, 0.],
+                outline=[[110, 58], [118, 58], [118, 62], [110, 62]])
+    _, before, after = clear(BEHIND, crest=16., notch=np.s_[:, 105:117], extra=[ramp])
+    assert before[60, 111] == 11 and np.array_equal(after, before)
 
 
 def test_a_landing_leaves_the_stair_below_it_free(clear):

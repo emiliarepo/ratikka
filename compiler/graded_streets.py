@@ -258,7 +258,7 @@ class Sections:
 
         A walkway that follows the street overhead for a block is no reason to give up the survey, only to doubt it
         on a pavement."""
-        self.tip, self.shade = np.zeros((2, len(self.p)), bool)
+        self.tip, self.shade, self.bank = np.zeros((3, len(self.p)), bool)
         self.crossing = []
         over = [f for f in block.ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
                 and f.g.geom_type == 'LineString']
@@ -270,7 +270,9 @@ class Sections:
                 loose = loose[cKDTree(np.array(tips or [(1e9, 1e9)])).query(self.p[loose])[0] < .02]
                 at = np.full(self.chain[-1]+1, np.inf)
                 at[self.chain[loose]] = self.along[loose]
-                self.tip |= np.abs(self.along-at[self.chain]) < ABUTMENT
+                distance = np.abs(self.along-at[self.chain])
+                self.tip |= distance < ABUTMENT
+                self.bank |= self.road & (distance < self.half+ABUTMENT)
             self.weight[self.tip] = 0
             decks = [f.g.buffer(width(f, f.get('highway') or 'footway')/2+2.5, cap_style='flat') for f in over]
             hit, deck = sh.STRtree(decks).query(sh.points(self.p), predicate='intersects')
@@ -547,7 +549,7 @@ class Sections:
         # Like a raised walkway, a stair gives way to every street it touches.
         for name, more in dict(p=p, u=u, normal=np.column_stack((-u[:, 1], u[:, 0])), half=half, along=along, h=h,
                                grade=grade, chain=chain, fall=np.zeros(len(p)), known=yes, raised=yes, road=no,
-                               tunnel=no, deck=no, dug=no, below=no).items():
+                               tunnel=no, deck=no, dug=no, below=no, bank=no).items():
             setattr(self, name, np.concatenate((getattr(self, name), more)))
 
 
@@ -623,12 +625,23 @@ def fit(city, x, z):
     # Deepest inside wins. A street beats a path of the same depth.
     order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
     at, k, edge, y, side = (q[order] for q in (at, k, edge, y, side))
-    first = np.r_[True, at[1:] != at[:-1]]
-    group = np.cumsum(first)-1
+    change = np.r_[True, at[1:] != at[:-1]]
+    group = np.cumsum(change)-1
+    starts = np.flatnonzero(change)
+    first = starts.copy()
+    # A wide approach can reach across a path at the foot of the bank.
+    # Keep the lower path and the corners of its cells on the ground.
+    bank = s.bank[k[first]]
+    if bank.any():
+        path = np.flatnonzero(bank[group] & (edge <= 1.) & ~s.road[k] & ~s.raised[k] & ~s.tunnel[k] & ~s.deck[k])
+        path = path[y[path] < y[first[group[path]]]-STOREY]
+        if len(path):
+            nearest = path[np.r_[True, np.diff(group[path]) != 0]]
+            first[group[nearest]] = nearest
     cells, e, level = at[first], edge[first], y[first]
     near = (edge < e[group]+1.2) & (np.abs(y-level[group]) < SAME)
     w = near*np.exp(-(np.maximum(edge, -3)-np.maximum(e[group], -3))/.45)
-    level = blend(y, w, np.flatnonzero(first))
+    level = blend(y, w, starts)
     # Distance to the street across the strip, if there is one.
     out = s.normal[k[first]]*side[first][:, None]
     other = np.full(len(cells), np.inf)
@@ -652,7 +665,7 @@ def fit(city, x, z):
     def survey(at):
         return land.height(np.clip(spot+out*np.asarray(at)[:, None], (X0, Z0), (X1, Z1)))
     wet = land.water.flat[cells]
-    on = e <= .15
+    on = (e <= .15) | (first != starts)
     if len(s.crossing):
         # A narrow branch crossing the same opening needs the cell corners too.
         on |= (e+s.half[k[first]] <= np.sqrt(2.)) & np.isin(k[first], s.crossing)

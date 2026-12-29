@@ -71,6 +71,21 @@ def test_short_bridge_gets_a_ramp_along_its_path():
         assert all(flag == (abs(b[0]-a[0]) > 1) for d in ramp for a, b in zip(d['rim'], d['rim'][1:]) for flag in [a[3]])
 
 
+def test_the_end_of_a_ramp_meets_a_rising_bank_instead_of_running_into_it():
+    from compiler.over_tracks import ramp
+
+    deck = slab('w1', -8., 8., 6., 6.)
+    path = np.array([[8., 0.], [120., 0.]])
+
+    def rising(p):
+        return 1.+.25*(p[:, 0]-8.)
+
+    last = ramp(deck, 1, .1, {(8., 0.): [('w2', path)]}, rising)[-1]
+    lip = np.array(last['outline'])
+    floor = rising(lip[lip[:, 0] == lip[:, 0].max()])
+    assert np.max(np.abs(floor-last['axis'][6])) < .03
+
+
 def test_both_halves_of_a_lost_slab_go():
     other = slab('w8', 40., 44., 1.2, 1.2)
     paths = railway([slab('w9', -2., 2., 1.2, 1.2), slab('w9/0+1', -2., 2., 1.2, 1.2), other])

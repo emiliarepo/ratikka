@@ -263,11 +263,20 @@ def ramp(deck, end, fall, ends, height):
     q = sh.get_coordinates(sh.line_interpolate_point(line, s))
     n = np.gradient(q, axis=0)[:, ::-1]*(-1, 1)
     n /= np.maximum(np.linalg.norm(n, axis=1), .01)[:, None]
-    land = np.min([height(q+n*k*half) for k in (-1, 0, 1)], axis=0)
+    centre = height(q)
+    land = np.minimum(centre, np.minimum(height(q-n*half), height(q+n*half)))
     down = np.nonzero(top-fall*s < land-.08)[0]
     if not len(down):
         return None
     stop = max(s[down[0]], 2.)
+    # The last slab reaches half a width beyond its axis, at the end
+    # height. On a rising bank it is this edge that must meet the path.
+    if np.interp(stop+half, s, centre) > top-fall*stop+LIP:
+        gap = top-fall*(s-half)-centre
+        meets = np.flatnonzero((gap[:-1] > 0) & (gap[1:] <= 0))
+        if len(meets):
+            i = meets[0]
+            stop = max(2., s[i]+gap[i]/(gap[i]-gap[i+1])-half)
     corners = [line.project(sh.Point(p)) for p in line.coords[1:-1]]
     at = [0.]
     for v in sorted([c for c in corners if c < stop-3]):
