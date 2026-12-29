@@ -1,3 +1,4 @@
+import {skyLight} from '../desk/light.js'
 import * as T from 'three'
 import {heater,upholstery,pile,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {attribute,diffuseColor,materialEmissive,select,varying,vec3} from 'three/tsl'
@@ -83,9 +84,11 @@ function chair(b:Batch,x:number,y:number,z:number,f:number,trim:Trim){
   }
 }
 
-function deck(b:Batch,centre:number,half:number,{stairs,floorAt}:TrainInterior,trim:Trim){
+function deck(b:Batch,centre:number,half:number,{stairs,floorAt,cabDepth,half:trainHalf}:TrainInterior,trim:Trim){
   const {box,rod}=b
   const ends=[-half,half]
+  const partition=trainHalf-cabDepth
+  for(const z of [-partition-centre,partition-centre])if(Math.abs(z)<half)ends.push(z)
   for(const {at,up} of stairs)for(const sign of [-1,1]){
     const z=sign*at-centre,d=sign*up
     if(Math.abs(z)>half)continue
@@ -108,7 +111,9 @@ function deck(b:Batch,centre:number,half:number,{stairs,floorAt}:TrainInterior,t
     // The walking ramp passes halfway up a riser at the tread centre.
     // Each horizontal slab meets the top of that riser in both directions.
     const y=Math.min(1.12,.6+Math.ceil((floorAt(z+centre)-.6)/rise)*rise)
-    box(0,y-.06,z,3.135,.12,v-a,trim.floor)
+    // The cab is screened from the saloon lamps on either side of the partition.
+    const cab=Math.abs(centre+z)>partition
+    box(0,y-.06,z,3.135,.12,v-a,trim.floor,cab?8:5)
     for(const x of [-1.4,1.4])box(x,y+.04,z,.044,.08,v-a,steel)
   }
 }
@@ -276,7 +281,8 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
 
 const finish=varying(attribute<'float'>('finishId','float')).setInterpolation('flat','first')
 const wallTone=select(finish.equal(6),heater(.6,.9,1.55),heater(1.12,.74,1.55))
-const lining=select(finish.greaterThan(5),wallTone,1)
+const cabFloor=aisle.mul(skyLight.mul(.39).add(.075))
+const lining=select(finish.equal(8),cabFloor,select(finish.greaterThan(5),wallTone,1))
 const materialTone=select(finish.equal(2),upholstery,select(finish.equal(3),moulding,
   select(finish.equal(4),brushing,select(finish.equal(5),aisle.mul(trainRibs.mul(.48).add(1)),lining))))
 const fittings=select(finish.equal(4),railLight,select(finish.equal(2),pile,vec3(0)))

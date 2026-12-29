@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DoubleSide,Group,Mesh,Raycaster,Vector3} from 'three'
+import {CanvasTexture,DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {Route,type Point} from '../web/core/route.js'
 import {DutyTable} from '../web/travel/duties.js'
 import {Session} from '../web/travel/session.js'
@@ -42,6 +42,26 @@ const meshes=(root:Group)=>{
 }
 
 for(const stock of ['sm2','sm4','sm5','sm7'] as const){
+  test(stock+' has a working controller at both ends and one shared instrument texture',t=>{
+    const train=runningTrain({line:stock==='sm5'?'I':'R',destination:'Helsinki',number:7,detail:'high'},stock)
+    t.after(()=>train.dispose())
+    const desk=train.trainDesk
+    assert.ok(desk)
+    const handles=desk.parts.filter(p=>p.action==='lever')
+    assert.equal(handles.length,2)
+    for(const handle of handles){
+      const z=handle.mesh.position.z
+      desk.update(handle,0,.8)
+      if(stock==='sm2'){
+        assert.equal(handle.mesh.position.z,z)
+        assert.ok(Math.abs(handle.mesh.rotation.y)>1)
+      }else assert.ok(handle.mesh.position.z<z)
+    }
+    const panels=meshes(train.group).map(m=>m.material instanceof MeshBasicMaterial?m.material.map:null).filter(m=>m instanceof CanvasTexture&&m.image.width===2400)
+    assert.equal(panels.length,6)
+    assert.equal(new Set(panels).size,1)
+  })
+
   test(stock+' has a solid tread behind every stair edge',t=>{
     const plan=trains[stock]
     const sections=plan.centres.map(z=>{
