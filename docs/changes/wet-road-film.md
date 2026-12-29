@@ -1,1 +1,1 @@
-Rain darkens the asphalt on phones, with a smoother reflection towards the horizon.
+On phones, rain leaves a sheen across the asphalt and brighter reflections in wheel tracks and gutters.

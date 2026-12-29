@@ -510,17 +510,17 @@ export function createGround(u:GroundUniforms){
         If(water.greaterThan(0),()=>{
           const level=rain.mul(.68).add(patina.sub(.5).mul(.42))
           const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
-          if(initialLevel.compact){
-            // A small mirror resolves the film, but not individual pools.
-            If(asphalt,()=>{depth.assign(-1)})
-          }else If(asphalt,()=>{
+          If(asphalt,()=>{
             // The camber sheds water. Wear only biases where the broader
             // hollows fill, so a tyre path can dry out between two pools.
             const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
             const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
             const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
             const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
-            depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
+            // Keep the darker gaps between wheel paths on small screens.
+            // Water collects in the ruts and gutters before it covers the crown.
+            const relief=initialLevel.compact?surface.mul(.38):surface
+            depth.assign(relief.add(low).sub(.155).sub(dried.mul(.82)))
           })
           look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail))
         })
@@ -802,7 +802,7 @@ export function createGround(u:GroundUniforms){
     look.speck.assign(speck)
     look.scatter.assign(scatter)
     look.grain.assign(g)
-    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),select(asphalt,water.mul(.055),reflectivity).mul(one.sub(look.soaked))))
+    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
     albedo.mulAssign(one.sub(rain.mul(.18)))
     // Weathering crosses dozens of stones at once. The middle of a
     // carriageway wears pale while the kerb retains dust and tar.
@@ -1057,7 +1057,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,lean:look.lean,visible:street?.w})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,lean:look.lean})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
