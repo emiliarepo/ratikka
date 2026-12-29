@@ -11,6 +11,7 @@ import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
+import {Sending,type Books} from './sending.js'
 import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
@@ -301,6 +302,8 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
+  /** On a phone, what is new goes to the graphics card a few megabytes at a time. */
+  sending:Sending|undefined
   /** Takes canvas pictures off the graphics card once they are far behind. */
   idlePictures:IdlePictures|undefined
   /** On a phone, large painted sheets are small until somebody is near. */
@@ -635,6 +638,7 @@ export class Display extends WebGPURenderer {
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,
     // but three binds them as decimals. The driver then draws nothing.
@@ -653,6 +657,7 @@ export class Display extends WebGPURenderer {
     this.missed=this.missedOwn=0
     this.built.length=0
     this.idle?.step(performance.now())
+    this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
     if(this.recorder)this.recorder.repeated=0;
