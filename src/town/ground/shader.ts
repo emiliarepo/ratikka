@@ -6,7 +6,7 @@ import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Te
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
-import {resolveEdges} from './edges/shader.js'
+import {resolveEdges,verge} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
@@ -176,8 +176,7 @@ export function createGround(u:GroundUniforms){
           .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.45).add(1))})
       })
     })
-    const soil=(a:F,b:F)=>a.lessThan(1.5).and(among(b,6,7,11,13))
-    const turf=select(soil(id,second).or(soil(second,id)),blend,0)
+    const turf=select(verge(id,second),blend,0)
     return {turf,id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
   }
 
@@ -645,26 +644,33 @@ export function createGround(u:GroundUniforms){
     })
     // The existing track-bed map follows the actual rail curves and
     // excludes bridge spans. Its green channel holds footprints in snow.
-    If(id.equal(1).and(reach.lessThan(initialLevel.deep?62:25)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
-      const close=one.sub(smoothstep(14,initialLevel.deep?62:25,reach)).toVar()
+    const vergeGrass=id.lessThan(1.5).or(id.equal(3))
+    If(vergeGrass.and(reach.lessThan(initialLevel.deep?62:28)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
+      const close=one.sub(smoothstep(16,initialLevel.deep?62:28,reach)).toVar()
       // Warp each repeat over several metres. A half-size footprint
       // keeps the cut ends visible from a grazing cab angle.
       const uv=q.add(mineral.gb.mul(.63)).div(LAWN_METRES)
       const lawn=as4((worn.sample(uv) as unknown as TextureNode)
         .grad(across.mul(.52/LAWN_METRES),down.mul(.52/LAWN_METRES))).ba.toVar()
-      const light=lawn.x.sub(.51).mul(1.42).add(1).toVar()
-      const cut=mix(vec3(.071,.155,.048),vec3(.181,.263,.093),stain).mul(light)
-      // Only some parts of the lawn sustain a colony. This coarser
-      // growth pattern is independent of the repeating blade field.
-      const lush=smoothstep(.4,.69,grown(p,1.43).mul(.78).add(stain.mul(.22))).toVar()
-      const green=mix(cut,vec3(.026,.096,.021).mul(light),lawn.y.mul(lush))
+      const light=lawn.x.sub(.51).mul(1.56).add(1).toVar()
+      // The thinner patches are fresh green. Only the lightest blade
+      // tips turn yellow, except among the shrubs on a mulched bed.
+      const lush=smoothstep(.29,.7,grown(p,1.43).mul(.56).add(stain.mul(.28)).add(speck.mul(.16))).toVar()
+      const fresh=mix(vec3(.085,.19,.038),vec3(.184,.244,.056),smoothstep(.59,.83,lawn.x))
+      const cut=mix(select(id.equal(3),vec3(.245,.218,.073),fresh),vec3(.039,.118,.043),lush)
+      const green=mix(cut,vec3(.102,.224,.036),lawn.y.mul(lush)).mul(light)
       const {tread,mark}=tyrePaths(p,across,down)
-      const painted=select(scanned.greaterThan(0),1,0)
+      const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
       const stripe=green.mul(one.add(mark.mul(.13).mul(painted)))
       const shoulder=smoothstep(.24,.79,tread.add(speck.sub(.5).mul(.085))).mul(painted)
       const wornEdge=vec3(.105,.078,.043).mul(light)
       const summer=mix(stripe,wornEdge,shoulder.mul(.84))
-      albedo.assign(mix(albedo,summer,close.mul(one.sub(autumn)).mul(.86)))
+      // Planting beds have dark mulch between the plants. Only the
+      // taller clumps rise through it, in groups rather than single tips.
+      const soil=vec3(.076,.047,.029).mul(light)
+      const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
+      const growth=select(id.equal(3),bed,summer)
+      albedo.assign(mix(albedo,growth,close.mul(one.sub(autumn)).mul(select(id.equal(0),.61,.92))))
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
@@ -808,12 +814,13 @@ export function createGround(u:GroundUniforms){
       const exposed=dry.mul(.36).add(chips).add(.13).add(grit.mul(1.6)).sub(shoulder)
       albedo.assign(mix(albedo,clean.mul(max(.28,mix(wear,exposed,road).add(1))),coat))
     })
-    // A few centimetres of exposed earth and broken grass tips. Use
-    // the same fine grain as the aggregate, leaving kerb stones clean.
+    // The turf thins to straw and exposed earth where feet cut the
+    // corner. Only broken tips cross onto the path.
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
-      const fringe=smoothstep(.24,.5,turf.add(speck.sub(.5).mul(.25)))
-      const soil=mix(vec3(.069,.042,.022),vec3(.105,.157,.037),smoothstep(.48,.74,fines.r))
-      albedo.assign(mix(albedo,soil,fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+      const edge=turf.add(speck.sub(.5).mul(.24)).add(fines.r.sub(.5).mul(.18))
+      const fringe=select(vergeGrass,smoothstep(.06,.39,edge),smoothstep(.47,.6,edge))
+      const soil=mix(vec3(.205,.159,.059),vec3(.045,.029,.018),smoothstep(.24,.48,edge))
+      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.
