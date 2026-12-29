@@ -37,7 +37,7 @@ test('all near ground of the city opens where its stations say',{skip:root?false
     ground.userData.dispose()
     if(after.index.length===before.index.length&&after.position.length===before.position.length)continue
     cut++
-    const got=compareGround(before,after,goneBy(text),goneBy(rest),800,spots(area,solids))
+    const got=compareGround(before,after,goneBy(text),goneBy(rest),800,spots(area,solids),[goneBy(text,'x'),goneBy(text,'z')])
     compared+=got.compared
     inHole+=got.inHole
     if(got.faults.length)wrong.push(`${key}: ${got.faults.length} faults, first ${got.faults.slice(0,3).join(', ')}`)
