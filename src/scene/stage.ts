@@ -35,6 +35,7 @@ import {canSharpen,createCadence,drawingRatio} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
 import {pavement} from './pavement.js'
+import {frontWalks} from '../town/buildings/shopfronts/pavement.js'
 import {lampPlaces} from '../render/optics/lamp-places.js'
 import {hangingLight} from '../town/streets/hanging-lamps.js'
 import {shine} from './street.js'
@@ -623,7 +624,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
   const streetLife=pavement(city,track.furniture,game.solids)
-  const walks={entrances:city.buildings.entrances,stops:track.furniture}
+  const walks={entrances:city.buildings.entrances,stops:track.furniture,fronts:frontWalks}
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')

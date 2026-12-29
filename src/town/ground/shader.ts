@@ -539,6 +539,11 @@ export function createGround(u:GroundUniforms){
         // Compacted snow still veils the warm pavement beneath it.
         albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.26).add(g.mul(.12)).add(.76)),cover))
+        // Grit settles in the pressed path and leaves the powder on
+        // either side white. Use the same footprint the paint sees.
+        const path=one.sub(smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17)))).mul(pavement).mul(snow).mul(detail)
+        const sand=vec3(.445,.34,.218).mul(fines.r.mul(.88).add(.45))
+        albedo.assign(mix(albedo,sand,path.mul(.76)))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.77).oneMinus())
         recess.mulAssign(cover.oneMinus())

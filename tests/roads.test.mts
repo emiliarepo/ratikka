@@ -209,16 +209,20 @@ test('winter adds a trodden path beyond each kerb without changing the carriagew
   }
 })
 
-test('winter paths reach platform ends and doors that arrive after the street',()=>{
-  const t=tile({streets:[]},6),tiles=new Map([[t.key,t]]),at={x:90,z:70}
+test('winter paths reach crossings, platform ends and doors that arrive after the street',()=>{
+  const t=tile({streets:[],props:[['zebra',70,0,70,0,8,'crossing']]},6),tiles=new Map([[t.key,t]]),at={x:90,z:70}
   const entrances=new WeakMap<Tile,{x:number;z:number;nx:number;nz:number}[]>()
-  const walks={entrances,stops:[{d:{side:1,width:3.3,points:[[80,0,74,1,0],[100,0,74,1,0]]}}]} satisfies NonNullable<Parameters<typeof wheelTracks>[4]>
+  const walks:NonNullable<Parameters<typeof wheelTracks>[4]>={entrances,fronts:new WeakMap(),stops:[
+    {d:{side:1,width:3.3,points:[[80,0,74,1,0],[100,0,74,1,0]]}}
+  ]}
   const draw=(winter:boolean)=>{
     for(let i=0;i<100;i++)if(wheelTracks(tiles,at,winter,undefined,walks))return
     assert.fail('wear map did not finish')
   }
   const path=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+256+4*(x-at.x))+1]
   draw(true)
+  assert.ok(path(70,65)>125&&path(70,75)>125)
+  assert.equal(path(70,70),0)
   assert.ok(path(78,77)>125&&path(102,77)>125)
   assert.equal(path(90,77),0)
   assert.equal(path(90,65),0)
@@ -227,6 +231,10 @@ test('winter paths reach platform ends and doors that arrive after the street',(
   draw(true)
   assert.ok(path(90,65)>125)
   assert.equal(path(90,69),0)
+  walks.fronts.set(t,[{wall:[80,83,100,83],entries:[10]}])
+  draw(true)
+  assert.ok(path(81,85)>120&&path(90,84)>135&&path(99,85)>120)
+  assert.equal(path(90,82),0)
   draw(false)
   assert.equal(path(90,65)+path(78,77),0)
 })

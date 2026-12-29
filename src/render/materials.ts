@@ -67,8 +67,8 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
   const walk=float(.96).sub(tread.mul(.68)).add(field.sub(.54).mul(.22)).clamp(.28,1)
   // Only the centre of the road wear map is packed down to ice.
   // Leave powder between passes and break the edges with the snow field.
-  const core=smoothstep(.26,.55,mark.sub(field.sub(.54).mul(.57)))
-  const road=field.sub(.54).mul(.37).add(.94).sub(core.mul(.54)).clamp(.37,1)
+  const core=smoothstep(.17,.48,mark.sub(field.sub(.54).mul(.36)))
+  const road=field.sub(.54).mul(.37).add(.94).sub(core.mul(.62)).clamp(.31,1)
   return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
 }
 /** Nearly neutral in linear light. The sky and the lamps colour the snow. */

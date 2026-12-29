@@ -1,5 +1,6 @@
 import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
+import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
 import {SIZE,cellKey,offset,surfaceId,type Platform,type Tile} from './spatial.js'
 
@@ -86,7 +87,7 @@ function* draw(roads:Road[],winter:boolean){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+1.35+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.1+.65*Math.sin(phase*.67),ends*.79,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.75+.55*Math.sin(phase*.67),ends*.96,1)
           // Footfalls just outside the packed path. Stagger them and
           // let the softer margin swallow some of the impressions.
           const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
@@ -165,12 +166,14 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
   }
 }
 
+const paving=new Set([6,10,11,12,16,19,23])
 interface Door extends Point {nx:number;nz:number}
 interface Walks {
   entrances:{get(tile:Tile):readonly Door[]|undefined}
   stops:readonly {d:Pick<Platform,'side'|'width'|'points'>}[]
+  fronts:WeakMap<Tile,FrontWalk[]>
 }
-const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[]}>()
+const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[];fronts?:FrontWalk[]}>()
 
 // Follow the normal of a real threshold or the end of a platform out
 // to the trodden pavement. Never continue the path across traffic.
@@ -191,9 +194,34 @@ function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,nort
       stamp(u-dz*foot,v+dx*foot,1.26,use*.84,1)
     }
   }
-  for(const {doors} of loaded.values())if(doors)for(const [i,d] of doors.entries()){
-    if(i%16===0)yield
-    walk(d.x,d.z,d.nx,d.nz,3.55)
+  for(const {tile,doors,fronts} of loaded.values()){
+    if(!tile)continue
+    if(doors)for(const [i,d] of doors.entries()){
+      if(i%16===0)yield
+      walk(d.x,d.z,d.nx,d.nz,3.55)
+    }
+    // On a broad pavement the shortest route from door to door runs
+    // along the houses, several metres away from the kerb.
+    if(fronts)for(const {wall:[x,z,a,b],entries} of fronts){
+      if(Math.min(x,a)>west+rutSpan+6||Math.max(x,a)<west-6||
+         Math.min(z,b)>north+rutSpan+6||Math.max(z,b)<north-6)continue
+      yield
+      const length=Math.hypot(a-x,b-z),tx=(a-x)/length,tz=(b-z)/length
+      for(const u of entries)walk(x+tx*u,z+tz*u,-tz,tx,3.55)
+      for(let u=0;u<=length;u+=.5){
+        const out=1.88+.14*Math.sin(u*.75)
+        const X=x+tx*u-tz*out,Z=z+tz*u+tx*out
+        const ground=tiles.get(cellKey(X,Z))
+        if(!ground||!paving.has(surfaceId(ground,X,Z)))continue
+        stamp((X-west)*SCALE,(Z-north)*SCALE,5.25,.84,1)
+      }
+    }
+    // The survey stores the road bearing and the crossing length.
+    // Start just past each end, on the pedestrian side of the kerb.
+    for(const [kind,x,,z,yaw,length] of tile.props)if(kind==='zebra'){
+      const dx=-Math.sin(yaw),dz=Math.cos(yaw)
+      for(const side of [-1,1])walk(x+side*dx*length*.5,z+side*dz*length*.5,side*dx,side*dz,5.3)
+    }
   }
   for(const [i,{d}] of walks.stops.entries()){
     if(i%64===0)yield
@@ -214,7 +242,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   for(let i=Math.floor(west/SIZE);i<=Math.floor((west+rutSpan)/SIZE);i++)
     for(let k=Math.floor(north/SIZE);k<=Math.floor((north+rutSpan)/SIZE);k++){
       const key=i+'_'+k,tile=tiles.get(key)
-      loaded.set(key,{tile,doors:winter&&tile?walks?.entrances.get(tile):undefined})
+      loaded.set(key,winter&&tile&&walks?{tile,doors:walks.entrances.get(tile),fronts:walks.fronts.get(tile)}:{tile})
       if(!tile)continue
       const dx=tile.x-west,dz=tile.z-north
       for(const street of cachedStreets(tile.streets)){
@@ -241,7 +269,8 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:num
     const centre=rutCentre.value
     if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&winter===hasTread){
       let changed=false
-      for(const [key,{tile,doors}] of loaded)if(tiles.get(key)!==tile||winter&&tile&&walks?.entrances.get(tile)!==doors)changed=true
+      for(const [key,{tile,doors,fronts}] of loaded)if(tiles.get(key)!==tile||
+        winter&&tile&&(walks?.entrances.get(tile)!==doors||walks?.fronts.get(tile)!==fronts))changed=true
       if(!changed)return true
     }
     pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails,walks)
