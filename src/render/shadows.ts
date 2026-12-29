@@ -147,6 +147,7 @@ declare module 'three/webgpu' {
     shadowMap:T.RenderTarget|null
     updateShadow(frame:NodeFrame):void
     renderShadow(frame:NodeFrame):void
+    setupRenderTarget(shadow:T.DirectionalLightShadow,builder:NodeBuilder):{shadowMap:T.RenderTarget;depthTexture:T.DepthTexture}
     setupShadowCoord(builder:NodeBuilder,place:Node):Node
     getShadowFilterFn(type:number):unknown
   }
@@ -193,6 +194,9 @@ class FirstSun {
   }
 }
 
+/** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
+const SPECK=4
+
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
@@ -200,6 +204,7 @@ class FirstSun {
  * what only the picture leaves out. */
 class LayeredShadow extends ShadowNode {
   first?:FirstSun
+  dark=false
   report?:FirstSun
   private submitted(layer:string){
     const trace=this.report
@@ -272,7 +277,7 @@ class LayeredShadow extends ShadowNode {
     const {shadowMap}=this.display
     // The map belongs to the light, so the first pass of a frame draws it for all.
     if(this.display.preparing||!shadowMap.autoUpdate&&!shadowMap.needsUpdate||frame.frameId===this.drawnIn||!this.shadowMap)return undefined
-    if(this.first&&!this.first.ready)return undefined
+    if(this.dark||this.first&&!this.first.ready)return undefined
     this.drawnIn=frame.frameId
     this.updateShadow(frame)
     return undefined
@@ -353,6 +358,21 @@ class LayeredShadow extends ShadowNode {
       }finally{this.casters.children=[];this.display.casting=false}
     },vsm?undefined:isNoShadowSubtree)
   }
+  override setupRenderTarget(...args:Parameters<ShadowNode['setupRenderTarget']>){
+    const made=super.setupRenderTarget(...args)
+    if(this.dark)made.shadowMap.setSize(SPECK,SPECK)
+    return made
+  }
+  /** Between two frames, as shapes that are drawn already in this one would go on reading the old map. */
+  sleep(dark:boolean){
+    this.dark=dark
+    const {width,height}=this.shadow.mapSize
+    this.shadowMap?.setSize(dark?SPECK:width,dark?SPECK:height)
+    this.still?.dispose()
+    this.still=undefined
+    this.holes=false
+    this.display.rebind()
+  }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
    * a frame may read them. */
   release(){
@@ -385,10 +405,13 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   return {
     moving,
     start(note:(step:string)=>void){node.report=undefined;node.first=new FirstSun(note)},
-    get starting(){return !!node.first},
+    get starting(){return !!node.first&&!node.dark},
+    /** Without a sun nothing casts a shadow. The memory of both maps goes back until there is one again. */
+    get dark(){return node.dark},
+    set dark(dark){if(dark!==node.dark)node.sleep(dark)},
     submitted(){
       const {first}=node
-      if(!first)return
+      if(!first||node.dark)return
       first.submitted(display,()=>{
         if(node.first!==first)return
         node.first=undefined

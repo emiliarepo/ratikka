@@ -97,7 +97,7 @@ test('a picture that is to be small goes up halved, but whoever paints another p
   const sign=drawnPicture(1024,512,()=>{}),seen:number[]=[],board=drawnPicture(256,256,()=>{seen.push((sign.image as HTMLCanvasElement).width)})
   const upload=paintOnlyFor((t:T.Texture)=>{const {width,height}=t.image as HTMLCanvasElement;return [width,height]})
   shrink(sign,2)
-  assert.deepEqual(shrunk(sign),{width:1024,height:512,small:true})
+  assert.deepEqual(shrunk(sign),{width:1024,height:512,halvings:2})
   assert.deepEqual(upload(sign),[256,128])
   await Promise.resolve()
   assert.deepEqual(upload(board),[256,256])
