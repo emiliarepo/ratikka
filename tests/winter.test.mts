@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferAttribute,Group,Texture} from 'three'
+import {BoxGeometry,BufferAttribute,Group,Texture,InstancedBufferGeometry,Mesh} from 'three'
 import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
 import {bankSurface,createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
@@ -80,13 +80,20 @@ test('a bank is one ridge that breaks only at a crossing or a platform',()=>{
 
 test('banks stand far ahead of the eye, and rise from the ground where they come in late',()=>{
   const street=tile(),far={...tile(),key:'1_0',x:192},banks=createBanks({grains:{value:new Texture()}},{})
-  const shown=()=>banks.group.children.filter(o=>o.visible)
+  const shown=()=>banks.group.children.filter((o):o is Mesh<InstancedBufferGeometry>=>o instanceof Mesh&&o.visible)
+  const beyond=(o:Mesh)=>o.geometry.boundingSphere!.center.x>192
   const eye={x:-20,z:70}
   let now=0
   const step=(active:Map<string,{tile:typeof street}>)=>{banks.update(eye,active,true,true,now+=1000/60);return shown()}
   // The first tile is there at once, as after a jump.
   const first=step(new Map([['0_0',{tile:street}]]))
-  assert.deepEqual(first.map(o=>o.matrixWorld.elements[13]),[0])
+  assert.ok(first.length&&first.every(o=>o.matrixWorld.elements[13]===0))
+  // Only the quarters close by have clods, and every bank is drawn once.
+  const corners=(o:Mesh)=>o.geometry.index!.count
+  const plain=Math.min(...banks.group.children.map(o=>corners(o as Mesh)))
+  assert.ok(first.some(o=>corners(o)>plain))
+  for(const o of first)assert.equal(corners(o)>plain,o.geometry.boundingSphere!.center.x<96)
+  assert.equal(first.reduce((sum,o)=>sum+o.geometry.instanceCount,0),banks.heaps)
   const ridge=layBanks(street,railMap({})).find(h=>h.high>.3&&h.next)!
   assert.ok(bankSurface(street,ridge.x,ridge.y,ridge.z)>ridge.y+.1)
   assert.equal(bankSurface(street,40,0,70),0)
@@ -94,7 +101,7 @@ test('banks stand far ahead of the eye, and rise from the ground where they come
   const both=new Map([['0_0',{tile:street}],['1_0',{tile:far}]])
   let before:number|undefined
   for(let n=0;n<600&&before!==0;n++){
-    const next=step(both)[1]
+    const next=step(both).find(beyond)
     if(!next)continue
     const y=next.matrixWorld.elements[13]
     if(before===undefined)assert(y<-1,'it starts below the ground')
@@ -102,7 +109,7 @@ test('banks stand far ahead of the eye, and rise from the ground where they come
     before=y
   }
   assert.equal(before,0,'it stands at last')
-  assert.equal(shown().length,2,'one draw for each tile')
+  assert.equal(shown().filter(beyond).length,1,'one draw for a tile far away')
   const laid=banks.heaps
   assert(laid>200)
   // Nothing is left of a tile that goes, or of a street without winter.

@@ -380,56 +380,75 @@ const REACH=260
 const DEPTH=1.2,RISE=.8
 
 type Snow=T.Mesh<T.InstancedBufferGeometry>
-/** The banks of one tile: still being laid while there is work left. */
-interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;near:Snow|null;far:Snow|null}
+/** A quarter of a tile: its corner, and its banks from nearby and from afar. */
+interface Quarter {x:number;z:number;near:Snow;far:Snow}
+/** The banks of one tile: still being laid while there is work left. `whole` is all of them from afar. */
+interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;quarters:Quarter[]}
 
-/** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
+/** Ploughed snow around the eye. A tile is one draw, or one for each quarter close by, laid a little per frame and long before it matters. */
 export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?:Removed){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
   let rails:Rails|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
-  const distance=({x,z}:Tile,eye:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(x+SIZE/2-eye.x)-SIZE/2),Math.max(0,Math.abs(z+SIZE/2-eye.z)-SIZE/2))
+  const distance=({x,z}:{x:number;z:number},eye:{x:number;z:number},size=SIZE)=>
+    Math.hypot(Math.max(0,Math.abs(x+size/2-eye.x)-size/2),Math.max(0,Math.abs(z+size/2-eye.z)-size/2))
   /** Give the laid heaps a shape. */
   function shape(bed:Bed,heaps:readonly Heap[]){
-    const steps=heaps.flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
+    const {x,z}=bed.tile,half=SIZE/2,parts=[0,1,2,3].map(n=>({x:x+n%2*half,z:z+(n>>1)*half,steps:[] as (readonly [Heap,Heap])[]}))
+    for(const from of heaps){
+      const {next}=from
+      if(next&&(from.high||next.high))parts[Number(from.x>=x+half)+2*Number(from.z>=z+half)].steps.push([from,next])
+    }
+    const steps=parts.flatMap(part=>part.steps)
     bed.count=steps.length
     if(!steps.length)return
     const from=new Float32Array(steps.length*4),to=new Float32Array(steps.length*4),form=new Float32Array(steps.length*4)
-    let lowest=Infinity,highest=-Infinity
     for(const [n,[a,b]] of steps.entries()){
       from.set([a.x,a.y,a.z,a.high],n*4)
       to.set([b.x,b.y,b.z,b.high],n*4)
       form.set([a.yaw,b.yaw,a.wide,b.wide],n*4)
-      lowest=Math.min(lowest,a.y,b.y);highest=Math.max(highest,a.y+a.high,b.y+b.high)
     }
     profiles.set(bed.tile,{from,to,form})
-    const rows=Object.entries({ridgeFrom:from,ridgeTo:to,ridgeForm:form}).map(([name,row])=>[name,new T.InstancedBufferAttribute(row,4)] as const)
-    const sphere=new T.Sphere(new T.Vector3(bed.tile.x+SIZE/2,(lowest+highest)/2,bed.tile.z+SIZE/2),SIZE*.71+(highest-lowest)/2+STEP+DEPTH)
-    const make=(ridge:typeof low)=>{
-      const g=new T.InstancedBufferGeometry()
-      g.setAttribute('position',ridge.position)
-      g.setAttribute('normal',ridge.normal)
-      g.setIndex(ridge.index)
-      for(const [name,row] of rows)g.setAttribute(name,row)
-      g.instanceCount=steps.length
-      g.boundingSphere=sphere
-      const mesh=new T.Mesh(g,material??=snowMaterial(shared,true,reach))
-      mesh.receiveShadow=true
-      mesh.matrixAutoUpdate=false
-      group.add(mesh)
-      return mesh
+    /** Some of the banks, drawn as they look from nearby or from afar. */
+    function make(ridges:readonly (typeof low)[],first:number,count:number,x:number,z:number,size:number){
+      let lowest=Infinity,highest=-Infinity
+      for(const [a,b] of steps.slice(first,first+count)){
+        lowest=Math.min(lowest,a.y,b.y);highest=Math.max(highest,a.y+a.high,b.y+b.high)
+      }
+      const rows=Object.entries({ridgeFrom:from,ridgeTo:to,ridgeForm:form}).map(([name,row])=>[name,new T.InstancedBufferAttribute(row.subarray(4*first,4*(first+count)),4)] as const)
+      const sphere=new T.Sphere(new T.Vector3(x+size/2,(lowest+highest)/2,z+size/2),size*.71+(highest-lowest)/2+STEP+DEPTH)
+      return ridges.map(ridge=>{
+        const g=new T.InstancedBufferGeometry()
+        g.setAttribute('position',ridge.position)
+        g.setAttribute('normal',ridge.normal)
+        g.setIndex(ridge.index)
+        for(const [name,row] of rows)g.setAttribute(name,row)
+        g.instanceCount=count
+        g.boundingSphere=sphere
+        const mesh=new T.Mesh(g,material??=snowMaterial(shared,true,reach))
+        mesh.receiveShadow=true
+        mesh.matrixAutoUpdate=false
+        group.add(mesh)
+        return mesh
+      })
     }
-    bed.near=make(plainly?light:full)
-    bed.far=make(low)
+    [bed.whole]=make([low],0,steps.length,x,z,SIZE)
+    let first=0
+    for(const {x,z,steps:{length}} of parts)if(length){
+      const [near,far]=make([plainly?light:full,low],first,length,x,z,half)
+      bed.quarters.push({x,z,near,far})
+      first+=length
+    }
   }
-  function drop(key:string,{near,far,tile}:Bed){
-    profiles.delete(tile)
-    for(const mesh of [near,far]){
-      mesh?.removeFromParent()
+  const drawn=({whole,quarters}:Bed)=>[...whole?[whole]:[],...quarters.flatMap(({near,far})=>[near,far])]
+  function drop(key:string,bed:Bed){
+    profiles.delete(bed.tile)
+    for(const mesh of drawn(bed)){
+      mesh.removeFromParent()
       // All banks share the ridge. Disposing of it here would take it from the others too.
-      mesh?.geometry.deleteAttribute('position').deleteAttribute('normal').setIndex(null)
-      mesh?.geometry.dispose()
+      mesh.geometry.deleteAttribute('position').deleteAttribute('normal').setIndex(null)
+      mesh.geometry.dispose()
     }
     beds.delete(key)
   }
@@ -465,7 +484,7 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
       const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
       last=now
       for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
-        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile)),count:0,up:0,near:null,far:null})
+        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile)),count:0,up:0,whole:null,quarters:[]})
       // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
       const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
       const start=performance.now(),budget=simple?.8:1
@@ -480,13 +499,18 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
         }
       }
       for(const bed of beds.values()){
-        const {near,far}=bed
-        if(!near||!far)continue
-        near.visible=distance(bed.tile,eye)<reach.value.y
-        far.visible=!near.visible
+        const {whole,quarters}=bed
+        if(!whole)continue
+        // Beyond this distance the clods have settled, so what is farther takes the plain shape.
+        whole.visible=distance(bed.tile,eye)>=reach.value.y
+        for(const part of quarters){
+          const close=!whole.visible&&distance(part,eye,SIZE/2)<reach.value.y
+          part.near.visible=close
+          part.far.visible=!whole.visible&&!close
+        }
         const y=-DEPTH*(1-bed.up)**2
         bed.up=Math.min(1,bed.up+seconds/RISE)
-        for(const mesh of [near,far])if(mesh.position.y!==y){
+        for(const mesh of drawn(bed))if(mesh.position.y!==y){
           mesh.position.y=y
           mesh.updateMatrix()
           mesh.updateMatrixWorld(true)
