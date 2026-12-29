@@ -39,7 +39,7 @@ test('walker identity, yielding, density and clock resets give the same people e
       }
     }
     assert.ok(count>400&&dogs>0)
-    assert.equal(hash.digest('hex'),'510aa726127818c2bb05e862a65122712e473a4c5e1de47c454ea3e3c29cad63')
+    assert.equal(hash.digest('hex'),'b47e1f48d4e69f258ac67f9ab5c9ab52eac8a6d2f01366c3b0ee402d924e4316')
   } finally {walkers.dispose()}
 })
 

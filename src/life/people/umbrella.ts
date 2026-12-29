@@ -42,7 +42,7 @@ export function umbrellas(part:Part){
   /** `hand` is where the right palm is, in metres in the person's frame. */
   return (base:Matrix4,id:number,[x,y,z]:readonly [number,number,number],open:number)=>{
     // The shaft leans back towards the shoulder and in over the head.
-    const lot=seed(id+3067),lean=.03+.016*((lot>>>8)%8),side=.11,wide=.12+.88*open
+    const lot=seed(id+3067),lean=.03+.016*((lot>>>8)%8),side=.15,wide=.12+.88*open
     shaft(base,undefined,x,y,z,lean,0,side)
     cloth(base,inks[(lot>>>12)%inks.length],x-Math.sin(side)*HANDLE,y+Math.cos(side)*Math.cos(lean)*HANDLE,z+Math.cos(side)*Math.sin(lean)*HANDLE,
       lean,0,side,wide,1.9-.9*open,wide)

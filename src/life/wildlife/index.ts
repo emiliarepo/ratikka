@@ -79,5 +79,5 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
     if (roost) renderer.roost(roost,clock)
     renderer.flush()
   }
-  return {group: renderer.group, family, crossing, update, dispose: renderer.dispose}
+  return {group: renderer.group, visible: visible as readonly Animal[], family, crossing, update, dispose: renderer.dispose}
 }

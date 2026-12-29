@@ -68,5 +68,5 @@ export function wetGlass(sky:Sky){
     sides.matrix.makeBasis(aside,up,ahead).setPosition(c.x+c.tx*gone,c.y,c.z+c.tz*gone)
     cab.matrix.copy(sides.matrix)
   }
-  return {group,update}
+  return {group,update,get wiper(){return cinema.wiper}}
 }

@@ -9,18 +9,6 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
-// The two shoulders collect snow on bridge spans. The groove, the head and its bevels wear like those in the street.
-const bridgeSection = [
-  [.325, .468, -.013, -.013, 'shoulder'],
-  [.468, .500, -.011, -.011, 'steel'],
-  [.500, .510, -.008,  .001, 'steel'],
-  [.510, .559,  .001,  .001, 'steel'],
-  [.559, .567,  .001, -.008, 'steel'],
-  [.567, .715, -.011, -.011, 'shoulder'],
-  [.325, .325, -.013, -.086, 0x5e4d44],
-  [.715, .715, -.086, -.011, 0x5b4b42]
-] as const
-
 // Filter the groove and bevels in the shader on a continuous surface.
 // Separate millimetre-wide faces leave gaps and change normals within a
 // single pixel at grazing angles. Keep the running crown and seam heights.
@@ -34,7 +22,7 @@ const section = [
 
 /** The tag that the shader reads: worn steel and its groove. `use` says from 0 to 1 how many trams polish it. */
 const worn=(use:number)=>-1.4+.4*use
-const WALL=-2,SHOULDER=-3
+const WALL=-2
 
 // Batch has one independent vertex per face corner. Reuse its RGB slot for
 // transverse mm, chainage and a negative tag. Leave indices and normals alone.
@@ -51,16 +39,10 @@ function face(batch:Batch,a:LinePose,b:LinePose,from:number,to:number,[l,r,y,h]:
   batch.i.push(i,i+1,i+2,i,i+2,i+3)
 }
 
-export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean, use=1){
+export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, use=1){
   for(const sign of [-1,1]){
     const phase=sign<0?37:0,at=(_:string,l:number)=>sign*l
-    if(bridge){
-      for(const row of bridgeSection){
-        const [l,r,y,h,ink]=row
-        if(typeof ink==='number')batch.stripe(a,b,sign*l,sign*r,y,ink,h)
-        else face(batch,a,b,from+phase,to+phase,row,ink==='steel'?worn(use):SHOULDER,at)
-      }
-    }else for(const row of section)face(batch,a,b,from+phase,to+phase,row,row[0]===row[1]?WALL:worn(use),at)
+    for(const row of section)face(batch,a,b,from+phase,to+phase,row,row[0]===row[1]?WALL:worn(use),at)
   }
 }
 
@@ -93,7 +75,7 @@ const one=float(1)
 
 type Finish=ReturnType<typeof createFinish>
 let shared:Finish|undefined
-/** All rails share one steel, on the line, in junctions and on bridges. */
+/** All rails share one steel and one section, on the line, in junctions and on bridges. */
 export const railFinish=()=>shared??=createFinish()
 
 function createFinish(){
@@ -109,20 +91,7 @@ function createFinish(){
     const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
     gloss.assign(1)
     if(!initialLevel.compact)ribbon.assign(0)
-    If(ink.b.lessThan(-2.5),()=>{
-      // The ground wear map stops at the abutment. Use the existing
-      // shoulder faces for the furrow and the ridge at its outer edge.
-      const distance=abs(x.sub(517)).add(grit.sub(.5).mul(15)).toVar()
-      const bank=smoothstep(78,182,distance)
-      const dry=mix(vec3(.047,.031,.023),vec3(.143,.108,.085),bank)
-      // Resolve the compressed lip in millimetres. Light catches its
-      // outward face while the wheel side is sheltered.
-      const lip=smoothstep(99,112,distance).sub(smoothstep(132,151,distance))
-      const packed=smoothstep(62,78,distance).mul(.24).add(.073)
-      const ice=vec3(mix(packed,.68,smoothstep(111,129,distance)).add(lip.mul(.28)))
-      colour.assign(mix(dry,ice,snowCover).mul(grit.mul(.22).add(.89)))
-      gloss.assign(.03)
-    }).ElseIf(ink.b.lessThan(-1.5),()=>{
+    If(ink.b.lessThan(-1.5),()=>{
       // Bitumen seam below the shoulder, darkening into the pavement.
       colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
       gloss.assign(.02)

@@ -3,8 +3,12 @@ import * as T from 'three'
 // The body of a car as one mesh: pressed sides with open wheel arches, a cabin of glass and alloy wheels.
 // White surfaces take the paint of the car. The front faces -z.
 export type P=readonly [number,number,number]
+/** A point and which way the surface faces there. */
+export type Spot=readonly [P,P]
 export const glazing=0x1c262d,alloy=0xa9b0b4,chrome=0x8d9498,lens=0xe9eff2,tailLamp=0x86121a
 export const driverSkin=0xaa836b,driverShirts=[0xa25732,0x33746d,0x345698] as const
+/** Half the width of the strip that carries the gap between two panels in its middle, in metres. */
+export const SEAM=.02
 const white=0xffffff,rubber=0x15171b,dark=0x202328
 
 export interface Coachwork {
@@ -59,12 +63,12 @@ export class Press {
   private readonly p:number[]=[]
   private readonly n:number[]=[]
   private readonly c:number[]=[]
-  /** Where a point lies on a number plate. Everything else has -1. */
+  /** Where a point lies on a number plate, or 3 and how far across the gap between two panels. Everything else has -1. */
   private readonly u:number[]=[]
   private readonly i:number[]=[]
   private readonly ink=new T.Color()
   /** A sheet through rows of points, smooth all over. A square may be left out. It still bends its neighbours, unless they are `alone`. */
-  sheet(rows:readonly (readonly P[])[],color:number,keep:(column:number,row:number)=>boolean=()=>true,alone=false){
+  sheet(rows:readonly (readonly P[])[],color:number,keep:(column:number,row:number)=>boolean=()=>true,alone=false,across?:readonly number[]){
     const base=this.p.length/3,wide=rows[0].length,points=rows.flat(),normals=points.map(()=>new T.Vector3())
     const a=new T.Vector3(),b=new T.Vector3(),index:number[]=[]
     for(let r=1;r<rows.length;r++)for(let k=1;k<wide;k++){
@@ -83,14 +87,41 @@ export class Press {
     points.forEach((q,j)=>{
       // The other half of the car mirrors this one, and the two meet without a crease.
       const m=(q[0]===0?normals[j].setX(0):normals[j]).normalize()
-      this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b);this.u.push(-1,-1)
+      this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b)
+      if(across)this.u.push(3,across[Math.floor(j/wide)])
+      else this.u.push(-1,-1)
     })
     this.i.push(...index)
   }
+  /** Rows of points whose normals are known. `across` makes it the paint on both sides of a gap, from -1 to 1 for the rows. */
+  laid(rows:readonly (readonly Spot[])[],color:number,across?:readonly number[]){
+    const base=this.p.length/3,wide=rows[0].length,a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3()
+    this.ink.set(color)
+    rows.forEach((row,r)=>row.forEach(([p,m])=>{
+      n.set(...m).normalize()
+      this.p.push(...p);this.n.push(n.x,n.y,n.z);this.c.push(this.ink.r,this.ink.g,this.ink.b)
+      if(across)this.u.push(3,across[r])
+      else this.u.push(-1,-1)
+    }))
+    for(let r=1;r<rows.length;r++)for(let k=1;k<wide;k++){
+      const [o,n0]=rows[r-1][k-1],s=rows[r-1][k][0],t=rows[r][k][0],q=[(r-1)*wide+k-1,(r-1)*wide+k,r*wide+k,r*wide+k-1].map(j=>base+j)
+      a.set(s[0]-o[0],s[1]-o[1],s[2]-o[2]);b.set(t[0]-o[0],t[1]-o[1],t[2]-o[2])
+      if(a.cross(b).dot(n.set(...n0))<0)q.reverse()
+      // The middle of a fan is one point.
+      const same=(i:number,j:number)=>[0,1,2].every(c=>Math.abs(this.p[q[i]*3+c]-this.p[q[j]*3+c])<1e-6)
+      if(!same(0,1)&&!same(1,2))this.i.push(q[0],q[1],q[2])
+      if(!same(2,3)&&!same(3,0))this.i.push(q[0],q[2],q[3])
+    }
+  }
   /** Both sides of the car from one. */
-  pair(rows:readonly (readonly P[])[],color:number,keep?:(column:number,row:number)=>boolean,alone=false){
-    this.sheet(rows,color,keep,alone)
-    this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)),alone)
+  pair(rows:readonly (readonly P[])[],color:number,keep?:(column:number,row:number)=>boolean,alone=false,across?:readonly number[]){
+    this.sheet(rows,color,keep,alone,across)
+    this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)),alone,across)
+  }
+  /** The gap between two panels, along the middle of a strip of paint. */
+  gap(rows:readonly [readonly P[],readonly P[]],both=true){
+    if(both)this.pair(rows,white,undefined,false,[-1,1])
+    else this.sheet(rows,white,undefined,false,[-1,1])
   }
   /** A flat outline, seen from the side of its normal when it runs anticlockwise. */
   face(points:readonly P[],color:number,plate?:readonly (readonly [number,number])[]){
@@ -166,8 +197,9 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
   const up=(u:number)=>mix(low,high,u)
   // Roll the shoulder in one direction so the panel gaps follow a smooth arc.
   const waist=clamp((high-low)/.49),ridge=high-.135*waist
-  return [[half-.07+.055*roll,low],[half-.024+.03*roll,up(.19)],[half,ridge-.085*waist],[half-.007*waist,ridge],
-    [half-.033,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
+  // The side is fullest at half height. A narrow step under the windows catches the sky and runs out at the lamps.
+  return [[half-.07+.055*roll,low],[half-.024+.03*roll,up(.19)],[half,mix(ridge-.085*waist,mix(up(.19),ridge,.55),near)],[half-(.007+.005*near)*waist,ridge],
+    [half-.033,mix(high-.064*waist,ridge+.018*waist,near)],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
     .map(([x,y]):P=>[x,y,z-Math.sign(z)*.095*(x/w)**2*(1-near)**2])
 }
 
@@ -202,10 +234,11 @@ export function coachGlass(car:Coachwork){
 /** What the windows show: the dashboard, the seats, and the driver on the left. */
 function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:boolean){
   const seat=Math.max(foot+.98,front+.4),low=belt+.05,high=Math.min(.42,roof-belt-.14),x=w*.44
-  // The shelf shows its top and the ceiling its underside.
-  const flat=(y:number,from:number,to:number,half:number,color:number)=>m.face([[-half,y,to],[half,y,to],[half,y,from],[-half,y,from]],color)
-  flat(low+.015,foot+.18,tail-.18,w-.245,0x101217)
-  flat(roof-.08,front+.13,back-.13,w-.36,0x36393b)
+  // The shelf shows its top and the ceiling its underside. Their light leans a little, because rain makes everything level gleam like the street.
+  const flat=(y:number,from:number,to:number,half:number,up:number,color:number)=>
+    m.laid([from,to].map(z=>[-half,half].map((x):Spot=>[[x,y,z],[0,up*.86,-.5]])),color)
+  flat(low+.015,foot+.18,tail-.18,w-.245,1,0x101217)
+  flat(roof-.08,front+.13,back-.13,w-.36,-1,0x232526)
   m.box(0,low+.05,foot+.39,2*w-.52,.075,.29,dark)
   for(const s of [-1,1])for(const z of back-seat>.5?[seat,Math.min(seat+.86,back-.1)]:[seat]){
     if(!driven){
@@ -221,12 +254,12 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:bool
         m.sheet([[...lower,lower[0]],[...upper,upper[0]]],shade)
         m.face(upper,shade)
       }
-      cushion(-.03,.62,.25,.082,0x26282a)
-      cushion(.62,.91,.135,.064,0x373a3d)
+      cushion(-.03,.62,.25,.082,0x191a1c)
+      cushion(.62,.91,.135,.064,0x222426)
       continue
     }
-    m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
-    m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
+    m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x1f2023)
+    m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x1f2023)
   }
   if(!driven)return
   const shirt=driverShirts[roof>1.5?0:roof<1.46?1:2],skin=driverSkin
@@ -300,7 +333,7 @@ function around(sections:readonly (readonly P[])[],car:Coachwork,end:-1|1){
   return {at,bends}
 }
 
-type Strip=(from:number,to:number,low:(t:number)=>number,high:(t:number)=>number,color:number,lift?:number,n?:number)=>void
+type Strip=(from:number,to:number,low:(t:number)=>number,high:(t:number)=>number,color:number|'gap',lift?:number,n?:number)=>void
 type At=ReturnType<typeof around>['at']
 
 /** What gives a car its look: lamps that run round the corners, grille, intake, plates and plastic. */
@@ -320,14 +353,16 @@ function expression(m:Press,car:Coachwork,sections:readonly (readonly P[])[]){
       const along=cuts.filter((t,i)=>!i||t-cuts[i-1]>.012||t===to)
       for(const row of from?[along.map(t=>-t).reverse(),along]:[[...along.slice(1).map(t=>-t).reverse(),...along]]){
         const sheet=Array.from({length:rows+1},(_,i)=>row.map(t=>place(t,mix(high(Math.abs(t)),low(Math.abs(t)),i/rows))))
-        m.sheet(end<0?sheet:sheet.reverse(),color)
+        if(end>0)sheet.reverse()
+        if(color==='gap')m.gap([sheet[0],sheet[rows]],false)
+        else m.sheet(sheet,color)
       }
     }
     const level=(y:number)=>()=>y
     // Bare plastic takes the stones of the road. Vans wear more of it.
     const plastic=clear+(slab?.33:car.clad?.24:.15)
     strip(0,w+.6,level(clear-.05),level(plastic),dark,.013)
-    if(!slab)strip(0,w+.6,level(plastic+.052),level(plastic+.06),dark,.004)
+    if(!slab)strip(0,w+.6,level(plastic+.056-SEAM),level(plastic+.056+SEAM),'gap',.004)
     if(end<0)front(strip,at,level)
     else rear(strip,at,level)
     const y=end<0?clear+(slab?.42:.32):lampBack(car)-(slab?.17:.13),z=end*(l+.017)
@@ -352,7 +387,7 @@ function expression(m:Press,car:Coachwork,sections:readonly (readonly P[])[]){
       disc(r*.78,.013,lens)
     }
     // The front edge of the bonnet, and a grille between the lamps.
-    strip(0,w*.97,t=>high(Math.max(inner,t))+.014,t=>high(Math.max(inner,t))+.022,dark,.003,3)
+    strip(0,w*.97,t=>high(Math.max(inner,t))+.018-SEAM,t=>high(Math.max(inner,t))+.018+SEAM,'gap',.003,3)
     const tall=car.clad?.1:slab?.07:old?.05:.034
     strip(0,inner-.012,level(y-tall*(car.clad?1.1:.8)),level(y+tall*.6),dark,.005)
     for(const v of car.bar?[0]:car.clad?[-.075,-.03,.015]:[-tall*.3])
@@ -381,9 +416,9 @@ function expression(m:Press,car:Coachwork,sections:readonly (readonly P[])[]){
     }
     // The lid goes round the plate and between the lamps.
     const half=w*(slab?.76:.72),foot=slab?clear+.36:y-(car.bar||old?.29:.33)
-    for(const s of [-1,1])m.sheet([[at(s*(half-.005),y-.08,.003),at(s*(half+.005),y-.08,.003)],[at(s*(half-.045),foot,.003),at(s*(half-.035),foot,.003)]],dark)
-    strip(0,half-.04,level(foot-.004),level(foot+.005),dark,.003)
-    if(slab)strip(0,.005,level(foot),level(deck*.93),dark,.004)
+    for(const s of [-1,1])m.gap([-s,s].map(d=>[at(s*half-d*SEAM,foot,.003),at(s*half-d*SEAM,y-.08,.003)]) as [P[],P[]],false)
+    strip(0,half,level(foot-SEAM),level(foot+SEAM),'gap',.003)
+    if(slab)m.gap([-1,1].map(d=>[foot,deck*.93].map(y=>at(d*SEAM,y,.004)).reverse()) as [P[],P[]],false)
     strip(w*.74,w*.96,level(clear+(slab?.2:.105)),level(clear+(slab?.225:.13)),0xbf3526,.018)
   }
 }
@@ -477,11 +512,12 @@ export function coachwork(car:Coachwork,driven=false){
       const [x,y,along]=panel(z+d,i)
       return [x+.006,y,along]
     })
-    m.pair([line(-.007),line(.007)],dark)
+    m.gap([line(-SEAM),line(SEAM)])
   }
   // The gaps round the bonnet, and where the bumpers meet the body.
   const shut=sections.filter(([,,,,,[,,z]])=>z>-l+.02&&z<foot)
-  m.pair([-.0055,.0055].map(d=>shut.map(([,,,,,[x,y,z]]):P=>[x+d-.012,y+.009,z])),dark)
+  const edge=(d:number)=>shut.map(([,,,,,[x,y,z],[X,Y]]):P=>[x-d,y+(Y-y)*d/(x-X)+.004,z])
+  m.gap([edge(.004+2*SEAM),edge(.004)])
   for(const s of [-1,1]){
     for(const z of doors.slice(1)){
       const handle=z-.13,lip=panel(handle,3)[0]

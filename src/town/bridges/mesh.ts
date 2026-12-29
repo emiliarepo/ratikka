@@ -131,7 +131,7 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
     if(key==='pave' || key==='grain'){
       // Handrail light varies only across U. V identifies the strip for
       // the deck shader without adding a vertex stream or a draw call.
-      const strip=lane==='track'?1:lane==='cycle'?2:0
+      const strip=lane==='track'?1:lane==='cycle'?2:lane==='walk'||lane==='divider'?3:0
       for(const d of light||[6,6,6,6])lit.push(d/6,strip)
     }
     if(key==='tower')for(const [x,y,z] of [a,b,c,d])

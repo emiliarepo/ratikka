@@ -120,21 +120,3 @@ test('a closed island flight supports the slab without adding a public way or a 
     update({x:5000,z:0})
   }
 })
-
-test('only infill beside a tram deck carries drifting snow up to the railing',()=>{
-  const points=[0,5,0,10,5,0,10,5,4]
-  for(const tram of [false,true]){
-    const deck={way:'verge',axis:[0,0,1,0,10,5,5,0],outline:[[0,0],[10,0],[10,4]],
-      faces:[[7,'infill',points],[tram?13:7,0,points]],rim:[[0,5,0,1],[10,5,0,1]]}
-    const {root,update}=otherBridges({crossings:[deck]})
-    update({x:5,z:0},true)
-    const mesh=root.getObjectByName('deck verge')
-    assert.ok(mesh instanceof Mesh)
-    const lane=mesh.geometry.getAttribute('lane')
-    assert.equal(lane.getZ(0),tram?32:7)
-    assert.equal(lane.getX(0),0)
-    assert.equal(lane.getX(2),tram?2:4)
-    assert.equal(lane.getZ(3),-1)
-    update({x:5,z:2000},true)
-  }
-})
