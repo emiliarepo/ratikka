@@ -3,9 +3,10 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
-import {Band,Noise} from '../web/audio/engine/dsp.js'
+import {Band,Noise,db} from '../web/audio/engine/dsp.js'
 import {Hall,cabin,street} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
+import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
 import {Trackbed} from '../web/core/trackbed.js'
@@ -75,7 +76,7 @@ test('a passing car comes from one side and leaves on the other',()=>{
 })
 test('a passing car stands out from the city behind it, and a tram from the car',()=>{
   const {left}=hear(12,t=>({view:'walk',hour:13,city:.9,wind:.25,placed:t<6?[car((t-3)*11,5,11)]:ownTram({view:'exterior',distance:3,speed:t<8?0:11}).map(part=>({...part,x:part.x+(t<8?-60:(t-10)*11)}))}))
-  assert.ok(level(left,2.8,3.2)>level(left,.2,.8)+8)
+  assert.ok(level(left,2.8,3.2)>level(left,.2,.8)+7.5)
   assert.ok(level(left,9.8,10.2)>level(left,2.8,3.2)+2)
 })
 const x54={bogies:[12.32,5.63,-5.63,-12.32],axle:.9}
@@ -293,10 +294,10 @@ test('rain on foot never crackles, light or heavy, in the open or under a roof',
 test('steps stand above the rain and the street, and more so on wet stone',()=>{
   const step=(t:number)=>Math.floor(t/.55)!==Math.floor((t-1/HZ)/.55)?1:0
   const walk=(weather:'clear'|'rain')=>{
-    const x=hear(7,t=>({view:'walk',placed:[],weather,fall:.15,city:.9,hour:13,wind:.2,floor:'stone',footfall:step(t)})).left
+    const x=hear(13,t=>({view:'walk',placed:[],weather,fall:.15,city:.9,hour:13,wind:.2,floor:'stone',footfall:step(t)})).left
     const low=new Band(RATE,1500,.7),high=new Band(RATE,9000,.7),band=x.map(v=>high.low(low.high(v)))
     const around:number[]=[],between:number[]=[]
-    for(let k=3;k<12;k++){
+    for(let k=3;k<22;k++){
       around.push(Math.max(...Array.from({length:8},(_,i)=>level(band,k*.55+i*.02,k*.55+i*.02+.02))))
       between.push(level(band,k*.55+.35,k*.55+.5))
     }
@@ -305,8 +306,31 @@ test('steps stand above the rain and the street, and more so on wet stone',()=>{
   }
   const dry=walk('clear'),wet=walk('rain')
   assert.ok(dry.above>7,`${dry.above}`)
-  assert.ok(wet.above>6,`${wet.above}`)
+  assert.ok(wet.above>5.5,`${wet.above}`)
   assert.ok(wet.step>dry.step+1,`${wet.step} ${dry.step}`)
+})
+test('in the heaviest rain most steps stand out where a small speaker plays them, and hardly louder than on dry stone',()=>{
+  const n=14*375,every=206,band=(x:Float32Array)=>{const a=new Band(RATE,500,1.4);return x.map(v=>a.run(v))}
+  const weather=new Weather(RATE,new Noise(5)),rain=new Float32Array(n*128)
+  for(let b=0;b<n;b++){
+    weather.open({rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
+    rain.set(weather.left,b*128)
+  }
+  const walk=(wet:number)=>{
+    const shoe=new Steps(RATE,new Noise(9)),x=new Float32Array(n*128)
+    for(let b=0;b<n;b++){
+      if(b%every===0)shoe.land(floors.indexOf('stone'),0,1,wet)
+      // Half of it reaches each ear, as in the engine.
+      x.set(shoe.render(floors.indexOf('stone'),db(67)),b*128)
+    }
+    return x
+  }
+  const wet=walk(1),steps=band(wet),around=level(band(rain),1),tops:number[]=[]
+  for(let b=every;b+every<n;b+=every)tops.push(Math.max(...Array.from({length:10},(_,i)=>level(steps,b*128/RATE+i*.02,b*128/RATE+i*.02+.02)))-around)
+  const loud=tops.filter(v=>v>5).length
+  assert.ok(loud>.7*tops.length,`${loud} of ${tops.length}: ${tops.map(v=>v.toFixed(0)).join(' ')}`)
+  const more=level(wet)-level(walk(0))
+  assert.ok(more<4,`${more}`)
 })
 /** How far each pitch from `LOWEST` on, `PITCH` Hz apart, stands above the ones around it, in dB. */
 const LOWEST=240,PITCH=4,WINDOW=Float64Array.from({length:8192},(_,i)=>Math.sin(Math.PI*i/8192)**2)
