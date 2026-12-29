@@ -4,15 +4,20 @@ import type {Display} from '../gpu/display.js'
 import type {Overlook} from '../weather.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
 import {createLampDots} from './lamp-dots.js'
+import {createSeaLamps,type Water} from './sea-lamps.js'
 import type {Lamp,LightCity} from './lamps.js'
 
 const TILE=192
 /** Lamps added to a map in one frame. */
 const EACH=200
+/** Lamps on the sea, and the metres from which their streaks show. */
+const AFLOAT=2048,ACROSS=2200
 
 /** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
-export function createDistantLamps(display:Pick<Display,'initTexture'>,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
+export function createDistantLamps(display:Pick<Display,'initTexture'>,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1],water?:Water){
+  const sea=water&&createSeaLamps(AFLOAT,haze,water,tint)
   const dots=createLampDots(sight>1500?24576:8192,haze,tint)
+  if(sea)dots.mesh.add(sea.mesh)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
   /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
@@ -56,6 +61,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       const {x,z}=over??eye
       far.level.value=dots.night.value=night*(over?.shutter??1)
       dots.mesh.visible=night>0
+      if(sea)sea.night.value=dots.night.value
       if(!night)return
       // The list of all lamps may come later than the first street.
       const changed=(city.changed??0)*2+Number(!!city.places)
@@ -64,10 +70,16 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       if(dotted===changed&&all===!!over&&Math.hypot(x-x0,z-z0)<48)return
       dotted=changed;x0=x;z0=z;all=!!over
       dots.begin()
-      for(const [lamp,alone] of around(x,z,sight))if((alone||all)&&Math.hypot(lamp[0]-x,lamp[2]-z)<sight)dots.add(lamp)
+      sea?.begin()
+      for(const [lamp,alone] of around(x,z,sight)){
+        const away=Math.hypot(lamp[0]-x,lamp[2]-z)
+        if((alone||all)&&away<sight)dots.add(lamp)
+        if(away<ACROSS)sea?.add(lamp,eye)
+      }
       dots.end()
+      sea?.end()
     },
     off(){far.level.value=0;dots.mesh.visible=false},
-    dispose(){dots.dispose()}}
+    dispose(){dots.dispose();sea?.dispose()}}
 }
 export type DistantLamps=ReturnType<typeof createDistantLamps>
