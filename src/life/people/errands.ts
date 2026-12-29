@@ -1,6 +1,7 @@
 import {BufferGeometry,Color,Float32BufferAttribute,TorusGeometry,type Matrix4} from 'three'
 import type {StreetPerson} from './index.js'
 import type {Part} from './kit.js'
+import type {Stance} from './body/pose.js'
 
 const bags=[0xc9c3b4,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
@@ -49,26 +50,24 @@ export function errands(part:Part){
   })
   const box=part(64,({box})=>box(0xffffff,0,0,0,1,1,1))
   const steel=0x5d686b,red=0xe63326
-  /** `swing` is how far the right hand is in front of its place, in metres. */
-  return (base:Matrix4,p:StreetPerson,time:number,swing=0)=>{
+  /** `palms` is where the left and the right hand are, in metres in the frame of the person. */
+  return (base:Matrix4,p:StreetPerson,time:number,palms:Stance['palms'])=>{
     switch(p.routine){
       case 'shopping':{
         const item=purchase(p.id)
         if(item<2)break
         for(const side of [-1,1]){
           if(side<0?!p.hands?.left:!p.hands?.right)continue
-          const x=side*.3,ink=bags[(item+side+((p.id>>>5)%5))%5],z=-.09-side*swing
+          const [x,y,z]=palms[side<0?0:1],ink=bags[(item+side+((p.id>>>5)%5))%5]
           if(item===10&&p.id&8){
-            box(base,0xc79962,x,.72,z,0,0,0,.17,.18,.4)
-            box(base,0xeee7d9,x,.72,z,0,0,0,.174,.184,.045)
+            box(base,0xc79962,x,y-.14,z,0,0,0,.17,.18,.4)
+            box(base,0xeee7d9,x,y-.14,z,0,0,0,.174,.184,.045)
             continue
           }
-          // The bag follows the hand a moment later.
-          bag(base,ink,x,.445,z+side*swing*.55,side*swing*1.3,.06*side,0)
-          if(item===11){
-            // The end of a loaf looks out.
-            box(base,0xb98246,x,.77,z-.06,.09,0,-.05,.056,.34,.056)
-          }
+          // It swings about the hand that holds it.
+          bag(base,ink,x,y-.415,z,-.5*(z+.05),.06*side,0)
+          // The end of a loaf looks out.
+          if(item===11)box(base,0xb98246,x,y-.09,z-.06,.09,0,-.05,.056,.34,.056)
         }
         break
       }

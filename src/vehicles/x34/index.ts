@@ -7,9 +7,9 @@ import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
-import { driverSeat, panel } from '../desk/console.js';
+import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
-import { articCab } from '../artic/console.js';
+import { articPanel, articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
@@ -118,10 +118,12 @@ export function* x34Steps({
     return truck(sections[i].group, materials, z - centres[i], low);
   });
   function cab() {
-    const desk = articCab(x34Nose, { rake: 0.107, bow: 0.156, width: 0.95 }, 1.39);
+    const desk = articCab(x34Nose, {
+      rake: 0.107, bow: 0.156, width: 0.95, blade: { x: 0, y: 1.375, radius: 0.96, from: 0.755, to: 1.665, most: 0.688 },
+    }, 1.39);
     desk.position.z = tip;
     a.add(desk);
-    return { desk, screen: dashboard(a, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
+    return { desk, screen: dashboard(a, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
   }
   yield;
   const controls = low ? null : cab();

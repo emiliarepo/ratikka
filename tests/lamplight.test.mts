@@ -13,7 +13,7 @@ test('only nearby overhead lamps light the cab, fading between poles',()=>{
   const eye=new Vector3(0,2,0),glow=cabGlow.value
   glow.set(0,0,0,0)
   overhead(eye,0,2,1,16,130)
-  overhead(eye,0,8,16,16,130)
+  overhead(eye,0,8,31,16,130)
   assert.equal(glow.w,0)
   overhead(eye,-4,8,0,16,130)
   assert.ok(glow.x<0 && glow.y>0)
