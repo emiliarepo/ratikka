@@ -136,7 +136,7 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
 /** The edge of the roof, and a blind that is pulled down a hand's breadth. */
 export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceiling=top+.034){
   const n=16,edge=panes[0]
-  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
+  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
   kit.use(ink,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{
     const [y,off,shade]=rows[j],[x,,z]=at((i/n*2-1)*(edge+.05),y)

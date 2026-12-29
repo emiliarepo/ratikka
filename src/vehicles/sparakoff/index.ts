@@ -548,7 +548,7 @@ export function createTram({
   const seats = low ? [] : saloon(kit);
   kit.finish();
   const desk = low ? undefined : pubCab(),
-    instruments = desk && dials(desk, [spec.driver.x, 0, 0], pubPanel, 60);
+    instruments = desk && dials(desk, [spec.driver.x, 0, 0], pubPanel, 50);
   if (desk) {
     desk.position.set(...cabPlace);
     body.add(desk);

@@ -129,11 +129,13 @@ export function valmetCab(){
   keys(kit)
   lever(kit)
   belongings(kit)
-  // The visor is a sheet of dark board on two pins.
+  // The case of the destination sign, and before it a visor of dark board that hides the lip of the roof.
+  kit.use(PAINT,ENAMEL)
+  kit.sheet(2,6,(i,j)=>[(i*2-1)*.85,[2.763,2.763,2.768,2.78,3,3.02][j],[.15,.315,.327,.332,.332,.2][j],[.3,.7,.8,.9,.9,.6][j]])
   kit.use(BLACK,CLOTH)
-  kit.sheet(2,3,(i,j)=>[(i*2-1)*.7,[2.66,2.665,2.83][j],[.255,.25,.2][j],[.6,.9,1][j]])
+  kit.sheet(2,3,(i,j)=>[(i*2-1)*.74,[2.6,2.605,2.765][j],[.255,.25,.21][j],[.6,.9,1][j]])
   kit.use(BLACK,SMOOTH)
-  kit.tube([[-.7,2.66,.255],[.7,2.66,.255]],.006,8)
+  kit.tube([[-.74,2.6,.255],[.74,2.6,.255]],.006,8)
   for(const [x,y,r] of dials)kit.on(onBoard(x,y,.0015),-fascia.lean,()=>rim(kit,r*2*fascia.half/1024))
   // Each lamp has a black socket. Its cap carries a piece of the drawing.
   kit.use(SEAL,SMOOTH)

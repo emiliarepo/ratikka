@@ -40,7 +40,7 @@ export function metroCab(stock:MetroStock){
   const kit=cabKit(),desk=bench(kit,nose,metroPanel,{...finish,aside:cab.cabX})
   pillars(kit,nose,finish.lining)
   flanks(kit,nose,back,finish.lining)
-  header(kit,nose,back,finish.lining,3.3-RAISED)
+  header(kit,nose,back,finish.lining,(stock==='M100'?3:3.3)-RAISED)
   // The driver of the oldest trains sits to the left, beside a long cabinet.
   if(cab.cabX)cabinet(kit,cab.cabX+finish.width-.03,SIDE,nose.floor,finish.desk)
   kit.on([cab.cabX,0,(cab.seatZ0+cab.seatZ1)/2-tip-1.5],0,()=>seat(kit,nose.floor))
