@@ -261,6 +261,9 @@ export function* valmetSteps({
       tangent.set(Math.atan(track.grade), -track.bearing, 0, 'YXZ');
       truck.quaternion.setFromEuler(tangent).premultiply(inverse.copy(g.quaternion).invert());
     }
+    inverse.copy(c.group.quaternion).invert();
+    for (const [i, section] of pivots)
+      trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
     return poses;
   }
   function update(state: State = {}) {
@@ -280,10 +283,6 @@ export function* valmetSteps({
     wire(state.wireHeight ?? spec.collector.nominalHeight);
     if (screen) screen.wipe(screen.draw({ ...state, reverse, doors: open }), state.time);
     for (const connect of joints) connect();
-    for (const [i, section] of pivots) {
-      inverse.copy(c.group.quaternion).invert();
-      trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
-    }
   }
   update();
   const driver = spec.driver;

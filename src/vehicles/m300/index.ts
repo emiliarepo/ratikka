@@ -58,7 +58,8 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     up = new T.Vector3(),
     axes = new T.Matrix4();
   let leadingS = 0;
-  function update(route: M300Rail, s: number, doorOpenness = 0, side: M300Side = 'right') {
+  /** `settle` may move the bodies before the gangways join them. */
+  function update(route: M300Rail, s: number, doorOpenness = 0, side: M300Side = 'right', settle?: () => void) {
     leadingS = s + cars[3].centre;
     const open = T.MathUtils.clamp(doorOpenness, 0, 1);
     for (const car of cars) {
@@ -66,6 +67,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
       car.body.quaternion.setFromRotationMatrix(axes.makeBasis(right, up, forward.negate()));
       car.open(side === 'left' ? open : 0, side === 'right' ? open : 0);
     }
+    settle?.();
     for (const [i, joint] of links.entries()) {
       const a = cars[i].body,
         b = cars[i + 1].body;
