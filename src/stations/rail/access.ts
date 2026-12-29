@@ -35,10 +35,17 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
       }
       // The way down starts with a riser below the edge of the floor.
       if(rise<0)m.axis(p,0,rise/steps/2-.01,-.02,width,-rise/steps,.04,stone)
+      // Leave space to turn across the bottom and the level tread at the head of the stairs.
+      const foot=Math.min(.35,len/4),head=Math.min(.35+run,len/4)
+      const start=rise<0?head:foot,end=len-(rise<0?foot:head)
+      const rails=m instanceof StationBatch?m.solid:m,count=Math.ceil((end-start)/1.6)
       for(const side of [-1,1]){
-        const r=side*(width/2-.046),count=Math.ceil(len/1.6)
-        for(let j=0;j<=count;j++)m.post(xyz(p,r,j*rise/count-.03,j*len/count),.034,1.04,steel)
-        for(const h of [.59,1])m.beam(xyz(p,r,h),xyz(p,r,h+rise,len),.057,.057,steel)
+        const r=side*width/2,rail=(s:number,h:number)=>xyz(p,r,h+s*rise/len,s)
+        for(let j=0;j<=count;j++){
+          const s=start+(end-start)*j/count,base=at(s)-.03
+          m.post(xyz(p,r,base,s),.034,1.01+s*rise/len-base,steel)
+        }
+        for(const h of [.59,1])rails.beam(rail(start,h),rail(end,h),.057,.057,steel)
       }
     }else{
       const paved=m instanceof StationBatch

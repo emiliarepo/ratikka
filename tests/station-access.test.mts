@@ -84,6 +84,11 @@ test('the sloping handrails at Pohjois-Haaga keep walkers on the stairs and leav
   }
 })
 
+test('there is room to turn between consecutive flights at Kera',{skip},()=>{
+  assert.ok(walk([-10452.45,27.334,-5209.525],[-10453.507,27.334,-5209.113]))
+  assert.ok(walk([-10454.12,33.755,-5213.805],[-10455.176,33.755,-5213.393]))
+})
+
 test('walkers keep clear of the stair frames and can pass between the legs under the stairs',{skip},()=>{
   assert.ok(!walk([-7234.43,9.42,-5514.46],[-7233.38,9.42,-5514.33]),'Leppävaara stair frame')
   assert.ok(!walk([-7222.79,9.4,-5516.7],[-7222.93,9.4,-5515.57]),'Leppävaara support')
