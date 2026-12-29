@@ -112,14 +112,15 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
-  function want(o:Drawn,material:T.Material,key:string,seen:boolean){
+  function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false){
     const item=asked(material,key)
     if(item){
       // A shape that moved into view during warmup keeps the cover up.
       if(seen&&item.follow)display.missed++
       item.seen||=seen
+      item.soon||=soon
     }
-    else queue.push(wanted(o,material,key,seen))
+    else queue.push({...wanted(o,material,key,seen),soon})
   }
   /** The material to draw this with now. None if it has to wait. */
   function look(o:T.Object3D,material:T.Material){
@@ -149,7 +150,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(!drawable(part)||!part.layers.test(camera.layers)||never(part))return
       const key=shapeKey(part)
       for(const m of [part.material].flat())if(m.visible&&!known.get(m)?.has(key)){
-        want(part,m,key,true)
+        want(part,m,key,true,true)
         lacking.add(unit)
       }
     })
@@ -261,10 +262,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     before.way.copy(way)
     return far
   }
-  /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole
-   * goes in any case, and so does what the player soon reaches. */
+  /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole,
+   * and trams, go in any case, and so does what the player soon reaches. */
   const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!leapt&&!!display.sending?.shape(o,geometry)
-    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||close(o)))
+    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||phone?.unit?.(o)||close(o)))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
     if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!waits(o,cut)){
