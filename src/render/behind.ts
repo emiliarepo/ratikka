@@ -26,10 +26,11 @@ const FAR=150,MANY=1000,FILLED=.035,PIXELS=260
 
 /** Square metres of all sides of a shape: what of them faces the horizon, and what faces up or down. */
 export interface Faces {side:number;flat:number;triangles:number}
-interface Known {box?:Box3|null;faces?:Faces|null;scale:number;open?:boolean;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
+interface Known {box?:Box3|null;faces?:Faces|null;scale:number;open?:boolean;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean;stamp:number;answer:boolean}
 
 /** Its shader puts it somewhere else than its box. */
 const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m as {vertexNode?:unknown}).vertexNode
+const anyShifts=(material:Material|Material[])=>Array.isArray(material)?material.some(shifts):shifts(material)
 
 /** What glows shows from afar however small it is. */
 export const glows=(m:Material)=>{
@@ -71,7 +72,7 @@ export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e
  * driver stores every triangle in the view, seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
 export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now(),height=()=>1000,far?:(key:string)=>ArrayLike<number>|undefined){
   const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
-  let looks=0,measures=0,scale=0,open=true,riding=false,above=0,view:Camera|undefined
+  let looks=0,measures=0,scale=0,open=true,riding=false,above=0,stamp=0,view:Camera|undefined
   // A look goes along one tile for many steps.
   let atI=NaN,atK=NaN,heights:ArrayLike<number>|undefined
   function roof(x:number,z:number){
@@ -134,10 +135,10 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     const box=new Box3().copy(geometry.boundingBox!).applyMatrix4(matrixWorld)
     return [...box.min,...box.max].every(Number.isFinite)?box:undefined
   }
-  const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&![o.material].flat().some(shifts)
+  const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&!anyShifts(o.material)
   function look(o:Mesh){
     let it=known.get(o)
-    if(!it)known.set(o,it={scale:0,at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false})
+    if(!it)known.set(o,it={scale:0,at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false,stamp:-1,answer:false})
     return it
   }
   /** Whether this lies deep below the street that a vehicle rides on. */
@@ -158,26 +159,30 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     return tooFine(it.faces,far,Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y)),scale)
   }
   function hides(o:Object3D){
+    let it=known.get(o)
+    if(it?.stamp===stamp)return it.answer
     if(!fixed(o))return false
-    const it=look(o)
-    if(riding&&it.deep)return true
+    if(!it)known.set(o,it={scale:0,at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false,stamp:-1,answer:false})
+    if(riding&&it.deep){it.stamp=stamp;return it.answer=true}
     const moved=Math.hypot(eye.x-it.x,eye.z-it.z)/Math.max(MOVED,it.far*SHARE)
     // What the houses hid says nothing from a roof.
     if(it.open!==open)it.hidden=false
-    else if(moved<1&&Math.abs(it.scale-scale)<scale*.05&&now()-it.at<AGE*Math.max(1,it.far/NEAR))return it.hidden
+    else if(moved<1&&Math.abs(it.scale-scale)<scale*.05&&now()-it.at<AGE*Math.max(1,it.far/NEAR)){it.stamp=stamp;return it.answer=it.hidden}
     // Without time for another look it is soon in view.
-    if(looks<=0)return moved<LATE&&it.hidden
+    if(looks<=0){it.stamp=stamp;return it.answer=moved<LATE&&it.hidden}
     looks--
     if(it.box===undefined)it.box=boxOf(o)??null
-    if(riding&&under(o))return true
+    if(riding&&under(o)){it.stamp=stamp;return it.answer=true}
     it.at=now();it.x=eye.x;it.z=eye.z;it.scale=scale;it.open=open
     it.far=it.box?Math.hypot(Math.max(it.box.min.x-eye.x,eye.x-it.box.max.x,0),Math.max(it.box.min.z-eye.z,eye.z-it.box.max.z,0)):0
-    return it.hidden=!!it.box&&(fine(o,it)||open&&concealed(it.box))
+    it.stamp=stamp
+    return it.answer=it.hidden=!!it.box&&(fine(o,it)||open&&concealed(it.box))
   }
   return {
     /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. `aboard`
      * when the eye is in a vehicle and not on foot. */
     begin(camera:Camera,all=false,aboard=false){
+      stamp++
       view=camera
       atI=NaN
       eye.setFromMatrixPosition(camera.matrixWorld)
@@ -200,7 +205,15 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     hides,
     /** What is left of a list to draw. The recordings must not wait for a shape that nobody sees. */
     clear<I extends {object:Object3D}>(list:readonly I[],camera:Camera){
-      return camera===view?list.filter(({object})=>!hides(object)):list
+      if(camera!==view)return list
+      let out:I[]|undefined
+      for(let i=0;i<list.length;i++){
+        const item=list[i]
+        if(hides(item.object)){
+          if(!out)out=list.slice(0,i)
+        }else if(out)out.push(item)
+      }
+      return out??list
     },
   }
 }

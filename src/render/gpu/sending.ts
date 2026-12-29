@@ -24,9 +24,6 @@ export interface Books {
   _attributes:{has(of:object):boolean;update(of:object,kind:number):void}
   _textures:{has(map:Texture):boolean;get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):unknown}
 }
-const lists=(o:Object3D,{attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[],
-  ...o instanceof InstancedMesh?[o.instanceMatrix,...o.instanceColor?[o.instanceColor]:[]]:[]]
-  .map((a:BufferAttribute|InterleavedBufferAttribute)=>'data' in a?a.data:a)
 const wide=(map:Texture)=>{
   const {data}=map.image as {data?:ArrayBufferView}
   return data?.byteLength
@@ -73,12 +70,27 @@ export class Sending {
   }
   /** Bytes of this shape that are not on the card yet. */
   bytes(o:Object3D,shape:BufferGeometry){
+    const {_attributes}=this.books,{attributes,index}=shape
     let bytes=0
-    for(const list of lists(o,shape))if(!this.books._attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
+    for(const key in attributes){
+      const a=attributes[key] as BufferAttribute|InterleavedBufferAttribute
+      const list='data' in a?a.data:a
+      if(!_attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
+    }
+    if(index){
+      const list='data' in index?(index as unknown as InterleavedBufferAttribute).data:index
+      if(!_attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
+    }
+    if(o instanceof InstancedMesh){
+      if(!_attributes.has(o.instanceMatrix))bytes+=sizeOf(o.instanceMatrix)
+      if(o.instanceColor&&!_attributes.has(o.instanceColor))bytes+=sizeOf(o.instanceColor)
+    }
     return bytes
   }
   /** Must this shape wait? One that is on the card already never does. `more` goes with it. */
   shape(o:Object3D,shape:BufferGeometry,more=0){
+    // When nothing is owed and little is in flight, `waits(bytes)` is false for every size.
+    if(more===0&&this.owed+this.frame<=TOGETHER/2&&this.way+this.frame<=WAY/4)return false
     const bytes=this.bytes(o,shape)
     const waits=bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>TOGETHER)
     this.waited||=waits
