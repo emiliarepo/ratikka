@@ -36,9 +36,9 @@ export function createTuomiokirkko(quality=1,sun?:Node<'vec3'>){
       // Every step juts out a little over its riser. Seen from the square that draws a worn, pale edge and a line of shade below it.
       const {x:u,y:up,z:v}=positionGeometry,down=u.mul(-slant).add(landing).sub(up).div(rise).toVar(),wide=fwidth(down).mul(.6).max(.02)
       const flight=step(abs(u),half).mul(step(lip-.1,v)).mul(step(v,foot+.1)).mul(step(.7,normalGeometry.z))
-      const edge=repeated(down,wide,float(0),float(.2)),under=repeated(down,wide,float(.2),float(.36)),low=repeated(down,wide,float(.56),float(.44))
-      light.directDiffuse.mulAssign(edge.mul(.12).sub(under.mul(.72)).sub(low.mul(.12)).mul(flight).add(1))
-      light.indirectDiffuse.mulAssign(under.mul(.42).add(low.mul(.25)).mul(flight).oneMinus())
+      const edge=repeated(down,wide,float(0),float(.2)),under=repeated(down,wide,float(.2),float(.3)),low=repeated(down,wide,float(.5),float(.5))
+      light.directDiffuse.mulAssign(edge.mul(.2).sub(under.mul(.6)).sub(low.mul(.08)).mul(flight).add(1))
+      light.indirectDiffuse.mulAssign(under.mul(.4).add(low.mul(.15)).mul(flight).oneMinus())
     }
     if(sun){
       // The square is outside the near shadow map. Project the wall

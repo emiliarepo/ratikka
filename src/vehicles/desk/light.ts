@@ -96,9 +96,10 @@ export function daylight(from:V3,n:V3){
   const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
-  // By day the walls, the seat and the driver hand on enough to show the faces that look away from every pane. A phone adds this itself.
-  const around=initialLevel.compact?.1:mix(.1,.3,skyLight)
-  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(around)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
+  // By day the street is far brighter than the cab, and the seat and the walls hand on some of it to the faces that look away from every
+  // pane. The desk looks up to the sky and gains less. A phone has its own share in trim.ts.
+  const day=initialLevel.compact?float(0):skyLight,around=mix(.1,.3,day)
+  return mix(street.mul(mix(1,2.2,day)),above.mul(mix(1,1.4,day)),up).mul(front.mul(3.9).add(sides.mul(2.1)).add(around)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
 }
 /** The screens light what is near them, most of all at night. */
 export function screenLight(from:V3,n:V3){

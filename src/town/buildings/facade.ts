@@ -1238,15 +1238,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,4.7,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
-    const fill=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView)
+    const fill=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(mix(vec3(.66),vec3(1.3),skyView),mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView),u.unaided)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
-    // A low sun reaches over the opposite roof before it reaches the shopfronts.
-    const upper=smoothstep(.97,4.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
-    wall.mulAssign(mix(.54,1.54,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
+    wall.mulAssign(mix(deep?.54:.6,deep?1.54:1,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
-    wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).mul(guessed).add(1))
-    wall.mulAssign(vec3(1.26,.71,.22).mul(upper).mul(guessed).add(1))
+    wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
     wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade.mul(guessed)).mul(one.sub(foot.mul(deep?.14:.39))))
     if(deep)wall.mulAssign(mix(skywards(relief),1,glassShare))
     if(deep){
