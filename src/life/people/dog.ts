@@ -1,5 +1,6 @@
 import {Matrix4} from 'three'
 import {sides,transform,type Instance,type Part} from './kit.js'
+import type {Stance} from './body/pose.js'
 
 export interface Dog {side:number;rise:number;sniff:boolean}
 
@@ -20,7 +21,8 @@ export function dogs(part:Part,shade:Instance){
   function bone(frame:Matrix4,colour:number,x:number,y:number,z:number,u:number,v:number,r:number,w=r){
     taper(frame,colour,x,y,z,Math.atan2(v-z,u-y),0,0,r,Math.hypot(u-y,v-z),w)
   }
-  return (base:Matrix4,id:number,dog:Dog,distance:number,waiting:boolean,far=false)=>{
+  /** `hand` is where the hand with the lead is, in metres in the frame of the person. */
+  return (base:Matrix4,id:number,dog:Dog,distance:number,waiting:boolean,[hx,hy,hz]:Stance['palms'][number],far=false)=>{
     const breed=id%4,coat=coats[breed],terrier=breed===0,spitz=breed===1,hound=breed===3
     const scale=terrier?.67:spitz?.91:hound?1.18:1.12
     const {side,rise,sniff}=dog,sit=waiting&&!sniff
@@ -72,12 +74,12 @@ export function dogs(part:Part,shade:Instance){
       else oval(head,colour,.114*s,hound?.036:-.039,.016,hound?.89:.19,0,s*.14,.033,hound?.071:.117,.064)
     }
     // A slack lead falls below the straight line between the hand and collar.
-    const dx=side-.29,dy=rise+neckY*scale-1,dz=-.55+neckZ*scale
+    const dx=side-hx,dy=rise+neckY*scale-hy,dz=-.78+neckZ*scale-hz
     const steps=far?1:5
-    let y=1
+    let y=hy
     for(let i=1;i<=steps;i++){
-      const t=i/steps,next=1+dy*t-.4*t*(1-t),u=next-y
-      bar(base,0xb62f1d,.29+dx*(t-.5/steps),(y+next)/2,-.23+dz*(t-.5/steps),Math.atan2(-u,dz/steps),Math.atan2(dx/steps,Math.hypot(u,dz/steps)),0,.013,.013,Math.hypot(dx/steps,u,dz/steps)+.003)
+      const t=i/steps,next=hy+dy*t-.4*t*(1-t),u=next-y
+      bar(base,0xb62f1d,hx+dx*(t-.5/steps),(y+next)/2,hz+dz*(t-.5/steps),Math.atan2(-u,dz/steps),Math.atan2(dx/steps,Math.hypot(u,dz/steps)),0,.013,.013,Math.hypot(dx/steps,u,dz/steps)+.003)
       y=next
     }
   }

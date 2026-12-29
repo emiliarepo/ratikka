@@ -96,7 +96,7 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
-  assert.equal(digest(roots,rows),'505a688b9056492fdb7c35bd6f7d559c35865e201dce12da9b7c09b01bfd060b')
+  assert.equal(digest(roots,rows),'7aaff8fd06f9b977e002a289bef71f0832746a21c9ca859076052fb22ad00a5c')
   crowd.life.dispose()
 })
 
