@@ -24,12 +24,19 @@ function draw(){
   return map
 }
 
-/** Every car takes a plate, and so much dirt from 0 to 7, along with its colour. The shader takes them apart again. */
-export function register(ink:Color,seed:number,dirt=1+(seed>>>21)%7){
+/** An axle as a whole number, to 12 cm. */
+const eighths=(z:number)=>Math.round((z+10)*8)
+/** Every car takes a plate, so much dirt from 1 to 7 and the places of its first and last axle along with its colour. */
+export function register(ink:Color,seed:number,axles:readonly number[]){
   ink.r+=2*(1+(seed>>>2)%letters.length**3)
-  ink.g+=2*((seed>>>13)%100)
-  ink.b+=2*dirt
+  ink.g+=2*((seed>>>13)%100+100*eighths(axles[0]))
+  ink.b+=2*(1+(seed>>>21)%7+8*eighths(axles[axles.length-1]))
   return ink
+}
+/** Takes apart what `register` put together. Wheels are drawn apart and have a colour alone, so nothing of theirs is `known`. */
+export const registered=(marks:Node<'vec3'>)=>{
+  const axle=(code:F)=>floor(code).div(8).sub(10)
+  return {known:step(.5,marks.x),first:marks.x,second:mod(marks.y,100),dirt:mod(marks.z,8),front:axle(marks.y.div(100)),rear:axle(marks.z.div(8))}
 }
 
 let shared:DataTexture|undefined
