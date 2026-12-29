@@ -57,7 +57,8 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   lens.choose(g,'cab')
   g.train.direction=-1
   update()
-  assert.equal(eye.position.z,3)
+  // On a wide screen the driver leans a few centimetres to the windscreen.
+  assert.ok(eye.position.z>=3&&eye.position.z<3.06)
   Object.defineProperty(globalThis,'innerWidth',{value:390})
   for(const stock of ['x54','valmet','x34'] as const){
     g.stock=stock

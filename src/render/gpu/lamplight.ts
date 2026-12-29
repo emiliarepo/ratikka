@@ -59,6 +59,24 @@ export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:n
   v.w+=w
 }
 
+const passed={x:0,z:0,s:0}
+/** In a tunnel the lamps hang on the walls every 18 m, on the left and on the right by turns. `hall` is the light of a platform. */
+export function tunnelLamps(eye:{x:number;z:number},{x:tx,z:tz}:{x:number;z:number},hall:number){
+  const run=Math.hypot(eye.x-passed.x,eye.z-passed.z)
+  passed.x=eye.x
+  passed.z=eye.z
+  if(run<9)passed.s=(passed.s+run)%36
+  let x=0,y=0,z=0,sum=0
+  for(let n=Math.round(passed.s/18)-1,last=n+2;n<=last;n++){
+    const ahead=n*18-passed.s,side=n%2?-2.6:2.6,w=30/(ahead*ahead+15)
+    x+=(tx*ahead-tz*side)*w*w
+    y+=1.4*w*w
+    z+=(tz*ahead+tx*side)*w*w
+    sum+=w
+  }
+  cabGlow.value.set(x+tx*hall,y+hall,z+tz*hall,sum*(1-hall)+hall*1.6)
+}
+
 /** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
 export function mirrors(dx:number,dz:number,ahead?:number){
   const gap=Math.hypot(dx,dz)
