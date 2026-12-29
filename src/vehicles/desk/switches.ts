@@ -144,18 +144,18 @@ export function quadrant(kit:Kit,w=.112,h=.24){
     kit.on([w/2+.011,i*h*.095,0],0,()=>kit.block(i%4?.009:.016,.0026,.0008,.0002))
   }
 }
-/** The controller itself: a ball on its stem, or a grip across it with caps of another colour. */
+/** The controller itself: a ball on its stem, low enough that a hand on it leaves the screens free, or a grip across it with caps of another colour. */
 export function controller(kit:Kit,caps?:number){
   kit.fit('lever')
-  kit.control('lever',{pivot:[0,0,-.03],swing:-.42},()=>{
+  kit.control('lever',{pivot:[0,0,-.03],swing:-.42,grip:[0,0,caps===undefined?.1:.118]},()=>{
     kit.use(METAL,STEEL,.6)
-    kit.turned([[.0125,.012,.5],[.0125,.05],[.0105,.056],[.0095,caps===undefined?.085:.105]])
+    kit.turned([[.0125,.012,.5],...caps===undefined?[[.0125,.034],[.0105,.04],[.0095,.065]] as const:[[.0125,.05],[.0105,.056],[.0095,.105]] as const])
     if(caps===undefined){
       kit.use(BLACK,SMOOTH,.8)
-      kit.turned([[.014,.062,.6],[.0145,.078]],16)
+      kit.turned([[.014,.044,.6],[.0145,.058]],16)
       kit.turned(Array.from({length:12},(_,i)=>{
         const a=.35+i*(Math.PI-.35)/11
-        return [Math.max(.0004,.0345*Math.sin(a)),.108-.0315*Math.cos(a)] as const
+        return [Math.max(.0004,.0345*Math.sin(a)),.088-.0315*Math.cos(a)] as const
       }),20)
       return
     }

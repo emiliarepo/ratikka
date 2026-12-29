@@ -83,6 +83,10 @@ The desk of a tram takes the lowest fifth of a wide picture, and that of a train
 
 In a tunnel the screens, the passing lamps and a small reading light over the driver keep the shapes of the desk readable, and the corners stay dark. By day the picture is exposed for the street alone. What is nearer than 2.4 m belongs to the own car and does not count, else a dark desk would wash the street out.
 
+The light in a cab comes from `light.ts`. The sun falls on the desk only where the street lets it through, so houses and trees shade the desk as the car passes them. `sunReaches` asks the sun's own map at a place 2 m outside, since the roof of the car throws a shadow too. At night the nearest street lamp counts most and its light sweeps over the desk, and the red of tail lights ahead comes in low. `pane.ts` is the inner face of the windscreen. It mirrors the top of the desk and the glow of the screens, and shows dust and the scratches of the wiper around a low sun or a lamp. It adds light and never hides the street. Phones do without it.
+
+A hand lies on the controller, with a sleeve up to the shoulder. Give the lever of a new desk a `grip`, the middle of its handle, and `arm.ts` puts the left or the right arm there and moves it along. The steering wheels of the Sm2 and of the pub tram have none. Only the vehicle that has the eye in its cab gets the glass and the arm: `lookThrough` says which one.
+
 Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.

@@ -37,5 +37,5 @@ export function trainCab(stock:ModernStock,{nose:shape,room}:Pick<TrainType,'nos
   header(kit,nose,back,lining)
   seat(kit,nose.floor)
   trainControls(stock,kit,desk)
-  return {desk,cab:cabMesh(kit,{rake:.3,bow:.14,width:nose.at(nose.panes[0],nose.foot+.3)[0],foot:nose.foot,top:nose.top,side:nose.side,hood:desk.hood})}
+  return {desk,cab:cabMesh(kit,{rake:.3,bow:.14,width:nose.at(nose.panes[0],nose.foot+.3)[0],foot:nose.foot,top:nose.top,side:nose.side,hood:desk.hood,aside:desk.aside})}
 }
