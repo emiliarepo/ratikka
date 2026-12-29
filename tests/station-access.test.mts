@@ -40,15 +40,17 @@ function world(){
 let built:ReturnType<typeof world>|undefined
 const stations=()=>built??=world()
 
+function walk([x,y,z]:Point,[u,,v]:Point){
+  const {open,ground}=stations()
+  open(x,z)
+  const p={x,y,z},n=Math.ceil(Math.hypot(u-x,v-z)/.04)
+  for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
+  return true
+}
+
 test('walkers go around the lift tower at Kera and the walls and fittings at Pasila',{skip},()=>{
-  const {ground,open}=stations(),c=Math.cos(.233),s=Math.sin(.233)
+  const c=Math.cos(.233),s=Math.sin(.233)
   const pasila=(u:number,v:number,y=31.94):Point=>[-700+u*c+v*s,y,-3133-u*s+v*c]
-  function walk([x,y,z]:Point,[u,,v]:Point){
-    open(x,z)
-    const p={x,y,z},n=Math.ceil(Math.hypot(u-x,v-z)/.04)
-    for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
-    return true
-  }
   const through:string[]=[]
   const blocked=(name:string,a:Point,b:Point)=>{if(walk(a,b))through.push(name)}
   blocked('Kera tower post',[-10462.94,26.9,-5240.99],[-10462.17,26.9,-5242.05])
@@ -63,6 +65,15 @@ test('walkers go around the lift tower at Kera and the walls and fittings at Pas
   const bottom=pasila(25,-371.8,18),top=pasila(25,-330,24.65)
   assert.ok(walk(bottom,top)&&walk(top,bottom))
   assert.deepEqual(through,[])
+})
+
+test('walkers keep clear of the stair frames and can pass between the legs under the stairs',{skip},()=>{
+  assert.ok(!walk([-7234.43,9.42,-5514.46],[-7233.38,9.42,-5514.33]),'Leppävaara stair frame')
+  assert.ok(!walk([-7222.79,9.4,-5516.7],[-7222.93,9.4,-5515.57]),'Leppävaara support')
+  assert.ok(walk([-7223.37,9.4,-5516.76],[-7222.22,9.4,-5516.61]))
+  assert.ok(!walk([-4860.17,21.37,-5984.19],[-4859.9,21.32,-5985.26]),'Pitäjänmäki stair frame')
+  assert.ok(!walk([-4870.32,20.96,-5989.53],[-4870.04,21.32,-5990.63]),'Pitäjänmäki support')
+  assert.ok(walk([-4869.48,21.28,-5990.47],[-4870.61,21.32,-5990.76]))
 })
 
 /** The lifts as they are drawn: the two leaves of every landing door show its floor and its side. */
