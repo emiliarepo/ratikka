@@ -1005,6 +1005,9 @@ export class Flow{
   private trapped(i:number,last:number){
     const c=this.cars
     return stranded(i,j=>{
+      // A moving queue can still make room. Only look for another
+      // way off the tracks when nobody in the chain can advance.
+      if(c.v[j]>=.05)return []
       if(j===i)return [last]
       if(c.ahead[j]>=0)return [c.ahead[j]]
       const k=c.link[j],turn=this.kind[k]===TURN?k:this.toward(k,this.pick[j],this.make[j])
@@ -1129,7 +1132,10 @@ export class Flow{
               const barred=this.barred[i]
               const taken=this.crosses(i,rest,at,t,round,leaveRing,exit)
               this.barred[i]=barred
-              if(taken)return true
+              if(taken){
+                console.log('  REDIRECT',this.now,this.id[i],this.id[last],this.owner[this.goal[turn]],this.owner[next])
+                return true
+              }
             }
           }
           if(via<0)this.want(i,[t,...turns])
@@ -1428,6 +1434,8 @@ export class Flow{
         // own stop line. A moving car still needs its braking margin.
         const otherRest=nose-setback-lap
         const first=v<.05&&c.v[j]<.05?otherRest<rest||otherRest===rest&&j<i:left<rest-.01||j<i
+        if(left<6&&Math.abs(this.wait[j]-this.wait[i])<=.05&&first!==(left<rest-.01||j<i))
+          console.log('  PRIORITY',this.now,this.id[i],this.id[j],rest,otherRest)
         yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&first)
       }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
       if(yieldTo){
@@ -1598,12 +1606,6 @@ export class Flow{
     const t=this.goalOf(i)
     return this.cars.link[i]===k&&t>=0&&!this.clash[t].length&&!this.bodies.length&&!this.onTracks(k,t)
   }
-  // The head of the queue may have lost its exit since we were admitted.
-  // Nobody behind can keep a turn that the first driver now needs.
-  private ready(i:number,k:number){
-    const front=this.cars.ahead[i]
-    return front<0||this.held[front]>=0&&this.source[this.held[front]]===k||this.open(front,k)
-  }
   // Drivers stuck behind a full street take another way.
   private detour(i:number,k:number,t:number){
     const c=this.cars
@@ -1662,14 +1664,13 @@ export class Flow{
         if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3)cur=this.detour(i,k,cur)
       }
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
-      if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&
-        (!this.ready(i,k)||!this.crosses(i,rest,l.length[k]-lap,cur))){this.release(i);this.drop(i)}
+      if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&!this.owns(i,cur)){
         if(rest<v*v/3.4+v*.6+7){
           // On a stub shorter than the car the last junction has to be given up first.
           if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-lap<2*half+5)this.release(i)
           // Nobody overtakes the queue: the car in front gets its turn first.
-          const ready=this.ready(i,k)
+          const front=c.ahead[i],ready=front<0||this.held[front]>=0&&this.source[this.held[front]]===k||this.open(front,k)
           // Give the normal turn three seconds. If a tram is catching up, try
           // another legal exit now. It still needs the same grant below.
           if(first){
