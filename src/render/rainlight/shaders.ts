@@ -201,9 +201,18 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
+  let glitter:F=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
   // After the rain the sky is far brighter than the street. Seen from above, water then shows the dark stone below it.
-  shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
-  const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
+  if(initialLevel.compact)shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
+  else{
+    // By day the angle decides. Still water is a mirror towards the horizon only. The round top of a stone leans every way and shares a
+    // broken part of that shine, and the joint between two stones is the darkest place.
+    const level=one.sub(clamp(ray.y,0,1)),tilt=lean?dot(lean,view.xz).mul(-.8).mul(one.sub(pool)):0
+    const top=clamp(level.add(tilt),0,1).pow3().mul(.42).add(.035).mul(mix(.4,1,film)).mul(tile.mul(.6).add(.7))
+    const bright=mix(top,level.pow(5).mul(.98).add(.02),pool).mul(one.sub(recess.mul(near).mul(.9)))
+    shine.assign(mix(bright,shine,night))
+    glitter=glitter.mul(night.mul(.7).add(.3))
+  }
   const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
