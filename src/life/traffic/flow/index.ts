@@ -1386,6 +1386,9 @@ export class Flow{
         yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i))
       }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
       if(yieldTo){
+        // The driver holding the crossing may need us to clear the merge.
+        // A stopped car waiting for that crossing cannot go before us.
+        if(this.merge[t]&&c.v[j]<.05&&this.crossingDriver(u)>=0)continue
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
         return false
       }

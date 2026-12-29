@@ -13,6 +13,7 @@ import {trainBody} from '../web/life/traffic/clearance.js'
 
 const flat={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
 const way=(p:number[],rank:number)=>({p,rank,speed:40/3.6,daily:10000,oneway:false,forward:1,back:1,bridge:false,ring:false})
+const main=(p:number[],forward=1)=>({...way(p,4),oneway:true,forward,back:0,daily:30000})
 const net=build([way([-900,0,0,0,900,0],4),way([0,-900,0,0,0,900],3)],[-1000,-1000,1000,1000])
 const focus={x:0,z:0},at=16.5*3600,second=-4.7
 function track(key:string,x:number){
@@ -93,7 +94,6 @@ test('a clear approach keeps moving across both tracks',()=>{
 // same exit when the block has no stopping room. Try both processing orders.
 test('the driver who reserved the exit gets through the merge',()=>{
   let reservedWaits=0
-  const main=(p:number[],forward=1)=>({...way(p,4),oneway:true,forward,back:0,daily:30000})
   const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
   for(const length of [23,30,36])for(const offset of [0,3]){
     const roads=[main([-900,0,0,0],2),main([0,0,length,0]),main([length,0,900,0]),{...main([length,-900,length,0]),rank:2}]
@@ -122,4 +122,28 @@ test('the driver who reserved the exit gets through the merge',()=>{
     }
   }
   assert.ok(reservedWaits>0,'the ride check sees drivers stopped by an exit reservation')
+})
+
+// A bus starts with its nose inside a merge. The other lane has a grant,
+// but must let the bus clear. Cross traffic cannot use the junction yet.
+test('a stopped car without a clear crossing cannot take priority at a merge',()=>{
+  const roads=[main([-900,0,0,0],2),main([0,0,900,0]),main([0,-900,0,0]),main([0,0,0,900])]
+  const net=build(roads,[-1000,-1000,1000,1000],true)
+  for(const first of [870,871,872])for(const bus of [883,884,885])for(const side of [879,880,881])for(const arrival of [3,6,9]){
+    const flow=new Flow(net,flat,undefined,0)
+    flow.advance(at,0,0)
+    assert.ok(flow.accept(0,2,'car',first,5))
+    let stopped=0
+    for(let i=1;i<=300;i++){
+      if(i===2)assert.ok(flow.accept(32,34,'car',side,0))
+      if(i===arrival)assert.ok(flow.accept(2,7,'bus',bus,0))
+      flow.advance(at+i/10,0,0)
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,i>=arrival?3:i>=2?2:1)
+      for(const [j,a] of cars.entries())for(const b of cars.slice(j+1))assert.ok(!overlaps(covers(a)[0],covers(b)[0]))
+      if(cars.every(a=>a.x>12||a.z>12))break
+      stopped=cars.every(a=>a.speed<.05)?stopped+1:0
+      assert.ok(stopped<200&&i<300,JSON.stringify({first,bus,side,arrival,stopped}))
+    }
+  }
 })

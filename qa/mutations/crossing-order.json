@@ -30,5 +30,13 @@
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "the driver who reserved the exit gets through the merge"
+  },
+  {
+    "name": "a merging bus yields to a stopped car denied the crossing",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.merge[t] && c.v[j] < .05 && this.crossingDriver(u) >= 0",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped car without a clear crossing cannot take priority at a merge"
   }
 ]

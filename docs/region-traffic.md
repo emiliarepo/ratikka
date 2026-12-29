@@ -101,6 +101,8 @@ device. Ship this client together with the city containing the access rules and 
   A driver with a grant goes before a stopped queue without one outside the merge.
   The queue may need the very exit the driver holds. A moving car or one already
   committed to the merge still counts when judging braking distance.
+  Cross traffic stopped by the grant cannot take priority over a driver
+  who must clear the merge for the grant holder.
 - A grant to enter a turn and a reservation for a later turn on the same crossing both
   give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
   cyclist check the driver on the approach, in the turn and still clearing the exit.
