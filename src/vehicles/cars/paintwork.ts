@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,attribute,distance,float,floor,instanceColor,luminance,max,min,mix,normalGeometry,positionGeometry,positionLocal,property,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {dress} from '../../render/dress.js'
-import {both,bodyPaint,clearGlass} from '../../render/rainlight/lacquer.js'
+import {bentGlass,both,bodyPaint} from '../../render/rainlight/lacquer.js'
 import {streetLight} from '../../render/lamplight.js'
 import {alloy,chrome,driverShirts,driverSkin,glazing,lens,tailLamp} from './coachwork.js'
 import {glass} from './hull.js'
@@ -19,13 +19,13 @@ type F=Node<'float'>
 function grime(p:Node<'vec3'>,up:F,marks:Node<'vec3'>){
   const own=marks.z.div(7),s=p.z.mul(5.3).add(marks.x)
   const ragged=sin(s).mul(.5).add(sin(s.mul(2.7).add(p.y.mul(9))).mul(.3)).add(sin(s.mul(6.1).sub(p.y.mul(21))).mul(.2))
-  const sill=smoothstep(.16,.92,p.y.add(ragged.mul(.07))).oneMinus()
+  const sill=smoothstep(.12,.74,p.y.add(ragged.mul(.07))).oneMinus()
   // Each wheel throws its water backwards.
   const behind=(z:number)=>smoothstep(.12,.66,vec2(p.z.sub(z),p.y.sub(.4).mul(1.25)).length()).oneMinus()
-  const tail=smoothstep(1.55,2.15,p.z).mul(smoothstep(.35,1.35,p.y).oneMinus())
-  const settled=smoothstep(.5,.95,up).mul(.3)
-  return max(sill.mul(.95),max(max(behind(-.93),behind(1.9)).mul(.8),max(tail.mul(.75),settled)))
-    .add(ragged.mul(.05)).mul(own.mul(.75).add(.25)).clamp(0,.94)
+  const tail=smoothstep(1.7,2.25,p.z).mul(smoothstep(.3,1.15,p.y).oneMinus())
+  const settled=smoothstep(.5,.95,up).mul(.14)
+  return max(sill.mul(.85),max(max(behind(-.93),behind(1.9)).mul(.62),max(tail.mul(.5),settled)))
+    .add(ragged.mul(.05)).mul(own.mul(own).mul(.8).add(.16)).clamp(0,.94)
 }
 
 /** Lacquer for many cars at once. White takes the paint of each car. Glass, tyres and grilles keep their own colour. */
@@ -66,7 +66,7 @@ function lacquer(parked:boolean){
     const placed=step(.5,marks.x)
     film.assign(mix(float(.3),grime(p,spot.w,marks),placed).mul(mix(float(.62),float(1),enamel)).mul(pane.mul(.7).oneMinus()).mul(occupant.oneMinus()))
     // Dust in summer, black slush off a wet street, and salt in the winter.
-    const road=mix(mix(vec3(.2,.172,.135),vec3(.07,.06,.05),carRain),vec3(.36,.37,.385),roofSnow)
+    const road=mix(mix(vec3(.135,.118,.096),vec3(.06,.052,.044),carRain),vec3(.36,.37,.385),roofSnow)
     c.assign(mix(c,road,film.mul(.78)))
     // The road hides much of the sky at the tyre patch and under the sill.
     c.mulAssign(mix(float(1),mix(float(.4),float(1),smoothstep(.02,.5,p.y)),placed))
@@ -93,5 +93,5 @@ export const paintwork=(parked=false)=>parked?(standing??=lacquer(true)):(shared
 /** Tinted glass shows the street, and behind it a dark inside. */
 export function windscreen(parked=false){
   return dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:parked?.8:.5,
-    depthWrite:false,shininess:65,specular:0x263039}),{},clearGlass)
+    depthWrite:false,shininess:65,specular:0x263039}),{},bentGlass)
 }

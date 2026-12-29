@@ -21,9 +21,9 @@ export function surroundings(ray:V3,soft:number){
  * Lacquer over the colour of a car. The view along the surface shows the street,
  * and the view straight at it shows the paint. Tyres and bumpers stay dull.
  */
-const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
+const lacquer=(straight:number,along:number,pane=false,curved=false):Shape=>seen(sum=>{
   // A pane is flat. The round corners of its frame would squeeze the whole sky into one strip of it.
-  const normal=pane?normalFlat:normalView
+  const normal=pane&&!curved?normalFlat:normalView
   const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar()
   const eye=normalize(positionWorld.sub(cameraPosition)).toVar()
   const away=float(1).sub(clamp(dot(eye,face).negate(),0,1)).toVar()
@@ -54,6 +54,8 @@ export const bodyPaint=({pane,occupant,enamel,lamp,flake,film,tint,wet}:Finish)=
   sum.assign(mix(sum,street,share))
 })
 export const clearGlass=lacquer(.044,.69,true)
+/** The same with the gentle bend of a windscreen, for shapes whose normals are those of the glass alone. */
+export const bentGlass=lacquer(.044,.69,true,true)
 export const carPaint=lacquer(.115,.54),carGlass=lacquer(.26,.64,true)
 
 /** Two last words on the light of one material, in this order. */

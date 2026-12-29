@@ -63,31 +63,34 @@ export class Press {
   private readonly u:number[]=[]
   private readonly i:number[]=[]
   private readonly ink=new T.Color()
-  /** A sheet through rows of points, smooth all over. A square may be left out, or have a colour of its own by its column. */
-  sheet(rows:readonly (readonly P[])[],color:number,keep:(column:number,row:number)=>boolean=()=>true){
+  /** A sheet through rows of points, smooth all over. A square may be left out. It still bends its neighbours, unless they are `alone`. */
+  sheet(rows:readonly (readonly P[])[],color:number,keep:(column:number,row:number)=>boolean=()=>true,alone=false){
     const base=this.p.length/3,wide=rows[0].length,points=rows.flat(),normals=points.map(()=>new T.Vector3())
     const a=new T.Vector3(),b=new T.Vector3(),index:number[]=[]
     for(let r=1;r<rows.length;r++)for(let k=1;k<wide;k++){
+      const kept=keep(k-1,r-1)
+      if(alone&&!kept)continue
       const q=[(r-1)*wide+k-1,(r-1)*wide+k,r*wide+k,r*wide+k-1]
       for(const [u,v,w] of [[q[0],q[1],q[2]],[q[0],q[2],q[3]]]){
         const o=points[u],s=points[v],t=points[w]
         a.set(s[0]-o[0],s[1]-o[1],s[2]-o[2]);b.set(t[0]-o[0],t[1]-o[1],t[2]-o[2]);a.cross(b)
         if(a.lengthSq()<1e-14)continue
         for(const j of [u,v,w])normals[j].add(a)
-        if(keep(k-1,r-1))index.push(base+u,base+v,base+w)
+        if(kept)index.push(base+u,base+v,base+w)
       }
     }
     this.ink.set(color)
     points.forEach((q,j)=>{
-      const m=normals[j].normalize()
+      // The other half of the car mirrors this one, and the two meet without a crease.
+      const m=(q[0]===0?normals[j].setX(0):normals[j]).normalize()
       this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b);this.u.push(-1,-1)
     })
     this.i.push(...index)
   }
   /** Both sides of the car from one. */
-  pair(rows:readonly (readonly P[])[],color:number,keep?:(column:number,row:number)=>boolean){
-    this.sheet(rows,color,keep)
-    this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)))
+  pair(rows:readonly (readonly P[])[],color:number,keep?:(column:number,row:number)=>boolean,alone=false){
+    this.sheet(rows,color,keep,alone)
+    this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)),alone)
   }
   /** A flat outline, seen from the side of its normal when it runs anticlockwise. */
   face(points:readonly P[],color:number,plate?:readonly (readonly [number,number])[]){
@@ -192,7 +195,8 @@ const DOOR=4
 /** The windows of a car, to see through. */
 export function coachGlass(car:Coachwork){
   const m=new Press(),pillar=pillars(car)
-  m.pair(cabinRows(car),white,(k,row)=>k!==DOOR&&!pillar(k,row))
+  // The pillars turn away at the corners. Glass that followed them would squeeze the whole sky into its edge.
+  m.pair(cabinRows(car),white,(k,row)=>k!==DOOR&&!pillar(k,row),true)
   return m.geometry()
 }
 /** What the windows show: the dashboard, the seats, and the driver on the left. */
