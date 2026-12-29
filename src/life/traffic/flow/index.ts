@@ -33,6 +33,16 @@ function hash(a:number,b:number,c=0){
   return (h^(h>>>15))>>>0
 }
 const unit=(h:number)=>h/4294967296
+/** Writes these values into the row from here on. Says whether that changed any of them. */
+function lay(row:Float32Array,at:number,values:readonly number[]){
+  let changed=false
+  for(let i=0;i<values.length;i++){
+    const was=row[at+i]
+    row[at+i]=values[i]
+    if(!Object.is(was,row[at+i]))changed=true
+  }
+  return changed
+}
 
 const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
@@ -892,7 +902,7 @@ export class Flow{
     if(!c.open)return
     this.revision++
     row.course=c
-    const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
+    const touched=new Set<number>(),moved=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
     for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)
       for(let i=this.head[on];i>=0;i=this.behind[i])if(!was.some(w=>w.i===i))was.push({i,at:this.placed(i)})
     for(const k of row.links){
@@ -901,7 +911,7 @@ export class Flow{
       const at=l.first[k]
       // Loading a tile can move a queue sideways onto a track. Keep the old
       // alignment under those drivers until they leave, but take the new heights.
-      l.y.set(line.y,at)
+      let changed=lay(l.y,at,line.y)
       if(this.tracks&&this.head[k]>=0){
         const zones=this.tracks.zones(line)
         for(let i=this.head[k];i>=0;i=this.behind[i]){
@@ -912,7 +922,13 @@ export class Flow{
           }
         }
       }
-      if(!this.refit.has(k)){l.x.set(line.x,at);l.z.set(line.z,at)}
+      if(!this.refit.has(k)){
+        if(lay(l.x,at,line.x))changed=true
+        if(lay(l.z,at,line.z))changed=true
+      }
+      // Most roads beside new ground lie where they lay. Their turns and crossings stay as they are.
+      if(!changed)continue
+      moved.add(k)
       for(const t of [...this.turns[k],...this.entries[k]])touched.add(t)
     }
     for(const t of touched){
@@ -940,7 +956,7 @@ export class Flow{
         l.z[at+i]=line.z[j]+(line.z[j+1]-line.z[j])*u
       }
     }
-    for(const k of [...row.links,...touched])this.crossings(k)
+    for(const k of [...moved,...touched])this.crossings(k)
     // The lane may lie elsewhere now. Cars on it are not to jump there.
     if(!this.settle)for(const {i,at} of was){
       const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
