@@ -20,7 +20,7 @@ const ON_LEVER=new Quaternion().setFromEuler(new Euler(-Math.PI/2+.32,.12,0,'YXZ
 const NECK=new Vector3(0,-.37,-.2),WIDE=.19
 /** What a finger, two fingers with the thumb, and the palm touch with, from the middle of the hand. */
 const touch={point:tipOf(grasps.point,0),pinch:tipOf(grasps.pinch,0).add(tipOf(grasps.pinch,4)).multiplyScalar(.5),palm:new Vector3(0,-.02,-.001)}
-const at=new Vector3(),ahead=new Vector3(),up=new Vector3(),side=new Vector3(),axis=new Vector3(),shoulder=new Vector3(),seen=new Vector3(),turn=new Quaternion(),spin=new Quaternion(),basis=new Matrix4()
+const at=new Vector3(),ahead=new Vector3(),up=new Vector3(),side=new Vector3(),axis=new Vector3(),shoulder=new Vector3(),corner=new Vector3(),below=new Vector3(),seen=new Vector3(),turn=new Quaternion(),spin=new Quaternion(),basis=new Matrix4()
 /** How far the hand bends towards the panel to press or to turn something, in radians. */
 const DIP={point:.17,pinch:.3}
 const mixed:number[]=[]
@@ -28,6 +28,27 @@ const between=(a:Grasp,b:Grasp,t:number)=>{
   for(let i=0;i<a.length;i++)mixed[i]=lerp(a[i],b[i],t)
   return mixed
 }
+/** The same grasp with the first finger up. */
+const lifted=(hold:number[],up:number)=>{
+  hold[0]-=up
+  return hold
+}
+
+/** What a hand does that has nothing to do: how far it lies aside and towards the body in metres, how far the fingers close from 0 to 1, and how
+ * far the first of them is up in radians. */
+interface Ease {aside:number;back:number;close:number;up:number}
+const ease=(close=0,up=0,aside=0,back=0):Ease=>({aside,back,close,up}),still=ease()
+/** While the vehicle stands, the hand on the lever or the free one moves after so many seconds, and takes so long. */
+const fidgets:readonly {wait:number;free?:boolean;to:Ease;time:number}[]=[
+  {wait:6,to:ease(.6),time:.5},
+  {wait:3.4,to:ease(.6,.42),time:.1},{wait:.12,to:ease(.6),time:.08},{wait:.14,to:ease(.6,.42),time:.1},{wait:.12,to:ease(.6),time:.08},
+  {wait:5,free:true,to:ease(.45,0,.026,.012),time:.55},
+  {wait:7,to:ease(.1),time:.6},
+  {wait:4,free:true,to:ease(.2,.3,.026,.012),time:.12},{wait:.15,free:true,to:ease(.2,0,.026,.012),time:.1},
+  {wait:6,free:true,to:still,time:.5}
+]
+/** Seconds after a stop until the driver turns to the next page, and how old the coffee of a trip is that has only begun. */
+const PAGE=2.2,NEW=3
 
 /** The top of a switch and the way in which it is pushed. */
 function topOf({rest:{position},travel,axis:out=[0,0,1]}:Part){
@@ -47,7 +68,7 @@ export interface Trip {speed?:number;springs?:Springs;coffee?:Coffee;cold?:boole
 /** Whoever sits in the cab that the player looks out of. There is never more than one. */
 class Driver{
   cab?:Cab
-  private readonly hands=[false,true].map(right=>({limb:new Limb(right),errands:[] as Errand[],shoulder:new Vector3()}))
+  private readonly hands=[false,true].map(right=>({limb:new Limb(right),errands:[] as Errand[],shoulder:new Vector3(),ease:still}))
   /** Whether the right hand has the lever, how firmly, and what the eye and the lever were at the last look. */
   private right=false
   private firm=0
@@ -57,6 +78,12 @@ class Driver{
   private tall=false
   private camera?:PerspectiveCamera
   private springs?:Springs
+  /** Seconds since the hands last had something to do, and what they do next to pass the time. */
+  private idle=0
+  private next=0
+  /** Whether another trip has begun since the running sheet was turned, and whether the free hand has its page. */
+  private due=false
+  private page?:'reached'|'taken'
   /** The switch that the player pointed at. */
   wanted?:Part
 
@@ -74,12 +101,15 @@ class Driver{
       if(cab)springs?.shake(cab.loose,cab)
     }
     if(cab){
+      if(coffee&&coffee!==cab.loose.poured&&coffee.age<NEW)this.due=cab.loose.pages.length>1
       cab.loose.poured=coffee
       cab.loose.cold=cold
     }
     if(cab===this.cab&&tall===this.tall)return
     for(const {errands} of this.hands)for(const {part} of errands.splice(0))this.leave(part)
     this.cab?.look(false,false)
+    this.page=undefined
+    this.idle=0
     this.cab=cab
     this.tall=tall
     cab?.look(true,tall)
@@ -138,8 +168,12 @@ class Driver{
   }
   /** Set the goal of a hand on a switch. */
   private aim(i:number,{part,top,into,since,from}:Errand){
-    const {limb,shoulder}=this.hands[i],s=limb.right?-1:1,way=part.action==='emergency'?'palm':part.pivot?'pinch':'point'
-    const down=part.pivot?0:part.pushed*at.fromArray(part.travel??[0,0,0]).length()
+    if(part.pivot)this.hold(i,'pinch',top,into,0,since<0?0:(part.value-from)*(part.swing??0)*.7)
+    else this.hold(i,part.action==='emergency'?'palm':'point',top,into,part.pushed*at.fromArray(part.travel??[0,0,0]).length())
+  }
+  /** Hold a hand to a place that it touches along `into`, so far down and rolled over by so much. */
+  private hold(i:number,way:keyof typeof touch,top:Vector3,into:Vector3,down=0,roll=0){
+    const {limb,shoulder}=this.hands[i],s=limb.right?-1:1
     ahead.copy(top).sub(shoulder).setY(0).normalize()
     if(way==='palm')up.copy(into).negate()
     else{
@@ -148,7 +182,7 @@ class Driver{
       up.set(0,Math.cos(rise),0).addScaledVector(ahead,-Math.sin(rise))
     }
     ahead.addScaledVector(up,-ahead.dot(up)).normalize()
-    if(part.pivot&&since>=0)up.applyAxisAngle(ahead,-(part.value-from)*(part.swing??0)*.7)
+    if(roll)up.applyAxisAngle(ahead,-roll)
     turn.setFromRotationMatrix(basis.makeBasis(side.crossVectors(ahead,up),ahead,up))
     at.copy(touch[way])
     at.x*=s
@@ -157,7 +191,7 @@ class Driver{
   }
   /** Set the goal of a hand that has nothing to press. */
   private home(i:number){
-    const {limb}=this.hands[i],{cab,lever,firm}=this,holds=limb.right===this.right,rest=cab?.rest
+    const {limb,ease:{aside,back,close,up:finger}}=this.hands[i],{cab,lever,firm}=this,holds=limb.right===this.right,rest=cab?.rest
     const angle=(lever?.value??0)*(lever?.swing??0)
     axis.fromArray(lever?.axis??[1,0,0]).normalize()
     if(holds&&lever?.grip){
@@ -170,7 +204,7 @@ class Driver{
       if(!wheel)turn.premultiply(spin.setFromAxisAngle(axis,angle*.7))
       at.fromArray(lever.grip).sub(up.fromArray(lever.pivot??[0,0,0])).applyAxisAngle(axis,angle).add(up)
       at.y+=.004
-      limb.aim(at,turn,wheel?between(grasps.ease,grasps.rim,firm):between(grasps.loose,grasps.grip,firm))
+      limb.aim(at,turn,lifted(wheel?between(grasps.ease,grasps.rim,Math.max(firm,close)):between(grasps.loose,grasps.grip,Math.max(firm,close)),finger))
     }else if(rest){
       at.fromArray(rest.at)
       turn.fromArray(rest.turn)
@@ -179,12 +213,13 @@ class Driver{
         at.sub(up.fromArray(lever?.pivot??[0,0,0])).applyAxisAngle(axis,angle*.35).add(up)
         turn.premultiply(spin.setFromAxisAngle(axis,angle*.2))
       }
-      if(rest.on!=='desk')at.addScaledVector(side.set(0,0,1).applyQuaternion(turn),-.0095)
-      limb.aim(at,turn,rest.on==='desk'?grasps.rest:between(grasps.ease,grasps.rim,rest.on==='wheel'?firm:.25))
+      if(rest.on==='desk')at.add(side.set(limb.right?aside:-aside,-back,0).applyQuaternion(turn))
+      else at.addScaledVector(side.set(0,0,1).applyQuaternion(turn),-.0095)
+      limb.aim(at,turn,lifted(rest.on==='desk'?between(grasps.rest,grasps.ease,close):between(grasps.ease,grasps.rim,Math.max(rest.on==='wheel'?firm:.25,close)),finger))
     }else{
       // Nothing to rest on: the hand lies in the lap.
-      at.set(shoulder.x+(limb.right?-.06:.06),shoulder.y-.48,shoulder.z-.05)
-      limb.aim(at,turn.copy(ON_LEVER),grasps.rest)
+      at.set(shoulder.x+(limb.right?aside-.06:.06-aside),shoulder.y-.48,shoulder.z-.05+back)
+      limb.aim(at,turn.copy(ON_LEVER),lifted(between(grasps.rest,grasps.ease,close),finger))
     }
   }
   /** Where a hand is on its errand, `dt` later. */
@@ -206,6 +241,50 @@ class Driver{
     errands.shift()
     this.send(i)
   }
+  /** Set the goal of a hand that holds the first page of the running sheet near its lower corner. */
+  private pinch(i:number){
+    this.cab?.loose.pages[0]?.edge(this.hands[i].limb.right,corner,below)
+    this.hold(i,'pinch',corner,below)
+  }
+  /** Pull the first page out and push it back in below the others. It goes on by itself when something calls the hand away. */
+  private leaf(i:number){
+    const {cab}=this
+    if(!cab)return
+    if(this.page==='reached'&&this.hands[i].limb.arrived){
+      cab.loose.leaf()
+      this.page='taken'
+    }else if(this.page==='taken'&&!cab.loose.leafing){
+      this.page=undefined
+      return this.send(i)
+    }
+    this.pinch(i)
+  }
+  /** Something to do for hands that have nothing to do. */
+  private fidget(dt:number){
+    const {hands}=this,free=Number(!this.right)
+    if(this.page||hands.some(({errands})=>errands.length))this.idle=0
+    else if(this.speed>.1){
+      this.idle=0
+      for(const [i,hand] of hands.entries())if(hand.ease!==still){
+        hand.ease=still
+        this.send(i)
+      }
+    }else this.idle+=dt
+    if(this.due&&this.idle>PAGE&&this.springs&&!this.tall){
+      this.due=false
+      this.page='reached'
+      this.pinch(free)
+      return hands[free].limb.go(.5,.03,true)
+    }
+    const {wait,free:other=false,to,time}=fidgets[this.next]
+    if(this.idle<wait)return
+    this.idle=0
+    this.next=(this.next+1)%fidgets.length
+    const i=other?free:1-free
+    hands[i].ease=to
+    this.home(i)
+    hands[i].limb.go(time,time>.3?.012:0,true)
+  }
   live(eye:Vector3,dt:number,speed:number){
     const {cab,lever}=this
     if(!cab)return
@@ -218,6 +297,7 @@ class Driver{
     // A picture that looks down to the knees would show them. Whoever sits upright has them farther back.
     if(this.tall)shoulder.z+=.12
     const goal=value<-.02?.8-.2*value:value>.02?.6:0,firm=fresh?goal:this.firm+(goal-this.firm)*-Math.expm1(-dt*7)
+    this.fidget(dt)
     let moved=fresh||value!==this.value||Math.abs(firm-this.firm)>1e-4
     this.firm=firm
     this.value=value
@@ -229,10 +309,12 @@ class Driver{
       limb.shoulder.copy(to)
       if(limb.right)limb.shoulder.x*=-1
       this.work(i,dt)
+      const leafs=this.page&&(i===1)!==this.right
       if(errands[0])this.aim(i,errands[0])
+      else if(leafs)this.leaf(i)
       else this.home(i)
       if(fresh)limb.jump()
-      if(errands[0]||!limb.arrived)moved=true
+      if(errands[0]||leafs||!limb.arrived)moved=true
       limb.step(dt)
     }
     // Nothing is worked out or sent while nothing moves.
