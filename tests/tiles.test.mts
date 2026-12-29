@@ -515,3 +515,27 @@ test('a jump underground leaves the landmark in the queue until the street is vi
   assert.equal(t,4)
   assert.ok(work.idle)
 })
+
+test('the ground ends at each side of a wall at all three detail levels',()=>{
+  const n=2*(192*20+20)
+  // Two cuts share the diagonal at (20.5,20.5). The east shelf is 2 m higher.
+  const splitGround=[
+    [n,20,20,0,20,21,0,20.5,20.5,0, 20,20,0,20.5,20.5,0,20.5,20,0, 20.5,20,2,20.5,20.5,2,21,20,2],
+    [n+1,20,21,0,20.5,21,0,20.5,20.5,0, 20.5,21,2,21,21,2,21,20,2, 20.5,21,2,21,20,2,20.5,20.5,2]
+  ]
+  const tile=hydrate({...plain,i:0,k:0,plants:[],splitGround})
+  const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
+  for(const level of [0,1,2] as const){
+    const mesh=kit.create(tile,level)
+    mesh.updateMatrixWorld()
+    for(const z of [20.1,20.8])for(const x of [20.49,20.51]){
+      const ray=new Raycaster(new Vector3(x,10,z),new Vector3(0,-1,0))
+      const expected=x<20.5?0:2
+      assert.equal(localSurface(tile,x,z).y,expected)
+      assert.ok(Math.abs(ray.intersectObject(mesh)[0].point.y-expected)<1e-5)
+    }
+    mesh.geometry.dispose()
+  }
+  for(const bad of [[splitGround[0],splitGround[0]],[[n,1,2,3]],[[n,0,0,1,0,1,1,1,0,1]]])
+    assert.throws(()=>hydrate({...plain,splitGround:bad}))
+})

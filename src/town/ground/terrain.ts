@@ -110,6 +110,10 @@ export function walled({h,shift}:Pick<HeightField,'h'|'shift'>,step:number){
     for(const k of new Set([Math.ceil(z/step)-1,Math.floor(z/step)]))for(const i of new Set([Math.ceil(x/step)-1,Math.floor(x/step)]))
       if(i>=0&&k>=0&&i<side&&k<side)cells.add(k*side+i)
   }
+  if(shift?.split)for(const n of shift.split.keys()){
+    const x=Math.floor(n/2)%192,z=Math.floor(n/384)
+    mark(x,z);mark(x+1,z+1)
+  }
   if(shift)for(const n of shift.points.keys())mark(n%193,Math.floor(n/193))
   for(let z=0,n=0;z<193;z++)for(let x=0;x<193;x++,n++){
     if(x<192&&Math.abs(h[n+1]-h[n])>CLIFF){mark(x,z);mark(x+1,z)}
@@ -141,7 +145,7 @@ function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.Buffe
       pos.push(tile.x+x+sx,h[n]*.01,tile.z+z+sz)
       norm.push(...wallNormal(h,x,z))
     }
-    const at=first+made.size
+    const at=first+pos.length/3-1
     made.set(n,at)
     return at
   }
@@ -150,7 +154,21 @@ function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.Buffe
     const i=cell%side*step,k=Math.floor(cell/side)*step
     for(let z=k;z<k+step;z++)for(let x=i;x<i+step;x++){
       const a=vertex(x,z),b=vertex(x+1,z),c=vertex(x,z+1),d=vertex(x+1,z+1)
-      faces.push(a,c,b,b,c,d)
+      const n=(z*192+x)*2
+      if(!shift?.split){faces.push(a,c,b,b,c,d);continue}
+      for(let side=0;side<2;side++){
+        const rows=shift.split.get(n+side)
+        if(!rows){if(side)faces.push(b,c,d);else faces.push(a,c,b);continue}
+        for(let j=0;j<rows.length;j+=9){
+          const p=new T.Vector3(rows[j],rows[j+2],rows[j+1]),q=new T.Vector3(rows[j+3],rows[j+5],rows[j+4]),r=new T.Vector3(rows[j+6],rows[j+8],rows[j+7])
+          const normal=T.Triangle.getNormal(p,q,r,new T.Vector3())
+          for(const pt of [p,q,r]){
+            faces.push(first+pos.length/3)
+            pos.push(tile.x+pt.x,pt.y,tile.z+pt.z)
+            norm.push(normal.x,normal.y,normal.z)
+          }
+        }
+      }
     }
   }
   const joined=(a:ArrayLike<number>,b:number[])=>{
@@ -163,7 +181,7 @@ function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.Buffe
   g.setAttribute('normal',joined(normal,norm))
   const ball=g.boundingSphere!,p=new T.Vector3()
   for(let i=0;i<pos.length;i+=3)ball.radius=Math.max(ball.radius,p.fromArray(pos,i).distanceTo(ball.center))
-  g.setIndex(new T.BufferAttribute(first+made.size>65535?new Uint32Array(faces):new Uint16Array(faces),1))
+  g.setIndex(new T.BufferAttribute(first+pos.length/3>65535?new Uint32Array(faces):new Uint16Array(faces),1))
 }
 /** Light the points beside a wall as the ground they belong to: leave the drop of the wall out of the slope. */
 function wallNormal(h:ArrayLike<number>,x:number,z:number):[number,number,number]{
@@ -474,7 +492,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
     const g=geometry(tile,nearStep,span,span,false,0,0,boundary,step)
-    if(nearStep>1){
+    if(nearStep>1||tile.shift?.split){
       const cells=walled(tile,nearStep)
       if(cells.size)refine(tile,nearStep,cells,g)
     }

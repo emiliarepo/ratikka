@@ -36,6 +36,10 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 
 For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](terrain.md).
 
+### Ground beside retaining walls
+
+An optional `splitGround` row replaces one terrain triangle. Its first number is twice the row-major cell index on the 192 m grid, plus 0 for the northwest triangle or 1 for the southeast triangle. The rest are triples of local x, local z and N2000 height in metres, three vertices per face. The two sides of a wall share positions along the cut but have their own heights. The tile reader, terrain mesh, foot placement and street scan must use the same triangles. Keep the ordinary grid at tile edges and preserve mapped paths.
+
 ### Web tile heights
 
 The compiler emits the signed `h` grid. For the web edition, `city.json` advertises `"tileHeights":"hPlanes"`. Each downloaded tile has exactly one of `h` and `hPlanes`. The two representations give identical heights, including the shared border vertices. Other tile fields retain their original values. Save a compact tile as `.local/tile.rc`. Run this example from the repository root with the project Python environment.
