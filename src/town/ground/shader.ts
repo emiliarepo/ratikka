@@ -55,7 +55,9 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
-  lean:property('vec2','groundLean'),tar:hold('groundTar')}
+  lean:property('vec2','groundLean'),tar:hold('groundTar'),
+  /** The share of the sky that what stands on the ground leaves to it. */
+  contact:hold('groundContact')}
 
 export function createGround(u:GroundUniforms){
   const {rain,snow,sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
@@ -353,7 +355,7 @@ export function createGround(u:GroundUniforms){
         // Rubber polishes the aggregate pale on a dry street. Water
         // lies deepest in those same tracks and darkens them first.
         const scoured=select(id.equal(7),dry,0)
-        const wheel=mix(polish.mul(-.61),smoothstep(.049,.54,polish).mul(.47),scoured)
+        const wheel=mix(polish.mul(-.61),smoothstep(.049,.54,polish).mul(.11),scoured)
         a.assign(grit.add(1).mul(wheel.add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // The wear map includes sealed utility cuts. Keep both layers
@@ -370,8 +372,9 @@ export function createGround(u:GroundUniforms){
             const line=mix(smoothstep(.23,.61,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).add(two.y.sub(128/255).mul(dry).mul(.67)).mul(old).clamp(-.31,.27).toVar()
             const oil=smoothstep(.49,.81,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(mix(polish,polish.oneMinus(),dry))
-            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.88).add(1)).mul(oil.mul(-.45).add(1)))
-            look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
+            // Old tar is worn grey by the tyres. It shows by its smooth skin more than by its colour.
+            a.mulAssign(mended.mul(.8).add(1).mul(line.mul(-.3).add(1)).mul(oil.mul(-.16).add(1)))
+            look.tar.assign(max(line.mul(.8),clamp(mended.mul(-1.6),0,.5)))
           })
         })
         look.tar.assign(max(look.tar,polish.mul(.58)))
@@ -446,7 +449,7 @@ export function createGround(u:GroundUniforms){
             const crown=one.sub(recess).mul(rolling)
             const bed=smoothstep(.16,.66,tread).mul(close)
             const tar=smoothstep(.39,.8,tread).mul(close).mul(speck.mul(.4).add(.8)).toVar()
-            const worn=mix(vec3(.74,.79,.84),vec3(.39,.42,.45),stain)
+            const worn=mix(vec3(.96,.965,.97),vec3(.84,.85,.86),stain)
             seen.rgb.mulAssign(mix(vec3(1),worn,crown))
             seen.rgb.mulAssign(vec3(1).sub(bed.mul(.10)).sub(vec3(.5,.61,.66).mul(tar)))
             // The steel channels carry water along the worn edges. Keep
@@ -960,14 +963,11 @@ export function createGround(u:GroundUniforms){
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
     const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
-    // Under a bright cloud ceiling the street absorbs more light than
-    // the kerb. Keep the cool skylight out of the dry asphalt binder.
+    // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
-    const binder=among(id,7,13,22,24,25)
-    const stone=select(among(id,6,10,11,12),.76,1)
-    const tone=select(binder,vec3(.493,.461,.429),vec3(stone))
-    albedo.mulAssign(mix(vec3(1),tone,diffuse))
-    albedo.mulAssign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
+    albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
+    // The foot of a wall sees less sky, but no less sun.
+    look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
@@ -984,7 +984,9 @@ export function createGround(u:GroundUniforms){
       const {fill,visible}=streetLight(u,world)
       return vec4(fill,visible)
     })()):null
-    light.indirectDiffuse.mulAssign(street?street.xyz:varying(Fn(()=>streetFill(u,world))()))
+    light.indirectDiffuse.mulAssign((street?street.xyz:varying(Fn(()=>streetFill(u,world))())).mul(look.contact))
+    const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
+    light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.01),()=>{
       // The sky sets the colour of the diffuse bounce from snow.
@@ -1001,10 +1003,10 @@ export function createGround(u:GroundUniforms){
       // visible under skylight, but leave lamps and the film of rain alone.
       const shelter=max(look.binder,look.granite.mul(.69)).mul(one.sub(smoothstep(.005,.046,luminance(light.directDiffuse))))
         .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(lies)).toVar()
-      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter)
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter).mul(one.sub(u.clearDay)).toVar()
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
-      sky.mulAssign(shelter.mul(.81).add(1))
+      sky.mulAssign(shelter.mul(.81).mul(one.sub(u.clearDay)).add(1))
       if(street){
         // At either end of a passage the roof occupies less of the sky.
         // Return soft daylight to dry asphalt only where the sun misses it.
@@ -1028,8 +1030,7 @@ export function createGround(u:GroundUniforms){
       // Use the same filtered slope as the normal so the shadow dies with it.
       const slope=dot(look.lean,u.sunDir.xz)
       const shade=clamp(slope.mul(1.65).sub(look.recess.mul(.64)),-.8,.34)
-      const cool=mix(vec3(.74,.87,1.08),vec3(.46,.69,1.12),look.recess)
-      light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
+      light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).add(1))
     })
     addLamplight(light,world,vec3(0,1,0))
     // The phone adds lamp pools here. Let the same ridges and wheel

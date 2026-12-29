@@ -2,14 +2,17 @@ import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
 
 /* The colours of the air and the balance of sun and shade by the height of the sun, for every hour, season and weather. Nothing else decides them. */
 
-/** `away` is the edge of the sky opposite the sun, `near` the edge below it, and `belt` the rose band that stands over the shadow of the earth. */
-const COLOURS=['top','mid','away','near','belt','cloudLight','cloudShade'] as const
+/** `away` is the edge of the sky opposite the sun, `near` the edge below it, and `belt` the rose band that stands over the shadow of the earth.
+ * `wide` and `close` are the light that the haze throws forward, far and near around the sun. */
+const COLOURS=['top','mid','away','near','belt','cloudLight','cloudShade','wide','close'] as const
 /** How strong that band is, how narrow the warm side is and how fast it ends upwards. */
 const NUMBERS=['band','reach','climb'] as const
+/** The tables below paint the first seven. Only a clear day has the light around the sun. */
+const PAINTED=7
 export type Air=Record<typeof COLOURS[number],Color>&Record<typeof NUMBERS[number],number>
 type Row=readonly [degrees:number,...colours:number[]]
 const rows=(table:readonly Row[])=>table.map(([degrees,...rest])=>({degrees,
-  colours:rest.slice(0,COLOURS.length).map(hex=>new Color(hex)),numbers:rest.slice(COLOURS.length)}))
+  colours:COLOURS.map((_,i)=>new Color(i<PAINTED?rest[i]:0)),numbers:rest.slice(PAINTED)}))
 
 //    sun   top      mid      away     near     belt     lit cloud shade    band reach climb
 const CLEAR=rows([
@@ -19,8 +22,6 @@ const CLEAR=rows([
   [-2,0x173c74,0x356699,0x6080ab,0xf6a67c,0xa08ca6,0xd08e80,0x434e78,.35,4,7.5],
   [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xffae76,0x505670,.4,3.4,6.5],
   [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffc692,0x626b84,.25,3,5.5],
-  [20,0x2f68a8,0x6ba1d2,0xc6d8e6,0xf6e6cc,0xc6d8e6,0xfaf3e8,0x809ab8,0,3,5.5],
-  [45,0x2965a6,0x649fd4,0xcadce9,0xeae8de,0xcadce9,0xf6f7f6,0x819bb9,0,3,5],
 ])
 // Around midsummer the sun only dips below the edge and moves along it, so half of the sky stays lit and no eye gets used to the dark.
 const WHITE=rows([
@@ -48,9 +49,6 @@ const OPEN=beams([
   [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1],
   [4,0xffab62,5.7,0x91baf1,0x968e92,1.48,1.01],
   [10,0xffbf80,6.1,0x98bff4,0xa39ca0,1.52,1.03],
-  [20,0xffe0bc,5,0xaac8f0,0xc6af9a,1.4,1.12],
-  [35,0xffead0,4.8,0xb3d0f5,0xc8b39e,1.42,1.16],
-  [52,0xfff1de,4.7,0xb8d5f9,0xc8b39e,1.46,1.15],
 ])
 const SUMMER=beams([
   [-9,0x9abbee,0,0x98b7f0,0xa59db6,1.78,1.08],
@@ -72,25 +70,9 @@ function beam(table:typeof OPEN,degrees:number,out:Beam){
   for(const name of ['sunPower','skyPower','film'] as const)out[name]=MathUtils.lerp(a[name],b[name],t)
   return out
 }
-const tint=new Color(),openSky=new Color(0xb7d8ff),paving=new Color(0x9caec9),direct=new Color(0xfffaf2)
-/** The shaded side of an open street sees cool sky above and less reflected
- * light from below. The opposite side takes most of its light from the sun. */
-export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number,directOutput:boolean){
-  // Without a bounce grid, this is all the light a shaded wall receives.
-  const shade=directOutput?clear*.27:clear
-  fill.color.multiply(tint.set(0xffffff).lerp(openSky,shade))
-  fill.groundColor.multiply(tint.set(0xffffff).lerp(paving,shade))
-  fill.intensity*=1-.32*shade
-  sun.color.multiply(tint.set(0xffffff).lerp(direct,clear))
-  sun.intensity*=1+.045*clear
-}
-/** Blue sky seen between buildings and the light below a snow cloud.
- * Derive the fill from the same dome as the wet ground and the glazing. */
-export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,clear:number,squall:number){
-  air.top.lerp(tint.setHex(0x235ca2),.73*clear)
-  air.mid.lerp(tint.setHex(0x458ed0),.72*clear)
-  air.away.lerp(tint.setHex(0xe4ded3),.29*clear)
-  air.cloudShade.lerp(tint.setHex(0x6a83a1),.47*clear)
+const tint=new Color()
+/** The light below a snow cloud. Derive the fill from the same dome as the wet ground and the glazing. */
+export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,squall:number){
   if(squall<=0)return
   air.top.lerp(tint.setHex(0x748caa),.84*squall)
   air.mid.lerp(tint.setHex(0x88aace),1.25*squall)
@@ -106,6 +88,7 @@ const otherBeam=blankBeam()
 export function beamAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Beam){
   beam(OPEN,degrees,out)
   if(degrees<0)blendBeam(out,beam(SUMMER,degrees,otherBeam),whiteNight(midnight))
+  if(risen(degrees))blendBeam(out,clearDay(degrees).beam,risen(degrees))
   return blendBeam(out,beam(CLOSED,degrees,otherBeam),grey)
 }
 function blendBeam(out:Beam,to:Beam,share:number){
@@ -114,7 +97,7 @@ function blendBeam(out:Beam,to:Beam,share:number){
   return out
 }
 
-export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),band:0,reach:3,climb:5})
+export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),wide:new Color(),close:new Color(),band:0,reach:3,climb:5})
 function read(table:typeof CLEAR,degrees:number,out:Air){
   const i=MathUtils.clamp(table.findIndex(row=>row.degrees>degrees)<0?table.length-1:table.findIndex(row=>row.degrees>degrees),1,table.length-1)
   const a=table[i-1],b=table[i],t=MathUtils.clamp((degrees-a.degrees)/(b.degrees-a.degrees),0,1)
@@ -127,22 +110,62 @@ function toward(out:Air,to:Air,share:number){
   for(const name of COLOURS)out[name].lerp(to[name],share)
   for(const name of NUMBERS)out[name]+=(to[name]-out[name])*share
 }
+
+/* A clear day, from the scattering of air, haze and ozone in twelve colours of light, white balanced for a high sun:
+ * `scripts/clear_sky.py` prints the rows. The light of the sun and of the whole sky on a surface that faces them, then
+ * the dome as `Air` names it. The proportions are the real ones: at noon open ground in the sun gets 4.4 times the light of
+ * open ground in the shade, and shade is as blue as the sky. Only the level is ours. It follows the height of the sun, so
+ * that one exposure fits the sunlit street all day. */
+type Three=readonly [number,number,number]
+type Clear=readonly [degrees:number,sun:Three,sky:Three,top:Three,mid:Three,away:Three,near:Three,wide:Three,close:Three,reach:number,climb:number]
+const DAY:readonly Clear[]=[
+  [14,[15.1,11.3,5.93],[2.26,2.81,3.71],[.199,.336,.664],[.746,1.23,1.85],[.866,.796,.616],[5.59,3.74,1.17],[.43,.629,.859],[4.33,4.49,3.55],15.4,5.3],
+  [20,[14.3,11.7,7.58],[2.13,2.72,3.73],[.174,.295,.604],[.625,1.05,1.7],[.818,.801,.696],[4.8,3.72,1.84],[.373,.544,.779],[3.93,4.35,4.1],13.9,4.6],
+  [30,[14.1,12.4,9.38],[2.17,2.84,4.09],[.168,.282,.589],[.571,.978,1.69],[.846,.864,.825],[4.43,3.99,2.81],[.367,.531,.806],[3.92,4.55,4.92],11.7,3.4],
+  [40,[14.7,13.4,10.9],[2.35,3.12,4.61],[.179,.294,.604],[.57,.987,1.77],[.937,.971,.964],[2.58,2.54,2.12],[.408,.602,.998],[4.29,4.99,5.55],9.3,2.3],
+  [52,[16.5,15.4,13.2],[2.73,3.66,5.54],[.223,.352,.692],[.592,1.04,1.94],[1.15,1.2,1.22],[1.61,1.75,1.75],[.443,.683,1.25],[5.07,5.85,6.51],6.7,1.1],
+]
+/** What the film makes of that level. */
+const DAY_FILM=1
+const clearAir=blankAir(),clearBeam=blankBeam()
+/** How far the sun is up for the light of a clear day. Below, the painted tables hold. */
+export const risen=(degrees:number)=>MathUtils.smoothstep(degrees,7,18)
+/** Take the largest channel out of a light, as its power. */
+function power(c:Color){
+  const most=Math.max(c.r,c.g,c.b)
+  c.multiplyScalar(1/most)
+  return most
+}
+function clearDay(degrees:number){
+  const above=DAY.findIndex(row=>row[0]>degrees),i=above<0?DAY.length-1:Math.max(1,above),a=DAY[i-1],b=DAY[i]
+  const t=MathUtils.clamp((degrees-a[0])/(b[0]-a[0]),0,1),air=clearAir,beam=clearBeam
+  for(const [out,k] of [[beam.sun,1],[beam.sky,2],[air.top,3],[air.mid,4],[air.away,5],[air.near,6],[air.wide,7],[air.close,8]] as const)
+    out.setRGB(...a[k]).lerp(tint.setRGB(...b[k]),t)
+  // What stands in the street sees sunlit paving and walls below the roofs.
+  beam.ground.copy(beam.sun).multiplyScalar(Math.sin(degrees*MathUtils.DEG2RAD)).add(beam.sky).multiplyScalar(.18)
+  // Lit cloud is a white wall in the sun. Its base is a grey one over the city.
+  const white=tint.setRGB(1,1,1).multiplyScalar(beam.sun.g)
+  air.cloudLight.copy(beam.sun).lerp(white,.6).multiplyScalar(.25)
+  air.cloudShade.copy(beam.sky).lerp(white.setRGB(1,1,1).multiplyScalar(beam.sky.g),.4).multiplyScalar(.24)
+  air.belt.copy(air.away)
+  air.band=0
+  air.reach=MathUtils.lerp(a[9],b[9],t)
+  air.climb=MathUtils.lerp(a[10],b[10],t)
+  beam.sunPower=power(beam.sun)
+  beam.skyPower=power(beam.sky)
+  beam.ground.multiplyScalar(1/beam.skyPower)
+  beam.film=DAY_FILM
+  return {air,beam}
+}
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
-const other=blankAir(),midBlue=new Color(0xc0ddf4),topBlue=new Color(0xb6cdf0)
+const other=blankAir()
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
-export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air,clear=0){
+export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
+  if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
-  // Daylight deepens the blue overhead while the horizon stays pale.
-  if(clear>0){
-    out.mid.multiply(tint.set(0xffffff).lerp(midBlue,clear))
-    out.top.multiply(tint.set(0xffffff).lerp(topBlue,clear))
-    // Thin haze scatters more light low in the sky.
-    out.mid.lerp(out.away,.27*clear)
-    out.top.lerp(out.mid,.12*clear)
-  }
   return out
 }

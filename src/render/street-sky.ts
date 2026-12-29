@@ -155,15 +155,10 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const storeys=normal?smoothstep(5,21,height).oneMinus():lower
   const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
-  // The film pass returns light from the street. On the direct path
-  // restore the blue skylight lost when metering the open sun instead.
-  // Walls see warmer pavement as well as sky. Too much blue here
-  // bleaches the yellow out of sunlit plaster.
-  const direct=normal?vec3(3.97,3.83,3.2):vec3(3.56,4.04,4.7)
-  const clear=mix(direct,vec3(2.3,2.13,1.97),smoothstep(0,.5,u.film))
-  const reflected=mix(vec3(1.33,1.29,1.18),clear,smoothstep(.06,1,u.sunBright)).mul(noon)
+  const reflected=vec3(1.33,1.29,1.18).mul(noon)
   const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
-  return {fill:mix(vec3(1),fill,reach),visible:t.r.mul(coverage).oneMinus()}
+  // With the light pass the grid of bounced light already knows the houses. On a clear day leave it to that.
+  return {fill:mix(vec3(1),fill,reach.mul(u.clearDay.mul(smoothstep(0,.5,u.film)).oneMinus())),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.

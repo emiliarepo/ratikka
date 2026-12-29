@@ -46,7 +46,7 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
   const air=mix(tint,u.horizon,layer)
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
-  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(sun)),depth)
+  return fog(mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),depth)
 }
 
 /** The parts of the air that the sky, the sea and wet ground all look up. */
@@ -65,6 +65,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
     const gold=mix(u.sunlight,vec3(1,.71,.33),amber)
     return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
+      .add(u.wide.mul(exp(v.mul(-3)))).add(u.close.mul(exp(v.mul(-30))))
   })
   // Project the broad gaps in the bank onto the city from 900 metres.
   // High already projects its volume. The smaller levels use the same

@@ -1,9 +1,10 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,cos,dot,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
+import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
@@ -22,6 +23,9 @@ const CALM=14,HASTY=5
 const LOOKS=6,GROW=10
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
+/** Places of the picture that it measures on a clear day. */
+const METER=[12,8] as const
+const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
  * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
@@ -33,7 +37,7 @@ export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'inten
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
-export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4}){
+export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode}){
   const {surroundings,lamps}=display
   if(!surroundings||!city)return
   const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
@@ -182,11 +186,20 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const gatherAndKeep=[gather,keep]
 
   // The eye opens up in a dark street and closes in an open square, slowly and only a little.
+  // On a clear day it measures the last picture as a camera does. White stone in the sun gives far more light than the grid knows.
   const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1)
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
-    const level=max(dot(seen.rgb.div(max(seen.w,.05)),vec3(.2126,.7152,.0722)),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w))
+    const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
+    If(sky.u.clearDay.greaterThan(0),()=>{
+      const stops=float(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
+        const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER))
+        stops.addAssign(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)))
+      })
+      wanted.assign(mix(wanted,pow(exp2(stops.div(METER[0]*METER[1])).div(.28),-.6).clamp(.42,1.25),sky.u.clearDay))
+    })
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
   })().compute(1)
@@ -262,10 +275,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // After a jump the plain light from above stands in until there are maps and a first look.
     waiting=!placed
     if(!placed){filled=[false,false];grown=0;show();return}
-    // A wall sees only part of the lit pavement. The coarse ground map
-    // misses small occluders and would return nearly the entire stronger key.
-    const clear=sky.u.sunBright.value*T.MathUtils.smoothstep(sky.u.sunDir.value.y,.14,.4)*(1-snow.value)
-    beam.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.12*clear))
+    beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
     skyLight(even,sky.u,skyFill.value)

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {Color,CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {float} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {clearAir} from '../web/render/sky.js'
@@ -194,11 +194,11 @@ test('roof cover and recovery are bounded and independent of simulation cadence'
 
 test('clear High daylight separates sun and shade without bleaching open foliage',()=>{
   sample(day)
-  const baseFill=fill.intensity,baseSun=sun.intensity
   const materials=()=>[...u.wallGrain.value.toArray(),...u.canopyLight.value.toArray()]
   const original=materials()
   sample(day,post)
-  assert.ok(fill.intensity<baseFill&&sun.intensity>baseSun)
+  const lit=({color,intensity}:{color:Color;intensity:number})=>(.2126*color.r+.7152*color.g+.0722*color.b)*intensity
+  assert.ok(lit(sun)>3.5*lit(fill)&&lit(sun)<5*lit(fill),`${lit(sun)/lit(fill)}`)
   const {x,y,z}=u.canopyLight.value
   assert.ok(y>x&&y>z)
   const {x:floor,y:range}=u.wallGrain.value
@@ -418,7 +418,7 @@ test('the clear sky grades into a pale horizon with the same clear-air density o
   assert.deepEqual(u.skyMid.value,sky)
 })
 
-test('direct output keeps more of the wall colour where there is no bounced light',()=>{
+test('a phone gets the same clear noon as a computer',()=>{
   const direct={...post,post:false}
   const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
   const shade=(mode:Lighting)=>{
@@ -427,9 +427,7 @@ test('direct output keeps more of the wall colour where there is no bounced ligh
     return color.clone().add(groundColor).multiplyScalar(intensity/2)
   }
   const high=shade(post),plain=shade(direct)
-  assert.ok(plain.r/plain.b>high.r/high.b)
-  assert.ok(plain.r>high.r)
-  assert.deepEqual(shade(post),high)
+  for(const c of ['r','g','b'] as const)assert.ok(Math.abs(plain[c]/high[c]-1)<.02,`${c} ${plain[c]} instead of ${high[c]}`)
 })
 
 test('high clouds stay in one field for the day and vary by date',()=>{
