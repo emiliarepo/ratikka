@@ -789,7 +789,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     reduction=steps
     resize()
   }
+  /** Does the picture have the size of the screen? The cadence may have changed the one without the shape of the view. */
+  const laid=new T.Vector2()
+  let dense=0
+  function fits(){
+    display.getSize(laid)
+    return laid.x===innerWidth&&laid.y===innerHeight&&camera.aspect===innerWidth/innerHeight&&dense===devicePixelRatio
+  }
   function resize(){
+    dense=devicePixelRatio
     level=levels[Math.max(0,settings.graphics-reduction)]
     fetchScans()
     const px=innerWidth*innerHeight
@@ -1530,7 +1538,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error
