@@ -50,8 +50,8 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   return fog(mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),depth)
 }
 
-/** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea, wet streets and
- * window panes all ask here, so they agree. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
+/** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
+ * panorama for everything else that mirrors ask here, so they agree. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
 export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide?:number){
   const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),out=vec4(behind,1).toVar()
   if(!clouds){
