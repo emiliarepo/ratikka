@@ -13,7 +13,7 @@ import {openingData} from '../web/town/buildings/solid/openings.js'
 
 if(process.argv[2]==='cost'){
   const {squares}=await openFarView(fileURLToPath(new URL('../web/city',import.meta.url)))
-  const sky=makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
+  const sky=makeHorizon({squares},{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
     {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
   await sky.ready()
