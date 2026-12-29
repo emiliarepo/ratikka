@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.7.0',
+    date:'2026-12-29',
+    notes:[
+      'In summer, phones draw up to two fifths less in grassy places. Every blade you could see is still there.',
+      'Phones leave out what stands behind the houses or is too fine to see, and draw long bridges such as Kruunuvuorensilta a stretch at a time.',
+      'The game needs about a tenth less work to move the trams, cars and people around you.',
+      'When two queues block each other, drivers take a clear way out, and two stopped drivers agree who goes first.',
+      'At a merge before the tram tracks, cars no longer wait for each other when only one can cross. If the way ahead closes, the car behind makes room for another turn.',
+      'Cars and bicycles leave room for trams moving around bends between trips.'
+    ]
+  },
+  {
     version:'3.6.0',
     date:'2026-12-29',
     notes:[
