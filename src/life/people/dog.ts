@@ -9,6 +9,8 @@ import {transform,type Part} from './kit.js'
 export interface Dog {side:number;rise:number;sniff:boolean}
 /** Metres that a dog walks ahead of whoever holds the lead. */
 const AHEAD=.78
+/** Metres from the owner to just before the nose of a dog that sniffs. */
+export const noseOf=(id:number)=>AHEAD+.63*breeds[breedOf(id)].scale
 /** A place that is faster than this many metres a second is a jump. */
 const JUMP=7
 const base=new Matrix4(),hand=new Vector3()
