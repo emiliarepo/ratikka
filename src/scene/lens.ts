@@ -10,6 +10,7 @@ import type {MetroJourney} from '../travel/metro/journey.js'
 import {bodyEye,saloonEye} from '../vehicles/saloon/camera.js'
 import {cabSight} from '../vehicles/m300/desk.js'
 import {saloonFor} from '../vehicles/m300/saloon.js'
+import {sights,upright} from '../vehicles/desk/upright.js'
 import type {Position,Rider} from '../vehicles/saloon/index.js'
 import {Passenger} from './passenger.js'
 import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearance.js'
@@ -211,7 +212,7 @@ export class Lens{
   }
   /** Draw the Metro view and name it. The platform camera of `exterior` stands beside the train at a stop. */
   metro(g:MetroGame,own:MetroCar|undefined,dt:number,paused:boolean,opts:Omit<LensSettings,'touch'>):MetroView|'platform'{
-    const j=g.journey,stock=own?.model.geometry.stock,sight=cabSight(stock),aspect=innerWidth/innerHeight
+    const j=g.journey,stock=own?.model.geometry.stock,aspect=innerWidth/innerHeight
     const wide=opts.fov+(aspect<.82?10:0),zoom=Math.exp(this.wheel)
     if(j.walking){
       const p=j.person,contact=j.mappedWalk?.contact
@@ -246,10 +247,14 @@ export class Lens{
       this.head.ride(this.eye,own.model.sections,own.springs,view==='cab'?driver:g.standing?standing:seated,true)
     else this.head.leave()
     // The instruments stay in the picture. The view widens for them as the driver sits down.
-    const cab=view==='cab',least=cab?Math.max(2*Math.atan(sight.panel/aspect)*180/Math.PI,sight.least):0
-    const left=j.settling?.movement.left??0,field=mix(Math.max(least,wide),wide,left)*zoom
-    const tall=cab?clamp((.82-aspect)/.36,0,1)*(1-left):0
-    this.frame(field,0,.135*tall,view==='exterior'?.4:.065,[32,cab?sight.most:105])
+    const cab=view==='cab',seen=cab?upright(aspect,Math.max(opts.fov,cabSight.least),sights[stock??'M300']):undefined
+    const sat=1-(j.settling?.movement.left??0)
+    if(seen){
+      this.eye.position.y+=seen.lift*sat
+      this.eye.translateZ(seen.back*sat)
+      this.eye.rotateX(-seen.tilt*sat)
+    }
+    this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?cabSight.most:105])
     return view
   }
   walk(g:CameraGame,dt:number,opts:LensSettings){
@@ -339,11 +344,9 @@ export class Lens{
     const portrait=innerWidth<innerHeight
     if(mode==='cab'||mode==='saloon'||mode==='aisle'){
       if(!fleet.player)throw Error('Missing camera car')
-      // Moving backwards would pass through the headrest. Raise the eye and
-      // tilt toward the LCDs, then offset the frustum to keep the road ahead.
       const touch=opts.touch&&mobile?.matches
-      const lift=touch&&mode==='cab'&&g.stock==='x54'?clamp((1-innerWidth/innerHeight)*.78,0,.41):0
-      let vertical=fov+(mode==='cab'?0:5)+(portrait?12:0)+lift*46
+      const seen=mode==='cab'?upright(innerWidth/innerHeight,opts.fov,sights[g.stock]):undefined
+      let vertical=seen?seen.fov+this.wheel*20:fov+5+(portrait?12:0)
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
         if(g.standing&&g.rider&&!opts.reduced){
@@ -355,7 +358,12 @@ export class Lens{
         }
       }else{
         const turn=rev!==!!train.flip
-        cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch,lift)
+        cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch)
+        if(seen){
+          cam.position.y+=seen.lift
+          cam.translateZ(seen.back)
+          cam.rotateX(-seen.tilt)
+        }
         if(mode==='cab')this.passenger.drive(cam,g,fleet.player,turn&&!('cabView' in fleet.player)?fleet.player.sections.length-1:0,dt,opts.reduced)
       }
       if(opts.reduced)this.head.leave()
@@ -363,14 +371,7 @@ export class Lens{
         if(mode==='cab')this.head.lead(cam,s=>route.run(s,bend),train.s,train.speed,dt,this.yaw)
         this.head.ride(cam,fleet.player.sections,fleet.player.springs,mode==='cab'?driver:g.standing?standing:seated)
       }
-      // Give the street the space below the instrument shelf in portrait.
-      // The raised touch view already shows the lever and the two switch banks.
-      const rise=mode==='cab'&&!lift&&(g.stock==='x54'||g.stock==='valmet'||g.stock==='x34')?
-        clamp((1-innerWidth/innerHeight)*.28,0,.139):0
-      // The Valmet visor sits lower than the Artic header. Narrow the
-      // vertical field as the street moves down, keeping the gauges in view.
-      const visor=g.stock==='valmet'?rise:0
-      this.frame(vertical-visor*94,0,-lift*.402-rise+visor*.21)
+      this.frame(vertical,0,seen?.shift)
     }else if(mode==='front'){
       const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)
