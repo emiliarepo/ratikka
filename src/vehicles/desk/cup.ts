@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {CLOTH,ENAMEL,GLASS,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
 import {SEAL} from './fittings.js'
 import {DEEP} from './loose.js'
 
@@ -70,8 +70,8 @@ export function coffee(kit:Kit,{foot,full,wide,draw}:Vessel,spot:Spot,tall?:Spot
       draw(kit)
       const rings=initialLevel.compact?[.9,.5,.006]:[.9,.78,.64,.5,.36,.23,.11,.006]
       kit.on([0,0,full],0,()=>kit.loose('coffee',()=>{
-        // It is paler at the edge.
-        kit.use(0x1d0d05,GLASS)
+        // It is paler at the edge, and mirrors less of the sky than glass, or it would look like ink.
+        kit.use(0x1d0d05,SMOOTH)
         kit.turned([[wide*1.04,0,2.6],[wide,0,2.1],...rings.map((part):[number,number]=>[wide*part,0])],initialLevel.compact?14:24)
       }))
     })
