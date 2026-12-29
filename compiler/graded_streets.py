@@ -528,6 +528,11 @@ def held(block):
     return block.burn([(g, 1) for g in shapes]).astype(bool)
 
 
+def blend(y, weights, starts):
+    """Average each point's consecutive samples. Both sums start with the first sample of that point."""
+    return np.add.reduceat(weights*y, starts)/np.add.reduceat(weights, starts)
+
+
 def fit(city, x, z):
     """The ground that the streets of a block change: lattice points, their new heights, which are free, which lie at a
     stair, and the number of sections."""
@@ -548,7 +553,7 @@ def fit(city, x, z):
     cells, e, level = at[first], edge[first], y[first]
     near = (edge < e[group]+1.2) & (np.abs(y-level[group]) < SAME)
     w = near*np.exp(-(np.maximum(edge, -3)-np.maximum(e[group], -3))/.45)
-    level = np.bincount(group, w*y)/np.bincount(group, w)
+    level = blend(y, w, np.flatnonzero(first))
     # Distance to the street across the strip, if there is one.
     out = s.normal[k[first]]*side[first][:, None]
     other = np.full(len(cells), np.inf)
@@ -628,6 +633,28 @@ def shave_strips(land, cells, was, free):
     land.put(area, window)
 
 
+def check_heights(cells, old, new):
+    """Check exceptional cuts and fills against both original surveys before writing a block."""
+    from . import terrain
+
+    # Four storeys leaves room for the deepest ordinary rail and street cuttings.
+    limit = 4*STOREY
+    check = ~np.isfinite(new) | (np.abs(new-old) > limit)
+    if not check.any():
+        return
+    row, col = np.divmod(cells[check], GRID[1])
+    top, left = row.min(), col.min()
+    window = terrain.PROJECTED @ terrain.Affine.translation(left, top)
+    shape = (row.max()-top+1, col.max()-left+1)
+    city, national = (a[row-top, col-left] for a in terrain.surveys(shape, window))
+    h = new[check]
+    bad = ~np.isfinite(h) | ((np.abs(h-city) > limit) & (np.abs(h-national) > limit))
+    if bad.any():
+        i = np.flatnonzero(bad)[0]
+        raise ValueError(f'street at {X0+col[i]}, {Z0+row[i]} fitted to {h[i]:.2f} m, '
+                         f'surveys {city[i]:.2f} and {national[i]:.2f} m')
+
+
 def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
@@ -638,6 +665,9 @@ def apply(city, workers=3):
                  lost=((), (), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
+    # Outside the worker fallback so a failed survey check stops the bake.
+    for (cells, h, *_), old in zip(out, was):
+        check_heights(cells, old, h)
     for cells, h, *_ in out:
         city.land.put(np.divmod(cells, city.land.h.shape[1]), h)
     for (cells, _, free, *_), old in zip(out, was):
