@@ -474,7 +474,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.horizon.value.multiplyScalar(1+.98*shade)
         u.sunside.value.multiplyScalar(1+.98*shade)
         u.skyMid.value.multiplyScalar(1+.69*shade)
-        u.skyTop.value.multiplyScalar(1+.49*shade)
+        // White cloud light lifts the zenith without deepening its blue.
+        const zenith=u.skyTop.value
+        zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
         u.cloudLight.value.multiplyScalar(1+.85*shade)
         u.cloudShade.value.multiplyScalar(1+.54*shade)
       }
