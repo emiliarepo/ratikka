@@ -1758,7 +1758,10 @@ export class Flow{
           if(this.clash[u].includes(t))continue
           // A stopped queue outside the merge may itself be waiting
           // for this grant. Only a driver who can still enter competes.
-          if(c.v[j]<.05&&!bound(j,u,d))break
+          // The nose can already have reached the merge at a standstill.
+          // A driver whose way out we hold still cannot take the lane.
+          if(c.v[j]<.05&&(!bound(j,u,d)||this.barred[j]===3&&
+            this.plans.get(i)?.turns.some(q=>this.source[q]===this.goal[u])))break
         }
         see(j,u,d,credit)
       }
