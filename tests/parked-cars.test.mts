@@ -213,21 +213,38 @@ test('paint wraps behind the centre of both bumpers at the corners',()=>{
   }
 })
 
-test('the door seam and sill are outside the pressed side panels',()=>{
+test('door seams run from sill to window without a dent below the shoulder',()=>{
   const material=new MeshBasicMaterial({side:DoubleSide})
   for(const car of coachworks){
     const geometry=coachwork(car),mesh=new Mesh(geometry,material)
     for(const side of [-1,1]){
-      const darkAt=(z:number,y:number)=>{
+      const gap=(z:number,y:number)=>{
         const ray=new Raycaster(new Vector3(side*2,y,z),new Vector3(-side,0,0))
         const hit=ray.intersectObject(mesh)[0]
         assert.ok(hit?.face)
-        return geometry.attributes.color.getX(hit.face.a)<.1
+        return geometry.attributes.color.getX(hit.face.a)<.1?hit.distance:undefined
       }
-      const seam=car.roof>1.3?(car.foot+car.tail)/2+.02:.45
-      assert.ok(darkAt(seam,car.belt-.29),String(car.roof))
-      assert.ok(!darkAt(seam-.08,car.belt-.29))
-      assert.ok(darkAt(0,car.clear+.015))
+      // Scan between the arches below the handles, then follow each gap vertically.
+      const seams:number[]=[]
+      for(let z=car.axles[0]+car.r+.1;z<car.axles[1]-car.r-.1;z+=.01){
+        if(gap(z,car.belt-.29)){
+          seams.push(z)
+          z+=.02
+        }
+      }
+      assert.equal(seams.length,3)
+      for(const z of seams){
+        // A 10 cm straightedge over the crease should sit within 4 mm of the seam.
+        const depth=(below:number)=>{
+          const d=gap(z,car.belt-below)
+          assert.ok(d!==undefined,`missing seam at ${z}, ${below} below the window`)
+          return d
+        }
+        assert.ok(Math.abs(depth(.19)-(depth(.24)+depth(.14))/2)<.004,'dented door')
+        assert.ok(gap(z,car.clear+.08)&&gap(z,car.belt-.03))
+      }
+      assert.equal(gap(seams[1]-.08,car.belt-.29),undefined)
+      assert.ok(gap(0,car.clear+.015))
     }
     geometry.dispose()
   }
