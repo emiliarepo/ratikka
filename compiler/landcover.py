@@ -260,14 +260,18 @@ def rocky(land, area):
 
     One steep corner, such as the edge of a pit, leaves a yard paved. So does a narrow strip along the top of a wall,
     which would keep the wall from being built."""
+    def slopes(p):
+        h, east, south = land.height(np.concatenate((p, p+(2, 0), p+(0, 2)))).reshape(3, -1)
+        return np.maximum(abs(east-h), abs(south-h))/2
+
+    middle = slopes(sh.get_coordinates(area.representative_point()))
+    if not middle[0] > .42:
+        return False
     x0, z0, x1, z1 = area.bounds
     step = max(1, np.sqrt(area.area/400))
     p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
-    # The middle comes first, and is all there is when the area is smaller than the spacing.
-    p = np.vstack((sh.get_coordinates(area.representative_point()), p[sh.contains_xy(area, *p.T)]))
-    h = land.height(p)
-    slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
-    return slope[0] > .42 and np.median(slope) > .42
+    inside = p[sh.contains_xy(area, *p.T)]
+    return not len(inside) or np.median(np.concatenate((middle, slopes(inside)))) > .42
 
 
 def _fit_hsy(city, f, layers, surveyed, walls=None):
