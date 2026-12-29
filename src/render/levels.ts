@@ -70,8 +70,8 @@ const presets=[
 // Small fittings lose their silhouette through the windscreen. The cab
 // threshold is the fraction of picture height below which they disappear.
 export const pavementBudget={
-  compact:{count:32,reach:38,cab:.035},
-  full:{count:88,reach:68,cab:.022},
+  compact:{count:26,marks:8,reach:38,cab:.035},
+  full:{count:110,marks:72,reach:68,cab:.022},
 } as const
 
 // A lost graphics device can end a phone session. Limit both saved and new choices.

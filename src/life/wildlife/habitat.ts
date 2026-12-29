@@ -203,7 +203,9 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
       else { species = 'pigeon'; count = 3 + (key & 1) }
     } else if (square.has(kind)) {
       if (roll > .83) continue
-      if (roll < .49) { species = 'pigeon'; count = 3 + key % 3; spread = 1.18 }
+      // By the harbour the gulls wait for somebody to drop a pie.
+      if (roll < .45 && around.some(([dx, dz]) => wet(ground, ground.surface(x + dx * 55, z + dz * 55)))) { species = 'seagull'; count = 3 }
+      else if (roll < .49) { species = 'pigeon'; count = 3 + key % 3; spread = 1.18 }
       else if (roll < .7) { species = 'crow'; count = 1 + (key & 1) }
       else species = 'magpie'
     } else continue

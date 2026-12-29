@@ -9,6 +9,7 @@ import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade,dress} from '../../../render/dress.js'
 import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
+import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
@@ -239,6 +240,7 @@ export function createFleet(glide?:Glide){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=type==='artic'?pulled:axles[shape]
       ink.set(type==='car'?carColours[h%carColours.length]:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
+      register(ink,h)
       const close=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach),level=a.d<150*150?0:1,body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
         (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
         if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
