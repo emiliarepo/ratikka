@@ -120,7 +120,7 @@ export function doors(
       });
     }
   }
-  threshold(b, 1, 1.155, sill - 0.0045, z, width, 0.985);
+  threshold(b, 1, 1.16, sill + 0.003, z, width - (plug ? 0 : 0.027), 1.081);
 }
 
 export function wall(

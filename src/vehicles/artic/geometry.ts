@@ -195,7 +195,7 @@ export function doorButton(b: Batch, side: number, x: number, y: number, z: numb
   b.strip(0x70ed9d, half(0.051, 0.014, 1), half(0.051, 0.014, -1), low ? 'paint' : 'glow');
   for (const t of [-1, 1]) {
     const arrow = (u: number): THREE.Vector3Tuple[] => [-1, 0, 1].map((v) =>
-      [side * (x + 0.015), y + v * 0.022, z + t * (u + (1 - Math.abs(v)) * 0.018)]);
+      [side * (x + 0.017), y + v * 0.022, z + t * (u + (1 - Math.abs(v)) * 0.018)]);
     b.strip(0x092e28, arrow(t === side ? 0.008 : 0.02), arrow(t === side ? 0.02 : 0.008));
   }
 }
