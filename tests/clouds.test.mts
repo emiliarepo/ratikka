@@ -71,14 +71,14 @@ test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
 test('a new weather redraws the sky at once, and under the ground it costs nothing',()=>{
   const {clouds,u,work}=setup()
   clouds.update(eye,1)
-  assert.deepEqual(work.splice(0),['Cloud shapes','Cloud plan','Clouds','Cloud shadows'])
+  assert.deepEqual(work.splice(0),['Cloud shapes','Cloud plan','Clouds'])
   clouds.update(eye,1)
   assert.deepEqual(work.splice(0),['Cloud plan'])
   clouds.update(eye,1)
   assert.deepEqual(work.splice(0),['Clouds'])
   u.cloud.value=.934
   clouds.update(eye,1)
-  assert.deepEqual(work.splice(0),['Cloud plan','Clouds','Cloud shadows'])
+  assert.deepEqual(work.splice(0),['Cloud plan','Clouds'])
   clouds.update(eye,0)
   assert.deepEqual(work.splice(0),[])
   assert.equal(clouds.shading.value,0)
@@ -93,12 +93,31 @@ test('a passing shower turns the sky picture by picture, never all at once',()=>
   for(let t=0;t<SHOWER;t+=1/15){
     u.cloud.value=passingSky(t,'clouds')!.cloud
     clouds.update(eye,1)
-    // One row of the next picture each time. Its shadows follow when it is done.
+    // One row of the next picture each time.
     const drawn=work.splice(0)
     assert.ok(drawn.filter(name=>name==='Clouds').length<2)
-    if(drawn.includes('Cloud shadows'))pictures++
+    if(drawn.includes('Cloud plan'))pictures++
   }
   assert.ok(Math.abs(pictures-SHOWER*15/(FRAMES*1.25+1))<=1,`${pictures} pictures`)
+})
+
+test('when a day ends at its beginning, the clouds stay where they are and slowly become the old ones',()=>{
+  const {clouds,u}=setup(),{now}=clouds
+  u.cloudPhase.value=1000
+  for(let i=0;i<200;i++){u.cloudPhase.value+=.4;clouds.update(eye,1)}
+  const seen=now.young.value.x
+  u.cloudPhase.value=20
+  clouds.update(eye,1)
+  assert.equal(now.young.value.x,seen)
+  // A normal change of pictures takes 24 frames.
+  let longest=0,fading=0
+  for(let i=0;i<400;i++){
+    u.cloudPhase.value+=.4
+    clouds.update(eye,1)
+    fading=now.blend.value<1?fading+1:0
+    longest=Math.max(longest,fading)
+  }
+  assert.ok(longest>90&&longest<100,`${longest} frames`)
 })
 
 test('a street lies in the shadow of the cloud that hides its sun, wherever the eye has gone',()=>{

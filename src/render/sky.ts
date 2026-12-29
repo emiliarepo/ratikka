@@ -66,7 +66,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
   If(clouds.on.greaterThan(0),()=>{
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
-      const ice=clouds.wisps(d,wide).mul(smoothstep(.02,.2,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
+      const ice=clouds.wisps(d,wide).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
       out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
     }
     const {sunny,open,share}=clouds.look(d)
@@ -100,7 +100,8 @@ export function createAir(u:SkyUniforms,grains:Texture){
   /** The share of the sun that reaches a wall or the ground. High works it out in the last pass, for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
     const share=float(1).toVar()
-    if(clouds)If(u.film.equal(0).and(clouds.shading.greaterThan(0)),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.shading))})
+    // There its shaders have no room for one more texture either.
+    if(clouds&&initialLevel.detail<2)If(u.film.equal(0).and(clouds.shading.greaterThan(0)),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.shading))})
     return share
   }
   return {noise,gradient,glow,cloudSun}

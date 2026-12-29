@@ -31,7 +31,7 @@ const EARTH=2.6e6
  * the middle of every ball. */
 const FAIR=1050,RAGS=430,TOP=2300,HANGS=110
 /** Metres that the clouds move for every step of their clock, and how far they turn over meanwhile. */
-const PACE=9,ALONG=[.93,.37] as const,RISE=.16
+const PACE=9,ALONG=[.93,.37] as const,RISE=.3
 /** Metres after which the plan of all clouds repeats. The sizes of the lumps divide it. */
 const REGION=24000
 const FAR=42000
@@ -88,9 +88,9 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const shapes=grid([cells,cells,cells],'Cloud shapes'),sky=grid([across,across,PICTURES],'Clouds')
   shapes.wrapS=shapes.wrapT=shapes.wrapR=RepeatWrapping
   const small=across<1000,plot=small?256:512,plan=Object.assign(grid([plot,plot,1],'Cloud plan'),{type:HalfFloatType,wrapS:RepeatWrapping,wrapT:RepeatWrapping})
-  const shade=small?128:256,shadows=grid([shade,shade,PICTURES],'Cloud shadows')
+  const shade=small?128:256
   const read=(map:Grid)=>texture3D(map as unknown as Data3DTexture) as unknown as {sample(at:V3):{level(l:F):V4}}
-  const cut=read(shapes),planned=read(plan),kept=read(sky),fallen=read(shadows)
+  const cut=read(shapes),planned=read(plan),kept=read(sky)
   const shape=(p:V3,size:number)=>cut.sample(p.div(size)).level(float(0))
 
   /** Round lumps: one in the middle of a cell and zero between cells. It repeats after `n` cells. */
@@ -135,12 +135,12 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     // Where the air rises the heaps stand close, and between lie wide gaps.
     const share=heaps.add(smoothstep(.3,.7,patch).sub(.5).mul(min(1,heaps.mul(2)))).toVar()
     // Large heaps are rare, and none of them hangs as a rag under rain.
-    for(const [n,seed,from,to,life,rare] of [[7,91,.15,.4,5200,fall.add(.55)],[16,4801,.12,.38,2600,float(.02)]] as const){
+    for(const [n,seed,from,to,life,rare] of [[7,91,.15,.4,9000,fall.add(.55)],[16,4801,.12,.38,5200,float(.02)]] as const){
       const wide=REGION/n,q=p.mul(n).toVar(),cell=floor(q).toVar()
       for(let i=0;i<9;i++){
         const at=vec2(i%3-1,Math.floor(i/3)-1),c=fract(cell.add(at).add(n).div(n)).mul(n).add(.5).floor()
         const id=uint(c.x.add(c.y.mul(n))).mul(uint(32)).add(uint(seed)).toVar(),own=(k:number)=>hash(id.add(uint(k)))
-        const age=fract(own(0).add(clock.div(life*4))).toVar(),born=own(1).toVar(),size=own(2).toVar(),turn=own(3).mul(6.2832).toVar()
+        const age=fract(own(0).add(clock.div(life))).toVar(),born=own(1).toVar(),size=own(2).toVar(),turn=own(3).mul(6.2832).toVar()
         const grown=smoothstep(0,.3,age).mul(float(1).sub(smoothstep(.62,1,age))).mul(smoothstep(born,born.add(.16),share.sub(rare))).toVar()
         If(grown.greaterThan(.02),()=>{
           const r=mix(from,to,size.mul(size)).mul(wide).mul(sqrt(grown)).toVar()
@@ -236,26 +236,24 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       }
       depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
       const part=smoothstep(0,.25,depth.add(deck.mul(2.1)).sub(1.35)).mul(left).toVar()
-      sunny.addAssign(part.mul(exp(depth.mul(-1.7)).mul(1.5).mul(twice.mul(.35).add(.65))))
-      airy.addAssign(part.mul(lift(float(1.05).sub(depth.mul(.85)))))
+      sunny.addAssign(part.mul(exp(depth.mul(-2.2)).mul(1.65).mul(twice.mul(.35).add(.65))))
+      airy.addAssign(part.mul(lift(float(1.1).sub(depth))))
       left.subAssign(part)
     })
+    // One corner also holds the sun that gets through to the ground, seen from above. Walls on a phone have no room for another texture.
+    const clear=float(1).toVar()
+    If(cell.x.lessThan(shade).and(cell.y.lessThan(shade)),()=>{
+      const ground=cell.add(.5).div(shade).sub(.5).mul(WIDE).add(drift).toVar(),deep=float(0).toVar(),down=max(sun.y,.12)
+      Loop(14,({i}:{i:Node<'int'>})=>{
+        const high=float(i).add(.5).div(14).mul(1500).toVar(),way=high.add(low).div(down)
+        deep.addAssign(density(vec3(ground.x.add(sun.x.mul(way)),high,ground.y.add(sun.z.mul(way)))).x)
+      })
+      clear.assign(exp(deep.mul(1500/14).div(down).mul(-.02)))
+    })
     const grey=noise.sub(.5).div(255)
-    textureStore(sky,uvec3(uint(cell.x),uint(cell.y),uint(picture)),vec4(sqrt(sunny.div(GLARE)).add(grey),sqrt(airy).add(grey),0,left.oneMinus().add(grey))).toStack()
+    textureStore(sky,uvec3(uint(cell.x),uint(cell.y),uint(picture)),vec4(sqrt(sunny.div(GLARE)).add(grey),sqrt(airy).add(grey),clear,left.oneMinus().add(grey))).toStack()
   })().computeKernel([GROUP,GROUP,1])
   draw.setName('Clouds')
-
-  // The sun that gets through the clouds to the ground, seen from above.
-  const middle=pair()
-  const cast=Fn(()=>{
-    const cell=vec2(globalId.xy).toVar(),ground=cell.add(.5).div(shade).sub(.5).mul(WIDE).add(middle).toVar(),deep=float(0).toVar(),down=max(sun.y,.12)
-    Loop(14,({i}:{i:Node<'int'>})=>{
-      const high=float(i).add(.5).div(14).mul(1500).toVar(),way=high.add(low).div(down)
-      deep.addAssign(density(vec3(ground.x.add(sun.x.mul(way)),high,ground.y.add(sun.z.mul(way)))).x)
-    })
-    textureStore(shadows,uvec3(uint(cell.x),uint(cell.y),uint(picture)),vec4(vec3(exp(deep.mul(1500/14).div(down).mul(-.02))),1)).toStack()
-  })().compute([shade/GROUP,shade/GROUP,1] as unknown as number,[GROUP,GROUP,1])
-  cast.setName('Cloud shadows')
 
   const on=number(),old=pair(),young=pair(),oldAt=number(),youngAt=number(),blend=number(1),base=number(FAIR)
   const away=(d:V3)=>reach(d.y,base.add(350))
@@ -278,14 +276,14 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const through=(p:V2)=>{
     const one=(from:Node<'vec2'>,which:F)=>{
       const uv=p.sub(from).div(WIDE).add(.5).toVar(),rim=min(uv,vec2(1).sub(uv)).toVar()
-      return mix(1,fallen.sample(vec3(clamp(uv,0,1),which.add(.5).div(PICTURES))).level(float(0)).r,smoothstep(0,.05,min(rim.x,rim.y)))
+      return mix(1,kept.sample(vec3(clamp(uv,.5/shade,1-.5/shade).mul(shade/across),which.add(.5).div(PICTURES))).level(float(0)).b,smoothstep(0,.05,min(rim.x,rim.y)))
     }
     return mix(one(oldFrom,oldAt),one(youngFrom,youngAt),blend)
   }
 
   const places=[new Vector2(),new Vector2()],phases=[0,0],wind=new Vector2(...ALONG).multiplyScalar(PACE),fading=Math.max(1,Math.round(frames*FADE))
   const strips=across/GROUP,still=new Vector2()
-  let carved=false,writing=1,frame=-1,was:number|undefined,now=0
+  let carved=false,writing=1,frame=-1,was:number|undefined,now=0,turned=false,other=false
   function begin({x:east,z:south}:Vector3){
     const {x,y,z}=u.sunDir.value,cloud=u.cloud.value
     phases[writing]=now
@@ -294,14 +292,13 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     else sun.value.set(x,Math.max(-.02,y+.02),z).normalize()
     fall.value=u.deck.value
     deck.value=deckOf(cloud)
-    // Heaps of fair weather grow over warm ground and are gone at night. Under rain hang rags.
-    const day=between(1,smooth((y+.03)/.22),smooth((.5-cloud)/.2))
+    // Heaps of fair weather grow over warm ground, and few are left at night. Under rain hang rags.
+    const day=between(1,between(.45,1,smooth((y+.03)/.22)),smooth((.5-cloud)/.2))
     heaps.value=Math.max(heapsOf(cloud)*day,.85*fall.value)
     low.value=between(FAIR,RAGS,fall.value)
     clock.value=now*PACE
     places[writing].set(east,south)
     drift.value.copy(wind).multiplyScalar(now).add(places[writing])
-    middle.value.copy(drift.value)
     picture.value=writing
     frame=0
     display.compute(plant)
@@ -323,8 +320,9 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     shading.value=open
     if(!on.value){was=undefined;return}
     if(!carved){carved=true;display.compute(carve);cirrus.paint()}
-    // When the wind goes back, what is on show stays where it is, and the next picture shows the old clouds.
+    // When the wind goes back, what is on show stays where it is. The next picture has other clouds, so it takes its time to fade in.
     const passed=u.cloudPhase.value-now,back=Math.min(0,passed),parts=Math.min(MOST,Math.max(1,Math.ceil(frames*passed*PACE/HURRY)))
+    if(back)turned=true
     for(let i=0;i<PICTURES;i++)phases[i]+=back
     now=u.cloudPhase.value
     const cloud=u.cloud.value,shown=places[youngAt.value]
@@ -334,19 +332,17 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       // Another weather, another place or the first picture of all. A sky that turns slowly goes from picture to picture.
       begin(eye)
       rows(0,strips)
-      display.compute(cast)
       turn()
       frame=-1
       blend.value=1
     }else if(frame<0){
       // The new one fades in, and only then is the old one free.
-      blend.value=Math.min(1,blend.value+parts/fading)
-      if(blend.value===1)begin(eye)
+      blend.value=Math.min(1,blend.value+(other?.25:1)/fading)
+      if(blend.value===1){other=turned;turned=false;begin(eye)}
     }else{
       const next=Math.min(frames,frame+parts)
       rows(Math.floor(strips*frame/frames),Math.floor(strips*next/frames))
       if((frame=next)===frames){
-        display.compute(cast)
         turn()
         frame=-1
         blend.value=0
@@ -367,5 +363,5 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   }
   return {on,shading,look,away,wisps,through,update,grain:(p:V3)=>shape(p,1).b,
     /** What is on show and what is being drawn. */
-    now:{picture,oldAt,youngAt,blend,old,young,oldFrom,youngFrom},dispose(){for(const one of [shapes,plan,sky,shadows,carve,plant,draw,cast,cirrus])one.dispose()}}
+    now:{picture,oldAt,youngAt,blend,old,young,oldFrom,youngFrom},dispose(){for(const one of [shapes,plan,sky,carve,plant,draw,cirrus])one.dispose()}}
 }

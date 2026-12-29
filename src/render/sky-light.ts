@@ -12,9 +12,8 @@ import type {SkyUniforms} from './weather.js'
  * is already a directional light. Only its halo belongs in the picture. */
 export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
   const map=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
-  // Only a broad gradient and halo go into the panorama. The sun
-  // itself stays sharp even on the smaller compact map.
-  const height=initialLevel.compact?64:128
+  // Window panes show the clouds in it. The sun itself stays sharp even on the smaller compact map.
+  const height=initialLevel.compact?64:256
   map.setSize(2*height,height)
   const {gradient,glow}=createAir(u,grains)
   const draw=new Pass('Sky in the street',Fn(()=>{
@@ -25,15 +24,18 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     const ground=u.horizon.mul(mix(.13,.4,u.snow))
     return vec4(mix(ground,sky,smoothstep(-.05,.14,d.y)),1)
   })())
+  const at=(way:Node<'vec3'>,level:Node<'float'>)=>{const uv=equirectUV(way);return texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb}
+  /** The sky with its clouds in a pane or a puddle. Lower down the picture turns into the ground, which such a mirror knows better. */
+  const mirrored=(ray:Node<'vec3'>)=>at(vec3(ray.x,max(ray.y,.15),ray.z),float(0))
   const environment=Fn((_:[],builder:NodeBuilder)=>{
     const context=builder.context as unknown as {getUV():Node<'vec3'>;getTextureLevel():Node<'float'>}
     const rough=context.getTextureLevel()
     // Three asks separately for the diffuse hemisphere. The city probes already supply it.
     if('isConstNode' in rough)return vec3(0)
-    const way=context.getUV().toVar(),uv=equirectUV(way)
+    const way=context.getUV().toVar()
     // Match angular blur across map sizes. One level halves both axes.
-    const level=height===64?max(0,rough.mul(7).sub(1)):rough.mul(7)
-    const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb.mul(openSky).toVar()
+    const level=max(0,rough.mul(7).add(Math.log2(height/128)))
+    const colour=at(way,level).mul(openSky).toVar()
     const around=display.surroundings
     if(around){
       // A dull surface mirrors a wide part of what stands before it. In a street that is houses and paving, not the open sky.
@@ -52,5 +54,5 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     try{draw.draw(display,map)}
     finally{display.setRenderTarget(saved)}
   }
-  return {environment,update,dispose(){map.dispose();draw.dispose()}}
+  return {environment,mirrored,update,dispose(){map.dispose();draw.dispose()}}
 }

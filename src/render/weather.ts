@@ -13,6 +13,7 @@ import {falling,rainfall,wetness} from './wetness.js'
 import {awake} from './lit-windows.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
+import type {Node} from 'three/webgpu'
 import {createClouds,type Clouds} from './clouds.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
@@ -123,6 +124,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   streetSky:{value:local},
   /** Every cloud, and the shadow it throws. Only WebGPU can draw them. */
   clouds:{value:undefined as Clouds|undefined},
+  /** The sky and its clouds along a mirrored ray. */
+  mirrored:{value:undefined as ((ray:Node<'vec3'>)=>Node<'vec3'>)|undefined},
   sunDir:triple(0,1,0),
   sunlight:colour(),
   /** What a white sheet on open, level ground gives back. */
@@ -180,6 +183,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
+    u.mirrored.value=panorama.mirrored
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
