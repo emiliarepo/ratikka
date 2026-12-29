@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/render/mesh.js'
-import {railPair} from '../web/town/track/groove/index.js'
+import {railHead,railPair} from '../web/town/track/groove/index.js'
 import {batch,frame} from '../web/town/bridges/mesh.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {deck} from '../web/town/bridges/deck.js'
@@ -83,6 +83,22 @@ test('street rails close both shoulders against the crown and walls on a graded 
   }
   assert.equal(street.i.length,2*5*6)
   assert.equal(bridge.i.length,2*8*6)
+})
+
+test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
+  const a={...linePose(-234,3.98,-58,-.05),blade:1},b={...linePose(-233,3.97,-58.05,-.04),blade:.2}
+  const line=new Batch(),plain=new Batch(),blade=new Batch()
+  railPair(line,a,b,100,101,false,.3)
+  for(const sign of [-1,1]){
+    railHead(plain,a,{...b,blade:1},sign,100+(sign<0?37:0),101+(sign<0?37:0),.3,true)
+    railHead(blade,a,b,sign,100,101,.7,false)
+  }
+  assert.deepEqual([plain.p,plain.c,plain.i],[line.p,line.c,line.i])
+  // Across the head at the narrow end, the shader still sees the full profile in millimetres.
+  const across:number[]=[]
+  for(let i=0;i<blade.p.length;i+=3)if(blade.c[i]===559&&blade.c[i+1]===101)across.push(Math.abs((blade.p[i]-b.x)*-b.tz+(blade.p[i+2]-b.z)*b.tx))
+  assert.ok(across.length===4&&across.every(d=>Math.abs(d-.51-.049*.2)<1e-6))
+  assert.equal(blade.i.length,2*3*6)
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}

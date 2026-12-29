@@ -1,11 +1,11 @@
-import type {Mesh,BufferGeometry,MeshPhongMaterial} from 'three'
+import type {BufferGeometry,Material,Mesh} from 'three'
 import {sideRails} from '../../src/town/track/points/index.js'
 import {crosswalks} from '../../src/town/streets/crosswalks/index.js'
 import type {Tile} from '../../src/town/ground/spatial.js'
 import type {Vertex,Ink} from '../../src/render/mesh.js'
 
 declare const tile:Tile
-const junctions:Mesh<BufferGeometry,MeshPhongMaterial>|null=sideRails({rails:tile.rails},0)
+const junctions:Mesh<BufferGeometry,Material>|null=sideRails({rails:tile.rails},0)
 junctions?.userData.dispose()
 
 // The crossing renderer also accepts the minimal mesh collector used by QA.

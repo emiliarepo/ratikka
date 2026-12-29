@@ -2,11 +2,13 @@ import * as T from 'three'
 import {Batch} from '../../../render/mesh.js'
 import {bicycle} from '../../places/leonkatu/index.js'
 import type {Piece} from './pavement.js'
+import {shapes} from '../../streets/clutter/shapes.js'
 
 const iron=0x283336,wood=0xb47c49,pine=0xe6be82,linen=0xffefd7,zinc=0x858d87,green=0x225348
 const origin={x:0,y:0,z:0,tx:0,tz:-1}
 export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial){
   const m=new Batch(),sides=[-1,1]
+  let leans=false
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>m.axis(origin,x,y,-z,w,h,d,c)
   function leaf(x:number,y:number,z:number,h:number,bloom:boolean){
     for(let i=0;i<8;i++){
@@ -92,7 +94,9 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       leaf(0,.46,0,.69,false)
       break
     case 'bike':
-      bicycle({...origin,z:.25},m,9)
+      // Each one gets its colour from the pool.
+      bicycle({...origin,z:.25},m,9,0xf4f4f0)
+      leans=true
       break
     case 'grit':
       box(0,.335,0,1,.64,.56,0xbe7934)
@@ -140,8 +144,11 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       for(const z of [-.6,.01,.62])box(0,.012,z,3,.008,.016,0x524e4b)
       for(let i=0;i<5;i++)box(i*.6-1.49,.012,0,.016,.008,1.23,0x524e4b)
       break
+    default:shapes[kind](m)
   }
   const mesh=m.mesh(material,kind)!
+  // The wheels stand further out than the bars, which rest on the wall or the post.
+  if(leans)mesh.geometry.rotateX(-.13).translate(0,0,-.03)
   const instances=new T.InstancedMesh(mesh.geometry,material,capacity)
   instances.name=kind
   instances.receiveShadow=true
