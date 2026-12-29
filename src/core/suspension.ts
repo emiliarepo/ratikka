@@ -101,7 +101,7 @@ export class Suspension{
   private facing=1
   private wanted=0
   private bed?:Trackbed
-  constructor(private readonly spec:CarSpec){
+  constructor(readonly spec:CarSpec){
     this.bodies=spec.bodies.map(b=>new Body(b.length,b.at))
     this.bogies=spec.bogies.map(at=>{
       const near=this.bodies.map(body=>({body,arm:at-body.at})).filter(({body,arm})=>Math.abs(arm)<body.length/2+.6)

@@ -27,7 +27,8 @@ export function stepping(gait:Gait,y:number,out:Partial<Footing>={}):Footing{
 }
 
 /** Everybody has steps and a stance of their own. Tall people take longer steps, and old people shorter ones. */
-export function gaitOf(id:number,{height,age}:Look,{aid}:StreetPerson){
+export function gaitOf(id:number,{height,age,manner:{step,track,lift,bounce,limp}}:Look,{aid}:StreetPerson){
   const a=seed(id+117),b=seed(id+533),own=.93+.14*((a>>>13)%16)/15
-  return new Gait(height/.923,1.16*height**.75*own*(1-.16*clamp((age-60)/25,0,1))*(aid?.88:1),.003+.004*(b%6),(a%2?1:-1)*(.03+.008*(b%5)))
+  return new Gait({size:height/.923,long:1.16*height**.75*own*step*(1-.1*clamp((age-60)/25,0,1))*(aid?.88:1),wide:.003+.004*(b%6),split:(a%2?1:-1)*(.03+.008*(b%5)),
+    track,lift,spring:bounce,limp})
 }

@@ -1,1 +1,0 @@
-Watch a whole day of Helsinki in a minute: from the pause menu or photo mode the camera leaves through the window of your tram and rises over the roofs, day and night pass with every tram, train and Metro of the timetable as a trail of light, and you land back in your seat. You can save it as a film.
