@@ -94,8 +94,11 @@ function runner(list:readonly Statement[],outer:Seen,free:{next:number}):Run{
   })
   return slots=>steps.some(step=>step(slots))
 }
-/** Whether today's shader would throw a pixel at this place away. */
-export function goneBy(text:string):Gone{
+/** Whether today's shader would throw a pixel at this place away, on level ground or on an upright face along x or z. */
+export function goneBy(text:string,face:'level'|'x'|'z'='level'):Gone{
+  // The two steps across the screen lie in the face, so their cross product is the way it looks.
+  const [right,down]=face==='x'?[[0,1,0],[0,0,1]]:face==='z'?[[1,0,0],[0,1,0]]:[[1,0,0],[0,0,1]]
+  text=text.replace(/dFdx\(\w+\)/g,`vec3(${right.join()})`).replace(/dFdy\(\w+\)/g,`vec3(${down.join()})`)
   const names=['worldPos','vSurface','cameraPosition','rcGround','rcLand','rcOrigin']
   const run=runner(parseOpenings(text),new Map(names.map((name,n)=>[name,n])),{next:names.length})
   return (x,y,z)=>run([[x,y,z],[x,y,z],[x,y+2,z],0,0,[0,0,0]])
@@ -110,7 +113,9 @@ const steps=[-NEAR,-.002,-.001,-5e-4,-2e-4,0,2e-4,5e-4,.001,.002,NEAR]
 const finely=[0,-NEAR,NEAR].flatMap(y=>steps.flatMap(x=>steps.map(z=>[x,y,z])))
 
 /** What is wrong with a cut sheet of ground, in words. */
-export function compareGround(before:Sheet,after:Sheet,gone:Gone,rest:Gone,tries:number,spots:(turn:number)=>readonly [x:number,z:number]){
+export function compareGround(before:Sheet,after:Sheet,gone:Gone,rest:Gone,tries:number,spots:(turn:number)=>readonly [x:number,z:number],
+  /** The same for upright faces. A cut there leaves open edges too. */
+  upright:readonly Gone[]=[]){
   const faults:string[]=[],say=(what:string,...at:number[])=>{faults.push(what+' at '+at.map(v=>v.toFixed(3)).join(' '))}
   // Numbers as keys, for speed.
   const CELL=8,MANY=2**24,cellAt=(i:number,k:number)=>i*MANY+k
@@ -176,7 +181,7 @@ export function compareGround(before:Sheet,after:Sheet,gone:Gone,rest:Gone,tries
   })
   for(const [a,b] of alone(mine)){
     const [x,y,z]=[0,1,2].map(k=>(p[3*a+k]+p[3*b+k])/2)
-    if(!onBorder(x,y,z)&&![...around,...finely].some(([dx,dy,dz])=>gone(x+dx,y+dy,z+dz)))say('an open edge',x,y,z)
+    if(!onBorder(x,y,z)&&![...around,...finely].some(([dx,dy,dz])=>gone(x+dx,y+dy,z+dz)||upright.some(g=>g(x+dx,y+dy,z+dz))))say('an open edge',x,y,z)
   }
   return {faults,compared,inHole}
 }

@@ -24,6 +24,10 @@ import {terrainKit} from '../web/town/ground/terrain.js'
 import {noLand} from './far-land.mjs'
 import {layBanks,railMap} from '../web/life/winter/banks.js'
 import {calm} from './calm-sky.mjs'
+import {platformOver} from '../web/stations/parts/platforms/paving.js'
+import {gradePrototype} from '../web/stations/metro/kulosaari/native-underpass.js'
+import {geometryDir,releasedPack} from './fixtures/metro-geometry.mjs'
+import {contains} from '../web/core/triangles.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -439,6 +443,47 @@ test('people walk between the street and the platform on every ramp',{skip},t=>{
   assert.deepEqual([...near],[],'too near a track')
   assert(here.length>=15)
   assert.deepEqual(wrong,[])
+})
+
+test('no grass grows through a Metro platform that is drawn lower than the map says',()=>{
+  const [x,z]=[37*192,-24*192],dim=196
+  // A lawn at a height of 5.2 metres under the whole tile.
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const i=Math.floor((x+90)/CELL),k=Math.floor((z+90)/CELL),mid=(i+.5)*CELL
+  const station=(deck:number)=>[{id:'s',fi:'',sv:'',entrances:[],
+    platform:[[mid,deck,z],[x+192,deck,z],[x+192,deck,z+192],[mid,deck,z+192]] as [number,number,number][]}]
+  const roots=(deck:number)=>{
+    const {n,root}=sow(tile,i,k,[],(x,z,y)=>platformOver(station(deck),x,z,y))
+    return Array.from({length:n},(_,j)=>root[4*j])
+  }
+  for(const deck of [5.1,5.2,5.4,5.7]){
+    assert.equal(roots(deck).filter(at=>at>mid).length,0,`${deck} m`)
+    assert.ok(roots(deck).filter(at=>at<mid-1).length>100,'The lawn beside it stays')
+  }
+  // Grass far under a high platform, and above a tunnel, is out of its way.
+  for(const deck of [-16,8])assert.ok(roots(deck).filter(at=>at>mid).length>100,`${deck} m`)
+})
+
+test('no grass grows through the Metro platforms of the city',{skip:!geometryDir&&'No Metro geometry'},t=>{
+  const {ground,tileAt}=world(),{pack,parse}=releasedPack(),{stations}=gradePrototype(parse(pack))
+  let places=0
+  for(const {platform,platforms=[platform],fi} of stations)for(const rim of platforms){
+    const [xs,zs]=[rim.map(p=>p[0]),rim.map(p=>p[2])],deck=rim[0][1],cells=new Set<string>()
+    for(let x=Math.min(...xs);x<=Math.max(...xs);x+=2)for(let z=Math.min(...zs);z<=Math.max(...zs);z+=2){
+      const tile=contains(x,z,rim,2)&&tileAt(x,z),at=tile&&localSurface(tile,x,z)
+      if(at&&at.id<=3&&at.y>deck-TALL&&at.y<deck+.3)cells.add(Math.floor(x/CELL)+' '+Math.floor(z/CELL))
+    }
+    for(const cell of cells){
+      const [i,k]=cell.split(' ').map(Number),tile=tileAt((i+.5)*CELL,(k+.5)*CELL)
+      if(!tile)continue
+      places++
+      const {n,root}=sow(tile,i,k,[],(x,z,y)=>platformOver(stations,x,z,y)??ground.surface(x,z,y))
+      for(let j=0;j<4*n;j+=4)assert.ok(!contains(root[j],root[j+2],rim,2)||root[j+1]<deck-TALL,`${fi}: grass at ${root[j].toFixed(1)}, ${root[j+2].toFixed(1)}`)
+    }
+  }
+  t.diagnostic(places+' cells with lawn under the paving')
+  assert.ok(places>3)
 })
 
 test('a cell whose ground is looked up over several frames grows the same grass',()=>{
