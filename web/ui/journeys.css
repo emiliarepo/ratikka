@@ -58,7 +58,7 @@
 #page .quiet:hover{color:var(--jade)}
 .options>button:last-child{border-top:1px solid var(--faint);border-radius:0;margin-top:var(--space-4);padding-top:var(--space-6);font-size:var(--text-4)!important}
 .options .icon,.quiet .icon{color:var(--jade)}
-.tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--faint);gap:var(--space-4);margin:0 var(--pad) 3.2vh}
+.tabs{display:flex;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid var(--faint);gap:var(--space-4);margin:0 var(--pad) 3.2vh}
 .tabs button{min-width:var(--tap);min-height:var(--tap);font-size:var(--text-3);font-weight:var(--heavy);letter-spacing:-.02em;padding:var(--space-5) 0;color:var(--grey);border-bottom:3px solid transparent}
 .tabs button[aria-pressed=true]{color:var(--jade);border-color:var(--jade)}
 .prefs{gap:clamp(var(--space-4),2.4vh,var(--space-7))}
