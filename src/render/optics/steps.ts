@@ -217,7 +217,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
-      const threshold=mix(mix(1.1,1.8,sky.clearDay),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
+      const threshold=mix(mix(1.1,1.8,sky.daylit),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
     const d=pixel.mul(vec2(1,-1))
@@ -348,7 +348,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       near.divAssign(total)
       // On a clear day the grid of bounced light has most of this already.
-      const day=sky.clearDay,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
+      const day=sky.daylit,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
       c.mulAssign(one.sub(min(mix(.72,.5,day),near.a.mul(mix(2.66,1.4,day))).mul(one.sub(max(direct,sunny)))))
       c.addAssign(near.rgb.mul(mix(2.25,.7,day)).mul(c).div(c.add(mix(.24,1,day))))
     })

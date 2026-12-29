@@ -441,6 +441,26 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
 
+test('a hall just under the street keeps the light of its lamps by day, as a deep platform does',()=>{
+  const phone={...post,post:false,eye:false}
+  const shown=(mode:Lighting,at:{hour?:number;below?:number;roof?:number})=>{
+    const direct={...renderer,toneMapping:CustomToneMapping},sky=createSky(new Scene(),direct)
+    sky.update({...day,...at},{position:driver},forward,mode)
+    return {exposure:mode.post?sky.u.film.value:direct.toneMappingExposure,fill:sky.fill.intensity,daylit:sky.u.daylit.value}
+  }
+  for(const mode of [phone,{...post,eye:false},post])for(const hour of [9,13]){
+    const deep=shown(mode,{hour,below:1,roof:1})
+    for(const below of [0,.1,.4]){
+      const hall=shown(mode,{hour,below,roof:1})
+      assert.ok(Math.abs(hall.exposure/deep.exposure-1)<.06,`${hall.exposure} instead of ${deep.exposure} at ${hour}:00`)
+      assert.ok(hall.fill<1.4*deep.fill,'the day does not blind who stands in the hall')
+      assert.equal(hall.daylit,0,'the eye does not measure the day')
+    }
+  }
+  const street=shown(phone,{})
+  assert.ok(street.exposure<.6*shown(phone,{roof:1}).exposure&&street.daylit>.9,'outdoors the day decides')
+})
+
 test('without the grid the exposure follows how much of the street lies in the sun, and never in one step',()=>{
   const street=streetSky(),skyline=new Float32Array(48*48).fill(-99),low={x:0,y:.6,z:.8}
   // A row of houses 24 m high along the south side of a street.
