@@ -35,7 +35,7 @@ interface Nature {
 
 // Rubber inside the wheels of a new tram keeps them from ringing. `tone` is how much of the bell is left.
 const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,.2],[178*hz,1.8,.34],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.95],
-  [1640*hz,2.6+2*tone,1],[2380*hz,2.8+3*tone,1.05],[3420*hz,3+4*tone,1.1],[4900*hz,3+3*tone,1.1],[7100*hz,2.5,1]]
+  [1640*hz,2.6+2*tone,.8],[2380*hz,2.8+3*tone,.74],[3420*hz,3+4*tone,.74],[4900*hz,3+3*tone,.7],[7100*hz,2.5,.62]]
 const artic:Nature={rail:street(1,1),roll:1,squeal:[1240,1910,2740,3980],
   drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:79,body:1650,buzz:0},
   mesh:53,growl:.5,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
@@ -380,7 +380,7 @@ export class Tram{
     // The fans on the roof never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(56)*level*(1+.12*lazy),tone=db(26)*level
+    const loud=db(62)*level*(1+.12*lazy),tone=db(33)*level
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
