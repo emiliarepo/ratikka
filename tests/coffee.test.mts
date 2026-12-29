@@ -41,6 +41,16 @@ test('whoever drives gently keeps all of the coffee',()=>{
     'a wide bend':ride(cruise(9),{speed:9,from:190,radius:90,seconds:16}),points:ride(cruise(5),{speed:5,meetings:knocks,seconds:14})}))
     assert.deepEqual([coffee.left,coffee.spills],[1,0],name)
 })
+test('a stop that costs smoothness is the one that spills',()=>{
+  for(const [pilot,spills] of [[gentle,false],[full,true]] as const){
+    let rough=0
+    const {left}=ride(cab=>{
+      rough=cab.scorecard.rough
+      return pilot(cab)
+    })
+    assert.deepEqual([rough>0,left<1],[spills,spills])
+  }
+})
 test('the full service brake spills a little once, and the same stop again nothing',()=>{
   const coffee=ride(full)
   assert.equal(coffee.spills,1)
