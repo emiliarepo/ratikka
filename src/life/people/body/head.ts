@@ -439,7 +439,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const hem=slope(.166,.118,.092)
       shell(ribbed,hem,(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
       band(a=>hem(a)+.032,.036,.0125,trim)
-      if(hat==='pompom')knot(0,.279,.01,.04,ink(0xf0ebe2))
+      if(hat==='pompom')clay.of('curls',()=>knot(0,.279,.01,.04,ink(0xe4ddd0)))
     }else if(hat==='earflaps'){
       shell(()=>main,a=>Math.abs(a)<.95?.17:Math.abs(a)<2.05?.02:.075,()=>.017,rows)
       band(a=>a<.95?.205:.17,.036,.026,ink(0xd9cdb8))

@@ -654,10 +654,12 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const colour=ink(look.bagInk),rigid:Skin=[bones.torso,bones.waist,0],strapInk=shade(colour,.7)
     /** A soft box: rows of height, half width, half depth and centre. */
     const box=(rows:readonly (readonly [y:number,w:number,d:number,x:number,z:number])[],c:Ink,skin=rigid)=>{
-      const m=near?12:8
+      const m=near?16:8
       const rings=rows.map(([y,w,d,x,z])=>Array.from({length:m},(_,i)=>{
         const a=(i+.5)*2*Math.PI/m,u=Math.sin(a),v=Math.cos(a)
-        return clay.vertex([x+Math.sign(u)*Math.abs(u)**.55*w,TORSO+y,z-Math.sign(v)*Math.abs(v)**.55*d],shade(c,v<0?1.03:.92),skin)
+        // What is inside pushes some of it out, and it caves in between.
+        const dent=near&&d>.03?.0055*Math.sin(y*39+a*2+look.bagInk%5)+.004*Math.sin(y*73-a*3+look.bagInk%7):0
+        return clay.vertex([x+Math.sign(u)*Math.abs(u)**.55*(w+dent),TORSO+y,z-Math.sign(v)*Math.abs(v)**.55*(d+dent)],shade(c,(v<0?1.03:.92)*(1+dent*14)),skin,.04,.2)
       }))
       const [first]=rows,last=rows[rows.length-1]
       clay.lid(rings[0],[first[3],TORSO+first[0]+.012,first[4]],c,skin,true)
@@ -731,7 +733,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       if(detail)for(const side of [-1,1])strap(([[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16],[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]] as const).map(([a,y])=>[side*a,y] as const),.019)
     }else if(bag==='tote'){
       const x=trunk(look,Math.PI/2,.1,cut.ease)[0]+.06
-      box([[.13,.045,.15,x+.03,.05],[.1,.052,.155,x+.035,.05],[-.08,.055,.16,x+.04,.05],[-.17,.045,.15,x+.035,.05]],colour)
+      box([[.13,.02,.15,x+.03,.05],[.1,.036,.147,x+.033,.05],...near?[[.04,.047,.15,x+.037,.05],[-.02,.053,.156,x+.04,.05]] as const:[],[-.08,.058,.162,x+.042,.05],[-.14,.058,.16,x+.041,.05],[-.17,.045,.148,x+.036,.05]],colour)
       if(detail){
         strap([[1.02,.4],[1.1,.436],[1.3,.463],[1.57,.473],[1.86,.463],[2.05,.436],[2.13,.4]],.011,[[x+.03,TORSO+.12,-.05],[x+.03,TORSO+.12,.13]])
       }
