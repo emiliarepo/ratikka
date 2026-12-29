@@ -35,7 +35,8 @@ export function oldWings(kit:CabKit,desk:Bench,colour:number,floor:number){
     for(const [i,[action,tone]] of ([['doors',0x4d8f63],['doors',0xb9bdb6],['bell',0xc9b56a]] as const).entries())
       kit.on([(i-1)*.054,.064,.003],0,()=>kit.control(action,{travel:[0,0,-.0035]},()=>round(kit,tone,.017)))
     kit.on([-.054,.004,.003],0,()=>kit.control('reverse',{pivot:[0,0,0],axis:[0,0,1],swing:-1},()=>knob(kit,0,.018)))
-    for(const [i,turn] of [-.5,.8].entries())kit.on([i*.054,.004,.003],0,()=>knob(kit,turn,.018))
+    kit.on([0,.004,.003],0,()=>kit.control('wiper',{pivot:[0,0,0],axis:[0,0,1],swing:1},()=>knob(kit,0,.018)))
+    kit.on([.054,.004,.003],0,()=>knob(kit,.8,.018))
     kit.on([0,-.058,.003],0,()=>paddles(kit,[.3,-.3,.3,.3]))
   })
   const press=[0,0,-.0035] as const

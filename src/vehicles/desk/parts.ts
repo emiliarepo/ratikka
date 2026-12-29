@@ -57,7 +57,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     bounds.makeEmpty()
     for(let i=from+fixed;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
-  /** In a picture taller than wide the lever stands beside the knees. The hand on its wheel goes along, and any other free hand stays off the keys there. */
+  /** In a picture taller than wide the lever stands beside the knees. The free hand then lies in the lap, off the keys and out of the way. */
   private stand(tall:boolean){
     if(tall===this.tall)return
     this.tall=tall
@@ -72,9 +72,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       part.axis=v.fromArray(axis??[1,0,0]).transformDirection(way).toArray()
       part.grip=grip&&v.fromArray(grip).applyMatrix4(way).toArray()
       this.place(part)
-      const {resting}=this
-      if(!tall)this.rest=resting
-      else this.rest=resting?.on==='wheel'?{...resting,at:v.fromArray(resting.at).applyMatrix4(way).toArray(),turn:new T.Quaternion().setFromRotationMatrix(way).multiply(new T.Quaternion(...resting.turn)).toArray()}:undefined
+      this.rest=tall?undefined:this.resting
     }
   }
   /** Whether the eye is in this cab, for only then does it need the glass and the arms of the driver, and whether the picture is taller than wide. */

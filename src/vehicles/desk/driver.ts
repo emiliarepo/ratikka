@@ -154,15 +154,15 @@ class Driver{
       at.fromArray(rest.at)
       turn.fromArray(rest.turn)
       if(rest.on==='wheel'){
-        // The rim runs through this hand, which goes along for only a part of the way.
-        at.sub(up.fromArray(lever?.pivot??[0,0,0])).applyAxisAngle(axis,angle*.75).add(up)
-        turn.premultiply(spin.setFromAxisAngle(axis,angle*.4))
+        // The rim runs through this hand, which goes along for only a part of the way and stays clear of the other arm.
+        at.sub(up.fromArray(lever?.pivot??[0,0,0])).applyAxisAngle(axis,angle*.35).add(up)
+        turn.premultiply(spin.setFromAxisAngle(axis,angle*.2))
       }
       if(rest.on!=='desk')at.addScaledVector(side.set(0,0,1).applyQuaternion(turn),-.0095)
       limb.aim(at,turn,rest.on==='desk'?grasps.rest:between(grasps.ease,grasps.rim,rest.on==='wheel'?firm:.25))
     }else{
       // Nothing to rest on: the hand lies in the lap.
-      at.set(shoulder.x+(limb.right?-.06:.06),shoulder.y-.46,shoulder.z-.2)
+      at.set(shoulder.x+(limb.right?-.06:.06),shoulder.y-.48,shoulder.z-.05)
       limb.aim(at,turn.copy(ON_LEVER),grasps.rest)
     }
   }
@@ -192,6 +192,8 @@ class Driver{
     cab.worldToLocal(seen.copy(eye))
     // The shoulders sway with the head on the springs of the car. They lean with it to the glass, but not all the way.
     shoulder.set(x+clamp(seen.x-x,-.08,.08),y+clamp(seen.y-y,-.06,.06),z+clamp((seen.z-z)*.6,-.3,.06)).add(NECK)
+    // A picture that looks down to the knees would show them. Whoever sits upright has them farther back.
+    if(this.tall)shoulder.z+=.12
     const goal=value<-.02?.8-.2*value:value>.02?.6:0,firm=fresh?goal:this.firm+(goal-this.firm)*-Math.expm1(-dt*7)
     let moved=fresh||value!==this.value||Math.abs(firm-this.firm)>1e-4
     this.firm=firm
