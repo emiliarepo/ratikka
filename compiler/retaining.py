@@ -201,6 +201,37 @@ def trim(h, near, paint, below=None):
     return np.where(fin, level, h)
 
 
+def rail_verge(h, ways, below):
+    """Continue the lower street into a shallow dip under a railway span.
+
+    A deeper drop can carry another way. Leave it and the high ground at
+    the abutments alone. Only spread from the first step off the way.
+    """
+    top = maximum_filter(np.where(ways & below, h, -np.inf), 3)
+    free = below & ~ways & ~maximum_filter(h <= WET, 3)
+    edge = free & (top-h > FIN) & (top-h < 2.5)
+    if not edge.any():
+        return h
+    # Fall 60 cm per metre, for at most three rows of ground.
+    bank = np.where(edge, top-.6, -np.inf)
+    for _ in range(2):
+        bank = np.where(free, np.maximum(bank, maximum_filter(bank, 3)-.6), -np.inf)
+    return np.where(bank-h <= 1.5, np.maximum(h, bank), h)
+
+
+def cut_teeth(before, h):
+    """Lower single points that lost their last square of support when the bank was cut.
+
+    A real crest in the survey stays, as does a corner with two rows of ground behind it.
+    """
+    level = grey_opening(h, size=2)
+    high = (h-level > FIN) & ~maximum_filter(h <= WET, 3)
+    if not high.any():
+        return h
+    supported = before-grey_opening(before, size=2) <= STEP
+    return np.where(high & supported, level, h)
+
+
 def flatten_specks(h, paint):
     """Take away single high points in paved ground, where the survey caught a sign, a pillar or a van."""
     # Even half a step stands out on a footway when all eight neighbours lie below it.

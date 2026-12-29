@@ -39,12 +39,16 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CURB, CYCLE,
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
+from compiler.rail_profile import BANK  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
+from compiler.retaining import (GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses,  # noqa: E402
+                                cut_teeth, face, flatten_specks, ledges, pull_teeth, rail_verge, straighten, trim,
+                                tuck_corners, whole_drop, within)
 from compiler.relief import lawn_banks, quay_apron, quay_walks  # noqa: E402
 from compiler.steps import ground_way  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
+from compiler.under_tracks import ROOM as HEADROOM  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import put_heights, unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
@@ -657,12 +661,13 @@ class Stage:
         self.tile = lru_cache(maxsize=60)(self.load)
         paths = read(self.city/'paths.rc')
         self.ways = (ways or Ways()).entered(paths['crossings'])
-        rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]]).buffer(TRACKSIDE)
+        rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]])
                  for q in paths.get('rata', {}).get('lines', []) if len(q['points']) > 1]
         # A train that runs only part of a line refers to the whole one.
         self.trams = np.concatenate([np.asarray(q['points'])[:, :3] for q in paths['routes'].values() if 'of' not in q])
         self.tram = cKDTree(self.trams[:, [0, 2]])
-        self.rails = sh.STRtree(rails)
+        self.rails = sh.STRtree([line.buffer(TRACKSIDE) for line in rails])
+        self.tracks = sh.STRtree([*rails, *railway[0]])
         # No wall comes between a platform and its track, nor beside a track that the lines leave out.
         self.berths = sh.STRtree([*zones(paths, *railway), *(line.buffer(TRACKSIDE) for line in (*terminal(paths), *railway[0]))])
         decks = surfaces(paths)
@@ -674,24 +679,28 @@ class Stage:
 
         # A footway on a railway span can run under another bridge. Keep the
         # last step onto it when trimming the bank below the higher bridge.
-        tips = []
+        tips, spans, self.soffits = [], [], []
         for span in paths.get('rata', {}).get('spans', []):
             if not span.get('id'):
                 continue
             deck = sh.Polygon(np.asarray(span['points'])[:, ::2])
+            spans.append(deck)
+            self.soffits.append(min(p[1] for p in span['points']))
             for n in self.bridges.tree.query(deck, predicate='covers'):
                 for tip in self.bridges.tree.geometries[n].boundary.geoms:
                     if self.ways.tree.query(tip, predicate='touches').size:
                         tips.append(tip.buffer(self.bridges.half[n]))
         self.rail_landings = sh.STRtree(tips)
+        self.spans = sh.STRtree(spans)
 
     def around(self):
         """What counts for the tiles near it, and all else that this knows, which counts for every tile."""
         layers, rest = [], []
         for owner in (self, self.ways, self.bridges):
             each = {} if owner is self else owner.EACH
-            values = {'decks': self.axes, **{tree: list(zip(*(getattr(owner, name).tolist() for name in names)))
-                                             for tree, names in each.items()}}
+            values = {'decks': self.axes, 'spans': self.soffits}
+            for tree, names in each.items():
+                values[tree] = list(zip(*(getattr(owner, name).tolist() for name in names)))
             told = {name for names in each.values() for name in names}
             for name, value in sorted(vars(owner).items()):
                 if isinstance(value, sh.STRtree):
@@ -700,7 +709,7 @@ class Stage:
                     layers.append((list(value.values()), None))
                 elif name == 'doors':
                     layers.append((value, None))
-                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'tram', *told):
+                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'soffits', 'tram', *told):
                     rest.append((name, value))
         return Near(layers, CUT), rest
 
@@ -823,15 +832,33 @@ class Stage:
             # A path can lead through a house or up to its door.
             still = burn([*kept, *self.ways.near(area)])
             h = np.where(still, h, clear_houses(h/100, floor)*100)
+        # The ground beneath a span can carry a lower street right across
+        # the railway. Follow its bank only where there is room above it.
+        held = burn([*solid, *kept, *(self.landings.geometries[n] for n in self.landings.query(area, predicate='intersects'))])
+        rail = burn([tree.geometries[n] for tree in (self.rails, self.berths) for n in tree.query(area, predicate='intersects')])
+        below = np.zeros_like(held)
+        for n in self.spans.query(area, predicate='intersects'):
+            below |= burn([self.spans.geometries[n]]) & (h/100 < self.soffits[n]-HEADROOM)
+        if below.any() or (rail.any() and np.any(h < survey)):
+            ways = self.ways.protected(i, k)
+            fixed = held | burn(self.rail_landings.geometries[self.rail_landings.query(area)])
+            if below.any():
+                h = rail_verge(h/100, ways, below & ~fixed & (paint != ROCK))*100
+            # A cutting or a station wall can leave a tooth in the track
+            # or platform margin, where the later wall pass stops.
+            level = cut_teeth(survey/100, h/100)
+            tooth = (level < h/100) & maximum_filter(rail, 3) & ~fixed & ~ways
+            row, col = np.nonzero(tooth)
+            if len(row):
+                at, _ = self.tracks.query(sh.points(col+x, row+z), predicate='dwithin', distance=BANK)
+                take = row[at], col[at]
+                h[take] = level[take]*100
         fresh = flatten_specks(h/100, paint)*100
         h = np.where(burn(kept), h, fresh) if kept else fresh
         # A path on a narrow bank is no fin.
         h = np.where(burn(self.ways.lost(i, k, survey/100, h/100)), survey, h)
-        solid += [*kept, *(tree.geometries[n] for tree in (self.rails, self.berths) for n in tree.query(area, predicate='intersects'))]
-        free = (h != WET) & ~(maximum_filter(paint == ROCK, 5)) & ~burn(self.ways.streets(area))
-        if solid:
-            free &= ~burn(solid)
-        free &= ~burn([self.landings.geometries[n] for n in self.landings.query(area, predicate='intersects')])
+        free = (h != WET) & ~maximum_filter(paint == ROCK, 5) & ~burn(self.ways.streets(area))
+        free &= ~held & ~rail
         return lawn_banks(h/100, paint, free), paint, free
 
 

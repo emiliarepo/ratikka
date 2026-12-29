@@ -6,7 +6,7 @@ import pytest
 import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD, ROCK, TRAM
-from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, align_face, build, clear_houses, flatten_specks, pull_teeth, straighten,
+from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, align_face, build, clear_houses, cut_teeth, flatten_specks, pull_teeth, straighten,
                                 trim, tuck_corners, turned, within)
 from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
 
@@ -192,6 +192,21 @@ def test_a_fin_beside_a_cutting_goes_and_a_bank_stays():
     # A hill, a terrace and a gentle knoll are ground.
     for h in (22+6.*(np.hypot(x-30, z-30) < 6), 22+6.*(x > 30), 22+np.maximum(0, 1-np.hypot(x-30, z-30)/5)):
         assert np.abs(trim(h, near, grass)-h).max() < 1.2
+
+
+def test_only_the_tooth_left_by_the_cut_goes():
+    bank = np.full((16, 16), 9.)
+    bank[:8, :] = 15.
+    bank[8:11, 3] = 15.        # A narrow ridge already in the survey
+    cut = bank.copy()
+    cut[7, 6:10] = 9.
+    cut[7, 11:] = 9.
+    expected = cut.copy()
+    expected[7, 10] = 9.       # The rest of the upper edge still has support
+    assert np.array_equal(cut_teeth(bank, cut), expected)
+    assert np.array_equal(cut_teeth(cut, cut), cut)
+    cut[8, 10] = -1.6
+    assert np.array_equal(cut_teeth(bank, cut), cut)
 
 
 def test_ground_inside_a_house_follows_the_street_outside():
