@@ -264,7 +264,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // A long skirt would hang into the wheels.
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
-    const row=newRow(),make=(level:Detail)=>form(`${id} ${level} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s')))
+    const row=newRow(),spare=smallCrowd(),make=(level:Detail)=>form(`${id} ${level} ${spare} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s'),spare))
     const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
     bodies.set(id,body)
     show(person,body,time,distance)
@@ -317,7 +317,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const pet=person.dog&&pets.get(id)?.pet
     if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet,!body.level)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
-    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level)
+    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level||smallCrowd())
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
     if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella)
@@ -334,7 +334,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // Whoever is closer already keeps a small lead, so that two people do not take turns.
     cast.sort(byRank)
     // People who come into range far away can wait for their turn.
-    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),most=smallCrowd()?FEW:MOST
+    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),small=smallCrowd(),most=small?FEW:MOST
     if(all)opening=true
     if(cast.length)fresh=false
     // While a scene opens, everybody gets a body before anybody gets details.
@@ -347,7 +347,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
       // At the back of a group the plain body still carries its bags. Keep the
       // closest faces detailed without opening another page for the whole group.
-      const level:Detail=within(1)&&(!groups||i<3)?2:within(0)&&(!entry.grouped||i<12)?1:0
+      // The middle body of a dog is enough on a phone.
+      const level:Detail=within(1)&&(!groups||i<3)&&!(small&&entry.leashed)?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person){
         if(quota-->0){
           if(glide)glide.slot=entry.slot

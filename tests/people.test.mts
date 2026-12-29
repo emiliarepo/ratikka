@@ -542,3 +542,14 @@ test('shoppers carry their own load in zero, one or both hands',()=>{
   }
   assert.deepEqual(counts,new Set([0,1,2]))
 })
+
+test('near bodies stay light on a phone',()=>{
+  // As many as version 3.8.0 drew. A phone has little memory for graphics, so details for computers must not reach it.
+  const most={summer:9820,autumn:10100,winter:10170},looks=Array.from({length:60},(_,i)=>100+i*7)
+  for(const season of ['summer','autumn','winter'] as const){
+    const bodies=looks.map(id=>buildFigure(lookOf(id,season,{}),2,{},false,true)),mean=(of:(f:typeof bodies[number])=>number)=>bodies.reduce((sum,f)=>sum+of(f),0)/bodies.length
+    const triangles=mean(f=>f.index.length/3),points=mean(f=>f.vertices)
+    assert.ok(triangles<=most[season],`${triangles.toFixed(0)} triangles in ${season}`)
+    assert.ok(points<=6070,`${points.toFixed(0)} points in ${season}`)
+  }
+})

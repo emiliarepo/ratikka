@@ -257,6 +257,7 @@ export function finishes(low: boolean) {
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
+    forceSinglePass: true,
     depthWrite: low,
     opacity: low ? 1 : 0.21,
     shininess: 100,
