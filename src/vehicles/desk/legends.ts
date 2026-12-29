@@ -161,9 +161,9 @@ export function legends(){
   for(let i=0;i<10;i++){
     const x=i<5?5:85,y=16+i%5*10.6,t=332+i*13
     text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,x,y+8,9,'#17191b')
-    c.fillStyle='#4a4e50'
-    c.fillRect(x+23,y+2.4,24+i*29%16,4.6)
-    c.fillRect(x+63,y+2.4,8,4.6)
+    c.fillStyle='#26292b'
+    c.fillRect(x+23,y+1.8,24+i*29%16,5.8)
+    c.fillRect(x+63,y+1.8,8,5.8)
   }
   c.restore()
   c.font='14px Arial, sans-serif'
