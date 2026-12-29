@@ -166,3 +166,12 @@ test('the lever clicks from notch to notch, and rests between them',()=>{
   assert.equal(clicks.at(-1),0)
   assert.ok(clicks.length<=11)
 })
+test('rain on a car is a wash with soft drops in it, not the crackle of a loose wire',()=>{
+  for(const view of ['cab','saloon'] as const){
+    const {left}=hear(6,()=>({view,weather:'rain',fall:.8})),x=left.subarray(RATE)
+    // Differences keep what is high. Steady noise gives 3 here, and single spikes out of silence gave over 40.
+    let second=0,fourth=0
+    for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
+    assert.ok(fourth*(x.length-2)/second**2<6,view)
+  }
+})

@@ -1,6 +1,7 @@
 """Find in a sound what an ear would mind and a level does not show: python3 -m qa.flaws FILE.wav...
 
-Clicks: a sample that jumps far more than its neighbours do. Pumping: the hiss above 4 kHz ducks after a loud
+Clicks: a sample that jumps far more than its neighbours do. Crackle: short spikes above 3 kHz that stand alone, like
+a loose wire. Steady noise is 3 spiky and rain up to 5. Bare taps such as steps are more, so look where it comes from. Pumping: the hiss above 4 kHz ducks after a loud
 moment below it. Tones: narrow peaks that stand still for over a second. Repeats: the same noise, or the same pattern
 of loudness and colour, once more after 1 to 20 seconds.
 """
@@ -32,6 +33,20 @@ def clicks(x):
     top = whole.max(axis=1)
     return [(round(float(i*block/RATE), 2), round(20*float(np.log10(top[i])), 1), round(float(top[i]/usual[i]), 1))
             for i in np.flatnonzero((top > .003) & (top > 12*usual))]
+
+
+def crackle(x):
+    """How spiky it is above 3 kHz, and how many spikes a second stand 12 dB above the tenth of a second around them."""
+    whole, hz = np.fft.rfft(x), np.fft.rfftfreq(len(x), 1/RATE)
+    whole[(hz < 3000) | (hz > 16000)] = 0
+    y = np.fft.irfft(whole, len(x))
+    halves = y[:len(y)//24000*24000].reshape(-1, 24000)**2
+    power = y[:len(y)//96*96].reshape(-1, 96)
+    level = np.sqrt((power**2).mean(axis=1))+1e-9
+    around = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(level, 25, mode='edge'), 51), axis=1)
+    alone = (level > 4*around) & (level >= np.roll(level, 1)) & (level > np.roll(level, -1))
+    return (round(float(np.median((halves**2).mean(axis=1)/(halves.mean(axis=1)**2+1e-20))), 1),
+            round(float(alone.sum()/(len(x)/RATE)), 1))
 
 
 def pumping(x):
@@ -98,6 +113,7 @@ def main():
         share = power[:, hz > 3000].sum(axis=1)/power.sum(axis=1)
         print(path)
         print('  clicks', len(found), sorted(found, key=lambda c: -c[2])[:8])
+        print('  crackle: spiky, spikes a second', crackle(sides[0]))
         print('  pumping: loud moments, usual fall, worst', pumping(x))
         print('  tones (Hz, from, seconds, dB)', tones(x)[:8])
         print('  above 3 kHz: usual and most share', round(float(np.median(share)), 2), round(float(share.max()), 2))

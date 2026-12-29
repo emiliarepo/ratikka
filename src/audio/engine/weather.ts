@@ -55,14 +55,14 @@ class Side{
     this.gap.to(400+470*blow,16)
     const low=db(82)*blow**1.6*2.4,mid=db(80)*blow**1.8*1.6,whistle=db(74)*Math.max(0,blow-.34)**2*9,rustle=db(76)*leaves*blow**1.4*1.7
     const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*(1-.5*snow)*pass
-    const chance=Math.min(.12,1500*rain/rate),thick=db(57)*rain,near=db(78)*Math.sqrt(rain),foliage=db(74)*leaves*rain
+    const chance=Math.min(.2,4200*rain/rate),thick=db(57)*rain,near=db(74.5)*Math.sqrt(rain),foliage=db(70.5)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
       let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
       if(whistle>0)s+=whistle*this.gap.run(x)
       if(rain>0){
         // Most drops are small and far away. Now and then a heavy one falls close by.
-        const drop=3*this.drop.run(noise.chance(chance)?(noise.share()**4*1.9+.08)*(noise.share()<.5?-1:1):0)
+        const drop=3*this.drop.run(noise.chance(chance)?noise.next()*1.1:0)
         s+=near*(1.5*this.splash.run(drop)+1.7*this.patter.run(drop))+thick*this.sheet.run(x)*1.2+foliage*2*this.leaf.run(drop)
       }
       out[i]=s
@@ -76,11 +76,13 @@ export class Weather{
   private readonly sides:readonly [Side,Side]
   private readonly tin:readonly [Modes,Modes]
   private readonly glass:readonly [Modes,Modes]
-  private readonly push=new Float32Array(BLOCK)
+  private readonly push=[new Float32Array(BLOCK),new Float32Array(BLOCK)] as const
+  private readonly fall=new Float32Array(BLOCK)
   private readonly rush:readonly [Low,Low]
   private readonly rubber:Band
   private readonly motor:Low
-  private readonly soft:readonly [Low,Low]
+  private readonly soft:readonly [Band,Band]
+  private readonly veil:Drift
   private phase=0
   private rub=0
   private half=0
@@ -101,7 +103,8 @@ export class Weather{
     this.water=new Drift(noise,7)
     this.lip=new Band(rate,330,1.6)
     this.motor=new Low(rate,900)
-    this.soft=both(()=>new Low(rate,1100))
+    this.soft=both(()=>new Band(rate,900,.5))
+    this.veil=new Drift(noise,1.1)
   }
   /** What everybody in the street hears. */
   open(air:Air){
@@ -110,18 +113,27 @@ export class Weather{
   }
   /** Drops on the roof and the windscreen right above, the wipers, and the air that a fast car pushes away. */
   sheltered(left:Float32Array,right:Float32Array,{rain,speed,inside,wiper,sweep}:Air){
-    const {noise,rate,push}=this,v=Math.abs(speed),cab=inside===2
+    const {noise,rate,push,fall}=this,v=Math.abs(speed),cab=inside===2
     const rush=db(60)*(v/14)**2.2*2.6
     for(let ear=0;ear<2;ear++){
-      const out=ear?right:left,low=this.rush[ear],soft=this.soft[ear]
+      const out=ear?right:left,low=this.rush[ear]
       if(rush>1e-6){low.to(150+22*v);for(let i=0;i<BLOCK;i++)out[i]+=rush*low.run(noise.next())}
-      if(rain<=0)continue
-      // A moving car runs into more of them.
-      const chance=Math.min(.1,rain*(420+v*(cab?30:14))/rate)
-      // A drop is soft. It takes a moment to flatten, or it would tick.
-      for(let i=0;i<BLOCK;i++)push[i]=4*soft.run(noise.chance(chance)?(noise.share()**4*1.7+.08)*(noise.share()<.5?-1:1):0)
-      this.tin[ear].run(push,out,db(cab?69:74)*2)
-      this.glass[ear].run(push,out,db(cab?74:67)*2)
+    }
+    if(rain>0){
+      // Thousands of small drops melt into one wash, and the few that stand out of it are soft and much alike.
+      // Single sharp ones out of silence would crackle like a loose wire. A moving car runs into more of them.
+      const many=rain*(1+v*(cab?.07:.035)),chance=Math.min(.05,90*many/rate),wash=.085*Math.sqrt(many)*(1+.2*this.veil.step(BLOCK/rate))
+      for(let ear=0;ear<2;ear++){
+        const soft=this.soft[ear],own=push[ear]
+        for(let i=0;i<BLOCK;i++)own[i]=3.6*soft.low(wash*noise.next()+(noise.chance(chance)?noise.next()*1.6:0))
+      }
+      for(let ear=0;ear<2;ear++){
+        // Both ears are under the same roof.
+        const out=ear?right:left,own=push[ear],other=push[1-ear]
+        for(let i=0;i<BLOCK;i++)fall[i]=own[i]+.5*other[i]
+        this.tin[ear].run(fall,out,db(cab?69:74)*2)
+        this.glass[ear].run(fall,out,db(cab?74:67)*2)
+      }
     }
     if(cab)this.wipe(left,right,wiper<0?1:wiper/sweep,rain>0?60:63)
   }
