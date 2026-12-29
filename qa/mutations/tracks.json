@@ -18,7 +18,7 @@
   {
     "name": "a driver gives way to the merge queue waiting for the same tram",
     "file": "life/traffic/flow/index.js",
-    "from": "c.v[j] < .05 && !bound(j, u, d)",
+    "from": "!bound(j, u, d)",
     "to": "false",
     "check": "tests/one-network.test.mjs",
     "fails": "a merge queue leaves room for the car holding its tram"
