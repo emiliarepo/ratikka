@@ -1,6 +1,6 @@
 /** Rides on a real iPhone by itself, over a cable. Read docs/phone-check.md first.
  *
- *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,map,reload]
+ *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,outside,map,reload]
  *   node qa/phone.mjs --device UDID --compare OLD,NEW [--runs 5]
  *
  * Everything it collects goes to .local/phone, which Git ignores. */
@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {parseArgs,promisify} from 'node:util'
-import {clock,lay,look,timing,watch,type Look,type Report,type Timing} from './page/phone.mjs'
+import {clock,lay,look,timing,turnView,watch,type Look,type Report,type Timing,type Build,type Held,type Wait} from './page/phone.mjs'
 
 /** The only models this may touch. It refuses every other one. */
 const TEST_PHONES:Readonly<Record<string,string>>={'iPhone15,3':'iPhone 14 Pro Max','iPhone11,4':'iPhone XS Max','iPhone11,6':'iPhone XS Max'}
@@ -61,12 +61,18 @@ export class Session{
     return await this.ask('POST','/execute/sync',{script:`return (${code.toString()})(...arguments)`,args},30000) as R
   }
   /** Press by script. On iOS 26 the driver's own click puts a finger down and never lifts it. */
-  async press(find:string){
+  async press(find:string,tries=3):Promise<void>{
     const found=await this.run((find:string)=>{
       const one=[...document.querySelectorAll<HTMLElement>(find)].find(one=>one.getClientRects().length)
       one?.click()
       return !!one
-    },find)
+    },find).catch(async(fault:unknown)=>{
+      // Safari sometimes answers with an error that says nothing while the page is very busy.
+      if(!(fault instanceof DriverError)||fault.code!=='unknown error'||tries<1)throw fault
+      await sleep(1000)
+      return undefined
+    })
+    if(found===undefined)return this.press(find,tries-1)
     if(!found)throw new DriverError('no such element',find)
   }
   async picture(){return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
@@ -108,12 +114,20 @@ export function memoryKill(text:string){
       most:Math.round(Number(one.lifetimeMax)*size/1048576),killed:typeof one.reason==='string'?one.reason:''}))
 }
 
-interface Step {name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
+/** The longest waits of a step, and what the game itself says about the slowest pictures. */
+export function waited({waits=[],sizes=[],builds=[],held=[],facts}:Pick<Step,'waits'|'sizes'|'builds'|'held'|'facts'>){
+  const long=[...waits].sort((a,b)=>b[1]-a[1]).slice(0,12).sort((a,b)=>a[0]-b[0])
+  const slow=[...builds].sort((a,b)=>b[1]-a[1]).slice(0,12).sort((a,b)=>a[0]-b[0])
+  const most=held.reduce<Held|undefined>((a,b)=>a&&a[1]>=b[1]?a:b,undefined)
+  return [...sizes,...most?[`asked for ${most[1]} MB on the graphics card at ${(most[0]/1000).toFixed(1)} s: ${most[2].map(([name,mb])=>name+' '+mb).join(', ')}`]:[],...slow.map(([at,took,name])=>`shader ${name} took ${took} ms at ${(at/1000).toFixed(1)} s`),...long.map(([at,gap,work])=>`waited ${gap} ms at ${(at/1000).toFixed(1)} s, ${work} of it script`),
+    ...['slow frames','slowest frames'].flatMap(name=>facts?.[name]?[name+': '+String(facts[name])]:[])]
+}
+interface Step {builds?:Build[];held?:Held[];sizes?:string[];waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
-export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3}){
+export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3,settle:6}){
   const steps:Step[]=[],heard=new Set<string>()
-  let mark='',opened:string|undefined,marks=0,last:Report|null=null
+  let mark='',opened:string|undefined,marks=0,sizes:string[]=[],size='',last:Report|null=null
   const lines=(all:readonly (Report|null)[])=>all.flatMap(one=>one?[...one.steps,...one.ended==='open'?[]:['ended: '+one.ended]].map(line=>[one.opened,line] as const):[])
     .filter(([when,line])=>!heard.has(when+line)&&heard.add(when+line)).map(([,line])=>line)
   const see=async(take=false)=>{
@@ -122,6 +136,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
       // Safari can answer with nothing while the page is very busy.
       if(!at)throw new DriverError('empty answer','')
       if(at.here&&at.now){opened=at.now.opened;last=at.now}
+      if(at.here&&at.size!==size)sizes.push(`picture ${size=at.size} ${((Date.now()-began)/1000).toFixed(0)} s into the step`)
       return at
     }catch(fault){
       if(!(fault instanceof DriverError)||GONE.has(fault.code))throw fault
@@ -143,8 +158,8 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
       await sleep(at.loading?200:700)
     }
   }
-  const stay=async(seconds:number)=>{
-    for(const end=Date.now()+seconds*1000;Date.now()<end;await sleep(Math.min(5000,Math.max(0,end-Date.now()))))alive(await see())
+  const stay=async(seconds:number,every=5000)=>{
+    for(const end=Date.now()+seconds*1000;Date.now()<end;await sleep(Math.min(every,Math.max(0,end-Date.now()))))alive(await see())
   }
   const arrive=async(go:()=>Promise<unknown>)=>{
     mark='page '+ ++marks
@@ -160,6 +175,26 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     await session.press('[data-do="launch"][data-mode="ride"]')
     await until('the ride',at=>at.riding&&!at.loading&&!at.map,180)
   }
+  /** Line 12 from its first stop on a clear winter night. */
+  const night=async()=>{
+    await session.go(url)
+    await session.run(lay,null,NIGHT)
+    await arrive(()=>session.reload())
+    await session.press('#journeys [data-do="trip"]')
+    await until('the trip page',at=>at.map,30)
+    await session.press('#page .line-tile[data-line="12"]')
+    await session.press('[data-do="launch"][data-mode="ride"]')
+    await until('the ride',at=>at.riding&&!at.loading&&!at.map,180)
+    // A player looks around before going out, and every view brings shaders of its own.
+    await sleep(times.settle*1000)
+    for(let tries=0;(await see()).view!=='chase';tries++){
+      if(tries===8)throw new Trouble('the view from outside did not come')
+      await session.press('#hud [data-do="camera"]')
+      await sleep(times.settle*250)
+    }
+    await sleep(times.settle*1000)
+    await speed(4)
+  }
   const speed=async(want:number)=>{
     for(let tries=0;tries<8;tries++){
       if((await see()).rate===want+'×')return
@@ -168,10 +203,12 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     }
     throw new Trouble('speed '+want+'× did not come')
   }
-  let lost=false,ready=false
+  let lost=false,ready=false,began=Date.now()
   const step=async(name:string,run:()=>Promise<unknown>)=>{
     if(lost)return false
     const own:Step={name,verdict:'ok',pace:undefined,errors:[],lines:[],about:''}
+    sizes=own.sizes=[]
+    began=Date.now()
     try{await run()}
     catch(fault){
       lost=fault instanceof DriverError&&GONE.has(fault.code)
@@ -181,7 +218,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     }
     if(!lost)try{
       const at=await see(true)
-      Object.assign(own,{pace:pace(at.gaps),errors:[...at.errors,...at.problem?[at.problem]:[]],lines:lines([...[...at.past].reverse(),at.now]),about:at.graphics})
+      Object.assign(own,{pace:pace(at.gaps),waits:at.waits,builds:at.builds,held:at.held,facts:at.now?.facts,errors:[...at.errors,...at.problem?[at.problem]:[]],lines:lines([...[...at.past].reverse(),at.now]),about:at.graphics})
       if(own.verdict==='ok'&&own.errors.length)own.verdict='errors on the page'
       writeFileSync(join(out,`${String(steps.length+1).padStart(2,'0')}-${name.replace(/\W+/g,'-')}.png`),await session.picture())
     }catch(fault){
@@ -206,6 +243,13 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     if(part==='fast'&&await riding()){
       await step('ride at 8x',async()=>{await speed(8);await see(true);await stay(times.ride)})
       if(ready)await step('back to 1x',()=>speed(1))
+    }
+    if(part==='outside'){
+      ready=false
+      if(await step('start line 12 outside',night)){
+        await step('outside at 4x',async()=>{await see(true);await session.run(turnView,times.ride);await stay(times.ride,1000)})
+        ready=false
+      }
     }
     if(part==='map')for(let i=1;i<=times.maps&&await riding();i++){
       await step('open the map '+i,async()=>{await session.press('#hud [data-do="trip"]');await until('the map',at=>at.map,30);await sleep(times.pause*1000);alive(await see())})
@@ -241,6 +285,8 @@ const TRIP={v:1,queue:[],key:'12-0',seat:3,time:57600,number:638,s:700,displaced
   manual:{approach:41.121,s:700,speed:0,direction:1,acceleration:0,doors:0,open:false,stop:-1,doorSide:1,interlock:0,holding:true}}
 const SETTINGS={quality:0,ultra:false,optics:false,reflections:false,shadows:true,resolution:.91,season:'summer',weather:'clear',live:false,time:null,
   reduced:false,muted:true,journeys:'off',inspectors:false,fps:false}
+/** A winter evening after dark, with whatever quality the phone picks by itself. */
+const NIGHT={season:'winter',weather:'clear',live:false,time:77400,reduced:false,muted:true,journeys:'off',inspectors:false,fps:false}
 /** Versions take turns at the same scene, in the other order each time. */
 export async function compare(session:Session,urls:readonly string[],rounds:number,out:string,times={settle:8,ride:25,wait:180}){
   const rows:Timing[][]=urls.map(()=>[]),order=urls.map((_,n)=>n),failed=new Map<number,string>()
@@ -336,10 +382,10 @@ export async function recoverStep(step:Step,open:()=>Promise<Session>,url:string
 
 async function main(){
   const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/play/'},
-    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
+    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,outside,map,reload'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
   const {device,url}=given,runs=Number(given.runs),parts=given.only.split(',')
   if(!device||!/^[0-9A-Fa-f-]{24,40}$/.test(device))throw Error('Name the phone with --device UDID. This never picks one by itself.')
-  if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','map','reload'].includes(one)))throw Error('Check --runs and --only.')
+  if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','outside','map','reload'].includes(one)))throw Error('Check --runs and --only.')
   if(new URL(url).protocol!=='https:')throw Error('Give a https address.')
   const versions=given.compare?.split(',')
   if(versions&&(versions.length<2||versions.some(one=>new URL(one).protocol!=='https:')))throw Error('Give --compare two https addresses or more, with a comma between them.')
@@ -386,7 +432,7 @@ async function main(){
       if(last?.lostPage)await recoverStep(last,open,url)
       all.push(steps)
       writeFileSync(join(folder,'steps.json'),JSON.stringify(steps,null,1))
-      writeFileSync(join(folder,'log.txt'),steps.map(one=>[`== ${one.name}: ${one.verdict}`,...one.lines,...one.errors.map(line=>'! '+line)].join('\n')).join('\n'))
+      writeFileSync(join(folder,'log.txt'),steps.map(one=>[`== ${one.name}: ${one.verdict}`,...one.lines,...waited(one),...one.errors.map(line=>'! '+line)].join('\n')).join('\n'))
     }
   }finally{
     driver.kill()
