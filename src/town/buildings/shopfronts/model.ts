@@ -236,3 +236,24 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   generated.set(b,rows)
   return rows
 }
+
+/** From the pavement to the top of the board over a shop. */
+const BOARD=3.31
+/** The shops of a house with a model of its own, which leaves its walls free for them up to a height, and the door of the house in the widest gap. */
+export function modelRows(tile:Tile,b:Building,{ring,top}:{readonly ring:[number,number][];readonly top:number}):readonly StreetRow[]{
+  const rows=generatedRows(tile,{...b,rings:[[ring]]}).filter(row=>row.shops.every(s=>s.y+BOARD<top))
+  let widest=2.2,at:{row:StreetRow;x:number}|undefined
+  for(const row of rows){
+    const [x,z,u,v]=row.wall
+    let from=0
+    for(const {x:middle,width} of [...row.shops,{x:Math.hypot(u-x,v-z),width:0}]){
+      const gap=middle-width/2-from
+      if(gap>widest){widest=gap;at={row,x:from+gap/2}}
+      from=middle+width/2
+    }
+  }
+  if(!at)return rows
+  const {row,x}=at,[a,c,u,v]=row.wall,length=Math.hypot(u-a,v-c),dx=(u-a)/length,dz=(v-c)/length
+  const door={x,y:localSurface(tile,a+dx*x-dz,c+dz*x+dx).y,label:/\d+\w*/.exec(String(b.address))?.[0]??''}
+  return rows.map(r=>r===row?{...r,doors:[door]}:r)
+}

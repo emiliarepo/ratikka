@@ -1,20 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {BufferAttribute,BufferGeometry,DataTexture,Group,Mesh,MeshBasicMaterial,MeshStandardMaterial} from 'three'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {BufferAttribute,BufferGeometry,DataTexture,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,MeshStandardMaterial} from 'three'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {modelRows} from '../web/town/buildings/shopfronts/model.js'
+import {oldHouse} from '../web/town/buildings/vuorikatu.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {createYliopisto} from '../web/town/landmarks/yliopisto/index.js'
 
+/** Makes something as a phone does, or as a desktop. */
+function on<T>(compact:boolean,make:()=>T){
+  const before=levels.indexOf(initialLevel)
+  startGraphics(levels.findIndex(l=>l.compact===compact))
+  try{return make()}finally{startGraphics(before)}
+}
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
-test('University station retains its original stair, campus façade, signs and night colors', async()=>{
-  const module:unknown=await import(new URL('../web/town/landmarks/yliopisto/index.js',import.meta.url).href)
-  assert.ok(module && typeof module==='object' && 'createYliopisto' in module && typeof module.createYliopisto==='function')
+test('University station retains its original stair, campus façade, signs and night colors',()=>{
   const words:string[]=[]
   const doc=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{configurable:true,value:{
     createElement(){return {getContext(){return {fillRect(){},fillText(text:string){words.push(text)}}}}},
   }})
   let model:unknown
-  try{model=module.createYliopisto()}
+  // A phone draws the house without glass of its own.
+  try{model=on(true,()=>createYliopisto())}
   finally{
     if(doc)Object.defineProperty(globalThis,'document',doc)
     else Reflect.deleteProperty(globalThis,'document')
@@ -86,4 +98,48 @@ test('University station retains its original stair, campus façade, signs and n
     ['a0f126b2287df4715d88d3780ee6edac246a6f007453d2023ff392c08781ac3e',true,true,'MeshStandardMaterial',[1,1,1]],
   ])
   model.dispose()
+})
+
+test('windows of the brick house are glass with some lamps behind them, and its street front is free for shops',()=>{
+  const doc=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}})
+  let model:ReturnType<typeof createYliopisto>
+  try{model=on(false,()=>createYliopisto())}
+  finally{
+    if(doc)Object.defineProperty(globalThis,'document',doc)
+    else Reflect.deleteProperty(globalThis,'document')
+  }
+  const sheet=model.group.children.at(-2),wall=model.group.children.at(-1)
+  assert.ok(sheet instanceof Mesh&&sheet.material instanceof MeshLambertMaterial&&sheet.geometry instanceof BufferGeometry)
+  assert.ok(wall instanceof Mesh&&wall.geometry instanceof BufferGeometry)
+  model.update({night:0})
+  assert.equal(sheet.material.emissive.getHex(),0)
+  model.update({night:1})
+  assert.ok(sheet.material.emissive.r>.9)
+  const {lamp}=sheet.geometry.attributes,lit=Array.from({length:lamp.count},(_,i)=>lamp.getX(i)>.4).filter(Boolean).length/lamp.count
+  assert.ok(lit>.15&&lit<.5,`${lit} of the glass is lit`)
+  // Nothing hangs on the wall where the shops go.
+  const [[a,b],[c,d]]=[oldHouse.ring[12],oldHouse.ring[13]],run=Math.hypot(c-a,d-b)
+  for(const mesh of [sheet,wall]){
+    const {position}=mesh.geometry.attributes
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i)-a,z=position.getZ(i)-b,along=(x*(c-a)+z*(d-b))/run,out=(x*(d-b)-z*(c-a))/run
+      if(along>.5&&along<run-.5&&out>.04&&out<.5)assert.ok(position.getY(i)>=10.3,`something at ${along.toFixed(1)} m, ${position.getY(i)} m high`)
+    }
+  }
+  model.dispose()
+})
+
+const tile=new URL('../web/city/tiles/0_-1.rc',import.meta.url)
+test('the brick house has a shop on every wall along the street and one door with its number',{skip:!existsSync(tile)},()=>{
+  const land=hydrate(JSON.parse(gunzipSync(readFileSync(tile)).toString())),house=land.buildings.find(b=>b.id===oldHouse.id)
+  assert.ok(house)
+  const rows=modelRows(land,house,oldHouse)
+  assert.equal(rows.length,3)
+  assert.ok(rows.every(r=>r.shops.length))
+  assert.deepEqual(rows.flatMap(r=>r.doors.map(d=>d.label)),['3'])
+  for(const {shops,doors} of rows)for(const s of shops){
+    assert.ok(s.y+3.3<oldHouse.top)
+    for(const d of doors)assert.ok(Math.abs(d.x-s.x)>s.width/2+.9,'the door stands clear of the shop')
+  }
 })
