@@ -31,6 +31,7 @@ export interface Hearing {
   hour:number
   season:string
   weather:string
+  wind?:number
   /** Rain that falls, from 0 to 1. */
   fall:number
   density:number
@@ -182,7 +183,7 @@ export function createEars({city,fleet,life,bed}:Sources){
 
   return {
     /** Everything that there is to hear now. Only until the next call. */
-    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'>{
+    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'>{
       const {game,camera:{matrixWorld:{elements:e}},dt,view,doors,below,hall,season,hour,weather,density,watery,work,train}=now
       Object.assign(eye,{x:e[12],y:e[13],z:e[14]})
       Object.assign(right,{x:e[0],y:e[1],z:e[2]})
@@ -246,7 +247,8 @@ export function createEars({city,fleet,life,bed}:Sources){
         sound.gain*=shell.gain
         sound.cut=Math.min(sound.cut,shell.cut)
       }
-      return {placed,room:survey.room,floor}
+      // Houses all around take half of the wind.
+      return {placed,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
     },
   }
   type Animals=Neighbours['wildlife']['visible']

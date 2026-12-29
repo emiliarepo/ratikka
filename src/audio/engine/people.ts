@@ -8,7 +8,7 @@ const contacts:Record<Floor,Contact>={
   stone:{heel:.8,knock:1,ring:1750,sole:.5,rub:3100,grains:3,grain:[2600,6200],spread:.05},
   asphalt:{heel:1,knock:.5,ring:980,sole:.55,rub:1900,grains:4,grain:[2200,5200],spread:.06},
   grit:{heel:.8,knock:.45,ring:1050,sole:.5,rub:2600,grains:20,grain:[2400,7800],spread:.13},
-  snow:{heel:.45,knock:0,ring:500,sole:.35,rub:620,grains:46,grain:[480,2700],spread:.2},
+  snow:{heel:.6,knock:0,ring:500,sole:.8,rub:900,grains:46,grain:[520,3400],spread:.2},
   grass:{heel:.55,knock:.05,ring:420,sole:.8,rub:2100,grains:6,grain:[1200,3600],spread:.12},
   hall:{heel:.7,knock:1.25,ring:2050,sole:.4,rub:2700,grains:1,grain:[3000,5000],spread:.04},
   wood:{heel:1.3,knock:.7,ring:620,sole:.4,rub:1500,grains:2,grain:[1800,4000],spread:.05},
@@ -57,7 +57,7 @@ export class Steps{
       const at=(i%3===0?roll:0)+early*c.spread
       this.grains[o]=-at*this.rate
       this.grains[o+1]=noise.between(...c.grain)/this.rate
-      this.grains[o+2]=(c.grains>30?1.1:.6)*f*noise.share()**2*(1-u*.6)
+      this.grains[o+2]=(c.grains>30?3.6:.6)*f*noise.share()**2*(1-u*.6)
       this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,c.grains>30?.006:.0024)))
       this.grains[o+4]=0
       this.grains[o+5]=noise.share()

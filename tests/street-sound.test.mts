@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
+import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
+import {Noise} from '../web/audio/engine/dsp.js'
 import {machines} from '../web/audio/engine/tram.js'
+import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
 import {Trackbed} from '../web/core/trackbed.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
@@ -122,4 +125,44 @@ test('a sound keeps its place while others come and go',()=>{
   packer.pack({view:'walk',dt:1/30,placed:[quiet(9),quiet(3),quiet(2)]})
   assert.equal(packer.held.findIndex(s=>s?.id===2),at)
   assert.equal(ownTram({view:'cab'}).length,4)
+})
+/** Samples that jump twelve times as far as the 5 ms around them usually do. */
+function ticks(x:Float32Array){
+  let found=0
+  for(let a=0;a+240<x.length;a+=240){
+    const steps=Float32Array.from({length:239},(_,i)=>Math.abs(x[a+i+1]-x[a+i])).sort()
+    if(steps[238]>Math.max(.003,12*steps[215]))found++
+  }
+  return found
+}
+test('nothing ticks: rain on a cab, a tram that passes, or a view that changes',()=>{
+  const wipes=(t:number)=>({at:t%1.65,sweep:1.52})
+  assert.ok(ticks(hear(8,t=>({view:'cab',weather:'rain',fall:.8,speed:11,wiper:wipes(t)})).left)<3)
+  assert.ok(ticks(hear(6,t=>({view:'walk',placed:ownTram({view:'exterior',distance:1,speed:9}).map(part=>({...part,x:part.x+(t-3)*9}))})).left)<3)
+  assert.ok(ticks(hear(6,t=>({view:t%2<1?'cab':'exterior',distance:9,speed:9})).left)<3)
+})
+test('no two sweeps of the wiper are alike',()=>{
+  const weather=new Weather(RATE,new Noise(3)),left=new Float32Array(128),right=new Float32Array(128),every=.75*RATE/128
+  const sweeps=Array.from({length:12},()=>{
+    let sum=0
+    for(let b=0;b<every;b++){
+      left.fill(0)
+      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,wiper:b/every,sweep:1})
+      sum+=left.reduce((all,v)=>all+v*v,0)
+    }
+    return 10*Math.log10(sum)
+  })
+  assert.ok(Math.max(...sweeps)-Math.min(...sweeps)>2)
+  assert.ok(Math.max(...sweeps)-Math.min(...sweeps)<12)
+})
+test('the lever clicks from notch to notch, and rests between them',()=>{
+  const packer=new Packer(10),clicks:number[]=[]
+  for(let i=0;i<90;i++){
+    // Full power, then a hand that trembles, then the middle.
+    const packet=packer.pack({view:'cab',dt:1/30,traction:i<30?1:i<60?.5+.02*Math.sin(i):0})
+    for(let j=0;j<packet[EVENT_AT];j++)if(packet[EVENT_AT+1+j*EVENT]===NOTCH)clicks.push(packet[EVENT_AT+2+j*EVENT])
+  }
+  assert.equal(Math.max(...clicks),5)
+  assert.equal(clicks.at(-1),0)
+  assert.ok(clicks.length<=11)
 })

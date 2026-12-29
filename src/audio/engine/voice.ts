@@ -15,6 +15,10 @@ export class Voice{
   private near=NaN
   private nearer=0
   private lag=0
+  /** Where the page last said it was, how fast it was coming or going, and how long ago that was. */
+  private told=NaN
+  private pace=0
+  private since=0
   private last=0
   private loud=0
   private readonly air:Band
@@ -49,9 +53,17 @@ export class Voice{
     const {x,y,z}=this,far=Math.sqrt(x*x+y*y+z*z)
     // Nothing in a street jumps this far. The view changed, so the sound ends here and begins again over there.
     const jumps=!(Math.abs(far-this.near)<JUMP)
-    if(jumps&&!(this.loud>1e-4)){this.near=this.nearer=far;this.lag=Math.min(most,far/SOUND*rate);this.shown=0}
+    if(jumps&&!(this.loud>1e-4)){this.near=this.nearer=far;this.pace=0;this.lag=Math.min(most,far/SOUND*rate);this.shown=0}
     const wanted=sounds&&!(Math.abs(far-this.near)>=JUMP),k=ease(dt,.035)
-    if(wanted)this.near+=(far-this.near)*k
+    // The page speaks when it can. Until then everything goes on as it went.
+    this.since+=dt
+    if(far!==this.told){
+      const pace=(far-this.told)/Math.max(.012,this.since)
+      this.pace=Math.abs(pace)<60?this.pace+(pace-this.pace)*.35:0
+      this.told=far
+      this.since=0
+    }
+    if(wanted)this.near+=(far+this.pace*Math.min(.12,this.since)-this.near)*k
     this.nearer+=(this.near-this.nearer)*k
     const lag=Math.min(most,Math.max(2,this.nearer/SOUND*rate)),from=this.lag
     this.lag=lag

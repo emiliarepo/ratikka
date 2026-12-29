@@ -39,13 +39,15 @@ Rules place what the city has no data for: fans and rain pipes on walls, birds i
 
 Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest from 600 to 1600 Hz. Joints and points come from the [bed under the route](../src/core/trackbed.ts), which also shakes the car. One wheelset after the other hits them, at the place of its bogie.
 
-Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it.
+Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it. No bogie sings on two stretches of rail in a row.
 
-The current of the motors is switched at a fixed pitch while the tram starts. From a certain speed the pitch follows the motor in steps, as traction inverters do. Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
+In the cab the lever clicks from notch to notch as it follows the effort, and the keys click under a finger. The wiper is heard where the blade is on the glass, which [the picture](../src/render/optics/cinema.ts) knows for each vehicle, and no two sweeps are alike.
+
+The current of the motors is switched at a pitch that climbs a little and wavers while the tram starts. A real one may stand still, but a pure tone that stands for seconds wears an ear out. From a certain speed the pitch follows the motor in steps, as traction inverters do. Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
 
 ### Traffic, weather and people
 
-Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [wet road](https://www.trl.co.uk/uploads/trl/documents/LR601.pdf) it gains most above 1 kHz. Some cars and buses are electric and hum below 25 km/h. Rain is made of single drops on stone, leaves, glass and tin. Wind whistles only in strong gusts. Snow dampens the street and its echo. Steps have a heel, a sole and the grit of the floor. Talk has the rhythm and vowels of speech and no words.
+Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [wet road](https://www.trl.co.uk/uploads/trl/documents/LR601.pdf) it gains most above 1 kHz. Some cars and buses are electric and hum below 25 km/h. Rain is made of single drops on stone, leaves, glass and tin. Wind whistles only in strong gusts. Houses all around take half of the wind. Snow dampens the street and its echo, and crunches louder than a step on stone, or a storm would cover it. A drop, a dent in the rail or a joint pushes for as long as a drop needs to flatten or a wheel to roll over it. Anything that begins within one sample ticks like a broken loudspeaker. Steps have a heel, a sole and the grit of the floor. Talk has the rhythm and vowels of speech and no words.
 
 ### Checks and costs
 
@@ -61,9 +63,11 @@ Every source has the level that it has in real life. `db(94)` stands for about 9
 | Cab, standing and at 45 km/h | 52 and 68 |
 | Heavy rain in the street | 61 |
 
-[`tests/street-sound.test.mts`](../tests/street-sound.test.mts) runs the engine in Node: every vehicle starts and stops without clipping, a passing car changes sides, and the ears meet the same joints as the springs. `python3 qa/turn.py browser .venv/bin/python -m qa.audio` plays the same through a real browser, for a computer and a phone, at 15 and 60 steps a second. For the sound of a whole ride use [`qa.ride`](../qa/ride.py) with `--sound-only`.
+[`tests/street-sound.test.mts`](../tests/street-sound.test.mts) runs the engine in Node: every vehicle starts and stops without clipping, a passing car changes sides, and the ears meet the same joints as the springs. `python3 qa/turn.py browser .venv/bin/python -m qa.audio` plays the same through a real browser, for a computer and a phone, at 15 and 60 steps a second. `python -m qa.flaws FILE.wav` looks in any recording for what an ear would mind: clicks, a hiss that ducks after loud moments, tones that stand still for over a second and patterns that come again after 1 to 20 seconds. For the sound of a whole ride use [`qa.ride`](../qa/ride.py) with `--sound-only`.
 
-Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 49 kB, or 19 kB compressed.
+Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 50 kB, or 20 kB compressed.
+
+A block lasts 2.67 ms. With the settings of a phone half of the blocks take under 0.04 ms in an empty street in the rain, 0.08 ms in a busy one and 0.13 ms in a saloon in the rain, with all 10 places in use. On a processor four times slower that is 6 to 19% of the time there is, and the slowest of a hundred blocks takes up to 58%. When the page is 100 ms late the thread goes on by itself: everything keeps moving as it last did for 120 ms, so there is no gap, click or repeat, and the pitch of whatever passes at 11 m/s is off by 27 cents at most for a moment.
 
 The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer loads one stereo loop on approach. Treble and volume fall with distance. Leaving the 145 m radius stops playback and releases the buffer. No rave music loads at startup.
 
