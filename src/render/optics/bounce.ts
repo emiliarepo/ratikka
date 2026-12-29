@@ -14,13 +14,14 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
-const RAYS=32,STEPS=26,GROUP=4
+// A graphics card waits for the longest chain of steps, not for the number of points. So let many points take few rays each.
+const RAYS=16,STEPS=26,GROUP=4
 /** Pictures until every point of the near and of the far grid has had its turn. */
-const TURNS=[16,32] as const
+const TURNS=[8,16] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
-const CALM=14,HASTY=5
+const CALM=28,HASTY=10
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
-const LOOKS=6,GROW=10
+const LOOKS=12,GROW=10
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
 /** Places of the picture that it measures on a clear day. */
@@ -249,7 +250,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     if(looks[k]){
       fill(k,low,WIDE,HIGH,WIDE,1,looks[k]===LOOKS)
       looks[k]--
-      hasty=TURNS[1]*4
+      hasty=TURNS[1]*8
       return
     }
     const turns=TURNS[k]
@@ -272,7 +273,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       above.start(position)
     }else if(above.step()){
       placed=true
-      hasty=Math.max(hasty,TURNS[1]*2)
+      hasty=Math.max(hasty,TURNS[1]*4)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
     waiting=!placed
@@ -286,7 +287,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // Another time of day or weather.
     light.set(sun.intensity,even.intensity,night.value*3+snow.value*3).addScaledVector(towards.value,2)
     const change=light.distanceTo(was)
-    if(change>.25){was.copy(light);hasty=TURNS[1]*3}
+    if(change>.25){was.copy(light);hasty=TURNS[1]*6}
     // Day light must not linger after a jump into the night.
     if(change>1)filled=[false,false]
     memory.value=hasty>0?HASTY:CALM
