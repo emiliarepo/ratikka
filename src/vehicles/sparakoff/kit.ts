@@ -24,7 +24,7 @@ import { number } from "../../render/gpu/nodes.js";
 import { GlossMaterial, seen, type Shape } from "../../render/gpu/lit.js";
 import { mirror, place, riders, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
 import { windowFrom } from "../saloon/window.js";
-import { roofed, sunBeam } from "../saloon/sunlight.js";
+import { indoors, roofed, sunBeam } from "../saloon/sunlight.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -64,9 +64,10 @@ const cabin = roofed
   .mul(step(0.86, place.y))
   .mul(step(place.y, 3));
 /** The saloon has the sun that its windows let in, and the outside that of the street. */
-const indoorSun: Shape = ({ directDiffuse, directSpecular }) => {
+const indoorSun: Shape = ({ directDiffuse, directSpecular, indirectDiffuse }) => {
   directDiffuse.assign(mix(directDiffuse, diffuseColor.rgb.mul(sunBeam), cabin));
   directSpecular.mulAssign(cabin.oneMinus());
+  indirectDiffuse.assign(mix(indirectDiffuse, indoors(indirectDiffuse), cabin));
 };
 
 export function finishes(low: boolean) {

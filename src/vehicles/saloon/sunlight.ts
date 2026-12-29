@@ -1,5 +1,5 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
-import {Fn,If,abs,dot,float,floor,int,ivec2,max,min,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,diffuseColor,dot,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
@@ -90,6 +90,12 @@ export const sunPatch=Fn(()=>{
 })()
 /** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. */
 export const sunBeam=vec3(2.9,2.38,1.64).mul(sunPatch).mul(dot(normalWorldGeometry,tones.sunDir).clamp(0,1)).mul(windowSun).mul(openSky)
+
+/** A room sees the sky only through its windows, and past streets, walls and seats that take the blue out of it. */
+export const indoors=(indirect:V3)=>{
+  const ink=max(diffuseColor.rgb,vec3(.001)),reach=indirect.div(ink).toVar()
+  return mix(vec3(dot(reach,vec3(.2126,.7152,.0722))),reach,.3).mul(vec3(1.03,1,.93)).mul(ink)
+}
 
 const bodies=Array.from({length:5},()=>({back:matrix(),room:four(-1,1,0,0)}))
 /** Everybody in this car sits behind its windows too. */

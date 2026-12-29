@@ -9,7 +9,7 @@ import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {mirror,place,roomOf,seatInk,sight,wall} from '../saloon/glass.js'
 import {through} from '../saloon/beams.js'
-import {letIn,sunPatch,type Opening} from '../saloon/sunlight.js'
+import {indoors,letIn,sunPatch,type Opening} from '../saloon/sunlight.js'
 import type {TrainType} from './type.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
 import {DASHES,cover,piping,type Weave} from '../saloon/fabric.js'
@@ -39,7 +39,7 @@ export interface Trim {
   shelves:boolean
 }
 export const sm5Trim:Trim={cushion:0x8e2436,cushionSide:0x75202e,fabric:0x43424a,headrest:0x8e2436,headrestEdge:0x6a1e2d,weave:DASHES,
-  floor:0x686b72,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
+  floor:0x77787a,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
   rails:[-.095,.546],screens:[-.2,.68],passage:[-.344,.783],strips:false,light:0xfff1da,shelves:false}
 
 // Each pad is a closed outline, front face first, swept across the seat and rounded off at both sides. A phone makes do with the points of `few`.
@@ -353,6 +353,8 @@ function windows(trim:Trim){
 const sunny:Shape=light=>{
   shelter(light)
   light.directDiffuse.mulAssign(sunPatch.mul(vec3(.86,.88,.84)))
+  // The floor lies open to the windows on both sides.
+  light.indirectDiffuse.assign(indoors(light.indirectDiffuse).mul(select(finish.equal(5),1.5,1)))
 }
 
 /** Lower and upper edge of the windows, which stand lower beside the low floor. */

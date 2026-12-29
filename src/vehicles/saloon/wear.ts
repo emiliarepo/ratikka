@@ -22,7 +22,7 @@ const chip=fract(bed).sub(.5).add(fract(vec2(17.3,41.9).mul(grit)).sub(.5).mul(.
 const chips=grit.pow2().mul(grit).mul(1.8).sub(one.sub(grit).pow2().pow2().mul(.7)).mul(one.sub(smoothstep(.27,.42,length(chip)))).sub(.065)
   .mul(one.sub(smoothstep(.003,.013,pixel)))
 const wash=grain(p.xz.mul(vec2(4,1.3))).sub(.5)
-const lane=one.sub(smoothstep(.18,.72,abs(p.x.add(wash.mul(.17)))))
+const lane=one.sub(smoothstep(.18,.72,abs(p.x.add(wash.mul(.12)))))
 const shine=one.sub(abs(dot(normalView,positionViewDirection))).pow2().mul(.48)
 
 // Two staggered rows of salt-stained soles lead across each vestibule.
@@ -50,7 +50,7 @@ const ribs=(along:typeof p.x)=>sin(along.mul(335)).mul(one.sub(smoothstep(.006,.
 export const trainRibs=ribs(p.z).mul(smoothstep(.62,.73,p.y)).mul(one.sub(smoothstep(.97,1.08,p.y)))
 export const tramRibs=ribs(mix(p.z,p.x,smoothstep(2.05,2.08,abs(p.z))))
   .mul(smoothstep(.52,.545,p.y)).mul(one.sub(smoothstep(.74,.87,p.y)))
-export const tread=max(.18,one.add(lane.mul(.36).sub(.19).add(wash.mul(.34)).add(chips)
+export const tread=max(.18,one.add(lane.mul(.3).sub(.16).add(wash.mul(.17)).add(chips)
   .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.27))).mul(visible)))
 
 /** Short scratches, each its own way: one in a part `share` of the squares of `size` metres, and `thick` metres to each side. */

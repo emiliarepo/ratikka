@@ -12,7 +12,7 @@ import {PANE,WINDSCREEN,lintel,mirror,place,riders,saloonBehind,saloonReflection
 import {windowFrom} from '../saloon/window.js'
 import {cover,leather,piping} from '../saloon/fabric.js'
 import {through} from '../saloon/beams.js'
-import {roofed,sunBeam} from '../saloon/sunlight.js'
+import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -136,7 +136,7 @@ const saloon=seen((sum,light)=>{
     sum.addAssign(rgb.mul(fill).mul(vec3(1,.96,.89)))
     // Its own map of shadows is too coarse for a window. The sun comes in below, through the panes.
     const outdoors=roofed.oneMinus().toVar()
-    sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(roofed))
+    sum.subAssign(light.directDiffuse.add(light.directSpecular).add(light.indirectDiffuse.sub(indoors(light.indirectDiffuse))).mul(roofed))
     // The sun map covers 74 mm per texel, wider than a key. Model
     // diffuse cabin light on the desk and controls, retaining a soft direct accent.
     If(surface.greaterThan(2.5).and(surface.lessThan(3.5)),()=>{
