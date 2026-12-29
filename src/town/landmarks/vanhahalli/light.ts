@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,abs,cos,dot,float,floor,fract,fwidth,materialEmissive,max,mix,positionLocal,pow,property,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {cityGlass} from '../../buildings/glass.js'
 
 const one=float(1),dusk=number(),local=positionLocal,glow=property('vec3','hallGlow')
 
@@ -36,20 +37,18 @@ const wall=(plain:boolean)=>Fn(()=>{
 })()
 const plain=wall(true),bonded=wall(false)
 const u=local.x.add(local.z)
-const pane=Fn(()=>{
+const lamps=Fn(()=>{
   const post=smoothstep(.013,.099,abs(fract(u.mul(.31)).sub(.47)))
   const vault=smoothstep(.01,.12,abs(fract(local.y.add(u.mul(.13)).mul(.33)).sub(.41))).mul(.38).add(.62)
-  const sky=smoothstep(.09,.83,sin(u.mul(1.1).add(local.y.mul(.44))).mul(.48).add(.5)).toVar()
-  const shade=post.mul(.44).add(.56).toVar(),counter=one.sub(smoothstep(3.21,3.98,local.y))
+  const shade=post.mul(.44).add(.56),counter=one.sub(smoothstep(3.21,3.98,local.y))
   const lit=ink.g.mul(1.6).add(sin(u.mul(1.1)).mul(.23)).add(.34)
-  glow.assign(materialEmissive.mul(shade).mul(lit).mul(vault).mul(one.sub(counter.mul(.6))).add(vec3(.039,.065,.09).mul(sky).mul(shade)))
-  return painted.mul(shade).mul(sky.mul(.87).add(.69))
+  return materialEmissive.mul(shade).mul(lit).mul(vault).mul(one.sub(counter.mul(.6)))
 })()
 
 export function lighting(walls:MeshLambertMaterial[],glass:MeshLambertMaterial){
   const emissiveNode:Node<'vec3'>=materialEmissive.add(glow)
   for(const material of walls)steady(dress(material,{colorNode:material.map?bonded:plain,emissiveNode}))
-  steady(dress(glass,{colorNode:pane,emissiveNode:glow}),dusk)
+  cityGlass(glass,lamps)
   return (night:number)=>{
     dusk.value=night
     glass.emissive.setHex(0xffcb8a).multiplyScalar(.016+.89*night)

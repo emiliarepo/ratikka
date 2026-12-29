@@ -1,9 +1,8 @@
 import {complete} from '../../../core/works.js'
 import {pavilionId,torihaSteps,furnitureHit} from '../toriha/index.js'
 import * as T from 'three'
-import {Fn,abs,cos,exp,float,materialEmissive,positionLocal,property,sin,smoothstep,vec3} from 'three/tsl'
-import {dress,painted} from '../../../render/dress.js'
-import {number,steady} from '../../../render/gpu/nodes.js'
+import {Fn,cos,exp,materialEmissive,positionLocal,sin,smoothstep} from 'three/tsl'
+import {cityGlass} from '../../buildings/glass.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {Batch,group,paint,type Vertex} from '../../../render/mesh.js'
 import {tents,trading,occupied} from './market.js'
@@ -12,16 +11,12 @@ export const replacedIds=['b741097',pavilionId]
 const stone=0xb1a296,edge=0xd1c2a9,shadow=0x59423a,roof=0x53695e,cap=0x809180
 const pi=Math.PI
 
-// Broad panes carry an illustrated sky reflection over a dim display
-// band. Keep the lamp gradient in pane space so it stays put on turns.
-const one=float(1),dusk=number(),room=property('vec3','hallRoom')
-const pane=Fn(()=>{
+// The lamps hang in a row over the stalls and leave the high windows dim.
+const lamps=Fn(()=>{
   const y=positionLocal.y,u=positionLocal.x.add(positionLocal.z).toVar()
   const shade=sin(u.mul(1.1)).mul(.24).add(cos(u.mul(3.1)).mul(.08)).add(.68).toVar(),off=y.sub(4.8).mul(.89).toVar()
   const lamp=exp(off.mul(off).negate()).toVar(),upper=smoothstep(8.1,9.3,y).toVar()
-  const sky=smoothstep(4,6,y).sub(upper.mul(one.sub(smoothstep(9,11.9,y))))
-  room.assign(materialEmissive.mul(shade).mul(lamp.mul(.85).sub(upper.mul(.15)).add(.42)))
-  return painted.mul(sky.mul(.65).add(sin(u.mul(2).add(y)).mul(.14)).add(.72)).add(vec3(.11,.105,.08).mul(lamp).mul(shade))
+  return materialEmissive.mul(shade).mul(lamp.mul(.85).sub(upper.mul(.15)).add(.42))
 })()
 function texture(w: number,h: number,draw: (ctx: CanvasRenderingContext2D)=>void){
   const map=drawnPicture(w,h,draw)
@@ -253,8 +248,7 @@ export function* halliSteps({stalls=true}:{stalls?:boolean}={},contact=hallConta
     box(0,17.42,0,1.57,.14,1.46,cap)
   }
   yield
-  const windows=paint({emissive:0xffa756})
-  steady(dress(windows,{colorNode:pane,emissiveNode:room}),dusk)
+  const windows=cityGlass(paint({emissive:0xffa756}),lamps)
   const halo=texture(128,128,g=>{
     const radial=g.createRadialGradient(64,64,0,64,64,64)
     radial.addColorStop(0,'#ffd492')
@@ -292,7 +286,6 @@ export function* halliSteps({stalls=true}:{stalls?:boolean}={},contact=hallConta
       if(market)market.visible=contact.update(ctx)
       const night=ctx.night??0
       square.update(night)
-      dusk.value=night
       windows.emissiveIntensity=night*.85
       lights.visible=night>.03
       spill.opacity=night*.24

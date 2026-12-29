@@ -56,15 +56,16 @@ export function lean({at,own,old,metres}:Sheet):V2{
 export const thrown=(v:V3,n:V3,by:V2)=>reflect(v.negate(),normalize(n.add(vec3(n.z.mul(by.x),by.y,n.x.mul(by.x).negate())))) as unknown as V3
 export const facing=(v:V3,n:V3)=>max(0,dot(v,n))
 
-const plain=(()=>{
+const behind=(lamps:V3)=>{
   const v=cameraPosition.sub(positionWorld).normalize(),n=normalWorldGeometry.mul(sign(dot(normalWorldGeometry,v))) as unknown as V3
   const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y),gloss=twoPanes(facing(v,n))
   const ray=thrown(v,n,lean({at:vec2(0),own:vec3(.5),old:float(.8),metres}))
   return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),
-    emissiveNode:(materialEmissive as unknown as V3).add(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(gloss))}
-})()
-/** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material. */
-export const cityGlass=<M extends MeshLambertMaterial>(material:M)=>dress(material,plain)
+    emissiveNode:lamps.add(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(gloss))}
+}
+const plain=behind(materialEmissive as unknown as V3)
+/** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain)
 
 /** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
 export function grime(at:V2,dirt:F,run:F){
