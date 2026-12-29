@@ -115,7 +115,7 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
         bounds.center.set(x,y+.5,z)
         bounds.radius=3+d*.055
         if(!clip.intersectsSphere(bounds))continue
-        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,compact):undefined
+        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact):undefined
         const own=grows??written,look=own?kind+own+compact:kind
         let mesh=batches.get(look)
         if(!mesh){

@@ -56,7 +56,8 @@ test('pots follow the seasons, and no look costs a phone more than the old one o
   assert.ok(!of('autumn').has('bloom'))
   assert.deepEqual(of('winter'),new Set([undefined,'twigs']))
   assert.equal(of('summer',true).size,1)
-  assert.deepEqual(new Set(seeds.map(s=>boardOf(s))),new Set(['chalk','poster']))
+  assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'summer'))),new Set(['chalk','poster']))
+  assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'winter'))),new Set(['chalk']))
   const material=new MeshLambertMaterial()
   for(const few of [false,true])for(const [kind,shapes,old] of [['pot',plants(few),236],['board',boards(few),92]] as const)
     for(const [name,draw] of Object.entries(shapes)){
@@ -64,7 +65,7 @@ test('pots follow the seasons, and no look costs a phone more than the old one o
       geometry.computeBoundingBox()
       const {min,max}=geometry.boundingBox!
       assert.ok(Math.max(-min.x,max.x)<=w+.09&&Math.max(-min.z,max.z)<=d/2+.13,`${name} spreads to ${[min.x,max.x,min.z,max.z].map(v=>v.toFixed(2))}`)
-      const used=seeds.some(s=>['summer','autumn','winter'].some(t=>plantOf(s,t,true)===name)||boardOf(s,true)===name)
+      const used=seeds.some(s=>['summer','autumn','winter'].some(t=>plantOf(s,t,true)===name||boardOf(s,t,true)===name))
       if(few&&used)assert.ok(geometry.index!.count/3<=old,`${name} has ${geometry.index!.count/3} triangles on a phone`)
     }
 })

@@ -133,7 +133,8 @@ function scrawl(m:Batch,s:number,seed:number,from:number,to:number,y:number,high
   }
 }
 export type Board='chalk'|'poster'
-export const boardOf=(seed:number,few=false):Board=>few||seed%5<3?'chalk':'poster'
+/** Nobody advertises ice cream in the snow. */
+export const boardOf=(seed:number,season:string,few=false):Board=>few||season==='winter'||seed%5<3?'chalk':'poster'
 export const boards=(few:boolean):Record<Board,Draw>=>({
   chalk(m){
     const chalk=0xe8e6dc,warm=0xe9b95e
@@ -169,11 +170,13 @@ export const boards=(few:boolean):Record<Board,Draw>=>({
         const at=(i:number)=>leaning(s,y+r*Math.sin(i*Math.PI/4),z+r*Math.cos(i*Math.PI/4),lift)
         for(const i of [0,2,4])m.quad(at(0),at(i+1),at(i+2),at(Math.min(8,i+3)),ink)
       }
-      round(-.02,.76,.115,0xf0d9a8,.01)
-      round(.05,.8,.06,0xf7ecd2,.012)
-      stroke(m,s,[-.075,.66],[0,.51],.03,0xc98f4e)
-      stroke(m,s,[.075,.66],[0,.51],.03,0xb97f42)
-      scrawl(m,s,s+12,-.2,.2,.38,.075,0x2a2d2f,.008)
+      round(0,.77,.1,0xf0d9a8,.01)
+      round(s*.035,.805,.05,0xf7ecd2,.012)
+      const cone=(z:number,y:number,lift=.013)=>leaning(s,y,-s*z,lift)
+      m.quad(cone(-.088,.7),cone(-.008,.49),cone(.008,.49),cone(.088,.7),0xc98f4e)
+      stroke(m,s,[-.06,.69],[.02,.53],.004,0xa06c35)
+      stroke(m,s,[.06,.69],[-.02,.53],.004,0xa06c35)
+      scrawl(m,s,s+12,-.2,.2,.365,.06,0x2a2d2f,.008)
       for(let i=0;i<3;i++)stroke(m,s,[-.2,.32-i*.035],[.19-.09*dice(i+s),.32-i*.035],.004,0x6b6a66)
     }
   }
