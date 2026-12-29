@@ -59,6 +59,7 @@ test('the player is back in the same seat at the same moment, after the whole ni
     while(lens.bird){
       if(night.t>=seen)night.action('escape')
       night.update(lens,step,{},settings)
+      night.hours.drawn()
       if(night.t>=seen)since+=step
       highest=Math.max(highest,camera.position.y)
       const now=night.sky.turning?.cloud??0
@@ -92,6 +93,7 @@ test('snow and grey clouds make way for the city, and are back at the seat',()=>
   let last=1
   while(lens.bird){
     night.update(lens,1/30,{},settings)
+    night.hours.drawn()
     const {turning,weather}=night.sky,now=turning?.fall??0
     assert.equal(weather,turning?.weather)
     assert.ok(Math.abs(now-last)<.2,`${last} to ${now}`)

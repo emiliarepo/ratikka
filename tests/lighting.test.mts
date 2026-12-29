@@ -593,7 +593,7 @@ test('no light jumps while the sun crosses a clear day',()=>{
 
 test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
   const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
-  const over={x:0,z:0,sight:2,shutter:3,iris:.7}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7,above:1}
   const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
   assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
   assert.equal(at(1,over)[2]>2,true)

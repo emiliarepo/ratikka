@@ -2,6 +2,7 @@ import type {Behind} from '../behind.js'
 import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
+import {capped} from './lit.js'
 import {CanvasTexture,Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
@@ -362,6 +363,7 @@ export class Display extends WebGPURenderer {
     Object.assign(this.contextNode.value as object,{modelViewMatrix:nearView})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
+    for(const [name,material] of Object.entries(capped))this.library.materialNodes.set(name,material)
     const complain=this.onError,gone=this.onDeviceLost
     this.onError=fault=>{
       const what=typeof fault==='string'?fault:JSON.stringify(fault)

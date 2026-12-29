@@ -27,6 +27,8 @@ type Settings=Parameters<Bird['update']>[3]
 
 /** Seconds in which dusk falls around the seat, and in which the picture gets home. */
 const FALL=1.2,HOME=2.6
+/** So long the dusk waits at most for shaders. */
+const PATIENCE=4
 /** The film begins when the camera is on its way already, so its first picture moves. */
 const ROLLING=.25
 /** From high above the camera sees this many times as far, takes in so much more light of the lamps and so much of the sun's, and looks at a place so many metres ahead. */
@@ -66,6 +68,9 @@ export class Night extends Bird {
   private readonly trails:Trails[]=[]
   private roads?:RoadLight
   private made=false
+  /** All of it has been drawn once, so nothing is still missing when the film begins. */
+  private whole=false
+  private waited=0
   private readonly clouds:number
   private stream=0
   /** The timetable at the moment when the journey stopped. */
@@ -178,6 +183,7 @@ export class Night extends Bird {
   private get dialled(){return smooth((this.t-.5)/.7)*(1-smooth((this.homeward?.passed??0)*6))}
   /** The picture has just been drawn. */
   private expose(){
+    this.whole||=this.made&&!this.player.stage.display.missed
     if(this.t>=ROLLING&&!this.homeward)this.reel?.take(this.dial,this.dialled)
   }
   private hear(rate:number){
@@ -205,7 +211,7 @@ export class Night extends Bird {
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
     this.hours.aboard=this.from.inside&&!this.way.outside(seen)
     const up=smooth((v.y-this.from.position.y-25)/150)
-    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+((this.light.season==='winter'?SNOWY:OVER.shutter)-1)*up,iris:1+(OVER.iris-1)*up}:undefined
+    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+((this.light.season==='winter'?SNOWY:OVER.shutter)-1)*up,iris:1+(OVER.iris-1)*up,above:up}:undefined
     lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
   }
   /** Where the camera is, and the moment of its way that belongs to that. */
@@ -237,7 +243,8 @@ export class Night extends Bird {
       if(home.passed>=1)away=0
       this.clock=start+away
     }else{
-      this.t=Math.min(LENGTH,this.made?this.t+dt:Math.min(-1e-6,this.t+dt))
+      this.waited+=dt
+      this.t=Math.min(LENGTH,this.whole||this.waited>PATIENCE?this.t+dt:Math.min(-1e-6,this.t+dt))
       away=this.t<0?rush(pace.dusk-start,smooth(1+this.t/FALL)):NaN
       this.clock=this.t<0?start+away:pace.at(this.t)
     }

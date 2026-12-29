@@ -15,7 +15,7 @@ import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
-import {openSky} from './gpu/lit.js'
+import {openSky,snowCaps} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
@@ -31,6 +31,8 @@ export interface Overlook {
   shutter:number
   /** The share of the sunlight that it lets in. */
   iris:number
+  /** How far the eye has left the street, from 0 to 1. */
+  above:number
 }
 export interface SkyTime {
   time:number
@@ -549,6 +551,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.
     const above=Math.max(0,camera.position.y-35)
+    snowCaps.value=u.snow.value*(over?.above??0)
     const sight=over?.sight??1
     fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)/sight
     u.air.value=streetAir/sight
