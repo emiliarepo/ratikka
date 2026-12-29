@@ -34,7 +34,7 @@ export function outline({ across, along, corner, bends = 0 }: Pad, inset: number
 }
 
 function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[], place: (u: number, v: number, w: number) => Vector3Tuple) {
-  const rows = rings.map(([inset]) => outline(shape, inset, rings === moulded ? Math.min(turns, 3) : turns));
+  const rows = rings.map(([inset]) => outline(shape, inset, rings === moulded ? Math.min(turns, 3) : fine && shape.corner > 0.08 ? 6 : turns));
   grid(color, rows[0].length, rings.length, (i, j) => {
     const [u, v] = rows[j][i], [, lift, shade] = rings[j];
     return [...place(u, v, lift * shape.thick), shade];
@@ -43,6 +43,7 @@ function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[],
 
 /** The seats by the aisle and by the window: how far their middle is from that of the car, and half their width. */
 export const places = [[0.495, 0.187], [0.904, 0.16]] as const;
+const shell = 0xa7aeb0;
 const back = 1.1025, top = 1.535, bends = fine ? 3 : 1;
 /** How far behind the middle of its row the back of a seat is. */
 const lean = (y: number) => 0.197 + 0.095 * (y - 0.85);
@@ -55,9 +56,9 @@ export function seat(b: Batch, color: number, side: number, [middle, half]: type
   const front = (y: number, thicker: (y: number) => number) => (u: number, v: number, w: number): Vector3Tuple =>
     [x - facing * u, y + v, z + facing * (lean(y + v) - w * thicker(y + v) - wrap(u))];
   surface(5);
-  pad(b, 0xc3c9c8, { across: half + 0.011, along: 0.334, corner: 0.082, thick: 0.058, bends }, moulded, (u, v, w) =>
+  pad(b, shell, { across: half + 0.011, along: 0.334, corner: 0.082, thick: 0.058, bends }, moulded, (u, v, w) =>
     [x + facing * u, 1.085 + v, z + facing * (lean(1.085 + v) - 0.02 + w - wrap(u))]);
-  pad(b, 0xc3c9c8, { across: 0.144, along: 0.093, corner: 0.078, thick: 0.03 }, moulded, (u, v, w) =>
+  pad(b, shell, { across: 0.144, along: 0.093, corner: 0.078, thick: 0.03 }, moulded, (u, v, w) =>
     [x + facing * u, top + v, z + facing * (0.288 + w)]);
   surface(2);
   // The back swells towards the small of the back.

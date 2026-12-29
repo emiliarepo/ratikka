@@ -96,7 +96,7 @@ const gleam=Fn(()=>{
   const ray=reflect(normalize(sight),normalize(normalLocal).mul(faceDirection)).toVar(),aside=abs(ray.x)
   const window=smoothstep(.2,.85,aside).mul(smoothstep(-.35,.15,ray.y)).mul(one.sub(smoothstep(.45,.8,ray.y)))
   const lamp=smoothstep(.5,.95,ray.y).mul(smoothstep(.02,.3,aside).mul(.6).add(.4))
-  return vec3(.66,.76,.88).mul(window).mul(daylight).add(vec3(1,.86,.66).mul(lamp).mul(daylight.mul(-.75).add(1.05)))
+  return vec3(.66,.76,.88).mul(window).mul(daylight).add(vec3(1,.86,.66).mul(lamp).mul(.34))
 })
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
@@ -107,7 +107,9 @@ const coachLight=Fn(()=>{
   const side=abs(p.x),height=windows.z.add(.28).sub(p.y)
   const direction=vec2(sign(p.x).mul(.565).sub(p.x),height)
   const direct=dot(n.xy,normalize(direction)).max(0)
-  const tube=direct.add(.115).div(dot(direction,direction).mul(.86).add(.74))
+  const near=direct.add(.115).div(dot(direction,direction).mul(.86).add(.74)).toVar()
+  // What lies right under a lamp takes most of its light from others, and between two covers there is less of it.
+  const tube=near.div(near.mul(1.7).add(1)).mul(cos(p.z.mul(6.2832).div(mirror.strip.z)).mul(.11).add(.94))
   const outside=smoothstep(windows.y.sub(.5),windows.y.add(.23),p.y)
     .mul(smoothstep(windows.z.sub(.13),windows.z.add(.28),p.y).oneMinus())
   const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
@@ -168,7 +170,7 @@ const saloon=seen((sum,light)=>{
           const half=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),places[0][1],places[1][1])
           const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
             rim(vec2(near,p.y.sub(1.535)),vec2(.15,.1),.084),rim(vec2(near,p.y.sub(1.1025)),vec2(half,.3025),.07)))
-          sum.mulAssign(leather(sewn,pixel).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),1.535,1.1025)))).add(p.z),SEAM,pixel)))
+          sum.mulAssign(leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),1.535,1.1025)))).add(p.z),SEAM,pixel)))
           if(!initialLevel.compact)sum.addAssign(gleam().mul(grazing.mul(grazing).mul(.2).add(.05)))
         }).Else(()=>{
           // The red parts of the X34 are smooth.

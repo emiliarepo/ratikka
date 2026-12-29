@@ -176,6 +176,7 @@ export function* bodySteps(
       if (!low) {
         b.surface(5);
         b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
+        for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.117 : panel[i][0]), panel[i][1], z + t * l / 2]);
         b.surface(0);
       }
       const n = Math.max(1, Math.round(l / 1.53));
