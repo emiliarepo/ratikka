@@ -770,7 +770,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   const settled=new T.Vector3(Infinity,0,0)
-  let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
+  let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
     return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
@@ -1273,7 +1273,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     settled.copy(camera.position)
     ctx.platform=platform
     if(below>.99)tunnelLamps(camera.position,forward,platform)
-    ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
+    const overhead=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
+    roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
+    ctx.roof=roof
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
