@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,lintel,mirror,place,riders,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {PANE,WINDSCREEN,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {cover,leather,piping} from '../saloon/fabric.js'
 import {through} from '../saloon/beams.js'
@@ -62,7 +62,7 @@ const glass=(stable:boolean)=>seen(sum=>{
   outer(sum,stable)
   If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
     const dark=one.sub(smoothstep(.04,.58,daylight))
-    const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:riders}).toVar()
+    const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
     sum.assign(film.xyz)
     diffuseColor.a.assign(film.w)
   })
