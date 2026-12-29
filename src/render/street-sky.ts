@@ -149,7 +149,14 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
-  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.mul(coverage).oneMinus()}
+  // The open-air light balance cuts the sky at noon. Down between
+  // buildings the missing half of the sky is a lit wall. It returns
+  // diffuse daylight even under cloud. Use roofs alone, never trees.
+  const street=smoothstep(.24,.52,t.r).mul(smoothstep(.69,.94,t.r).oneMinus()).mul(lower)
+  const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
+  const reflected=mix(vec3(.69,.69,.65),vec3(1.74,1.49,1.16),u.sunBright).mul(noon)
+  const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
+  return {fill:mix(vec3(1),fill,reach),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.
