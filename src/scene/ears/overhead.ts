@@ -1,3 +1,4 @@
+import type {Object3D} from 'three'
 import type {Drum} from '../../audio/index.js'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
@@ -6,10 +7,11 @@ import {addressOf,awned,AWNING,frontsOf,generatedRows} from '../../town/building
 import {streetsOf} from '../../town/streets/roads/record.js'
 import {shelters} from '../../town/ground/shelter.js'
 import {SIZE,cellKey,type Tile} from '../../town/ground/spatial.js'
+import {createDrawn} from './drawn.js'
 import type {Spot} from './survey.js'
 
-/** Metres that the ears may go before the search begins again, and the milliseconds it gets in a frame. */
-const AGAIN=24,SLICE=.2
+/** Metres that the ears may go, or climb, before the search begins again, and the milliseconds it gets in a frame. */
+const AGAIN=24,CLIMB=2.5,SLICE=.2
 type Corners=readonly [x:number,z:number,x:number,z:number,x:number,z:number]
 interface Roof {corners:Corners;y:number;drum:Drum}
 interface Crown {x:number;z:number;radius:number;share:number}
@@ -18,6 +20,8 @@ interface Town {
   stops:Parameters<typeof shelters>[2]
   /** The shops of the city, as `fronts.json` lists them. */
   fronts:unknown
+  /** Stations, whose roofs nobody has a list of. */
+  stations?:()=>Iterable<Object3D>
 }
 
 const left=([ax,az,bx,bz]:readonly [number,number,number,number],{x,z}:Spot)=>(bx-ax)*(z-az)-(bz-az)*(x-ax)>=0
@@ -27,8 +31,9 @@ export function under([ax,az,bx,bz,cx,cz]:Corners,p:Spot){
 }
 
 /** Knows what keeps the rain off the ears: the floors, bridges and stops that also keep the ground dry, trees, and the
- * cloth over shop windows. It looks around in small steps while somebody walks, and only while it rains. */
-export function createOverhead({tiles,stops,fronts}:Town){
+ * cloth over shop windows, and the roofs of stations. It looks around in small steps while somebody walks, and only while it rains. */
+export function createOverhead({tiles,stops,fronts,stations=()=>[]}:Town){
+  const drawn=createDrawn(stations)
   const cloths=new WeakMap<Tile,readonly Roof[]>(),found={share:0,drum:'stone' as Drum}
   let roofs:Roof[]=[],crowns:Crown[]=[],from:Spot={x:Infinity,y:0,z:0},loaded=0,work:Work|undefined
   function* awnings(tile:Tile):Work<readonly Roof[]>{
@@ -50,7 +55,8 @@ export function createOverhead({tiles,stops,fronts}:Town){
     cloths.set(tile,list)
     return list
   }
-  function* look({x,z}:Spot):Work{
+  function* look(eye:Spot):Work{
+    const {x,z}=eye
     const near:Tile[]=[],next:Roof[]=[],trees:Crown[]=[],reach=rutSpan/2
     for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++){
       const tile=tiles.get(cellKey(i*SIZE,k*SIZE))
@@ -63,14 +69,15 @@ export function createOverhead({tiles,stops,fronts}:Town){
     for(const tile of near)for(const roof of yield* awnings(tile))if(Math.hypot(roof.corners[0]-x,roof.corners[1]-z)<reach)next.push(roof)
     roofs=next
     crowns=trees
+    yield* drawn.look(eye)
   }
   return {
     /** How much of the rain something keeps off the ears, and what the rain drums on there. `leafy` as in `Survey`. */
     over(eye:Spot,leafy:number):Readonly<typeof found>{
-      if(!work&&(Math.hypot(eye.x-from.x,eye.z-from.z)>AGAIN||tiles.size!==loaded)){
+      if(!work&&(Math.hypot(eye.x-from.x,eye.z-from.z)>AGAIN||Math.abs(eye.y-from.y)>CLIMB||tiles.size!==loaded)){
         from={...eye}
         loaded=tiles.size
-        work=look(eye)
+        work=look(from)
       }
       const until=performance.now()+SLICE
       while(work){
@@ -85,8 +92,10 @@ export function createOverhead({tiles,stops,fronts}:Town){
       for(const {corners,y,drum} of roofs)if(y>eye.y-.3&&y<eye.y+22&&under(corners,eye)){
         found.share=1
         found.drum=drum
-        break
+        return found
       }
+      const {share,thick,clear}=drawn.over(eye)
+      if(share>found.share){found.share=share;found.drum=thick?'stone':clear?'glass':'metal'}
       return found
     },
   }
