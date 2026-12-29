@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.9.0 · 2026-12-29
+
+- Watch a whole day of Helsinki in a minute. From the pause menu or photo mode the camera rises over the roofs, every tram, train and Metro of the timetable draws a trail of light, and you land back in your seat. You can save it as a film.
+- Every tram, train and Metro has a new driver’s cab with its own desk, more of the street in view and hands that work the lever, doors, bell and wipers. Trams and trains lean in bends and nod when they brake, and a stop that ends with a jerk costs you smoothness.
+- Clear days have bright sun, deep shade and white clouds. House walls are of rough granite, plaster, brick and concrete, and windows mirror the street by day and light up in the evening.
+- Rain slants with the wind, lights up around the lamps and is wiped off the windscreen. Streets dry in patches afterwards. Winter has much more snow, with long wheel tracks and ploughed banks.
+- People walk on planted feet, look about, step aside for you and open umbrellas when it rains. Shops and cafés have people in them.
+- Trees have real branches with light through the leaves, lawns have worn corners, market stalls stand on the squares, and traffic lights show who really goes first.
+
 ## 3.8.0 · 2026-12-29
 
 - Grass now runs between the rails on more of line 15, including stretches in Maunula, Vermo and Otaranta.
