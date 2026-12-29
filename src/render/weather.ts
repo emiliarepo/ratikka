@@ -44,6 +44,8 @@ const pi=Math.PI
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
+/** What is left of the light of a clear sky in a picture without an eye. Blue least held back, so it gains colour. */
+const HELD=new T.Color().setRGB(.62,.79,.98)
 function noiseTexture(){
   let seed=672036
   const pixels=new Uint8Array(256*256*4)
@@ -320,6 +322,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         air.cloudShade.lerp(air.top,lid)
         air.cloudLight.lerp(air.away,lid)
       }
+      // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
+      const sunset=season==='summer'&&sunVec.x<0?
+        look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
+      const strength=lighting?1-sunset:0
+      u.bounced.value=lighting?.eye?clearDay:0
+      u.unaided.value=lighting?.eye?0:clearDay*strength
+      // An eye closes before a bright sky. Without one hold the sky back from the street, as a graduated filter does.
+      for(const part of [air.top,air.mid])part.multiply(color(0xffffff).lerp(HELD,u.unaided.value))
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -339,12 +349,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       fill.intensity=mix(2.22+grey*.27,1.39+grey*.7,low)*(1-night)+.68*night
       const high=smooth((h-.215)/.27)
       sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
-      // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
-      const sunset=season==='summer'&&sunVec.x<0?
-        look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
-      const strength=lighting?1-sunset:0
-      u.bounced.value=lighting?.eye?clearDay:0
-      u.unaided.value=lighting?.eye?0:clearDay*strength
       // Balanced gets the light balance without the extra shader work on walls and in the last pass.
       u.high.value=lighting?.balanced?0:strength
       const daylight=look.fair*strength*smooth((h-.44)/.19)

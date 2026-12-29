@@ -432,10 +432,11 @@ test('a phone gets the same clear noon as a computer',()=>{
 })
 
 test('only a picture with the grid of bounced light leaves shade and exposure to it on a clear day',()=>{
-  const film=(mode:Lighting)=>{sample(day,mode);return [u.film.value,u.bounced.value,u.unaided.value] as const}
-  const [open,grid]=film(post),[held,none,own]=film({...post,eye:false})
+  const film=(mode:Lighting)=>{sample(day,mode);return [u.film.value,u.bounced.value,u.unaided.value,u.skyMid.value.clone()] as const}
+  const [open,grid,,seen]=film(post),[held,none,own,kept]=film({...post,eye:false})
   assert.ok(grid>.9&&none===0&&own>.9)
   assert.ok(held<.6*open,'a phone with the light pass has no eye that closes')
+  assert.ok(kept.b>.95*seen.b&&kept.r<.7*seen.r,'its sky is held back and keeps its blue')
   sample({...day,weather:'overcast'},{...post,eye:false})
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
