@@ -33,9 +33,15 @@ export function watch(mark:string){
   console.error=(...all:unknown[])=>{keep(...all);say(...all)}
   const card=globalThis.GPUDevice?.prototype
   if(card){
-    const order=card.createRenderPipelineAsync
+    // The length of the code tells which shader it is: a Mac makes the same ones.
+    const lengths=new WeakMap<GPUShaderModule,number>(),write=card.createShaderModule,order=card.createRenderPipelineAsync
+    card.createShaderModule=function(of){
+      const made=write.call(this,of)
+      lengths.set(made,of.code.length)
+      return made
+    }
     card.createRenderPipelineAsync=function(of){
-      const began=performance.now(),name=of.label??'',made=order.call(this,of),done=()=>{
+      const began=performance.now(),name=(of.label??'').replace('renderPipeline_','')+' '+[of.vertex.module,...of.fragment?[of.fragment.module]:[]].map(code=>lengths.get(code)).join('+'),made=order.call(this,of),done=()=>{
         const took=Math.round(performance.now()-began)
         if(took>30&&builds.length<2000)builds.push([Math.round(began),took,name])
       }
