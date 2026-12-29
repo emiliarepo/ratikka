@@ -3,9 +3,9 @@
 /** The bones that carry the body. Joints have a bone of their own at half the bend,
  * so that knees, elbows and hips keep their thickness. */
 export const bones={pelvis:0,torso:1,head:2,waist:3,neck:4} as const
-const perSide=11
-export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers')=>
-  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers'].indexOf(k)
+const perSide=12
+export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers'|'toe')=>
+  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers','toe'].indexOf(k)
 /** What hangs over both legs follows the leg that is furthest forward in front, and the one furthest back behind. */
 export const drape={front:5+2*perSide,back:6+2*perSide,frontLow:7+2*perSide,backLow:8+2*perSide} as const
 export const boneCount=9+2*perSide
@@ -13,6 +13,10 @@ export const boneCount=9+2*perSide
 /** Two bones and how much of the second. */
 export type Skin=readonly [a:number,b:number,blend:number]
 export type XYZ=readonly [x:number,y:number,z:number]
+/** From the ankle to the ball of the foot. */
+export const BALL=.12
+/** What lies ahead of the ball bends with the toes. */
+export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
 
