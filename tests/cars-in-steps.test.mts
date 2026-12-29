@@ -48,7 +48,7 @@ test('a Metro prepares one oncoming Artic early and still changes the model at 1
   const route=new Route('test',{line:'15',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
     points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
   let joined=0
-  const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+  const fleet=new Fleet({test:route},function*(){joined++;return ()=>{}},0),camera=new PerspectiveCamera()
   const entry={key:'test',s:0,uid:'b',unit:0,run:{number:703},stock:'x54',speed:14,doors:0,doorSide:1,direction:1}
   const game={mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
   const frame={time:1,clock:0,night:0,weather:'clear'}
@@ -74,7 +74,7 @@ test('a tram behind the eye is made in steps before a turn shows it, and at once
     points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
   function scene(trams=1){
     let joined=0
-    const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+    const fleet=new Fleet({test:route},function*(){joined++;return ()=>{}},0),camera=new PerspectiveCamera()
     const others=Array.from({length:trams},(_,i)=>({key:'test',s:i,uid:'b'+i,unit:0,run:{number:641+i},stock:'x54',speed:0,doors:0,doorSide:1,direction:1}))
     const game={mode:'walk',view:'walk',others,ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
     fleet.setRoute('test')
@@ -109,7 +109,7 @@ test('a surface tram prepared from the bore joins the scene only in the first op
   const route=new Route('test',{line:'12',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
     points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
   let joined=0
-  const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+  const fleet=new Fleet({test:route},function*(){joined++;return ()=>{}},0),camera=new PerspectiveCamera()
   const entry={key:'test',s:0,uid:'b',unit:0,run:{number:641},stock:'x54',speed:0,doors:0,doorSide:1,direction:1}
   const game={mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
   const frame={time:1,clock:0,night:0,weather:'clear'}
