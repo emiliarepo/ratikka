@@ -11,22 +11,26 @@ export interface Look {
   waits:Wait[]
   /** Every shader pair that took more than 30 ms, from the order until it was there. */
   builds:Build[]
+  /** What the graphics card was asked to hold, every two seconds. */
+  held:Held[]
   /** The game's own record of this session, and of those before it. */
   now:Report|null;past:Report[]
 }
 /** Milliseconds: since the page opened, of the whole wait, and of the script in the picture before it. */
 export type Wait=[at:number,gap:number,work:number]
 export type Build=[at:number,took:number,name:string]
-interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[];builds:Build[]}}
+/** Milliseconds since the page opened, and megabytes by kind, the largest first. What shaders and the browser itself take is not in it. */
+export type Held=[at:number,all:number,kinds:[name:string,mb:number][]]
+interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[];builds:Build[];held:Held[]}}
 
 /** Mark this page, and keep its errors and the time between its frames from here on. */
 export function watch(mark:string){
   const at=window as unknown as Marked
   if(at.phoneCheck)return
-  const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],builds:Build[]=[],keep=(...all:unknown[])=>{
+  const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],builds:Build[]=[],held:Held[]=[],keep=(...all:unknown[])=>{
     if(errors.length<50)errors.push(all.map(one=>one instanceof Error?one.message:String(one)).join(' ').slice(0,300))
   }
-  at.phoneCheck={mark,errors,gaps,waits,builds}
+  at.phoneCheck={mark,errors,gaps,waits,builds,held}
   window.addEventListener('error',event=>{if(event.message)keep(event.message,event.filename.split('/').pop()+':'+event.lineno)})
   window.addEventListener('unhandledrejection',event=>keep('unhandled',event.reason))
   const say=console.error.bind(console)
@@ -48,6 +52,36 @@ export function watch(mark:string){
       made.then(done,done)
       return made
     }
+    const kinds=new Map<string,number>(),hold=(thing:{destroy():void},kind:string,bytes:number)=>{
+      kinds.set(kind,(kinds.get(kind)??0)+bytes)
+      const end=thing.destroy.bind(thing)
+      let gone=false
+      thing.destroy=():undefined=>{
+        if(!gone)kinds.set(kind,(kinds.get(kind)??0)-bytes)
+        gone=true
+        end()
+      }
+    }
+    const picture=card.createTexture,block=card.createBuffer
+    card.createTexture=function(of){
+      const made=picture.call(this,of),{width,height,depthOrArrayLayers:deep,sampleCount:samples,mipLevelCount:levels,format,usage}=made
+      // A phone gives no memory to what only lives while a picture is drawn. The flag is new.
+      const brief=(usage&32)!==0,[,block=1]=/astc-(\d+)/.exec(format)??[]
+      const texel=/astc|bc|etc/.test(format)?16/Number(block)**2:/^r8/.test(format)?1:/^rg8|^r16|depth16/.test(format)?2:/rgba16|rg32|stencil8/.test(format)?8:/rgba32/.test(format)?16:4
+      const bytes=brief?0:width*height*deep*samples*texel*(levels>1?4/3:1)
+      hold(made,(bytes>2**20&&samples*Number(usage&16)?`drawn ${width}×${height}×${deep}`:'pictures')+(samples>1?' 4 samples':'')+' '+format+(brief?' brief':''),bytes)
+      return made
+    }
+    card.createBuffer=function(of){
+      const made=block.call(this,of)
+      hold(made,'numbers '+(of.usage&16?'indices':of.usage&32?'corners':of.usage&128?'storage':of.usage&64?'uniforms':of.usage&3?'on their way':'other'),of.size)
+      return made
+    }
+    setInterval(()=>{
+      if(held.length>=2000)return
+      const all=[...kinds].map(([name,bytes]):[string,number]=>[name,Math.round(bytes/2**20*10)/10]).sort((a,b)=>b[1]-a[1])
+      held.push([Math.round(performance.now()),Math.round(all.reduce((sum,[,mb])=>sum+mb,0)),all.filter(([,mb])=>mb>=.5).slice(0,14)])
+    },2000)
   }
   let last=0,work=0
   // Time what the page does in each picture, too.
@@ -86,7 +120,7 @@ export function look(mark:string,take:boolean):Look{
     menu:shown('#journeys [data-do="trip"]'),riding:shown('#hud'),map:shown('#screen'),saved:shown('#journeys [data-do="continue"]'),
     rate:document.getElementById('rate')?.textContent??'',view:document.getElementById('hud')?.dataset.view??'',
     size:(({width,height})=>width+' × '+height)(document.getElementById('world') as HTMLCanvasElement),
-    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],builds:here&&take?own.builds.splice(0):[],
+    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],builds:here&&take?own.builds.splice(0):[],held:here&&take?own.held.splice(0):[],
     now:read('trace') as Report|null,past:Array.isArray(past)?past as Report[]:[]}
 }
 
