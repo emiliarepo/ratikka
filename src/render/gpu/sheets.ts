@@ -3,15 +3,16 @@ import {lend} from '../cold.js'
 import {drawnSize,paintAhead,shrink,shrunk} from '../drawn.js'
 import type {Steps} from '../../core/works.js'
 
-/** A small sheet has a quarter of the width and height, and so a sixteenth of the bytes. */
-const HALVINGS=2,SMALLER=2**HALVINGS
+/** The smallest sheet has a quarter of the width and height, and so a sixteenth of the bytes. One in between has half. */
+const HALVINGS=2
 /** Pixels of a sheet that is worth it. */
 const LEAST=768*192
 /** The shapes on a sheet are looked at in cubes of so many metres. */
 const CUBE=6
-/** A sheet is asked for this much earlier than it is needed, as a share and in metres. */
-const SOONER=1.3,LEAD=10
-/** Metres farther away, and seconds, before it may become small again. */
+/** A sheet is asked for this much earlier than it is needed: as a share, and by as many seconds of the way, in no fewer and no
+ * more metres than these. */
+const SOONER=1.3,AHEAD=.7,LEAST_WAY=3,MOST_WAY=10
+/** Metres farther away, and seconds, before it may become smaller again. */
 const LATER=15,REST=10
 /** Frames between two looks, and milliseconds of a frame for painting. */
 const EVERY=6,SHARE=3
@@ -90,7 +91,10 @@ export class Sheets {
   private pixels=0
   private above=0
   private frame=0
-  private work?:{map:Texture;small:boolean;steps:Steps;painted:boolean}
+  private lead=MOST_WAY
+  private readonly before=new Vector3()
+  private looked=NaN
+  private work?:{map:Texture;halvings:number;steps:Steps;painted:boolean}
   constructor(private readonly card:Card,private readonly now=()=>performance.now()){}
 
   private look(camera:Camera){
@@ -109,17 +113,32 @@ export class Sheets {
     }
     return cubes
   }
-  /** Whether the full sheet is needed for this, when it starts so many times and metres before it shows. */
-  private needs(o:Drawn,map:Texture,times:number,metres:number){
+  /** How often the sheet may be halved for all of these without a trace, when it changes so many metres before that shows. */
+  private fits(users:Iterable<Drawn>,map:Texture,metres:number){
+    let halvings=HALVINGS
+    for(const o of users)if(!(halvings=Math.min(halvings,this.fit(o,map,metres))))break
+    return halvings
+  }
+  private fit(o:Drawn,map:Texture,metres:number){
     const {eye,at,pixels}=this,scale=o.matrixWorld.getMaxScaleOnAxis()
+    let halvings=HALVINGS
     at.copy(eye).applyMatrix4(this.back.copy(o.matrixWorld).invert())
     for(const {min,max,sharp} of this.cubes(o,map)){
       const x=Math.max(min.x-at.x,at.x-max.x,0),y=Math.max(min.y-at.y,at.y-max.y,0),z=Math.max(min.z-at.z,at.z-max.z,0)
       const down=(at.y-max.y)*scale
       if(this.above&&down>this.above+DEEP&&Math.hypot(x,z)*scale*this.above/down<ASIDE)continue
-      if(Math.hypot(x,y,z)*scale<SMALLER*pixels*scale/sharp*times+metres)return true
+      const far=(Math.hypot(x,y,z)*scale-metres)/(pixels*scale/sharp*SOONER)
+      while(halvings&&far<2**halvings)halvings--
+      if(!halvings)break
     }
-    return false
+    return halvings
+  }
+  /** What moves fast needs its sheets from farther away. */
+  private pace(now:number){
+    const metres=this.eye.distanceTo(this.before),seconds=(now-this.looked)/1000
+    this.before.copy(this.eye)
+    this.looked=now
+    this.lead=seconds>0?Math.min(MOST_WAY,Math.max(LEAST_WAY,metres/seconds*AHEAD)):MOST_WAY
   }
   private join(o:Drawn,map:Texture){
     let sheet=this.sheets.get(map)
@@ -135,7 +154,7 @@ export class Sheets {
       if(!map||this.card.has(map))continue
       this.join(o,map)
       const {users}=this.sheets.get(map)!
-      shrink(map,[...users].some(user=>this.needs(user,map,SOONER,LEAD))?0:HALVINGS)
+      shrink(map,this.fits(users,map,this.lead))
     }
   }
   /** What is drawn. A sheet that nobody announced is there in full. */
@@ -154,24 +173,28 @@ export class Sheets {
     if(this.work)return this.paint()
     if(this.frame%EVERY||!this.look(camera))return
     const now=this.now()
-    let next:{map:Texture;small:boolean}|undefined
+    this.pace(now)
+    let next:{map:Texture;halvings:number}|undefined
     for(const [map,sheet] of this.sheets){
       if(!this.card.holds(map)){
         this.sheets.delete(map)
         continue
       }
-      const {small}=shrunk(map),users=[...sheet.users]
-      if(users.some(o=>this.needs(o,map,SOONER,small?LEAD:LEAD+LATER))){
+      const {halvings}=shrunk(map),{users}=sheet,larger=this.fits(users,map,this.lead)
+      if(larger<halvings){
         sheet.full=now
-        if(small){next={map,small:false};break}
+        next={map,halvings:larger}
+        break
       }
-      if(!small&&now-sheet.full>REST*1000)next??={map,small:true}
+      const smaller=halvings<HALVINGS?this.fits(users,map,this.lead+LATER):halvings
+      if(smaller<=halvings)sheet.full=now
+      else if(now-sheet.full>REST*1000)next??={map,halvings:smaller}
     }
     if(next)this.work={...next,steps:paintAhead(next.map),painted:false}
   }
   /** Paint in one frame, and send in another. */
   private paint(){
-    const work=this.work!,{map,small,steps}=work,end=this.now()+SHARE
+    const work=this.work!,{map,halvings,steps}=work,end=this.now()+SHARE
     if(!this.card.holds(map)){
       this.work=undefined
       return
@@ -181,7 +204,7 @@ export class Sheets {
       return
     }
     this.work=undefined
-    shrink(map,small?HALVINGS:0)
+    shrink(map,halvings)
     this.card.renew(map)
   }
 }
