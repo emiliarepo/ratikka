@@ -132,7 +132,7 @@ test('both northern street crossings reach the released island by belt or access
         ...flight(2,w).reverse(),[205.55-w,-1287.8],...street(1-i,-1).reverse()])
       assert.deepEqual(trip.crossings,['in '+doors[i].label,'out '+doors[1-i].label])
       const lift=start(b,-.28,i),{x,z}=hakaniemiDeepCars[i]
-      const path:Plan[]=[approach(b.threshold,1.6,-.28),[217.26,-1274.41],[218.82,-1275.33],[220.21,-1276.84],[220.12,-1278.93]]
+      const path:Plan[]=[approach(b.threshold,1.6),[217.26,-1274.41],[218.82,-1275.33],[220.21,-1276.84],[220.12,-1278.93]]
       const transfer:Plan[]=[[220.11,-1281.14],[x,-1281]]
       const aisle=i?227.95:221.04
       const deck:Plan[]=[[x,-1276.35],[aisle,-1275.8],[aisle+.4,-1266]]
