@@ -118,7 +118,7 @@ export function* bodySteps(
   for (const p of wheels) bogie(b, p, low);
   if (end && (!classic || !rear)) {
     b.box(dark, 0, 3.467, tip + 3.46, 1.045, 0.079, 1.229);
-    if (!low || !rear) collectors.push(collector(root, finishes, tip + 3.817, rear));
+    if (!low || !rear) collectors.push(collector(root, finishes, tip + 3.817, rear, !!street));
   }
   for (const s of sides) {
     const layout = sectionLayout(i, last, tip, s, classic);

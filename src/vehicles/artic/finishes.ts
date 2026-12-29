@@ -9,7 +9,7 @@ import { modelled } from '../../render/models.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
 import { places } from './seat.js';
-import { lampSign } from './matrix.js';
+import { LAMPS_SHINE, lampSign } from './matrix.js';
 import { dress, painted } from '../../render/dress.js';
 import { positionGeometry, select } from 'three/tsl';
 
@@ -45,10 +45,13 @@ export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
 
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
 export function finishes(
-  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
+  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'> & { lamps?: boolean },
   stableGlazing = false, behind = saloonBehind,
 ) {
   const canvas = document.createElement('canvas');
+  // A sign of lamps is dark between them, so its material shines more, and other prints are darker by as much.
+  const lamplit = !!palette.lamps && !low;
+  const tone = (colour: string) => lamplit ? new THREE.Color(colour).multiplyScalar(1 / LAMPS_SHINE).getStyle() : colour;
   // A phone shows a metre of a sign on 550 pixels only when it is less than two metres away.
   const half = low || initialLevel.compact;
   canvas.width = half ? 512 : 1024;
@@ -64,7 +67,7 @@ export function finishes(
     c.font = 'bold ' + px + 'px Arial, sans-serif';
     c.fillText(String(s), x, y, w);
   };
-  const ink = '#133048';
+  const ink = tone('#133048');
   text(fleetNumber, 172, 270, 142, 320, ink);
   // The ink is a true area mask. Minified mips preserve fractional coverage,
   // even where a loop or the thin HRT strokes occupy less than one pixel.
@@ -83,16 +86,16 @@ export function finishes(
   function setService(line: string, destination: string) {
     c.fillStyle = '#080e14';
     c.fillRect(0, 0, 1024, 176);
-    if (half) {
+    if (!lamplit) {
       text(line, 133, 91, 157, 225, '#fff5d9');
       text(destination, 633, 92, 124, 740, '#fff8e6');
       c.fillStyle = '#070c12';
       for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
       for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
     } else lampSign(c, line, destination);
-    c.fillStyle = '#0c2437';
+    c.fillStyle = tone('#0c2437');
     c.fillRect(0, 384, 1024, 128);
-    text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
+    text(line + '   ' + destination, 512, 447, 94, 966, tone('#e1fbff'));
     map.needsUpdate = true;
   }
   setService(line, destination);
@@ -113,6 +116,7 @@ export function finishes(
     head: basic(),
     tail: basic(),
   };
+  if (lamplit) materials.print.color.setScalar(LAMPS_SHINE);
   if (low) materials.glass = paint;
   function setLamps(reverse: boolean, night: number) {
     const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);

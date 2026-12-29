@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { batch, type Batch } from './geometry.js';
 import type { Materials } from './finishes.js';
-import { modelled } from '../../render/models.js';
 
 const steel = 0x697786,
   dark = 0x252f39,
@@ -129,7 +128,7 @@ const fineParts = (b: Batch) => {
   };
   return [lower, upper, upper, head, foot];
 };
-export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean) {
+export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean, fine = false) {
   interface Part {
     pos: Float32Array;
     norm: Float32Array;
@@ -157,7 +156,6 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
     });
     g.dispose();
   };
-  const fine = modelled();
   if (fine) for (let i = 0; i < 5; i++) {
     capture(b => fineParts(b)[i]());
     // An arm is stretched to its length later.

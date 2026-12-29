@@ -148,7 +148,7 @@ const saloon=seen((sum,light)=>{
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,modelled()?lamps.mul(aglow):lamps))}).Else(()=>{
       // Behind the windscreen, the top of the desk catches the light.
-      const lit=one.sub(smoothstep(1.48,1.63,p.y)),desk=initialLevel.models?lit.mul(step(surface,BLACK-.5)):lit
+      const lit=one.sub(smoothstep(1.48,1.63,p.y)),desk=modelled()?lit.mul(step(surface,BLACK-.5)):lit
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
     a.assign(.7)

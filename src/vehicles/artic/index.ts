@@ -13,6 +13,7 @@ import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
 import type { Shell } from './shell.js';
 import type { collector } from './running.js';
+import { modelled } from '../../render/models.js';
 
 export interface Service {
   line?: string;
@@ -80,7 +81,7 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setLamps, look } = finishes(line, destination, fleetNumber, low, palette);
+  const { materials, daylight, map, setService, setLamps, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
   let z = -length / 2;
   const sections: BodySection[] = [];
   for (const [i, length] of lengths.entries()) {

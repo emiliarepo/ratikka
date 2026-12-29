@@ -19,6 +19,9 @@ function lamps(c: CanvasRenderingContext2D, radius: number, colour: string) {
   return c.createPattern(one.canvas, 'repeat');
 }
 
+/** How much brighter the lamps must be to look as bright from afar as a plain print. */
+export const LAMPS_SHINE = 1.9;
+
 let made: ReturnType<typeof make> | undefined;
 function make() {
   const text = pen(ACROSS, DOWN),

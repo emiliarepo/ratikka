@@ -18,7 +18,7 @@ const dark = 0x101923,
   silver = 0xd4dfe2;
 const sides = [-1, 1];
 /** So much brighter is a sign that shines out through a pane. */
-export const BEHIND = 2.3;
+export const BEHIND = 2.2;
 
 // Shallow bowed face with a tight return to the straight side at the door.
 // Keep the pillar on a constant station as the screen leans aft.
