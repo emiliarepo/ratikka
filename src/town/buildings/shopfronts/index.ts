@@ -274,9 +274,11 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       }
     }
     solid.with()
-    if(near&&w>(detailed?2.25:4)){
-      // A double-sided projecting blade, high enough for the pavement below.
-      const u=x+(address%2?1:-1)*(w/2-.48),h=y+3.03
+    // A double-sided projecting blade, high enough for the pavement below. It hangs beside the board with the name, not in front of it.
+    const beside=near&&w>(detailed?2.25:4)?[1,-1].map(side=>x+(address%2?side:-side)*(w/2+.14)).find(u=>u>.2&&u<length-.2&&
+      ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
+    if(beside!==undefined){
+      const u=beside,h=y+3.03
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,food)

@@ -98,6 +98,31 @@ export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
   return mix(vec3(1),vec3(.62,.57,.5),spray.mul(.75)).mul(mix(vec3(1),vec3(1.22,1.2,1.17),salt.mul(.5)))
     .mul(vec3(1).sub(vec3(.42,.44,.47).mul(run.mul(worn)))).mul(mix(vec3(1),vec3(.68,.8,.55),damp.mul(worn).mul(.7)))
 }
+/** The life of a house on its walls, for a camera beside it: what the street throws up, what rain carries down from the eaves, what the sun
+ * has taken and what somebody has mended. The same marks tell the paint, how much of its colour has gone, and how rough the wall is. */
+export function history({p,grains,foot,head,n,worn}:Weather):{paint:V3;faded:F;rough:F}{
+  const long=grains(p.mul(vec2(2.3,.17))).toVar(),thread=grains(p.mul(vec2(9.7,.43)).add(23)).toVar(),hand=grains(p.mul(vec2(1.9,3.1)).add(11)).toVar()
+  const cloud=grains(turned(p).mul(.24).add(5)).toVar(),under=max(0,head).toVar()
+  // Wheels and boots throw the street up to the knee. Its soot reaches the first floor.
+  const edge=long.y.mul(.55).add(hand.x.mul(.22)).add(.3),splash=one.sub(smoothstep(edge.mul(.3),edge,foot)).toVar()
+  const tide=smoothstep(edge.mul(.85),edge.mul(1.05),foot).mul(one.sub(smoothstep(edge.mul(1.1),edge.mul(1.5),foot))).mul(smoothstep(.4,.75,hand.z))
+  const soot=exp(max(0,foot).mul(-.3)).mul(cloud.z.mul(.5).add(.6)).toVar()
+  // Water comes over the gutter in a few places and dries on its way down.
+  const run=smoothstep(.5,.8,long.x.mul(.62).add(thread.x.mul(.38))).mul(exp(under.mul(-.2)).mul(.9).add(.07)).toVar(),eaves=exp(under.mul(-1.5)).mul(thread.y.mul(.5).add(.5))
+  const green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,2.4,foot.add(hand.x.sub(.5)))),exp(under.mul(-1.2)))).mul(smoothstep(.35,.75,hand.w))
+  // A repair is as wide as the arm of the mason on his plank, and its paint never quite matches.
+  const place=p.div(vec2(3.7,2.3)).add(cloud.xy.mul(.012)).toVar(),own=(grains(floor(place).add(.5)) as TextureNode).level(float(0)).toVar()
+  const inside=abs(fract(place).sub(.5)).mul(vec2(3.7,2.3)).sub(own.yz.mul(vec2(1.1,.7)).add(vec2(.35,.25))).toVar()
+  const mended=one.sub(smoothstep(-.03,.015,max(inside.x,inside.y).add(hand.y.sub(.5).mul(.06)))).mul(step(own.x,.24)).toVar()
+  const dirt=max(splash,run.mul(.8)).mul(one.sub(mended.mul(.6))).toVar()
+  return {paint:mix(vec3(1),vec3(.47,.42,.36),splash.mul(.8)).mul(mix(vec3(1),vec3(1.2,1.18,1.15),tide.mul(.5)))
+      .mul(mix(vec3(1),vec3(.66,.64,.61),soot.mul(worn))).mul(one.sub(vec3(.5,.53,.56).mul(run.mul(worn).mul(one.sub(mended.mul(.6))))))
+      .mul(one.sub(vec3(.36,.37,.38).mul(eaves.mul(worn)))).mul(mix(vec3(1),vec3(.62,.76,.48),green.mul(worn).mul(.7)))
+      .mul(vec3(cloud.x.sub(.5).mul(.34).mul(worn).add(1)).add(vec3(.1,.01,-.11).mul(cloud.y.sub(.5)).mul(worn)))
+      .mul(mix(1,own.w.mul(.3).add(.83),mended)),
+    faded:smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn),
+    rough:dirt.mul(.1).sub(mended.mul(.12))}
+}
 /** How much more or less sky a leaning face sees than an upright one. */
 export const skywards=(lean:V2)=>lean.y.mul(.5).add(1).sub(dot(lean,lean).mul(.12)).max(.3)
 

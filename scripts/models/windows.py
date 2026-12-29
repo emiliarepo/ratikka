@@ -255,9 +255,9 @@ def inner(s, w, h, z, x):
         s.face([(a + .05, .07, back - .015), (b - .05, .07, back - .015), (b - .05, h - .07, back - .015), (a + .05, h - .07, back - .015)], INNER)
 
 
-def curtain(side, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
+def curtain(side, level=0, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
     """One length of cloth in soft folds, hung just inside the niche. The folds open towards the hem."""
-    s, columns, rows = Shape(), folds * 6, 7 if tied else 3
+    s, columns, rows = Shape(), folds * (2 if level else 6), (3 if level else 7) if tied else 1 if level else 3
     grid = []
     for j in range(rows + 1):
         v = j / rows
@@ -267,7 +267,7 @@ def curtain(side, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
         row = []
         for i in range(columns + 1):
             u = i / columns
-            t = u * folds * TURN
+            t = u * folds * TURN + (TURN / 4 if level else 0)
             deep = (.016 + .02 * v) * (1 + .4 * math.sin(i * .9 + 2.1))
             bend = .22 * math.sin(3.1 * v + u * 9)
             row.append((side * (wide / 2 + .05 - reach * u), y, -.36 + deep * math.sin(t + bend) + .008 * math.sin(2 * t + 1.3)))
@@ -402,8 +402,8 @@ def shapes():
     for age in ('jugend', 'classic'):
         put(parts, f'window-{age}-arched', window(age, arched=True), window(age, 1, arched=True))
     put(parts, 'plug-arched', plug())
-    put(parts, 'curtain', curtain(-1).join(curtain(1)))
-    put(parts, 'gathered', curtain(-1, tied=True, share=.44).join(curtain(1, tied=True, share=.44)))
+    put(parts, 'curtain', *(curtain(-1, level).join(curtain(1, level)) for level in (0, 1)))
+    put(parts, 'gathered', *(curtain(-1, level, tied=True, share=.44).join(curtain(1, level, tied=True, share=.44)) for level in (0, 1)))
     put(parts, 'blind', blind())
     for i in range(3):
         put(parts, f'plant-{i}', plant(i))

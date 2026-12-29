@@ -1,4 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
+import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../render/rainlight/shaders.js'
@@ -14,7 +15,7 @@ import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {ashlar,concrete,cut,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
+import {ashlar,concrete,cut,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {HOME,SHOP,drapes,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
@@ -97,7 +98,7 @@ export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
  * With `rooms`, shops get goods and walls behind the glass on High. Phones keep the plain print. */
 export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false){
   // The same house mesh and shader survive both resident tile changes.
-  const extended=deep&&initialLevel.deep
+  const extended=deep&&initialLevel.deep,aged=deep&&modelled()
   const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,snow,high,lowSun}=u
   // Metres to a bay and to a storey, from just before the windows of the wall.
   const baySize=(first:Node<'int'>)=>{
@@ -336,7 +337,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const rolled=one.sub(smoothstep(pixel.negate(),pixel.add(.008),edge)).mul(step(own,.36)).mul(one.sub(smoothstep(45,70,dist)))
           wall.mulAssign(mix(1,fract(own.mul(31)).mul(.24).add(.86),rolled))
         })
-        wall.mulAssign(mix(vec3(1),weathering({p:metres.add(seed.mul(3.7)),grains:grit,foot,head:headRoom.mul(3.2),n,worn}),strength.mul(select(newbuild,.6,1))))
+        const marks={p:metres.add(seed.mul(3.7)),grains:grit,foot,head:headRoom.mul(3.2),n,worn},share=strength.mul(select(newbuild,.6,1))
+        if(aged){
+          const past=history(marks),told=share.mul(select(brick,.75,1)).toVar()
+          wall.assign(mix(wall,vec3(luminance(wall)).mul(1.14),past.faded.mul(told).mul(.32)).mul(mix(vec3(1),past.paint,told)))
+          rough.addAssign(past.rough.mul(told))
+        }else wall.mulAssign(mix(vec3(1),weathering(marks),share))
         const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
         wall.mulAssign(one.sub(damp.mul(.34)))
         rough.subAssign(damp.mul(.36))

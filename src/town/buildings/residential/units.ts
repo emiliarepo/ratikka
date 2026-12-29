@@ -49,7 +49,11 @@ const DRAWN:Readonly<Record<string,Drawn>>={
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11
-const ROOM=900
+/** Cloth in full folds and what stands on the board show from closer by than the window itself. */
+const CLOTH=16,THINGS=26
+/** How many of one part there is room for. A street corner has 1,100 windows within reach. */
+const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300}
+const PANE=-1.6,PLUG=-1.2
 
 /** The dice of the wall's shader: the red of the grain picture at whole numbers. */
 const dice=(x:number,y:number)=>{
@@ -140,9 +144,14 @@ export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,a
 
 const FAMILIES=['windows','fronts','shops'] as const
 type Family=typeof FAMILIES[number]
-interface Pile {mesh:InstancedMesh;count:number;drawn:Drawn}
+interface Pile {mesh:InstancedMesh;count:number;drawn:Drawn;room:number}
 /** Beside each part: how many levels of detail it has, and whether it has panes. */
 interface Made {levels:number;glass:boolean;plug:string}
+
+/** Whether the wall of a part turns its back to the camera, also a step further on. */
+function behind({matrix:{elements:m},middle}:Unit,at:Vector3){
+  return m[8]*(at.x-middle.x)+m[10]*(at.z-middle.z)<-Math.hypot(m[8],m[10])
+}
 
 /** Parts of houses with a shape of their own, for the walls around the camera. One set serves the whole city. */
 export function createUnits(u:SkyUniforms){
@@ -155,8 +164,8 @@ export function createUnits(u:SkyUniforms){
   let stale=false,left=false
   group.name='Windows'
 
-  function pile(name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn){
-    const mesh=new InstancedMesh(lanes(geometry,ROOM),material,ROOM)
+  function pile(name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
+    const mesh=new InstancedMesh(lanes(geometry,room),material,room)
     mesh.name='Windows '+name
     mesh.count=0
     // It follows the camera, so there is nothing to gain from a look at its bounds.
@@ -164,7 +173,7 @@ export function createUnits(u:SkyUniforms){
     mesh.renderOrder=order
     mesh.receiveShadow=order<=-4
     group.add(mesh)
-    piles.set(name,{mesh,count:0,drawn})
+    piles.set(name,{mesh,count:0,drawn,room})
   }
   function build(family:Family,found:Model){
     const {solid,pane,sheet,room,plug}=paints[family]=joinery(u,grit,eye,found.materials,family==='shops'?shut:undefined)
@@ -172,18 +181,19 @@ export function createUnits(u:SkyUniforms){
       const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
       if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
       levels.forEach((shape,level)=>{
-        pile(name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?-2:arch?-1:-4,DRAWN[part]??window)
+        pile(name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,ROOM[family])
       })
     }
-    if(family==='windows')pile('room',new PlaneGeometry().translate(0,0,-.6),room,-3,window)
-    pile('plug '+family,new PlaneGeometry(),plug,-1,window)
+    if(family==='windows')pile('room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
+    // The shell of a house comes at -1, its shops at -3 and -2.
+    pile('plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
     stale=true
   }
   for(const family of FAMILIES)void model(family).then(found=>{if(found&&!left)build(family,found)})
 
   function put(name:string,{matrix,size:[w,h],bay,coat,trim,reach}:Unit,cloth=0){
     const own=piles.get(name)
-    if(!own||own.count>=ROOM)return
+    if(!own||own.count>=own.room)return
     const i=own.count++,{mesh:{geometry},drawn}=own
     own.mesh.setMatrixAt(i,matrix)
     const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,cloth],trim:[trim.r,trim.g,trim.b,reach]} as const
@@ -194,11 +204,12 @@ export function createUnits(u:SkyUniforms){
   }
 
   /** What hangs and stands behind the panes, by the numbers with which the wall paints its curtains. */
-  function furnish(unit:Unit){
+  function furnish(unit:Unit,far:number){
     const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra
     const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),cloth=glass>.62?tint>.5?.24:.34:.62
-    if(own>.14&&own<.46)put((tint>.5?'gathered':'curtain')+' 0',unit,cloth)
+    if(own>.14&&own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),unit,cloth)
     else if(own>.7)put('blind 0',unit,.66)
+    if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
     if(thing<3)put(`plant-${thing} 0`,unit)
     else if(thing===3)put('inside-lamp 0',unit)
@@ -214,7 +225,7 @@ export function createUnits(u:SkyUniforms){
     for(const own of piles.values())own.count=0
     for(const units of tiles.values())for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)
-      if(!of||far>=unit.reach)continue
+      if(!of||far>=unit.reach||behind(unit,at))continue
       const level=Math.min(of.levels-1,far<FINE?0:1)
       put(`${unit.part} ${level}`,unit)
       if(of.glass)put(`${unit.part}-glass ${level}`,unit)
@@ -223,7 +234,7 @@ export function createUnits(u:SkyUniforms){
       put(unit.opening==='arched'?'plug-arched 0':window?'plug windows':of.plug,unit)
       if(!window)continue
       put('room',unit)
-      furnish(unit)
+      furnish(unit,far)
     }
     for(const {mesh,count} of piles.values()){
       if(!count&&!mesh.count)continue
