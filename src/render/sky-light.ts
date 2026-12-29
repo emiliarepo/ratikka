@@ -5,7 +5,7 @@ import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 import {initialLevel} from './levels.js'
 import {openSky} from './gpu/lit.js'
-import {createAir} from './sky.js'
+import {cloudsOver,createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
 
 /** One linear, half-float panorama for every finish in the street. The sharp sun
@@ -19,7 +19,7 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
   const {gradient,glow}=createAir(u,grains)
   const draw=new Pass('Sky in the street',Fn(()=>{
     const d=equirectDirection(place).toVar()
-    const sky=gradient(d).add(glow(max(0,float(1).sub(dot(d,u.sunDir)))))
+    const over=cloudsOver(u,d,gradient(d)),sky=over.rgb.add(glow(max(0,float(1).sub(dot(d,u.sunDir)))).mul(over.a.mul(.47).add(.53)))
     const ground=u.horizon.mul(mix(.13,.4,u.snow))
     return vec4(mix(ground,sky,smoothstep(-.05,.14,d.y)),1)
   })())

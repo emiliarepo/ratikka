@@ -10,6 +10,7 @@ import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
@@ -92,11 +93,10 @@ test('mist skips its 3D compute dispatch when scattering and low mist are both z
   const {display,computes,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
   const space=createSpace(hdr.texture,range.texture),{sky}=fakeSky(),u=opticsUniforms()
-  const banks=new T.Data3DTexture(new Uint8Array(64),4,4,4)
-  banks.needsUpdate=true
+  const clouds=createClouds(display,sky,{across:64,frames:8,cells:16})
   const depth=lightMap(display).depthTexture
   const loaded={sun:{value:depth} as never,distantSun:{value:depth} as never}
-  const mist=createMist(display,space,sky,u,banks,loaded)
+  const mist=createMist(display,space,sky,u,clouds,loaded)
   const camera=new T.PerspectiveCamera(50,16/9,.1,1000)
 
   // Clear noon looking away from the sun (scattering=0, mist=0, lowSun=0): no work needed.

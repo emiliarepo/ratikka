@@ -13,7 +13,8 @@ import {falling,rainfall,wetness} from './wetness.js'
 import {awake} from './lit-windows.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
-import {createClouds} from './clouds.js'
+import {createClouds,type Clouds} from './clouds.js'
+import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
 import {openSky} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
@@ -81,43 +82,6 @@ export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
   return out.set(east,up,south).normalize()
 }
 
-// One periodic density field. Sampling along the ray gives the
-// cloud banks height without a full-resolution stack of weather textures.
-function cloudTexture(){
-  const size=64, field=new Float32Array(size**3)
-  let seed=3814
-  for(let n=4;n<=32;n*=2){
-    const grid=new Float32Array(n**3)
-    for(let i=0;i<grid.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)|0
-      grid[i]=(seed>>>0)/4294967296-.5
-    }
-    const ramp=Array.from({length:size},(_,i)=>{
-      const u=i*n/size,a=Math.floor(u)
-      return [a,(a+1)%n,smooth(u-a)]
-    })
-    let index=0
-    const weight=.69*(4/n)**.83
-    for(const [z,Z,f] of ramp)for(const [y,Y,g] of ramp){
-      const a=n*(y+n*z),b=n*(Y+n*z),c=n*(y+n*Z),d=n*(Y+n*Z)
-      for(let j=0;j<size;j++){
-        const x=ramp[j][0],X=ramp[j][1],h=ramp[j][2]
-        const lo=mix(mix(grid[a+x],grid[a+X],h),mix(grid[b+x],grid[b+X],h),g)
-        const hi=mix(mix(grid[c+x],grid[c+X],h),mix(grid[d+x],grid[d+X],h),g)
-        field[index++]+=weight*mix(lo,hi,f)
-      }
-    }
-  }
-  const map=new T.Data3DTexture(Uint8Array.from(field,x=>clamp(128+x*255,0,255)),size,size,size)
-  map.format=T.RedFormat
-  map.wrapS=map.wrapT=map.wrapR=T.RepeatWrapping
-  map.magFilter=T.LinearFilter
-  // Three has no mipmaps for a texture with depth on WebGPU. See sky.ts.
-  map.minFilter=T.LinearFilter
-  map.needsUpdate=true
-  return map
-}
-
 // Sum slopes of crossing wave trains with integer periods, so the tile
 // wraps and mip filtering integrates unresolved capillary waves.
 function waveTexture(){
@@ -157,10 +121,14 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 /** Everything about the sky that a shader may read. */
 export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   streetSky:{value:local},
+  /** Every cloud, and the shadow it throws. Only WebGPU can draw them. */
+  clouds:{value:undefined as Clouds|undefined},
   sunDir:triple(0,1,0),
   sunlight:colour(),
   /** What a white sheet on open, level ground gives back. */
   open:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
+  /** The light on the ice clouds high above, and what the lamps of the town throw up at the bases. */
+  iceLight:colour(),townLight:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
   /** The light that the haze throws forward around the sun, far and near. */
@@ -184,8 +152,6 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
-/** Only WebGPU on a computer walks through the clouds. */
-const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).lamps
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
@@ -208,7 +174,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
-  const banks=cloudTexture(),clouds=bodied(renderer)?createClouds(renderer,u,banks):undefined,sky=createDome(u,u.grains.value,banks,clouds)
+  const clouds=u.clouds.value=webGPU(renderer)?createClouds(renderer,u,initialLevel.sky):undefined,sky=createDome(u,u.grains.value)
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
@@ -290,7 +256,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -348,6 +314,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.close.value.copy(air.close)
       u.cloudLight.value.copy(air.cloudLight)
       u.cloudShade.value.copy(air.cloudShade)
+      u.iceLight.value.copy(air.ice)
+      u.townLight.value.copy(air.town)
       u.rim.value.set(air.band*(1-mist),air.reach,air.climb)
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
@@ -447,8 +415,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         sun.color.lerp(color(0xffda98),.58*gaps)
         sun.intensity*=1+.31*gaps
         fill.intensity*=1-.16*gaps
-        u.cloudShade.value.lerp(color(0x637b99),.53*gaps)
-        u.cloudLight.value.multiplyScalar(1+.57*gaps)
         u.skyMid.value.lerp(color(0x87b6d6),.42*gaps)
         // Morning mist scatters low sunlight, leaving only a soft shadow
         // nearby. Keep the sky above the mist cooler than the horizon.
@@ -577,7 +543,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,banks,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

@@ -1,30 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Data3DTexture,Vector3} from 'three'
-import {float} from 'three/tsl'
-import {coverOf,createClouds,remap} from '../web/render/clouds.js'
-import {valueOf} from './tsl-value.mjs'
+import {Vector3} from 'three'
+import {createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
+import {levels as presets} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
 import type {Display} from '../web/render/gpu/display.js'
 
+const FRAMES=96
 function setup(){
   const u=skyUniforms(),work:string[]=[]
-  const display={compute:(node:{name:string})=>{work.push(node.name)}} as unknown as Display
+  const display={compute:(node:{name:string})=>{work.push(node.name)},getRenderTarget:()=>null,setRenderTarget(){},render(){}} as unknown as Display
   u.film.value=1
   u.cloud.value=.59
   u.sunDir.value.set(.3,.6,.2)
-  return {u,work,clouds:createClouds(display,u,new Data3DTexture(new Uint8Array(1),1,1,1))}
+  return {u,work,clouds:createClouds(display,u,{across:1024,frames:FRAMES,cells:64})}
 }
 const eye=new Vector3()
 
 test('no picture of the sky is drawn while it is on show',()=>{
-  const {clouds,u}=setup(),{now}=clouds
+  const {clouds,u,work}=setup(),{now}=clouds
+  clouds.update(eye,1)
   for(let i=0;i<500;i++){
-    u.cloudPhase.value+=.01
+    const shown=[now.youngAt.value,...now.blend.value<1?[now.oldAt.value]:[]]
+    work.length=0
+    u.cloudPhase.value+=i<250?.01:.6
     clouds.update(eye,1)
-    assert.ok(now.picture.value!==now.oldAt.value||now.blend.value===1)
-    assert.notEqual(now.picture.value,now.youngAt.value)
+    if(work.includes('Clouds'))assert.ok(!shown.includes(now.picture.value))
   }
 })
 
@@ -63,20 +65,21 @@ test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
     clouds.update(eye,1)
     if(i>100)far=Math.max(far,now.young.value.length())
   }
-  assert.ok(far<130,`${far} m`)
+  assert.ok(far<520,`${far} m`)
 })
 
-test('a new weather redraws the sky at once, and a clear sky costs nothing',()=>{
+test('a new weather redraws the sky at once, and under the ground it costs nothing',()=>{
   const {clouds,u,work}=setup()
   clouds.update(eye,1)
-  assert.deepEqual(work.splice(0),['Cloud shapes','Clouds','Cloud shadows'])
+  assert.deepEqual(work.splice(0),['Cloud shapes','Cloud plan','Clouds','Cloud shadows'])
+  clouds.update(eye,1)
+  assert.deepEqual(work.splice(0),['Cloud plan'])
   clouds.update(eye,1)
   assert.deepEqual(work.splice(0),['Clouds'])
   u.cloud.value=.934
   clouds.update(eye,1)
-  assert.deepEqual(work.splice(0),['Clouds','Cloud shadows'])
-  u.cloud.value=.23
-  clouds.update(eye,1)
+  assert.deepEqual(work.splice(0),['Cloud plan','Clouds','Cloud shadows'])
+  clouds.update(eye,0)
   assert.deepEqual(work.splice(0),[])
   assert.equal(clouds.shading.value,0)
 })
@@ -86,28 +89,45 @@ test('a passing shower turns the sky picture by picture, never all at once',()=>
   u.cloud.value=LOOKS.clouds.cloud
   clouds.update(eye,1)
   work.length=0
-  let steps=0
+  let pictures=0
   for(let t=0;t<SHOWER;t+=1/15){
     u.cloud.value=passingSky(t,'clouds')!.cloud
     clouds.update(eye,1)
     // One row of the next picture each time. Its shadows follow when it is done.
     const drawn=work.splice(0)
-    assert.equal(drawn.filter(name=>name==='Clouds').length,1)
-    if(drawn.includes('Cloud shadows'))steps++
+    assert.ok(drawn.filter(name=>name==='Clouds').length<2)
+    if(drawn.includes('Cloud shadows'))pictures++
   }
-  assert.equal(steps,Math.floor(SHOWER*15/80))
+  assert.ok(Math.abs(pictures-SHOWER*15/(FRAMES*1.25+1))<=1,`${pictures} pictures`)
 })
 
-test('the clouds of every weather are as they were, and none pop up between two weathers',()=>{
-  for(const {cloud} of Object.values(LOOKS))if(cloud>.25)
-    assert.ok(Math.abs(coverOf(cloud)-(cloud<.6?.49:.26+cloud*.62))<1e-3)
-  for(let c=.25;c<1;c+=.001)assert.ok(Math.abs(coverOf(c+.001)-coverOf(c))<.005,`a step at ${c}`)
-  assert.ok(coverOf(.25)<-.25)
+test('a street lies in the shadow of the cloud that hides its sun, wherever the eye has gone',()=>{
+  const {clouds,u}=setup(),{now}=clouds,walker=new Vector3(120,2,-340)
+  for(let i=0;i<400;i++){
+    u.cloudPhase.value+=.02
+    walker.x+=.4
+    walker.z-=.15
+    clouds.update(walker,1)
+    // The sky is looked up from the eye and the shadow from the ground below it. Both must end at one place in the picture.
+    for(const [seen,from] of [[now.old.value,now.oldFrom.value],[now.young.value,now.youngFrom.value]]){
+      assert.ok(Math.abs(seen.x-(walker.x-from.x))<1e-6)
+      assert.ok(Math.abs(seen.y-(walker.z-from.y))<1e-6)
+    }
+  }
 })
 
-test('air without clouds stays empty however few there are',()=>{
-  // Under an almost clear sky the shape of a cloud would have to be more than whole. Such a place once became a solid block.
-  const cloud=(shape:number,least:number)=>valueOf(remap(float(shape),least,1))[0]
-  for(const least of [1,1.05,1.7])for(const shape of [0,.4,.98])assert.ok(cloud(shape,least)<=0,`${shape} of ${least}`)
-  assert.equal(cloud(.75,.5),.5)
+test('fair weather has a few heaps, broken cloud many, and overcast one closed deck without a step between them',()=>{
+  const {clear,clouds,overcast,rain,snow}=LOOKS
+  assert.ok(heapsOf(clear.cloud)>.2&&heapsOf(clear.cloud)<.45&&deckOf(clear.cloud)===0)
+  assert.ok(heapsOf(clouds.cloud)>.7&&deckOf(clouds.cloud)<.1)
+  for(const {cloud} of [overcast,rain,snow])assert.ok(deckOf(cloud)>.9&&heapsOf(cloud)<.1)
+  for(let c=0;c<1;c+=.001)for(const of of [heapsOf,deckOf])assert.ok(Math.abs(of(c+.001)-of(c))<.007,`a step at ${c}`)
+})
+
+test('a phone draws a smaller sky, and draws it no faster than a computer',()=>{
+  const texels=({sky}:typeof presets[number])=>sky.across**2/sky.frames
+  for(const phone of presets.filter(one=>one.compact))for(const desk of presets.filter(one=>!one.compact)){
+    assert.ok(phone.sky.across<desk.sky.across)
+    assert.ok(texels(phone)<texels(desk))
+  }
 })

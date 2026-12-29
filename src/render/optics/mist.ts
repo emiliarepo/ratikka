@@ -1,6 +1,7 @@
 import {HalfFloatType,NoColorSpace,RGBAFormat,type Data3DTexture,type PerspectiveCamera} from 'three'
 import {Storage3DTexture as Grid,type Node,type TextureNode} from 'three/webgpu'
 import {Fn,If,Loop,clamp,dot,exp,float,globalId,int,length,max,min,mix,pow,smoothstep,sqrt,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import type {Clouds} from '../clouds.js'
 import type {Display} from '../gpu/display.js'
 import {matrix,number} from '../gpu/nodes.js'
 import {besides,softSun} from '../gpu/passes.js'
@@ -22,14 +23,13 @@ const MISTY=260
  * it: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
  * once. Sunbeams end where a house stands in the sun, and low mist lies on the water. The glow around lamps
  * comes from lamps.ts alone: a cell is wider than a lamp. */
-export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUniforms,u:OpticsUniforms,banks:Data3DTexture,
+export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUniforms,u:OpticsUniforms,clouds:Clouds,
   maps:{sun:TextureNode;distantSun:TextureNode},cover?:Cover){
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
   const toWorld=matrix(),low=number()
   const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky
   const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
-  const bank=texture3D(banks) as unknown as {sample(at:V3):{level(l:F):{r:F}}}
 
   const walk=Fn(()=>{
     const cell=globalId.xy.toVar(),uv=vec2(cell).add(.5).div(vec2(WIDE,HIGH)),view=ray(uv).toVar(),long=length(view).toVar(),way=view.div(long).toVar()
@@ -59,7 +59,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
       const thick=float(0).toVar()
       If(low.greaterThan(0),()=>{
         // Banks of mist on the water and in low places, drifting with the wind.
-        const rolls=bank.sample(p.mul(vec3(.011,.03,.011)).add(vec3(cloudPhase.mul(.011),0,cloudPhase.mul(.004)))).level(float(0)).r
+        const rolls=clouds.grain(p.mul(vec3(.011,.03,.011)).add(vec3(cloudPhase.mul(.011),0,cloudPhase.mul(.004))))
         thick.addAssign(low.mul(exp(max(0,p.y.sub(.2)).div(-4.5))).mul(smoothstep(.36,.62,rolls)))
         // None drifts into a station hall by the sea.
         if(cover)thick.mulAssign(cover.open(p))
