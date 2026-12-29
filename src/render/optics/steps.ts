@@ -3,7 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
-import {colour,four,matrix,number,pair,triple} from '../gpu/nodes.js'
+import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import {initialLevel} from '../levels.js'
@@ -41,8 +41,6 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-const TEST=four(1,1,1,1)
-;(globalThis as {cabK?:unknown}).cabK=TEST
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F},clouds?:Clouds,sharedCurve=false){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
@@ -294,8 +292,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   /** Whether something here is only a few pixels wide, as a wire or the arm of a signal. It is open to all sides, and the small pictures have a
    * point on it only now and then, so shade from them would break it into dashes. */
   const slender=Fn(([at,z]:[V2,F])=>{
-    const beyond=(way:V2)=>min(rangeAt(at.add(way)),rangeAt(at.sub(way))),step2=pixel.mul(3)
-    return smoothstep(z.mul(.02).add(.05),z.mul(.05).add(.15),max(beyond(vec2(step2.x,0)),beyond(vec2(0,step2.y))).sub(z))
+    const beside=(way:V2)=>min(rangeAt(at.add(way)),rangeAt(at.sub(way))),wide=pixel.mul(3)
+    return smoothstep(z.mul(.02).add(.05),z.mul(.05).add(.15),max(beside(vec2(wide.x,0)),beside(vec2(0,wide.y))).sub(z))
   })
   const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
@@ -331,8 +329,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
-    const slim=initialLevel.compact?float(0):slender(place,z).mul(TEST.x).toVar()
-    fx.xz.mulAssign(one.sub(slim))
+    const slim=initialLevel.compact?undefined:slender(place,z).toVar()
+    if(slim)fx.xz.mulAssign(one.sub(slim))
     const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
@@ -361,7 +359,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         total.addAssign(w)
       }
       near.divAssign(total)
-      near.mulAssign(one.sub(slim))
+      if(slim)near.mulAssign(one.sub(slim))
       // On a clear day the grid of bounced light has most of this already.
       const day=sky.daylit,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
       c.mulAssign(one.sub(min(mix(.72,.5,day),near.a.mul(mix(2.66,1.4,day))).mul(one.sub(max(direct,sunny)))))
