@@ -47,13 +47,16 @@ export function passengerRemark({score,onTime,doors,smooth,speed}:ShiftResult,pi
   return lines[Math.floor(pick/60)%lines.length]
 }
 
+/** What the driver says about the share of the coffee that is still in the cup. */
+export const coffeeArrived=(left:number)=>left>.995?'all the coffee arrived':left>.8?'most of the coffee arrived':left>.4?'half the coffee arrived':'the desk drank the coffee'
+
 export function shiftPage({shift,previous}:FinishedShift){
-  const result=shift.result(),{score,onTime,doors,smooth,speed,signals}=result,{legs}=shift
+  const result=shift.result(),{score,onTime,doors,smooth,speed,signals,coffee}=result,{legs}=shift
   const [fi,en]=passengerRemark(result,legs[0].depart[0])
   const best=previous===null||score>previous
   const lines=[...new Set(legs.map(leg=>leg.line))].join(' and ')
   const rows:readonly (readonly [string,string,number])[]=[
-    ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'%',smooth/100],
+    ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'% · '+coffeeArrived(coffee),smooth/100],
     ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100],
     ...signals?[['Signals',signals+' passed at stop',0]] as const:[]]
   const trouble=shift.trouble&&troubleReport(shift.trouble)

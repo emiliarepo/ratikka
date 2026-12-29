@@ -1256,6 +1256,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Place the eye before the environment, then submit actors with current light.
     ctx.ride={dt:step,bed}
     fleet.sprung=level.sprung
+    fleet.player.springs.serve(game.train instanceof Cab&&!game.walking?game.train.coffee:undefined,!!game.train.flip)
     if(!game.walking){const {car}=game;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
@@ -1494,7 +1495,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
     // On a Metro ride the Metro knows whose cab it is.
-    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera,step,game.train.speed,settings.reduced?undefined:fleet.player.springs)
+    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera,step,{speed:game.train.speed,cold:ctx.season==='winter'||ctx.weather==='snow',
+      springs:settings.reduced?undefined:fleet.player.springs,coffee:game.train instanceof Cab?game.train.coffee:undefined})
     lamplight?.update(camera,ctx,lampmap)
     glass.update(ctx,camera)
     const drawBegan=performance.now()
