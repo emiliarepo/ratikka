@@ -25,8 +25,9 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   b.box(0x293535, 0, 1.572, -4.514, 1.578, 0.116, 0.525);
   footwell(panels(b.strip, 'paint'), 0, .91, -4.377, .564, .69);
   // A vacuum flask in a rubber socket beside the driver's right boot.
+  // Seat each narrower section inside the one below, clear of its end cap.
   const flask = (lo:number, hi:number, radius:number, colour:number) =>
-    b.rod(colour, [.365, lo, -4.201], [.365, hi, -4.201], radius, 'paint', 12);
+    b.rod(colour, [.365, lo - .002, -4.201], [.365, hi, -4.201], radius, 'paint', 12);
   flask(.91, .973, .068, seal);
   flask(.973, 1.156, .051, 0x9b4424);
   flask(1.156, 1.174, .05, steel);

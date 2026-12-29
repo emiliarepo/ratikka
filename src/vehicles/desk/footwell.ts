@@ -40,7 +40,7 @@ export function footwell(face:Face, x:number, floor:number, front:number, height
   fascia(0x626969,0,.036,.436,.191,.007)
   fascia(0x959b99,0,.222,.435,.005,.009)
   for(const s of [-1,1])for(let i=0;i<8;i++){
-    const u=s*.113+.046*Math.sin(i*17),y=.119+.068*Math.cos(i*23+s),v=u+.025+.04*Math.cos(i*9)
+    const u=s*.113+.046*Math.sin(i*17),y=.078+.017*i+.002*Math.cos(i*23+s),v=u+.035+.022*Math.cos(i*9)
     face(at(u,y,.01),at(v,y+.012,.01),at(v,y+.015,.01),at(u,y+.001,.01),i%3?0x484e50:0xa1a3a0)
   }
 
