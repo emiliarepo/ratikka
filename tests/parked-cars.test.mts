@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
+import {Color,DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
-import {coachGlass,carLights,coachwork,coachworks,Press} from '../web/vehicles/cars/coachwork.js'
+import {carLights,chrome,coachGlass,coachwork,coachworks,glazing,lens,Press,tailLamp} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
@@ -251,17 +251,21 @@ test('door seams run from sill to window without a dent below the shoulder',()=>
   material.dispose()
 })
 
-test('the glowing strip stays inside the tail lens even at night',()=>{
+test('the glow of every lamp lies on its lens and the paint does not cut through it',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide}),lamps=[glazing,lens,tailLamp,chrome,0xeb4c32,0xbf3526].map(c=>new Color(c))
   for(const car of coachworks){
-    const [y,x,z,turn,width,height]=carLights(car).back
-    for(const side of [-1,1]){
-      const along=side*.15*width*1.15,u=(x+along*Math.cos(turn))/car.w
-      const centre=car.deck*.84+.14*(u-.48)
-      assert.ok(u>.29&&u<.82)
-      assert.ok(Math.abs(y-centre)+.085*height*1.15<.083*(1-.6*u))
-      assert.ok(z-along*Math.sin(turn)<car.l+.03)
+    const g=coachwork(car),mesh=new Mesh(g,material),lights=carLights(car)
+    for(const [end,[y,x,z,turn,wide,high]] of [[-1,lights.front],[1,lights.back]] as const)for(const side of [-1,1])for(const u of [-1,0,1])for(const v of [-1,0,1]){
+      const along=u*.15*wide,at=side*(x+along*Math.cos(turn))
+      const [hit]=new Raycaster(new Vector3(at,y+v*.085*high,end*4),new Vector3(0,0,-end)).intersectObject(mesh)
+      assert.ok(hit?.face)
+      const c=new Color().fromBufferAttribute(g.attributes.color,hit.face.a)
+      assert.ok(lamps.some(l=>Math.abs(l.r-c.r)+Math.abs(l.g-c.g)+Math.abs(l.b-c.b)<.001),`${end} ${side} ${u} ${v} of body ${coachworks.indexOf(car)} is ${c.getHexString()}`)
+      assert.ok(Math.abs(hit.point.z*end-z)<.12)
     }
+    g.dispose()
   }
+  material.dispose()
 })
 
 test('the panel van has two small rear windows, solid cargo sides and clear front doors',()=>{
