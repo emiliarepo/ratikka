@@ -79,7 +79,7 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
         for(let i=0;i<60;i++)walk.step({forward:1})
         const [x,z]=m(3.1,7.27)
         assert.ok(Math.hypot(walk.person.x-x,walk.person.z-z)<.4,'The open platform leaves separate the two lift aisles')
-        walk.walk([m(2.4,7.27),m(2.4,lane)])
+        walk.walk([m(2.4,7.27),m(2.4,lowerD)])
       }
       walk.walk([m(4,lane),...lower.reverse(),...route.slice().reverse(),approach(door.threshold,1.6,lift?-.4:.4)])
       assert.deepEqual(walk.crossings,['in '+door.label,'out '+door.label])
