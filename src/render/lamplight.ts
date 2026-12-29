@@ -266,7 +266,8 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       if(angle===undefined){
-        if(ctx.cabin)(ctx.cabin.front?overhead:passBy)(eye,x,y,z,reach,watt,g<r*.5)
+        if(ctx.cabin?.front)overhead(eye,x,y,z,reach,watt,g<r*.5)
+        else if(ctx.cabin)passBy(eye,x,y,z,watt)
         axes.setXYZW(count,reach,0,0,reach)
         place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
       }else{

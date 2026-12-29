@@ -52,10 +52,11 @@ function darkCab(){
   cabGlow.value.set(0,0,0,0)
   cabRed.value=0
 }
+/** The square of the metres from which a street lamp still shines into a car. A pool on the road ends sooner than that. */
+const FAR=900
 export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number,red=false){
   const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
-  // A pool on the road ends sooner than the lamp above it is out of sight.
-  const far=dy<1?reach*reach:900
+  const far=dy<1?reach*reach:FAR
   if(d>=far||power<=0)return
   const w=power*(1-d/far)**2/(d+30)
   if(dy<1){
@@ -72,10 +73,10 @@ export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:n
  * one, so that its light has faded wherever another takes over. */
 export const passing=four()
 let second=0
-export function passBy(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number){
+export function passBy(eye:PerspectiveCamera['position'],x:number,y:number,z:number,power:number){
   const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
-  if(dy<1||d>=reach*reach||power<=0)return
-  const w=power*(1-d/(reach*reach))**2/(d+30),v=passing.value,best=v.w+second
+  if(dy<1||d>=FAR||power<=0)return
+  const w=power*(1-d/FAR)**2/(d+30),v=passing.value,best=v.w+second
   if(w>best){
     second=best
     v.set(dx,dy,dz,w-best)

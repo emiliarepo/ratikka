@@ -1,4 +1,4 @@
-import {abs,cameraPosition,dot,float,fract,max,min,mix,modelWorldMatrixInverse,normalLocal,normalize,positionGeometry,sign,smoothstep,step,varying,vec4} from 'three/tsl'
+import {abs,cameraPosition,dot,float,fract,max,mix,modelWorldMatrixInverse,normalLocal,normalize,positionGeometry,sign,smoothstep,step,varying,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {passing} from '../../render/gpu/lamplight.js'
 
@@ -18,7 +18,7 @@ export function through(half:number,heights:V3){
   const way=lamp.sub(place).toVar(),aside=max(abs(way.x),.06)
   const share=float(half).sub(place.x.mul(sign(way.x))).div(aside).toVar(),at=place.yz.add(way.yz.mul(share))
   const facing=dot(normalLocal,normalize(way)).mul(.85).add(.15).max(0)
-  return sidePane(at,heights).mul(facing).mul(smoothstep(.02,.2,abs(normalize(way).x))).mul(min(passing.w.mul(5),1)).mul(one.sub(smoothstep(.9,1,share)))
+  return sidePane(at,heights).mul(facing).mul(smoothstep(.02,.2,abs(normalize(way).x))).mul(passing.w.div(passing.w.add(.15))).mul(one.sub(smoothstep(.9,1,share)))
 }
 /** The cover of a lamp along the ceiling: brightest under its tube, duller at the edges and at the end of each `strip.z` metres.
  * X and Y of `strip` say how far it is from the middle of the car, and half its width. */
