@@ -7,7 +7,7 @@ import {checkTurns} from '../travel/duties.js'
 import {checkSharing} from '../travel/sharing/index.js'
 import type {fitBridges} from '../town/bridges/index.js'
 import {tuckAway} from '../core/tuck.js'
-import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers,type WalkerBundle} from '../life/walkers/index.js'
+import {packWalkBatch,pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers,type WalkerBundle} from '../life/walkers/index.js'
 import type {CityParts} from './city.js'
 import type {TrafficData as RoadNetwork} from '../life/traffic/index.js'
 import type {TrackPaths} from '../town/track/index.js'
@@ -197,7 +197,10 @@ function runStreetWorker<R>(name:string,fn:string,bytes:ArrayBuffer):Promise<R>|
 
 // Self-contained worker entry points (no module imports, so import-map bare
 // specifiers like 'three' are never pulled into a Web Worker).
-export function walkersWorkerMain(){
+export function walkersWorkerSource(){
+  return `()=>(${walkersWorkerMain})(${packWalkBatch})`
+}
+function walkersWorkerMain(pack:typeof packWalkBatch){
   const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
   const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const mark=(v:unknown)=>v===undefined||typeof v==='boolean'||finite(v)
@@ -224,7 +227,7 @@ export function walkersWorkerMain(){
     const stream=parts(bytes)
     const decoded=new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream
     const reader=decoded.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
-    const batches:{coords:Float64Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>}[]=[]
+    const batches:ReturnType<typeof pack>[]=[]
     const spans:{batch:number;start:number;end:number;seed:number;hot?:boolean;busy?:number}[]=[]
     const cells=new Map<number,number[]>()
     let text=''
@@ -233,7 +236,7 @@ export function walkersWorkerMain(){
       if(!valid(value))throw Error('Invalid walkers.rc pedestrian network')
       const loops=value.loops,size=loops.reduce((n,l)=>n+l.points.length,0)
       const coords=new Float64Array(size*2),bits=new Uint8Array(size),batch=batches.length
-      batches.push({coords,bits})
+      const first=spans.length
       let end=0
       for(const {points,hot,busy} of loops){
         const start=end,keys=new Set<number>()
@@ -253,6 +256,7 @@ export function walkersWorkerMain(){
           else cells.set(key,[id])
         }
       }
+      batches.push(pack({coords,bits,first},spans))
     }
     try{
       for(;;){
@@ -333,7 +337,7 @@ export function trafficWorkerMain(){
 }
 
 export async function decodeWalkersOffThread(bytes:ArrayBuffer):Promise<ReturnType<typeof pedestrianIndex>>{
-  const job=runStreetWorker<PackedWalkers>('RC walkers',walkersWorkerMain.toString(),bytes)
+  const job=runStreetWorker<PackedWalkers>('RC walkers',walkersWorkerSource(),bytes)
   return job?pedestrianIndexFromPacked(await job):decodeWalkers(bytes)
 }
 
