@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Lights,type Driver,type Tram,type Walker} from '../web/life/traffic/lights.js'
+import {Lights,least,tramLeast,walkLeast,type Driver,type Tram,type Walker} from '../web/life/traffic/lights.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {trackFinder} from '../web/town/streets/signals/tracks.js'
 import type {Approach,Signals} from '../web/town/streets/signals/roadside.js'
@@ -45,6 +45,36 @@ test('a tram gets its arrow only when nothing holds it, and keeps people off the
   assert.equal(free.tram,'go');assert.equal(free.over,'stop')
   assert.equal(run(lit(),0,3,[],[],[tram(12)]).tram,'stop')
   assert.equal(run(lit(),0,3,[],[],[tram(Infinity,1)]).tram,'stop')
+})
+test('every lamp goes round in one order and keeps each colour for its time, however restless the street is',()=>{
+  const orders={drive:['stop','ready','go','slow'],walk:['stop','go','blink'],tram:['stop','go','slow']} as const
+  let seed=7
+  const chance=(share:number)=>{seed=seed*16807%2147483647;return seed/2147483647<share}
+  const lights=lit(),since=new Map<string,number>(),before=new Map<string,string>(),greens={drive:0,walk:0,tram:0}
+  let cars:Driver[]=[],people:Walker[]=[],trams:Tram[]=[]
+  for(let n=0;n<9000;n++){
+    const t=n/10
+    // Now and then somebody comes, stops, gives way or steps back.
+    if(chance(.25))cars=[...chance(.5)?[east(chance(.5)?-19:-26,chance(.5)?6:0,chance(.5)?1:chance(.5)?0:-1)]:[],...chance(.4)?[south(-22,chance(.5)?5:0,chance(.5)?1:-1)]:[]]
+    if(chance(.1))people=chance(.3)?[walker(-12,1),walker(1,-12,chance(.5))]:[]
+    if(chance(.05))trams=chance(.4)?[{half:13,speed:8,doors:0,room:chance(.7)?Infinity:12,along:d=>({x:-60+d,y:0,z:-3.6})}]:[]
+    lights.update(t,cars,people,trams)
+    for(const {signals:{id},drives:[{look}],walk,trams:[tram]} of lights.rows){
+      assert.ok(look==='stop'||walk==='stop',`${id} at ${t}: drivers have ${look} while walkers have ${walk}`)
+      for(const [kind,now,times] of [['drive',look,least],['walk',walk,walkLeast],['tram',tram?.look??'stop',tramLeast]] as const){
+        const key=id+kind,was=before.get(key)
+        before.set(key,now)
+        if(was===undefined||was===now)continue
+        const order:readonly string[]=orders[kind],spent=t-(since.get(key)??-Infinity),time:Readonly<Record<string,number>>=times
+        assert.equal(now,order[(order.indexOf(was)+1)%order.length],`${key} at ${t}: ${was} to ${now}`)
+        assert.ok(spent>time[was]-.01,`${key} at ${t}: ${was} for ${spent.toFixed(1)} s`)
+        since.set(key,t)
+        if(now==='go')greens[kind]++
+      }
+    }
+    assert.ok(lights.rows.some(({drives})=>drives[0].look==='stop'),`both roads have green at ${t}`)
+  }
+  assert.ok(Math.min(...Object.values(greens))>10,JSON.stringify(greens))
 })
 
 const city='web/city/'

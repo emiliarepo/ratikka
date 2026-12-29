@@ -26,7 +26,7 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 
 ## Signals and signs
 
-Nobody obeys a lamp. Drivers, walkers and trams settle who goes first by the rules below, and [`lights.ts`](../src/life/traffic/lights.ts) shows what they settled. Never give a lamp a clock of its own, and never let a lamp decide who drives.
+Nobody obeys a lamp. Drivers, walkers and trams settle who goes first by the rules below, and [`lights.ts`](../src/life/traffic/lights.ts) shows what they settled. Never give a lamp a clock of its own, and never let a lamp decide who drives. People change their minds faster than a lamp may. So each lamp goes round in one order and keeps every colour for the least time in `lights.ts`: red, red with amber, green and amber for drivers, red, green and blinking green for walkers. Red with amber always leads to green, and it waits until walkers and the road across have red.
 
 - A driver has green with the right to go and red while they wait or somebody walks in front of them. The main road rests on green. Walkers have green when nobody drives over their crossing within the next seconds.
 - A tram has its arrow when its doors are shut and nothing stands in its way as far as the other side of the crossing, and S otherwise.
