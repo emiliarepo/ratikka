@@ -594,6 +594,48 @@ def test_paving_under_a_rail_crossing_preserves_only_the_mapped_path(stage):
     assert ground[70, 65] == ground[45, 55] == 16
 
 
+def test_a_station_cut_leaves_no_point_of_earth_sticking_out_over_the_track(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    # The upper terrace meets the station at an angle. Clearing ground from
+    # inside its wall takes the last support from the point at (50, 50).
+    h[40:51, 50:61] = 1500
+    h[40:50, 49] = 1500
+    h[51:53, 51:61] = 1500
+    tile['hPlanes'] = fold(h)
+    tile['buildings'] = [dict(base=10, rings=[[[[46.1, 40], [65, 40], [65, 58], [55.1, 58]]]])]
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    track = sh.LineString([(10, 52), (90, 52)])
+
+    def bank(rails, **kwargs):
+        scene = rw.Stage(city, railway=(rails, [], []), **kwargs)
+        return scene.window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+
+    assert bank([])[50, 50] == 15
+    assert bank([track])[50, 50] == 10
+    assert bank([track], doors=[(50, 50, 1)])[50, 50] == 15
+
+
+def test_only_the_low_verge_below_the_railway_gets_a_slope(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:70, 50:55] = 1200
+    h[40:70, 60:65] = 1500
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    span = dict(id='w1', points=[[40, 18, 50], [70, 18, 50], [70, 18, 62], [40, 18, 62]])
+    paths['rata'] = dict(spans=[span])
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(x, 40), (x, 70)]) for x in (52, 62)], [2.4, 2.4])
+    ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert 12 == ground[56, 54] > ground[56, 55] > ground[56, 56] > 10
+    assert ground[56, 59] == ground[46, 55] == 10
+    assert ground[56, 60] == 15
+
+
 def test_a_footway_keeps_its_last_step_onto_a_railway_span(stage):
     city = stage/'city'
     tile = tiles(stage)[0]
