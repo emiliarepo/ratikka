@@ -1,3 +1,4 @@
+import {Color} from 'three'
 import {Batch,type Point} from '../../../render/mesh.js'
 import {box,dice,disc,patch,type Draw} from '../clutter/draw.js'
 import {initialLevel} from '../../../render/levels.js'
@@ -86,12 +87,13 @@ function heap(m:Batch,x:number,y:number,z:number,w:number,d:number,size:number,t
   }
 }
 
-/** Where every berry and root is too much for a phone, a heap is one pile in the colours of what lies there. */
+/** Where every berry and root is too much for a phone, a heap is one pile in the colours of what lies there. The gaps
+ * between them are dark, so the pile is darker than any of them. */
 function pile(m:Batch,x:number,y:number,z:number,w:number,d:number,size:number,tones:readonly number[],seed:number){
-  const top=y+size,at=(u:number,v:number,h:number):Point=>[x+u*w/2,h,z+v*d/2],low=y-.01
+  const top=y+size*.8,at=(u:number,v:number,h:number):Point=>[x+u*w/2,h,z+v*d/2],low=y-.01
   const [a,b,c,e]=[at(-.45,.4,top),at(.45,.4,top),at(.45,-.4,top),at(-.45,-.4,top)]
-  const [f,g,h,k]=[at(-1,1,low),at(1,1,low),at(1,-1,low),at(-1,-1,low)],tone=(i:number)=>tones[(seed+i)%tones.length]
-  m.quad(a,b,c,e,tone(0));m.quad(f,g,b,a,tone(1));m.quad(g,h,c,b,tone(0));m.quad(k,f,a,e,tone(1))
+  const [f,g,h,k]=[at(-1,1,low),at(1,1,low),at(1,-1,low),at(-1,-1,low)],tone=(i:number,share:number)=>new Color(tones[(seed+i)%tones.length]).multiplyScalar(share)
+  m.quad(a,b,c,e,tone(0,.72));m.quad(f,g,b,a,tone(1,.5));m.quad(g,h,c,b,tone(0,.5));m.quad(k,f,a,e,tone(1,.5))
 }
 
 const mound=(...at:Parameters<typeof heap>)=>(initialLevel.compact?pile:heap)(...at)
