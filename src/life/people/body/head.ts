@@ -170,11 +170,11 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       clay.of('hair',()=>clay.sheet([[0,0,.25],[-.35,1,1]].map(([up,out,few])=>arc(open,open,0,0,w*1.03).map(([u,v])=>
         clay.vertex(put(on(u+side*out*.0016*Math.sign((u-x)*side)*Math.min(1,Math.abs(u-x)/.008),v+up*long*.4,.0066+out*long)),ink(0x1a1310),onLids,u*.7,few))),false))
     }
-    const lift=.0011+face.brow*.001,full=(look.form>.5?.0033:.0046)+face.brow*.0012,k=near?8:3
+    const lift=.0011+face.brow*.001,full=look.age<14?.0028:(look.form>.5?.0033:.0046)+face.brow*.0012,k=near?8:3
     hairs(Array.from({length:k},(_,i):[number,number,number,number]=>{
       const t=i/(k-1),mid=.1292+.0066*Math.sin(Math.PI*(.04+.8*t)),thick=full*(1-.6*t*t)
       return [side*(.0125+.0375*t),mid+thick,mid-thick,near?Math.max(.62-3*t,.9*ease((t-.72)/.28)):0]
-    }).sort((a,b)=>a[0]-b[0]),near?[.6,.1*(1-face.brow),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,.16))
+    }).sort((a,b)=>a[0]-b[0]),near?[.6,.1*(1-face.brow),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,look.age<14?.4:.16))
     if(!hidden)clay.of('skin',()=>ear(side))
   })
   function ear(side:number){
@@ -339,7 +339,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       return Math.max(.0012,t*(far<1||!long&&!medium&&!free?1-.72*ease((v-.78)/.22):1))
     }
     // The strands run from the parting to the sides, or from the crown all round. The last ones are few.
-    const count=(a:number,v:number)=>divided&&Math.abs(a)<2.2?.21*Math.abs(a):.085*Math.abs(a)+(free?.03*Math.sin(9*v+5*a):0)
+    // There is room for .3 metres of strands, so the numbers go up and down again.
+    const fold=(x:number)=>.15-Math.abs(x%.3-.15),count=(a:number,v:number)=>divided?2*fold(.105*Math.abs(a)):.085*Math.abs(a)+(free?.015*(1+Math.sin(9*v+5*a)):0)
     const end=near&&!covered||detail===1?.75:0,few=(a:number,v:number)=>h==='buzz'?.95*ease((v-.72)/.28):end*(v>=1?1.3:.4*ease((v-(Math.abs(a)<1?.74:.86))/.12))
     const rows=near?long||free?11:8:detail?6:3
     const grain=(a:number,v:number):[number,number]=>[count(a,v),few(a,v)]
