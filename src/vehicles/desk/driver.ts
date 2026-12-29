@@ -3,6 +3,7 @@ import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
 import {heldUpright} from './sight.js'
 import {Limb,grasps,tipOf,type Grasp} from './reach.js'
+import type {Springs} from '../springs.js'
 
 const {clamp,lerp}=MathUtils
 /** What the hands do for the player. The vehicle moves the lever by itself. */
@@ -50,12 +51,23 @@ class Driver{
   private pulled=false
   private tall=false
   private camera?:PerspectiveCamera
+  private springs?:Springs
   /** The switch that the player pointed at. */
   wanted?:Part
 
-  sit(cab?:Cab,camera?:PerspectiveCamera){
+  sit(cab?:Cab,camera?:PerspectiveCamera,springs?:Springs){
     const tall=heldUpright(camera?.aspect??1)
     this.camera=camera
+    if(cab!==this.cab||springs!==this.springs){
+      if(this.cab){
+        // The other end of the car has the same shape, so everything goes back to its place.
+        this.springs?.car.loads.delete(this.cab.loose)
+        this.cab.loose.rest()
+        this.cab.sway()
+      }
+      this.springs=springs
+      if(cab)springs?.shake(cab.loose,cab)
+    }
     if(cab===this.cab&&tall===this.tall)return
     for(const {errands} of this.hands)for(const {part} of errands.splice(0))this.leave(part)
     this.cab?.look(false,false)
@@ -189,6 +201,7 @@ class Driver{
     const {cab,lever}=this
     if(!cab)return
     this.speed=Math.abs(speed)
+    cab.sway()
     const [x,y,z]=cab.seat,fresh=Number.isNaN(this.value),value=lever?.value??0
     cab.worldToLocal(seen.copy(eye))
     // The shoulders sway with the head on the springs of the car. They lean with it to the glass, but not all the way.
@@ -226,8 +239,8 @@ export const driver=new Driver()
 
 const local=new Vector3()
 let car:Object3D|null=null,cabs:Cab[]=[]
-/** Say which vehicle has the camera in one of its cabs, how fast it goes, and how long the last picture was ago. */
-export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0){
+/** Say which vehicle has the camera in one of its cabs, how fast it goes, how long the last picture was ago, and the springs that shake what is loose in the cab. */
+export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0,springs?:Springs){
   if(next!==car){
     car=next
     cabs=[]
@@ -238,6 +251,6 @@ export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,sp
   // A vehicle has a cab at each end. The eye is in the one where it is behind the desk.
   const far=(cab:Cab)=>cab.worldToLocal(local.copy(eye)).distanceToSquared(side.fromArray(cab.seat))
   for(const cab of cabs)cab.updateWorldMatrix(true,false)
-  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera)
+  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera,springs)
   driver.live(eye,dt,speed)
 }

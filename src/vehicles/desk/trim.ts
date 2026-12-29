@@ -84,7 +84,7 @@ const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=su
 export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
   const material=new CabMaterial(opening)
   material.colorNode=desk
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,eye,kit.resting,()=>{
+  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,eye,kit.resting,kit.loosened,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),pane=initialLevel.compact?undefined:cabPane(opening)
     skin.colorNode=limbs
     skin.positionNode=carriedPlace

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {initialLevel} from '../../render/levels.js'
+import type {Loose,Slack} from './loose.js'
 import type {DeskAction} from './parts.js'
 
 export type Point=readonly [x:number,y:number,z:number]
@@ -21,7 +22,7 @@ export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],fitted:Record<string,number>={}
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],loosened:Loose[]=[],fitted:Record<string,number>={}
   let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
@@ -134,6 +135,12 @@ export function cabKit(){
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
     controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
   }
+  /** Everything drawn here is loose, and hangs from the middle of the frame or stands there. A phone has it at rest. */
+  function loose(slack:Slack,draw:()=>void){
+    const from=count()
+    draw()
+    if(!initialLevel.compact)loosened.push({slack,from,to:count(),frame:frames[frames.length-1].clone()})
+  }
   /** Rest the free hand here, with its palm down on the ground of the frame and its fingers along y, or by `aside` radians to the left of that. */
   function rest(on:Rest['on'],aside=0){
     const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
@@ -149,5 +156,5 @@ export function cabKit(){
     g.computeVertexNormals()
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,rest,get resting(){return resting},fit,fitted,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,loosened,rest,get resting(){return resting},fit,fitted,build}
 }
