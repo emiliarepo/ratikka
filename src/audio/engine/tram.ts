@@ -34,8 +34,8 @@ interface Nature {
 }
 
 // Rubber inside the wheels of a new tram keeps them from ringing. `tone` is how much of the bell is left.
-const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,.2],[178*hz,1.8,.34],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.95],
-  [1640*hz,2.6+2*tone,.8],[2380*hz,2.8+3*tone,.74],[3420*hz,3+4*tone,.74],[4900*hz,3+3*tone,.7],[7100*hz,2.5,.62]]
+const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,.2],[178*hz,1.8,.34],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.82],
+  [1640*hz,2.6+2*tone,.64],[2380*hz,2.8+3*tone,.74],[3420*hz,3+4*tone,.74],[4900*hz,3+3*tone,.7],[7100*hz,2.5,.62]]
 const artic:Nature={rail:street(1,1),roll:1,squeal:[1240,1910,2740,3980],
   drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:86,body:1650,buzz:0},
   mesh:53,growl:.5,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
@@ -129,7 +129,7 @@ class Truck{
     this.patch.rate=v/26
     // One rail was ground last summer and the next one was not.
     const worn=10**((3.2*this.patch.step(dt)+1.6*this.rough.step(dt))/20)*(1+(.07+.05*nature.rattle)*wave(this.turn)+.04*wave(3*this.turn+.2))
-    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.45*worn*(1-.25*m.snow)*2.2
+    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2
     const step=(goal-this.roll)/push.length
     let level=this.roll
     const grit=v*(3.5+3*nature.rattle)/rate
