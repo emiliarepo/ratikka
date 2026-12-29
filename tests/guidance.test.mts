@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import {isSessionSave} from '../web/travel/session.js'
+import {Session,isSessionSave} from '../web/travel/session.js'
 import {surfaceTrip} from '../web/ui/guidance.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
 import {padButton} from '../web/ui/gamepad/input.js'
@@ -122,7 +122,14 @@ test('a rider reads that the trip ends here, also when the tram goes on as anoth
   const turned=at(250)
   assert.equal(g.key,'12-0')
   assert.deepEqual([turned.last,turned.status],[true,'Last stop'])
+  const saved:unknown=JSON.parse(JSON.stringify(g.save()))
+  assert.ok(isSessionSave(saved,g.routes))
+  const resumed=new Session(g.routes,g.table,g.ground)
+  resumed.start(saved)
+  assert.equal(surfaceTrip(resumed).status,'Last stop')
   assert.equal(at(300).last,false)
+  for(let i=0;i<200;i++)resumed.advance(.25)
+  assert.equal(surfaceTrip(resumed).last,false)
 
   const boarded=fixture('ride')
   assert.equal(surfaceTrip(boarded).last,false,'somebody who boards at the first stop')
