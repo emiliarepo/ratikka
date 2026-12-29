@@ -83,7 +83,7 @@ export function daylight(from:V3,n:V3){
   const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
-  return mix(street,above,up).mul(front.mul(3.6).add(sides.mul(1.8)).add(.06)).mul(mix(.05,1,openSky))
+  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(.1)).mul(mix(.05,1,openSky))
 }
 /** The screens light what is near them, most of all at night. */
 export function screenLight(from:V3,n:V3){

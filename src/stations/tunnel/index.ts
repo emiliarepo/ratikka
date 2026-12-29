@@ -5,7 +5,7 @@ import {sidingBore} from './siding.js'
 import type {TapiolaPocket} from '../../travel/metro/tapiola-service.js'
 import {HALL,facesMouth,inBore,type Eye,type Mouth} from '../../core/tunnel-sight.js'
 import {alignment,type Direction} from './alignment.js'
-import {freezeStaticSubtree} from '../../render/gpu/still.js'
+import {freezeStaticSubtree,markStaticLayer} from '../../render/gpu/still.js'
 
 type Track=ReturnType<typeof alignment>
 type Portal=Track['halls'][number]['entry']
@@ -246,6 +246,7 @@ export function boreDrawPlan(directions:readonly Direction[],stations:readonly S
 export function createBores({directions,stations,tapiolaPocket:pocket}:{readonly directions:readonly Direction[];
     readonly stations:readonly Station[];readonly tapiolaPocket?:TapiolaPocket},quality:'light'|'high'){
   const group=new Group(),map=aggregate()
+  markStaticLayer(group)
   const plan=boreDrawPlan(directions,stations)
   const track=(id:number)=>plan.find(p=>p.direction===id)!.track
   const junction=pocket?sidingBore(pocket,track(0),track(1),map):undefined
@@ -271,6 +272,7 @@ export function createBores({directions,stations,tapiolaPocket:pocket}:{readonly
     group.add(part)
     const chunk=Object.freeze({group:part,centre,radius,owner:Object.freeze(owner)})
     part.visible=false
+    freezeStaticSubtree(part)
     return chunk
   })
   // A lining is only seen from its own tunnel, a hall or an open mouth. From
@@ -298,21 +300,30 @@ export function createBores({directions,stations,tapiolaPocket:pocket}:{readonly
     update({x,y,z}:Eye,buried=false){
       if(!live)return
       const shut=buried&&!open({x,y,z})
-      if(junction)junction.group.visible=junction.visible(x,y)
+      let anyVisible=false
+      if(junction){
+        junction.group.visible=junction.visible(x,y)
+        anyVisible=junction.group.visible
+      }
       for(const chunk of chunks){
         const {group,centre,radius}=chunk
         const height=Math.abs(y-centre.y)
         if(height>=15&&!group.children.length){group.visible=false;continue}
         const distance=Math.hypot(x-centre.x,z-centre.z)-radius
         group.visible=height<15&&distance<190&&!shut
-        if(group.visible)compile(chunk)
+        if(group.visible){
+          anyVisible=true
+          compile(chunk)
+        }
         // Keep two extra 72 m sections behind a reversing train.
         else if(distance>190+144&&group.children.length){
           release.get(group)?.()
           release.delete(group)
           group.clear()
+          freezeStaticSubtree(group)
         }
       }
+      result.group.visible=anyVisible
     },
     dispose(){
       if(!live)return

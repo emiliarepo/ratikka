@@ -3,6 +3,9 @@ import type {StreetPerson} from '../people/index.js'
 /** Seconds in which somebody who comes into view takes shape, and in which somebody who leaves it dissolves. */
 export const FADE=1
 
+/** Whoever is this many metres further on in the next update has not walked or ridden there. */
+export const JUMP=25
+
 /** Metres beside the picture from which neither a person nor their shadow is seen. */
 export const UNSEEN=2.5
 
@@ -20,13 +23,14 @@ export function besideOf(eye:Spot,forward:Spot,half:number){
  * Beside the picture they come and go at once. */
 export function createFade<P extends StreetPerson>(){
   const shown=new Map<number,{person:P;share:number}>()
-  let previous=NaN
-  return (people:readonly P[],clock:number,limit:number,beside?:(p:Spot)=>number):P[]=>{
+  let previous=NaN,x=NaN,z=NaN
+  return (people:readonly P[],clock:number,limit:number,beside?:(p:Spot)=>number,eye?:{x:number;z:number}):P[]=>{
     const unseen=(p:Spot)=>!!beside&&beside(p)>UNSEEN
     const dt=clock-previous,step=dt/FADE,here=new Set(people.map(p=>p.id)),drawn:P[]=[]
     previous=clock
     // After a jump everybody is simply there.
-    const cut=!(dt>=0&&dt<=1)
+    const cut=!(dt>=0&&dt<=1)||!!eye&&Math.hypot(eye.x-x,eye.z-z)>JUMP
+    if(eye){x=eye.x;z=eye.z}
     if(cut)shown.clear()
     for(const [id,row] of shown)if(!here.has(id)){
       const {person}=row

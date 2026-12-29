@@ -1,4 +1,5 @@
 // Local X/Z plans, absolute N2000 elevations. All wall lengths are in metres.
+import {cityGlass} from '../../buildings/glass.js'
 import {ShapeUtils,Vector2} from 'three'
 import {Batch,group,paint,type Point} from '../../../render/mesh.js'
 
@@ -51,7 +52,7 @@ export function civic(name:string,x:number,z:number,dx:number,dz:number,quality:
   root.position.set(x,0,z)
   root.rotation.y=-Math.atan2(dz,dx)
   draw(shell,lit,quality>0)
-  const stone=paint(),glass=paint()
+  const stone=paint(),glass=cityGlass(paint())
   if(quality>0)finish?.(stone)
   shell.add(root,stone,name+' · julkisivu',true)
   lit.add(root,glass,name+' · lasit')

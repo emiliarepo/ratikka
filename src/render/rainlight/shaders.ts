@@ -189,10 +189,10 @@ export function glazing(ray:V3,world:V3){
 }
 
 /** Only panes in the chosen wall share its reflection. Across a corner
- * the reflected street gives way to the sky at the same hour. */
-export function shopGlazing(ray:V3,world:V3,face:V3){
+ * the reflected street gives way to the sky at the same hour. `warp` is how far the pane bends it, in parts of the picture. */
+export function shopGlazing(ray:V3,world:V3,face:V3,warp?:V2){
   const sky=houseView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
   const offset=dot(shopPlane.xy,world.xz).add(shopPlane.z).abs()
   const onWall=shopPlane.w.mul(smoothstep(.992,.999,dot(face.xz,shopPlane.xy))).mul(one.sub(smoothstep(.15,.55,offset)))
-  return mix(sky,seenIn(pane,sky,world,undefined,float(.7)),onWall)
+  return mix(sky,seenIn(pane,sky,world,warp,float(.7)),onWall)
 }
