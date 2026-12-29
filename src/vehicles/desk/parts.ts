@@ -71,7 +71,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     this.arm?.geometry.dispose()
     this.arm=undefined
   }
-  /** Whether the eye is in this cab, and in a picture taller than wide. Only then does it need the glass and the arm of the driver. */
+  /** Whether the eye is in this cab, for only then does it need the glass and the arm of the driver, and whether the picture is taller than wide. */
   look(inside:boolean,tall=this.tall){
     this.stand(tall)
     const lever=this.parts.find(part=>part.grip)
