@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
 import {LooseThings} from './loose.js'
+import {Steam} from './steam.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
 export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'|'wiper'
@@ -152,8 +153,10 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     attribute.addUpdateRange(from*3,(to-from)*3)
     attribute.needsUpdate=true
   }
-  /** Draw what hangs and lies loose where the car has swung it. */
+  /** Draw what hangs and lies loose where the car has swung it, and what rises from the cup. */
   sway(){
+    const {cup,steam,coffee}=this.loose
+    for(const thing of this.seen??[])if(cup&&thing instanceof Steam)thing.rise(cup,steam,coffee.age)
     const position=this.attribute('position'),normal=this.attribute('normal'),color=this.attribute('color')
     for(const thing of this.loose.things){
       if(!thing.settle(this.loose))continue

@@ -23,6 +23,8 @@ const CUP=.033,RINGS=.7,HIGH=.0022
 /** Metres that the coffee is lower in an empty cup, and how much narrower the cup is there. */
 export const DEEP=.055
 const TAPER=.12
+/** Seconds until coffee no longer steams. */
+const HOT=240
 /** Metres that the free edge of a sheet of paper lifts in the draught of the heater. */
 const LIFT=.011
 /** Coffee dries in so many seconds, seen in steps, and is this much darker then. A drop is as large as it gets when so much more of a cup lies there. */
@@ -33,7 +35,7 @@ const at=new Vector3(),by=new Vector3(),wall=new Vector3()
 abstract class Thing{
   /** How far it is from rest, all in one number, now and in the last picture. */
   private shown=0
-  protected readonly frame:Matrix4
+  readonly frame:Matrix4
   protected readonly back=new Matrix4()
   constructor(readonly loose:Loose,readonly rest:Rest){
     this.frame=loose.frame.clone()
@@ -177,6 +179,8 @@ export class LooseThings implements Load{
   way=1
   /** The cup of somebody who drives this trip. Without one the cup belongs to whoever sits here now, and is a fresh one each time. */
   poured?:Coffee
+  /** Whether it is cold outside. */
+  cold=false
   private own=new Coffee()
   private time=0
   readonly things:readonly Thing[]
@@ -195,6 +199,10 @@ export class LooseThings implements Load{
     if(!this.poured)this.own.push(dt,forward,right,up)
     for(const thing of this.things)thing.push(dt,forward,right,up)
   }
+  /** How much the coffee steams, from 0 to 1. */
+  get steam(){return this.cold?clamp(1.6*(1-this.coffee.age/HOT),0,1):0}
+  /** Where the cup stands. */
+  get cup(){return this.things.find(({loose})=>loose.slack==='coffee')?.frame}
   /** The heater blows for a while and then not, and never at first. */
   get draught(){
     const t=this.time,gust=Math.max(0,Math.sin(t*.61)+Math.sin(t*.37)-.7)/1.3

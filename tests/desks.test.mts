@@ -88,7 +88,7 @@ function sit(cab:InstanceType<typeof Cab>,name:string,aspect=16/9){
   camera.updateMatrixWorld(true)
   const live=(seconds=0,each?:()=>void,speed=0)=>{
     for(let t=0;t<seconds-1e-6;t+=1/60){
-      lookThrough(cab,camera,1/60,speed)
+      lookThrough(cab,camera,1/60,{speed})
       each?.()
     }
   }
@@ -226,6 +226,19 @@ test('on a phone held upright the lever stands beside the knees with the hand on
   }
 })
 
+test('a fresh cup steams while it is cold outside, and for some minutes only',()=>{
+  for(const [name,{cab:make}] of Object.entries(desks)){
+    const cab=make(),{camera}=sit(cab,name),steams=(age:number,cold:boolean)=>{
+      const coffee=new Coffee()
+      coffee.age=age
+      lookThrough(cab,camera,1/60,{coffee,cold})
+      return cab.children.some(o=>o.name==='Steam'&&o.visible)
+    }
+    assert.deepEqual([steams(5,true),steams(5,false),steams(170,true),steams(600,true)],[true,false,true,false],name)
+    lookThrough(null)
+  }
+})
+
 test('what is loose in a cab swings with the car, stays in its place and costs nothing at rest',()=>{
   const points:[number,number,number][]=Array.from({length:401},(_,s)=>[0,0,-s]),route=new Route('straight',{length:400,first:0,last:400,points,speed:points.map(()=>14),stops:[{s:0,side:1},{s:400,side:1}]})
   for(const [end,ahead] of [[0,1],[1,-1]] as const){
@@ -246,7 +259,7 @@ test('what is loose in a cab swings with the car, stays in its place and costs n
         s+=(speed+next)/120
         speed=next
         springs.car.advance(path,bed,{s,facing:1,speed,acceleration:speed?acceleration:0},1/60)
-        lookThrough(tram.group,camera,1/60,speed,springs)
+        lookThrough(tram.group,camera,1/60,{speed,springs})
         for(const {loose:{from,to,slack}} of things)if(slack==='coffee')for(let i=from;i<to;i++)most=Math.max(most,Math.abs(position.getY(i)-rest[i*3+1]))
       }
     }
