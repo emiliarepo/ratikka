@@ -5,7 +5,9 @@ import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {speckle} from '../../render/optics/space.js'
+import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
+import {shadeOf} from './body/shade.js'
 import {boneCount,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
@@ -45,10 +47,16 @@ interface Room {vertices:number;faces:number;pages:readonly number[];few:readonl
  * No mesh has more points than sixteen bits can name. */
 export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
 
+/** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
+const SHARE=5
+const shades=new WeakMap<Form,Uint16Array>()
+
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
   readonly mesh:T.Mesh<T.BufferGeometry,T.Material>
   readonly rows:number[]
+  /** Triangles for the shadow of one person. Their list follows that of all bodies. */
+  private readonly shade:number
   constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode){
     const {vertices,faces}=room,geometry=new T.BufferGeometry()
     const add=(name:string,array:T.TypedArray,normalized=false)=>
@@ -57,23 +65,37 @@ class Page {
     add('normal',new Int8Array(size*vertices*4),true)
     add('color',new Uint8Array(size*vertices*4),true)
     add('skin',new Uint16Array(size*vertices*4))
-    geometry.setIndex(new T.BufferAttribute(new Uint16Array(size*faces*3),1).setUsage(T.DynamicDrawUsage))
+    this.shade=shadowGrain?Math.ceil(faces/SHARE):0
+    geometry.setIndex(new T.BufferAttribute(new Uint16Array(size*(faces+this.shade)*3),1).setUsage(T.DynamicDrawUsage))
     this.mesh=new T.Mesh(geometry,material)
     this.mesh.frustumCulled=this.mesh.matrixAutoUpdate=this.mesh.visible=false
     this.mesh.receiveShadow=true
     this.mesh.userData.pose=poses
     this.rows=Array.from({length:size},()=>-1)
+    if(this.shade){
+      const whole=geometry.drawRange
+      this.mesh.onBeforeShadow=()=>{geometry.drawRange={start:size*faces*3,count:whole.count/faces*this.shade}}
+      this.mesh.onAfterShadow=()=>{geometry.drawRange=whole}
+    }
+  }
+  /** Name the corners of one person's triangles, and the same one for the rest of their room. */
+  private list(slot:number,body:ArrayLike<number>,shade:ArrayLike<number>){
+    const {vertices,faces}=this.room,index=this.mesh.geometry.index!,order=index.array as Uint16Array,first=slot*vertices
+    for(const [from,room,list] of [[slot*faces,faces,body],[this.rows.length*faces+slot*this.shade,this.shade,shade]] as const){
+      if(!room)continue
+      order.fill(first,from*3,(from+room)*3)
+      for(let i=0;i<list.length;i++)order[from*3+i]=first+list[i]
+      index.addUpdateRange(from*3,room*3)
+    }
+    index.needsUpdate=true
   }
   /** Take a body away. Its person may still be drawn from another mesh. */
   clear(slot:number){
-    const {faces,vertices}=this.room,index=this.mesh.geometry.index!,at=slot*faces*3
     this.rows[slot]=-1
-    ;(index.array as Uint16Array).fill(slot*vertices,at,at+faces*3)
-    index.addUpdateRange(at,faces*3)
-    index.needsUpdate=true
+    this.list(slot,[],[])
   }
   write(slot:number,row:number,form:Form){
-    const {vertices,faces}=this.room,{attributes,index}=this.mesh.geometry,from=slot*vertices,at=slot*faces*3
+    const {vertices,faces}=this.room,{attributes}=this.mesh.geometry,from=slot*vertices
     if(form.vertices>vertices||form.index.length>faces*3)throw Error(`No room for ${form.vertices} points and ${form.index.length/3} faces`)
     this.rows[slot]=row
     const {position,normal,color,skin}=attributes as Record<string,T.BufferAttribute>
@@ -83,11 +105,9 @@ class Page {
       a.needsUpdate=true
     }
     for(let i=0;i<form.vertices;i++)skin.array[(from+i)*4+3]=row
-    const order=index!.array as Uint16Array
-    order.fill(from,at,at+faces*3)
-    for(let i=0;i<form.index.length;i++)order[at+i]=from+form.index[i]
-    index!.addUpdateRange(at,faces*3)
-    index!.needsUpdate=true
+    let shade=shades.get(form)
+    if(this.shade&&!shade)shades.set(form,shade=shadeOf(form,shadowGrain,this.shade))
+    this.list(slot,form.index,shade??[])
   }
   /** Draw up to the last person who is here. */
   finish(here:ReadonlySet<number>){
