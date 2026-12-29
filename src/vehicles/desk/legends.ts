@@ -19,6 +19,11 @@ const plate=(word:Word):readonly [x:number,y:number]=>{
   return [i%6*85,256+Math.floor(i/6)*20]
 }
 export const label=(word:Word)=>cell(...plate(word),85,20)
+/** What stands on coloured keys, in dark print. */
+const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS','R','I','II','△','OVET','SEIS','AJO','X'] as const
+export type Mark=typeof marks[number]
+const small=(mark:Mark):readonly [x:number,y:number]=>[416+marks.indexOf(mark)%4*24,384+Math.floor(marks.indexOf(mark)/4)*20]
+export const markOf=(mark:Mark)=>cell(...small(mark),24,20)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -157,6 +162,13 @@ export function legends(){
   for(const word of words){
     const [x,y]=plate(word)
     text(word,x+42.5,y+15,14,'#c9ccc6','center')
+  }
+  c.font='bold 15px Arial, sans-serif'
+  c.textAlign='center'
+  c.fillStyle='#14171a'
+  for(const mark of marks){
+    const [x,y]=small(mark)
+    c.fillText(mark,x+12,y+15,21)
   }
   // A gauge of its own, up to 10 bar.
   c.fillStyle='#d9d8d0'

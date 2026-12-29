@@ -1,6 +1,6 @@
 import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {BLACK,METAL,SEAL,rim} from './fittings.js'
-import {label,legend,type Word} from './legends.js'
+import {label,legend,markOf,type Mark,type Word} from './legends.js'
 
 export const WHITE=0xcfd0c9,YELLOW=0xe0ad22,RED=0xb02a1c,BLUE=0x2c5f9e,GREEN=0x3f9a5c,DARK=0x2b2f33,IVORY=0xcfc7a4,AMBER=0xc98325
 type Kit=CabKit
@@ -183,4 +183,68 @@ export function tablet(kit:Kit,w:number,h:number){
   kit.on([0,0,.0162],0,()=>kit.sheet(2,2,(i,j)=>[(i-.5)*(w-.02),(j-.5)*(h-.02),0]))
   kit.use(0x3a3e40,ENAMEL)
   for(const s of [-1,1])kit.on([s*w*.36,-h/2,.004],0,()=>kit.block(.02,.02,.02,.002))
+}
+/** A flat coloured key with a mark on it. */
+export function tile(kit:Kit,colour:number,mark?:Mark,w=.03,h=.021,glow=.35){
+  kit.fit('key')
+  kit.use(SEAL,SMOOTH)
+  kit.block(w+.005,h+.005,.0024,.0008,.003)
+  kit.use(colour,LAMP,glow)
+  kit.slab(w,h,.0025,[[0,.002,.5],[0,.0068],[.0008,.0078],[.002,.0082]])
+  if(mark)kit.print(0,0,Math.min(w,h*1.2)*.9,Math.min(w/1.2,h)*.9,.0089,markOf(mark))
+}
+/** The frame of a monitor, with keys above, below and to the right of the screen. */
+export function monitorFrame(kit:Kit,w:number,h:number,[colour,across,beside]:readonly [colour:number,across:number,beside:number]){
+  kit.fit('screen')
+  kit.use(BLACK,SMOOTH,.2)
+  kit.block(w+.05,h+.05,.0056,.0016,.006)
+  kit.use(colour,LAMP,.3)
+  const pad=(x:number,y:number,a:number,b:number)=>kit.on([x,y,.0052],0,()=>kit.slab(a,b,.0014,[[0,0,.5],[0,.0026],[.0008,.0034]]))
+  for(const s of [-1,1])for(let i=0;i<across;i++)pad((i-(across-1)/2)*w/across,s*(h/2+.0125),w/across*.74,.0115)
+  for(let i=0;i<beside;i++)pad(w/2+.0125,(i-(beside-1)/2)*h/beside,.0115,h/beside*.7)
+}
+/** A telephone with keys, upright in its cradle. */
+export function telephone(kit:Kit){
+  kit.fit('handset')
+  kit.use(BLACK,SMOOTH)
+  kit.block(.05,.05,.02,.003,.006)
+  kit.use(0x1d2022,SMOOTH,.6)
+  kit.on([0,.02,.014],0,()=>{
+    kit.slab(.053,.165,.02,[[.004,0,.5],[0,.005],[0,.016],[.002,.02],[.006,.0222]])
+    kit.print(0,-.006,.036,.105,.023,legend.keypad)
+  })
+  kit.use(SEAL,RUBBER)
+  kit.on([0,.095,.02],0,()=>kit.block(.012,.03,.008,.002))
+}
+/** A long black lever in its slot, with a green scale beside it. */
+export function slide(kit:Kit,at:number,h=.13){
+  kit.fit('slide')
+  kit.use(SEAL,RUBBER)
+  kit.block(.018,h,.0018,.0006)
+  kit.use(0x2fae72,LAMP,.5)
+  kit.on([.024,0,0],0,()=>kit.block(.002,h*.86,.0012,.0003))
+  for(let i=-2;i<=2;i++)kit.on([.0195,i*h*.2,0],0,()=>kit.block(.009,.002,.0012,.0003))
+  kit.on([0,at*h*.36,0],-at*.4,()=>{
+    kit.use(BLACK,SMOOTH,.7)
+    kit.block(.009,.02,.034,.001)
+    kit.on([0,0,.03],0,()=>kit.slab(.028,.03,.006,[[.003,0,.5],[0,.004],[0,.02],[.003,.027],[.007,.029]]))
+  })
+}
+/** Lit domes in rows on a black plate: the signal lamps of an old desk. Those in `on` are lit. */
+export function lampField(kit:Kit,across:number,down:number,on:readonly number[],step=.031){
+  kit.use(BLACK,SMOOTH,.3)
+  kit.block(across*step+.02,down*(step+.008)+.012,.003,.001,.004)
+  for(let j=0;j<down;j++)for(let i=0;i<across;i++)kit.on([(i-(across-1)/2)*step,((down-1)/2-j)*(step+.008),.003],0,()=>{
+    kit.fit('lamp')
+    kit.use(METAL,STEEL,.5)
+    kit.turned([[.0118,0,.5],[.0118,.002],[.0092,.0034]],12)
+    const lit=on.includes(j*across+i)
+    kit.use(lit?AMBER:0x3a2019,LAMP,lit?1:.05)
+    kit.turned([[.0092,.0024,.5],[.0086,.0058],[.0056,.0082],[.0003,.009]],12)
+  })
+}
+/** Twelve small keys in the colours of the desk, in three rows. */
+export function keyBlock(kit:Kit){
+  const colours=[0x50625a,0xd66c20,0xa5342e,0xd1d2c8]
+  for(let j=0;j<3;j++)for(let i=0;i<4;i++)kit.on([(i-1.5)*.034,(1-j)*.03,0],0,()=>tile(kit,colours[(i+j)%4],undefined,.024,.02))
 }

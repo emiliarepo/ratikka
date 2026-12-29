@@ -1,14 +1,14 @@
 import type { Object3D, Vector3Tuple } from 'three';
 import type { VehicleState } from '../artic/index.js';
 import type { Panel } from './console.js';
-import { HIGH, WIDE, screens } from './screens.js';
+import { HIGH, WIDE, row, screens } from './screens.js';
 
 const white = '#e9ece8', grey = '#8b9391', green = '#6fd08c', amber = '#f0a62e', ink = '#08090a';
 
 /** The three screens of a modern cab: the service, the speed and the doors. The speed goes up to `top`, and `cars` has the doors on one side of each car.
  * A `train` shows its name, the voltage of its line and the brakes of each car as well. */
 export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, service: { line?: string; destination?: string }, title: string, cars: readonly number[], top = 80, train?: { name: string; volts: string }) {
-  const { rect, text, ring, c, show, copy, dispose } = screens(parent, tip, panel), tick = top > 100 ? 20 : 10;
+  const { rect, text, ring, c, show, copy, dispose } = screens(parent, row(tip, panel)), tick = top > 100 ? 20 : 10;
   function refresh(speed: number, open: number, state: VehicleState, status = title, reverse = false) {
     const { clock, limit, nextStop, distance, traction = 0, brake = 0, doorSide = 1, night = 0 } = state;
     const kph = Math.round(Math.abs(speed) * 3.6);
