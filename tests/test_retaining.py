@@ -633,3 +633,66 @@ def test_opposing_returns_preserve_an_unmapped_climb():
     assert not staggered_walk(wall, z*.8, (0, 0))
     wall[-1, 0] = 10
     assert not staggered_walk(wall, z*.2, (0, 0))
+
+
+def test_cut_faces_preserve_area_and_meet_at_two_independent_heights():
+    from scripts.retaining_walls import cut_ground
+
+    z, x = np.indices((193, 193))
+    grid = np.stack((x, z), axis=2)
+    line = sh.LineString([(20.5, 20.2), (20.5, 26.1)])
+    faces = cut_ground(line, np.zeros_like(x), grid, lambda p, y, side: 2 if side > 0 else 0)
+    levels = set()
+    for index, *row in faces:
+        parts = np.reshape(row, (-1, 3, 3))
+        assert sum(sh.Polygon(t[:, :2]).area for t in parts) == pytest.approx(.5)
+        for t in parts:
+            assert not sh.Polygon(t[:, :2]).buffer(-1e-6).intersects(line)
+            for a, b, y in t:
+                if a == 20.5 and b == 22:
+                    levels.add(y)
+    assert levels == {0, 2}
+    assert not cut_ground(sh.LineString([(20, 20), (20, 24)]), np.zeros_like(x), grid, None)
+
+
+def test_a_wall_on_level_paving_stays_out_and_a_low_shelf_needs_no_rail():
+    from scripts.compact_tiles import put_heights
+    from scripts.retaining_walls import supported_wall
+
+    def shelf(rise):
+        row = [0, [40.5, 40., 9.6, 11.6, 40.5, 48., 9.6, 11.6], RAILING]
+        t = {'i': 0, 'k': 0, 'hPlanes': None, 'retaining': [row]}
+        h = np.full((193, 193), 1000, '<i2')
+        h[:, 41:] += rise
+        put_heights(t, h)
+        return t, row
+
+    for rise in (0, 40):
+        t, _ = shelf(rise)
+        assert not supported_wall({}, t)
+    t, row = shelf(60)
+    assert supported_wall({}, t)
+    assert len(row) == 2
+    assert np.allclose(row[1][3::4], 10.48+LIP, atol=.002)
+    t, row = shelf(150)
+    assert supported_wall({}, t)
+    assert row[2] == RAILING
+    assert row[1][3::4] == [11.6, 11.6]
+
+
+def test_a_low_wall_ends_with_the_drop_in_both_directions():
+    from scripts.compact_tiles import put_heights
+    from scripts.retaining_walls import outline, trim_low_tips
+    for direction in (1, -1):
+        wall = np.array([[40., 40., 9., 10.2], [40., 48., 9., 10.2]])[::direction]
+        row = [0, wall.ravel().tolist()]
+        tile = {'i': 0, 'k': 0, 'hPlanes': None, 'retaining': [row]}
+        h = np.full((193, 193), 1000, '<i2')
+        h[42:47, :] = 900
+        put_heights(tile, h)
+        ring = list(outline(wall[:, :2]).exterior.coords)[:-1]
+        blocks = [['rw', [ring]]]
+        assert trim_low_tips({}, tile, blocks)
+        assert np.allclose(sorted(row[1][1::4]), [41.1, 46.9], atol=.05)
+        z = np.array(blocks[0][1][0])[:, 1]
+        assert z.min() > 41 and z.max() < 47
