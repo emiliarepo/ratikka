@@ -23,8 +23,15 @@ def test_lost_tiles_and_houses_are_named(tmp_path):
     assert checks.lost(new, old, jobs=1) == dict(tiles=['1_1'], buildings=['b'])
 
 
+def test_a_new_wall_spike_stops_the_round(tmp_path, monkeypatch):
+    for name in ('new', 'old'):
+        city(tmp_path/name/'city', {'0_0': ['a']})
+    monkeypatch.setattr(checks, 'FIRST', {'wall-feet': (sys.executable, '-c', 'raise SystemExit(1)')})
+    assert not checks.first(tmp_path/'new', tmp_path/'old', tmp_path/'plan', jobs=1)
+
+
 @pytest.mark.parametrize('accepted, good', [((), False), (('b',), True)])
-def test_only_lost_houses_stop_the_round(tmp_path, monkeypatch, accepted, good):
+def test_bridge_findings_wait_for_the_report(tmp_path, monkeypatch, accepted, good):
     city(tmp_path/'old/city', {'0_0': ['a', 'b']})
     city(tmp_path/'new/city', {'0_0': ['a']})
     monkeypatch.setattr(checks, 'FIRST', {'bridge-room': (sys.executable, '-c', 'print("tight");raise SystemExit(1)')})
