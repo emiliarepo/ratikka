@@ -19,8 +19,8 @@ export interface Behind {
   /** From the middle of the car to the middle of the two seats beside each other, and how they are covered. */
   row?:readonly [inner:number,outer:number,weave:Weave]
 }
-/** Surface code of a window pane in the paint of a light model. */
-export const PANE=6,WINDSCREEN=7,BLACK=8
+/** Surface codes of a window pane in the paint of a light model, of black glass, and of bare metal on the outside. */
+export const PANE=6,WINDSCREEN=7,BLACK=8,METAL=9
 
 type V3=Node<'vec3'>
 type F=Node<'float'>

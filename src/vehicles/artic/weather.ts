@@ -20,8 +20,8 @@ export function streaked(paint: V3, p: V3, along: F, flat: F) {
   // Water runs in the same few places again and again, so the marks are narrow and go straight down.
   const wander = grain(vec2(along.mul(3.1), p.y.mul(2.2))).sub(0.5).mul(0.05);
   const at = along.add(wander).toVar();
-  const lines = smoothstep(0.52, 0.94, grain(vec2(at.mul(31), p.y.mul(0.55)))).mul(0.65)
-    .add(smoothstep(0.6, 0.97, grain(vec2(at.mul(97), p.y.mul(0.9)))).mul(0.35)).toVar();
+  const lines = smoothstep(0.52, 0.94, grain(vec2(at.mul(31), p.y.mul(0.55)))).mul(0.8)
+    .add(smoothstep(0.6, 0.97, grain(vec2(at.mul(97), p.y.mul(0.9)))).mul(0.2)).toVar();
   const long = grain(vec2(at.mul(9.7), 4.3)).mul(0.9).add(0.35).toVar();
   let marks: F = float(0);
   for (const [height, reach, most] of edges) {

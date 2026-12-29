@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {BLACK,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
@@ -160,6 +160,13 @@ const saloon=seen((sum,light)=>{
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
+    if(modelled())If(surface.greaterThan(BLACK-.5),()=>{
+      // Nothing shows behind black glass, so it gives back only what glass does: little straight on, and most along the side.
+      const away=one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)).toVar(),black=pow(away,5).mul(.9).add(.05)
+      const inked=vec3(.0055,.0065,.0085).add(outside.mul(rgb).mul(.35)).add(street.mul(black))
+      const bare=street.mul(vec3(.6,.62,.64)).add(outside.mul(rgb).mul(.16))
+      sum.assign(mix(inked,bare,step(METAL-.5,surface)).mul(openSky.mul(.5).add(.5)))
+    })
   }).ElseIf(surface.greaterThan(1.5),()=>{
     const floor=step(4.5,surface).mul(step(.8,dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz))).mul(step(p.y,windows.y.sub(.1).min(1.15))).toVar()
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)

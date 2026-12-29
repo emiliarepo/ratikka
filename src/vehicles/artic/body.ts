@@ -171,8 +171,8 @@ export function* bodySteps(
     for (let j = 0; j < 5; j += low ? 2 : 1)
       box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
     if (end) {
-      // Behind the place where the open front door stands.
-      const board = tip + 4.35;
+      // Behind the place where the open front door stands, or in the next window of the model, clear of its posts.
+      const board = tip + (street ? 5.3 : 4.35);
       b.box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
       side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign, out);
       // The pane of the model lies further out than the one in the code.

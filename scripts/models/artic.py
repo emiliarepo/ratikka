@@ -79,10 +79,26 @@ def brow(u):
     return MOUTH[1]+.078*smooth((t-.282)/.135)+.023*t
 
 
+def swelling(u):
+    """What stands out in front of the skin comes back to it at the corners."""
+    return smooth((EDGE+.035-abs(u))/.34)
+
+
 def hood(u, y):
     """The bonnet swells out from the glass down to the lamps."""
     k = (1.142-y)/.25
-    return .004+.052*math.sin(min(1, max(0, k))*math.pi/2)**1.3
+    return .004+.052*math.sin(min(1, max(0, k))*math.pi/2)**1.3*swelling(u)
+
+
+#: The lamps of one side, as the game places them: how far across the face, and their radius.
+LAMPS = (.432, .047), (.506, .055), (.598, .05)
+
+
+def sockets(level):
+    """Round openings for the bowls of the lamps."""
+    n = 24 if level.bevel else 12
+    turn = [2*math.pi*i/n for i in range(n)]
+    return [[(s*t/.65*EDGE+.82*r*math.cos(a), .844+.025*t+.82*r*math.sin(a)) for a in turn] for s in (-1, 1) for t, r in LAMPS]
 
 
 class Side:
@@ -119,15 +135,15 @@ def front(level):
     for pane in (clear, shows):
         s.panel(pane, 'screen', bevel=0, depth=0)
     # What shows in the joints.
-    s.panel(rect(-w-.03, 1.1, w+.03, 3.03, .03), 'rubber', [rect(-w+.03, 1.19, w-.03, 2.98, .03)], out=-.007, bevel=0, depth=0)
+    s.panel(rect(-w-.03, 1.1, w+.03, 3.03, .03), 'rubber', [rect(-w+.03, 1.19, w-.03, 2.98, .03)], out=-.003, bevel=0, depth=0)
     end = EDGE+.035
     edge = [(u, brow(u)+.004) for u in span(-end, end, .045 if level.bevel else .2)]
     more = [.9, .93, .97, 1.01, 1.05, 1.09, 1.12]
     s.panel([(end, 1.139, .02), (-end, 1.139, .02), *edge], 'white', out=hood, bevel=.007, depth=.07, vs=more)
-    s.panel([(end, .71), (end, .95), (-end, .95), (-end, .71)], 'black', out=.002, bevel=0, depth=0)
+    s.panel([(end, .71), (end, .95), (-end, .95), (-end, .71)], 'black', () if level.far else sockets(level), out=.002, bevel=0, depth=0)
     lip = [(u, sill(u)-.006) for u in reversed(span(-end, end, .09 if level.bevel else .3))]
-    s.panel([(-end, .552, .004), (end, .552, .004), *lip], 'grey', out=.052, bevel=.014, depth=.07)
-    s.panel([(-end, .5), (end, .5), (end, .6), (-end, .6)], 'rubber', out=.012, bevel=0, depth=0)
+    s.panel([(-end, .552, .004), (end, .552, .004), *lip], 'grey', out=lambda u, y: .004+.05*swelling(u), bevel=.012, depth=.07)
+    s.panel([(-end, .5), (end, .5), (end, .6), (-end, .6)], 'rubber', out=lambda u, y: -.006+.018*swelling(u), bevel=0, depth=0)
     s.made += apron(level, end)
     if not level.far:
         # A plain round badge.
@@ -161,7 +177,7 @@ def apron(level, end):
         # The middle lies a little behind the frame around it.
         behind = .02*smooth((d+.004)/.022)
         n = outward(nose, u, y)
-        far = swell(y)-behind
+        far = .004+(swell(y)-.004-behind)*swelling(u)
         return x+n.x*far, y+n.y*far, z+n.z*far
     us = span(-end, end, .03 if level.bevel else .3 if level.far else .12)
     # Rows below the crease, in it and above it, so that it runs along them.
@@ -447,7 +463,7 @@ def cheek(level):
     joint = EDGE+.043
     s.panel([(EDGE+.02, .18), on(STRAIGHT+.025, .18), on(STRAIGHT+.025, .97), on(STRAIGHT+.025, 1.17), (EDGE+.02, 1.17)], 'rubber', out=-.012, bevel=0, depth=0)
     s.panel([(PILLAR[0]+.02, 1.13), on(STRAIGHT+.025, 1.13), on(STRAIGHT+.025, 1.19), (PILLAR[0]+.02, 1.19)], 'rubber', out=-.008, bevel=0, depth=0)
-    s.panel([(PILLAR[0]+.02, 1.13), (rear+.03, 1.13), (rear+.03, 2.95), (PILLAR[0]+.02, 2.95)], 'rubber', out=-.008, bevel=0, depth=0, vs=[1.6, 2.1, 2.6])
+    s.panel([(PILLAR[0]+.02, 1.13), (rear+.03, 1.13), (rear+.03, 2.95), (PILLAR[0]+.02, 2.95)], 'rubber', out=-.0035, bevel=0, depth=0, vs=[1.6, 2.1, 2.6])
     s.panel([(rear-.02, 2.57), on(STRAIGHT+.02, 2.57), *[(u, y+.02) for u, y in under(rear-.02, along(STRAIGHT+.02, 3.05))]], 'rubber', out=-.012, bevel=0, depth=0)
     cap = [on(1.17, .885, .015), on(1.4, .885, .015), on(1.4, 1.035, .015), on(1.17, 1.035, .015)]
     # The front leans from .97 on, so an upright edge has a corner there.

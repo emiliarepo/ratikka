@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Work } from '../../core/works.js';
 import { bring, type Model } from '../../render/models.js';
-import { BLACK } from '../saloon/glass.js';
+import { BLACK, METAL } from '../saloon/glass.js';
 import { coatedSteps, type Coats, type Placed } from '../modelled.js';
 import { join, settling } from './shut.js';
 import { lampPlaces } from './cab.js';
@@ -19,7 +19,8 @@ function coats(body: Body, livery: Livery): Coats {
   const { lower, belt, ends, dots } = finishesByFleet[livery],
     two = belt !== lower;
   // The mark of the operator goes on what is painted, and only on the ends.
-  const painted = body === 'head' || body === 'tail' ? 1 : 0;
+  const painted = body === 'head' || body === 'tail' ? 1 : 0,
+    lit = body === 'tail' ? 'tail' : 'head';
   return {
     white: { finish: 'paint', color: ends, surface: painted },
     lower: { finish: 'paint', color: lower, surface: painted },
@@ -33,16 +34,17 @@ function coats(body: Body, livery: Livery): Coats {
     lens: { finish: 'paint', color: 0x101923, surface: BLACK },
     dome: { finish: 'paint', color: 0x667587, worn: 0x8a97a4 },
     grey: { finish: 'paint', color: 0x7f8d9a, worn: 0x9aa6b0 },
-    fin: { finish: 'paint', color: 0x8e9ba2 },
+    fin: { finish: 'paint', color: 0xb9c4ca },
     metal: { finish: 'paint', color: 0x4b5661 },
     deck: { finish: 'paint', color: 0x7b8893 },
     case: { finish: 'paint', color: 0xaab6bc },
-    steel: { finish: 'paint', color: 0xb9c7ce, surface: 4 },
-    mirror: { finish: 'paint', color: 0xdfe6ea, surface: 4 },
-    reflector: { finish: 'paint', color: 0xc8601a },
+    steel: { finish: 'paint', color: 0xb9c7ce, surface: METAL },
+    // The bowl around the light shines with it.
+    mirror: { finish: lit, color: 0x5c5c5a, shaded: true },
+    reflector: { finish: 'paint', color: 0xf07a22 },
     amber: { finish: 'glow', color: 0xfc8a26 },
     green: { finish: 'glow', color: 0x70ed9d },
-    light: { finish: body === 'tail' ? 'tail' : 'head', color: 0xffffff },
+    light: { finish: lit, color: 0xffffff },
     dot1: { finish: 'paint', color: lower },
     dot2: { finish: 'paint', color: two ? lower : dots },
     dot3: { finish: 'paint', color: two ? lower : ends },
