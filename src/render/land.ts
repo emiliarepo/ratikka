@@ -125,9 +125,11 @@ export function createLand(level:number){
   sheet.unpackAlignment=1
   sheet.needsUpdate=true
   const region=four(),winterMap=texture(sheet)
+  let relief:RegionalRelief|undefined
   function survey(land:RegionalRelief,bridges:readonly Bridge[],
     sites:readonly {x:number;z:number;yaw:number;winterPassage?:number}[]=[]){
     if(!land.regional)return
+    relief=land
     const width=Math.ceil(land.columns/8),height=Math.ceil(land.rows/8),step=land.step*8
     const [west,north]=land.bounds,stride=Math.ceil(land.columns/4)
     const data=new Uint8Array(width*height),rows=new Uint8Array(data.length)
@@ -218,6 +220,14 @@ export function createLand(level:number){
     },
     survey,
     shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    /** Whether the sea is open at a place: to 12 m where the city is loaded, and as the relief of the region has it farther out. */
+    open(x:number,z:number){
+      const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE),n=(k&SPAN-1)*SPAN+(i&SPAN-1),tile=slots[n]
+      if(tile?.i===i&&tile.k===k)return !!(water[n*16+Math.floor((z-k*SIZE)/12)]>>Math.floor((x-i*SIZE)/12)&1)
+      if(!relief)return false
+      const {hills,step,bounds:[west,north],columns,rows}=relief,wide=Math.ceil(columns/4),a=Math.round((x-west)/(step*4)),b=Math.round((z-north)/(step*4))
+      return a>=0&&b>=0&&a<wide&&b<Math.ceil(rows/4)&&hills[2*(b*wide+a)]<=16
+    },
     /** Require loaded water and a margin inside the irregular sheet edge.
      * Callers still check the whole footprint for obstructions. */
     iceLevel(x:number,z:number,season:string){
