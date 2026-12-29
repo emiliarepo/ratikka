@@ -24,7 +24,7 @@ export function* runningTrainSteps({line,destination,detail,number}:Service & {n
   const local=new T.Vector3()
   const driverEye={section:0,position:new T.Vector3(eye.x,eye.y,eye.z+room.half-nose.tip-lengths[0]/2),yaw:0,pitch:driverSeat.pitch}
   const cabs=[0,sections.length-1].map(i=>{
-    const {x,y,z}=driverEye.position
+    const {x,z}=driverEye.position,y=driverEye.position.y+(nose.seat??0)
     return cabIn(sections[i].group,{eye:{x,y,z:i?-z:z},desk:y-.52,top:y+.68,crew:number},!i)
   })
   function inside(visible:boolean,freeEye?:T.Vector3){

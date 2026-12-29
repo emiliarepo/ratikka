@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Mesh,Vector3,Vector4,type BufferGeometry,type Object3D} from 'three'
+import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,type Object3D} from 'three'
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {createX34} from '../web/vehicles/x34/index.js'
@@ -44,7 +44,7 @@ function screened({body,seat,room}:Seen){
     const {position}=(mesh as Mesh<BufferGeometry>).geometry.attributes
     for(let i=0;i<position.count;i++){
       const ahead=position.getZ(i)*way-Math.abs(seat.z)
-      if(ahead>.5&&ahead<2.6)ys.push(position.getY(i)-seat.y)
+      if(ahead>0&&ahead<2.6)ys.push(position.getY(i)-seat.y)
     }
   }
   return ys.some(y=>Math.abs(y-room.x)<.3)&&ys.some(y=>Math.abs(y-room.y)<.3)
@@ -54,6 +54,29 @@ for(const [name,make] of vehicles)for(const detail of ['high','low'] as const)te
   assert.deepEqual(ends(group),[-1],'at the leading end')
   for(const cab of cabsOf(group))assert.ok(screened(cab),'the windscreen is before the eyes')
 })
+/** What a level look at the driver meets at a height, from the street to the wall behind the seat. */
+function look({body,seat}:Seen,y:number){
+  const way=Math.sign(seat.z),meshes=body.children.filter((o):o is Mesh<BufferGeometry>=>o instanceof Mesh&&o.visible)
+  for(const {material} of meshes)if(material instanceof Material)material.side=DoubleSide
+  const from=body.localToWorld(new Vector3(seat.x+.03,y,seat.z+way*6)),to=body.localToWorld(new Vector3(seat.x+.03,y,seat.z-way*.7))
+  return new Raycaster(from,to.sub(from).normalize(),0,6.7).intersectObjects(meshes,false).map(({object,face,faceIndex})=>{
+    const id=(object as Mesh<BufferGeometry>).geometry.attributes.finishId
+    return {object,order:faceIndex??-1,glass:object.name==='glass'||!!face&&id?.getX(face.a)===1}
+  })
+}
+/** The face of the driver shows in the middle of the windscreen, and nothing is painted over it. */
+function facing(root:Object3D,name:string){
+  root.updateMatrixWorld(true)
+  for(const cab of manned(root)){
+    const heights=Array.from({length:120},(_,i)=>1+i*.025).filter(y=>look(cab,y)[0]?.glass),low=Math.min(...heights),high=Math.max(...heights)
+    const share=(cab.seat.y-low)/(high-low)
+    assert.ok(share>.3&&share<.7,`${name}: the eyes are ${Math.round(share*100)} % up the windscreen`)
+    const [pane,...behind]=look(cab,cab.seat.y)
+    assert.ok(pane.glass,`${name}: the eyes are behind glass`)
+    for(const {object,order} of behind)if(object===pane.object&&object.name==='glass')assert.ok(order<pane.order,`${name}: the windscreen is drawn after the partition`)
+  }
+}
+for(const [name,make] of vehicles)test(`the street sees the face of the driver of the ${name}`,()=>facing(make('high').group,name))
 test('the driver changes ends, and only the first of two coupled units has one',()=>{
   const tram=createTram({detail:'low'})
   tram.update({reverse:true})
@@ -70,6 +93,7 @@ test('of a long-distance train only the vehicle in front has a driver',()=>{
     const list=vehiclesOf(cars),coaches=list.map((v,i)=>stock.vehicle(v,true,i===0?1:i===list.length-1?-1:0,i))
     assert.deepEqual(coaches.map(({group})=>manned(group).length),list.map((_,i)=>Number(!i)),cars)
     for(const {group} of coaches)for(const cab of cabsOf(group))assert.ok(screened(cab),cars)
+    facing(coaches[0].group,cars)
   }
   stock.dispose()
 })

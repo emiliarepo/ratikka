@@ -21,6 +21,8 @@ export interface Face {
   buffers:boolean
   /** The lower and the upper edge of the windscreen. */
   screen:readonly [foot:number,top:number]
+  /** How far right of the middle the driver sits, where a post divides the windscreen. */
+  aside?:number
   details(on:Surface):void
 }
 type Side=-1|1
@@ -100,7 +102,7 @@ export const faces:Readonly<Record<string,Face>>={
       cheek(.12,2.48,3.12,.5,.4,.1,glass,2,GLASS,.08)
     }},
   Sr1:{profile:[[.85,.42],[1.2,.52],[1.8,.55],[2.2,.52],[2.7,.36],[3.2,.22],[3.35,.36],[3.55,.34],[3.9,.12],[4.15,0]],
-    width:[[.8,.97],[4.2,.97]],bulge:.16,buffers:true,screen:[2.31,3.11],
+    width:[[.8,.97],[4.2,.97]],bulge:.16,buffers:true,screen:[2.31,3.11],aside:.66,
     inks:[[1.02,skirt],[1.3,0xe5b92b],[1.78,green],[3.32,white],[9,grey]],
     details(on){
       const {plate,lamp,line,high}=on
@@ -136,7 +138,7 @@ export const faces:Readonly<Record<string,Face>>={
       cheek(-.12,2.42,3.02,.35,.3,.05,glass,2,GLASS)
     }},
   Sr3:{profile:[[.75,.95],[1.02,1.14],[1.5,1.18],[2.08,1.06],[2.2,1],[2.8,.78],[3.4,.52],[3.62,.42],[3.9,.24],[4.1,.09],[4.2,0]],
-    width:[[.7,.97],[2.1,.97],[3.5,.92],[4.2,.92]],bulge:.34,buffers:true,screen:[2.27,3.37],
+    width:[[.7,.97],[2.1,.97],[3.5,.92],[4.2,.92]],bulge:.34,buffers:true,screen:[2.27,3.37],aside:.58,
     inks:[[1.02,skirt],[2.12,leaf],[9,grey]],cheeks:[[1.02,skirt],[1.55,leaf],[1.82,white],[3.05,leaf],[9,grey]],
     details(on){
       const {plate,lamp,cheek}=on

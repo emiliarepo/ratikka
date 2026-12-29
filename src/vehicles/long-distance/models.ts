@@ -72,7 +72,7 @@ export function cabOf(v:Vehicle){
   const face=faceOf(v)
   if(!face)return
   const [desk,top]=face.screen,y=desk+.55
-  return {eye:{x:0,y,z:reachOf(v,face)-v.length/2-curve(face.profile,y)+1.15},desk,top}
+  return {eye:{x:face.aside??0,y,z:reachOf(v,face)-v.length/2-curve(face.profile,y)+1.15},desk,top}
 }
 
 function* build(v:Vehicle,high:boolean,which:number):Work<T.BufferGeometry>{
