@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {abs,cos,cross,dFdx,dFdy,dot,exp,float,fract,fwidth,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,varyingProperty,vec2,vec3} from 'three/tsl'
+import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
@@ -28,7 +28,9 @@ function sloped(at:V3,along:V3,combed:F,bumps:F){
 export function surface(){
   const {xyz:at,w:bend}=rest,stuff=kind.x.toVar()
   const share=(...names:Stuff[])=>names.map(name=>select(abs(stuff.sub(stuffs[name])).lessThan(.5),float(1),float(0)) as F).reduce((a,b)=>a.add(b))
-  const [cloth,shell,denim,knit,wool,curls,skin,fur]=(['cloth','shell','denim','knit','wool','curls','skin','fur'] as const).map(name=>share(name).toVar())
+  const [cloth,shell,denim,knit,wool,curls,skin]=(['cloth','shell','denim','knit','wool','curls','skin'] as const).map(name=>share(name).toVar())
+  // How much of this is an animal, and how long its coat is.
+  const fur=step(stuffs.fur-.5,stuff).toVar(),shaggy=fur.mul(stuff.sub(stuffs.pelt).negate().clamp(0,1)).toVar()
   const soft=cloth.add(denim).add(knit).add(wool).toVar(),worn=soft.add(shell).toVar(),hair=share('hair').add(curls).add(fur).toVar(),haired=hair.greaterThan(.5)
   // Metres in one pixel, and across the strands on hair. Every pattern goes before it is too fine to draw.
   const grain=select(haired,fwidth(strands.x),length(fwidth(at))).toVar(),seen=(size:number)=>smoothstep(size*.22,size*.55,grain).oneMinus()
@@ -36,8 +38,7 @@ export function surface(){
   // Strands keep their number all the way down. Curls swing from side to side.
   const swing=sin(at.y.mul(420).add(strands.x.mul(160)).add(sin(at.y.mul(73)).mul(2))).mul(curls).mul(.003)
   const number=strands.x.add(swing).toVar()
-  // A coat lies along the back of an animal.
-  const down=at.y.add(at.z.mul(fur)).toVar()
+  const down=mix(at.y,strands.y.mul(3),fur).toVar()
   const lock=(size:number,steps:number)=>vec3(number.div(size).add(sin(down.mul(23)).mul(.4)),down.mul(steps),kind.y)
   const broad=mx_noise_float(select(haired,lock(.0075,9),p.mul(mix(vec3(45),vec3(6.5,5,6.5),worn)))).toVar()
   const small=mx_noise_float(select(haired,lock(.0019,14),p.mul(mix(vec3(820),vec3(17,12,17),worn)))).toVar()
@@ -78,13 +79,21 @@ export function surface(){
   const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
   // Pores, the shadow of a shave, and blood that is nowhere spread evenly.
+  // A long coat is locks that lie over each other like tiles, each dark at the root and frayed at the tip.
+  const hairs=fleck.mul(seen(.0022)).toVar(),wavy=strands.x.add(broad.mul(.006)).toVar()
+  const tiles=(wide:number,long:number,seed:number)=>{
+    const across=wavy.div(wide).add(seed),column=floor(across).toVar(),c=fract(across).sub(.5).toVar(),c2=c.mul(c).toVar()
+    const along=strands.y.div(long).add(hash(column.add(seed*99))).add(c2.mul(2.6)).add(hairs.mul(.6)).toVar(),t=fract(along).toVar()
+    return t.sub(.5).mul(.5).sub(t.oneMinus().pow(5).mul(.45)).add(hash(column.mul(57).add(floor(along)).add(seed*99)).sub(.5).mul(.4)).sub(c2.mul(c2).mul(4)).mul(seen(wide))
+  }
+  const coat=mix(mid.mul(.1).add(thin.mul(.14)),tiles(.019,.06,1).mul(.3).add(tiles(.0088,.036,5).mul(.2)).add(thin.mul(.26)),shaggy).mul(fur)
   const pores=small.mul(skin).mul(seen(.0028)).toVar(),shaved=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1).mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
-    .add(strand.mul(fur.mul(-.55).add(1.25))).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
-  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair)
+  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint:blush.add(tone),
@@ -92,6 +101,6 @@ export function surface(){
     roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,strand:strand.add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }
