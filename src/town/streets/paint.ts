@@ -4,7 +4,8 @@ import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
-import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,surfaceWater} from '../../render/materials.js'
+import {snowCover} from '../../render/snow-cover.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lampLit} from '../../render/lamplight.js'
 import {localSurface} from '../ground/spatial.js'
@@ -51,7 +52,7 @@ const worn=Fn(()=>{
     }).Else(()=>{kept.assign(smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5).oneMinus())})
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
-      const lie=snowCover(place,px,py,{pavement:float(0)}),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
+      const lie=snowCover(place,px,py),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
       // Expose worn paint in the wheel tracks. Under deeper powder
       // let the ground itself carry the snow, its ridges and its light.
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))

@@ -16,7 +16,7 @@ import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {standing} from './standing.js'
-import {SETTS as STONE_DEPTH,carve,sightline,stepUp} from './relief.js'
+import {SETTS as STONE_DEPTH,carve,sightline,stepUp} from '../../render/relief.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -249,6 +249,10 @@ export function createGround(u:GroundUniforms){
     look.dried.assign(0)
     look.held.assign(rain)
     if(!initialLevel.compact)look.skin.assign(0)
+    if(deep){
+      look.face.assign(0)
+      look.sunlit.assign(1)
+    }
     moisture.assign(0)
     look.tone.assign(.5)
     look.recess.assign(0)
@@ -625,7 +629,9 @@ export function createGround(u:GroundUniforms){
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
         const lain=streetSnow(albedo,{p,across,down,reach,detail,high,snow,falling:u.falling,pavement:select(among(id,7,8,13,22,24,25),0,1),shared:id.equal(22),own:id.equal(25),
-          joint:select(sett,recess,0),bank:max(drainage,clamp(occlusion.mul(4),0,1)),speck,grain:g,grit:fines.r})
+          joint:select(sett,recess,0),bank:max(drainage,clamp(occlusion.mul(4),0,1)),speck,grain:g,grit:fines.r,
+          sight:deep?{run,sun:u.sunDir,bright:sunBright}:undefined})
+        if(deep)look.sunlit.assign(lain.sunlit)
         look.ice.assign(lain.ice)
         look.drift.assign(lain.shade)
         powder.assign(lain.powder)
@@ -1041,10 +1047,6 @@ export function createGround(u:GroundUniforms){
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
     // The foot of a wall sees less sky, but no less sun.
     look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
-    if(deep){
-      look.face.assign(0)
-      look.sunlit.assign(1)
-    }
     if(stone)If(stone.high.greaterThan(.001),()=>{
       const {face,rise,off,towards,high}=stone,full=high.div(.11).toVar(),street=off.lessThan(0).toVar()
       look.face.assign(face)
@@ -1052,7 +1054,7 @@ export function createGround(u:GroundUniforms){
       look.contact.mulAssign(select(face.greaterThan(0),mix(.42,.9,rise),select(street,mix(1,smoothstep(-.02,.2,off.negate()).mul(.5).add(.5),full),1)))
       // Going towards the sun, the pavement stands in the way if its edge is nearer than its shadow is long.
       const sun=u.sunDir.xz,facing=dot(sun,towards).toVar()
-      look.sunlit.assign(select(face.equal(0).and(street).and(facing.greaterThan(.02)),
+      look.sunlit.mulAssign(select(face.equal(0).and(street).and(facing.greaterThan(.02)),
         smoothstep(-.012,.02,off.negate().div(facing.max(.02)).sub(high.div(u.sunDir.y.max(.05)))),1))
       // The rim is rounded and chipped, and the front looks across the street.
       const rim=smoothstep(0,.022,off).oneMinus().mul(select(street,0,1)).mul(face.oneMinus()).mul(full).mul(.9)
