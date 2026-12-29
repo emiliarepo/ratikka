@@ -68,7 +68,7 @@ Check a change with `tests/springs.test.mts`.
 
 The X54 driver's eye is at (0, 1.816, −2.962) with the view tilted down 0.087 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest.
 
-Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
 
