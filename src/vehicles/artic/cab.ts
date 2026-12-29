@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { vec3 } from 'three/tsl';
+import { steady } from '../../render/gpu/nodes.js';
+import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import type { Nose } from '../desk/console.js';
 import { sign, type AtlasRegion } from './finishes.js';
 import type { Batch, Finish } from './geometry.js';
@@ -209,7 +213,10 @@ export function wipers(parent: THREE.Group, tip: number) {
   positions.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
-  const material = new THREE.MeshBasicMaterial({ color: 0x10161b, side: THREE.DoubleSide });
+  const material = steady(new MeshBasicNodeMaterial());
+  material.side = THREE.DoubleSide;
+  // Black rubber takes its light from the street, so it is not grey at night.
+  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;

@@ -45,17 +45,27 @@ export const WARM=[1,.87,.68] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
-// The roof excludes the street light grid from the interior. Keep the
-// weighted direction and power of nearby overhead lamps for the cab panes.
-export const cabGlow=four()
-export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number){
+// The roof excludes the street light grid from the interior. Keep the direction and power of nearby overhead lamps for the
+// cab panes. The nearest lamp counts most, so that its light sweeps over the desk. Tail lights ahead are red and low.
+export const cabGlow=four(),cabRed=number()
+export function darkCab(){
+  cabGlow.value.set(0,0,0,0)
+  cabRed.value=0
+}
+export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number,red=false){
   const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
-  if(dy<1||d>=reach*reach||power<=0)return
-  const w=power*(1-d/(reach*reach))**2/(d+30)
+  // A pool on the road ends sooner than the lamp above it is out of sight.
+  const far=dy<1?reach*reach:900
+  if(d>=far||power<=0)return
+  const w=power*(1-d/far)**2/(d+30)
+  if(dy<1){
+    if(red)cabRed.value+=w
+    return
+  }
   const v=cabGlow.value
-  v.x+=dx*w
-  v.y+=dy*w
-  v.z+=dz*w
+  v.x+=dx*w*w
+  v.y+=dy*w*w
+  v.z+=dz*w*w
   v.w+=w
 }
 
@@ -74,6 +84,7 @@ export function tunnelLamps(eye:{x:number;z:number},{x:tx,z:tz}:{x:number;z:numb
     z+=(tz*ahead+tx*side)*w*w
     sum+=w
   }
+  cabRed.value=0
   cabGlow.value.set(x+tx*hall,y+hall,z+tz*hall,sum*(1-hall)+hall*1.6)
 }
 
