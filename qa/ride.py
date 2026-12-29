@@ -112,7 +112,9 @@ START = """async ([v,quality])=>{
   heard.length=0
   if(v.day){
     const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()
-    day.sound={frame:frame=>heard.push([clock,'day',[plain(frame)]]),leave(){}}
+    // The day makes its own sound a moment later. This one stays in its place and writes the calls down.
+    const kept={frame:frame=>heard.push([clock,'day',[plain(frame)]]),stream(){},leave(){}}
+    Object.defineProperty(day,'sound',{get:()=>kept,set(){}})
     // How far the eye is from where it left, in metres and in the parts of its bearing.
     window.rideHome=()=>s.camera.matrixWorld.toArray().map((x,i)=>Math.abs(x-from[i])).reduce((a,b)=>Math.max(a,b))
   }

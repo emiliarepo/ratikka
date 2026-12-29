@@ -424,7 +424,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(noonBeam>0){
         // The clear dome is colder than the sunlit street below it.
         // On film, reflected light already returns the warm ground colour.
-        const hard=lighting?.post?clearDay:0
+        // It is well on its way when noon begins, so it eases in with it.
+        const hard=lighting?.post?clearDay*smooth(noonBeam/.25):0
         // Open sun is a small bright source. The remaining light in
         // shadow comes from blue sky and the nearby reflecting street.
         sun.intensity*=1+.21*noonBeam+.43*hard
