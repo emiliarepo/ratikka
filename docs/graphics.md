@@ -91,12 +91,28 @@ On High, the Metro platform projects the reflected eye ray onto the side of each
 
 ## Trees
 
-Trees near the camera are full models, middle ones are three slices that face the eye and distant ones are a single picture. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
+Trees near the camera are full models and distant ones are a single picture that turns to the eye. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
 
-On desktop High and Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Broadleaf leaders fork from lower branches, with the original endpoints and the same clearance around passing trams. Snow rests on the upper faces of boughs. Leaves in the shade take green light from the leaves around them, most towards the sun. With multisampling their edges fill a share of the samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it. The other levels have a shader without any of this, because it took about a millisecond a frame among trees.
+- **Crowns.** `model` in `town/flora/trees.ts` grows every kind from `profiles`: boughs that leave the trunk, shoots that leave the boughs, and small sprays of leaves at the end of each shoot. Many small sprays leave gaps of sky and show the wood. A few large ones look like broccoli. `outline` keeps a crown inside `compiler/crowns.json`, which keeps trees clear of trains. A spray seen on edge fades out, because it would be a hard streak.
+- **Rows.** Position turns each tree, and its seed sets height, width, tone and a lean of up to a twentieth of the height. A tree that leans is narrower, so it stays within the same limits.
+- **Near to far.** `atlas.ts` paints the distant picture from the same model, spray by spray. On desktop, broadleaves have pictures from two sides and the other kinds from four, and mirror images show them from behind. The shader picks the side that faces the eye by the same rule that turns the full tree, so a crown keeps its shape where the picture takes over. A picture is flat, so it would catch all of the sun or none, and `LeafLight` spreads the light over it. It also leaves out sprays that the full tree hides on edge, and draws bare twigs as single lines. A phone shows this picture from 8 m on, so there its clusters are half as wide, and the trace of colour beside the leaves is as dark as their shade. A brighter one draws a line round every dark leaf. Compare both kinds from the same place, once with a large and once with a small radius in `flora.eye`, with the sun behind you and in front.
+- **Colour.** Leaves are painted dull and yellowish, as real ones are. The shade of a crown is light that has passed other leaves and not the blue of the sky, and the next leaf hides most of the cold shine of the sky. Needles are a warm grey-green. Judge a colour under a clear and a grey sky.
+- **Wind.** Gusts travel over the town. The last twigs move first, then the boughs on the side that meets the wind, and last the trunk. Position sets the phase, so no two neighbours are in step.
+- **Winter.** Snow rests on the upper faces of boughs. Bark has its own light and colour in the distant picture (`wood` in the shader), because light through leaves turned trunks black or green.
 
+On desktop High and Ultra `flora.detail` lets edges fill a share of the samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it. The other levels have a shader without any of this, because it took about a millisecond a frame among trees.
 
 On desktop, snow uses the road wear mask for compressed grooves and banks. Footprints are procedural marks fixed to the pavement and crossing surfaces. They do not track individual walkers. Diffuse sky and direct sun light the same snow surface.
+
+## Grass
+
+`town/ground/shader.ts` paints the ground of lawns, meadows, shrubs and woods. `town/flora/blades.ts` stands blades on it near the eye. Both take the same swatch and warm it by the same amount, so that nobody sees where the blades end.
+
+- **Patches.** Dry rises stretch over tens of metres, strong tufts over one or two, and clover keeps to the moist places. A lawn of one green looks like plastic.
+- **Wear.** `trodden` in `town/ground/wear.ts` looks at twelve places on two rings around a point. Beside a straight path at most half of them are paved, and more only inside a corner. That is where people take the short cut, so there the grass thins out to earth. The shader and the blades ask the same places, four of them first and the rest only where two of the four are paved, because most of a lawn is far from any path. Phones leave this out.
+- **Edges.** Lawns end in a narrow cut edge. The mower does not reach the foot of a tree or a post, so blades stay long there.
+- **Woods.** Moss, blueberry and brown needles cover the floor under trees. It must not be the green of a lawn, which turns teal in the shade.
+- **Autumn.** Fallen leaves lie in drifts, and thinner on gravel, out to 90 m on desktop and 10 m on a phone. Where a leaf gets smaller than a pixel, only its colour is left.
 
 ## Scanned ground
 
