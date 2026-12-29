@@ -19,8 +19,8 @@ export type XYZ=readonly [x:number,y:number,z:number]
 export const BALL=.12
 /** What lies ahead of the ball bends with the toes. */
 export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
-/** What a point is made of. The shader gives each its own surface. */
-export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6,denim:7,knit:8,wool:9} as const
+/** What a point is made of. The shader gives each its own surface. Between `fur` and the short hair of `pelt` a coat gets shorter. */
+export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6,denim:7,knit:8,wool:9,fur:10,pelt:11} as const
 export type Stuff=keyof typeof stuffs
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
@@ -88,7 +88,7 @@ export interface Form {
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9250
+const MOST=9350
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
 const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
@@ -103,7 +103,8 @@ export class Clay {
   private readonly combed:[number,XYZ][]=[]
 
   /** `across` counts metres over the strands of hair, up to .3, and is a tenth of how much cloth is crumpled here.
-   * `thin` is the share of hair that is missing, how much light skin lets through, or how freely cloth hangs. */
+   * `thin` is the share of hair that is missing, how much light skin lets through, how freely cloth hangs,
+   * or metres along the coat of an animal, the way it lies. */
   vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin,across=0,thin=0){
     const o=this.points*3
     at[o]=x;at[o+1]=y;at[o+2]=z
@@ -119,11 +120,12 @@ export class Clay {
     return i
   }
   /** Make something of a stuff. */
-  of(stuff:Stuff,make:()=>void){
+  of<T>(stuff:Stuff,make:()=>T):T{
     const before=this.kind
     this.kind=stuffs[stuff]
-    make()
+    const made=make()
     this.kind=before
+    return made
   }
   /** A lock of fur that lies on a surface and is lit like it. `free` ones stand out and show both sides. */
   lock(root:XYZ,normal:XYZ,way:XYZ,long:number,wide:number,lift:number,colour:Ink,tip:Ink,skin:Skin,free=false){
@@ -168,7 +170,8 @@ export class Clay {
   }
   /** Close a ring with a middle point. `up` for a ring at the top of a tube. */
   lid(ring:readonly number[],middle:XYZ,colour:Ink,skin:Skin,up=false){
-    const m=this.vertex(middle,colour,skin)
+    // The coat of an animal goes on over the end.
+    const m=this.vertex(middle,colour,skin,0,this.kind<stuffs.fur?0:grain[ring[0]*2+1])
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length]
       if(up)this.face(m,b,a)

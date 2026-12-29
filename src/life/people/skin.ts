@@ -46,8 +46,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     // On a phone thin hair is made of dots, like somebody who fades in.
     if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
-    // A raised foot loses the shade at the sole as it leaves the ground.
-    shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
+    // A raised foot loses the shade at the sole as it leaves the ground. Paws are not dark like shoes.
+    shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,smoothstep(0,.14,posed.y)))
     if(detailed){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
@@ -69,7 +69,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9250,faces:13600,pages:[4,7],few:[2,1]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9350,faces:13800,pages:[4,7],few:[2,1]}]
 
 /** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
 const SHARE=5
