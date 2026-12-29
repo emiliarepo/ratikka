@@ -62,6 +62,13 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
+const frontBogie = 4.681;
+/** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
+export function x54Bogies(lengths: readonly number[]) {
+  const half = lengths.reduce((sum, length) => sum + length, 0) / 2,
+    inner = lengths[2] / 2 + lengths[1] / 2;
+  return [half - frontBogie, inner, -inner, frontBogie - half];
+}
 /** Builds one section in steps. */
 export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,
@@ -87,7 +94,7 @@ export function* bodySteps(
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);
   equipment(b, a, h, low);
-  const wheels = end ? [tip + 4.681] : classic ? [-2.13, 2.13] : i === 2 ? [] : [0];
+  const wheels = end ? [tip + frontBogie] : classic ? [-2.13, 2.13] : i === 2 ? [] : [0];
   for (const p of wheels) bogie(b, p, low);
   if (end && (!classic || !rear)) {
     box(dark, 0, 3.467, tip + 3.46, 1.045, 0.079, 1.229);

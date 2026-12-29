@@ -1,4 +1,5 @@
 import {clamp,mix,smooth} from './route.js'
+import {Spring} from './spring.js'
 import {runSpeed,walkSpeed,type Horizontal} from './stride.js'
 
 interface Place extends Horizontal {y:number;bearing:number}
@@ -41,19 +42,6 @@ const SAMPLES=9
 const sides=[-1,1] as const
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,-Math.expm1(-k*dt))
-
-/** A value that follows its goal without overshoot, exact for any step length. */
-class Spring{
-  value=0
-  speed=0
-  constructor(private readonly rate:number){}
-  set(value:number){this.value=value;this.speed=0}
-  step(goal:number,dt:number){
-    const x=this.value-goal,e=Math.exp(-this.rate*dt),v=this.speed+this.rate*x
-    this.value=goal+(x+v*dt)*e
-    this.speed=(this.speed-this.rate*v*dt)*e
-  }
-}
 
 /** Metres from one footfall to the next. */
 export const stepLength=(speed:number)=>speed<walkSpeed?.8*Math.sqrt(Math.max(speed,.12)/walkSpeed):

@@ -389,7 +389,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
     if(sourceEast&&!sourceEast.live())return true
-    const {own,nearest}=updateCars()
+    const {own,nearest}=updateCars(undefined,step,settings.reduced)
     boarded=own
     const view=eyes.frame(own,dt,paused)
     const eye=camera.position
