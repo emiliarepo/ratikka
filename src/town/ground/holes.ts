@@ -8,16 +8,20 @@ import {parseOpenings,type Expr,type Statement} from '../../render/gpu/openings.
 /** `[a,b,c,d]` stands for a·x+b·y+c·z+d, in metres of the world. */
 export type Line=readonly [number,number,number,number]
 export type Box=readonly [x0:number,z0:number,x1:number,z1:number]
-/** What lies on the positive side of all planes goes. The box holds all of it. */
-export interface Solid {planes:readonly Line[];box:Box}
+/** Upright faces that look along one axis of the map, such as the skirt at the edge of a tile. */
+export type Facing='x'|'z'
+/** What lies on the positive side of all planes goes. The box holds all of it. With `facing`, only such faces go. */
+export interface Solid {planes:readonly Line[];box:Box;facing?:Facing}
 
-type Rule=boolean|{plane:Line}|{all:readonly Rule[]}|{any:readonly Rule[]}|{pick:Rule;a:Rule;b:Rule}|{not:Rule}
+type Rule=boolean|{plane:Line}|{facing:Facing}|{all:readonly Rule[]}|{any:readonly Rule[]}|{pick:Rule;a:Rule;b:Rule}|{not:Rule}
 type Size={line:Line}|{least:readonly Size[]}|{most:readonly Size[]}|{when:Rule;a:Size;b:Size}
 type Value=
   |{is:'size';size:Size}
   |{is:'rule';rule:Rule}
   |{is:'place';parts:readonly Size[]}
   |{is:'table';bits:readonly number[]}
+  /** Which way the face looks, of no known length. */
+  |{is:'facing'}
   /** Whole numbers of cells: the sum of floor(line)×times. */
   |{is:'cell';sum:readonly {line:Line;times:number}[]}
 type Names=Map<string,Value>
@@ -116,6 +120,8 @@ function read(e:Expr,names:Names):Value{
         const a=ruleOf(of(e.a)),b=ruleOf(of(e.b))
         return rule(op==='=='?pick(a,b,not(b)):pick(a,not(b),b))
       }
+      const facing=op==='<'?faces(e,names):undefined
+      if(facing)return rule({facing})
       const a=of(e.a),b=of(e.b)
       if(a.is==='cell'||b.is==='cell')return cellSum(op,a,b)
       if(op==='+')return each(a,b,plus)
@@ -132,6 +138,8 @@ function read(e:Expr,names:Names):Value{
       switch(name){
         case 'float':case 'bool':return of(args[0])
         case 'vec2':case 'vec3':{
+          const whole=args.length===1?of(args[0]):undefined
+          if(whole?.is==='facing')return whole
           const parts=args.flatMap(x=>[...partsOf(of(x))]),n=name==='vec2'?2:3
           return {is:'place',parts:parts.length===1?Array<Size>(n).fill(parts[0]):parts.slice(0,n)}
         }
@@ -145,6 +153,9 @@ function read(e:Expr,names:Names):Value{
           const a=partsOf(of(args[0])),b=partsOf(of(args[1]))
           return size(a.map((p,i)=>product(p,b[i])).reduce(plus))
         }
+        case 'cross':
+          return args.length===2&&args.every((x,i)=>x.kind==='call'&&x.name===['dFdx','dFdy'][i]&&x.args[0].kind==='name'&&x.args[0].name==='worldPos')?
+            {is:'facing'}:curved('the function cross')
         case 'abs':return each(of(args[0]),size(fixed(0)),p=>({most:[p,times(p,-1)]}))
         case 'clamp':{
           // A flared entrance is straight between its two changes of slope.
@@ -152,6 +163,10 @@ function read(e:Expr,names:Names):Value{
           const [v,lo,hi]=sizes(args)
           const ramp:Size={when:above(plus(v,times(lo,-1))),a:v,b:lo}
           return size({when:above(plus(v,times(hi,-1))),a:hi,b:ramp})
+        }
+        case 'mix':{
+          const [from,to,share]=args.map(of)
+          return each(from,each(each(to,from,(p,q)=>plus(p,times(q,-1))),share,product),plus)
         }
         case 'min':return size({least:sizes(args)})
         case 'max':return size({most:sizes(args)})
@@ -203,6 +218,14 @@ function openCells(e:Extract<Expr,{kind:'binary'}>,names:Names):Rule|undefined{
   return any(...found)
 }
 
+/** `abs(n.x)+abs(n.y)<.01*abs(n.z)`, where `n` is the way that the face looks. */
+function faces(e:Extract<Expr,{kind:'binary'}>,names:Names):Facing|undefined{
+  const {a:sum,b:most}=e
+  if(!isPair(sum,'+')||!isPair(most,'*')||!isNumber(most.a,.01))return
+  const parts=[sum.a,sum.b,most.b].map(x=>x.kind==='call'&&x.name==='abs'&&x.args[0].kind==='part'&&x.args[0].of.kind==='name'&&
+    names.get(x.args[0].of.name)?.is==='facing'?x.args[0].name:'').join('')
+  return parts==='xyz'?'z':parts==='yzx'?'x':undefined
+}
 /** When the text throws a place away. */
 function discards(program:readonly Statement[]):Rule{
   const found:Rule[]=[]
@@ -244,10 +267,10 @@ function trim(shape:Shape,side:Line):Shape{
 }
 /** Metres. Nothing thinner than this is cut out. */
 const THIN=1e-4
-interface Part {planes:readonly Line[];shape:Shape}
+interface Part {planes:readonly Line[];shape:Shape;facing?:Facing}
 const real=({shape}:Part)=>shape.length>2
 const flip=(side:Line)=>side.map(v=>-v) as unknown as Line
-const add=(part:Part,side:Line):Part=>({planes:[...part.planes,side],shape:trim(part.shape,side)})
+const add=(part:Part,side:Line):Part=>({...part,planes:[...part.planes,side],shape:trim(part.shape,side)})
 /** Whether a rule holds all over a part, or the side that has to divide the part first. */
 function settle(rule:Rule,part:Part,seen:Map<Rule,Line|boolean>):Line|boolean{
   if(typeof rule==='boolean')return rule
@@ -265,6 +288,7 @@ function settle(rule:Rule,part:Part,seen:Map<Rule,Line|boolean>):Line|boolean{
       const heights=part.shape.map(p=>height(side,p))
       return Math.min(...heights)>-THIN?true:Math.max(...heights)<THIN?false:side
     }
+    if('facing' in rule)return curved('a choice by the way a face looks')
     if('not' in rule){const r=of(rule.not);return typeof r==='boolean'?!r:r}
     if('pick' in rule){const r=of(rule.pick);return typeof r==='boolean'?of(r?rule.a:rule.b):r}
     const every='all' in rule,list='all' in rule?rule.all:rule.any
@@ -298,6 +322,7 @@ const PAUSE=3
 function* spread(rule:Rule,parts:readonly Part[]):Work<readonly Part[]>{
   if(typeof rule==='boolean')return rule?parts:[]
   if('plane' in rule)return parts.map(part=>add(part,rule.plane)).filter(real)
+  if('facing' in rule)return parts.filter(part=>(part.facing??rule.facing)===rule.facing).map(part=>({...part,facing:rule.facing}))
   if('all' in rule){
     let left=parts
     for(const r of rule.all)left=yield* spread(r,left)
@@ -310,11 +335,11 @@ function* spread(rule:Rule,parts:readonly Part[]):Work<readonly Part[]>{
 }
 function* solids(rule:Rule,[x0,z0,x1,z1]:Box):Work<Solid[]>{
   const parts=yield* spread(rule,[{planes:[],shape:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]}])
-  return parts.map(({planes,shape})=>{
+  return parts.map(({planes,shape,facing})=>{
     const xs=shape.map(p=>p[0]),zs=shape.map(p=>p[1])
     // An upright side that the outline does not touch at two corners bounds nothing.
     const own=planes.filter(p=>p[1]||shape.filter(q=>Math.abs(height(p,q))<THIN/10).length>1)
-    return {planes:own,box:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]}
+    return {planes:own,box:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],...facing&&{facing}}
   })
 }
 
