@@ -239,7 +239,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const many=near?32:detail?16:8,turns=Array.from({length:many},(_,i)=>{const a=i*2*Math.PI/many;return a>Math.PI+1e-6?a-2*Math.PI:a})
   const rim=turns.map(a=>towards(a,face.width))
   clay.of(look.hair==='curls'||look.hair==='afro'?'curls':'hair',hair)
-  clay.of('cloth',hats)
+  clay.of(['beanie','pompom','earflaps','beret','towel'].includes(look.hat)?'knit':look.hat==='hood'?look.top==='raincoat'?'shell':'knit':look.hat==='helmet'||look.hat==='hardhat'?'hard':'cloth',hats)
   clay.of('hard',glasses)
 
   /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free, and `gather` draws the front together under the chin. */
@@ -440,7 +440,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const hem=slope(.166,.118,.092)
       shell(ribbed,hem,(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
       band(a=>hem(a)+.032,.036,.0125,trim)
-      if(hat==='pompom')knot(0,.279,.01,.04,ink(0xf0ebe2))
+      if(hat==='pompom')clay.of('curls',()=>knot(0,.279,.01,.04,ink(0xe4ddd0)))
     }else if(hat==='earflaps'){
       shell(()=>main,a=>Math.abs(a)<.95?.17:Math.abs(a)<2.05?.02:.075,()=>.017,rows)
       band(a=>a<.95?.205:.17,.036,.026,ink(0xd9cdb8))
