@@ -153,30 +153,32 @@ export function loadScans(display:Unpacks,note:(step:string)=>void,set:ScanSet){
   selectScans??=scanBanks(bank=>fetchScans(display,bank),showScans)
   return selectScans(set,note)
 }
-async function fetchScans(display:Unpacks,set:Bank){
+/** Fetch pictures of `web/materials` in a form that the graphics card keeps as it is. */
+export async function fetchPacked(display:Unpacks,names:readonly string[],patience:number){
   const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js')
   const loader=new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/',import.meta.url).href).setWorkerLimit(1)
   let timer:ReturnType<typeof setTimeout>|undefined
   try{
     loader.detectSupport(display as unknown as Parameters<typeof loader.detectSupport>[0])
-    const folder=set==='small'?'phone/':''
-
-    const late=new Promise<never>((_,fail)=>{timer=setTimeout(()=>fail(Error('they took too long')),120_000)})
-    const pair=Promise.all(['colour','slope'].map(name=>loader.loadAsync(new URL(`../materials/${folder}${name}.ktx2`,import.meta.url).href)))
-    const [colour,slope]=await Promise.race([pair,late])
-    for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
-    for(const [map,srgb] of [[colour,true],[slope,false]] as const){
-      // The blank one stays. It is one pixel per layer, and a frame on its way to the graphics card may still name it.
-      dressed(map,srgb)
-      if(set==='small'){
-        // Keep uploads off the first frame and on different turns. Only switch on the detail after both arrive.
-        map.anisotropy=2
-        await new Promise(requestAnimationFrame)
-        display.initTexture(map)
-      }
-    }
-    return {colour,slope}
+    const late=new Promise<never>((_,fail)=>{timer=setTimeout(()=>fail(Error('they took too long')),patience)})
+    return await Promise.race([late,Promise.all(names.map(name=>loader.loadAsync(new URL(`../materials/${name}.ktx2`,import.meta.url).href)))])
   }finally{clearTimeout(timer);loader.dispose()}
+}
+async function fetchScans(display:Unpacks,set:Bank){
+  const folder=set==='small'?'phone/':''
+  const [colour,slope]=await fetchPacked(display,[folder+'colour',folder+'slope'],120_000)
+  for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
+  for(const [map,srgb] of [[colour,true],[slope,false]] as const){
+    // The blank one stays. It is one pixel per layer, and a frame on its way to the graphics card may still name it.
+    dressed(map,srgb)
+    if(set==='small'){
+      // Keep uploads off the first frame and on different turns. Only switch on the detail after both arrive.
+      map.anisotropy=2
+      await new Promise(requestAnimationFrame)
+      display.initTexture(map)
+    }
+  }
+  return {colour,slope}
 }
 
 /** The stones of a street at `p`, in metres. Two shifted pieces of the scan meet along the stones that stand higher, so that no stone comes back every few metres. */
