@@ -230,7 +230,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return vec4(c.mul(.0625),1)
   })()
 
-  const {paneAt,raindrops,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
+  const {paneAt,raindrops,flake,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
   // Integrate an exponentially thinning layer between eye and surface. The two
   // quadrature points keep a clear view over the fog from high bridge decks.
   const atmosphere=(c:ReturnType<V3['toVar']>,z:F)=>{
@@ -298,6 +298,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
         drop.zw.mulAssign(glass)
+        if(!initialLevel.compact)flake.mulAssign(glass)
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
         const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()

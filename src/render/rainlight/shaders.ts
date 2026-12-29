@@ -118,27 +118,33 @@ export function slopeOf({high}:SkyUniforms):V3{
   })
   return up
 }
-/** Drops that burst on the stone: a crown that opens and sinks, with a few beads thrown over it. Each stands upright, so the ground
- * behind it, seen from the eye, shows it. That needs no height and no geometry. */
+/** Drops that burst on the stone: a thin sheet that opens for a few hundredths of a second, uneven and half transparent, with a few beads
+ * that fly on. Most drops are too small to have a shape. Each splash stands upright, so the ground behind it, seen from the eye, shows it.
+ * That needs no height and no geometry. */
 function crowns(grains:TextureNode,p:V2,view:V3,time:F,footprint:F){
   const away=view.xz.negate().div(max(.001,length(view.xz))).toVar(),rise=view.y.div(max(.05,length(view.xz))).toVar(),sum=float(0).toVar()
   for(const [scale,rate,shift] of [[3.7,2.3,.19],[5.3,2.9,.61]] as const){
     // The crown of a drop shows on the ground up to 9 cm / rise behind it, which is about one square further.
     for(const back of [0,1]){
       const cell=floor(p.mul(scale).sub(away.mul(back*.7))).toVar(),own=grains.sample(cell.add(.5).div(256).add(shift)).level(float(0)) as unknown as Node<'vec4'>
-      const clock=time.mul(rate).add(own.b.mul(7.3)).toVar(),turn=floor(clock),age=fract(clock).mul(2.4).toVar()
-      const pick=fract(own.rg.mul(vec2(3.7,5.3)).add(vec2(turn.mul(.618),turn.mul(.414)))).toVar()
-      const off=p.sub(cell.add(pick.mul(.8).add(.1)).div(scale)).toVar(),far=dot(off,away),side=off.x.mul(away.y).sub(off.y.mul(away.x)).toVar(),high=far.mul(rise).toVar()
-      const size=own.a.mul(own.a).mul(.017).add(.0075).toVar(),open=size.mul(age.sqrt().mul(.8).add(.25)).toVar(),tall=size.mul(age.mul(age.oneMinus()).mul(4)).mul(1.15).toVar()
-      // More than half of the time no drop falls here.
+      const clock=time.mul(rate).add(own.b.mul(7.3)).toVar(),turn=floor(clock),age=fract(clock).mul(4.5).toVar()
+      // Most of the time no drop falls here.
       If(age.lessThan(1),()=>{
-        const blur=footprint.mul(.7).add(.0016)
-        // The wall of the crown is a thin sheet, brightest at its two sides, with spikes along its rim.
-        const lip=tall.mul(sin(side.div(open.max(.001)).mul(own.g.mul(5).add(3)).add(own.r.mul(40))).mul(.22).add(.78))
-        const wall=smoothstep(blur.negate(),blur,lip.sub(high)).mul(smoothstep(-.004,0,high)).mul(smoothstep(open.add(blur),open.sub(blur),side.abs())).mul(side.div(open.max(.001)).pow2().mul(.75).add(.25))
-        const bead=(x:F,y:F)=>one.sub(smoothstep(.0014,blur.add(.0026),length(vec2(side.sub(x),high.sub(y)))))
-        const thrown=age.mul(age.mul(-1.35).add(1.55)).mul(size).mul(2.9),beads=bead(open.mul(1.5),thrown).add(bead(open.mul(-1.2),thrown.mul(.75))).add(bead(open.mul(.25),thrown.mul(1.25)))
-        sum.addAssign(wall.add(beads).mul(age.oneMinus().mul(.7).add(.3)))
+        // Another place, size and outline for every drop.
+        const pick=fract(vec4(own.rg.mul(vec2(3.7,5.3)),own.ga.mul(vec2(7.1,6.7))).add(turn.mul(vec4(.618,.414,.732,.236)))).toVar()
+        const off=p.sub(cell.add(pick.xy.mul(.5).add(.25)).div(scale)).toVar(),far=dot(off,away),side=off.x.mul(away.y).sub(off.y.mul(away.x)).toVar(),high=far.mul(rise).toVar()
+        const size=pick.w.pow2().mul(.02).add(.006).toVar(),open=size.mul(age.sqrt().mul(.9).add(.3)).toVar(),tall=size.mul(age.mul(age.oneMinus()).mul(4)).mul(pick.z.add(.5)).toVar()
+        const blur=footprint.mul(.7).add(.0012),turned=side.div(open.max(.001)).toVar()
+        const torn=sin(turned.mul(pick.z.mul(4).add(2)).add(pick.x.mul(40))).mul(.3).add(sin(turned.mul(pick.w.mul(6).add(7)).add(pick.y.mul(40))).mul(.22)).add(.62)
+        const wall=smoothstep(blur.negate(),blur,tall.mul(torn).sub(high)).mul(smoothstep(-.004,0,high)).mul(smoothstep(open.add(blur),open.sub(blur),side.abs()))
+        // The sheet is seen edge-on at its two sides and at the rim.
+        const sheet=turned.pow2().mul(.7).add(smoothstep(0,1,high.div(tall.max(.001))).mul(.5)).add(.12)
+        const bead=(x:F,y:F)=>one.sub(smoothstep(.0006,blur.add(.0014),length(vec2(side.sub(x),high.sub(y)))))
+        const thrown=age.mul(age.mul(-1.2).add(1.5)).mul(size).mul(2.4),beads=bead(open.mul(pick.x.add(1)),thrown).add(bead(open.mul(pick.y.add(.7)).negate(),thrown.mul(pick.z)))
+        // The ring it leaves on the water, wider than the crown.
+        const ring=one.sub(smoothstep(0,blur.add(.0012),length(off).sub(size.mul(age.sqrt().mul(1.9).add(.2))).abs()))
+        // A drop thinner than a pixel is only a flicker.
+        sum.addAssign(wall.mul(sheet).add(beads.mul(.8)).add(ring.mul(.3)).mul(age.oneMinus()).mul(smoothstep(0,footprint.mul(2.5),size)))
       })
     }
   }
@@ -210,7 +216,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   if(!initialLevel.compact)If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
     // Broken water throws the light of the place back in all directions.
     const burst=crowns(grains,p,view,u.t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint)))
-    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.72)))
+    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.6)))
   })
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))

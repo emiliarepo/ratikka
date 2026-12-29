@@ -1,3 +1,4 @@
+import { hubs } from '../../render/optics/cinema.js';
 import { lengths as x54, type Seat } from '../saloon/layout.js';
 import type { Train } from '../../travel/session.js';
 import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.js';
@@ -94,7 +95,7 @@ export function* tramSteps({
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
   const desk = low ? null : articCab(x54Nose, {
-    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: 0.547, y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
+    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: hubs(), y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
   }, 1.65);
   if (desk) {
     desk.position.z = tip;
