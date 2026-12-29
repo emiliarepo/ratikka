@@ -280,7 +280,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     else if(cut.collar==='high'){
       const tall=look.top==='puffer'?.555:.54,puff=look.top==='puffer'?1.32:1.18
       collar([start,ring(.52,puff,main),ring(tall,puff*.98,look.pattern==='block'?second:main,-.006),ring(tall-.004,puff*.84,shade(main,.7),-.006),ring(.505,.84,shade(main,.4))])
-    }else if(cut.collar==='hood'&&look.hat==='hood')collar([start,ring(.512,.95,dark),ring(.5,.84,shade(main,.45))])
+    }else if(cut.collar==='hood'&&look.hat==='hood')collar([start,ring(.52,1.02,main),ring(.54,1.02,main),ring(.505,.84,shade(main,.4))])
     else if(cut.collar==='hood'){
       // A hood that lies on the back: a thick rolled edge round the neck that opens at the throat, and a pouch that sags behind.
       const m=near?17:detail?9:6
