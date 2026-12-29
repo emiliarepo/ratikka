@@ -1026,7 +1026,10 @@ export class Flow{
       // Whoever finds no place on a lane drives over all the tracks on it.
       if(n)pass(b,true)
       if(n||!lane){
-        let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // The driver may already have chosen a detour while waiting at the
+        // crossing. Only draw a route for lanes they haven't reached yet.
+        let u=!n?t:lane&&n===1?(b===c.link[i]?this.goalOf(i):this.following(i,b)):
+          this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i])
         // A long vehicle may need several short arcs before it can
         // stand clear of the tracks. A second lap creates no new room.
         // Plan again via the first legal exit, checking its queue too.
@@ -1088,8 +1091,11 @@ export class Flow{
       if(!mine)end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
-          const u=c.ahead[i]
-          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
+          // On the turn, the nearest driver ahead may already be on the
+          // receiving lane. Measure their rear from the same lane as the rails.
+          const u=c.link[i]===a||c.ahead[i]>=0?c.ahead[i]:this.tail[a]
+          const rear=u<0?Infinity:c.link[u]===a?c.s[u]-c.half[u]:0
+          if(Math.min(rear,rears(this.zones[a],this.trams,at))-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
         }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i,'no room beyond crossing',b,this.tail[b])}
         break
       }
@@ -1160,6 +1166,7 @@ export class Flow{
       turns.unshift(...had.turns.filter(u=>!turns.includes(u)))
     }
     this.drop(i)
+    if(turns.length&&this.source[turns[0]]===c.link[i])this.pick[i]=this.owner[this.goal[turns[0]]]
     this.plans.set(i,{start:t,zones,turns,behind,holds,round:went,firm})
     for(const u of turns){this.claims.set(u,i);this.users[u]++}
     return true
@@ -1520,9 +1527,27 @@ export class Flow{
     const turns=this.turns[k].filter(t=>this.allows(t,make))
     return turns.find(t=>this.owner[this.goal[t]]>>3===want>>3)??turns.find(t=>!this.dead(this.owner[this.goal[t]]))??turns[0]??-1
   }
+  // Give up a turn and its onward reservations together. If the driver
+  // already occupies a crossing, protect it until the rear is clear.
+  private target(i:number,t:number){
+    const lane=this.owner[this.goal[t]]
+    if(this.pick[i]===lane)return
+    const c=this.cars,k=c.link[i],plan=this.plans.get(i)
+    if(this.held[i]>=0&&this.source[this.held[i]]===k)this.release(i)
+    if(plan){
+      this.giveBackTurns(i)
+      plan.start=-1
+      for(const z of this.under(i,k))if(z.from>c.s[i]+c.half[i]){
+        plan.zones.delete(z.id)
+        plan.firm.delete(z.id)
+      }
+      if(this.over(i,plan))this.plans.delete(i)
+    }
+    this.pick[i]=lane
+  }
   private goalOf(i:number){
     const t=this.toward(this.cars.link[i],this.pick[i],this.make[i])
-    if(t>=0)this.pick[i]=this.owner[this.goal[t]]
+    if(t>=0)this.target(i,t)
     return t
   }
   // A turn nobody else crosses needs no grant.
@@ -1536,7 +1561,7 @@ export class Flow{
     for(const u of this.turns[k]){
       const b=this.goal[u],last=this.tail[b]
       if(u===t||!this.allows(u,this.make[i])||last>=0&&c.s[last]-c.half[last]<2*c.half[i]+3.5||this.links.length[b]<2*c.half[i]+9)continue
-      this.pick[i]=this.owner[b];this.barred[i]=0
+      this.target(i,u);this.barred[i]=0
       return u
     }
     return t
@@ -1585,10 +1610,7 @@ export class Flow{
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
-        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3){
-          const exit=this.detour(i,k,cur)
-          if(exit!==cur){this.giveBackTurns(i);cur=exit}
-        }
+        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3)cur=this.detour(i,k,cur)
       }
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
