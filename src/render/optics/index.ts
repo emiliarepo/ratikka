@@ -5,7 +5,7 @@ import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNod
 import {pair} from '../gpu/nodes.js'
 import {vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
-import type {Sky} from '../weather.js'
+import {SEA,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createBounce} from './bounce.js'
@@ -57,10 +57,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,loaded,cover):undefined
-  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture)}):undefined
+  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),range:pictureNode(range.texture)}):undefined
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
-  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU')
@@ -169,7 +169,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       resize()
     }
     try{
-      const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
+      const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
@@ -194,7 +194,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.distant.value=active?reach:0
       if(u.distant.value){
         u.distantTexel.value=1/(quality>=3?4096:2048)
-        u.towardsSun.value=display.reversedDepthBuffer?.0004:-.0004
+        u.towardsSun.value=(display.reversedDepthBuffer?1:-1)*(ctx.hours?.0003:.0004)
+        u.distantEnd.value=ctx.hours?3200:900
         u.distantClip.value.multiplyMatrices(distance.matrix,camera.matrixWorld)
         u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       }

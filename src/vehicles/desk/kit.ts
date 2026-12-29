@@ -15,12 +15,14 @@ export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[]
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],fitted:Record<string,number>={}
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
   const sides=initialLevel.compact?14:28
   let kind=GRAINED,polish=0
   const count=()=>p.length/3
+  /** Counts what a desk is fitted with, so that a test can tell when something goes missing. */
+  const fit=(name:string)=>{fitted[name]=(fitted[name]??0)+1}
   function use(colour:number,finish=kind,worn=0){
     ink.set(colour)
     kind=finish
@@ -132,5 +134,5 @@ export function cabKit(){
     g.computeVertexNormals()
     return g
   }
-  return {use,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,build}
+  return {use,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,fit,fitted,build}
 }

@@ -21,7 +21,7 @@ function nearbyPosts(tile:Tile|undefined){
   if(!tile)return
   let posts=lampPosts.get(tile)
   if(!posts){
-    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard'||kind==='signal'||kind==='sign')
     lampPosts.set(tile,posts)
   }
   return posts
@@ -701,7 +701,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             if(at>=0&&at!==taken.at)Object.assign(taken,{at,until:clock+3,fits:true})
           }
         }
-        const [along,side]=slots[taken.at]
+        // Nobody keeps an exact distance, and children least of all.
+        const own=friend*1.7,drift=sled?0:errand.stage?.32:.17
+        const along=slots[taken.at][0]+drift*Math.sin(clock*.31+own),side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
         let foot:ReturnType<typeof place>
         // They hurry to a new place beside or behind the other, and never jump.
         if(was&&dt&&!sled){

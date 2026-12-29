@@ -256,7 +256,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     if(!first&&(!on||ctx.night<=.02&&!nearServiceLights(city,eye)))return off()
     let count=0,glows=0
     const dark=on&&ctx.night>.02&&(ctx.below??0)<=.99
-    distant.update(eye,dark?ctx.night:0)
+    distant.update(eye,dark?ctx.night:0,ctx.over)
     if(first)distant.dots.visible=true
     seat.value.set(eye.x,eye.z)
     camera.getWorldDirection(ahead)

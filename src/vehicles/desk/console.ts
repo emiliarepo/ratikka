@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {CLOTH,ENAMEL,GLASS,GRAINED,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
 import {BLACK,GREY,SEAL,bezel,screw} from './fittings.js'
 import {footwell} from './footwell.js'
 
@@ -77,7 +77,7 @@ export function cabinet(kit:CabKit,from:number,to:number,floor:number,colour:num
   kit.use(BLACK,RUBBER)
   kit.on([(from+to)/2,1.332,.47],-Math.PI/2+.24,()=>kit.block(to-from-.12,.15,.004,.001,.02))
 }
-function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
+export function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
   const n=28,rows=[0,.2,.72,.74,.78,.9,.92,.96,1]
   kit.use(BLACK,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{
@@ -133,10 +133,12 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
     }),.011,6)
   })
 }
-/** The edge of the roof, and a blind that is pulled down a hand's breadth. */
+/** The edge of the roof, and a blind that is pulled down a hand's breadth. A phone ends its picture at the
+ * glass, so it has no blind, and an edge only where the windscreen is so low that a phone held sideways sees over it. */
 export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceiling=top+.034){
-  const n=16,edge=panes[0]
-  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
+  if(initialLevel.compact&&top-driverSeat.y>.55)return
+  const n=16,edge=panes[0],lip=initialLevel.compact?0:.035
+  const rows=[[top-lip,.012,.5],[top-lip+.005,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
   kit.use(ink,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{
     const [y,off,shade]=rows[j],[x,,z]=at((i/n*2-1)*(edge+.05),y)
@@ -144,11 +146,12 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   })
   kit.use(SEAL,RUBBER)
   kit.tube(Array.from({length:9},(_,i)=>{
-    const [x,y,z]=at((i/8*2-1)*edge,top-.032)
+    const [x,y,z]=at((i/8*2-1)*edge,top-lip+.003)
     return [x,y,z+.014]
   }),.011,6,2)
-  // On a phone held upright the eye is higher, and the blind would hide the street. Below a low window frame it stays up.
-  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(initialLevel.compact||top-driverSeat.y<.68?.075:.208)
+  if(initialLevel.compact)return
+  // Below a low window frame the blind stays up.
+  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)
   kit.tube([[-w-.03,top-.045,z],[w+.03,top-.045,z]],.021,14)
   kit.use(0x34383b,CLOTH,1)
@@ -157,14 +160,20 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   kit.tube([[-w,low,z-.034],[w,low,z-.034]],.0075,8)
   kit.on([0,low-.012,z-.03],0,()=>kit.slab(.07,.02,.005,[[0,-.003],[0,.003],[.002,.005]]))
 }
-/** The screen of the side cameras hangs beside the right pillar. It is off while the tram drives. */
-export function monitor(kit:CabKit,x:number,y:number,z:number,eye:number){
+/** The screen of the side cameras hangs beside the right pillar. It is off while the tram drives. One that is `ready` glows faintly over a row of lamps. */
+export function monitor(kit:CabKit,x:number,y:number,z:number,eye:number,ready=false){
+  kit.fit('monitor')
   kit.use(BLACK,SMOOTH)
   kit.tube([[x+.05,y-.02,z-.08],[x+.03,y-.02,z-.05],[x,y,z-.02]],.011,10)
   kit.on([x,y,z],-.05,()=>{
     kit.slab(.122,.196,.012,[[.006,-.02,.4],[0,-.012,.8],[0,.004],[.0014,.0062],[.006,.0066],[.0085,.0048]],true)
-    kit.use(0x0a0c0e,GLASS)
+    if(ready)kit.use(0x4f6a74,LAMP,.3)
+    else kit.use(0x0a0c0e,GLASS)
     kit.sheet(2,2,(i,j)=>[(i-.5)*.106,(j-.5)*.18,.0049])
+    if(ready)for(let i=0;i<4;i++){
+      kit.use(0x35b562,LAMP,i===3?.25:.9)
+      kit.on([-.036+i*.024,-.079,.0049],0,()=>kit.block(.015,.008,.0014,.0004))
+    }
   },-Math.atan2(x,eye-z))
 }
 export function seat(kit:CabKit,floor:number){

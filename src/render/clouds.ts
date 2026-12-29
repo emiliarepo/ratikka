@@ -15,6 +15,9 @@ type V4=Node<'vec4'>
 const ACROSS=1280,PICTURES=3
 /** A new picture takes this many frames. */
 const FRAMES=80
+/** A picture that has moved far shows clouds from the wrong side. So one frame draws more of the next one when the clouds move
+ * more than this many metres in it, up to so many times as much. */
+const HURRY=.8,MOST=6
 const GROUP=8,STEPS=96
 /** Metres from the ground to the lowest clouds. */
 const BASE=950
@@ -34,7 +37,8 @@ const LEAP=.02
 export const coverOf=(cloud:number)=>cloud<.59?between(-.3,.49,smooth((cloud-.25)/.3)):
   cloud<.934?between(.49,.839,(cloud-.59)/.344):.26+cloud*.62
 
-const remap=(x:F,a:F|number,b:F|number)=>x.sub(a).div(float(b as F).sub(a))
+/** From 0 to 1 between two values. Under a sky with few clouds the lower one can pass the upper one, and then there is nothing. */
+export const remap=(x:F,a:F|number,b:F|number)=>x.sub(a).div(max(float(b as F).sub(a),.001))
 const lift=(x:F)=>clamp(x,0,1)
 /** How far along a view of this slope the clouds reach a height. */
 const reach=(up:F,height:F|number)=>{
@@ -190,6 +194,9 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
     shading.value=on.value*open
     if(!on.value){was=undefined;return}
     if(!carved){carved=true;display.compute(carve)}
+    // When the wind goes back, what is on show stays where it is, and the next picture shows the old clouds.
+    const back=Math.min(0,u.cloudPhase.value-phase),parts=Math.min(MOST,FRAMES-frame,Math.max(1,Math.ceil((u.cloudPhase.value-phase)*PACE/HURRY)))
+    for(let i=0;i<PICTURES;i++)phases[i]+=back
     phase=u.cloudPhase.value
     const cloud=u.cloud.value,leap=was===undefined||Math.abs(cloud-was)>LEAP
     was=cloud
@@ -203,8 +210,8 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
       writing=(writing+1)%PICTURES
       begin(eye)
     }else{
-      rows(ACROSS/FRAMES*frame,ACROSS/FRAMES)
-      if(++frame===FRAMES){display.compute(cast);turn();begin(eye)}
+      rows(ACROSS/FRAMES*frame,ACROSS/FRAMES*parts)
+      if((frame+=parts)===FRAMES){display.compute(cast);turn();begin(eye)}
     }
     blend.value=frame/FRAMES
     for(const [shift,at] of [[old,oldAt],[young,youngAt]] as const)shift.value.set(ALONG[0],ALONG[1]).multiplyScalar((phase-phases[at.value])*PACE)

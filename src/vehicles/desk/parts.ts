@@ -24,7 +24,9 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private time?:number
   private arm?:Arm
   private glass?:T.Mesh
-  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],private readonly pane?:()=>T.Mesh){
+  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],
+    /** How many there are of each kind of fitting. */
+    readonly fitted:CabKit['fitted']={},private readonly pane?:()=>T.Mesh){
     super(geometry,material)
     this.name='Cab interior'
     this.renderOrder=-3
@@ -57,7 +59,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls,this.pane)
+    return new Cab(this.geometry,this.material,this.controls,this.fitted,this.pane)
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{

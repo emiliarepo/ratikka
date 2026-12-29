@@ -1,6 +1,6 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
-import {IrradianceNode,Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
+import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
+import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
@@ -68,11 +68,17 @@ export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:n
   v.z+=dz*w*w
   v.w+=w
 }
-/** In a tunnel the lamps hang on the wall every 18 m, on the left and on the right by turns. `hall` is the light of a platform. */
-export function tunnelLamps(s:number,tx:number,tz:number,hall:number){
+
+const passed={x:0,z:0,s:0}
+/** In a tunnel the lamps hang on the walls every 18 m, on the left and on the right by turns. `hall` is the light of a platform. */
+export function tunnelLamps(eye:{x:number;z:number},{x:tx,z:tz}:{x:number;z:number},hall:number){
+  const run=Math.hypot(eye.x-passed.x,eye.z-passed.z)
+  passed.x=eye.x
+  passed.z=eye.z
+  if(run<9)passed.s=(passed.s+run)%36
   let x=0,y=0,z=0,sum=0
-  for(let n=Math.round(s/18)-1,last=n+2;n<=last;n++){
-    const ahead=n*18-s,side=n%2?-2.6:2.6,w=30/(ahead*ahead+15)
+  for(let n=Math.round(passed.s/18)-1,last=n+2;n<=last;n++){
+    const ahead=n*18-passed.s,side=n%2?-2.6:2.6,w=30/(ahead*ahead+15)
     x+=(tx*ahead-tz*side)*w*w
     y+=1.4*w*w
     z+=(tz*ahead+tx*side)*w*w
@@ -219,6 +225,7 @@ export class Lamplight {
   shine(builder:NodeBuilder,lights:LampsNode){
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+    const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean}},seesThrough=!!lightingModel?.seesThrough
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
       const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
@@ -233,26 +240,29 @@ export class Lamplight {
         this.each(first,MOST,(place,light)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
-            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
-            // A beam is wide to the sides, and cut off a little above the lamp.
-            If(light.w.greaterThan(0),()=>{
-              const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
-              // It stays near the road, and does not reach a station below.
-              const level=smoothstep(-.16,-.02,l.y).mul(smoothstep(6,3,delta.y))
-              // A window lights the pavement more than the wall above.
-              const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-              shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.72,.98,ahead).mul(level)))
-              // A dipped beam is spread evenly over the road, and not brightest by the nose.
-              near.assign(select(pane,3.5,65))
-            })
-            const lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
-            const oldShine=shine.toVar()
-            lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
-            // Dipped beams meet wet stone at grazing incidence. A point
-            // source would leave an unbounded white patch on polished slabs.
-            If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
-              const glint=shine.sub(oldShine).toVar()
-              shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
+            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+            // A lamp behind a surface adds nothing to it, unless light passes through.
+            If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(0)),()=>{
+              const shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
+              // A beam is wide to the sides, and cut off a little above the lamp.
+              If(light.w.greaterThan(0),()=>{
+                const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
+                // It stays near the road, and does not reach a station below.
+                const level=smoothstep(-.16,-.02,l.y).mul(smoothstep(6,3,delta.y))
+                // A window lights the pavement more than the wall above.
+                const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.72,.98,ahead).mul(level)))
+                // A dipped beam is spread evenly over the road, and not brightest by the nose.
+                near.assign(select(pane,3.5,65))
+              })
+              const oldShine=shine.toVar()
+              lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              // Dipped beams meet wet stone at grazing incidence. A point
+              // source would leave an unbounded white patch on polished slabs.
+              If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
+                const glint=shine.sub(oldShine).toVar()
+                shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
+              })
             })
           })
         })

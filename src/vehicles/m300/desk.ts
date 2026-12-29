@@ -4,8 +4,8 @@ import {dashboard} from '../desk/dashboard.js'
 import {dials} from '../desk/dials.js'
 import {RAISED,metroCab,metroPanel,metroTip} from './console.js'
 
-/** The picture from the driver's seat, in degrees. `panel` is half the width of the instruments at one metre. */
-export const cabSight=(stock:MetroStock='M300')=>({panel:.67,least:stock==='M300'?0:65,most:114})
+/** The least and the greatest height of the picture from the driver's seat, in degrees. */
+export const cabSight={least:65,most:114}
 
 export interface DeskState {
   speed: number;
@@ -32,7 +32,7 @@ export function buildDesk(lead:Group,tail:Group,stock:MetroStock){
   return {
     update({speed,limit,distance,doors,power,brake,clock,stop,ready}:DeskState,line:string,destination:string,night:number){
       const status=doors>0?'OVET AUKI':!ready?'SEIS':Math.abs(speed)*3.6>=.5?'AJOSSA':'VALMIS'
-      screen??=stock==='M100'?dials(cab,[cabX,0,0],metroPanel,100):dashboard(cab,[cabX,0,0],metroPanel,{},'',[3,3,3,3],100)
+      screen??=stock==='M100'?dials(cab,[cabX,0,0],metroPanel,100):dashboard(cab,[cabX,0,0],metroPanel,{},'',[3,3,3,3],100,{name:stock,volts:'750 V'})
       screen.refresh(speed,doors,{line,destination,limit:Math.round(limit*3.6),distance,clock,nextStop:stop,traction:power,brake,night},status)
       cab.follow(brake>0?-brake:power,doors>0,clock)
     },

@@ -74,7 +74,7 @@ A full ride boards eight seconds before departure, leaves and reboards at every 
 
 ## Gaps
 
-- Tram signals exist only at Hopealaakso (city junction 655), where OSM maps the tram heads. Timetable trams stop there, and the player loses ten points of a shift for each signal passed at stop. No open source says what the heads at other junctions do for trams, so trams there only give way to what is in their path.
+- Trams obey signals only at Hopealaakso (city junction 655), where OSM maps the tram heads. Timetable trams stop there, and the player loses ten points of a shift for each signal passed at stop. No open source says what the heads at other junctions do for trams, so trams there only give way to what is in their path, and [the heads show just that](traffic.md#signals-and-signs).
 - Segment timing, acceleration and many limits are approximations.
 - No depot moves or overnight vehicle assignment beyond the reviewed starts.
 - The tight Käpylä loop leaves 0.155–1.006 m at the doors. Do not claim level boarding there.

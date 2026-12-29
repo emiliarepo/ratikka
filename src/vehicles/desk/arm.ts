@@ -156,7 +156,7 @@ export class Arm extends Mesh<BufferGeometry,CabMaterial> {
         nail(kit)
         sleeve(kit)
       },.12)
-      if(grip[0]>0)kit.mirror(draw)
+      if(grip[0]>material.aside.x)kit.mirror(draw)
       else draw()
     })
     super(kit.build(),material)
@@ -169,7 +169,7 @@ export class Arm extends Mesh<BufferGeometry,CabMaterial> {
     position.setUsage(DynamicDrawUsage)
     normal.setUsage(DynamicDrawUsage)
     material.hand.set(grip[0],grip[1]+.02,grip[2])
-    material.elbow.copy(material.hand).add(v.set(grip[0]>0?-.16:.16,-.1,.31))
+    material.elbow.copy(material.hand).add(v.set(grip[0]>material.aside.x?-.16:.16,-.1,.31))
     material.addEventListener('dispose',()=>this.geometry.dispose())
   }
   follow(value:number){

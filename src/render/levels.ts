@@ -80,6 +80,8 @@ export const limitedMemory=coarsePointer
 /** Metres of detail left out of the shadow of a vehicle's body. A point of a phone's sun map is 15 cm wide. */
 export const shadowGrain=limitedMemory?.075:0
 export const liveTitle=!limitedMemory
+/** From high above, the houses of the skyline stand at least this far out. They cost a phone about 15 MB more for a minute. */
+export const overlooked=(tiles:Level['tiles']):Level['tiles']=>({...tiles,coarse:Math.max(tiles.coarse,1300)})
 // Leave the handover to the live menu clear of sun passes. Warm up to eight casters per turn.
 export const phoneSun={clear:4,batch:8}
 export const recommended=limitedMemory?1:3

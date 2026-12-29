@@ -5,7 +5,7 @@ import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {CabMaterial,beam,daylight,eye,lamp,lampLight,leaves,pastArm,place,screenLight,shaded,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
+import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,place,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
 import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit} from './kit.js'
@@ -20,15 +20,20 @@ const isKind=(which:number)=>abs(kind.sub(which)).lessThan(.5)
 
 // Worked out at the corners of the mesh, which are close enough together for the soft light.
 const facing=attribute<'vec3'>('normal','vec3')
-const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing)))())
-const simple=varying(Fn(()=>sunLight().mul(beam(positionGeometry,facing,toSun)).add(lampLight().mul(beam(positionGeometry,facing,toLamp))))())
+const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(positionGeometry,facing)))())
+const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(positionGeometry,facing,toSun)).add(lampLight().mul(beam(positionGeometry,facing,toLamp))))())
+// A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
+const plain=varying(Fn(()=>{
+  const day=skyLight.mul(openSky).toVar(),grey=vec3(dot(soft,vec3(.3,.5,.2)))
+  return vec4(soft.add(mix(grey,soft,.4).mul(day).mul(6.5)).add(simple),day.mul(.06).mul(smoothstep(-.3,.8,facing.y)))
+})())
 
 const surface=Fn(()=>{
   const sign=print.sample(uv()) as unknown as Node<'vec4'>
   const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
   const lit:F=isKind(LAMP).select(worn,0)
-  const glow=base.mul(lit).mul(mix(.55,.2,smoothstep(.1,.5,windowSun)))
-  if(initialLevel.compact)return base.mul(soft.add(simple)).add(glow)
+  const glow=base.mul(lit).mul(mix(.2,.55,dusk))
+  if(initialLevel.compact)return base.mul(plain.xyz).add(vec3(tones.horizon).mul(plain.w)).add(glow)
   const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
   // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
   const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
@@ -70,7 +75,7 @@ const surface=Fn(()=>{
 export function cabMesh(kit:CabKit,opening:Opening){
   const material=new CabMaterial(opening)
   material.colorNode=surface()
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,initialLevel.compact?undefined:()=>{
+  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,initialLevel.compact?undefined:()=>{
     const pane=cabPane(opening)
     material.addEventListener('dispose',()=>{
       pane.geometry.dispose()

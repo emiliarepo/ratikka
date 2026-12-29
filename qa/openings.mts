@@ -1,5 +1,5 @@
 // Pipe the actual near material inputs to the independent GEOS audit.
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {colour,number,pair} from '../web/render/gpu/nodes.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ import {openingData} from '../web/town/buildings/solid/openings.js'
 
 if(process.argv[2]==='cost'){
   const {squares}=await openFarView(fileURLToPath(new URL('../web/city',import.meta.url)))
-  const sky=makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
+  const sky=makeHorizon({squares},{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
     {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
   await sky.ready()

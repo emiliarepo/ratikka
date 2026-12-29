@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Data3DTexture,Vector3} from 'three'
-import {coverOf,createClouds} from '../web/render/clouds.js'
+import {float} from 'three/tsl'
+import {coverOf,createClouds,remap} from '../web/render/clouds.js'
+import {valueOf} from './tsl-value.mjs'
 import {skyUniforms} from '../web/render/weather.js'
 import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
 import type {Display} from '../web/render/gpu/display.js'
@@ -53,6 +55,17 @@ test('clouds drift by the clock alone, also where one picture takes over from an
   assert.ok(turns>3)
 })
 
+test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
+  const {clouds,u}=setup(),{now}=clouds
+  let far=0
+  for(let i=0;i<600;i++){
+    u.cloudPhase.value+=260/60/9
+    clouds.update(eye,1)
+    if(i>100)far=Math.max(far,now.young.value.length())
+  }
+  assert.ok(far<130,`${far} m`)
+})
+
 test('a new weather redraws the sky at once, and a clear sky costs nothing',()=>{
   const {clouds,u,work}=setup()
   clouds.update(eye,1)
@@ -90,4 +103,11 @@ test('the clouds of every weather are as they were, and none pop up between two 
     assert.ok(Math.abs(coverOf(cloud)-(cloud<.6?.49:.26+cloud*.62))<1e-3)
   for(let c=.25;c<1;c+=.001)assert.ok(Math.abs(coverOf(c+.001)-coverOf(c))<.005,`a step at ${c}`)
   assert.ok(coverOf(.25)<-.25)
+})
+
+test('air without clouds stays empty however few there are',()=>{
+  // Under an almost clear sky the shape of a cloud would have to be more than whole. Such a place once became a solid block.
+  const cloud=(shape:number,least:number)=>valueOf(remap(float(shape),least,1))[0]
+  for(const least of [1,1.05,1.7])for(const shape of [0,.4,.98])assert.ok(cloud(shape,least)<=0,`${shape} of ${least}`)
+  assert.equal(cloud(.75,.5),.5)
 })

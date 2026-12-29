@@ -9,6 +9,7 @@ import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {streetSky} from '../web/render/street-sky.js'
+import {inHall} from '../web/stations/parts/access/street-portal.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -441,6 +442,33 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
 
+test('a hall just under the street keeps the light of its lamps by day, as a deep platform does',()=>{
+  const phone={...post,post:false,eye:false}
+  const shown=(mode:Lighting,at:{hour?:number;below?:number;roof?:number})=>{
+    const direct={...renderer,toneMapping:CustomToneMapping},sky=createSky(new Scene(),direct)
+    sky.update({...day,...at},{position:driver},forward,mode)
+    return {exposure:mode.post?sky.u.film.value:direct.toneMappingExposure,fill:sky.fill.intensity,daylit:sky.u.daylit.value}
+  }
+  for(const mode of [phone,{...post,eye:false},post])for(const hour of [9,13]){
+    const deep=shown(mode,{hour,below:1,roof:1})
+    for(const below of [0,.1,.4]){
+      const hall=shown(mode,{hour,below,roof:1})
+      assert.ok(Math.abs(hall.exposure/deep.exposure-1)<.06,`${hall.exposure} instead of ${deep.exposure} at ${hour}:00`)
+      assert.ok(hall.fill<1.4*deep.fill,'the day does not blind who stands in the hall')
+      assert.equal(hall.daylit,0,'the eye does not measure the day')
+    }
+  }
+  const street=shown(phone,{})
+  assert.ok(street.exposure<.6*shown(phone,{roof:1}).exposure&&street.daylit>.9,'outdoors the day decides')
+})
+
+test('a hall with the street in sight is still a hall, and a platform above the ground is not',()=>{
+  const contains=([x]:readonly number[])=>x<10,sunk={contains},raised={contains,aboveGround:true}
+  assert.equal(inHall([raised,sunk],[5,13,0]),true)
+  assert.equal(inHall([sunk],[12,13,0]),false,'on the pavement')
+  assert.equal(inHall([raised],[5,13,0]),false)
+})
+
 test('without the grid the exposure follows how much of the street lies in the sun, and never in one step',()=>{
   const street=streetSky(),skyline=new Float32Array(48*48).fill(-99),low={x:0,y:.6,z:.8}
   // A row of houses 24 m high along the south side of a street.
@@ -546,4 +574,38 @@ test('low summer sun still rakes the street when the evening exposure takes over
   assert.ok(rake(20.3)>.5)
   assert.equal(outside.u.lowSun.value,0)
   assert.ok(rake(20.3,'overcast')<.15)
+})
+
+test('no light jumps while the sun crosses a clear day',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
+    own.update({season:'autumn',weather:'clear',hour,time:0},{position:driver},forward,post)
+    return [own.sun.intensity,own.fill.intensity,...own.sun.color.toArray(),...own.fill.color.toArray(),...own.fill.groundColor.toArray()]
+  }
+  let last=at(5),before=last
+  for(let hour=5;hour<21;hour+=1/300){
+    const now=at(hour)
+    // It may go fast, as at sunrise, but not start all at once.
+    now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
+    before=last
+    last=now
+  }
+})
+
+test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
+  const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7}
+  const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
+  assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
+  assert.equal(at(1,over)[2]>2,true)
+  assert.deepEqual(at(16.5),[haze,air,1])
+  // The eye closes over sunlit roofs, and not at night.
+  const film=(hour:number,over?:SkyTime['over'])=>{at(hour,over);return u.film.value}
+  assert.ok(Math.abs(film(13,over)/film(13)-.7)<.01)
+  assert.ok(Math.abs(film(1,over)/film(1)-1)<.01)
+})
+
+test('the light on open ground follows the sun, and snow at night still has some',()=>{
+  const lit=(time:SkyTime)=>{sample(time,post);const {r,g,b}=u.open.value;return r*.3+g*.55+b*.15}
+  const noon=lit(day),evening=lit({...day,hour:21}),night=lit({season:'winter',weather:'clear',hour:21,time:10})
+  assert.ok(noon>3*evening&&evening>2*night&&night>.05,`${noon} ${evening} ${night}`)
 })

@@ -11,7 +11,9 @@ export type V3=Node<'vec3'>
 const one=float(1)
 /** How much day there is in the sky, from 0 at night to 1. */
 export const skyLight=smoothstep(.04,.44,tones.skyMid.b)
-const lampColour=vec3(1,.78,.52),dusk=one.sub(smoothstep(.17,.36,windowSun.mul(openSky)))
+const lampColour=vec3(1,.78,.52)
+/** How dark it is outside. Under a roof it is dark at noon too. */
+export const dusk=one.sub(smoothstep(.17,.36,windowSun.mul(openSky)))
 /** The openings of a cab, in metres from its tip: the windscreen leans back by `rake` and bows by `bow` towards its ends. */
 export interface Opening {rake:number;bow:number;width:number;foot:number;top:number;side:number
   /** Half the width of the hood over the screens, its height and its depth, and how far its middle is to the right. */
@@ -101,6 +103,13 @@ export function daylight(from:V3,n:V3){
 export function screenLight(from:V3,n:V3){
   const way=vec3(from.x.clamp(aside.sub(hood.x),aside.add(hood.x)),1.47,.79).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
   return vec3(.0031,.0035,.004).mul(dot(n,ray).max(0)).mul(dot(ray,vec3(0,-.456,-.89)).max(0)).div(far.add(.012))
+}
+/** Under a roof the reading light over the driver's head is on. Its shade keeps it on the desk, off the cowl that would mirror in the glass, and
+ * the corners stay dark. */
+export function reading(from:V3,n:V3){
+  const seat=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).x,way=vec3(seat.add(.2),2.28,1.2).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
+  const pool=smoothstep(.3,.92,ray.y).mul(2).add(.5).mul(smoothstep(.76,1,from.z).mul(.65).add(.35))
+  return vec3(1,.88,.7).mul(pool).mul(dot(n,ray).mul(.85).add(.15).max(0)).div(far.add(.15)).mul(openSky.oneMinus())
 }
 export const lampLight=()=>lampColour.mul(cabGlow.w.mul(1.25).min(4)).mul(dusk)
 /** Times `windowSun`, where the street lets the sun through. */
