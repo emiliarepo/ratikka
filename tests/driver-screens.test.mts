@@ -77,3 +77,20 @@ test('the desk of a train drives forward, whichever end of the vehicle leads',()
     assert.equal(shows({reverse,doors:1}),'OVET AUKI')
   }
 })
+
+test('the four commuter cabs put different working instruments in the same canvas budget',()=>{
+  for(const stock of ['sm2','sm4','sm5','sm7'] as const){
+    const panel=instruments(stock==='sm2'||stock==='sm4'?[2,2]:[1,2,2,1],stock)
+    const mesh=panel.watch(new Mesh())
+    written.length=0
+    panel.draw({speed:15,limit:80,nextStop:'Pasila',doors:1,clock:43200})
+    draw(mesh,1)
+    assert.equal(panel.texture.image.width*panel.texture.image.height,2400*320)
+    assert.ok(written.includes('km/h'))
+    assert.equal(written.includes('Pasila'),stock!=='sm2')
+    assert.equal(written.includes('bar'),stock!=='sm7')
+    assert.equal(written.includes('JUNAN TILA'),stock==='sm5')
+    assert.equal(written.includes('OVET AUKI'),stock!=='sm2')
+    panel.texture.dispose()
+  }
+})
