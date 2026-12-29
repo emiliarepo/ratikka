@@ -125,7 +125,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
     const [event,cycle,...driving]=key==='9-0'?[30738,12000287,1432651435,1681914416]:
-      key==='2-1'?[62612,12000203,1977628798]:key==='4-0'?[62176,12000229]:[Infinity,0]
+      key==='2-1'?[62612,12000203,1977628798]:key==='11-1'?[61341,12000171,1198628842,1959722906,1785981301,1616368451,1320663031]:[Infinity,0]
     if(game.clock>event+3)break
     if(game.clock>event-27){
       const f=traffic.flow,c=f.cars,drivers:Int32Array=f['id']
