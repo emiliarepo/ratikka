@@ -18,7 +18,13 @@ export interface Tram {half:number;speed:number;doors:number;room:number;along(m
 
 interface Drive {at:Approach;row:Row;look:Look;since:number;foes:Drive[];main:boolean
   /** Over the line, able to go, and waiting before it. */
-  passing:boolean;may:boolean;waits:boolean;idle:number;
+  passing:boolean;may:boolean;waits:boolean;idle:number
+  /** Seconds until the first of those on the move is at the line. */
+  eta:number
+  /** A tram comes across. */
+  barred:boolean
+  /** For how many seconds the first in line has waited. */
+  stuck:number
   /** Should have green. */
   wants:boolean}
 interface Rail {at:TramHead;look:TramLook;since:number;next:TramLook}
@@ -28,9 +34,14 @@ export interface Row {signals:Signals;drives:Drive[];walk:WalkLook;since:number;
 
 /** Seconds that a walker looks ahead before they step out. */
 const LOOK=3.7
+/** A driver hears late who goes first, and a lamp needs some seconds for its colours. So it turns green for whoever will be at the
+ * line in so many seconds, unless somebody else comes first. */
+const AHEAD=7
+/** Whoever has green and waits a little, for a gap or for the car in front, keeps it for so many seconds. */
+const PATIENCE=4
 const lengths:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}
 /** The least seconds of each colour. The arrow and the bar of the trams have theirs, and so has the green of a walker. */
-export const least={stop:2.5,ready:1,go:3,slow:2} as const,walkLeast={stop:1.5,go:3,blink:1.6} as const,tramLeast={stop:1.5,go:1.5,slow:1.5} as const
+export const least={stop:2,ready:1,go:3,slow:2} as const,walkLeast={stop:1.5,go:3,blink:1.6} as const,tramLeast={stop:1.5,go:1.5,slow:1.5} as const
 const order=(a:Approach,b:Approach)=>a.rank-b.rank||a.x-b.x||a.z-b.z
 
 /** Whether the ways out of two stop lines cross within a junction. */
@@ -60,7 +71,7 @@ export class Lights {
       changed=true
       const row:Row={signals,drives:[],walk:'stop',since:-Infinity,trams:signals.trams.map(at=>({at,look:'stop',since:-Infinity,next:'stop'})),
         fed:[],walked:false,asked:false,swept:false}
-      row.drives=signals.approaches.map(at=>({at,row,look:'stop',since:-Infinity,foes:[],main:false,passing:false,may:false,waits:false,idle:Infinity,wants:false}))
+      row.drives=signals.approaches.map(at=>({at,row,look:'stop',since:-Infinity,foes:[],main:false,passing:false,may:false,waits:false,idle:Infinity,eta:Infinity,barred:false,stuck:0,wants:false}))
       next.set(signals.id,row)
     }
     if(!changed&&next.size===this.near.size)return
@@ -98,7 +109,7 @@ export class Lights {
     for(const row of this.rows){
       row.walked=row.asked=row.swept=false
       for(const t of row.trams)t.next='stop'
-      for(const d of row.drives){d.passing=d.may=d.waits=false;d.idle+=dt}
+      for(const d of row.drives){d.stuck=d.waits&&!d.may?d.stuck+dt:0;d.passing=d.may=d.waits=d.barred=false;d.eta=Infinity;d.idle+=dt}
       const {x,z,y}=row.signals
       for(const p of walkers){
         if(p.aboard||p.pose==='cycle'||Math.abs(p.x-x)>24||Math.abs(p.z-z)>24||Math.abs(p.y-y)>2.5)continue
@@ -128,6 +139,7 @@ export class Lights {
             else d.waits=true
           }else if(car.right===1?car.speed>.3||left<4:car.speed>2.5&&(car.right===0||!d.foes.length)&&left<car.speed*4)d.may=true
           else if(car.speed<2.5&&left<14)d.waits=true
+          if(left>=0&&car.speed>2.5&&left<car.speed*AHEAD)d.eta=Math.min(d.eta,left/car.speed)
         }
       }
     }
@@ -154,23 +166,28 @@ export class Lights {
         // A driver whose way the track crosses has to wait for the tram.
         if(s<=soon)for(const d of row.drives){
           const {x,z,dx,dz}=d.at,a=(p.z-z)*dx-(p.x-x)*dz,b=(q.z-z)*dx-(q.x-x)*dz,on=(p.x-x)*dx+(p.z-z)*dz
-          if(a*b<0&&on>0&&on<34)d.waits||=!d.passing&&!d.may
+          if(a*b<0&&on>0&&on<34)d.waits=d.barred=d.barred||!d.passing&&!d.may
         }
       }
     }
   }
   private drive(d:Drive,clock:number,fresh:boolean){
-    const {row}=d,busy=(o:Drive)=>o.passing||o.may
+    const {row}=d,{walked,asked}=row,busy=(o:Drive)=>o.passing||o.may,open=(o:Drive)=>o.look==='go'||o.look==='ready'
+    // Of two that come, the one with green keeps it. Otherwise the first is served first.
+    const first=(o:Drive)=>o.eta<Infinity&&(open(o)===open(d)?o.eta<d.eta:open(o))
+    // Green stays until somebody across may go. It does not come before the last of them is through.
+    const theirs=d.foes.some(o=>o.may||o.passing&&!open(d)||first(o)),comes=d.waits?d.look==='go'&&d.stuck<PATIENCE:d.eta<Infinity
     // With nobody about, the main road rests on green.
     const rests=d.main?d.foes.every(o=>o.idle>3)||d.look==='go'&&!d.foes.some(o=>o.waits):d.look==='go'&&d.idle<3
-    const go=!row.walked&&(d.passing||d.may||!d.waits&&!row.asked&&rests&&!d.foes.some(busy))
+    const go=!walked&&(busy(d)||!d.barred&&!theirs&&(comes||!d.waits&&!asked&&rests&&!d.foes.some(o=>o.passing||o.eta<Infinity)))
     const {look}=d
     let next=look
     d.wants=go
     if(fresh)next=go?'go':'stop'
     else if(clock-d.since>=least[look]){
-      // Red with amber promises green, so it waits until those who cross the way have red.
-      if(look==='stop'){if(go&&row.walk==='stop'&&d.foes.every(o=>o.look==='stop'))next='ready'}
+      // Red with amber promises green, so it waits until those who cross the way have red by then. Two who may both go do not meet.
+      const over=(o:Drive)=>o.look==='stop'||o.look==='slow'&&clock-o.since>=least.slow-least.ready
+      if(look==='stop'){if(go&&row.walk==='stop'&&d.foes.every(o=>over(o)||busy(d)&&busy(o)))next='ready'}
       else if(look==='ready')next='go'
       else if(look==='slow')next='stop'
       else if(!go)next='slow'
@@ -179,7 +196,7 @@ export class Lights {
   }
   private walk(row:Row,clock:number,fresh:boolean){
     const held=(d:Drive)=>d.look==='stop'&&clock-d.since>.6
-    const go=row.drives.every(held)&&row.fed.every(held)&&(row.walked||!row.swept&&!row.drives.some(d=>d.wants)),{walk}=row
+    const go=row.drives.every(held)&&row.fed.every(held)&&(row.walked||!row.swept&&row.asked&&!row.drives.some(d=>d.wants)),{walk}=row
     let next=walk
     if(fresh)next=go?'go':'stop'
     else if(clock-row.since>=walkLeast[walk])next=walk==='blink'?'stop':go?'go':walk==='go'?'blink':'stop'

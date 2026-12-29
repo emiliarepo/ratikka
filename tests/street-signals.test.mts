@@ -25,15 +25,27 @@ function run(lights:Lights,from:number,seconds:number,drivers:readonly Driver[]=
 }
 const lit=()=>{const lights=new Lights();lights.place([main,side]);return lights}
 
-test('with nobody about, the main road rests on green and people may walk along it',()=>{
-  assert.deepEqual(run(lit(),0,5),{main:'go',side:'stop',over:'stop',along:'go',tram:'stop'})
+test('with nobody about, the main road rests on green and whoever walks up may walk along it',()=>{
+  const lights=lit()
+  assert.deepEqual(run(lights,0,5),{main:'go',side:'stop',over:'stop',along:'stop',tram:'stop'})
+  assert.equal(run(lights,5,1,[],[{x:5,y:0,z:-12,yaw:Math.PI/2,speed:1.3}]).along,'go')
 })
 test('whoever has won the junction has green, and whoever waits has red',()=>{
   const lights=lit()
   run(lights,0,5)
-  assert.deepEqual(run(lights,5,4,[east(-19,0,-1),south(-22,5,1)]),{main:'stop',side:'go',over:'go',along:'stop',tram:'stop'})
+  assert.deepEqual(run(lights,5,4,[east(-19,0,-1),south(-22,5,1)]),{main:'stop',side:'go',over:'stop',along:'stop',tram:'stop'})
   const back=run(lights,9,8,[east(-19,2,1)])
   assert.equal(back.main,'go');assert.equal(back.side,'stop')
+})
+test('a lamp turns green for whoever comes before they are at the line, and for two who do not meet at once',()=>{
+  const lights=lit()
+  run(lights,0,5)
+  // 34 m at 8 m/s, and nobody has settled yet who goes first.
+  let left=34
+  for(let t=5;left>0;t+=.1,left-=.8)lights.update(t,[south(-15.4-2.25-left,8)],[],[])
+  assert.equal(lights.rows[1].drives[0].look,'go')
+  const both=run(lights,10,8,[east(-19,2,1),south(-19,2,1)])
+  assert.equal(both.main,'go');assert.equal(both.side,'go')
 })
 test('drivers have red while somebody walks in front of them, also over the stop line',()=>{
   const lights=lit()
@@ -57,7 +69,11 @@ test('every lamp goes round in one order and keeps each colour for its time, how
   for(let n=0;n<9000;n++){
     const t=n/10
     // Now and then somebody comes, stops, gives way or steps back.
-    if(chance(.25))cars=[...chance(.5)?[east(chance(.5)?-19:-26,chance(.5)?6:0,chance(.5)?1:chance(.5)?0:-1)]:[],...chance(.4)?[south(-22,chance(.5)?5:0,chance(.5)?1:-1)]:[]]
+    // Two whose ways cross never both have the right to go.
+    if(chance(.25)){
+      const first=chance(.5)
+      cars=[...chance(.5)?[east(chance(.5)?-19:-26,chance(.5)?6:0,first?1:-1)]:[],...chance(.4)?[south(-22,chance(.5)?5:0,first?-1:1)]:[]]
+    }
     if(chance(.1))people=chance(.3)?[walker(-12,1),walker(1,-12,chance(.5))]:[]
     if(chance(.05))trams=chance(.4)?[{half:13,speed:8,doors:0,room:chance(.7)?Infinity:12,along:d=>({x:-60+d,y:0,z:-3.6})}]:[]
     lights.update(t,cars,people,trams)
@@ -74,7 +90,8 @@ test('every lamp goes round in one order and keeps each colour for its time, how
         if(now==='go')greens[kind]++
       }
     }
-    assert.ok(lights.rows.some(({drives})=>drives[0].look==='stop'),`both roads have green at ${t}`)
+    const looks=lights.rows.map(({drives})=>drives[0].look)
+    assert.ok(!looks.includes('go')||looks.includes('stop'),`one road has ${looks.join(' and the other ')} at ${t}`)
   }
   assert.ok(Math.min(...Object.values(greens))>10,JSON.stringify(greens))
 })
