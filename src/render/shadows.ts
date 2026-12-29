@@ -2,11 +2,8 @@ import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
 import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {limitedMemory,phoneSun} from './levels.js'
+import {phoneSun,shadowGrain} from './levels.js'
 import {isNoShadowSubtree} from './gpu/still.js'
-
-/** A point of a phone's sun map is 15 cm wide. The body of a tram may differ by half of that. */
-const GRAIN=.075
 
 /** The corners of a part whose places lie within the same cube of `grain` metres become one, and triangles without a surface go.
  * A rounded edge has many that no map can show. */
@@ -360,7 +357,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
     join(group:T.Object3D){
-      const cast=joinCasters(group,limitedMemory?GRAIN:0)
+      const cast=joinCasters(group,shadowGrain)
       if(cast)joined.set(group,cast)
       return ()=>{
         joined.delete(group)
