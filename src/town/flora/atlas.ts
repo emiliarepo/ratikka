@@ -5,7 +5,9 @@ import {SRGBColorSpace,Vector3} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
 
-const size=512,up=new Vector3(0,1,0)
+/** Pixels along a side of the sheet. */
+export const SHEET=2048
+const size=SHEET/4,up=new Vector3(0,1,0)
 export type Season='summer'|'autumn'|'spring'|'winter'
 // Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
 const palettes:Record<Season,readonly string[]> = {
@@ -271,6 +273,8 @@ function turnCrown(tree:TreeModel,angle:number):TreeModel{
   }
 }
 
+/** The alpha of empty space. */
+const TRACE=7
 const DAB=64,SORTS=4
 /** Small sprays for crowns seen from afar, of each kind from the shade below a bough on the left to its lit top on the
  * right. Snow lies on top. */
@@ -487,6 +491,12 @@ function bark(c:CanvasRenderingContext2D,white:boolean,season:Season,r:()=>numbe
   }
 }
 
+/** The colour of the empty space around what a cell holds. On a phone, where shade is deeper, a brighter one would draw a line round every dark leaf. */
+export function emptySpace(cell:number,season:Season){
+  const leaves:Record<Season,string>={summer:initialLevel.compact?'#3c4b2e':'#566a3a',autumn:'#8c6f30',spring:'#6d8a45',winter:'#5c5650'},kind=cell&7
+  return kind===2||kind===3?'#4e5b3e':kind===7?'#6d6d6d':leaves[season]
+}
+
 function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCanvasElement,models:readonly TreeModel[],season:Season,barkPhoto?:HTMLImageElement) {
   for(const i of [0,1,2,3,4,5,6,7,15]) {
     c.save()
@@ -523,14 +533,11 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   // Clear texels are black. The filter would mix that black into every leaf
   // edge, so give the empty space a trace of the colour beside it. The trace
   // stays below every cutout.
-  // On a phone, where shade is deeper, a brighter trace would draw a line round every dark leaf.
-  const leaves:Record<Season,string>={summer:initialLevel.compact?'#3c4b2e':'#566a3a',autumn:'#8c6f30',spring:'#6d8a45',winter:'#5c5650'}
   c.save()
   c.globalCompositeOperation='destination-over'
-  c.globalAlpha=7/255
+  c.globalAlpha=TRACE/255
   for(let i=0;i<16;i++){
-    const kind=i&7
-    c.fillStyle=kind===2||kind===3?'#4e5b3e':kind===7?'#6d6d6d':leaves[season]
+    c.fillStyle=emptySpace(i,season)
     c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
   }
   c.restore()

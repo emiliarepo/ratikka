@@ -1,12 +1,15 @@
-import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
+import {Color,Group,InstancedMesh,Matrix4,Vector3,type Texture} from 'three'
+import {texture} from 'three/tsl'
 import {Batch,footprint} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 import {contactShade} from '../../render/dress.js'
+import {blankDrawing} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
 import {atlas,type Season} from './atlas.js'
 import { seasonal, growth } from './seasons.js'
+import type {PackedSheets} from './packed.js'
 import {floraMaterial,floraUniforms} from './shader.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
@@ -46,15 +49,19 @@ export function understory(plant:Plant,tile:Pick<Tile,'ground'|'dim'|'factor'|'x
   return [x,y-foot,z,Math.min(2.16,h*size+foot),kind,seed,id,east,south]
 }
 
-export function createFlora(sky?:SkyUniforms) {
+/** With `packed` sheets nothing is painted, unless one of them does not come. Until the first is here there are no leaves. */
+export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const shade=contactShade()
   let season:Season='summer',fine=false
   const models=species.map((_,i)=>model(i)),uniforms=floraUniforms(sky)
-  const map=atlas(models,()=>season)
-  const whole=floraMaterial(map,0,uniforms),card=floraMaterial(map,2,uniforms)
-  const near=floraMaterial(map,0,uniforms,'out')
-  const proxy=floraMaterial(map,2,uniforms,'in')
-  const small=floraMaterial(map,2,uniforms,'shrub')
+  const paint=()=>atlas(models,()=>season)
+  let map:Texture=packed?blankDrawing():paint()
+  const leaves=texture(map)
+  const whole=floraMaterial(leaves,0,uniforms),card=floraMaterial(leaves,2,uniforms)
+  const near=floraMaterial(leaves,0,uniforms,'out')
+  const proxy=floraMaterial(leaves,2,uniforms,'in')
+  const small=floraMaterial(leaves,2,uniforms,'shrub')
+  const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
 
@@ -208,27 +215,56 @@ export function createFlora(sky?:SkyUniforms) {
   function update({time,season:next,wind}:FloraFrame={}) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
     if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.wind.value=wind
-    if(next && next!==season) {
-      uniforms.autumn.value=next==='autumn'?1:0
-      uniforms.broadleaf.value=next==='winter'?0:1
-      for(const shape of shapes)if(shape.userData.winter!==undefined)
-        shape.setDrawRange(0,next==='winter'?shape.userData.winter:Infinity)
-      season=next
-      map.needsUpdate=true
-      for(const tile of tiles.values()) tile.recolour()
-    }
+    if(!next)return
+    if(packed)void load(next)
+    else if(next!==season)turn(next)
+  }
+  function turn(next:Season){
+    uniforms.autumn.value=next==='autumn'?1:0
+    uniforms.broadleaf.value=next==='winter'?0:1
+    for(const shape of shapes)if(shape.userData.winter!==undefined)
+      shape.setDrawRange(0,next==='winter'?shape.userData.winter:Infinity)
+    season=next
+    if(!packed)map.needsUpdate=true
+    for(const tile of tiles.values()) tile.recolour()
+  }
+  function wear(sheet:Texture){
+    const old=map
+    leaves.value=map=sheet
+    uniforms.sheet.value++
+    for(const material of materials)material.wear(sheet)
+    old.dispose()
+  }
+
+  let wanted:Season|undefined,ready=Promise.resolve()
+  /** Fetch the sheet of a season. The trees change with it and not before. */
+  function load(next:Season){
+    if(!packed||next===wanted)return ready
+    wanted=next
+    return ready=packed(next).then(sheet=>{
+      if(next!==wanted)return sheet.dispose()
+      wear(sheet)
+      turn(next)
+    },(fault:unknown)=>{
+      if(next!==wanted||!packed)return
+      console.warn('The trees are painted here,',fault)
+      packed=undefined
+      turn(next)
+      wear(paint())
+    })
   }
 
   /** High and Ultra draw every leaf and twig, and let more light through them. */
   function detail(on:boolean) {
     if(on===fine)return
     fine=on
-    for(const material of [whole,card,near,proxy,small])material.detail(on)
+    for(const material of materials)material.detail(on)
   }
 
   function dispose() {
+    wanted=undefined
     for(const tile of [...tiles.values()]) tile.dispose()
-    for(const resource of [...shapes,whole,card,near,proxy,small,map,shade]) resource.dispose()
+    for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
   }
-  return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,load,get ready(){return ready},detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

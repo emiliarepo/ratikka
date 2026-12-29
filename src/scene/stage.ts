@@ -54,6 +54,7 @@ import {createOptics} from '../render/optics/index.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
+import {packedSheets} from '../town/flora/packed.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW,tunnelLamps} from '../render/gpu/lamplight.js'
 import {cabBeam,type Lamp} from '../render/optics/lamps.js'
@@ -502,7 +503,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
   const options={scene,blendStreets:display.api==='WebGPU',meta,paths,horizon:far,weather:sky,level,screen,
-    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[]),signals:signals.heads}
+    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[]),signals:signals.heads,trees:packedSheets(display)}
   const steps=cityFoundations(options)
   if(idle)await idle()
   let foundation=steps.next()
@@ -512,6 +513,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(launch)await launch
   const city=new CityView(options,foundation.value)
+  void city.flora.load(opening?.season??settings.season)
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
   for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)
@@ -1017,6 +1019,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     note('city tiles')
+    void city.flora.load(opening?.season??settings.season)
     // The menu opens without waiting for the far skyline to download.
     await Promise.all([city.prepare(pos,report,all,gameMode==='menu'?0:undefined),streetP,fleetP])
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})

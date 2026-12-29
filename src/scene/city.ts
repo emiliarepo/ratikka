@@ -58,6 +58,7 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
@@ -109,6 +110,8 @@ export interface CityParts {
   stations?:readonly NonNullable<StationModule['scenery']>[]
   /** The signals that trams obey. */
   signals?:readonly {x:number;z:number}[]
+  /** Ready-made sheets of leaves. */
+  trees?:PackedSheets
   /** Leaves out what the houses hide. */
   screen?:Pick<Screen,'behind'|'keep'>
 }
@@ -226,7 +229,7 @@ type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'e
   'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
-export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
+export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,trees,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
   const piers=paths.piers?createPiers(paths.piers):undefined
   if(piers)paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
   if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
@@ -247,7 +250,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   const eastTrack=atlas&&metro?createEastTracks(metro.directions,metro.stations,fine,atlas.westFormation===true,weather.u):undefined
   const eastLining=atlas?.lining()
   yield
-  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u)
+  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u,trees)
   const skyline=makeHorizon(horizon,weather,flora,true,replacements,level.compact)
   yield
   const bridges=yield* bridgeSteps(paths.bridges,weather)
@@ -958,6 +961,8 @@ export class CityView {
         await pause()
       }
     }finally{this.preparing=false}
+    await this.flora.ready
+    if(this.generation!==generation)return
     if(deferHorizon){
       await this.rata?.prepareTracks(p,pause)
       if(this.generation!==generation)return
