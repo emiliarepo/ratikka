@@ -1872,7 +1872,9 @@ export class Flow{
       const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
       const longTurn=bend&&c.half[i]>3
       const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2+(longTurn?c.half[i]/4:0)):2*reaction
-      const mixed=!!o.stopsAt&&along<.7&&this.kind[k]===TURN
+      const close=!!o.stopsAt&&o.waitingFor===undefined&&along<.7&&(dx*dx+dz*dz<(range+o.h+36)**2)
+      const curve=close&&o.speed>0?o.ahead?.(horizon):undefined
+      const mixed=close&&(bend||!!curve&&Math.abs((curve.x-o.x)*o.tz-(curve.z-o.z)*o.tx)>2*o.w)
       const approach=mixed?36:longTurn?Math.max(2*travel,horizon*o.speed):2*travel
       if(dx*dx+dz*dz>(range+o.h+approach)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
@@ -1909,7 +1911,7 @@ export class Flow{
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
         if(mixed&&!yielding&&o.stopsAt!({x:this.rear[0],y:this.rear[1],z:this.rear[2],tx:this.rear[3],tz:this.rear[5],h:c.half[i],w:flanks[this.make[i]]},36)){
-          if(d<gap){gap=d;lead=0;first=o}
+          if(d-2*o.h<gap){gap=d-2*o.h;lead=0;first=o}
           break
         }
         // The end of an angled tram section can be outside the lane even
