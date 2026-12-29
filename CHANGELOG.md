@@ -1,12 +1,20 @@
 # RATIKKA changelog
 
+## 3.5.0 · 2026-12-29
+
+- On phones, the street ahead loads in an even stream instead of in bursts, so a new street needs less memory at once.
+- Each commuter train has its own driving desk. Tram and train seats show a finer weave, and the rubber floors have ribbed steps and wet footprints in winter.
+- Upper windows reveal furnished rooms with lights coming on in the evening, and balconies change with the season. Nearby trees on phones have round trunks, and sheltered sea bays freeze over in winter.
+- Drivers leave junctions clear while waiting for trams and let the car with a clear way across the tracks go first, so fewer queues lock up.
+- At more than a dozen train stations you walk around walls, posts and glass railings instead of through them. At Huopalahti, lit passages connect the tram stop to the street and both sets of train stairs.
+- Continue keeps your city bike, shift, score and the level you were walking on. Fifteen new posters and a wider choice of ticket inspector replies turn up along the way.
+
 ## 3.4.0 · 2026-12-28
 
 - Ground-floor windows show rooms: stairwells, bikes, laundry, desks, lamps and plants. In the evening some are lit and some are dark.
 - In winter, anglers sit by holes in the ice beside lakeside paths. In summer, watch for goslings near the shore.
 - Little street scenes vary from trip to trip and leave more quiet stretches between them.
 - There is sometimes an extra sofa at Lasipalatsi.
-- On a phone, lines and departures are ready sooner after you ask for a trip.
 - On a computer, moving from the Metro cab to the saloon right after a ride starts no longer stops the picture for up to a second.
 
 ## 3.3.1 · 2026-12-28
