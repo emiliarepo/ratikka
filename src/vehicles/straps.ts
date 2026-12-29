@@ -70,11 +70,11 @@ export class Straps extends Group{
   private get way(){return Math.cos(this.parent?.rotation.y??0)}
   /** Hang each where it has swung to. */
   sway(){
-    const {way,height}=this
+    const {way,height,swings,straps}=this
     for(const {at,rest,each} of this.parts){
       const out=at.array
-      for(const [n,{forward,right}] of this.swings.entries()){
-        const long=PENDULUM*this.straps[n].length/LENGTH
+      for(let n=0;n<swings.length;n++){
+        const {forward,right}=swings[n],long=PENDULUM*straps[n].length/LENGTH
         const x=way*clamp(right/long,-MOST,MOST),z=way*clamp(forward/long,-MOST,MOST)
         for(let i=n*each*3,end=i+each*3;i<end;i+=3){
           const down=height-rest[i+1]
