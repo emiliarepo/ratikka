@@ -57,8 +57,8 @@ export class Shell{
   private readonly lows:readonly Low[]
   constructor(rate:number){
     this.modes=[new Modes(rate,5),new Modes(rate,5)]
-    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.3]])
-    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.3]])
+    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.15]])
+    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.15]])
     this.lows=[0,1,2,3].map(()=>new Low(rate,900))
   }
   hum(input:Float32Array,left:Float32Array,right:Float32Array,scale:number){

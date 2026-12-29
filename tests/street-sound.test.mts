@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
-import {Noise} from '../web/audio/engine/dsp.js'
+import {Band,Noise} from '../web/audio/engine/dsp.js'
 import {Hall,cabin} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
 import {Weather} from '../web/audio/engine/weather.js'
@@ -148,7 +148,7 @@ test('no two sweeps of the wiper are alike',()=>{
     let sum=0
     for(let b=0;b<every;b++){
       left.fill(0)
-      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,wiper:b/every,sweep:1})
+      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,wiper:b/every,sweep:1})
       sum+=left.reduce((all,v)=>all+v*v,0)
     }
     return 10*Math.log10(sum)
@@ -168,23 +168,44 @@ test('the lever clicks from notch to notch, and rests between them',()=>{
   assert.ok(clicks.length<=11)
 })
 test('rain on a car is a wash with soft drops in it, not the crackle of a loose wire',()=>{
-  for(const view of ['cab','saloon'] as const){
-    const {left}=hear(6,()=>({view,weather:'rain',fall:.8})),x=left.subarray(RATE)
+  for(const [view,fall] of [['cab',.8],['cab',.15],['saloon',.8]] as const){
+    const {left}=hear(4,()=>({view,weather:'rain',fall})),x=left.subarray(RATE)
     // Differences keep what is high. Steady noise gives 3 here, and single spikes out of silence gave 97 to 530.
     let second=0,fourth=0
     for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
-    assert.ok(fourth*(x.length-2)/second**2<6,view)
+    assert.ok(fourth*(x.length-2)/second**2<6,`${view} ${fall}`)
   }
 })
+/** What lies above 2 kHz. */
+function bright(x:Float32Array){
+  const band=new Band(RATE,2000,.7)
+  return x.map(v=>band.high(v))
+}
+test('rain hisses on the windscreen, louder when it rains harder or the tram goes faster',()=>{
+  const cab=(fall:number,speed:number)=>hear(3,()=>({view:'cab',weather:'rain',fall,speed})).left.subarray(RATE)
+  const top=(fall:number,speed:number)=>level(bright(cab(fall,speed)))
+  assert.ok(top(.9,0)>top(.2,0)+2)
+  assert.ok(top(.9,11)>top(.9,0)+1)
+  assert.ok(top(.9,8)>level(cab(.9,8))-10)
+})
+test('the wiper is heard when its blade passes, and not where it turns',()=>{
+  const every=1.65,x=bright(hear(8,t=>({view:'cab',weather:'rain',fall:.8,wiper:{at:t%every,sweep:1.6}})).left)
+  const at=(a:number,b:number)=>{
+    let sum=0
+    for(let t=every;t+every<8;t+=every)for(let i=Math.floor((t+a*1.6)*RATE);i<(t+b*1.6)*RATE;i++)sum+=x[i]**2
+    return 10*Math.log10(sum/(b-a))
+  }
+  assert.ok(Math.min(at(.2,.3),at(.7,.8))>at(.47,.55)+3)
+})
 /** How far each pitch from `LOWEST` on, `PITCH` Hz apart, stands above the ones around it, in dB. */
-const LOWEST=240,PITCH=4
+const LOWEST=240,PITCH=4,WINDOW=Float64Array.from({length:8192},(_,i)=>Math.sin(Math.PI*i/8192)**2)
 function tones(x:Float32Array){
-  const n=8192,power=Array.from({length:560},(_,k)=>{
+  const n=WINDOW.length,power=Array.from({length:560},(_,k)=>{
     const c=2*Math.cos(2*Math.PI*(LOWEST+k*PITCH)/RATE)
     let sum=0
     for(let from=0;from+n<=x.length;from+=n){
       let a=0,b=0
-      for(let i=0;i<n;i++){const y=x[from+i]*Math.sin(Math.PI*i/n)**2+c*a-b;b=a;a=y}
+      for(let i=0;i<n;i++){const y=x[from+i]*WINDOW[i]+c*a-b;b=a;a=y}
       sum+=a*a+b*b-c*a*b
     }
     return 10*Math.log10(sum+1e-20)
@@ -195,7 +216,7 @@ function tones(x:Float32Array){
   })
 }
 test('motors and gears climb with the wheels, and fall with them',()=>{
-  const at=(stock:typeof machines[number],speed:number)=>tones(hear(2.2,()=>({stock,view:'cab',speed,traction:.6})).left.subarray(.8*RATE))
+  const at=(stock:typeof machines[number],speed:number)=>tones(hear(1.7,()=>({stock,view:'cab',speed,traction:.6})).left.subarray(.8*RATE))
   for(const stock of ['x54','x34','valmet','sm5'] as const){
     const slow=at(stock,7),fast=at(stock,10.5)
     // What stands out at one speed is looked for at the other, moved by each ratio in turn.

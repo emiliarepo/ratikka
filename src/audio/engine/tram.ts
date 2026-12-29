@@ -462,7 +462,7 @@ export class Tram{
     this.torque=now
     const roll=ramp(v,.2,3)*unit(v/14)
     if(roll>.001){
-      const loud=db(78)*nature.growl*roll*(.5+.5*now),pace=v*(1+.005*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
+      const loud=db(78)*nature.growl*roll*(.5+.5*now),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
       // What is high whistles soon, so it stays behind.
       const dull=(step:number)=>1/(1+(step*rate/1300)**2),twice=.8*dull(2*step),thrice=.35*dull(3*step),pulled=(.3+.7*now)*dull(notch)*(drive?.9:0),steel=m.indoor?1:0
       for(let i=0;i<BLOCK;i++){
