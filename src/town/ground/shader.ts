@@ -648,10 +648,11 @@ export function createGround(u:GroundUniforms){
       const lawn=as4((worn.sample(uv) as unknown as TextureNode)
         .grad(across.mul(.52/LAWN_METRES),down.mul(.52/LAWN_METRES))).ba.toVar()
       const light=lawn.x.sub(.51).mul(1.56).add(1).toVar()
-      // The dry tips gather on thinner patches. Clover stays in the
-      // cooler grass, independently of the repeating blade field.
+      // The thinner patches are fresh green. Only the lightest blade
+      // tips turn yellow, except among the shrubs on a mulched bed.
       const lush=smoothstep(.29,.7,grown(p,1.43).mul(.56).add(stain.mul(.28)).add(speck.mul(.16))).toVar()
-      const cut=mix(vec3(.245,.218,.073),vec3(.039,.118,.043),lush)
+      const fresh=mix(vec3(.085,.19,.038),vec3(.184,.244,.056),smoothstep(.59,.83,lawn.x))
+      const cut=mix(select(id.equal(3),vec3(.245,.218,.073),fresh),vec3(.039,.118,.043),lush)
       const green=mix(cut,vec3(.102,.224,.036),lawn.y.mul(lush)).mul(light)
       const {tread,mark}=tyrePaths(p,across,down)
       const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
