@@ -133,8 +133,7 @@ export function parkedBike(p:LinePose,props:Batch,key:string){
   bicycle(p,props,seed)
 }
 
-export function bicycle(p:LinePose,props:Batch,seed:number){
-  const tube=[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6]
+export function bicycle(p:LinePose,props:Batch,seed:number,tube=[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6]){
   const dir=seed&8?1:-1,z=dir*.25
   const at=(x:number,y:number,d=0)=>xyz(p,dir*x,y,z+d)
   for(const x of [-.51,.51]){

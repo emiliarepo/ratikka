@@ -69,6 +69,8 @@ export function findSpots(rows:readonly StreetRow[],{surface,crossing,ways,entra
 
 /** How likely somebody stands at a window at this hour, from 0 to 1. Most come between work and dinner. */
 export function interest(kind:string,hour:number){
+  // A stall is only there while it sells.
+  if(kind==='market')return .6
   const [open,shut]=kind==='pub'||kind==='restaurant'||kind==='casino'?[11,23]:
     kind==='supermarket'||kind==='convenience'||kind==='cafe'?[8,21]:[9.5,20]
   return hour<open||hour>=shut?0:hour>=15.5&&hour<20?.55:.3
