@@ -192,7 +192,7 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       const intervals=p===moss&&side===1?[[-16,16]]:[[-16,center-1.6],[center+1.6,16]]
       for(const [a,b] of intervals){
         const r=(a+b)/2
-        m.axis(p,r,h+1.72,s+side*2.52,b-a,3.48,.24,0xb9b5ab)
+        m.solid.axis(p,r,h+1.72,s+side*2.52,b-a,3.48,.24,0xb9b5ab)
         m.axis(p,r,h+1,s+side*2.38,b-a,.28,.05,p===sand?0x9f4e3a:blue)
       }
     }

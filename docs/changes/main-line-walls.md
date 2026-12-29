@@ -1,1 +1,1 @@
-You can no longer walk through stair and ramp walls, shelter posts or railings at Tikkurila, Puistola, Hiekkaharju and Tapanila.
+You can no longer walk through walls along stairs, ramps and underpasses or through shelter posts and rails at Tikkurila, Puistola, Hiekkaharju and Tapanila.
