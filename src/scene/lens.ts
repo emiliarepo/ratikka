@@ -212,7 +212,7 @@ export class Lens{
   }
   /** Draw the Metro view and name it. The platform camera of `exterior` stands beside the train at a stop. */
   metro(g:MetroGame,own:MetroCar|undefined,dt:number,paused:boolean,opts:Omit<LensSettings,'touch'>):MetroView|'platform'{
-    const j=g.journey,stock=own?.model.geometry.stock,sight=cabSight(stock),aspect=innerWidth/innerHeight
+    const j=g.journey,stock=own?.model.geometry.stock,aspect=innerWidth/innerHeight
     const wide=opts.fov+(aspect<.82?10:0),zoom=Math.exp(this.wheel)
     if(j.walking){
       const p=j.person,contact=j.mappedWalk?.contact
@@ -247,14 +247,14 @@ export class Lens{
       this.head.ride(this.eye,own.model.sections,own.springs,view==='cab'?driver:g.standing?standing:seated,true)
     else this.head.leave()
     // The instruments stay in the picture. The view widens for them as the driver sits down.
-    const cab=view==='cab',seen=cab?upright(aspect,Math.max(opts.fov,sight.least),sights[stock??'M300']):undefined
+    const cab=view==='cab',seen=cab?upright(aspect,Math.max(opts.fov,cabSight.least),sights[stock??'M300']):undefined
     const sat=1-(j.settling?.movement.left??0)
     if(seen){
       this.eye.position.y+=seen.lift*sat
       this.eye.translateZ(seen.back*sat)
       this.eye.rotateX(-seen.tilt*sat)
     }
-    this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?sight.most:105])
+    this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?cabSight.most:105])
     return view
   }
   walk(g:CameraGame,dt:number,opts:LensSettings){

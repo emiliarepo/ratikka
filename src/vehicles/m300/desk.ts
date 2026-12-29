@@ -4,8 +4,8 @@ import {dashboard} from '../desk/dashboard.js'
 import {dials} from '../desk/dials.js'
 import {RAISED,metroCab,metroPanel,metroTip} from './console.js'
 
-/** The picture from the driver's seat, in degrees. */
-export const cabSight=(stock:MetroStock='M300')=>({least:stock==='M300'?0:65,most:114})
+/** The least and the greatest height of the picture from the driver's seat, in degrees. */
+export const cabSight={least:65,most:114}
 
 export interface DeskState {
   speed: number;
