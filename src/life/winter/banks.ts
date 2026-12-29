@@ -12,6 +12,7 @@ import type {Removed} from '../../town/flora/blades.js'
 import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
 import {Points,type Lines} from '../../core/route.js'
 import {packed,type Sealed} from '../../core/cells.js'
+import {drift} from '../../core/random.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a deck. Without a height, any of them. */
@@ -25,17 +26,6 @@ const STEP=2.7
 const road=new Set([7,22,25]),soft=new Set([0,1,2,3,14,15]),paved=new Set([6,10,11,12,19,23])
 const ways=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
 const TRAM=2.45,TRAIN=2.95
-
-/** Smooth value noise in 0–1, the same for every visit. */
-export function drift(x:number,z:number){
-  const at=(i:number,k:number)=>{
-    let h=Math.imul(i,73856093)^Math.imul(k,19349663)
-    h=Math.imul(h^h>>>13,1274126177)
-    return ((h^h>>>16)>>>0)/4294967296
-  }
-  const i=Math.floor(x),k=Math.floor(z),u=x-i,v=z-k,a=u*u*(3-2*u),b=v*v*(3-2*v)
-  return (at(i,k)*(1-a)+at(i+1,k)*a)*(1-b)+(at(i,k+1)*(1-a)+at(i+1,k+1)*a)*b
-}
 
 const squareOf=(i:number,k:number)=>i+65536*k
 interface Span {points:Points;first:number;end:number;keep:number}
