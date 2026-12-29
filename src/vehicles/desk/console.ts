@@ -1,6 +1,7 @@
 import {initialLevel} from '../../render/levels.js'
 import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
 import {BLACK,GREY,SEAL,bezel,screw} from './fittings.js'
+import {cord,hook} from './belongings.js'
 import {footwell} from './footwell.js'
 
 /** The inside of the front of a vehicle, in metres from its tip. */
@@ -76,6 +77,8 @@ export function cabinet(kit:CabKit,from:number,to:number,floor:number,colour:num
   kit.sheet(2,rows.length,(i,j)=>[i?to:from,...rows[j]])
   kit.use(BLACK,RUBBER)
   kit.on([(from+to)/2,1.332,.47],-Math.PI/2+.24,()=>kit.block(to-from-.12,.15,.004,.001,.02))
+  /** Stand something on the mat, by how far it is from the middle. */
+  return (x:number,draw:()=>void,turn=0)=>kit.on([(from+to)/2+x,1.337,.47],0,draw,turn)
 }
 export function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
   const n=28,rows=[0,.2,.72,.74,.78,.9,.92,.96,1]
@@ -86,27 +89,47 @@ export function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
     return [x,(1-v)*1.352+v*y-(slot?.018:0),back+(z+.012-back)*v,slot?.1:.75-.35*v]
   })
 }
+/** How far a frame turns so that its ground faces from one place to the next. */
+const facing=([x0,,z0]:Point,[x1,,z1]:Point)=>Math.atan2(x1-x0,z1-z0)
+/** The covers of the pillars beside the windscreen, each with a handle for whoever gets up. `hang` draws in a frame on the right one: on a hook at a height, `u` of the way across, or at the lower end of the handle. */
 export function pillars(kit:CabKit,{at,panes,foot,side,top}:Nose,ink=GREY){
-  const [edge,window]=panes,low=side-.08,high=top+.05,rows=15
+  const [edge,window]=panes,low=side-.08,high=top+.05,fine=!initialLevel.compact
   // From the seal of the windscreen, around the padded cover, to the seal of the side window.
   const round=[[0,-.004],[0,.012],[.05,.022],[.16,.036],[.34,.047],[.56,.048],[.78,.038],[.92,.024],[1,.012],[1,-.004]]
   const across=(t0:number,t1:number,y:number,u:number,inward:number):Point=>{
     const a=at(t0,y),b=at(t1,y),dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz)
     return [a[0]+dx*u-dz/l*inward,y,a[2]+dz*u+dx/l*inward]
   }
+  const inside=(y:number,h:number,u=.5)=>across(edge-.043,window+.012,y,u,h)
+  // The cover has two parts, with a dark gap between them.
+  const rows=15,seam=low+(high-low)*.3,steps:(readonly [y:number,deep:number,shade:number])[]=Array.from({length:rows},(_,j)=>[low+(high-low)*j/(rows-1),0,1])
+  if(fine)steps.push([seam-.004,0,.95],[seam-.0014,.005,.2],[seam+.0014,.005,.2],[seam+.004,0,1])
+  steps.sort(([a],[b])=>a-b)
+  const from=Math.min(1.93,top-.38),to=from+.25
   kit.both(()=>{
     kit.use(ink,GRAINED)
-    kit.sheet(round.length,rows,(i,j)=>{
-      const y=low+(high-low)*j/(rows-1),[u,h]=round[i]
-      const [x,,z]=across(edge-.043,window+.012,y,u,h)
-      return [x,y,z,(y<foot+.1?.55:1)*(u===1&&h<0?.4:1),u>.3&&u<.6&&y<2?.35:0]
+    kit.sheet(round.length,steps.length,(i,j)=>{
+      const [y,deep,shade]=steps[j],[u,h]=round[i],[x,,z]=inside(y,h-deep,u)
+      return [x,y,z,shade*(y<foot+.1?.55:1)*(u===1&&h<0?.4:1),u>.3&&u<.6&&y<2?.35:0]
     })
+    if(fine){
+      for(const y of [seam-.03,seam+.03,top-.06])kit.on(inside(y,.0465),0,()=>screw(kit),facing(inside(y,0),inside(y,1)))
+      kit.use(BLACK,RUBBER,.7)
+      kit.tube([inside(from,.04),inside(from+.004,.068),inside(from+.02,.08),inside(to-.02,.08),inside(to-.004,.068),inside(to,.04)],.0088,10,3)
+      for(const y of [from,to])kit.tube([inside(y,.043),inside(y,.056)],.0155,12)
+    }
     kit.use(SEAL,RUBBER)
     for(const [t,lead] of [[edge-.05,-.012],[window+.014,.012]] as const)kit.sheet(6,rows,(i,j)=>{
       const y=low+(high-low)*j/(rows-1),a=i*Math.PI/5,[x,,z]=across(t-Math.abs(lead),t+Math.abs(lead),y,.5-.5*Math.cos(a),.013*Math.sin(a))
       return [x,y,z]
     })
   })
+  function hang(draw:()=>void,[y,u]:readonly [y:number,u:number]=[from+.022,.5]){
+    const turn=facing(inside(y,0,u),inside(y,1,u))
+    if(u===.5)kit.on(inside(y,.08),0,draw,turn)
+    else kit.on(inside(y,.034,u),0,()=>hook(kit,draw),turn)
+  }
+  return {hang}
 }
 /** The lining below the side window and the door, up to the bulkhead. */
 export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink=GREY){
@@ -131,7 +154,25 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
       const [x,,z]=at(window+(end-window)*.93,y)
       return [x-.012,y,z]
     }),.011,6)
+    if(initialLevel.compact)return
+    // The panels are screwed on.
+    const middle=(floor+side-.05)/2
+    on(.47,middle,()=>{
+      kit.use(SEAL,RUBBER)
+      kit.block(.0045,side-.05-floor,.0009,.0002)
+    })
+    for(const u of [.08,.43,.51,.77])for(const y of [side-.1,floor+.14])on(u,y,()=>screw(kit))
   })
+  /** Draw on the wall to the right, or as in a mirror on the left: at a place on the panels, or on the frame of the door. */
+  function on(u:number,y:number,draw:()=>void){
+    const [x0,,z0]=wall(u-.03,y,.0505),[x1,,z1]=wall(u+.03,y,.0505)
+    kit.on(wall(u,y,.0505),0,draw,Math.atan2(z0-z1,x1-x0))
+  }
+  const door=(y:number,draw:()=>void)=>{
+    const [x,,z]=at(end-.02,(side+top)/2)
+    kit.on([x-.06,y,z+.15],0,draw,-Math.PI/2)
+  }
+  return {on,door}
 }
 /** The edge of the roof, and a blind that is pulled down a hand's breadth. A phone ends its picture at the
  * glass, so it has no blind, and an edge only where the windscreen is so low that a phone held sideways sees over it. */
@@ -150,6 +191,28 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
     return [x,y,z+.014]
   }),.011,6,2)
   if(initialLevel.compact)return
+  // The ceiling has a joint, a lamp, and two nozzles that keep the glass free of mist.
+  const front=at(0,ceiling)[2]+.285,along=(f:number)=>front+(back-front)*f
+  const above=(x:number,z:number,draw:()=>void)=>kit.on([x,ceiling-.0004,z],Math.PI/2,draw)
+  above(0,along(.24),()=>{
+    kit.use(SEAL,RUBBER)
+    kit.block(2,.0045,.0009,.0002)
+  })
+  for(const x of [-.78,-.28,.28,.78])for(const s of [-1,1])above(x,along(.24)+s*.03,()=>screw(kit))
+  above(0,along(.42),()=>{
+    kit.use(BLACK,SMOOTH)
+    kit.slab(.36,.13,.02,[[0,0,.5],[0,.011],[.002,.014],[.008,.014],[.0095,.009]],true)
+    kit.use(0xc9c5b6,LAMP,.12)
+    kit.on([0,0,.0085],0,()=>kit.block(.342,.112,.0022,.001,.012))
+    kit.use(BLACK,SMOOTH)
+    for(let i=-4;i<=4;i++)kit.on([i*.036,0,.0105],0,()=>kit.block(.0022,.112,.0028,.0006))
+  })
+  kit.both(()=>above(.56,along(.09),()=>{
+    kit.use(BLACK,SMOOTH,.3)
+    kit.turned([[.05,0,.5],[.05,.005],[.046,.009],[.037,.009],[.034,.002,.3]],24)
+    kit.turned([[.034,.002,.25],[.0003,.002,.2]],24)
+    for(let i=-2;i<=2;i++)kit.on([0,i*.0125,.004],.6,()=>kit.block(2*Math.sqrt(.034**2-(i*.0125)**2)-.003,.0105,.0016,.0005))
+  }))
   // Below a low window frame the blind stays up.
   const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)
@@ -159,6 +222,8 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   kit.use(BLACK,SMOOTH,.6)
   kit.tube([[-w,low,z-.034],[w,low,z-.034]],.0075,8)
   kit.on([0,low-.012,z-.03],0,()=>kit.slab(.07,.02,.005,[[0,-.003],[0,.003],[.002,.005]]))
+  kit.both(()=>kit.on([w+.032,top-.045,z],0,()=>kit.block(.012,.055,.03,.002)))
+  kit.on([w+.018,top-.05,z+.022],0,()=>cord(kit,Math.min(.36,top-1.93)))
 }
 /** The screen of the side cameras hangs beside the right pillar. It is off while the tram drives. One that is `ready` glows faintly over a row of lamps. */
 export function monitor(kit:CabKit,x:number,y:number,z:number,eye:number,ready=false){
@@ -200,12 +265,17 @@ export function surround(kit:CabKit,{paint,sill,lintel}:Wall,skin:Skin,from:numb
     return skin(mid+px+(ox-px)*panel,y+py+(oy-py)*panel,inward)
   }
   // Facing the driver the ring runs the other way round than its panel does.
-  const ring=(rows:readonly (readonly [inset:number,inward:number,panel:number,shade:number])[])=>kit.sheet(n,rows.length,(i,j)=>{
-    const [inset,inward,panel,shade]=rows[j]
-    return [...edge(i,inset,inward,panel),shade] as const
+  const ring=(rows:readonly (readonly [inset:number,inward:number,panel:number,shade:number,worn?:number])[])=>kit.sheet(n,rows.length,(i,j)=>{
+    const [inset,inward,panel,shade,worn]=rows[j]
+    return [...edge(i,inset,inward,panel),shade,worn] as const
   },true)
   kit.use(paint,ENAMEL)
-  ring([[0,.05,1,.75],[0,.052,.25,1],[0,.046,.008,.8]])
+  // Sleeves and gloves have rubbed the paint off along the rubber.
+  ring([[0,.05,1,.75,.12],[0,.052,.25,1,.06],[0,.052,.09,1,.3],[0,.046,.008,.8,.62]])
+  if(!initialLevel.compact)for(let q=0;q<4;q++){
+    const i=q*arc+arc/2,at=edge(i,0,.052,.42)
+    kit.on(at,0,()=>screw(kit),facing(at,edge(i,0,.06,.42)))
+  }
   kit.use(SEAL,RUBBER)
   ring([[-.012,.05,0,.6],[-.004,.058,0,1],[.012,.056,0,1],[.026,.034,0,.9],[.03,.006,0,.4]])
 }

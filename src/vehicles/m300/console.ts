@@ -1,7 +1,9 @@
 import {stockGeometry,type MetroStock} from '../metro-stock.js'
 import {cabKit} from '../desk/kit.js'
+import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {cabinet,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
 import {chrome} from '../desk/dials.js'
+import {cup,mug} from '../desk/fittings.js'
 import {cabMesh} from '../desk/trim.js'
 import {well,type Well} from '../desk/well.js'
 import {metroControls} from './controls.js'
@@ -40,12 +42,15 @@ export function metroCab(stock:MetroStock){
     }
   }
   const kit=cabKit(),desk=well(kit,nose,{...shape,aside:cab.cabX})
-  pillars(kit,nose,lining)
-  flanks(kit,nose,back,lining)
+  const posts=pillars(kit,nose,lining),walls=flanks(kit,nose,back,lining)
+  posts.hang(()=>lanyard(kit))
+  walls.door(2.12,()=>coat(kit,0xb7c21e,true))
+  kit.mirror(()=>walls.on(.75,nose.floor+.36,()=>extinguisher(kit)))
   header(kit,nose,back,lining,(stock==='M100'?3:3.3)-RAISED)
   // Cabinets stand between the desk and the walls. The driver of the oldest trains sits to the left, beside a long one.
-  cabinet(kit,cab.cabX+shape.half-.01,SIDE,nose.floor,shape.cowl)
+  const beside=cabinet(kit,cab.cabX+shape.half-.01,SIDE,nose.floor,shape.cowl)
   cabinet(kit,-SIDE,cab.cabX-shape.half+.01,nose.floor,shape.cowl)
+  beside(-.06,()=>stock==='M100'?mug(kit):cup(kit),.5)
   kit.on([cab.cabX,0,(cab.seatZ0+cab.seatZ1)/2-tip-1.5],0,()=>seat(kit,nose.floor))
   if(stock==='M100')kit.on([cab.cabX,0,0],0,()=>chrome(kit,metroPanel))
   metroControls(stock,kit,desk,metroPanel)

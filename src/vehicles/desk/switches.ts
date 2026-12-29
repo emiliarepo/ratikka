@@ -1,5 +1,5 @@
 import {CLOTH,ENAMEL,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
-import {BLACK,METAL,SEAL,rim} from './fittings.js'
+import {BLACK,METAL,SEAL,paper,rim} from './fittings.js'
 import {label,legend,markOf,type Mark,type Word} from './legends.js'
 
 export const WHITE=0xcfd0c9,YELLOW=0xe0ad22,RED=0xb02a1c,BLUE=0x2c5f9e,GREEN=0x3f9a5c,DARK=0x2b2f33,IVORY=0xcfc7a4,AMBER=0xc98325
@@ -104,8 +104,7 @@ export function sheet(kit:Kit,w:number,h:number){
   kit.fit('timetable')
   kit.use(0x2a2e31,SMOOTH)
   kit.block(w+.022,h+.03,.004,.0012,.006)
-  kit.use(0xa9a69b,CLOTH)
-  kit.print(0,-.004,w,h,.0052,legend.sheet)
+  kit.on([0,h/2-.004,.0052],0,()=>paper(kit,w,h,legend.sheet))
   kit.use(METAL,STEEL)
   kit.on([0,h/2+.002,.0056],0,()=>kit.block(w*.45,.014,.004,.0012))
 }

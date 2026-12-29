@@ -11,7 +11,7 @@ import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
-import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
 
@@ -50,6 +50,11 @@ function surface(at:V3,facing:V3){
       const a=grain(laid),b=grain(laid.yx.add(17.3))
       n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
       base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
+    })
+    // Old paint has gone where hands and boots rub, down to the primer and then to the steel.
+    If(isKind(ENAMEL).and(worn.greaterThan(.02)),()=>{
+      const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
+      base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
     })
     const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.

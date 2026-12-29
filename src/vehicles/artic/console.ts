@@ -1,6 +1,7 @@
 import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
 import {BLACK,GREY,cup,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip} from '../desk/fittings.js'
+import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {consoles} from '../desk/knees.js'
 import {legend} from '../desk/legends.js'
 import {tile} from '../desk/switches.js'
@@ -31,12 +32,16 @@ function column(kit:CabKit){
 /** The cab of an Artic. It ends at `back`, in metres from the tip. */
 export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hood'>,back:number){
   const kit=cabKit(),desk=bench(kit,nose,articPanel,{desk:GREY,lining:GREY,width:1.05})
-  pillars(kit,nose)
-  flanks(kit,nose,back)
+  const posts=pillars(kit,nose),walls=flanks(kit,nose,back)
   header(kit,nose,back)
   const [x0,,z0]=nose.at(nose.panes[0],1.72)
   monitor(kit,x0-.085,1.72,z0+.1,driverSeat.z)
   seat(kit,nose.floor)
+  walls.on(.7,nose.floor+.36,()=>extinguisher(kit))
+  kit.mirror(()=>{
+    posts.hang(()=>lanyard(kit),[1.84,.2])
+    walls.door(2.12,()=>coat(kit,0x1b2433))
+  })
   const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>desk.on(x,v,()=>kit.control(action,{travel:[0,0,-.0022]},draw))
   for(const x of [-1,1])kit.on([x*articPanel.step/2,panel.y,panel.z],-panel.lean,()=>column(kit))
   const plate=(x:number,w:number)=>desk.on(x,.48,()=>{
@@ -97,7 +102,8 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     reach(2,2,()=>key(kit,0x26292b,legend.light,.036))
     for(const [i,colour] of [white,amber,white].entries())reach(i,3,()=>key(kit,colour,undefined,.034))
   })
-  kit.on([-.9,1.36,.6],0,()=>cup(kit),.7)
+  // On the ledge behind the right wing, before the pillar.
+  kit.on([.9,1.36,.6],0,()=>cup(kit),.7)
   kit.on([.36,1.345,.95],-Math.PI/2+.05,()=>kit.rest('desk',.12))
   // The running sheet lies on a mat on the ledge below the screens.
   kit.on([0,1.3422,.907],-Math.PI/2+.1,()=>{

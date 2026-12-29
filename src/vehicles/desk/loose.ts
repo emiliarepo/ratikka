@@ -49,7 +49,11 @@ class Thing{
     this.rings=this.loose.slack==='coffee'?clamp(this.swings[0].balance.up*RINGS,-HIGH,HIGH):0
     this.lift=this.loose.slack==='paper'?draught*LIFT:0
     sum+=(Math.abs(this.rings)+this.lift)*20
-    const moves=sum>STILL||this.shown>STILL
+    if(sum<STILL){
+      for(const {lean} of this.swings)lean.x=lean.z=0
+      this.rings=this.lift=sum=0
+    }
+    const moves=sum+this.shown>0
     this.shown=sum
     return moves
   }
@@ -102,14 +106,17 @@ export class LooseThings implements Load{
   constructor(loose:readonly Loose[],copy:(name:'position'|'normal',of:Loose)=>Float32Array){
     this.things=loose.map(one=>new Thing(one,{position:copy('position',one),normal:copy('normal',one)}))
   }
-  rest(){for(const {swings} of this.things)for(const {balance} of swings)balance.rest()}
+  rest(){
+    this.time=0
+    for(const {swings} of this.things)for(const {balance} of swings)balance.rest()
+  }
   push(dt:number,forward:number,right:number,up:number){
     this.time+=dt
     for(const {swings} of this.things)for(const {balance} of swings)balance.push(dt,forward,right,up)
   }
-  /** The heater blows for a while and then not. */
+  /** The heater blows for a while and then not, and never at first. */
   get draught(){
-    const t=this.time,gust=Math.max(0,Math.sin(t*.61)+Math.sin(t*.37+1.3)-.7)/1.3
+    const t=this.time,gust=Math.max(0,Math.sin(t*.61)+Math.sin(t*.37)-.7)/1.3
     return gust*(.62+.24*Math.sin(t*8.3)+.14*Math.sin(t*21))
   }
 }
