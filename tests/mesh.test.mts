@@ -106,7 +106,7 @@ test('station offsets use unit tangents and both rails fit by plane intersection
 
 test('bridge batches retain graded faces and linear tint within six shading bytes per vertex',()=>{
   const root=new Group(),mat=new MeshStandardMaterial()
-  const m=batch('grade',root,{plain:mat,fine:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
+  const m=batch('grade',root,{plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
   const tint=new Color(0x995646)
   m.quad([0,0,0],[0,0,1],[4,3,1],[4,3,0],tint)
   for(let x=4;x<4+16384;x++)m.quad([x,3,0],[x,3,1],[x+1,3,1],[x+1,3,0],0xffffff)
@@ -137,7 +137,7 @@ test('cable deck, supports and tower pack matching vertex channels and valid ind
   const b:RenderBridge={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
     points:Array.from({length:53},(_,i)=>[i*10,8,0,1,0])}
   const group=new Group(),mat=new MeshStandardMaterial()
-  const materials={plain:mat,fine:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat}
+  const materials={plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat}
   assert.ok(b.pylon!==undefined)
   const m=batch(b.name,group,materials,frame(b,b.pylon)(0))
   deck(b,m);supports(b,m);tower(b,m);m.finish()

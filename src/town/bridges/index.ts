@@ -31,7 +31,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const plain=material()
   const materials={
-    plain, fine:plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, fine:plain, stay:plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
@@ -49,12 +49,18 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
     yield
   }
   const fine=group.children.filter((o):o is Mesh=>o instanceof Mesh&&o.name.endsWith(' / fine')),eye=new Vector3()
+  // The cables stay as long as the fine work around them, whose box reaches farther.
+  const stays=new Map(fine.map(mesh=>[mesh,group.getObjectByName(mesh.name.replace(/fine$/,'stay'))]))
   function update({time=0,night=0,weather:sky}:Lighting={},camera?:Camera){
     if(camera){
       eye.setFromMatrixPosition(camera.matrixWorld)
       const reach=FINE*camera.projectionMatrix.elements[5]/WIDE
       // A bridge stands where it was built.
-      for(const mesh of fine)mesh.visible=mesh.geometry.boundingBox!.distanceToPoint(eye)<reach
+      for(const mesh of fine){
+        const stay=stays.get(mesh)
+        mesh.visible=mesh.geometry.boundingBox!.distanceToPoint(eye)<reach
+        if(stay)stay.visible=mesh.visible
+      }
     }
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}
     materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*4.3

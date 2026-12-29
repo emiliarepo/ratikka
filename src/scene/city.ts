@@ -55,6 +55,7 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import {drawInStretches} from '../render/stretches.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
@@ -505,6 +506,7 @@ export class CityView {
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
+    for(const {group} of [this.bridges,{group:this.crossings.root},this.rata,this.pasila].filter(model=>!!model))drawInStretches(group,mobile)
     // Subtrees with runtime child additions or moving lifts stay walked.
     for(const g of [
       this.crossings.root,this.rata?.group,this.terrain.distant,this.university.group,
