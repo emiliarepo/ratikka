@@ -112,6 +112,7 @@ import {westernTracks} from '../web/scene/west-extension.js'
 import {archivedTrunk} from './fixtures/metro-trunk.mjs'
 import {metroService} from '../web/travel/metro/service.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
+import {metroTrip} from '../web/ui/guidance.js'
 const supplement=process.env.METRO_WEST_FILE
 test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{skip:!supplement},async()=>{
   const trunk=await archivedTrunk()
@@ -200,6 +201,8 @@ test('Kivenlahti through trains and Tapiola turnbacks follow the archived week',
       journey.advance(call.depart+journey.train!.offset-5-journey.clock,{})
       assert.equal(journey.station.id,stops[i].station)
       assert.equal(journey.train?.doors,1)
+      const trip=metroTrip(journey)
+      assert.equal(trip.last,i===stops.length-1,line+' at '+trip.name+' · '+trip.status)
     }
   }
 })
