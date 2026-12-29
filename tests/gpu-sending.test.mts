@@ -8,21 +8,22 @@ function setup(){
   const held=new Map<object,{version?:number}>(),sent:object[]=[],landed:(()=>void)[]=[]
   const get=(of:object)=>{let it=held.get(of);if(!it)held.set(of,it={});return it}
   const books:Books={
-    _attributes:{get,update(of){sent.push(of);get(of).version=1}},
-    _textures:{get,updateTexture(of){sent.push(of);get(of).version=1}},
+    _attributes:{has:of=>held.has(of),update(of){sent.push(of);get(of).version=1}},
+    _textures:{has:of=>held.has(of),get,updateTexture(of){sent.push(of);get(of).version=1}},
   }
   const sending=new Sending(books,()=>new Promise(resolve=>landed.push(resolve)))
   const shape=(mb:number)=>new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Uint8Array(mb*MB),1))
   const send=(...shapes:T.BufferGeometry[])=>{for(const g of shapes)books._attributes.update(g.getAttribute('position'),1)}
   const land=async()=>{for(const f of landed.splice(0))f();await new Promise(setImmediate)}
-  return {books,sending,shape,send,land,o:new T.Object3D()}
+  return {held,books,sending,shape,send,land,o:new T.Object3D()}
 }
 
 test('a frame sends a megabyte, and the rest waits for the next',()=>{
-  const {sending,shape,send,o}=setup(),[a,b,c]=[shape(.75),shape(.5),shape(.5)]
+  const {sending,shape,send,held,o}=setup(),[a,b,c]=[shape(.75),shape(.5),shape(.5)]
   assert.equal(sending.shape(o,a),false)
   send(a)
   assert.equal(sending.shape(o,b),true)
+  assert.equal(held.has(b.getAttribute('position')),false,'a question leaves nothing behind')
   assert.equal(sending.shape(o,a),false,'it is on the card already')
   sending.step()
   assert.equal(sending.shape(o,b),false)

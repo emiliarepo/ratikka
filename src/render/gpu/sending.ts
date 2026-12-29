@@ -11,10 +11,10 @@ const WAY=3*2**20
 /** Bytes that one frame may send. A card that is quick to take them gets 60 MB a second at 60 frames, and 30 at 30. */
 const FRAME=2**20
 
-/** Three's books on what the graphics card holds. */
+/** Three's books on what the graphics card holds. `get` opens an empty entry, on which Three fails when the shape goes. */
 export interface Books {
-  _attributes:{get(of:object):{version?:number};update(of:object,kind:number):void}
-  _textures:{get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):void}
+  _attributes:{has(of:object):boolean;update(of:object,kind:number):void}
+  _textures:{has(map:Texture):boolean;get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):void}
 }
 const lists=(o:Object3D,{attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[],
   ...o instanceof InstancedMesh?[o.instanceMatrix,...o.instanceColor?[o.instanceColor]:[]]:[]]
@@ -39,12 +39,12 @@ export class Sending {
   constructor(private readonly books:Books,private readonly arrived:()=>Promise<void>){
     const {_attributes,_textures}=books,{update}=_attributes,{updateTexture}=_textures
     _attributes.update=(list,kind)=>{
-      const fresh=_attributes.get(list).version===undefined
+      const fresh=!_attributes.has(list)
       update.call(_attributes,list,kind)
       if(fresh&&'array' in list)this.frame+=sizeOf(list as BufferAttribute)
     }
     _textures.updateTexture=(map,...rest)=>{
-      const fresh=!map.isRenderTargetTexture&&_textures.get(map).version===undefined?weight(map):0
+      const fresh=!map.isRenderTargetTexture&&!(_textures.has(map)&&_textures.get(map).version!==undefined)?weight(map):0
       updateTexture.call(_textures,map,...rest)
       this.frame+=fresh
     }
@@ -57,7 +57,7 @@ export class Sending {
   /** Must this shape wait? One that is on the card already never does. */
   shape(o:Object3D,shape:BufferGeometry){
     let bytes=0
-    for(const list of lists(o,shape))if(this.books._attributes.get(list).version===undefined)bytes+=sizeOf(list as BufferAttribute)
+    for(const list of lists(o,shape))if(!this.books._attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
     return bytes>0&&this.waits(bytes)
   }
   picture(map:Texture){return this.waits(weight(map))}
