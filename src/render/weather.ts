@@ -434,13 +434,16 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
       }
       if(webGPU(renderer)){
-        const rake=u.raking.value*(1-clearDay)
+        const rake=u.raking.value*(1-clearDay),known=rake*u.bounced.value
         // When the sun passes below the rooftops the west sky still lights the street.
         fill.groundColor.lerp(color(0xffba79),.67*rake)
         fill.color.lerp(color(0x86b4ff),.78*rake)
-        fill.intensity*=1+.48*rake
+        // Where nothing knows what the houses in the sun send back, the sky has to stand in for them.
+        fill.intensity*=1+.48*(rake-known)
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
+        // The gold of a low sun. It belongs to the sun, so that walls, trams and people share it, and the grid carries it into the shade.
+        sun.color.multiply(color(0xffffff).setRGB(1+1.01*known,1+.57*known,1+.18*known))
         fill.color.lerp(color(0xb9d8ff),.46*rake)
       }
       sun.intensity*=1-.8*lid

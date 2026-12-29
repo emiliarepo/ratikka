@@ -442,6 +442,18 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
 
+test('by day the grid alone knows the shade, and a low sun has the gold that walls once added for themselves',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number,weather:Weather,eye=true)=>{
+    own.update({season:'winter',weather,hour,time:0},{position:driver},forward,{...post,eye})
+    return {known:own.u.bounced.value,gold:own.sun.color.r*own.sun.intensity,blue:own.sun.color.b*own.sun.intensity,shade:own.fill.intensity}
+  }
+  const low=at(12.3,'clear'),plain=at(12.3,'clear',false)
+  assert.ok(low.known>.9&&at(12.3,'overcast').known>.9&&plain.known===0)
+  assert.ok(low.gold>1.6*plain.gold&&low.blue<1.3*plain.blue)
+  assert.ok(low.shade<.8*plain.shade)
+  assert.equal(at(23,'clear').known,0)
+})
+
 test('a hall just under the street keeps the light of its lamps by day, as a deep platform does',()=>{
   const phone={...post,post:false,eye:false}
   const shown=(mode:Lighting,at:{hour?:number;below?:number;roof?:number})=>{
