@@ -51,7 +51,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),
+  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),ice:hold('groundIce'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -209,6 +209,7 @@ export function createGround(u:GroundUniforms){
     spec.assign(0)
     look.lean.assign(vec2(0))
     look.drift.assign(1)
+    look.ice.assign(0)
     look.tar.assign(0)
     look.flood.assign(0)
     moisture.assign(0)
@@ -722,7 +723,8 @@ export function createGround(u:GroundUniforms){
       const pressure=mark.add(speck.sub(.5).mul(.12)).toVar()
       const lip=smoothstep(.11,.2,pressure).sub(smoothstep(.24,.34,pressure))
       const cut=smoothstep(.36,.44,pressure)
-      albedo.mulAssign(one.add(lip.mul(.36).sub(cut.mul(.33)).mul(snow).mul(close)))
+      look.ice.assign(cut.mul(snow).mul(close))
+      albedo.mulAssign(one.add(lip.mul(.32).sub(cut.mul(.18)).mul(snow).mul(close)))
     })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
@@ -732,7 +734,8 @@ export function createGround(u:GroundUniforms){
       const weight=mark.add(crust.mul(.39)).toVar()
       const trough=smoothstep(.39,.57,weight)
       const bank=one.sub(smoothstep(.02,.12,abs(weight.sub(.23))))
-      const broken=bank.mul(.4).sub(trough.mul(.24)).add(crust.mul(.72))
+      look.ice.assign(trough.mul(snow).mul(close))
+      const broken=bank.mul(.36).sub(trough.mul(.17)).add(crust.mul(.62))
       look.drift.assign(one.add(broken.mul(snow).mul(close)))
     })
     // Adjacent steps share a winding centre line. Each sole has a
@@ -1025,7 +1028,9 @@ export function createGround(u:GroundUniforms){
     // shoulder scatter it. Wet paving below has its own reflection.
     const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
     const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
-    const sheen=skin.mul(facing).mul(near).mul(one.sub(lies)).mul(one.sub(look.soaked))
+    // At a shallow angle the wheel tracks catch a narrow patch of sky.
+    // Snow between the wheels stays matt.
+    const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))
     const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))

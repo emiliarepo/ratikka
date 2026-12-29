@@ -1,7 +1,7 @@
 import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
-import {SIZE,cellKey,surfaceId,type Tile} from './spatial.js'
+import {SIZE,cellKey,offset,surfaceId,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE*2)
@@ -165,9 +165,48 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
   }
 }
 
-const loaded=new Map<string,Tile|undefined>()
+interface Door extends Point {nx:number;nz:number}
+interface Walks {
+  entrances:{get(tile:Tile):readonly Door[]|undefined}
+  stops:readonly {d:Pick<Platform,'side'|'width'|'points'>}[]
+}
+const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[]}>()
+
+// Follow the normal of a real threshold or the end of a platform out
+// to the trodden pavement. Never continue the path across traffic.
+function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,north:number){
+  function walk(x:number,z:number,dx:number,dz:number,width:number){
+    if(Math.abs(x-west-RADIUS)>RADIUS+6||Math.abs(z-north-RADIUS)>RADIUS+6)return
+    for(let i=0;i<14;i++){
+      const step=i*.43+.29,a=x+step*dx,b=z+step*dz
+      const tile=tiles.get(cellKey(a,b))
+      if(!tile)break
+      const id=surfaceId(tile,a,b)
+      if(id===7||id===8||id===13||id===22||id===24||id===25)break
+      const u=(a-west)*SCALE,v=(b-north)*SCALE
+      const sway=Math.sin(step*1.1)*.52
+      const use=.94-.03*i
+      stamp(u-dz*sway,v+dx*sway,width,use,1)
+      const foot=(i%2?1:-1)*width*.72
+      stamp(u-dz*foot,v+dx*foot,1.26,use*.84,1)
+    }
+  }
+  for(const {doors} of loaded.values())if(doors)for(const [i,d] of doors.entries()){
+    if(i%16===0)yield
+    walk(d.x,d.z,d.nx,d.nz,3.55)
+  }
+  for(const [i,{d}] of walks.stops.entries()){
+    if(i%64===0)yield
+    for(const sign of [-1,1]){
+      const p=d.points[sign<0?0:d.points.length-1]
+      if(!p||Math.abs(p[0]-west-RADIUS)>RADIUS+12||Math.abs(p[2]-north-RADIUS)>RADIUS+12)continue
+      const [x,,z]=offset(p,d.side*(1.35+d.width*.5))
+      walk(x,z,p[3]*sign,p[4]*sign,4.8)
+    }
+  }
+}
 let hasTread=false
-function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails){
+function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails,walks?:Walks){
   const west=x-RADIUS,north=z-RADIUS
   loaded.clear()
   data.fill(0)
@@ -175,7 +214,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   for(let i=Math.floor(west/SIZE);i<=Math.floor((west+rutSpan)/SIZE);i++)
     for(let k=Math.floor(north/SIZE);k<=Math.floor((north+rutSpan)/SIZE);k++){
       const key=i+'_'+k,tile=tiles.get(key)
-      loaded.set(key,tile)
+      loaded.set(key,{tile,doors:winter&&tile?walks?.entrances.get(tile):undefined})
       if(!tile)continue
       const dx=tile.x-west,dz=tile.z-north
       for(const street of cachedStreets(tile.streets)){
@@ -187,6 +226,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
     }
   yield
   yield* draw(roads,winter)
+  if(winter&&walks)yield* approaches(tiles,walks,west,north)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
   hasTread=winter
   rutCentre.value.set(x,z)
@@ -196,15 +236,15 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false,rails?:Rails){
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false,rails?:Rails,walks?:Walks){
   if(!pending){
     const centre=rutCentre.value
     if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&winter===hasTread){
       let changed=false
-      for(const [key,tile] of loaded)if(tiles.get(key)!==tile)changed=true
+      for(const [key,{tile,doors}] of loaded)if(tiles.get(key)!==tile||winter&&tile&&walks?.entrances.get(tile)!==doors)changed=true
       if(!changed)return true
     }
-    pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails)
+    pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails,walks)
   }
   const until=performance.now()+.45
   do{

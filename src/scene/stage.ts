@@ -623,6 +623,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
   const streetLife=pavement(city,track.furniture,game.solids)
+  const walks={entrances:city.buildings.entrances,stops:track.furniture}
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
@@ -1262,7 +1263,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
-    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0,track.trackBed)
+    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0,track.trackBed,walks)
     const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)

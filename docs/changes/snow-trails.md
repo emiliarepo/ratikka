@@ -1,1 +1,1 @@
-Boot prints cross snowy pavements on phones, and the wheels of passing traffic leave darker tracks between ridges of loose snow.
+In winter, boot prints and trodden paths lead to doors and tram stops, and polished wheel tracks run between ridges of loose snow.

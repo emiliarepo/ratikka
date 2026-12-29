@@ -209,6 +209,28 @@ test('winter adds a trodden path beyond each kerb without changing the carriagew
   }
 })
 
+test('winter paths reach platform ends and doors that arrive after the street',()=>{
+  const t=tile({streets:[]},6),tiles=new Map([[t.key,t]]),at={x:90,z:70}
+  const entrances=new WeakMap<Tile,{x:number;z:number;nx:number;nz:number}[]>()
+  const walks={entrances,stops:[{d:{side:1,width:3.3,points:[[80,0,74,1,0],[100,0,74,1,0]]}}]} satisfies NonNullable<Parameters<typeof wheelTracks>[4]>
+  const draw=(winter:boolean)=>{
+    for(let i=0;i<100;i++)if(wheelTracks(tiles,at,winter,undefined,walks))return
+    assert.fail('wear map did not finish')
+  }
+  const path=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+256+4*(x-at.x))+1]
+  draw(true)
+  assert.ok(path(78,77)>125&&path(102,77)>125)
+  assert.equal(path(90,77),0)
+  assert.equal(path(90,65),0)
+  for(let x=85;x<95;x++)t.ground[68*t.dim+x+1]=7
+  entrances.set(t,[{x:90,z:64,nx:0,nz:1}])
+  draw(true)
+  assert.ok(path(90,65)>125)
+  assert.equal(path(90,69),0)
+  draw(false)
+  assert.equal(path(90,65)+path(78,77),0)
+})
+
 test('turns fade at a crossing while the main tyre paths pass through',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   const depth=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+Math.floor(256+4*(x-at.x)))]
