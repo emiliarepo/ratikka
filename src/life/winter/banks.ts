@@ -241,7 +241,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // The next tile carries on from its edge.
     const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
     const end=!edge&&!(onward.get(h)?.length&&after.has(h))
-    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,high:end?0:h.high,wide:end?h.wide*.74:h.wide}
+    // The blade sheds a load every few metres. Sink the lightest
+    // stretches into the ground, keeping the links across the gaps.
+    const load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-.21)/.57))
+    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,
+      y:h.y-Math.max(0,.27-load),high:end?0:h.high*(.46+1.15*load),wide:h.wide*(end?.74:.72+.28*load)}
     set.set(h,out)
     return out
   }
@@ -303,8 +307,8 @@ function ridge(steps:number,profile:readonly (readonly [number,number])[]){
   return {position:new Float32Array(position),normal:new Float32Array(normal),index}
 }
 // Steep where the blade cut it, slumped on the far side.
-const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.76,.36],[-.56,.84],[-.28,1],[.12,.91],[.53,.61],[1.23,.32],[1.9,0]]
-const plain:readonly (readonly [number,number])[]=[[-1,0],[-.56,.84],[-.15,1],[.96,.43],[1.9,0]]
+const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.58,.85],[-.29,1],[.16,.9],[.62,.49],[1.02,.21],[1.43,.34],[1.9,0]]
+const plain:readonly (readonly [number,number])[]=[[-1,0],[-.51,.94],[-.11,1],[1.1,.38],[1.9,0]]
 // From afar a bank is a low roof. The others settle into this shape before it takes over.
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
@@ -341,12 +345,15 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
     const slab=clods(place.xz,.39).toVar()
     const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar()
-    // Keep the foot buried and the plough face continuous along the kerb.
-    const height=p.y.mul(high).mul(crust.mul(slab.x).mul(.52).add(1)).sub(.12).toVar()
+    // The blade shaves one face smooth. The other tumbles into
+    // clods, some of them lying apart from the bank at the foot.
+    const rough=crust.mul(smoothstep(-.63,1.27,p.z)).toVar()
+    const height=p.y.mul(high).mul(rough.mul(slab.x).mul(1.76).add(1)).sub(.12).toVar()
     place.y.addAssign(height.sub(one.sub(p.y).mul(one.sub(p.y)).mul(.1)))
-    place.xz.addAssign(side.mul(crust).mul(slab.y).mul(.23))
+    place.xz.addAssign(side.mul(rough).mul(slab.y).mul(.25))
     at.assign(place)
-    rise.assign(height)
+    // Carry the wash line along the blade, fading it out over the back.
+    rise.assign(height.add(smoothstep(-.76,.21,p.z).mul(.24)).add(slab.z.mul(.055)))
     return place
   })():Fn(()=>{
     at.assign(positionLocal)
@@ -357,15 +364,12 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
-    // Road spray stains the foot, leaving the rolled crest clean.
-    const foot=rise.add(coarse.sub(.5).mul(.15)).add(fine.sub(.5).mul(.07))
-    const grit=vec3(.23,.193,.162).mul(coarse.mul(.74).add(fine.mul(.58)).add(.44))
-    return mix(grit,tone,smoothstep(-.018,.14,foot))
+    return mix(vec3(.48,.43,.38),tone,smoothstep(-.036,.19,rise))
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
     return normalize(normalize(normalViewGeometry)
-      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.56).div(length(positionView).mul(.12).add(1))))
+      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.34).div(length(positionView).mul(.12).add(1))))
   })()
   return steady(material)
 }
