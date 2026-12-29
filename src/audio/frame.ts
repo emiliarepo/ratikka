@@ -3,11 +3,12 @@ import type {Rave} from '../life/encounters/popups.js'
 import type {Call} from './engine/nature.js'
 import type {Kind} from './engine/packet.js'
 import type {Floor} from './engine/people.js'
+import type {Drum} from './engine/rain.js'
 import type {Wheels} from './engine/road.js'
 import type {Machine} from './engine/tram.js'
 
 export type TramVoice=Machine
-export type {Call,Floor,Wheels}
+export type {Call,Drum,Floor,Wheels}
 /** Something in the city that makes a sound, and where it is from the ears: metres to the right, up and ahead. */
 export interface Placed {
   /** The same for as long as it is the same thing. */
@@ -49,6 +50,11 @@ export interface Room {
   walls:readonly number[]
   /** Leaves around the ears, from 0 to 1. */
   leaves:number
+  /** How much of the rain something overhead keeps off the ears, from 0 to 1, and what the rain drums on there. */
+  roof?:number
+  drum?:Drum
+  /** How near a parked car stands, whose tin rings under the drops, from 0 to 1. */
+  tin?:number
 }
 export interface SoundFrame {
   stock?:TramVoice
