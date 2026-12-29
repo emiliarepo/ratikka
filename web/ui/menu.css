@@ -77,7 +77,7 @@
 }
 @media(orientation:portrait),(max-height:540px),(max-width:760px){
  #menu-bar{top:auto;left:var(--edge);right:var(--edge);bottom:var(--safe-b);max-width:420px;justify-content:space-between;gap:0}
- #menu-bar .tool.text{white-space:normal;overflow-wrap:anywhere;padding:0 var(--space-2);font-size:clamp(var(--text-2),3.7vw,var(--text-3));letter-spacing:-.02em}
+ #menu-bar .tool.text{white-space:normal;min-width:min-content;padding:0 var(--space-2);font-size:clamp(var(--text-2),3.7vw,var(--text-3));letter-spacing:-.02em}
  #menu-bar #tramdle,#foot [data-do=full]{display:none}
  #title-motion{position:fixed;top:max(var(--safe-t),4.8vh);right:var(--edge)}
  #journeys{bottom:calc(var(--safe-b) + var(--tap) + var(--space-4))}
