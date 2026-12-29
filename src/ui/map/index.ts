@@ -209,6 +209,9 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     root.append(el);return el
   }
   const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
+  base.setAttribute('aria-hidden','true')
+  live.setAttribute('role','button')
+  live.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight Home Enter')
   live.tabIndex=0;live.setAttribute('aria-label','Route map')
   const credit=document.createElement('a')
   credit.href='../data.html'
@@ -297,6 +300,8 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     if(!w||!h||!changed&&base.width)return
     Object.assign(view,{w,h,dpr})
     left=cover.left;low=cover.bottom
+    root.style.setProperty('--map-x',(w+left)/2+'px')
+    root.style.setProperty('--map-y',(h-low)/2+'px')
     credit.style.left=left+13+'px';credit.style.bottom=low+5+'px';panel.style.bottom=low+14+'px'
     for(const canvas of [base,live]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)

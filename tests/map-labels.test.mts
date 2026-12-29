@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route} from '../web/core/route.js'
+import {gestures} from '../web/ui/map/input.js'
 import {createMap} from '../web/ui/map/index.js'
 
 type XY=[number,number]
@@ -18,9 +19,11 @@ function set(name:string,value:unknown){Object.defineProperty(globalThis,name,{v
 /** A canvas that only remembers the line names written on it. */
 class Canvas {
   width=0;height=0;clientWidth=0;clientHeight=0;childElementCount=0;tabIndex=0
-  style:Record<string,string>={};dataset:Record<string,string>={};classList={toggle(){},add(){}}
+  style={setProperty(){}};dataset:Record<string,string>={};classList={toggle(){},add(){}}
   marks:Mark[]=[]
   children:Canvas[]=[]
+  onclick?:(e:unknown)=>void
+  onkeydown?:(e:unknown)=>void
   onwheel?:(e:unknown)=>void
   onpointerdown?:(e:unknown)=>void
   onpointermove?:(e:unknown)=>void
@@ -195,3 +198,19 @@ for(const [place,network] of nets){
     }
   })
 }
+
+test('Enter picks the centre of the uncovered map once and leaves browser shortcuts alone',()=>{
+  set('matchMedia',()=>({matches:false}))
+  set('cancelAnimationFrame',()=>{})
+  const canvas=new Canvas(),points:XY[]=[]
+  gestures(canvas as unknown as HTMLCanvasElement,{x:0,z:0,w:800,h:600,k:1},
+    ()=>{},(u,v)=>points.push([u,v]),()=>{},()=>[1000,580])
+  const enter={key:'Enter',preventDefault(){}}
+  canvas.onkeydown?.(enter)
+  canvas.onkeydown?.({...enter,repeat:true})
+  canvas.onkeydown?.({...enter,ctrlKey:true})
+  canvas.onclick?.({detail:1})
+  assert.deepEqual(points,[[500,290]])
+  canvas.onclick?.({detail:0})
+  assert.deepEqual(points,[[500,290],[500,290]])
+})
