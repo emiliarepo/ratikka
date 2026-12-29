@@ -152,9 +152,10 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   // The open-air light balance cuts the sky at noon. Down between
   // buildings the missing half of the sky is a lit wall. It returns
   // diffuse daylight even under cloud. Use roofs alone, never trees.
-  const street=smoothstep(.24,.52,t.r).mul(smoothstep(.69,.94,t.r).oneMinus()).mul(lower)
+  const storeys=normal?smoothstep(5,21,height).oneMinus():lower
+  const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
-  const reflected=mix(vec3(.69,.69,.65),vec3(1.74,1.49,1.16),u.sunBright).mul(noon)
+  const reflected=mix(vec3(1.26,1.24,1.14),vec3(2.38,2.1,1.77),u.sunBright).mul(noon)
   const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
   return {fill:mix(vec3(1),fill,reach),visible:t.r.mul(coverage).oneMinus()}
 }

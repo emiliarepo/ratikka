@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3,output,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
-import {shopGlazing} from '../../../render/rainlight/shaders.js'
+import {shopGlazing,tones} from '../../../render/rainlight/shaders.js'
 import {showing,streetSeen} from '../../streets/furniture/shader.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
@@ -38,6 +38,7 @@ const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
 // Where a pane lies in its shop: metres along it and above its floor, its width, and what it sells. Panes without a room hold -1.
 const place=varying(attribute<'vec4'>('room','vec4')) as unknown as Node<'vec4'>
 const seenRoom=property('vec3','shopSeen')
+const daylight=smoothstep(.31,.65,tones.sunDir.y)
 /** Distant shops fade back to the drawing. It runs before the glow, which reads it too. */
 const behind=(rich?:Node<'float'>)=>Fn(()=>{
   seenRoom.assign(sheetColour)
@@ -51,6 +52,10 @@ const behind=(rich?:Node<'float'>)=>Fn(()=>{
     const reveal=smoothstep(0,.15,rim).mul(-.48).add(1)
     seenRoom.assign(mix(room.mul(reveal),sheetColour,smoothstep(reach.mul(.4),reach,pixel)))
   })
+  // The bulbs can exceed white. At midday cap the brightest channel
+  // at a third of white and scale all three together to keep the hue.
+  const peak=max(seenRoom.r,max(seenRoom.g,seenRoom.b))
+  seenRoom.assign(seenRoom.div(max(1,peak.mul(daylight).mul(3))))
   return seenRoom
 })()
 const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
@@ -60,10 +65,10 @@ const reflectedStreet=Fn(()=>{
   If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
     image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
   })
-  // Above the display the transom catches the sky. At eye level keep
-  // the grazing reflection but leave the merchandise visible head on.
+  // The transom catches the sky. In daylight its reflection can hide
+  // the goods, so lower the head-on reflection and keep the grazing one.
   const sky=smoothstep(1.48,2.4,place.y).mul(.17)
-  return image.mul(paneEdge.mul(.53).add(sky).add(.105)).mul(step(0,place.w))
+  return image.mul(paneEdge.mul(.53).add(sky.add(.105).mul(daylight.mul(-.53).add(1)))).mul(step(0,place.w))
 })()
 // The street already carries its own light. Only the room behind the
 // glass takes the diffuse light of this side of the street.
@@ -323,7 +328,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
-    print.emissiveNode=glass?glowOf(seenRoom).add(reflectedStreet):inkGlow
+    print.emissiveNode=glass?glowOf(seenRoom).mul(float(1).sub(daylight.mul(.79))).add(reflectedStreet):inkGlow
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(!glass)print.outputNode=inkOutput
