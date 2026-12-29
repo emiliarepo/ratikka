@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {parseArgs,promisify} from 'node:util'
-import {clock,lay,look,timing,turnView,watch,type Look,type Report,type Timing,type Wait} from './page/phone.mjs'
+import {clock,lay,look,timing,turnView,watch,type Look,type Report,type Timing,type Build,type Wait} from './page/phone.mjs'
 
 /** The only models this may touch. It refuses every other one. */
 const TEST_PHONES:Readonly<Record<string,string>>={'iPhone15,3':'iPhone 14 Pro Max','iPhone11,4':'iPhone XS Max','iPhone11,6':'iPhone XS Max'}
@@ -115,12 +115,13 @@ export function memoryKill(text:string){
 }
 
 /** The longest waits of a step, and what the game itself says about the slowest pictures. */
-export function waited({waits=[],sizes=[],facts}:Pick<Step,'waits'|'sizes'|'facts'>){
+export function waited({waits=[],sizes=[],builds=[],facts}:Pick<Step,'waits'|'sizes'|'builds'|'facts'>){
   const long=[...waits].sort((a,b)=>b[1]-a[1]).slice(0,12).sort((a,b)=>a[0]-b[0])
-  return [...sizes,...long.map(([at,gap,work])=>`waited ${gap} ms at ${(at/1000).toFixed(1)} s, ${work} of it script`),
+  const slow=[...builds].sort((a,b)=>b[1]-a[1]).slice(0,12).sort((a,b)=>a[0]-b[0])
+  return [...sizes,...slow.map(([at,took,name])=>`shader ${name} took ${took} ms at ${(at/1000).toFixed(1)} s`),...long.map(([at,gap,work])=>`waited ${gap} ms at ${(at/1000).toFixed(1)} s, ${work} of it script`),
     ...['slow frames','slowest frames'].flatMap(name=>facts?.[name]?[name+': '+String(facts[name])]:[])]
 }
-interface Step {sizes?:string[];waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
+interface Step {builds?:Build[];sizes?:string[];waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
 export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3,settle:6}){
@@ -216,7 +217,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     }
     if(!lost)try{
       const at=await see(true)
-      Object.assign(own,{pace:pace(at.gaps),waits:at.waits,facts:at.now?.facts,errors:[...at.errors,...at.problem?[at.problem]:[]],lines:lines([...[...at.past].reverse(),at.now]),about:at.graphics})
+      Object.assign(own,{pace:pace(at.gaps),waits:at.waits,builds:at.builds,facts:at.now?.facts,errors:[...at.errors,...at.problem?[at.problem]:[]],lines:lines([...[...at.past].reverse(),at.now]),about:at.graphics})
       if(own.verdict==='ok'&&own.errors.length)own.verdict='errors on the page'
       writeFileSync(join(out,`${String(steps.length+1).padStart(2,'0')}-${name.replace(/\W+/g,'-')}.png`),await session.picture())
     }catch(fault){
