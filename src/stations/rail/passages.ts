@@ -177,10 +177,11 @@ export function windows(a:Point,b:Point,height:number,m:Batch,glass:Batch,frame=
   for(const h of [SILL,height-.05])m.beam(at(0,h),at(1,h),.12,.1,frame)
   for(let i=0;i<=n;i++)m.beam(at(i/n,0),at(i/n,height),.1,.1,frame)
 }
-export function railing(a:Point,b:Point,m:Batch,glass:Batch){
+export function railing(a:Point,b:Point,m:StationBatch,glass:Batch){
   const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/1.6)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
   glass.quad(up(a,.08),up(b,.08),up(b,.95),up(a,.95),0xa9c3c6)
-  m.beam(up(a,1.05),up(b,1.05),.05,.05,0xa9b0b3)
+  // The handrail covers the posts. Separate square bounds on the end posts would narrow diagonal openings.
+  m.solid.beam(up(a,1.05),up(b,1.05),.05,.05,0xa9b0b3)
   for(let i=0;i<=n;i++){
     const t=i/n
     m.post([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],.022,1.05,0xa9b0b3)
