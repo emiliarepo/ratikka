@@ -125,6 +125,7 @@ An offline shoot holds full detail across the opening camera move (390 m, about 
 | --- | --- |
 | Which frames stall on line 12? | `.venv/bin/python qa/traverse.py --quality 1 --speed 60`. Results go to `.local/traverse/` |
 | What does ground cost? | `.venv/bin/python qa/terrain_cost.py` |
+| Which triangles does no pixel show? | `.venv/bin/python qa/unseen.py STAGE`. Add `--at 12-0,3300,13,summer,cab` for another place, `--desktop` for a computer. It tells apart what is out of view and what something hides. Memory on a phone follows the triangles inside the view |
 | What do sun shadows cost? | `.venv/bin/python qa/sun_cost.py` |
 | How much memory does a long ride hold? | `.venv/bin/python qa/memory.py --end 5750` |
 | Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
