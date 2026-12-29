@@ -949,7 +949,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
             const goods=shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
               slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar(),
-              open:hash(inShop).add(.004).greaterThan(u.closed)})
+              open:hash(inShop).add(.004).greaterThan(u.closed),time:u.t})
             const share=one.sub(fade)
             inside.assign(mix(inside,goods.day,share))
             lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
@@ -1245,7 +1245,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
     wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
     wall.mulAssign(vec3(1.26,.71,.22).mul(upper).add(1))
-    wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade).mul(one.sub(foot.mul(deep?.14:.39))))
+    // The grid of bounced light knows all this better.
+    const guessed=one.sub(u.bounced)
+    wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade.mul(guessed)).mul(one.sub(foot.mul(deep?.14:.39))))
     if(deep)wall.mulAssign(mix(skywards(relief),1,glassShare))
     if(deep){
       // Carry the eave and the downpipe shadow past the modelled trim.
@@ -1259,14 +1261,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const gold=mix(vec3(.085,.084,.103),vec3(.97,.41,.094),u.raking)
       const warm=vec3(.85,.435,.16).mul(one.sub(exposure.mul(.8))).mul(one.sub(smoothstep(.05,.81,dot(n,sunDir))))
       const sky=vec3(.09,.17,.24).mul(exposure)
-      glow.addAssign(wall.mul(gold.mul(returned).add(warm.add(sky).mul(mid))))
+      glow.addAssign(wall.mul(gold.mul(returned).add(warm.add(sky).mul(mid))).mul(guessed))
       // Paving and the opposite sunlit wall return light from below.
       // Rise is in storeys. The plinth sees the pavement and the first
       // two floors see the opposite house before the blue sky takes over.
       const pavement=smoothstep(.04,.48,height).mul(one.sub(smoothstep(.65,3.55,height)))
       const reflectedSun=pavement.mul(mix(shade,daylight,.28)).mul(smoothstep(.25,.60,sunDir.y))
         .mul(one.sub(glassShare)).mul(one.sub(snow)).mul(clearWall)
-      glow.addAssign(wall.mul(vec3(.57,.295,.092)).mul(reflectedSun))
+      glow.addAssign(wall.mul(vec3(.57,.295,.092)).mul(reflectedSun).mul(guessed))
       // At night a window above the street sees a cooler sky than the
       // lower storeys, which catch the light of nearby lamps and shops.
       const upperSky=smoothstep(.86,4.7,height).mul(night).mul(clearWall)

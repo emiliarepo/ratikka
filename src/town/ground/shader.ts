@@ -1061,7 +1061,7 @@ export function createGround(u:GroundUniforms){
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade.
     const low=street?u.horizon.mul(street.w):u.horizon
-    const source=mix(initialLevel.compact?skyMid:mix(skyMid,u.horizon,u.raking.mul(.82)),low,u.unaided)
+    const source=mix(initialLevel.compact?skyMid:mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.bounced.mul(.7)))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
