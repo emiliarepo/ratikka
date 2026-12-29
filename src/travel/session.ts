@@ -57,6 +57,8 @@ interface Parked<T> {
   cab:T
 }
 interface Ride {
+  /** The rider came to this starting platform on the previous trip. */
+  arrived?:boolean
   key:string
   uid:string
   run:DutyRun
@@ -102,6 +104,7 @@ export interface StartOptions {
   number?:number
   s?:number
   rideId?:string
+  arrived?:boolean
   offset?:number
   manual?:Partial<CabState>|null
   bike?:BikeSave
@@ -140,7 +143,7 @@ interface OffService {
 export type SessionSave=SaveBase & (
   | OffService & {mode:'walk',view:'walk'|'follow',point:Pedestrian,bike?:BikeSave,manual:null,parked:Parked<CabSave>|null}
   | OffService & {mode:'drive',view:TrainView,point:null,manual:CabSave,parked:null}
-  | {mode:'ride',view:TrainView,point:null,manual:null,parked:null,rider:Rider,rideId:string,offset:number}
+  | {mode:'ride',view:TrainView,point:null,manual:null,parked:null,rider:Rider,rideId:string,offset:number,arrived?:boolean}
 )
 
 export function isTrainView(view:unknown):view is TrainView {
@@ -210,7 +213,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
     }else if(forward&&!value.assignment)return false
   }else if(!isTrainView(value.view)||value.point!==null||value.parked!==null)return false
   if(value.mode==='ride')return value.manual===null&&typeof value.rideId==='string'&&
-    finite(value.offset)&&isRider(value.rider)
+    (value.arrived===undefined||typeof value.arrived==='boolean')&&finite(value.offset)&&isRider(value.rider)
   return value.rider===null&&value.rideId===undefined&&value.offset===undefined&&
     (value.mode==='walk'?value.manual===null:value.mode==='drive'&&isSavedCab(value.manual,routes[value.key])&&
       (!forward||(!value.manual.flip&&value.manual.doorSide===1)))
@@ -327,8 +330,6 @@ export class Session{
   /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
   powerless=false
   /** Other traffic keeps the driven vehicle from going faster. */
-  /** Whether the rider came to the first stop of this run on the run before. */
-  private arrived=false
   private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
@@ -447,7 +448,7 @@ export class Session{
   get lastStop(){
     const {ride,route,stop}=this
     if(this.mode!=='ride'||!ride||stop<0||route.stops[stop].edge)return false
-    return this.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
+    return ride.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
   }
   get atEnd(){
     const s=this.train.s
@@ -463,7 +464,7 @@ export class Session{
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
     this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
   }
-  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,bike,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
+  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,arrived,manual,parked,bike,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     this.aside.reset()
@@ -553,7 +554,7 @@ export class Session{
       // Pre-network saves used date/trip instead of date/route/trip.
       const run:DutyRun|undefined=rideId?(this.table.byId.get(rideId)??this.table.byId.get(rideId.replace('/', '/'+key+'/'))):undefined
       const entry=run&&run.key===key&&finite(offset)?
-        {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
+        {key,run,offset,arrived,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isTrainView(view)?view:'saloon',unit)
       if(isRider(rider)){
@@ -650,9 +651,8 @@ export class Session{
     this.mode='ride'
     this.view=view
     this.key=entry.key
-    this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
+    this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run,arrived:entry.arrived}
     this.controlled=entry.uid
-    this.arrived=false
     this.displaced=null
     if(this.route.vehicle==='sm5'){
       const type=stockOf(this.route,entry)
@@ -679,9 +679,9 @@ export class Session{
     const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
       // A tram that turned round without passengers had its last stop before.
-      this.arrived=this.route.serviceCount===this.route.stops.length
+      const arrived=this.route.serviceCount===this.route.stops.length
       this.key=run.key
-      this.ride={key:run.key,uid:run.uid,run,offset}
+      this.ride={key:run.key,uid:run.uid,run,offset,arrived}
     }
     const state=this.table.charts[run.key].sample(run,local)
     if(held){state.speed=held.speed;state.acceleration=held.acceleration}
@@ -692,7 +692,6 @@ export class Session{
       state.until=0
       this.finished=true
     }
-    if(state.stop!==0)this.arrived=false
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
     this.lookAhead(run)
@@ -1185,7 +1184,7 @@ export class Session{
     }
     if(mode==='ride'&&ride&&this.rider&&isTrainView(view)){
       return {...base,mode,view,point:null,manual:null,parked:null,
-        rider:{...this.rider},rideId:ride.uid,offset:ride.offset}
+        rider:{...this.rider},rideId:ride.uid,offset:ride.offset,...ride.arrived&&train.stop===0&&{arrived:true}}
     }
     throw Error('Incomplete journey')
   }
