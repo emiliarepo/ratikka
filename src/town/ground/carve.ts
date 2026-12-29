@@ -63,6 +63,12 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
     const middle=blend(corners.map(v=>[v,1/corners.length]))
     corners.forEach((v,i)=>{face(middle,v,corners[(i+1)%corners.length])})
   }
+  /** The test of the stations' own text: such a face is within a hundredth of upright and square to the axis. */
+  const looks=(a:number,b:number,c:number,along:'x'|'z')=>{
+    const d=[0,1,2].map(k=>at(b,k)-at(a,k)),e=[0,1,2].map(k=>at(c,k)-at(a,k))
+    const x=Math.abs(d[1]*e[2]-d[2]*e[1]),y=Math.abs(d[2]*e[0]-d[0]*e[2]),z=Math.abs(d[0]*e[1]-d[1]*e[0])
+    return along==='z'?x+y<.01*z:y+z<.01*x
+  }
   const area=(corners:readonly number[])=>{
     let x=0,y=0,z=0
     for(let i=2;i<corners.length;i++){
@@ -73,7 +79,7 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
     return Math.hypot(x,y,z)/2
   }
 
-  function* cut({planes,box:[x0,z0,x1,z1]}:Solid):Work{
+  function* cut({planes,box:[x0,z0,x1,z1],facing}:Solid):Work{
     const known=new Map<string,number>()
     const reach=(v:number,p:number)=>{
       const [a,b,c,d]:Line=planes[p],s=a*at(v,0)+b*at(v,1)+c*at(v,2)+d
@@ -89,6 +95,7 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
       if(++looked%64===0)yield
       const [a,b,c]=[corner(f,0),corner(f,1),corner(f,2)]
       if(planes.some((_,p)=>reach(a,p)<=0&&reach(b,p)<=0&&reach(c,p)<=0))continue
+      if(facing&&!looks(a,b,c,facing))continue
       const edge=(u:number,v:number):Side=>u<v?{from:u,to:v}:{from:v,to:u}
       let inside:Shape={corners:[a,b,c],sides:[edge(a,b),edge(b,c),edge(c,a)]}
       const parts:Shape[]=[],onPlane=new Map<number,number[]>(),placed:[edge:string,corner:number,share:number][]=[]

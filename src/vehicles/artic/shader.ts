@@ -36,9 +36,8 @@ const paneRay=()=>{
   return normalize(ray.add(vec3(0,sin(floor(place.z.mul(.61)).mul(31.7)).mul(.008),0))).toVar()
 }
 const sideView=(ray:Node<'vec3'>)=>initialLevel.detail===2?glazing(ray,positionWorld):vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
-const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
+const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
-  const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
     fromInside(sum)
@@ -119,7 +118,8 @@ const saloon=seen((sum,light)=>{
   If(surface.greaterThan(PANE-.5),()=>{
     // The low-detail panes share the shader of every cab surface.
     // Keep the live side reflection on the separate close-up glass.
-    const street=(ray:Node<'vec3'>)=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
+    const ray=paneRay(),street=vec3(0).toVar(),still=calm.greaterThan(.5)
+    If(frontFacing.or(still),()=>{street.assign(vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir))})
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
@@ -128,12 +128,11 @@ const saloon=seen((sum,light)=>{
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
     a.assign(.7)
-    If(calm.greaterThan(.5),()=>{
+    If(still,()=>{
       // The X34 has a continuous, slightly tinted glass wall. Keep its
       // reflection independent of the specular lighting on its body.
-      const ray=paneRay()
-      sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
-    }).Else(()=>outer(sum,false,street))
+      sum.assign(street.mul(vec3(.65,.77,.84)).mul(openSky))
+    }).Else(()=>outer(sum,false,ray,()=>street))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)

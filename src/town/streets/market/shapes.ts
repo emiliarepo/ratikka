@@ -1,5 +1,7 @@
+import {Color} from 'three'
 import {Batch,type Point} from '../../../render/mesh.js'
 import {box,dice,disc,patch,type Draw} from '../clutter/draw.js'
+import {initialLevel} from '../../../render/levels.js'
 import {TENT,type Goods} from './index.js'
 
 const steel=0xa9b0ae,iron=0x2b3437,crate=0xb98a55,slat=0xd8b27c,card=0xf0ead8,ink=0x2a2d2e
@@ -53,6 +55,17 @@ export const tent:Draw=m=>{
   for(const s of [-1,1])for(const t of [-1,1])m.beam([.95+s*.15,0,-.3+t*.15],[.95+s*.13,.24,-.3+t*.13],.022,.022,iron)
 }
 
+/** The same tent from so far away that no pole, fold or flap can be told apart. */
+export const farTent:Draw=m=>{
+  const cloth=0xf26a1b,dull=0xd9581a,w=TENT.half+.1,d=TENT.deep+.12,eave=2.12,top=2.73
+  const a:Point=[-w,eave,d],b:Point=[w,eave,d],c:Point=[w,eave,-d],e:Point=[-w,eave,-d],l:Point=[-.45,top,0],r:Point=[.45,top,0]
+  m.quad(a,b,r,l,cloth);m.quad(c,e,l,r,cloth);m.quad(e,a,l,l,cloth);m.quad(b,c,r,r,cloth)
+  for(const [u,v] of [[a,b],[b,c],[c,e],[e,a]])m.quad([u[0],eave-.2,u[2]],[v[0],eave-.2,v[2]],v,u,dull)
+  for(const x of [-1.42,1.42])patch(m,x,eave/2,1.05,.05,eave,steel)
+  patch(m,0,1.13,-1.07,2.84,1.94,0xdf5c19)
+  box(m,0,TOP/2+.02,FRONT,2.64,TOP,.86,0xe3dcca)
+}
+
 /** A price in a hand that was in a hurry. */
 function price(m:Batch,x:number,y:number,z:number,i:number){
   m.beam([x,y-.1,z-.012],[x,y+.03,z-.012],.008,.008,slat)
@@ -74,13 +87,24 @@ function heap(m:Batch,x:number,y:number,z:number,w:number,d:number,size:number,t
   }
 }
 
+/** Where every berry and root is too much for a phone, a heap is one pile in the colours of what lies there. The gaps
+ * between them are dark, so the pile is darker than any of them. */
+function pile(m:Batch,x:number,y:number,z:number,w:number,d:number,size:number,tones:readonly number[],seed:number){
+  const top=y+size*.8,at=(u:number,v:number,h:number):Point=>[x+u*w/2,h,z+v*d/2],low=y-.01
+  const [a,b,c,e]=[at(-.45,.4,top),at(.45,.4,top),at(.45,-.4,top),at(-.45,-.4,top)]
+  const [f,g,h,k]=[at(-1,1,low),at(1,1,low),at(1,-1,low),at(-1,-1,low)],tone=(i:number,share:number)=>new Color(tones[(seed+i)%tones.length]).multiplyScalar(share)
+  m.quad(a,b,c,e,tone(0,.72));m.quad(f,g,b,a,tone(1,.5));m.quad(g,h,c,b,tone(0,.5));m.quad(k,f,a,e,tone(1,.5))
+}
+
+const mound=(...at:Parameters<typeof heap>)=>(initialLevel.compact?pile:heap)(...at)
+
 const berries:Draw=m=>{
   const rows:[readonly number[],number][]=[[[0xc21f2b,0xd8323a],.042],[[0x2c3560,0x3a4577],.03],[[0xc9252f,0xb01c28],.034],[[0xe8a02c,0xf0b445],.034],[[0x5a1f3a,0x75294a],.032]]
   for(let i=0;i<8;i++)for(let j=0;j<3;j++){
     const x=-1.12+i*.32+(dice(i+j*8)-.5)*.02,z=FRONT-.24+j*.25,rise=.16-j*.075
     if(i===7&&j===0)continue
     const [tones,size]=rows[Math.floor((i+(j===1?1:0))/2)%rows.length],y=tray(m,x,z,.25,.2,rise,j%2?0xdcd6c6:0xb7c9a2)
-    heap(m,x,y-.035,z,.22,.17,size*1.6,tones,i+j*9)
+    mound(m,x,y-.035,z,.22,.17,size*1.6,tones,i+j*9)
   }
   for(let i=0;i<4;i++)price(m,-.96+i*.64,TOP+.34,FRONT-.35,i)
   // Peas in the pod come in a big basket that stands in front.
@@ -94,7 +118,7 @@ const roots:Draw=m=>{
     for(const [z,rise] of [[FRONT-.2,.16],[FRONT+.2,.05]]){
       const y=tray(m,x,z,.4,.36,rise,crate)
       for(let k=0;k<2;k++)box(m,x,TOP+.045+rise/2+k*.06,z+.184,.4,.03,.01,slat)
-      heap(m,x,y-.05,z,.35,.31,size,tones,i*7)
+      mound(m,x,y-.05,z,.35,.31,size,tones,i*7)
     }
     if(i%2===0)price(m,x+.05,TOP+.4,FRONT-.36,i)
   }

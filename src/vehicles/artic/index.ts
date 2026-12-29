@@ -100,7 +100,7 @@ export function* tramSteps({
     desk.position.z = tip;
     sections[0].group.add(desk);
   }
-  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
+  const screen = desk && dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
@@ -108,8 +108,8 @@ export function* tramSteps({
     sections[sections.length - 1].group.add(rear);
     const other = desk.twin();
     other.position.z = tip;
+    other.add(screen.copy());
     rear.add(other);
-    rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }
   const settle: ReturnType<typeof joinShut>[] = [];
