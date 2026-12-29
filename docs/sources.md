@@ -456,3 +456,15 @@ Where the street inventory does not record the finish, `compiler/overrides/grass
 | 25496282,6679894,25496342,6679954 | 900 × 900 | `66bf6b12ceec6960ff0b7caab297855571b4df586a62cbec9b93692fed16fa76` |
 | 25496220,6679890,25496340,6680080 | 720 × 1140 | `4cbb00c8b08362e1c8982dfbe0f3e4c258560954a87044b5e2febbb51b527929` |
 | 25496040,6680040,25496280,6680280 | 720 × 720 | `1196feb0c86a6525ef5fce23383806049bf8c0a918f661efafbd407dd276fd13` |
+
+### Measured planting on line 15
+
+[Helsinki orthophotos](https://avoindata.suomi.fi/data/fi/dataset/helsingin-ortoilmakuvat) lists the 2026 false-colour layer under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit © Helsingin kaupunki, kaupunkimittauspalvelut. The [flight record](https://kartta.hel.fi/paikkatietohakemisto/metadata/?id=691) covers 14–17 April 2026 and lists restrictions on delivery. Keep imagery local. The game uses measured distances along OpenStreetMap ways, © OpenStreetMap contributors, ODbL 1.0.
+
+Read the Helsinki WMS above with layer `avoindata:Vaaravariortoilmakuva_2026_5cm`, JPEG, EPSG:3879. Follow both directions of line 15 at one-metre intervals. For each occupied 180 m square with local west edge x ≥ −7020 m, request 1280 × 1280 pixels with a 6 m margin on every side. The 142 images are named `h_x_z.jpg` by the local north-west corner of the square. SHA-256 of their SHA-256 list in filename order (two spaces before each name, LF endings) is `c6f79942ff783e7a881085f6c389da9a00d1a0403c2d0b4cdcc0694fa4f2294c`.
+
+For each metre take the median of (red − green) / (red + green + 1) at the centre and 0.16, 0.64 and 0.80 m on either side. Use the median over nine metres. These are display channels of the false-colour image. The −0.18 cutoff applies only to this flight and rendering. Against the street inventory it picked up 1,343 of 1,399 m of `Istutusalue - nurmi` and left all 2,402 m of `Sepeli` as ballast. That is 3,745 m correct and 56 m missed on the calibration data. Concrete can also exceed the cutoff.
+
+In `compiler/overrides/track_beds.json` each track is a way ID and two distances in metres from its first point. Keep continuous runs on both tracks where the inventory is blank, the bed is visible between crossings and the two tracks agree. Leave at least 1.5 m at the measured ends. The file records both planted stretches and unchanged ballast controls. The compiler cuts out streets, paths, platforms and decks.
+
+[Espoo and Kauniainen orthophotos](https://avoindata.suomi.fi/data/fi/dataset/espoon-ja-kauniaisten-ortoilmakuvat) are published under CC BY 4.0 by the City of Espoo. Its [WMS](https://kartat.espoo.fi/teklaogcweb/wms.ashx) advertised `Ortokartta_CIR` but returned HTTP 401. The 2024 and 2026 ordinary images did not provide a reliable control set for planting. No new stretch relies on them. The Helsinki flight also covers parts of Espoo.
