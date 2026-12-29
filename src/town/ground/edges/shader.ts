@@ -77,8 +77,6 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
   If(count.greaterThan(0).or(sum(proximity).greaterThan(0)),()=>{
     const material=(x:number,y:number)=>floor(at(land,x,y).r.mul(255).add(.5))
     const ids=vec4(material(0,0),material(1,0),material(1,1),material(0,1)).toVar()
-    const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).mul(2))
-    const sd=dot(weights,signs.mul(float(1).sub(proximity.mul(255/128)))).mul(.48).toVar()
     // Give water the width of the channel beside the kerb, beyond
     // the narrow dark line where the asphalt meets the stone.
     drainage.assign(smoothstep(.04,.77,dot(weights,proximity).mul(255/128)))
@@ -113,13 +111,16 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
         result.assign(select(r.y.greaterThan(0),link(u.x,code.z,ids.w,ids.z),link(u.x,code.x,ids.x,ids.y)))
       })
     })
-    If(hasCurb.or(hasBed).not().and(among(result,7,22,6,10,11,12)),()=>{
-      const active=dot(weights,step(vec4(.001),proximity))
-      // Profile in metres, with a dark gutter, bright chamfer and recessed joint.
-      const gutter=float(1).sub(smoothstep(.014,.089,abs(sd.add(.023))))
-      const lip=smoothstep(0,.024,sd).mul(float(1).sub(smoothstep(.107,.137,sd)))
-      const joint=float(1).sub(smoothstep(.003,.022,abs(sd.sub(.138))))
-      curb.addAssign(smoothstep(.42,.93,active).mul(lip.mul(.38).sub(gutter.mul(.47)).sub(joint.mul(.35))))
+    If(hasCurb.or(hasBed).not().and(drainage.greaterThan(0)),()=>{
+      // The signed distance uses the same road classes as compiler/edges.py.
+      // Let the first course of stone carry the lip even on asphalt footways.
+      const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).add(holds(ids,25)).mul(2))
+      const sd=dot(weights,signs.mul(float(1).sub(proximity.mul(255/128)))).mul(.48).toVar()
+      const gutter=float(1).sub(smoothstep(.029,.086,abs(sd.add(.005))))
+      const lip=smoothstep(.016,.052,sd).mul(float(1).sub(smoothstep(.132,.167,sd)))
+      const joint=float(1).sub(smoothstep(.005,.024,abs(sd.sub(.167))))
+      result.assign(select(lip.greaterThan(.01).and(among(result,6,10,11,23)),12,result))
+      curb.addAssign(drainage.mul(lip.mul(.24).sub(gutter.mul(.58)).sub(joint.mul(.50))))
     })
   })
   return {id:result,occlusion,curb,second,blend,drainage}

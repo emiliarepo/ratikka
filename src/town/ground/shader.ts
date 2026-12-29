@@ -171,9 +171,9 @@ export function createGround(u:GroundUniforms){
       If(second.notEqual(id),()=>{
         blend.assign(one.sub(smoothstep(0,select(natural,.18,.06),best.sub(runner))).mul(.5))
         // Synthesize subtle kerb gutter AO and raised sidewalk lip on off-route streets.
-        const road=(i:F)=>among(i,7,8,24),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
-        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.28))})
-          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.08).add(1))})
+        const road=(i:F)=>among(i,7,8,22,24,25),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
+        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.61))})
+          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.45).add(1))})
       })
     })
     return {id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
