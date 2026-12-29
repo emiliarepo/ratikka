@@ -31,7 +31,7 @@ function skyline(tiles:Tiles){
     ...parts.map(p=>Buffer.from(p.trees.buffer)),...parts.map(p=>p.houses)]))).buffer
 }
 const unzipped=async(bytes:ArrayBuffer)=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
+const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
   {makeTile(items){planted.push(items);return new Group()}},true,new Set(),mobile)
 async function quietly(run:()=>Promise<void>){
   const {warn}=console
