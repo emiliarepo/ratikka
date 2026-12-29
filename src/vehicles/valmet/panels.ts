@@ -2,7 +2,7 @@ import type { valmetSpec } from './spec.js';
 import type { CarSection } from '../artic/index.js';
 import type { Materials as TramMaterials } from '../artic/finishes.js';
 import * as T from 'three';
-import { batch, type Batch } from '../artic/geometry.js';
+import { batch, threshold, type Batch } from '../artic/geometry.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -77,12 +77,12 @@ export function doors(
   for (const t of [-1, 1]) {
     b.box(seal, 1.123, (h + sill) / 2, z + t * (width / 2 + jambCentre), 0.064, h - sill, jambWidth);
     if (!low && Math.abs(z + (t * width) / 2) < 4) {
-      b.box(steel, 1.151, 1.29, z + t * (width / 2 + 0.115), 0.025, 0.124, 0.114);
+      b.box(steel, 1.151, 1.29, z + t * (width / 2 + 0.115), 0.025, 0.18, 0.15);
       b.rod(
         0xe63026,
         [1.16, 1.29, z + t * (width / 2 + 0.115)],
-        [1.18, 1.29, z + t * (width / 2 + 0.115)],
-        0.038,
+        [1.187, 1.29, z + t * (width / 2 + 0.115)],
+        0.057,
       );
     }
     for (let i = 0; i < n / 2; i++) {
@@ -120,8 +120,7 @@ export function doors(
       });
     }
   }
-  b.box(dark, 1.07, sill - 0.037, z, 0.17, 0.065, width);
-  if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.066, 0.009, width - (plug ? 0 : 0.027));
+  threshold(b, 1, 1.16, sill + 0.003, z, width - (plug ? 0 : 0.027), 1.081);
 }
 
 export function wall(

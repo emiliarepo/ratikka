@@ -168,6 +168,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | No clipped bracket at the desktop windscreen edge | `tests/tram.test.mts` checks the shift card disappears when cropped and returns in full view. `tests/flush.test.mts` checks print clearance. |
 | The desk leaves room for the street in portrait | `tests/lens.test.mts` checks the cab framing and return to landscape. Compare noon, rain and midnight with the same tram and camera at phone width. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
+| Door arrows and step edges do not fight the paint beneath them | Run the three modern trams in `tests/flush.test.mts` and check the Valmet jambs with `qa/overlaps.mts` after changing their profiles. |
+| A left-hand platform goes dark under lamps or the warning strip turns yellow | `tests/contact-network.test.mts` checks the top normals and pale paving on both sides. Check the ribs close up and along the full platform on a phone. |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
 | A recessed doorway needs support without a bare triangle across the pavement | `tests/metro-university-east.test.mts` checks the floor below the street across its width, the grille above it and the walk both ways. |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
