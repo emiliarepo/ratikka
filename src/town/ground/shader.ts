@@ -717,12 +717,12 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
-    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,13,22,25)),()=>{
+    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,8,13,22,24,25)),()=>{
       const {mark,close}=tyrePaths(p,across,down)
       const pressure=mark.add(speck.sub(.5).mul(.12)).toVar()
-      const lip=smoothstep(.19,.28,pressure).sub(smoothstep(.31,.39,pressure))
+      const lip=smoothstep(.11,.2,pressure).sub(smoothstep(.24,.34,pressure))
       const cut=smoothstep(.36,.44,pressure)
-      albedo.mulAssign(one.add(lip.mul(.19).sub(cut.mul(.27)).mul(snow).mul(close)))
+      albedo.mulAssign(one.add(lip.mul(.36).sub(cut.mul(.33)).mul(snow).mul(close)))
     })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
@@ -731,14 +731,14 @@ export function createGround(u:GroundUniforms){
       const crust=grown(p,13).sub(.5).mul(.29).add(grown(p,5).sub(.5).mul(.44))
       const weight=mark.add(crust.mul(.39)).toVar()
       const trough=smoothstep(.39,.57,weight)
-      const bank=one.sub(smoothstep(.015,.095,abs(weight.sub(.325))))
-      const broken=bank.mul(.29).sub(trough.mul(.155)).add(crust.mul(.72))
+      const bank=one.sub(smoothstep(.02,.12,abs(weight.sub(.23))))
+      const broken=bank.mul(.4).sub(trough.mul(.24)).add(crust.mul(.72))
       look.drift.assign(one.add(broken.mul(snow).mul(close)))
     })
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
-    if(!initialLevel.compact)If(lies.greaterThan(.49).and(reach.lessThan(18)).and(high).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
+    If(lies.greaterThan(.38).and(reach.lessThan(18)).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
       const wide=max(length(across),length(down)).toVar()
       const steps=(direction:V2,pitch:number)=>{
         const along=dot(p,direction).toVar()
@@ -746,7 +746,7 @@ export function createGround(u:GroundUniforms){
         const lane=floor(side.div(pitch)).toVar()
         const walk=along.div(.65).add(lane.mul(.61))
         const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
-        const seed=chance(vec2(lane,stride)).toVar()
+        const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
         const v=fract(walk).sub(.5).mul(.65).add(seed.sub(.5).mul(.105))
         const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.12).add(.104))).add(seed.sub(.5).mul(.055))
         const toe=length(vec2(u,v.sub(.055).mul(.56))).sub(.058)
@@ -755,13 +755,14 @@ export function createGround(u:GroundUniforms){
         const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.48).add(.005)
         const cut=one.sub(smoothstep(aa.negate(),aa,d))
         const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
-        return lip.mul(.23).sub(cut.mul(.49)).mul(seed.mul(.62).add(.58))
+        return lip.mul(.3).sub(cut.mul(.72)).mul(seed.mul(.47).add(.71))
       }
       // Single trails cross quiet streets. Tyres erase them first.
-      const crossed=steps(vec2(.8,.6),3.7)
-      const dents=select(id.equal(7),crossed.mul(lies),crossed.add(steps(vec2(.28,-.96),5.4)))
-      const trail=one.sub(smoothstep(.056,.2,wide)).mul(one.sub(smoothstep(11,18,reach)))
-      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.49,.69,lies))).clamp(.24,1.31))
+      const crossed=steps(vec2(.8,.6),3.1)
+      const walked=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),5.4))
+      const dents=select(id.equal(7),crossed.mul(lies),walked)
+      const trail=one.sub(smoothstep(.08,.27,wide)).mul(one.sub(smoothstep(11,18,reach)))
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.38,.62,lies))).clamp(.24,1.31))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.
