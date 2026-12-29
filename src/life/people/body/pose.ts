@@ -157,7 +157,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Now and then the weight goes to the other leg, and mostly it is on the same one.
   const weight=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
-  const turned=Math.max(-.05,Math.min(.05,(footing?.side??0)*.006))+aside/h
+  const turned=(footing?.lean??0)+aside/h
   const shift=-.021*moving*Math.sin(gait-1.88)+weight*(.028+.005*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.05
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
@@ -184,7 +184,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const round=(distance*.85+beat)%1,rolling=aid==='chair'&&Math.abs(speed)>.04,push=rolling?round<.45?ease(round/.45):1-ease((round-.45)/.55):.35
   const stroke=rolling?push:0
   const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.02-.04*own-.045*stride-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
-    Math.max(-.09,Math.min(.13,(footing?.push??0)*.011))
+    (footing?.bow??0)
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.

@@ -1,6 +1,7 @@
 import {passengerLoad} from '../../vehicles/saloon/layout.js'
 import {classicRows} from '../../vehicles/metro-classic/geometry.js'
 import {stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
+import type { Aboard } from '../../core/balance.js';
 import type { StreetPerson } from '../people/index.js';
 import { seed as hash } from '../people/kit.js';
 import type { Bodies } from '../metro-crowd/bodies.js';
@@ -82,7 +83,8 @@ export function createCarriage(quality: 'light' | 'high', seed: number, stock:Me
     towel: false,
     update,
   };
-  function update(train: Train, clock: number, bodies: Bodies, eye: Position, season = 'autumn') {
+  /** `aboard` moves them with the floor of their car. */
+  function update(train: Train, clock: number, bodies: Bodies, eye: Position, season = 'autumn', aboard?: Aboard) {
     for (const [i, cast] of cars.entries()) {
       const centre = train.door(i * 3 + 1, 'right'),
         rear = train.door(i * 3, 'right');
@@ -96,6 +98,8 @@ export function createCarriage(quality: 'light' | 'high', seed: number, stock:Me
         actor.z = centre.z + centre.tx * across + dz * along;
         actor.yaw = turn + p.yaw;
         actor.towel = carriage.towel;
+        // The springs count the cars from the leading cab.
+        if (aboard) Object.assign(actor, aboard.sway(cars.length - 1 - i, p.id, p.yaw, p.pose === 'stand'));
         bodies.draw(actor, clock, season, 0, eye);
       }
     }

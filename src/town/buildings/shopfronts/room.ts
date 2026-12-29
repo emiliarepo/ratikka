@@ -1,9 +1,10 @@
 import {SRGBColorSpace} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,clamp,floor,fract,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,float} from 'three/tsl'
+import {If,abs,clamp,floor,fract,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,vec4,float} from 'three/tsl'
 import {drawnPicture} from '../../../render/drawn.js'
 import {initialLevel} from '../../../render/levels.js'
 import {speck} from '../../../render/gpu/grain.js'
+import {daylightAt} from '../glass.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -483,6 +484,8 @@ function goodsSheet(){
   return sheet=texture(map)
 }
 
+/** What a look into a room meets: how much of the light of the street it gives back, and its own light by the lamps there. */
+export interface Seen {day:V3;lamps:V3}
 export interface Shop {
   /** Where the look goes through the glass, in metres from the left wall and the floor. */
   at:V2
@@ -498,10 +501,9 @@ export interface Shop {
 }
 /**
  * The room behind a shop window, without any geometry. The look meets a floor, a
- * ceiling or one of three walls, and passes two rows of goods on its way. The
- * colour holds the light of the lamps in the room as well.
+ * ceiling or one of three walls, and passes two rows of goods on its way.
  */
-export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
+export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):Seen{
   const {x,y}=slope,go=(s:F)=>select(abs(s).lessThan(.0001),float(.0001),s)
   const deep=seed.mul(1.7).add(2.7).toVar()
   const side=max(0,select(x.greaterThan(0),width,0).sub(at.x).div(go(x))).toVar()
@@ -561,7 +563,8 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   // Shade the inside corners and the junction between the floor and wall.
   const edge=min(min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))
   const corner=select(z.equal(deep),edge,min(deep.sub(z),select(z.equal(flat),min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))))
-  colour.mulAssign(pool(hit,z).add(.055).mul(smoothstep(0,.42,corner).mul(.52).add(.48)))
+  colour.mulAssign(smoothstep(0,.42,corner).mul(.52).add(.48))
+  const day=min(colour,1).mul(daylightAt(z)).toVar(),lamps=colour.mul(pool(hit,z).add(.055)).toVar()
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
@@ -575,12 +578,14 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
       const lod=pixel.mul((far*.35+1)/DRAWN)
       const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.div(ROWS))) as unknown as Node<'vec4'>
       const seen=thing.toVar()
-      colour.assign(mix(colour,seen.rgb.mul(pool(p,far).mul(light).add(.12)),clamp(seen.a.sub(.25).mul(2),0,1)))
+      const there=clamp(seen.a.sub(.25).mul(2),0,1).toVar()
+      day.assign(mix(day,seen.rgb.mul(daylightAt(far)),there))
+      lamps.assign(mix(lamps,seen.rgb.mul(pool(p,far).mul(light).add(.12)),there))
     })
   }
   if(!initialLevel.compact)shows(1.75,seed.mul(3.7).add(.45),1)
   shows(.5,seed,1.7)
-  return colour
+  return {day,lamps}
 }
 /** Whether a detail of this many to a pixel can still be seen. */
 const one=(perPixel:F)=>float(1).sub(smoothstep(.25,.9,perPixel))
@@ -614,7 +619,7 @@ export function backWall(row:F,bay:F){
 
 let rooms:TextureNode|undefined
 /** Reuse the shop drawings and their two depths. */
-export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,night:F,pixel:F,upper?:Node<'bool'>,seed:F=house){
+export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,pixel:F,upper?:Node<'bool'>,seed:F=house):Seen{
   if(!rooms){
     const map=drawnPicture(576,864,c=>{c.scale(.5625,.5625);paint(c,true)})
     map.colorSpace=SRGBColorSpace
@@ -635,11 +640,13 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
   // The same dining set comes in brick red and slate blue. The wall
   // chooses the finish without another drawing or texture sample.
   const furniture=upper?select(kind.equal(9).and(wall.lessThan(5)),front.bgr,front.rgb):front.rgb
+  // From the street a high window shows little more than its ceiling.
+  const ceiling=smoothstep(.94,1.05,at.y.sub(slope.y.mul(.31))).toVar(),plaster=vec3(.74,.71,.65)
+  back.assign(vec4(mix(back.rgb,plaster.mul(back.rgb.length().mul(.2).add(.6)),ceiling),1))
   const colour=mix(back.rgb,furniture,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
   const bulb=upper?select(upper.and(seed.greaterThan(.66)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
   const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
-  const daylight=upper?select(upper.and(seed.lessThan(.13)),.16,1):float(1)
-  return colour.mul(mix(vec3(.44,.45,.46).mul(daylight),warm,night))
+  return {day:mix(back.rgb.mul(daylightAt(2.4)),furniture.mul(daylightAt(.5)),front.a),lamps:colour.mul(warm)}
 }

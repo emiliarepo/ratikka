@@ -159,7 +159,7 @@ export interface Footing {
   feet?:readonly [Shoe,Shoe]
   /** The hips up from how the person would stand, in metres. */
   hips?:number
-  /** Forward and sideways push in m/s². The body leans into a start and a turn, and back at a stop. */
-  push?:number
-  side?:number
+  /** How far the body bows forward, as an angle, and leans to the right in metres: into a start and a turn, and back at a stop. */
+  bow?:number
+  lean?:number
 }
