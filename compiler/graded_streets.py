@@ -419,6 +419,18 @@ class Sections:
         last = np.r_[self.chain[1:] != self.chain[:-1], True]
         ahead[last] = np.r_[0, ahead[:-1]][last]
         self.grade = ahead
+        # A mapped road across a quarry face can be older than the survey.
+        # If the ground rises faster than one in one over twelve metres
+        # and even the smoothed road exceeds one in two, neither is a road
+        # profile. Preserve the face and one more span on both shoulders.
+        span = int(np.ceil(12/STEP))
+        road = self.known & self.road & ~self.deck & ~self.tunnel & ~self.raised & ~self.dug
+        cliff = np.flatnonzero(road[:-span] & road[span:] & (self.chain[:-span] == self.chain[span:]) &
+                               (np.abs(self.level[span:]-self.level[:-span]) > 12) &
+                               (np.abs(self.h[span:]-self.h[:-span]) > 6))
+        for start in cliff:
+            around = slice(max(0, start-span), start+2*span+1)
+            self.known[around] &= self.chain[around] != self.chain[start]
 
     def stairs(self, block):
         """Add the stairs, once the streets have their levels. Each climbs evenly from one street it meets to the next.
@@ -633,7 +645,7 @@ def shave_strips(land, cells, was, free):
     land.put(area, window)
 
 
-def check_heights(cells, old, new):
+def height_faults(cells, old, new):
     """Check exceptional cuts and fills against both original surveys before writing a block."""
     from . import terrain
 
@@ -649,10 +661,9 @@ def check_heights(cells, old, new):
     city, national = (a[row-top, col-left] for a in terrain.surveys(shape, window))
     h = new[check]
     bad = ~np.isfinite(h) | ((np.abs(h-city) > limit) & (np.abs(h-national) > limit))
-    if bad.any():
-        i = np.flatnonzero(bad)[0]
-        raise ValueError(f'street at {X0+col[i]}, {Z0+row[i]} fitted to {h[i]:.2f} m, '
-                         f'surveys {city[i]:.2f} and {national[i]:.2f} m')
+    for i in np.flatnonzero(bad):
+        yield (f'street at {X0+col[i]}, {Z0+row[i]} fitted to {h[i]:.2f} m, '
+               f'surveys {city[i]:.2f} and {national[i]:.2f} m')
 
 
 def apply(city, workers=3):
@@ -666,8 +677,9 @@ def apply(city, workers=3):
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
     # Outside the worker fallback so a failed survey check stops the bake.
-    for (cells, h, *_), old in zip(out, was):
-        check_heights(cells, old, h)
+    faults = [fault for (cells, h, *_), old in zip(out, was) for fault in height_faults(cells, old, h)]
+    if faults:
+        raise ValueError('\n'.join(faults))
     for cells, h, *_ in out:
         city.land.put(np.divmod(cells, city.land.h.shape[1]), h)
     for (cells, _, free, *_), old in zip(out, was):
