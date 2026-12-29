@@ -237,10 +237,10 @@ def graphics_step(quality, phone=False):
     return 1 if phone or quality == 0 else quality+2
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None):
     """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
-             if phone else dict(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale))
+             if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -257,10 +257,11 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
 
 
 def cost(args, errors):
+    """Time a 16:9 picture of twice --width: 1280 stands for a screen of 2560 x 1440."""
     rows = {}
     for label, web in (('old', args.against), ('new', args.web), ('new', args.web), ('old', args.against)):
         with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
-            page = open_game(browser, url, errors, args.width, 2, level=graphics_step(args.quality))
+            page = open_game(browser, url, errors, args.width, 2, level=graphics_step(args.quality), height=round(args.width*9/16))
             for name in args.names or ('cab-noon', 'square-noon', 'street-rain-night', 'shore-noon'):
                 page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, .2])
                 rows.setdefault((name, label), []).append(page.evaluate(COST, 80))
