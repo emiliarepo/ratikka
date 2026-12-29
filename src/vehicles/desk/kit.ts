@@ -171,17 +171,18 @@ export function cabKit(){
     draw()
     shells.push([from,index.length])
   }
-  /** Take the shell out of a finished shape, as a shape of its own with the same points. */
-  function split(g:T.BufferGeometry){
-    const rest:number[]=[],taken:number[]=[]
+  /** A finished shape in two, without its shell and the shell alone. Both have the points of the whole. */
+  function split(whole:T.BufferGeometry){
+    const rest:number[]=[],shell:number[]=[]
     for(let i=0,k=0;i<index.length;i++){
       while(k<shells.length&&i>=shells[k][1])k++
-      ;(k<shells.length&&i>=shells[k][0]?taken:rest).push(index[i])
+      ;(k<shells.length&&i>=shells[k][0]?shell:rest).push(index[i])
     }
-    g.setIndex(rest)
-    const own=new T.BufferGeometry().setIndex(taken)
-    for(const [name,attribute] of Object.entries(g.attributes))own.setAttribute(name,attribute)
-    return own
+    return [rest,shell].map(index=>{
+      const part=new T.BufferGeometry().setIndex(index)
+      for(const [name,attribute] of Object.entries(whole.attributes))part.setAttribute(name,attribute)
+      return part
+    })
   }
   function build(){
     const g=new T.BufferGeometry()

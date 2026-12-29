@@ -105,7 +105,7 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
   const material=new CabMaterial(opening)
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
-  const shape=kit.build(),shell=model&&modelled()?{model,geometry:kit.split(shape)}:undefined
+  const shape=kit.build(),shell=model&&modelled()?{model,split:()=>kit.split(shape)}:undefined
   return new Cab(shape,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[]]
     skin.colorNode=limbs
