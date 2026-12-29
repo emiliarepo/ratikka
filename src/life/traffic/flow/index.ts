@@ -1,7 +1,7 @@
 import {stranded} from '../order.js'
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
-import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,hardest,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,TUNNEL,type Net} from './net.js'
@@ -97,6 +97,7 @@ export class Flow{
   private earlier=new Int32Array(0)  // turn into the lane before the last turn
   private pick=new Int32Array(0)     // lane chosen beyond the next junction
   private held=new Int32Array(0)     // turn reserved
+  private readonly departing=new Set<number>()  // past the braking point for an unseen exit
   private won=new Int32Array(0)      // tick it was granted
   private beside=new Int32Array(0)   // car that left the last lane before this one
   private wait=new Float32Array(0)
@@ -660,6 +661,7 @@ export class Flow{
     this.plans.delete(i)
   }
   private remove(i:number){
+    this.departing.delete(i)
     this.unlink(i);this.release(i);this.drop(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
@@ -670,10 +672,11 @@ export class Flow{
     return this.settle>0||(x-this.focus.x)**2+(z-this.focus.z)**2>(far+15)**2
   }
   private unseen(x:number,z:number,e:number){return this.beyond(x,z,this.view(e))}
-  // Where a lane ends for now. A side street hides a car sooner than open road.
+  // An unloaded exit can end a trip only out of sight on both roads.
   private leaves(i:number,k:number){
     const l=this.links,end=l.first[k]+l.count[k],next=this.pick[i],e=this.owner[k]>>3
-    return this.beyond(l.x[end],l.z[end],next>=0?this.view(next>>3):this.net.rank[e]===5?this.reach.fast*.6:this.reach.street)
+    const far=next>=0?Math.max(this.view(e),this.view(next>>3)):this.net.rank[e]===5?this.reach.fast*.6:this.reach.street
+    return this.beyond(l.x[end],l.z[end],far)
   }
 
   // Cars at the places the clock gives them, as if they had driven here all along.
@@ -1601,6 +1604,10 @@ export class Flow{
     this.pick[i]=lane
   }
   private goalOf(i:number){
+    if(this.departing.has(i)){
+      if(this.leaves(i,this.cars.link[i]))return -1
+      this.departing.delete(i)
+    }
     const t=this.toward(this.cars.link[i],this.pick[i],this.make[i])
     if(t>=0)this.target(i,t)
     return t
@@ -1651,6 +1658,12 @@ export class Flow{
       if(this.clash[k].length)press=Math.max(press,this.trailing(i,k),this.giving(i,k))
     }else{
       cur=this.goalOf(i)
+      // A street can be visible long before its side roads load. Take
+      // another legal exit while there is still room to stop for it.
+      if(cur<0&&first&&this.pick[i]>=0&&!this.leaves(i,k)&&rem-half-setback-lap>v*v/3.4){
+        const end=l.first[k]+l.count[k]
+        if(this.unseen(l.x[end],l.z[end],this.pick[i]>>3))cur=this.detour(i,k,cur)
+      }
       if(cur<0){
         // The next road is missing or still loading. Out of sight
         // the car simply leaves. In sight it waits there like any other queue.
@@ -1659,6 +1672,12 @@ export class Flow{
         // A driver already on a long crossing has to finish it.
         if(!this.leaves(i,k)||lap>0&&this.zones[k].some(z=>!z.along&&z.from>c.s[i]+half&&z.to>l.length[k]-lap))
           press=term(v,rem-half-.8-lap,0)
+        else if(this.pick[i]>=0){
+          // A new turn can load on the next tick. Keep the existing departure
+          // only if even full braking then could not stop us at the line.
+          const next=v+c.pull[i]*tick
+          if(rem-half-setback-lap<=next*tick+next*next/(2*hardest))this.departing.add(i)
+        }
         c.brake[i]=Math.max(press,c.brake[i])
         return
       }
