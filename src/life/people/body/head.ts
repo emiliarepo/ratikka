@@ -229,7 +229,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const u=(2*i/(n-1)-1)*.985,a=Math.abs(u)
       const top=a>.42?lerp(.046,.106,ease((a-.42)/.53)**1.25):.0415-.004*bump(u,0,.2)
       const bottom=full?-.036:-.011,y=lerp(bottom,top,v),edge=Math.sin(Math.PI*Math.min(.97,Math.max(.04,1-v)))**.6
-      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.15+.85*Math.min(edge,ease((1-v)/.7)))*(1-.9*a*a)
+      const p=surface(look,u*.99,Math.max(y,-.01),false),t=(near?.0024:.005)*(1-.5*a**8)+(v===1?0:thick*(.15+.85*Math.min(edge,ease((1-v)/.7)))*(1-.9*a*a))
       const q=outward(p,t),hang=Math.min(0,y+.01)
       return clay.vertex(put([q[0]*(1+hang*4),q[1]+hang,q[2]-t*.4-hang*.15]),shade(colour,lerp(1.05,.72,ease((.02-y)/.04))),onHead,u*.09,v===1?.97:v>.8?.6:v>.6&&!full?.3:v===0?1:full?0:.22)
     })),false)
