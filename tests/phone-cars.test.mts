@@ -2,17 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {Object3D} from 'three'
 
-// What a phone pays for a car that it rides in: thousands of triangles, and kB of meshes, of textures and of shaders.
-// A phone that runs out of memory loses the whole picture, so these only ever go down.
-type Costs=Record<string,readonly [number,number,number,number]>
-const inside:Costs={
-  x54:[124.1,5141,3060,173],x34:[72.1,3595,3060,171],valmet:[61.8,3132,3760,171],sparakoff:[46.5,2672,3462,111],
-  M300:[159.4,8625,3774,183],M200:[160.2,8579,3861,183],M100:[175.1,8804,3206,183],
-  sm2:[91.7,6454,6080,125],sm4:[96.9,6901,6431,125],sm5:[119.8,8797,7814,125],sm7:[125.9,10079,7104,125]}
+// What a phone pays for a car: thousands of triangles, kB of meshes, of textures and of shaders, and how many fragment
+// shaders. A phone that runs out of memory loses the whole picture, so these only ever go down.
+type Cost=readonly [triangles:number,meshes:number,textures:number,shaders:number,programs:number]
 // The street sees no driver's cab.
+type Costs=Record<string,Cost>
+const inside:Costs={
+  x54:[123.6,5134,3060,142,10],x34:[71.8,3588,3060,140,10],valmet:[61.8,3132,3760,140,10],sparakoff:[46.5,2672,3462,77,10],
+  M300:[159.4,8625,3774,145,10],M200:[160.2,8579,3861,145,10],M100:[175.1,8804,3206,145,10],
+  sm2:[91.7,6454,6080,102,9],sm4:[96.9,6901,6431,102,9],sm5:[119.8,8797,7814,102,9],sm7:[125.9,10079,7104,102,9]}
 const outside:Costs={
-  x54:[86.3,4453,1136,151],x34:[53.1,2907,1136,149],valmet:[51.6,2759,2736,153],sparakoff:[33.5,2191,1538,89],
-  M300:[117.7,7849,2750,164],M200:[129.3,7997,2837,164],M100:[125.6,7885,2182,164]}
+  x54:[86.3,4453,1136,121,8],x34:[53.1,2907,1136,118,8],valmet:[51.6,2759,2736,122,9],sparakoff:[33.5,2191,1538,56,8],
+  M300:[117.7,7849,2750,126,9],M200:[129.3,7997,2837,126,9],M100:[125.6,7885,2182,126,9]}
+const afar:Costs={
+  x54:[16.6,1047,1136,79,5],x34:[10.4,697,1136,79,5],valmet:[6.5,400,1136,80,6],sparakoff:[3.1,219,2050,34,6],
+  M300:[28,2005,2564,33,5],M200:[13.6,972,1762,33,5],M100:[13.4,960,1762,33,5],
+  sm2:[6,628,2052,20,3],sm4:[7.1,741,2052,20,3],sm5:[10.6,1091,2052,20,3],sm7:[8.3,847,2052,20,3]}
 
 const noop=()=>{},brush:object=new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:1})},{get:(own,key)=>Reflect.get(own,key)??noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{createElement:()=>({getContext:()=>brush,width:0,height:0})}})
@@ -27,12 +32,15 @@ const {createValmet}=await import('../web/vehicles/valmet/index.js'),pub=await i
 const {createMetroTrain}=await import('../web/vehicles/m300/index.js'),{runningTrain}=await import('../web/vehicles/commuter/service.js')
 const {trains}=await import('../web/vehicles/train-type.js'),{enter}=await import('../web/vehicles/desk/driver.js')
 
-const cars:Record<string,()=>Object3D>={x54:()=>createTram().group,x34:()=>createX34().group,valmet:()=>createValmet({line:'2'}).group,sparakoff:()=>pub.createTram().group}
-for(const stock of ['M300','M200','M100'] as const)cars[stock]=()=>createMetroTrain({stock}).group
-for(const stock of Object.keys(trains) as (keyof typeof trains)[])cars[stock]=()=>{
-  const train=runningTrain({line:'R',destination:'Helsinki',number:3,detail:'high'},stock)
+type Cars=Record<string,(far:boolean)=>Object3D>
+const detail=(far:boolean)=>far?'low':'high'
+const cars:Cars={x54:far=>createTram({detail:detail(far)}).group,x34:far=>createX34({detail:detail(far)}).group,
+  valmet:far=>createValmet({line:'2',detail:detail(far)}).group,sparakoff:far=>pub.createTram({detail:detail(far)}).group}
+for(const stock of ['M300','M200','M100'] as const)cars[stock]=far=>createMetroTrain({stock,detail:far?'far':'near'}).group
+for(const stock of Object.keys(trains) as (keyof typeof trains)[])cars[stock]=far=>{
+  const train=runningTrain({line:'R',destination:'Helsinki',number:3,detail:detail(far)},stock)
   // A train has its rooms only once somebody has been inside.
-  train.inside(true)
+  if(!far)train.inside(true)
   return train.group
 }
 
@@ -52,7 +60,7 @@ async function drawn(car:Object3D){
   const card=createCard()
   card.plug()
   const device=await (await navigator.gpu.requestAdapter())!.requestDevice(),{createTexture,createShaderModule}=device
-  let textures=0,shaders=0
+  let textures=0,shaders=0,programs=0
   const display=new WebGPURenderer({canvas:card.canvas,device})
   await display.init()
   display.setSize(8,8,false)
@@ -63,6 +71,7 @@ async function drawn(car:Object3D){
   }
   device.createShaderModule=how=>{
     shaders+=how.code.length
+    programs+=Number(how.code.includes('@fragment'))
     return createShaderModule.call(device,how)
   }
   const scene=new Scene(),eye=new PerspectiveCamera(60,1,.1,500)
@@ -72,14 +81,14 @@ async function drawn(car:Object3D){
   display.render(scene,eye)
   display.dispose()
   globalThis.document=canvases
-  return [textures/1024,shaders/1024]
+  return [textures/1024,shaders/1024,programs]
 }
 
 assert.ok(initialLevel.compact)
-for(const [where,most] of Object.entries({inside,outside}))for(const [name,limit] of Object.entries(most))test(`a phone draws no more of the ${name} from ${where} than it did`,async()=>{
-  const car=cars[name]()
+for(const [where,most] of Object.entries({inside,outside,afar}))for(const [name,limit] of Object.entries(most))test(`a phone draws no more of the ${name} from ${where} than it did`,async()=>{
+  const car=cars[name](where==='afar')
   enter(where==='inside'?car:null)
   const cost=[...meshes(car),...await drawn(car)]
-  for(const [i,what] of ['thousand triangles','kB of meshes','kB of textures','kB of shaders'].entries())
+  for(const [i,what] of ['thousand triangles','kB of meshes','kB of textures','kB of shaders','fragment shaders'].entries())
     assert.ok(cost[i]<=limit[i],`${name}: ${cost[i].toFixed(1)} ${what}, at most ${limit[i]}. All: ${cost.map(n=>n.toFixed(1)).join()}`)
 })

@@ -1,4 +1,4 @@
-import {InterleavedBufferAttribute,type BufferAttribute} from 'three'
+import {InterleavedBufferAttribute,type BufferAttribute,type DataTexture} from 'three'
 import {glance,lend} from '../cold.js'
 
 /** Three's books on what the graphics card holds of each list of numbers. */
@@ -105,4 +105,16 @@ export function keepPacked(display:Books,backend:Glancing){
     }
     return drawn
   })
+}
+
+interface Card {backend:{device?:GPUDevice;get(of:object):{texture?:GPUTexture}}}
+/** Send the first `width` texels of some rows of a map of floats, from `row` on. Three can only send all of it, and still does
+ * for a map that is new, when this says no, and for WebGL. */
+export function sendRows(display:object,map:DataTexture,numbers:Float32Array<ArrayBuffer>,row:number,width:number){
+  const {backend}=display as Card,{device}=backend,texel=4*numbers.BYTES_PER_ELEMENT
+  if(!device)return map.needsUpdate=true
+  const {texture}=backend.get(map)
+  if(!texture)return false
+  device.queue.writeTexture({texture,origin:[0,row]},numbers,{bytesPerRow:width*texel},[width,numbers.byteLength/texel/width])
+  return true
 }
