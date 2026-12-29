@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import * as T from 'three'
 
 export type Point2 = readonly [number, number]
@@ -12,7 +13,7 @@ interface Batch {
 // Bake the small assemblies into indexed batches. Y values are absolute N2000.
 export function masonry(group: T.Group, name: string) {
   const stone = new T.MeshLambertMaterial({vertexColors:true})
-  const glass = new T.MeshLambertMaterial({vertexColors:true})
+  const glass = cityGlass(new T.MeshLambertMaterial({vertexColors:true}))
   const batches = [stone,glass].map((material): Batch=>({material,p:[],n:[],c:[],i:[]}))
   let X=0,Z=0,A=0
   const v=new T.Vector3(), tint=new T.Color(), cube=new T.BoxGeometry()

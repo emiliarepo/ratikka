@@ -43,7 +43,7 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
   const quays=createQuays()
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky?.film),createResidential(fronts,city),createRoofs(city),quays,
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky),createResidential(fronts,city),createRoofs(city),quays,
     createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
