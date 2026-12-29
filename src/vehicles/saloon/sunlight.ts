@@ -74,12 +74,12 @@ const inCab=(z:F,cab:F)=>step(.01,abs(cab)).mul(step(abs(cab),z.mul(sign(cab))))
 const plan=uniform(nowhere,'vec3').onObjectUpdate(({object})=>planOf(object))
 /** Whether these windows are all that lets the sun in here. */
 export const roofed=step(0,plan.x).mul(inCab(place.z,plan.z).oneMinus())
+/** How far the visible side of a face looks towards the sun. Seats are mirrored, so their normals may point either way. */
+const facing=dot(normalWorldGeometry,tones.sunDir).mul(faceDirection)
 /** The share of the sun that falls in here through the windows of the car, past whatever stands in the street. */
 export const sunPatch=Fn(()=>{
   const share=float(0).toVar(),blur=pixel.mul(.7).toVar()
-  // Half of the faces look away from the sun and need no search.
-  const facing=dot(normalWorldGeometry,tones.sunDir).mul(faceDirection).greaterThan(-.05)
-  If(windowSun.mul(openSky).mul(roofed).greaterThan(.01).and(facing),()=>{
+  If(windowSun.mul(openSky).mul(roofed).greaterThan(.01).and(facing.greaterThan(-.05)),()=>{
     const way=toSun.toVar(),at=leaving(place,way,plan.y).toVar()
     share.assign(patch(at,windows(at,way,plan.x),blur))
     // Outside of the car its own roof is out of the way.
@@ -91,7 +91,7 @@ export const sunPatch=Fn(()=>{
   return share
 })()
 /** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. */
-export const sunBeam=vec3(2.9,2.38,1.64).mul(sunPatch).mul(dot(normalWorldGeometry,tones.sunDir).clamp(0,1)).mul(windowSun).mul(openSky)
+export const sunBeam=vec3(2.9,2.38,1.64).mul(sunPatch).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
 
 // The patches of the sun light up the room around them. Whatever lies beside a pane sees the most of the sky, above all from below.
 const upward=normalWorldGeometry.y.mul(faceDirection).clamp(0,1)
