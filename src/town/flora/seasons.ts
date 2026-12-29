@@ -18,8 +18,8 @@ const trees:Record<string,Record<Season,Rgb>>={
   rowan:{spring:[1.04,1.1,.9],summer:[.98,.98,.88],autumn:[1.5,.45,.7],winter:[1.1,1.14,1.28]},
   willow:{spring:[1,1.14,.82],summer:[1.06,1.06,1],autumn:[.8,1,.9],winter:[1.12,1.16,1.22]},
   cherry:{spring:[1.9,1.05,2.4],summer:[.92,.9,.88],autumn:[1.1,.9,1.2],winter:[1.1,1.14,1.28]},
-  pine:{spring:[.98,1.04,.92],summer:[1.04,1,.9],autumn:[.92,.98,.95],winter:[1.12,1.04,1.16]},
-  spruce:{spring:[.98,1.04,.92],summer:[.96,.96,.9],autumn:[.9,.98,.97],winter:[1.1,1.05,1.2]},
+  pine:{spring:[.98,1.04,.92],summer:[1.04,1,.9],autumn:[.92,.98,.95],winter:[1.02,1.04,1.06]},
+  spruce:{spring:[.98,1.04,.92],summer:[.96,.96,.9],autumn:[.9,.98,.97],winter:[1.02,1.05,1.08]},
 }
 
 // Four mixes for undergrowth: park meadow, rocky shore, street bed, courtyard.

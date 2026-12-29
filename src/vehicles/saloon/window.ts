@@ -30,7 +30,7 @@ export const mirrorOf=({glass,ceiling,driver,strip,rail,light}:Fittings):Mirror=
   rail:new Vector3(...rail),light:new Vector3(...new Color(light).toArray())})
 type Shown={[K in keyof Mirror]:V3}
 
-/** Seats and people that a ray from `p` along `d` meets, over what is behind them. */
+/** Seats that a ray from `p` along `d` meets, over what is behind them. */
 export type Seats=(room:V3,p:V3,d:V3,light:V3)=>V3
 interface Pane extends Shown {
   /** Where the point of the glass is in the car body, and the way there from the eye. */
@@ -45,6 +45,11 @@ interface Pane extends Shown {
 }
 
 const one=float(1),fine=!initialLevel.compact
+/** How strongly the lamps, and the ceiling and the walls, lie over the street. A phone keeps its small picture for the street. */
+const [LAMPS,ROOM]=fine?[3.4,.6]:[1.5,.2]
+/** How bright the sky over the horizon is when a mirror begins to fade, and when it has faded. It is .07 late at night, .09
+ * under clouds, .13 on a winter afternoon with the lamps lit, and .22 half an hour after sunset. */
+const DUSK=[.08,.2] as const
 /** The second sheet of a double pane mirrors the lamps again, this far behind the first. */
 const GAP=.021
 /** Mist creeps up from the lower edge in frost, and less on a wet evening. */
@@ -60,7 +65,7 @@ const fittings=(p:V3,d:V3,{shell,strip,rail,light}:Shown,blur:F)=>{
   const aside=abs(abs(q.x).sub(strip.x)).toVar(),inside=step(abs(q.x),shell.x).mul(step(.002,d.y))
   // A cover is brightest over its tube, and its ends are dark.
   const cover=band(aside,strip.y,soft).mul(smoothstep(.006,soft.add(.02),abs(fract(q.z.div(strip.z)).sub(.5)).oneMinus().sub(.5).mul(strip.z)))
-  const sum=vec4(light.mul(cover.mul(aside.div(strip.y).pow2().mul(-.45).add(1)).mul(4.6)),cover).mul(inside).toVar()
+  const sum=vec4(light.mul(cover.mul(aside.div(strip.y).pow2().mul(-.45).add(1)).mul(LAMPS)),cover).mul(inside).toVar()
   for(const side of [-1,1]){
     const t=rail.x.mul(side).sub(p.x).div(d.x).toVar(),r=p.add(d.mul(t)).toVar(),near=blur.mul(t).add(.0025).toVar()
     const bar=band(abs(r.y.sub(rail.y)),.019,near)
@@ -88,13 +93,15 @@ const oneself=(room:V3,at:V2,light:V3,soft:F)=>{
 }
 
 /** A window from inside. By day it is clear, with the smears of hands and foreheads against the sun. After dark it mirrors
- * the lamps, the seats and whoever sits there over the street, which shows most where the street is dark.
+ * the lamps and the seats over the street, which shows most where the street is dark.
  * XYZ is the light of the pane and W how much it hides, for a material that blends them. */
 export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,...shown}:Pane)=>Fn(()=>{
   const {shell,light}=shown,eye=place.sub(sight)
   // The cab around a driver is dark, and the mirrors must stay in sight.
   const driving=one.sub(smoothstep(.6,1,length(vec2(eye.x,abs(eye.z).sub(shell.z)))))
-  const dark=outside.mul(one.sub(driving.mul(.7))).toVar()
+  // The lamps are lit long before the sky is black. Dusk and snow outside win over any mirror.
+  const dusk=smoothstep(DUSK[0],DUSK[1],dot(vec3(tones.horizon),vec3(.2126,.7152,.0722)).add(lying.mul(.03)).mul(openSky))
+  const dark=outside.mul(one.sub(driving.mul(.7))).mul(one.sub(dusk.mul(.7))).toVar()
   const view=normalize(sight).toVar(),flat=vec3(view.x.negate(),view.yz).toVar(),pixel=length(fwidth(place)).toVar()
   // A pixel spans as much of the room as of the glass, and more behind it.
   const blur=length(fwidth(flat)).mul(.7).toVar()
@@ -112,17 +119,17 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     // The other side: its windows are black, between a lit wall and the posts.
     const post=smoothstep(.05,soft.add(.055),abs(fract(q.z.div(1.5)).sub(.5)).mul(1.5))
     const open=smoothstep(soft.negate(),soft,q.y.sub(sill)).mul(one.sub(smoothstep(soft.negate(),soft,q.y.sub(lintel)))).mul(post)
-    const side=wall.mul(light).mul(smoothstep(sill.sub(.7),shell.y,q.y).mul(.42).add(.1))
+    const side=wall.mul(light).mul(smoothstep(sill.sub(.7),shell.y,q.y).mul(.42).add(.1).mul(ROOM))
     const room=mix(side,vec3(.006,.009,.016),open).toVar()
     If(q.y.greaterThan(shell.y),()=>{
       const c=place.add(d.mul(shell.y.sub(place.y).div(d.y))),near=abs(abs(c.x).sub(shown.strip.x))
-      room.assign(wall.mul(light).mul(exp(near.mul(-4.5)).mul(.85).add(.2)))
+      room.assign(wall.mul(light).mul(exp(near.mul(-4.5)).mul(.85).add(.08).mul(ROOM)))
     })
-    room.assign(seats(room,place,d,light))
+    if(fine)room.assign(seats(room,place,d,light))
     const lamps=fittings(place,d,shown,blur).toVar()
     room.assign(mix(room,lamps.xyz.div(max(lamps.w,.001)),lamps.w))
-    room.assign(oneself(room,sight.zy.mul(2),light,pixel.mul(1.6).add(.006)))
     if(fine){
+      room.assign(oneself(room,sight.zy.mul(2),light,pixel.mul(1.6).add(.006)))
       const again=fittings(place.add(view.mul(float(GAP).div(max(abs(view.x),.12)))),d,shown,blur)
       room.addAssign(again.xyz.mul(.42))
     }
@@ -139,7 +146,8 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
       const run=smoothstep(.72,.8,grain(vec2(place.z.mul(47),place.y.mul(1.3)))).mul(smoothstep(0,.08,above))
       haze.mulAssign(one.sub(run.mul(.75)).mul(speck(floor(place.zy.mul(620))).sub(.5).mul(.34).mul(one.sub(smoothstep(.0012,.003,pixel))).add(1)))
     }
-    haze.mulAssign(.66)
+    // Without beads and runs it is only a grey band, so a phone gets a breath of it.
+    haze.mulAssign(fine?.66:.28)
     // It catches the sky by day, and the lamps on both sides of the glass at night.
     const milk=vec3(tones.horizon).mul(openSky).mul(.62).mul(one.sub(dark)).add(light.mul(dark).mul(.085)).add(vec3(.03,.021,.012).mul(dark))
     glow.assign(mix(glow,milk,haze))

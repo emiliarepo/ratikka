@@ -55,7 +55,8 @@ export const saloonLoad=number(1)
 /** The saloon is clearest straight on. At grazing angles the street takes over. */
 export const saloonReflection=(rim:F)=>rim.mul(.54).add(.22)
 
-const row=(d:V3,x:F,far:F,light:V3,standing=false)=>{
+const row=(d:V3,x:F,far:F,light:V3,who:'sitting'|'standing'|'empty'='sitting')=>{
+  const standing=who==='standing'
   const t=x.sub(place.x).div(d.x).toVar(),q=place.add(d.mul(t)).toVar()
   // Resolve the actual seat at the ray crossing, even when the viewer is
   // looking through one window at the next bay.
@@ -79,7 +80,7 @@ const row=(d:V3,x:F,far:F,light:V3,standing=false)=>{
   const back=float(1).sub(smoothstep(float(.047).sub(soft),soft.add(.047),offset))
   const top=float(1).sub(smoothstep(float(1.15).sub(soft),soft.add(1.15),q.y.sub(floorY)))
   const ink=mix(vec3(.10,.12,.14),seatInk.mul(.65),smoothstep(.76,1.14,q.y.sub(floorY)))
-  const rider=profile.a.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
+  const rider=who==='empty'?float(0):profile.a.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
   return vec4(mix(ink,profile.rgb,rider).mul(light),max(back.mul(top),rider).mul(valid).mul(step(.5,slot)))
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
@@ -103,16 +104,17 @@ export const saloonBehind=(sky:V3,lamp:V3)=>Fn(()=>{
   const seats=light.mul(1.16).add(lamp.add(.67).mul(.34)).toVar(),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
   const distant=row(d,edge,far,seats).toVar()
   room.assign(mix(room,distant.rgb,distant.a))
-  const aisle=row(d,float(0),far,seats,true).toVar()
+  const aisle=row(d,float(0),far,seats,'standing').toVar()
   room.assign(mix(room,aisle.rgb,aisle.a))
   const near=row(d,edge.negate(),far,seats).toVar()
   return mix(room,near.rgb,near.a)
 })()
-/** The people and the seats that a window mirrors. Those by the window across the aisle are the farthest. */
-export const riders:Seats=(room,_,d,light)=>{
+/** The seats that a window mirrors. Those by the window across the aisle are the farthest. Nobody sits there: the people
+ * are drawn for a glance from the street, and an arm's length away they are blocks with their hair missing. */
+export const backs:Seats=(room,_,d,light)=>{
   const out=room.toVar(),lit=light.mul(1.9),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
-  for(const [x,standing] of [[edge,false],[float(0),true],[edge.negate(),false]] as const){
-    const met=row(d,x,float(12),lit,standing).toVar()
+  for(const x of [edge,edge.negate()]){
+    const met=row(d,x,float(12),lit,'empty').toVar()
     out.assign(mix(out,met.rgb,met.a))
   }
   return out

@@ -31,6 +31,14 @@ const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
 const wood=property('float','floraWood')
+/** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
+const needled=property('float','floraNeedled')
+
+/** Snow has more blue than green, and painted needles two fifths less. Only winter has snow. */
+export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(rgb.b).div(max(rgb.g,.001)).mul(2.5)))
+/** Light that has passed other needles is a warm green. Snow on them keeps the colour of the sky. */
+export const needleShade=(share:F,open:F,depth:F)=>
+  mix(vec3(1),vec3(4.4,4.6,2.5),depth.mul(max(open.oneMinus(),.2)).mul(share)).mul(mix(vec3(1),vec3(1.07,1.1,.84),share))
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhysicalLightingModel {
@@ -51,7 +59,7 @@ class LeafLight extends PhysicalLightingModel {
     const thin=smoothstep(.012,.15,spray).toVar()
     const low=smoothstep(.04,.57,dot(toLight,up())).oneMinus()
     const rim=low.mul(through).mul(thin).mul(2.8)
-    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(2.3).add(.32).add(rim))
+    const scatter=leaf.mul(mix(1,.38,needles)).mul(needled).mul(thin).mul(through.mul(through).mul(2.3).add(.32).add(rim))
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
     const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
@@ -97,10 +105,8 @@ class LeafLight extends PhysicalLightingModel {
     sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.80,.84,.86),this.u.canopyLight,open)))
     If(u.depth.greaterThan(0),()=>{
       // Light passes from leaf to leaf, so summer shade stays a deep green.
-      // Needles are darkest and need the most. The snow on them is bright enough.
-      const needles=step(2,cell).mul(step(cell,3)),snow=smoothstep(.3,.6,spray)
-      const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
-      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(snow.oneMinus()).mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
+      const needles=step(2,cell).mul(step(cell,3)),bright=smoothstep(.3,.6,spray)
+      sky.mulAssign(mix(vec3(1),vec3(1.9,2.1,1.4),u.depth.mul(bright.oneMinus()).mul(step(cell,4)).mul(needles.oneMinus()).mul(open.oneMinus())))
     })
     // Light bounced from the surrounding autumn leaves reaches the shaded
     // side of the crown as well. Keep the sky on bark and evergreen needles.
@@ -121,7 +127,7 @@ class LeafLight extends PhysicalLightingModel {
     const evergreen=step(2,cell).mul(step(cell,3)),leafy=step(cell,4).mul(u.broadleaf).mul(evergreen.oneMinus()).mul(wood.oneMinus())
     const through=vec3(1.2,1.26,.84).toVar()
     if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow(2)).mul(smoothstep(.04,.2,spray)))
-    sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),vec3(1.07,1.1,.84),evergreen)))
+    sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),needleShade(needled,open,u.depth),evergreen)))
     // A flat picture has no leaves behind that catch the sun, so its shaded side needs their light.
     if(this.projected&&!initialLevel.compact)
       sky.mulAssign(mix(vec3(1),mix(vec3(1.5,1.55,1.6),vec3(2.8,2.6,2.8),evergreen),open.oneMinus().mul(max(evergreen.mul(u.broadleaf),leafy.mul(u.autumn.oneMinus())))))
@@ -428,6 +434,7 @@ export function floraMaterial(atlas:Texture,level:0|2,u:FloraUniforms,fade?:Fade
     const summer=level?step(cell,1).mul(u.broadleaf).mul(u.autumn.oneMinus()):float(0)
     const green=summer.mul(smoothstep(.002,.022,texel.g.sub(texel.b))).toVar()
     const bare=(level?leafColour(texel.rgb,green):texel.rgb).toVar()
+    needled.assign(needleShare(bare,u.broadleaf))
     if(level===2&&initialLevel.compact){
       // The colour curve of a phone turns the shade between leaves lime.
       const leafy=step(cell,1).add(step(6.5,cell)).mul(u.broadleaf).mul(u.autumn.oneMinus()).mul(smoothstep(.2,.45,bare.g.sub(bare.b).div(max(bare.g,.01))))
@@ -442,7 +449,7 @@ export function floraMaterial(atlas:Texture,level:0|2,u:FloraUniforms,fade?:Fade
       const leaf=step(at.y,.5).mul(step(.25,at.y)).mul(max(u.broadleaf,step(.5,at.x)))
       // Each distant card already integrates many leaves in its
       // albedo. Only the outermost sprays transmit a bright rim.
-      colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf).mul(summer.oneMinus())).add(1))
+      colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf).mul(needled).mul(summer.oneMinus())).add(1))
       if(level===2&&!initialLevel.compact){
         // Seen across a bay, single trees merge into a canopy. Lower
         // branches see the neighbouring crowns instead of the full sky.
