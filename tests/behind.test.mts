@@ -101,6 +101,8 @@ test('a list for the city is drawn without what is hidden, and another view of i
   const {camera,thing,behind}=street(),far=thing(180,10),near=thing(90,10),list=[{object:far},{object:near}]
   behind.begin(camera,true)
   assert.deepEqual(behind.clear(list,camera),[list[1]])
+  assert.equal(behind.hides(far),true,'repeated lookup in the same frame keeps the hidden result')
+  assert.equal(behind.hides(near),false,'repeated lookup in the same frame keeps the visible result')
   assert.deepEqual(behind.clear(list,new PerspectiveCamera()),list)
 })
 

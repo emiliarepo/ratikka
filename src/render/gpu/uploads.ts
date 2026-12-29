@@ -32,6 +32,44 @@ export function keepNarrow({attributeUtils}:Widening){
   }
 }
 
+/** Maximum element gap between adjacent dirty uniform ranges to upload in one writeBuffer call.
+ * Std140 vec3 uniforms leave 1-float padding gaps and small uniforms sit a few floats apart inside
+ * the same CPU mirror buffer; merging them writes identical bytes with far fewer WebGPU IPC calls. */
+const UNIFORM_MERGE_GAP=96
+
+export interface UniformBinding {
+  isUniformsGroup?:boolean
+  buffer:ArrayBufferView|ArrayLike<number>
+  updateRanges:readonly {start:number;count:number}[]
+}
+export interface BindingUploader {
+  device:GPUDevice
+  get(of:object):{buffer:GPUBuffer}
+  bindingUtils:{updateBinding(binding:UniformBinding):void}
+}
+
+/** Three issues a separate `writeBuffer` for every non-contiguous uniform range, so each std140
+ * `vec3` (3 floats followed by 1 float of padding) triggers its own IPC call. Coalesce nearby
+ * ranges of a `UniformsGroup` since `binding.buffer` already mirrors the full GPU buffer. */
+export function coalesceUniformUploads(backend:BindingUploader){
+  const {bindingUtils}=backend,{updateBinding}=bindingUtils
+  bindingUtils.updateBinding=binding=>{
+    const {updateRanges,buffer:array}=binding
+    if(!binding.isUniformsGroup||updateRanges.length<=1||!ArrayBuffer.isView(array)){
+      updateBinding.call(bindingUtils,binding)
+      return
+    }
+    const gpu=backend.get(binding).buffer,bpe=(array as Float32Array).BYTES_PER_ELEMENT||1,queue=backend.device.queue
+    let start=updateRanges[0].start
+    for(let i=0,l=updateRanges.length;i<l;i++){
+      const range=updateRanges[i],next=updateRanges[i+1],end=range.start+range.count
+      if(next!==undefined&&next.start>=end&&next.start-end<=UNIFORM_MERGE_GAP)continue
+      queue.writeBuffer(gpu,start*bpe,array as Float32Array<ArrayBuffer>,start,end-start)
+      if(next!==undefined)start=next.start
+    }
+  }
+}
+
 interface Glancing extends Widening {
   attributeUtils:Widening['attributeUtils']&{updateAttribute(list:BufferAttribute):void;getVertexBufferLayout(drawn:object):unknown}
   draw(...args:unknown[]):void

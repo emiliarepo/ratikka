@@ -19,7 +19,7 @@ const PRIVATE={
     '_nodes.get()','_nodes.delete()','_geometries.has()','_geometries.get()'],
   'mipmaps.ts':['backend.textureUtils._getPassUtils()'],
   'idle.ts':['_geometries.has()','_textures.has()','_textures.get()'],
-  'uploads.ts':['_attributes.get()','_attributes.update()','backend.attributeUtils.createAttribute()'],
+  'uploads.ts':['_attributes.get()','_attributes.update()','backend.attributeUtils.createAttribute()','backend.bindingUtils.updateBinding()'],
   'moved.ts':['_renderObjectDirect()','_objects.get()','_currentRenderContext','_currentRenderBundle','_currentSourceMaterial','_nodes.nodeFrame.renderId',
     '_nodes.needsRefresh()','_nodes.getNodeFrameForRender()','_nodes.nodeFrame.updateNode()','_attributes.disposeVersion','_attributes.update()','_textures.get()',
     'backend.draw()','backend.updateBinding()'],
