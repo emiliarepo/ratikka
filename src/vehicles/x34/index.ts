@@ -7,8 +7,9 @@ import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
-import { articCab, driverSeat, knees } from '../artic/console.js';
-import { dashboard } from '../artic/dashboard.js';
+import { driverSeat, panel } from '../desk/console.js';
+import { dashboard } from '../desk/dashboard.js';
+import { articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
@@ -96,7 +97,6 @@ export function* x34Steps({
     yield;
     seating(part,seats.filter(s=>s.section===i));
     if (!low) saloon(b, i);
-    if (!low && i === 0) knees(b.strip, x34Nose, tip);
     yield* b.finishing();
     yield;
     const leaves = part.children.filter(o => o.name === 'Door');
@@ -118,7 +118,7 @@ export function* x34Steps({
     const desk = articCab(x34Nose, { rake: 0.107, bow: 0.156, width: 0.95 }, 1.39);
     desk.position.z = tip;
     a.add(desk);
-    return { desk, screen: dashboard(a, tip, line, destination, number), wipe: wiper(a) };
+    return { desk, screen: dashboard(a, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
   }
   yield;
   const controls = low ? null : cab();
@@ -160,7 +160,7 @@ export function* x34Steps({
     const reverse = state.reverse ?? state.direction === -1;
     setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
-    controls?.screen.refresh(state.speed ?? 0, open, reverse, { ...state, line, destination });
+    controls?.screen.refresh(state.speed ?? 0, open, { ...state, line, destination }, reverse);
     controls?.wipe(state.weather, state.time);
     if (controls) {
       controls.desk.follow(state.brake ? -state.brake : state.traction ?? 0, !!state.doors, state.time);

@@ -4,9 +4,10 @@ import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.j
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
-import { dashboard } from './dashboard.js';
+import { driverSeat, panel } from '../desk/console.js';
+import { dashboard } from '../desk/dashboard.js';
 import { wipers, x54Nose } from './cab.js';
-import { articCab, driverSeat } from './console.js';
+import { articCab } from './console.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -96,7 +97,7 @@ export function* tramSteps({
     desk.position.z = tip;
     sections[0].group.add(desk);
   }
-  const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
+  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
@@ -130,7 +131,7 @@ export function* tramSteps({
       destination = state.destination;
       setService(line, destination);
     }
-    screen?.refresh(speed, f, reverse, state);
+    screen?.refresh(speed, f, state, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
     blades?.refresh(state.weather, state.time);
     setLamps(reverse, night);

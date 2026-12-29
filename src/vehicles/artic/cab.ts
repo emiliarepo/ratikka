@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { knees, type Nose } from './console.js';
+import type { Nose } from '../desk/console.js';
 import { sign, type AtlasRegion } from './finishes.js';
 import type { Batch, Finish } from './geometry.js';
 
@@ -199,7 +199,6 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
-  knees(strip, x54Nose, tip);
 }
 
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at

@@ -50,7 +50,7 @@ function fixture() {
     assert.ok(hit);
     return hit;
   };
-  function event(key:Parameters<typeof part>[0], pointerId = 1) {
+  const event = (key:Parameters<typeof part>[0], pointerId = 1) => {
     const { bounds } = part(key), v = bounds.getCenter(new T.Vector3());
     if (key === 'lever') v.y = bounds.max.y - 0.02;
     shape.localToWorld(v).project(camera);

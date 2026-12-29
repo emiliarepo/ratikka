@@ -114,7 +114,9 @@ export function cabKit(){
   function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number}|{travel:Point},draw:()=>void){
     const from=count()
     draw()
-    controls.push({action,from,to:count(),...motion})
+    const frame=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(frame).toArray()
+    const turned=(way:Point):Point=>v.fromArray(way).transformDirection(frame).multiplyScalar(Math.hypot(...way)).toArray()
+    controls.push({action,from,to:count(),...'pivot' in motion?{pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing}:{travel:turned(motion.travel)}})
   }
   function build(){
     const g=new T.BufferGeometry()

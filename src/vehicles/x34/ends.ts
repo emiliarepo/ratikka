@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
-import type { Nose } from '../artic/console.js';
+import type { Nose } from '../desk/console.js';
 
 export const green = 0x008349,
   yellow = 0xffc239,

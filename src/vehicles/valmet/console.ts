@@ -1,5 +1,6 @@
 import {cabKit,CLOTH,ENAMEL,GRAINED,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from '../desk/kit.js'
-import {BLACK,METAL,SEAL,knob,mushroom,round,screw} from '../desk/fittings.js'
+import {surround,type Skin} from '../desk/console.js'
+import {BLACK,METAL,SEAL,knob,mushroom,rim,round,screw} from '../desk/fittings.js'
 import {cabMesh} from '../desk/trim.js'
 
 // Everything is measured from the tip of the tram, 4.93 m before the middle of its first body.
@@ -9,34 +10,13 @@ export const fascia={x:-.049,half:.295,y:1.733,z:.48,h:.198,lean:.36}
 /** The bank of keys to the right. */
 export const bank={x:.536,y:1.7,z:.352,lean:.78,w:.45,h:.19}
 const PAINT=0x5f665c,WRINKLE=0x1b1d1c
-type Skin=(u:number,y:number,inward:number)=>Point
 const SILL=1.762,LINTEL=2.798,WIDTH=.795
 const front:Skin=(u,y,inward)=>[u,y,.069+.075*(y-1.72)+inward]
 const slope=Math.hypot(1.15-WIDTH,.68),across=(1.15-WIDTH)/slope,along=.68/slope
+const wall={paint:PAINT,sill:SILL,lintel:LINTEL}
 /** The right corner, from the front to the door. */
 const corner:Skin=(u,y,inward)=>[WIDTH+across*u-along*inward,y,.069+.075*(y-1.72)*(1-u/slope)+along*u+across*inward]
 
-/** Painted steel around a window, with its rubber lip. `reach` is how far the panel goes beyond the pane, on every side. */
-function surround(kit:CabKit,skin:Skin,from:number,to:number,[left,right,below,above]:readonly number[]){
-  const arc=6,n=arc*4,mid=(from+to)/2,w=(to-from)/2,h=(LINTEL-SILL)/2-.036,y=(LINTEL+SILL)/2
-  const edge=(i:number,inset:number,inward:number,panel:number):Point=>{
-    const q=Math.floor(i/arc)%4,a=(q+(i%arc)/(arc-1))*Math.PI/2,r=Math.max(.01,.09-inset)
-    const sx=q===0||q===3?1:-1,sy=q<2?1:-1
-    const px=sx*(w-inset-r)+r*Math.cos(a),py=sy*(h-inset-r)+r*Math.sin(a)
-    // The outer edge of the panel is a plain rectangle.
-    const k=Math.max(Math.abs(px)/w,Math.abs(py)/h),ox=px/k*(1+(sx>0?right:left)/w),oy=py/k*(1+(sy>0?above:below)/h)
-    return skin(mid+px+(ox-px)*panel,y+py+(oy-py)*panel,inward)
-  }
-  // Facing the driver the ring runs the other way round than its panel does.
-  const ring=(rows:readonly (readonly [inset:number,inward:number,panel:number,shade:number])[])=>kit.sheet(n,rows.length,(i,j)=>{
-    const [inset,inward,panel,shade]=rows[j]
-    return [...edge(i,inset,inward,panel),shade] as const
-  },true)
-  kit.use(PAINT,ENAMEL)
-  ring([[0,.05,1,.75],[0,.052,.25,1],[0,.046,.04,.8]])
-  kit.use(SEAL,RUBBER)
-  ring([[-.012,.05,0,.6],[-.004,.058,0,1],[.012,.056,0,1],[.026,.034,0,.9],[.03,.006,0,.4]])
-}
 /** The narrow table along the windscreen, and the thick rubber edge that hands lean on. */
 function table(kit:CabKit){
   const rows=[[1.2,.655,.4],[1.592,.668,.7],[1.606,.676,1,.9],[1.622,.675,1,1],[1.632,.664,1,.9],[1.634,.64,1,.2],[1.638,.44,.8],[1.65,.2,.5],[1.72,.13,.35],[SILL-.02,.12,.4]] as const
@@ -74,14 +54,6 @@ function board(kit:CabKit){
     const u=i/4-1,a=j/5*1.5,end=Math.abs(u)>.99?.012:0
     return [x+u*(half+.022),top+.014*Math.sin(a*2.1)-end+.004,back+.085-.15*j/5,j===0?.5:1,j===1?.4:0]
   })
-}
-/** A chrome ring around a dial, over the drawing of its face. */
-export function rim(kit:CabKit,r:number){
-  kit.use(0xa9adaa,STEEL,.4)
-  kit.sheet(40,6,(i,j)=>{
-    const [scale,depth,shade]=[[1.045,0,.4],[1.04,.007,.7],[1.02,.011,1],[.985,.0115,1],[.955,.008,.8],[.94,.001,.3]][j],a=i*Math.PI/20
-    return [r*scale*Math.cos(a),r*scale*Math.sin(a),depth,shade]
-  },true)
 }
 /** A place on the board of the instruments, in the pixels of its drawing and in metres above it. */
 export function onBoard(px:number,py:number,up:number):Point{
@@ -150,8 +122,8 @@ function belongings(kit:CabKit){
 }
 export function valmetCab(){
   const kit=cabKit()
-  surround(kit,front,-WIDTH+.039,WIDTH-.039,[.04,.04,.166,.2])
-  kit.both(()=>surround(kit,corner,.074,.694,[.07,.075,.166,.2]))
+  surround(kit,wall,front,-WIDTH+.039,WIDTH-.039,[.04,.04,.166,.2])
+  kit.both(()=>surround(kit,wall,corner,.074,.694,[.07,.075,.166,.2]))
   table(kit)
   board(kit)
   keys(kit)

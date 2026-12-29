@@ -127,3 +127,11 @@ export function ignition(kit:Kit){
     kit.on([0,0,.021],0,()=>kit.slab(.0042,.021,.002,[[.0008,-.011],[0,-.0095],[0,.0095],[.0008,.011]]))
   })
 }
+/** A chrome ring around a dial, over the drawing of its face. */
+export function rim(kit:CabKit,r:number){
+  kit.use(0xa9adaa,STEEL,.4)
+  kit.sheet(40,6,(i,j)=>{
+    const [scale,depth,shade]=[[1.045,0,.4],[1.04,.007,.7],[1.02,.011,1],[.985,.0115,1],[.955,.008,.8],[.94,.001,.3]][j],a=i*Math.PI/20
+    return [r*scale*Math.cos(a),r*scale*Math.sin(a),depth,shade]
+  },true)
+}
