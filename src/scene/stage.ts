@@ -583,10 +583,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     portals,halls,westRooms,scenery:city.scenery,groups:[city.east?.group,eastern?.scenery.group]}))
   const rooms=city.scenery.flatMap(({room})=>room??[])
   if(limitedMemory){
+    // Once for all of them: there are dozens, and each wait takes up to a second.
+    await settleDown()
     for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(!root)continue
-      await settleDown()
+      if(idle)await idle()
       packStationLighting(root)
     }
     // The others are built on the way there.
