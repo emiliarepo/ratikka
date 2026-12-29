@@ -100,6 +100,11 @@ device. Ship this client together with the city containing the access rules and 
   nose to its own stop line, including the setback. A nose past the line
   has a negative distance. The smaller distance wins. The car slot decides
   only an exact tie.
+- A new turn can join the active roads while a driver is leaving them.
+  The driver can take it only while there is room to stop if refused.
+  Beyond that point, keep the departure at the end of the lane while both
+  roads are out of sight. If the approach comes into view, use the new
+  turn and check the grant as usual.
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
   A driver with a grant goes before a stopped queue without one outside the merge.

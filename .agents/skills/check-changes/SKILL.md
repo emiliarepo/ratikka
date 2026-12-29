@@ -184,6 +184,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Tram cross-wires end on a wall or a support | `tests/test_wire_anchors.py` checks the first wall, traffic turns and bridge heights. `tests/contact-network.test.mts` checks the mesh ends. Look across Railway Square in `square-noon` and down a narrow street |
 | A turning car can point across a straight cycle path | `tests/traffic-rejoin.test.mts` checks the rider stops until the car clears |
 | A driver cannot enter a crossing before its exit loads | `tests/one-network.test.mts` checks that the car waits outside, then clears the tracks |
+| Equal priority makes two drivers yield to each other, or a late turn leaves a driver inside a merge without a grant | `tests/crossing-order-protocol.test.mts` checks stop-line order in both slot orders and loads a turn on either side of the braking point. |
 | Drivers must keep using the middle lane where a main road widens | `tests/region-traffic.test.mts` follows cars from both approach lanes into three lanes |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |

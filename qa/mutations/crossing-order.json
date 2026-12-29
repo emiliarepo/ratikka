@@ -54,5 +54,21 @@
     "to": "j < i",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "equally patient drivers compare their noses from the same stop lines"
+  },
+  {
+    "name": "a late side road hides a car on the visible approach",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.leaves(i, k) && this.unseen(l.x[end], l.z[end], this.owner[k] >> 3)",
+    "to": "this.leaves(i, k)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a late side road keeps a departing driver whose approach comes into view"
+  },
+  {
+    "name": "a newly loaded turn diverts a car after its braking point",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.departing.add(i)",
+    "to": "void 0",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a late road cannot redirect a departing car beyond its braking point"
   }
 ]

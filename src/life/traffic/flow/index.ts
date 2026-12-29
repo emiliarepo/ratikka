@@ -1,6 +1,6 @@
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
-import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,hardest,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,TUNNEL,type Net} from './net.js'
@@ -95,6 +95,7 @@ export class Flow{
   private before=new Int32Array(0)   // link just left, for drawing between ticks
   private earlier=new Int32Array(0)  // turn into the lane before the last turn
   private pick=new Int32Array(0)     // lane chosen beyond the next junction
+  private readonly departing=new Set<number>() // past the braking point for an unseen exit
   private held=new Int32Array(0)     // turn reserved
   private won=new Int32Array(0)      // tick it was granted
   private beside=new Int32Array(0)   // car that left the last lane before this one
@@ -660,6 +661,7 @@ export class Flow{
   }
   private remove(i:number){
     this.unlink(i);this.release(i);this.drop(i)
+    this.departing.delete(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
     this.cars.link[i]=-1;this.free.push(i);this.population--;this.drift.delete(i)
@@ -1525,6 +1527,12 @@ export class Flow{
     return turns.find(t=>this.owner[this.goal[t]]>>3===want>>3)??turns.find(t=>!this.dead(this.owner[this.goal[t]]))??turns[0]??-1
   }
   private goalOf(i:number){
+    if(this.departing.has(i)){
+      // The approach can come into view before the side street does.
+      const k=this.cars.link[i],l=this.links,end=l.first[k]+l.count[k]
+      if(this.leaves(i,k)&&this.unseen(l.x[end],l.z[end],this.owner[k]>>3))return -1
+      this.departing.delete(i)
+    }
     const t=this.toward(this.cars.link[i],this.pick[i],this.make[i])
     if(t>=0)this.pick[i]=this.owner[this.goal[t]]
     return t
@@ -1577,6 +1585,12 @@ export class Flow{
         // A driver already on a long crossing has to finish it.
         if(!this.leaves(i,k)||lap>0&&this.zones[k].some(z=>!z.along&&z.from>c.s[i]+half&&z.to>l.length[k]-lap))
           press=term(v,rem-half-.8-lap,0)
+        else if(this.pick[i]>=0){
+          // A new turn can load on the next tick. Keep the existing departure
+          // only if even full braking then could not stop us at the line.
+          const next=v+c.pull[i]*tick
+          if(rem-half-setback-lap<=next*tick+next*next/(2*hardest))this.departing.add(i)
+        }
         c.brake[i]=Math.max(press,c.brake[i])
         return
       }

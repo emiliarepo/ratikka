@@ -204,3 +204,58 @@ test('equally patient drivers compare their noses from the same stop lines',()=>
     }
   }
 })
+
+test('a late side road keeps a departing driver whose approach comes into view',()=>{
+  const approach=main([-900,0,0,0]),exit={...main([0,0,900,0]),rank:2}
+  const side={...main([0,-900,0,0]),rank:2}
+  const flow=new Flow(build([approach,exit,side],[-1000,-1000,1000,1000]),flat,{fast:300,street:60},0)
+  flow.advance(at,-320,0)
+  const k=flow['lanes'].get(0)
+  assert.ok(k!==undefined)
+  assert.equal(flow['turns'][k].length,0)
+  assert.ok(flow.accept(0,7,'car',flow['links'].length[k]-9.2,8))
+  let passed=false
+  for(let i=1;i<=60&&!passed;i++){
+    // At the refresh the approach is in view but the side road is still distant.
+    const x=i<9?-320:i===9?-215:i===10?-110:0
+    flow.advance(at+i/10,x,0)
+    if(i<9)continue
+    if(i===10)assert.ok(flow['turns'][k].length)
+    const [car]=flow.visible(at+i/10,x,0)
+    assert.equal(car?.id,7)
+    passed=car.x>10
+  }
+  assert.ok(passed)
+})
+
+// The next block arrives while a car is leaving the simulated roads. A
+// moving tram across the new turn refuses every request to enter it.
+test('a late road cannot redirect a departing car beyond its braking point',()=>{
+  const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
+  const roads=[main([-900,0,0,0],2),main([0,0,30,0]),{...main([30,0,900,0]),rank:2},{...main([30,-900,30,0]),rank:2}]
+  const junction=build(roads,[-1000,-1000,1000,1000],true,[platform])
+  for(const lane of [0,1])for(const speed of [5,8,11])for(const gap of [1,3,5,17,45]){
+    const flow=new Flow(junction,flat,{fast:100,street:60},0)
+    flow.tracks=new Tracks([{key:'1-0',x:[0,0],z:[-100,100],y:[10,10],s:[0,200]}])
+    flow.advance(at,-320,0)
+    const k=flow['lanes'].get(lane)
+    assert.ok(k!==undefined)
+    const length=flow['links'].length[k]
+    assert.ok(flow.accept(2*lane,7,'car',length-gap-speed,speed))
+    const tram={key:'1-0',s:95,speed:8,half:13,top:14}
+    for(let i=1;i<=120;i++){
+      const before=length-flow['cars'].s[0]
+      flow.advance(at+i/10,i<10?-320:-280,0,[],[tram])
+      if(i===10)assert.ok(flow['turns'][k].length,'the turn has loaded')
+      if(!flow.holds(7)){
+        assert.ok(i>=10&&before<=flow['cars'].v[0]/10,'a departure lasts to the end of the lane')
+        break
+      }
+      assert.equal(flow['held'][0],-1)
+    }
+    if(gap>=17){
+      assert.ok(flow.holds(7),'a driver still able to stop waits for a new grant')
+      assert.ok(flow['cars'].s[0]+2.25<length)
+    }else assert.ok(!flow.holds(7),JSON.stringify({lane,speed,gap}))
+  }
+})
