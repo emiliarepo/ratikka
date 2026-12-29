@@ -42,6 +42,8 @@ def test_existing_railway_span_keeps_the_lower_street_open(tmp_path):
     h = bed(tmp_path, [], [span])
     row = Z+25*192
     assert (h[row-6:row+11, 87:94] == 5).all()
+    viaduct = dict(viaduct=True, points=rim)
+    assert np.array_equal(h, bed(tmp_path, [], [viaduct]))
     high = bed(tmp_path, [], [span], level=1400)
     assert high[row, 103] == pytest.approx(11.62, abs=.01)
     assert h[row, 60] == h[row, 120] == pytest.approx(11.62, abs=.01)
