@@ -201,9 +201,10 @@ def main():
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
         for name in args.names or RIDES:
-            page = open_game(browser, url, errors, args.width, phone=args.phone)
             ride = RIDES[name] | (dict(seconds=args.seconds) if args.seconds else {})
-            film(page, out, name, ride, 1 if args.phone else args.quality, args.hz, not args.sound_only, errors)
+            level = 1 if args.phone else args.quality
+            page = open_game(browser, url, errors, args.width, phone=args.phone, level=ride.get('graphics', level))
+            film(page, out, name, ride, level, args.hz, not args.sound_only, errors)
             page.close()
 
 

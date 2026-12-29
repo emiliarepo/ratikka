@@ -9,7 +9,7 @@ import base64
 import json
 from pathlib import Path
 
-from qa.immersion import open_game
+from qa.immersion import graphics_step, open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 
@@ -101,7 +101,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
-        page = open_game(browser, url, errors, 1280)
+        page = open_game(browser, url, errors, 1280, level=graphics_step(args.quality))
         for name in args.names or VIEWS:
             data = page.evaluate(TAKE, [VIEWS[name], args.quality])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
