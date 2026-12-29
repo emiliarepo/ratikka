@@ -55,8 +55,10 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
     index=0
     image.value=raw
   }
-  function draw(display:Display,continuous:boolean){
+  /** `from` is the picture to settle, if it is not the raw one. */
+  function draw(display:Display,continuous:boolean,from=raw){
     const target=frames[index]
+    source.value=from
     keep.value=ready&&continuous ? .23 : 0
     past.value=frames[1-index].texture
     settle.draw(display,target)
@@ -64,6 +66,9 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
     index=1-index
     ready=true
   }
-  return {draw,reset,resize(w:number,h:number){reset();for(const f of frames)f.setSize(w,h)},
+  return {draw,reset,
+    /** The settled picture of this frame. */
+    get picture(){return image.value},
+    resize(w:number,h:number){reset();for(const f of frames)f.setSize(w,h)},
     release(){reset();for(const f of frames)f.dispose()},dispose(){settle.dispose();for(const f of frames)f.dispose()}}
 }

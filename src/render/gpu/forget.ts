@@ -11,7 +11,7 @@ export interface Records {
   _objects:{createRenderObject(...args:unknown[]):Kept}
   _bindings:{get(of:object):{initialized?:boolean};getForRender(of:object):object[]}
   _pipelines:{getForRender(of:object,links?:unknown):Pipeline|undefined;get(of:object):{pipeline?:Pipeline};delete(of:object):void}
-  _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void}
+  _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void;nodeBuilderCache:Map<number,Counted>}
   _geometries:{has(of:object):boolean;get(of:object):{onDispose?:()=>void}}
 }
 
@@ -39,8 +39,12 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     if(!pipeline||!nodeBuilderState)return
     let own=saved.get(material)
     if(!own)saved.set(material,own=new Set())
-    if(own.has(pipeline))return
+    // Two kinds of shape can come to the same shader, each with a text of its own that takes as long to write again.
+    // A text that Three writes for one object only is of no use to the next.
+    const again=!own.has(nodeBuilderState)&&_nodes.nodeBuilderCache.get(record.initialCacheKey)===nodeBuilderState
+    if(own.has(pipeline)&&!again)return
     own.add(pipeline)
+    own.add(nodeBuilderState)
     const user={isRenderObject:true,initialCacheKey:record.initialCacheKey}
     _pipelines.get(user).pipeline=pipeline
     _nodes.get(user).nodeBuilderState=nodeBuilderState
