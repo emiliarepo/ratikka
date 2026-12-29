@@ -45,7 +45,7 @@ export function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F)
   If(from.live.greaterThan(.001).and(watched(from)),()=>{
     const projected=from.clip.mul(vec4(point,1)).toVar()
     const uv=projected.xy.div(max(.01,projected.w)).mul(.5).add(.5).add(warp??vec2(0)).toVar(),edge=min(uv,one.sub(uv))
-    const valid=smoothstep(0,.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
+    const valid=smoothstep(0,from===street?.015:.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
     const at=clamp(vec2(uv.x,one.sub(uv.y)),vec2(0),vec2(1))
     // Main clipped these pictures at white, and lamps would sparkle without it.
     const image=min((from.image.sample(at) as unknown as TextureNode).level(blur) as unknown as Node<'vec4'>,from===hall?5:1).rgb
@@ -72,6 +72,8 @@ export interface Wet {
   grain:F;tone:F;recess:F;near:F
   /** Submerged fraction and remaining slope of scanned paving. */
   flood?:F;lean?:V2
+  /** How much of its water this place still holds. A street that dries as a whole goes by the rain. */
+  held?:F
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
@@ -134,7 +136,7 @@ function crowns(grains:TextureNode,p:V2,view:V3,time:F,footprint:F){
 }
 
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean,held=u.rain}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
@@ -145,7 +147,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const fleck=at(p.mul(vec2(4.2,8.7)).add(patina.mul(.43)),lod).gb.sub(.5).toVar()
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
-    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(rain).mul(.42)).toVar()
+    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(held).mul(.42)).toVar()
   const pool=max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road))).toVar()
   const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()

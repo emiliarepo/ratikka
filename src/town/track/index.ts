@@ -79,8 +79,9 @@ const tint=mix(vec3(1),vec3(.31,.36,.4),border)
 const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
 // Below the roof of the stop the slabs stay dry. Wind and shoes carry some water in, so the edge is uneven.
 const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(metres).b.add(trampled.sub(.5).mul(.16)))
-// Water closes the pores before it pools in the lower joints.
-const film=smoothstep(0,.52,surfaceWater).mul(roofed.oneMinus())
+// Every slab dries in its own time, and its joints after it. Water closes the pores before it pools in the lower joints.
+const late=slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12)
+const film=smoothstep(late.sub(.07),late.add(.07),surfaceWater).mul(roofed.oneMinus())
 const soaking=film.mul(slab.mul(.12).add(.37))
 const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
@@ -126,7 +127,7 @@ function platformFinish(){
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
-    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
+    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   platform.colorNode=finish.mul(ribs.mul(step(pitch,-.5)).add(1))
