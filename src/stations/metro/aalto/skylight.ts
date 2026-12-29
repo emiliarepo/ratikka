@@ -157,11 +157,13 @@ export function reflectLindens(group:Group,pavilion=false){
       c.beginPath();c.moveTo(256+500*a.x,510-500*a.y);c.lineTo(256+500*b.x,510-500*b.y);c.stroke()
     }
     const r=random(315)
-    for(const {p,w,h,angle} of cards){
+    for(const {p,u,v} of cards){
+      const angle=Math.atan2(v.x,v.y)
       c.fillStyle=r()<.5?'#263731':'#34453d'
       for(let j=0;j<90;j++){
+        const across=r()-.5,out=r()
         c.beginPath()
-        c.ellipse(256+500*(p.x+w*(r()-.5)),510-500*(p.y+h*(r()-.5)),.82+r()*2,1.8+r()*4,angle,0,Math.PI*2)
+        c.ellipse(256+500*(p.x+u.x*across+v.x*out),510-500*(p.y+u.y*across+v.y*out),.82+r()*2,1.8+r()*4,angle,0,Math.PI*2)
         c.fill()
       }
     }
