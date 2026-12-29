@@ -16,7 +16,7 @@ import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,playerId,type Bystander,type SolidGround,type VehicleBox} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
-import type {DrivenCar,Wait} from './driver-shift.js'
+import type {DriverShift,DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod,helsinkiTime} from '../core/route.js'
 
@@ -322,8 +322,8 @@ export class Session{
   displaced:string|null
   ride:Ride|null
   parked:Parked<Cab>|null
-  /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
-  onward?:string
+  /** A shared loop can lead to several lines. The duty chooses the next one. */
+  duty:DriverShift|null=null
   /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
   powerless=false
   /** Other traffic keeps the driven vehicle from going faster. */
@@ -760,7 +760,7 @@ export class Session{
   turnBack(){
     const t=this.train,link=this.table.turns?.[this.key]
     if(this.work||this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
-    const next=this.routes[this.onward??link.to]
+    const next=this.routes[this.duty?.onward??link.to]
     if(!next)return false
     // Keep an early stop exactly where the driver braked, including a partial
     // door cycle. A loop carries the cab forward. A stub terminal changes ends.
@@ -773,13 +773,14 @@ export class Session{
       approach:Math.min(at,next.first)},this.stock))
     this.takeCab()
     this.finished=false
+    this.duty?.turn()
     this.shift.reset(next)
     this.refresh()
     return true
   }
   /** What the next duty at this terminus is: a loop, a line change or a cab swap. */
   continuation():Continuation|null{
-    const link=this.table.turns?.[this.key],next=link&&this.routes[this.onward??link.to]
+    const link=this.table.turns?.[this.key],next=link&&this.routes[this.duty?.onward??link.to]
     if(!link||!next)return null
     const line=next.line??next.key,lineChange=line!==this.route.line
     return {key:next.key,line,destination:next.destination??line,lineChange,reverse:link.reverse,
