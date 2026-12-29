@@ -1890,7 +1890,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       // Project the nose onto the rider's lateral axis. A small difference
       // in headings stays within the width of the two vehicles.
       if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w+p.w)continue
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w)continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -2291,6 +2291,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
         const bike=a.bike??={...p,id,speed,cycle:true,stopsAt(b,end){
+          if(!a.speed&&a.reason)return false
           return inWay(a,courseOf(a,end),{d:0,p:a.p,end},{...b,v:0},.2)
         },ahead(time,accelerate){
           const {speed}=a
