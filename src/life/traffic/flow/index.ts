@@ -1,3 +1,4 @@
+import {stranded} from '../order.js'
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
 import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
@@ -999,10 +1000,33 @@ export class Flow{
     }
     return false
   }
+  // Ask whether the receiving queue can empty while this driver waits.
+  // Follow stopped cars through turns and reservations to a clear exit.
+  private trapped(i:number,last:number){
+    const c=this.cars
+    return stranded(i,j=>{
+      // A moving queue can still make room. Only look for another
+      // way off the tracks when nobody in the chain can advance.
+      if(c.v[j]>=.05)return []
+      if(j===i)return [last]
+      if(c.ahead[j]>=0)return [c.ahead[j]]
+      const k=c.link[j],turn=this.kind[k]===TURN?k:this.toward(k,this.pick[j],this.make[j])
+      if(turn<0)return []
+      if(turn!==k){
+        if(this.tail[turn]>=0)return [this.tail[turn]]
+        const owner=this.claims.get(turn)
+        if(owner!==undefined&&owner!==j)return [owner]
+        const other=this.crossingDriver(turn)
+        if(other>=0&&other!==j)return [other]
+      }
+      const b=this.goal[turn]
+      return this.tail[b]>=0&&this.full(j,b)?[this.tail[b]]:[]
+    })
+  }
   // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
   // and never to wait on them: the way is free as far as the first place where all of it can stand.
   // Looks along a lane from a distance on, or from its end into a turn.
-  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false):boolean{
+  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false,via=-1):boolean{
     const had=this.plans.get(i)
     let arcs=had?.start===t?had.round:round
     const went=arcs
@@ -1030,11 +1054,15 @@ export class Flow{
         // crossing. Only draw a route for lanes they haven't reached yet.
         let u=!n?t:lane&&n===1?(b===c.link[i]?this.goalOf(i):this.following(i,b)):
           this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i])
+        // Rechecking a grant must follow the exit it reserved. Otherwise
+        // the first step forward chooses the blocked route all over again.
+        if(n&&via>=0&&this.source[via]===b)u=via
+        else if(n&&had?.start===t&&this.source[had.turns[n-1]]===b)u=had.turns[n-1]
         // A long vehicle may need several short arcs before it can
         // stand clear of the tracks. A second lap creates no new room.
         // Plan again via the first legal exit, checking its queue too.
         if(n&&u>=0&&this.circle(b)&&this.circle(this.goal[u])){
-          if(!leaveRing&&turns.some(v=>this.goal[v]===this.goal[u]))return this.crosses(i,rest,at,t,round,true)
+          if(!leaveRing&&turns.some(v=>this.goal[v]===this.goal[u]))return this.crosses(i,rest,at,t,round,true,via)
           if(leaveRing)u=this.turns[b].find(v=>!this.circle(this.goal[v])&&this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??u
         }
         // A crossing can leave less than a vehicle length before the
@@ -1069,7 +1097,7 @@ export class Flow{
           const other=queue>=0?queue:this.tail[u]>=0?this.tail[u]:claim!==undefined&&claim!==i?claim:-1
           const driver=other<0?this.crossingDriver(u):-1
           if(other>=0||driver>=0){
-            this.want(i,[t,...turns,u])
+            if(via<0)this.want(i,[t,...turns,u])
             if(driver>=0)return this.deny(i,'conflicting crossing before turn',u,driver)
             return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
           }
@@ -1086,7 +1114,7 @@ export class Flow{
       }
       if(!row.length&&!joins.length)return true
       if(blockedLane>=0){
-        if(n)this.want(i,[t,...turns])
+        if(n&&via<0)this.want(i,[t,...turns])
         return this.deny(i,'departing driver',blockedLane,this.left[blockedLane])
       }
       const stop=begin+l.length[b]-this.ends(b,h)
@@ -1099,7 +1127,23 @@ export class Flow{
           const u=c.link[i]===a||c.ahead[i]>=0?c.ahead[i]:this.tail[a]
           const rear=u<0?Infinity:c.link[u]===a?c.s[u]-c.half[u]:0
           if(Math.min(rear,rears(this.zones[a],this.trams,at))-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
-        }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i,'no room beyond crossing',b,this.tail[b])}
+        }else if(this.full(i,b,Math.max(0,end-begin),true)){
+          // A queue whose first driver needs this lane cannot drain
+          // while we wait here. Test the full crossing via another exit.
+          const last=this.tail[b]
+          if(via<0&&last>=0&&turns.length&&this.trapped(i,last)){
+            for(const turn of turns)for(const exit of this.turns[this.source[turn]]){
+              const next=this.goal[exit]
+              if(next===a||turns.some(w=>this.goal[w]===next)||!this.allows(exit,this.make[i])||this.dead(this.owner[next]))continue
+              const barred=this.barred[i]
+              const taken=this.crosses(i,rest,at,t,round,leaveRing,exit)
+              this.barred[i]=barred
+              if(taken)return true
+            }
+          }
+          if(via<0)this.want(i,[t,...turns])
+          return this.deny(i,'no room beyond crossing',b,last)
+        }
         break
       }
       if(n===5)return this.deny(i,'no stopping place within six links',b)
@@ -1381,14 +1425,22 @@ export class Flow{
       // The driver on the main road has already agreed to let this
       // queue drain. Its first car must be able to take that offer.
       if(c.v[j]<.05&&(this.wanted.get(t)?.at??-Infinity)>=this.now-1&&this.yields(j,u))continue
-      const left=l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
+      const nose=l.length[a]-c.s[j]-c.half[j],lap=this.ends(a,c.half[j])
+      const left=nose-lap,eta=left/Math.max(c.v[j],.8)
       const other=this.rank(u)
       let yieldTo=false
       if(other>own){
         // After a while a side road takes its chance, unless the main road has waited longer.
         yieldTo=eta<time+1.2&&(this.wait[i]<this.patience(i,t,u)||this.wait[j]>this.wait[i])
       }else if(other===own){
-        yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i))
+        // Once both drivers have stopped, measure each nose from its
+        // own stop line. A moving car still needs its braking margin.
+        // Compare at the same centimetre precision as the moving
+        // approach. Smaller differences are rounding in the stop position.
+        const first=v<.05&&c.v[j]<.05?
+          (Math.round(100*(nose-setback-lap))-Math.round(100*rest)||j-i)<0:
+          left<rest-.01||j<i
+        yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&first)
       }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
       if(yieldTo){
         // The driver holding the crossing may need us to clear the merge.

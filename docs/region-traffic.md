@@ -98,6 +98,15 @@ device. Ship this client together with the city containing the access rules and 
   and space beyond the tracks.
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
+  With equal priority and equal waits, stopped drivers compare the distance
+  from each nose to its own stop line, rounded to the nearest centimetre.
+  This gives the same answer when braking leaves two cars a fraction of a
+  millimetre apart. Ties go to the earlier slot.
+  Before waiting at a full exit, follow the queue through its next turns.
+  If the whole queue has stopped and nobody can leave, try a different exit
+  and check the whole crossing again, including every tram and the space to
+  stop beyond the rails. Recheck the route that was granted as the driver
+  moves, so the first step forward never sends them back to the full exit.
   A driver with a grant goes before a stopped queue without one outside the merge.
   A stopped driver on the approach can have their nose at the merge but no
   permission to enter. If their exit is blocked and the other driver holds the

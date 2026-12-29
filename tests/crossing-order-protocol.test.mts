@@ -305,3 +305,72 @@ test('a stopped driver waiting for a blocked cyclist leaves the crossing free',(
     }
   }
 })
+
+test('a driver takes an exit before the crossing leads back into the queue behind',()=>{
+  const speeds=[0,.5,1.5,2.5]
+  for(const size of [20,22,24])for(const ring of [false,true]){
+    const corners=[[0,0],[size,0],[size,size],[0,size]]
+    const roads=corners.map((p,j)=>({...main([...p,...corners[(j+1)%4]]),ring,speed:7}))
+    roads.push(main([-900,0,0,0]),main([size,-900,size,0]),
+      {...main([size,size,size,900]),rank:1,daily:100},{...main([0,size,-900,size]),rank:1,daily:100})
+    // Keep the four corners separate around the platform. On ordinary
+    // streets the lanes run four metres inside the square.
+    const block=build(roads,[-1000,-1000,1000,1000],true,[{track:'1-0',side:1,width:3,start:0,end:size,
+      points:corners.map(([x,z])=>[x,10,z,1,0])}])
+    const a=ring?0:4,b=size-a,side=b-a
+    for(const end of [13,14])for(const reverse of [false,true])for(const v of speeds)for(const w of speeds)for(const approaching of v||w?[false]:[false,true]){
+      const flow=new Flow(block,flat,undefined,0)
+      flow.tracks=new Tracks([{key:'1-0',x:[a,a,b,b],z:[a+4,b,b,end],y:[10,10,10,10],s:[0,side-4,2*side-4,2*side-4+b-end]}])
+      flow.advance(at,0,0)
+      const lane=ring?0:32,length=flow.links.length[flow['lanes'].get(lane)!]
+      const starts=[[lane+8,7,.5],[lane,1007,length-4.85]]
+      for(const [k,id,s] of reverse?starts.reverse():starts)assert.ok(flow.accept(2*k,id,'car',s,id===7?v:w))
+      const scene=JSON.stringify({size,ring,end,reverse,approaching,v,w})
+      let stopped=0
+      for(let i=1;i<=360;i++){
+        const tram={key:'1-0',s:i*.6,speed:6,top:6,half:6}
+        flow.advance(at+i/10,0,0,[],approaching?[tram]:[])
+        // A queue still in motion can drain without giving up the route.
+        if(i===1&&(v||w))assert.equal(flow['held'][flow['id'].indexOf(7)],-1,scene)
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,2)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),scene)
+        if(approaching&&tram.s-tram.half<2*side-4)assert.ok(cars.find(c=>c.id===7)!.z<b,scene)
+        if(cars.some(c=>c.id===7&&(c.z>size+5||c.x< -5))&&cars.find(c=>c.id===1007)!.z>a+5)break
+        stopped=cars.every(c=>c.speed<.05)?stopped+1:0
+        // Once a stopped pair has found an exit, both must keep moving.
+        assert.ok(stopped<200&&i<(approaching?360:200),scene)
+      }
+    }
+  }
+})
+
+test('equally patient drivers compare their noses from the same stop lines',()=>{
+  const junction=build([way([-900,0,0,0,900,0],4),way([0,-900,0,0,0,900],4)],[-1000,-1000,1000,1000])
+  // Two stopped cars can settle a fraction of a millimetre apart.
+  const gaps=[0,.05,.25,.5,.75,1,1.25,1.5,1.99651,1.99653,2,2.017]
+  for(const a of gaps)for(const b of gaps)for(const reverse of [false,true]){
+    const flow=new Flow(junction,flat,undefined,0)
+    flow.advance(at,0,0)
+    const starts=[[0,2,a],[32,7,b]]
+    if(reverse)starts.reverse()
+    for(const [lane,id,gap] of starts){
+      const k=flow['lanes'].get(lane/2)
+      assert.ok(k!==undefined)
+      const stop=flow['links'].length[k]-flow['ends'](k,2.25)-.6
+      assert.ok(flow.accept(lane,id,'car',stop-2.25-gap,0))
+    }
+    for(let i=1;i<=200;i++){
+      flow.advance(at+i/10,0,0)
+      if(i===1){
+        const winner=Math.round(100*starts[0][2])<=Math.round(100*starts[1][2])?0:1
+        assert.ok(flow['held'][winner]>=0,JSON.stringify({a,b,reverse}))
+      }
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,2)
+      assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      if(cars.every(car=>car.x>12||car.z>12))break
+      assert.ok(i<200,JSON.stringify({a,b,reverse}))
+    }
+  }
+})

@@ -1,5 +1,21 @@
 [
   {
+    "name": "a driver waits for room in the queue that needs the driver's own lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "via < 0 && last >= 0 && turns.length && this.trapped(i, last)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a farther car with an earlier slot goes first",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.round(100 * (nose - setback - lap)) - Math.round(100 * rest) || j - i",
+    "to": "j - i",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "equally patient drivers compare their noses from the same stop lines"
+  },
+  {
     "name": "the recorder takes the blocker from the next lane at a fork",
     "file": "life/traffic/flow/index.js",
     "from": "this.deny(i, 'departing driver', blockedLane, this.left[blockedLane])",
@@ -86,5 +102,29 @@
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
+  },
+  {
+    "name": "a stopped pair chooses a new route every time the grant is checked",
+    "file": "life/traffic/flow/index.js",
+    "from": "had?.start === t && this.source[had.turns[n - 1]] === b",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a moving queue is treated as a standstill",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (c.v[j] >= .05)\n                return [];",
+    "to": "if (false) return [];",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a difference below one millimetre decides a tie",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.round(100 * (nose - setback - lap)) - Math.round(100 * rest) || j - i",
+    "to": "nose - setback - lap - rest || j - i",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "equally patient drivers compare their noses from the same stop lines"
   }
 ]
