@@ -153,7 +153,7 @@ export class Fleet{
   hurry=false
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them.
    * `pace` is how many milliseconds of a frame may go to the cars that are being made. */
-  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{},private pace=3){
+  constructor(routes:Routes,private join:(car:T.Object3D)=>Work<()=>void>=function*(){return ()=>{}},private pace=3){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
@@ -169,7 +169,7 @@ export class Fleet{
   private* detailed(route:Route,number:number,stock:Stock):Work<Car>{
     const car=yield* carSteps(route,'high',number,stock)
     yield
-    const release=this.join(car.group),{dispose}=car
+    const release=yield* this.join(car.group),{dispose}=car
     return Object.assign(car,{dispose(){
       release()
       dispose()

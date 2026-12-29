@@ -3,14 +3,17 @@ import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu
 import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {phoneSun,shadowGrain} from './levels.js'
+import {complete,type Work} from '../core/works.js'
 import {isNoShadowSubtree} from './gpu/still.js'
 
 /** The corners of a part whose places lie within the same cube of `grain` metres become one, and triangles without a surface go.
  * A rounded edge has many that no map can show. */
 function plain(place:readonly number[],order:Uint32Array,grain:number){
-  const cells=new Map<string,number>(),to=new Uint32Array(place.length/3),sums:number[]=[],counts:number[]=[]
+  const cells=new Map<number,number>(),to=new Uint32Array(place.length/3),sums:number[]=[],counts:number[]=[]
+  // Numbers for a cube, up to 300 m from the middle of a part, and below for a triangle. Texts take several times as long.
+  const cube=(v:number)=>Math.round(v/grain)+4096
   for(let i=0;i<to.length;i++){
-    const key=[0,1,2].map(a=>Math.round(place[i*3+a]/grain)).join()
+    const x=place[i*3],y=place[i*3+1],z=place[i*3+2],key=(cube(x)*8192+cube(y))*8192+cube(z)
     let cell=cells.get(key)
     if(cell===undefined){
       cells.set(key,cell=counts.length)
@@ -19,25 +22,52 @@ function plain(place:readonly number[],order:Uint32Array,grain:number){
     }
     to[i]=cell
     counts[cell]++
-    for(let a=0;a<3;a++)sums[cell*3+a]+=place[i*3+a]
+    sums[cell*3]+=x
+    sums[cell*3+1]+=y
+    sums[cell*3+2]+=z
   }
-  const kept:number[]=[],seen=new Set<string>()
+  const kept:number[]=[],seen=new Set<number>(),n=counts.length
   for(let i=0;i<order.length;i+=3){
-    const corners=[to[order[i]],to[order[i+1]],to[order[i+2]]]
-    if(new Set(corners).size<3)continue
+    const a=to[order[i]],b=to[order[i+1]],c=to[order[i+2]]
+    if(a===b||b===c||c===a)continue
     // Both sides cast, so the way around does not matter.
-    const key=[...corners].sort((a,b)=>a-b).join()
+    const low=Math.min(a,b,c),high=Math.max(a,b,c),key=(low*n+a+b+c-low-high)*n+high
     if(seen.has(key))continue
     seen.add(key)
-    kept.push(...corners)
+    kept.push(a,b,c)
   }
-  return {place:sums.map((v,i)=>v/counts[Math.floor(i/3)]),order:new Uint32Array(kept)}
+  return {place:Float32Array.from(sums,(v,i)=>v/counts[Math.floor(i/3)]),order:n<65536?new Uint16Array(kept):new Uint32Array(kept)}
 }
+
+/** What was left of a part, for the next vehicle with the same one. */
+const known=new Map<string,{place:Float32Array<ArrayBuffer>;order:Uint32Array|Uint16Array}>()
+/** Says apart parts by the numbers that they draw. Undefined for one whose places are not in plain floats. */
+function nameOf({index,drawRange:{start},attributes:{position:p}}:T.BufferGeometry,end:number){
+  if(!(p instanceof T.BufferAttribute)||!(p.array instanceof Float32Array)||p.itemSize!==3)return
+  const bits=new Uint32Array(p.array.buffer,p.array.byteOffset,p.array.length)
+  let hash=0x811c9dc5,other=5381,low=Infinity,high=-1
+  for(let i=start;i<end;i++){
+    const v=index?index.array[i]:i
+    hash=Math.imul(hash^v,0x01000193)
+    if(v<low)low=v
+    if(v>high)high=v
+  }
+  for(let i=low*3;i<high*3+3;i++){
+    hash=Math.imul(hash^bits[i],0x01000193)
+    other=Math.imul(other,33)+bits[i]|0
+  }
+  return [end-start,high-low,hash,other].join()
+}
+
+/** The casters of a vehicle as one. */
+interface Joined {mesh:T.BatchedMesh;follow(rehearse?:boolean):void;dispose():void}
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
  * places, so doors still open. Skips whatever cannot share a depth material.
  * With a `grain` in metres, details smaller than that are left out. */
-export function joinCasters(group:T.Object3D,grain=0){
+export const joinCasters=(group:T.Object3D,grain=0)=>complete(joinSteps(group,grain))
+/** The same, part by part. Nothing of the vehicle changes before the end. */
+export function* joinSteps(group:T.Object3D,grain=0):Work<Joined|undefined>{
   const parts:T.Mesh[]=[],wholes:T.Mesh[]=[]
   group.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.castShadow||o instanceof T.InstancedMesh||o instanceof T.SkinnedMesh||!(o.material instanceof T.Material))return
@@ -52,21 +82,31 @@ export function joinCasters(group:T.Object3D,grain=0){
   })
   if(parts.length<2)return
   // Parts of a body can share their buffers. Take only what each draws.
-  const shapes=parts.map(({geometry:{index,drawRange,attributes:{position:p}}})=>{
+  const shapes:T.BufferGeometry[]=[]
+  for(const {geometry} of parts){
+    const {index,drawRange,attributes:{position:p}}=geometry
     const {start}=drawRange,end=Math.min(start+drawRange.count,index?.count??p.count)
-    const order=new Uint32Array(end-start),own=new Map<number,number>(),place:number[]=[]
-    for(let i=start;i<end;i++){
-      const from=index?index.getX(i):i
-      let to=own.get(from)
-      if(to===undefined){
-        own.set(from,to=own.size)
-        place.push(p.getX(from),p.getY(from),p.getZ(from))
+    const name=grain?nameOf(geometry,end):undefined
+    let shape=name===undefined?undefined:known.get(grain+' '+name)
+    if(!shape){
+      const order=new Uint32Array(end-start),own=new Map<number,number>(),place:number[]=[]
+      for(let i=start;i<end;i++){
+        const from=index?index.getX(i):i
+        let to=own.get(from)
+        if(to===undefined){
+          own.set(from,to=own.size)
+          place.push(p.getX(from),p.getY(from),p.getZ(from))
+        }
+        order[i-start]=to
       }
-      order[i-start]=to
+      shape={place:new Float32Array(place),order}
+      const less=grain?plain(place,order,grain):undefined
+      if(less?.order.length)shape=less
+      if(name!==undefined)known.set(grain+' '+name,shape)
+      yield
     }
-    const less=grain?plain(place,order,grain):undefined,shape=less?.order.length?less:{place,order}
-    return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(shape.place,3)).setIndex(new T.BufferAttribute(shape.order,1))
-  })
+    shapes.push(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(shape.place,3)).setIndex(new T.BufferAttribute(shape.order,1)))
+  }
   const sum=(size:(g:T.BufferGeometry)=>number)=>shapes.reduce((n,g)=>n+size(g),0)
   const mesh=new T.BatchedMesh(parts.length,sum(g=>g.attributes.position.count),sum(g=>g.index!.count),new T.MeshBasicMaterial({side:T.DoubleSide}))
   mesh.name='Joined shadow casters'
@@ -331,7 +371,7 @@ class LayeredShadow extends ShadowNode {
 export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=>{}){
   /** Roots of everything that can move and cast a shadow. */
   const moving=new Set<T.Object3D>()
-  const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
+  const joined=new Map<T.Object3D,Joined>()
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
   const node=new LayeredShadow(display,sun,rehearse=>{
     const meshes:T.Object3D[]=[]
@@ -356,8 +396,8 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
       })
     },
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
-    join(group:T.Object3D){
-      const cast=joinCasters(group,shadowGrain)
+    * join(group:T.Object3D):Work<()=>void>{
+      const cast=yield* joinSteps(group,shadowGrain)
       if(cast)joined.set(group,cast)
       return ()=>{
         joined.delete(group)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createTram} from '../web/vehicles/artic/index.js'
-import {joinCasters} from '../web/render/shadows.js'
+import {joinCasters,joinSteps} from '../web/render/shadows.js'
 
 const DETAIL=.075
 // The signs of a tram are painted on a canvas.
@@ -41,4 +41,28 @@ test('a part thinner than the detail still throws a shadow',()=>{
   }
   group.updateMatrixWorld(true)
   assert.ok(triangles(joinCasters(group,DETAIL)!)>=4)
+})
+
+test('the second tram of a type takes the shadow of the first, and a different part gets its own',()=>{
+  const box=(width:number)=>{
+    const group=new T.Group(),material=new T.MeshBasicMaterial({side:T.DoubleSide})
+    for(const w of [1.5,width]){
+      const part=new T.Mesh(new T.BoxGeometry(w,1,2),material)
+      part.castShadow=true
+      group.add(part)
+    }
+    return group
+  }
+  const steps=(group:T.Object3D)=>{
+    const work=joinSteps(group,DETAIL)
+    for(let n=0;;n++){
+      const {done,value}=work.next()
+      if(!done)continue
+      value!.mesh.geometry.computeBoundingBox()
+      return [n,value!.mesh.geometry.boundingBox!.max.x]
+    }
+  }
+  assert.deepEqual(steps(box(3)),[2,1.5])
+  assert.deepEqual(steps(box(3)),[0,1.5])
+  assert.deepEqual(steps(box(5)),[1,2.5])
 })
