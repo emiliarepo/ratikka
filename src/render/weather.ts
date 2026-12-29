@@ -1,6 +1,7 @@
 import {sunDay} from './helsinki.js'
 import {streetImage,type streetSky} from './street-sky.js'
 import * as T from 'three'
+import {grit} from './grit.js'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
 import {colour,number,pair,triple} from './gpu/nodes.js'
@@ -46,21 +47,6 @@ const UP=v3(0,1,0)
 const ROOM={fill:2.5,develop:1}
 /** What is left of the light of a clear sky in a picture without an eye. Blue least held back, so it gains colour. */
 const HELD=new T.Color().setRGB(.62,.79,.98)
-function noiseTexture(){
-  let seed=672036
-  const pixels=new Uint8Array(256*256*4)
-  for(let i=0;i<pixels.length;i++){
-    seed=(Math.imul(seed,1664525)+1013904223)|0
-    pixels[i]=seed>>>24
-  }
-  const map=new T.DataTexture(pixels,256,256,T.RGBAFormat)
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.magFilter=T.LinearFilter
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.generateMipmaps=true
-  map.needsUpdate=true
-  return map
-}
 
 // The light that a closed shop keeps, and the share of shops that are closed. They close between six and ten in
 // the evening and open between seven and nine. One in five stays open.
@@ -184,7 +170,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
-    grains:{value:noiseTexture()},
+    grains:{value:grit},
     ...skyUniforms(webGPU(renderer)?streetImage:undefined)
   }
 

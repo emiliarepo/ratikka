@@ -289,20 +289,25 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return select(sea,.15,luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus())
   })
   const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
-    const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
+    const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
     If(film.greaterThan(0).and(aboard),()=>{
       const on=paneAt(p).toVar()
       glass.assign(on.z)
       If(cinema.wetGlass.greaterThan(0),()=>{
-        drop.assign(raindrops(on.xy,on.xy.fwidth()))
-        drop.z.mulAssign(glass.mul(cinema.wetGlass))
+        drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
+        drop.zw.mulAssign(glass)
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
-        const bend=smoothstep(.03,.85,drop.z)
-        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(bend).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
+        const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
+        // The film behind a blade pulls the street into fine lines.
+        bend.y.addAssign(drop.w.sub(.4).mul(drop.w).mul(.012))
+        uv.assign(clamp(place.sub(bend),pixel,one.sub(pixel)))
         // A bead beside the frame still looks out at the street.
-        If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+        If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{
+          uv.assign(clamp(place.sub(bend.mul(.3)),pixel,one.sub(pixel)))
+          If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+        })
       })
     })
     const fx=vec3(0).toVar()
@@ -361,7 +366,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
-      If(cinema.wetGlass.greaterThan(0),()=>{c.assign(beaded(c,drop))})
+      If(cinema.wetGlass.greaterThan(0),()=>{
+        // Lamps break up in the drops and shine through the film.
+        const lamps=look(picture('glow'),uv).rgb.mul(dusk).toVar()
+        c.addAssign(lamps.add(airTint.mul(.10)).mul(drop.w).mul(.55))
+        c.assign(beaded(c,drop,lamps.mul(1.3)))
+      })
       c.addAssign(glare(place,glass))
     })
     If(high.greaterThan(0),()=>{
