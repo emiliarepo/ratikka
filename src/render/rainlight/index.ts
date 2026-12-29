@@ -121,6 +121,8 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
     pass.fogNode=scene.fogNode
+    // The same light from the sky, or every wall and window needs a second shader for its own mirror.
+    pass.environmentNode=scene.environmentNode
     const list=pass.children
     list.push(sun,fill,sky.sky)
     if(source===hall){
