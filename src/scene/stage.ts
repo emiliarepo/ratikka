@@ -1289,7 +1289,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
-    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0,track.trackBed,walks)
+    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0,track.trackBed,walks,city.ground.levels)
     const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)
@@ -1491,7 +1491,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
     // On a Metro ride the Metro knows whose cab it is.
-    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera,step,game.train.speed)
+    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera,step,game.train.speed,settings.reduced?undefined:fleet.player.springs)
     lamplight?.update(camera,ctx,lampmap)
     glass.update(ctx,camera)
     const drawBegan=performance.now()

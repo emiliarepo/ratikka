@@ -1,6 +1,6 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {ceiling,heater,pile,pixel,scuffs,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
+import {ceiling,heater,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {cover,leather,piping} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
@@ -40,8 +40,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
   const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
-    sum.assign(mix(vec3(tones.horizon).mul(.15),vec3(.064,.103,.119),step(1,abs(place.x))).add(paneLight))
-    a.assign(.14)
+    fromInside(sum)
   }).Else(()=>{
     const rim=pow(one.sub(clamp(facing,0,1)),3).toVar()
     if(stable){

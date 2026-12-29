@@ -405,7 +405,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed,shade):1
-    lookThrough(own&&view==='cab'?own.model.group:null,camera,step,own?.frame.speed)
+    lookThrough(own&&view==='cab'?own.model.group:null,camera,step,own?.frame.speed,settings.reduced?undefined:own?.springs)
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
