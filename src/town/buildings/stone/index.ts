@@ -3,6 +3,7 @@ import {normalWorldGeometry} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
+import {carved} from '../masonry.js'
 import {initialLevel} from '../../../render/levels.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
@@ -32,7 +33,9 @@ function surveyed(value:Building):value is KivitaloBuilding {
 }
 
 
-const brass=0xbb9258,iron=0x32383b,granite=0x716860,shadow=0x62574c,cream=0xede4cf
+const brass=0xbb9258,iron=0x32383b,granite=0x716860,cream=0xede4cf
+// Phones draw no shadow under a sill, so its underside is painted dark there.
+const zinc=initialLevel.compact?iron:0x848b8d,dark=initialLevel.compact?.34:.74
 const sides=[-1,1]
 
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
@@ -87,7 +90,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   const hall=b.ratu===2112,fluted=b.ratu===289||b.ratu===295||b.ratu===362
   const wall=new T.Color().fromArray(p.wall)
   const trim=wall.clone().lerp(new T.Color(cream),hall?.89:classic?.75:stone?.32:early?.56:jugend?.47:.39)
-  const shade=wall.clone().multiplyScalar(.34)
+  const shade=wall.clone().multiplyScalar(dark),shadow=initialLevel.compact?0x62574c:shade
   const frame=jugend||office?iron:classic?0xd4c4a4:0xbcb5a7
   // Without a streetfront manifest, leave the entire shop storey alone.
   const cap=rows?reserved(rows,X,Z,w/2):b.base+p.step
@@ -109,7 +112,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   // Cut diagonals at setbacks are not eaves. Do not follow a descending
   // edge with a stair of short cornices through the shader's window rows.
   if(H>y0+h*levels-.18||levelEdge&&H-line>2*h){
-    band(H-.105,.19,cornice,office?iron:trim)
+    band(H-.105,.19,cornice,office?zinc:trim)
     band(H-.275,.152,cornice*.73,shade)
     if(palace||early){
       band(H-.4,.16,.17,trim)
@@ -151,6 +154,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(near)for(let k=first;k<endFloor;k++){
         const mid=y0+h*(k+.49)
         draw.box(ox-.053*dz,mid,oz+.053*dx,dx,dz,.49,h*.51,.047,iron)
+        cases.push({x:ox-.082*dz,y:mid,z:oz+.082*dx,nx:-dz,nz:dx,w:.41,h:h*.51-.08,arch:0,id:i*4+k,house:b.seed})
         draw.box(ox-.08*dz,mid+h*.12,oz+.08*dx,dx,dz,.53,.06,.045,trim)
       }
       box(s*(face-.04),(t+a)/2,.097,t-a,.805,trim,.68)
@@ -173,7 +177,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){
       band(sill-.48,.74,.092,granite)
-      band(sill-.16,.075,.164,iron)
+      band(sill-.16,.075,.164,zinc)
       for(const s of sides)box(s*(r+.09),(sill+head)/2,.15,head-sill,.176,trim)
     }
     if(!office)box(0,sill-.073,2*r+.35,.155,d+(palace?.29:.226),palace?trim:stone?shade:frame,d-.01)
@@ -192,7 +196,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       box(0,(sill+head)/2,.066,head-sill,.055,sash)
       box(0,cross,2*r,.072,.062,sash)
       // A sloped flashing overlaps the lower frame and shields the render.
-      box(0,sill+.018,2*r+.26,.045,.30,iron)
+      box(0,sill+.018,2*r+.26,.045,.30,zinc)
     }
     for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.232:.188),trim,d-.012)
     if(classic||jugend){
@@ -281,12 +285,12 @@ function bayGlass(material:T.Material){
   return {front,gable,finish}
 }
 
-export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>,sky?:SkyUniforms){
-  const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays()
+export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>,sky?:SkyUniforms&{grains:{value:T.Texture}}){
+  const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays(sky)
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry()
-  const material=sky?new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)):new T.MeshLambertMaterial()
+  const material=sky?Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),carved(sky.grains.value)):new T.MeshLambertMaterial()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     let measured=cache.get(tile)
@@ -312,5 +316,5 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
     return root
   }
   function dispose(){cube.dispose();material.dispose();builder.plaster.dispose();shops.dispose()}
-  return {makeTile,update:shops.update,dispose}
+  return {makeTile,update(){},dispose}
 }

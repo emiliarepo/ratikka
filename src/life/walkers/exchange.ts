@@ -32,9 +32,10 @@ export const valmet:Layout={
 type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
-type Waiting=Person & {home:Point,claimed:boolean,ride?:Ride}
+/** `at` is where they are now. A tram that has stopped calls them to its door, and `face` is how they stand at home. */
+type Waiting=Person & {home:Point,at:Point,face:number,claimed:boolean,ride?:Ride,door?:Point,called?:number}
 export interface Roads {revision:number;waitingRoom(center:Foot,radius:number):(p:Point)=>boolean}
-type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,loaded:boolean,visit:number}
+type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,watch:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
 type Rider=Person & {door:Door,from?:Bay}
 type Motion={
@@ -55,7 +56,7 @@ type Motion={
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
 type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
-type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling)=>void
+type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point)=>void
 /** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
@@ -122,7 +123,8 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     const platform=platforms[i]
     const route=routes[platform.track],stop=route?.stops.find(s=>s.code===platform.code)
     if(!stop||!platform.code)continue
-    bays.push({platform,center:route.pose(stop.s),loaded:false,visit:0,queue:[],left:[]})
+    const from=route.pose(Math.max(0,stop.s-70))
+    bays.push({platform,center:route.pose(stop.s),watch:{x:from.x,y:from.y+2,z:from.z},loaded:false,visit:0,queue:[],left:[]})
   }
   let frame=0,serial=0
   function reset(){
@@ -172,7 +174,8 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
         if(queue.some(a=>a.id===id))continue
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
         const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way)
-        if(home)queue.push({...person(id,parts[d.section].yaw+d.side*(.8+.6*random(id+7))),home,claimed:false})
+        const face=parts[d.section].yaw+d.side*(.8+.6*random(id+7))
+        if(home)queue.push({...person(id,face),home,at:home,face,claimed:false})
       }
     }
   }
@@ -189,7 +192,8 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
       const room=[...ride.room(d.side)].map(o=>passage(part,o,bay))
       const home=platformPoint(part,stand.person,bay)
       if(!home||room.some(at=>!at||bay.free&&!bay.free(at)))continue
-      bay.queue.push({...person(owner(aid,from),part.yaw+stand.person.yaw),wheels:aid,home,claimed:false,ride})
+      const face=part.yaw+stand.person.yaw
+      bay.queue.push({...person(owner(aid,from),face),wheels:aid,home,at:home,face,claimed:false,ride})
       return room.filter(at=>at!==undefined)
     }
     return []
@@ -204,7 +208,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
   function clear(ride:Ride,part:Section,side:number,bay:Bay,self?:Waiting){
     for(const o of ride.room(side)){
       const at=world(part,o),near=(p:Point,r:number)=>gap(p,at)<o.r+r
-      if(!passage(part,o,bay)||bay.queue.some(q=>q!==self&&!q.claimed&&near(q.home,.3))||
+      if(!passage(part,o,bay)||bay.queue.some(q=>q!==self&&!q.claimed&&near(q.at,.3))||
         bay.left.some(l=>near(l.point,.3)||l.room&&near(l.room,.5)))return false
     }
     return true
@@ -374,6 +378,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     // Do not invite a queue forward until all the alighters clear the sill.
     const yielding=car.lanes.some(l=>l.motion?.exit&&!l.motion.committed||
       l.rider&&l.rider.from!==bay&&l.delay<1.25)
+    if(bay&&t.open!==false)call(bay,layout,parts,entries,car.lanes)
     for(const [i,d] of entries.entries()){
       const lane=car.lanes[i],part=parts[d.section]
       if(!lane)continue
@@ -411,17 +416,17 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
           // Somebody with wheels has the door, or stays on the tram.
         }else if(rider&&foot&&edge&&
            !bay.left.some(a=>gap(a.point,foot)<.82)&&
-           !bay.queue.some(a=>!a.claimed&&(gap(a.home,foot)<.85||gap(a.home,edge)<.88))){
+           !bay.queue.some(a=>!a.claimed&&(gap(a.at,foot)<.85||gap(a.at,edge)<.88))){
           const path=departPath(layout,rider.door,d,end)
           lane.motion={frame:part,actor:rider,previous:rider,exit:true,path,bay,door:d,pos:{...path[0]},leg:1,committed:false,back:false}
           lane.rider=undefined
         }else if(!rider&&edge&&!yielding){
-          const waiting=bay.queue.filter(a=>!a.claimed&&!a.wheels&&gap(a.home,edge)<reach)
-            .sort((a,b)=>gap(a.home,edge)-gap(b.home,edge))[0]
+          const waiting=bay.queue.filter(a=>!a.claimed&&!a.wheels&&gap(a.at,edge)<reach)
+            .sort((a,b)=>gap(a.at,edge)-gap(b.at,edge))[0]
           if(!waiting)lane.served=bay
           if(waiting){
             waiting.claimed=true
-            const path=boardPath(layout,d,local(part,waiting.home)).reverse()
+            const path=boardPath(layout,d,local(part,waiting.at)).reverse()
             lane.motion={frame:part,actor:waiting,waiting,exit:false,path,bay,door:d,pos:{...path[0]},leg:1,committed:false,back:false}
           }
         }
@@ -449,6 +454,25 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
       }
     }
   }
+  /** Whoever waits comes to the door of a tram that has stopped, and stands beside it until the others are out. */
+  function call(bay:Bay,layout:Layout,parts:Section[],entries:readonly Door[],lanes:readonly Lane[]){
+    for(const a of bay.queue){
+      if(a.claimed||a.wheels)continue
+      if(a.called!==frame-1){
+        a.door=undefined
+        let near=reach
+        for(const [i,d] of entries.entries()){
+          const part=parts[d.section],z=opening(layout,d),off=gap(world(part,{x:d.side*1.77,z}),a.home)
+          if(off>=near||lanes[i]?.served===bay)continue
+          near=off
+          // The people getting off turn to the other side.
+          a.door=[1.95,2.6].map(x=>platformPoint(part,{x:d.side*x,z:z+d.side*(d.width/2+.5)},bay))
+            .find(p=>p&&(!bay.free||bay.free(p))&&!bay.queue.some(b=>b!==a&&!b.claimed&&(gap(b.at,p)<.7||b.door&&b.called===frame&&gap(b.door,p)<.7)))
+        }
+      }
+      a.called=frame
+    }
+  }
   /** Where somebody waits with their wheels, seen from the tram that stopped. */
   function homeStand(a:Waiting,part:Section):Stand{
     const p=local(part,a.home),yaw=a.yaw-part.yaw,back=a.wheels==='pram'?1:0
@@ -457,8 +481,15 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
   function platform(submit:Submit,dt:number){
     for(const bay of bays){
       for(const a of bay.queue)if(!a.claimed){
+        const to=a.called===frame&&a.door||a.home,far=gap(a.at,to)
         a.speed=0
-        submit(a.id,a.home,a.yaw,a.speed,false,0,0,undefined,a.wheels&&{aid:a.wheels})
+        if(far>.02&&dt){
+          const go=Math.min(far,dt*Math.min(1.15,Math.sqrt(3*far)))
+          a.at={x:mix(a.at.x,to.x,go/far),y:mix(a.at.y,to.y,go/far),z:mix(a.at.z,to.z,go/far)}
+          a.speed=go/dt
+        }
+        turn(a,far>.3?face(a.at,to):a.face,dt*.55)
+        submit(a.id,a.at,a.yaw,a.speed,false,0,0,undefined,a.wheels&&{aid:a.wheels},bay.watch)
       }
       for(const a of bay.left){
         turn(a,a.look,dt*.35)

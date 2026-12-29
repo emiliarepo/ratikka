@@ -168,18 +168,80 @@ function paint(c:CanvasRenderingContext2D){
   }
 }
 
+/** What people tape and letter on the glass, each with its size in metres. The rest of the pane stays clear. */
+const POSTERS=[
+  ['#c8452f','#f3e3c0','JAZZIA','PUISTOSSA','LA 14.6. KLO 15'],['#1f3f5b','#e9c86a','KESÄ-','TEATTERI','LIPUT OVELTA'],
+  ['#efe9da','#23282b','KIRPPIS','SU 10–15','KAHVI 1 €'],['#4f7a5c','#f4efe0','KUORO','ETSII','YHTÄ ALTTOA'],
+  ['#f6f4ec','#2b2b2b','LÖYTYNYT','1 HANSKA','VASEN, HARMAA'],['#d9a63c','#33251c','NÄYTTELY','KIVIÄ JA','LISÄÄ KIVIÄ'],
+] as const
+const LETTERING={cafe:'KAHVIA & PULLAA',restaurant:'LOUNAS 10.30–14',pub:'HANAT AUKI 15–',hairdresser:'HIUKSET · PARTA',florist:'KIMPUT · HAUDALLE · HÄIHIN',shop:'TERVETULOA'} as const
+const POSTER={w:150,h:212},LINE={w:480,h:46}
+function paintNotes(c:CanvasRenderingContext2D){
+  const rect=(x:number,y:number,w:number,h:number,paint:string)=>{c.fillStyle=paint;c.fillRect(x,y,w,h)}
+  const say=(text:string,x:number,y:number,size:number,paint:string,width:number)=>{
+    c.fillStyle=paint
+    c.font=`bold ${size}px Arial, sans-serif`
+    c.fillText(text,x,y,width)
+  }
+  c.textAlign='center'
+  c.textBaseline='middle'
+  for(const [i,[paper,ink,first,second,small]] of POSTERS.entries()){
+    const x=i*(POSTER.w+10)
+    rect(x,0,POSTER.w,POSTER.h,paper)
+    c.save()
+    c.beginPath()
+    c.rect(x,0,POSTER.w,POSTER.h)
+    c.clip()
+    c.fillStyle=ink
+    c.globalAlpha=.8
+    for(let k=0;k<5;k++){
+      c.beginPath()
+      if(i%2)c.arc(x+24+k*27,62+(k*47+i*19)%46,11+(k*13+i*7)%17,0,Math.PI*2)
+      else c.rect(x+16+k*25,34+(k*31+i*23)%40,19,92-(k*29+i*11)%52)
+      c.fill()
+    }
+    c.restore()
+    say(first,x+POSTER.w/2,140,25,ink,132)
+    say(second,x+POSTER.w/2,167,25,ink,132)
+    say(small,x+POSTER.w/2,195,13,ink,132)
+  }
+  // Opening hours, a sale and the row of cards beside a till.
+  rect(0,222,110,150,'#f2efe6')
+  say('AVOINNA',55,240,17,'#23282b',98)
+  for(const [i,row] of ['MA–PE  10–18','LA  10–15','SU  suljettu'].entries())say(row,55,274+i*24,14,'#23282b',98)
+  rect(14,352,82,3,'#23282b')
+  rect(120,222,170,150,'#b3231e')
+  say('ALE',205,272,66,'#fff6e8',150)
+  say('−30 %',205,334,40,'#fff6e8',150)
+  for(let i=0;i<4;i++)rect(300+i%2*36,222+Math.floor(i/2)*26,32,21,['#e8e4da','#2d4e77','#c98f2e','#7b8a8f'][i])
+  for(const [i,text] of Object.values(LETTERING).entries())say(text,LINE.w*(i%2)+LINE.w/2,395+Math.floor(i/2)*LINE.h,33,'#f1efe8',LINE.w-12)
+}
+
+export interface Note {uv:AtlasUV;w:number;h:number}
 export function makeAtlas(){
-  // A phone shows a window with a quarter of these pixels from seven metres away.
+  // The painted rooms only show far off, where a window is a few dozen pixels wide.
   const scale=initialLevel.compact?.5:1
-  const texture=sheet(2048*scale,1024*scale,c=>{
+  const texture=sheet(1024*scale,1056*scale,c=>{
     c.scale(scale,scale)
+    c.save()
+    c.scale(.5,.5)
     paint(c)
+    c.restore()
+    c.translate(0,520)
+    paintNotes(c)
   })
-  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/1024,(x+w)/2048,1-y/1024]
-  const panes=Array.from({length:16},(_,i)=>uv(i%4*512+5,Math.floor(i/4)*256+3,502,250))
+  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/1024,1-(y+h)/1056,(x+w)/1024,1-y/1056]
+  const panes=Array.from({length:16},(_,i)=>uv(i%4*256+3,Math.floor(i/4)*128+2,250,124))
+  const note=(x:number,y:number,w:number,h:number,metres:number):Note=>({uv:uv(x+.5,y+520.5,w-1,h-1),w:metres,h:metres*h/w})
+  const names=Object.keys(LETTERING)
+  const notes={posters:POSTERS.map((_,i)=>note(i*(POSTER.w+10),0,POSTER.w,POSTER.h,.42)),hours:note(0,222,110,150,.2),sale:note(120,222,170,150,.55),
+    cards:note(300,222,68,47,.15),line:(name:string)=>{
+      const known=names.findIndex(n=>n===name),i=known<0?names.length-1:known
+      return note(LINE.w*(i%2),372+Math.floor(i/2)*LINE.h,LINE.w,LINE.h,1.7)
+    }}
   const measure=document.createElement('canvas').getContext('2d')
   if(!measure)throw new Error('Missing streetfront Canvas2D')
-  return {texture,panes,measure}
+  return {texture,panes,notes,measure}
 }
 
 // One tile owns each sheet. Store V in rows until the final height is known.

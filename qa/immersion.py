@@ -126,6 +126,11 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
+  // A phone draws its first sun shadows over many pictures. Without a pause between them they never appear.
+  if(quality===0)for(let i=0;i<400&&!s.sky.sun.shadow.intensity;i++){
+    s.frame(1/hz,{})
+    await new Promise(requestAnimationFrame)
+  }
   const n=Math.round(seconds*hz)
   for(let i=1;i<=n;i++){
     if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz

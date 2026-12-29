@@ -389,7 +389,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
     if(sourceEast&&!sourceEast.live())return true
-    const {own,nearest}=updateCars()
+    const {own,nearest}=updateCars(undefined,step,settings.reduced)
     boarded=own
     const view=eyes.frame(own,dt,paused)
     const eye=camera.position
@@ -398,7 +398,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     branch?.update(step)
     const near=[...cars.values()].filter(car=>car.near)
     people.begin()
-    for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
+    for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season,car.springs?.aboard)
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed):1

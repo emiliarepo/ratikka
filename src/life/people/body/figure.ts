@@ -1,4 +1,4 @@
-import {blend,bones,bump,Clay,curve,drape,ease,ink,joint,lerp,limb,shade,type Form,type Ink,type Skin,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,curve,drape,ease,ink,inShoe,joint,lerp,limb,shade,type Form,type Ink,type Skin,type XYZ} from './clay.js'
 import {buildHead} from './head.js'
 import type {Look} from './look.js'
 import {bigFoot,bodyTone,buildCoat,buildCuff,buildRuff,buildSuitHead,buildTail,limbTone,paw,suitSocks,type Suit} from './suit.js'
@@ -47,7 +47,7 @@ function skinAt(x:number,y:number,z=0):Skin{
   if(y>-.03)return joint(y,.11,bones.pelvis,bones.waist,bones.torso)
   if(z&&y<=-.13){
     // It hangs from the leg that is out furthest, so that no leg comes through between the two.
-    const low=y<-.43
+    const low=y<-.46
     return [z<0?low?drape.frontLow:drape.front:low?drape.backLow:drape.back,limb(Math.sign(x)||1,low?'shin':'thigh'),ease((Math.abs(x)-.06)/.09)]
   }
   // The sides go with their own leg, and the cloth between them with both.
@@ -488,9 +488,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       if(inside<end-.02)for(const side of [-1,1])leg(side,[inside,...ts,end],wide,paint)
     }else if(!skirted){
       // Trousers start just inside the hem of the top. Higher up they would come through it when the waist bends.
-      const rows=(furry?[.06,0,...near?[-.03]:[],-.055]:[cut.hem+.035,-.055]).map(y=>cols.map(a=>{
+      const rows=(furry?[.06,0,...near?[-.03]:[],-.055]:[cut.hem+.035,Math.min(-.055,cut.hem+.025)]).map(y=>cols.map(a=>{
         const p=trunk(look,a,y,furry?lerp(.022,-.004,ease((y+.02)/.07)):y>-.05?-.012:-.002)
-        return clay.vertex(p,shade(colour,.9),y>-.02?[bones.pelvis,bones.waist,0]:skinAt(p[0],-.05))
+        return clay.vertex(p,shade(colour,.9),y>-.02?[bones.pelvis,bones.waist,0]:skinAt(p[0],y))
       }))
       clay.sheet(rows,true)
       const belt=rows[rows.length-1],between=ringSize-half-1,front=belt[0],back=belt[half],mid:number[]=[]
@@ -539,10 +539,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const k=(young?.92:1)*lerp(1,.93,look.form),m=near?14:detail?8:6
     const rows:[number,number,number,number][]=near?[[.018,.043,.046,.052],[-.012,.044,.07,.057],[-.03,.045,.105,.06],[-.044,.047,.145,.062],[-.058,.049,.166,.064],[-.066,.05,.172,.066]]:
       [[.018,.043,.046,.052],[-.035,.046,.12,.061],[-.066,.05,.17,.066]]
-    const ring=([y,w,f,b]:readonly number[],c:Ink,skin=on)=>Array.from({length:m},(_,i)=>{
-      const a=i*2*Math.PI/m,c1=Math.cos(a),n1=Math.sin(a),n2=Math.sign(n1)*Math.abs(n1)**(c1>0?.62:.9)
+    const ring=([y,w,f,b]:readonly number[],c:Ink,skin?:Skin)=>Array.from({length:m},(_,i)=>{
+      const a=i*2*Math.PI/m,c1=Math.cos(a),n1=Math.sin(a),n2=Math.sign(n1)*Math.abs(n1)**(c1>0?.62:.9),z=-(c1>0?c1**.72*f*k:c1*b*k)
       // A blunt toe that turns a little outwards.
-      return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y+.012*ease((c1-.65)/.35)*ease((-y-.044)/.046),-(c1>0?c1**.72*f*k:c1*b*k)],c,skin)
+      return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y+.012*ease((c1-.65)/.35)*ease((-y-.044)/.046),z],c,skin??inShoe(side,z))
     })
     const snug=(tall?1.14:.9)*lerp(1,girth,.75)*lean
     // The tongue sits in shade below the ankle, the toe catches the sky.

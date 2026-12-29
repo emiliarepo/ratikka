@@ -165,3 +165,19 @@ test('the shift planner ends the duty where the train has no drivable turn',()=>
   const {trip}=commuterShift()
   assert.deepEqual(trip['shifts'](),[[1,tripsLabel(1,200)]])
 })
+
+test('stops that end with a jerk cost part of the smoothness',()=>{
+  const ride=(jerk:number)=>{
+    const shift=new DriverShift([leg('a',1000)])
+    let rough=5
+    for(const [stop,at] of [[0,980],[1,1090],[2,1190]]){
+      shift.observe(1,at-1,running({rough}))
+      rough+=jerk
+      shift.observe(1,at,car({stop,doorsOpen:true,rough}))
+      if(stop<2)shift.observe(1,at+22,running({rough}))
+    }
+    return shift.result().smooth
+  }
+  assert.equal(ride(0),100)
+  assert.equal(ride(1),70)
+})
