@@ -4,7 +4,7 @@ import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
 import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
-import {overlaps,createTrafficSteps,type createTraffic,type TrafficData} from '../index.js'
+import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
 import {createSite,reserveMotorway} from './site.js'
@@ -140,7 +140,10 @@ export class Streets {
     for(const {p,speed} of this.users)if(speed<.1)this.stopped.push(p)
     this.clearance.refresh(this.users)
     if(this.cycles){
-      const around=this.users.map(({id,p,speed})=>({...p,id,speed,waitingFor:this.flow.riderAhead(Math.floor(id/2))}))
+      const around:Foreign[]=this.users.map(({id,p,speed})=>{
+        const driver=Math.floor(id/2),waitingFor=this.flow.riderAhead(driver)
+        return {...p,id,speed,waitingFor,through:()=>this.flow.through(driver)}
+      })
       for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id,waitingFor:undefined})
       this.cycles.around(around)
     }

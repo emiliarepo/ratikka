@@ -274,6 +274,39 @@ test('a driver and a rider can both clear the second bend of a long turn',()=>{
   assert.equal(checked,160)
 })
 
+// The rider crosses the same car lane twice in a bend. If the driver
+// must stop on the second crossing, wait before the first.
+test('a rider leaves a way through a lane that crosses the cycle path twice',()=>{
+  const street=build([main([18,-900,18,-57,10,-18,8,-9,6,-5,3.5,-2,0,0,-4,.4,-13,-1,-900,-240])],
+    [-1000,-1000,1000,1000])
+  const path=[[-31,2],[-7,8],[-3.6,9.3],[-2,8.7],[-1.4,6.9],[.6,-3],[1,-3.6],[2.2,-3.9],[5.9,-2.9],[8,-1],[95,26]]
+  let checked=0
+  for(const x of [4,5,6,7,8])for(const z of [3,4,5,6,7])for(const first of [28,32,36])for(const s of [16,20,24])for(const speed of [4.2,4.8]){
+    const flow=new Flow(street,flat,undefined,0)
+    flow.advance(at,0,0)
+    assert.ok(flow.accept(0,34,'car',900-57+first,7))
+    const p=path.map(([u,v]):[number,number,number]=>[u-x,10,v-z])
+    const riders=createTraffic({version:1,modes:{cycle:[{w:1,p,v:speed,next:[[0,[p.at(-1)!,[100,10,-175],p[0]]]]}]}},
+      flat,{},[{kind:'cycle',id:10,edge:0,s,speed}])
+    const streets=new Streets(flow,{},riders)
+    let stopped=0,clear=false
+    const scene=JSON.stringify({x,z,first,s,speed})
+    for(let i=1;i<=240&&!clear;i++){
+      const now=at+i/10
+      streets.advance(.1,[],focus,now)
+      const [car]=flow.visible(now,0,0),[bike]=riders.inspect(focus,300)
+      assert.ok(car&&bike,scene)
+      assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}),scene)
+      stopped=car.speed<.05&&bike.speed<.05?stopped+1:0
+      assert.ok(stopped<200,scene)
+      clear=car.x< -14&&bike.x>16
+    }
+    assert.ok(clear,scene)
+    checked++
+  }
+  assert.equal(checked,450)
+})
+
 test('a cyclist in the exit turn keeps a driver off the tracks',()=>{
   for(const length of [20,23,26])for(const offset of [0,3]){
     const net=block(length),rail=length/2+offset

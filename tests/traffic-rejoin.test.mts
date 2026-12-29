@@ -329,22 +329,24 @@ test('a cyclist beside a stopped car can pass without cutting through its body',
 })
 
 test('a straight cycle path can cross the nose of a turning oncoming car',()=>{
-  const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
-  const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
-    [{id:1,kind:'cycle',edge:0,s:90,speed:4}])
-  const focus={x:0,z:0}
-  sim.advance(0,[],focus)
-  sim.around([{id:444,x:0,y:10,z:1,tx:-.8,tz:-.6,h:2.25,w:.95,speed:0}])
-  for(let i=0;i<50;i++)sim.advance(.1,[],focus)
-  const rider=sim.inspect(focus,40)[0]
-  assert.ok(rider.x< -3&&rider.speed===0,JSON.stringify(rider))
-  // The driver is still there after twenty seconds. The bicycle must
-  // not inch towards the bonnet each time the wait counter resets.
-  for(let i=0;i<420;i++){
-    sim.advance(.1,[],focus)
-    assert.equal(sim.inspect(focus,40)[0].x,rider.x)
+  for(const tz of [-.6,-.5]){
+    const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:90,speed:4}])
+    const focus={x:0,z:0}
+    sim.advance(0,[],focus)
+    sim.around([{id:444,x:0,y:10,z:1,tx:-Math.sqrt(1-tz*tz),tz,h:2.25,w:.95,speed:0}])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    const rider=sim.inspect(focus,40)[0]
+    assert.ok(rider.x< -3&&rider.speed===0,JSON.stringify(rider))
+    // The driver is still there after twenty seconds. The bicycle must
+    // not inch towards the bonnet each time the wait counter resets.
+    for(let i=0;i<420;i++){
+      sim.advance(.1,[],focus)
+      assert.equal(sim.inspect(focus,40)[0].x,rider.x)
+    }
+    sim.around([])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    assert.ok(sim.inspect(focus,40)[0].x>0)
   }
-  sim.around([])
-  for(let i=0;i<50;i++)sim.advance(.1,[],focus)
-  assert.ok(sim.inspect(focus,40)[0].x>0)
 })

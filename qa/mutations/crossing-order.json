@@ -1,11 +1,27 @@
 [
   {
-    "name": "a driver ignores the middle of a rider’s path",
-    "file": "life/traffic/flow/index.js",
-    "from": "mixed && !yielding && o.stopsAt(",
-    "to": "false && o.stopsAt(",
+    "name": "a driver and cyclist ignore the middle of the lane through a bend",
+    "file": "life/traffic/index.js",
+    "from": "through?.some(c => overlaps(q, c, .2))",
+    "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver and a rider can both clear the second bend"
+  },
+  {
+    "name": "a rider counts only the current bonnet before asking for the car path",
+    "file": "life/traffic/index.js",
+    "from": "crossesBody(a.actor, body, margin)",
+    "to": "crossesBody(a.actor, b, margin)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider leaves a way through a lane"
+  },
+  {
+    "name": "a rider enters the first crossing while the car blocks the second",
+    "file": "life/traffic/index.js",
+    "from": "across && b.through && crossesBody",
+    "to": "false && b.through && crossesBody",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider leaves a way through a lane"
   },
   {
     "name": "a driver checks the lane but not the next turn for riders",

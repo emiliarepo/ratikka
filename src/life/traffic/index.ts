@@ -5,7 +5,7 @@ import {Cells} from '../../core/cells.js'
 type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
-interface Box extends Axis {h:number;w:number}
+export interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
 interface Tram extends Axis {clearing?:number;stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
@@ -22,10 +22,9 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;through?:()=>Box[]}
 interface Cyclist extends Foreign {
   cycle:true
-  stopsAt(p:Box,end:number):boolean
   ahead(seconds:number,accelerate?:boolean):Box
 }
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
@@ -100,7 +99,7 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
 import {bends} from './flow/rolling.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
-import {headOn,stranded,type Track as Ahead} from './order.js'
+import {headOn,lookahead,stranded,type Track as Ahead} from './order.js'
 import {createClearance,sight,type Hold} from './clearance.js'
 import {awake} from './flow/day.js'
 import {complete,type Work as Job} from '../../core/works.js'
@@ -109,8 +108,6 @@ import {lengths} from '../../vehicles/saloon/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
 const brakePerTick=.55
-// Keep 3 m for the heading beyond the last sample of the 40 m route.
-const lookahead=36
 const furthest=4*lookahead // anybody looks, around a roundabout
 // Seconds between a car that comes out of a side road and the next one along the street.
 const headway=1.5
@@ -1270,6 +1267,11 @@ function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin
   }
   return false
 }
+// Use the same path and the same points between samples for a rider
+// in a driver's way and for a driver in a rider's way.
+function crossesBody(a:Actor,b:Box,margin:number){
+  return inWay(a,courseOf(a,lookahead),{d:0,p:a.p,end:lookahead},{...b,v:0},margin)
+}
 interface Way {
   course:Course
   /** How far to look from the next stop on. */
@@ -1872,7 +1874,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
   for(const b of others){
-    if((b.x-p.x)**2+(b.z-p.z)**2>(reach+p.h+b.h+2)**2)continue
+    if((b.x-p.x)**2+(b.z-p.z)**2>(reach+p.h+b.h+2+brakingRange(b.speed))**2)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz
     const oncoming=a.actor.kind==='cycle'&&dot<=-.7
@@ -1881,16 +1883,20 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
+    // If the car already blocks a later bend, it must be able to
+    // drive through the first one before the rider enters it.
+    const through=across&&b.through&&crossesBody(a.actor,body,margin)&&
+      (!oncoming||courseOf(a.actor,lookahead).points.some(q=>q.tx*p.tx+q.tz*p.tz<.7))?b.through():undefined
     for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
       const q=a.path[d]??sample(a.actor,d)
-      if(!overlaps(q,body,margin))continue
+      if(!overlaps(q,body,margin)&&!through?.some(c=>overlaps(q,c,.2)))continue
       // A gradual turn can move the rider a full bicycle width into the
       // lane while the two headings are still nearly opposite.
       // Even on a straight cycle path a turning car can point across it.
-      // Project the nose onto the rider's lateral axis. A small difference
-      // in headings stays within the width of the two vehicles.
-      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w+p.w)continue
+      // Only treat the driver as parallel while the projected nose
+      // stays within the car's own width.
+      if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w)continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -2290,9 +2296,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        const bike=a.bike??={...p,id,speed,cycle:true,stopsAt(b,end){
-          return inWay(a,courseOf(a,end),{d:0,p:a.p,end},{...b,v:0},.2)
-        },ahead(time,accelerate){
+        const bike=a.bike??={...p,id,speed,cycle:true,ahead(time,accelerate){
           const {speed}=a
           if(!speed&&(!accelerate||a.blockedBy))return a.p
           const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0

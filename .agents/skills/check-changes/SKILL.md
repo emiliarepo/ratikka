@@ -65,6 +65,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Quay paths stay dry across tile edges | `tests/test_retaining_stage.py` checks both packed edges and leaves steps and a raised path alone. `tests/test_relief.py` keeps natural shores unchanged. |
 | An earlier crossing replaces the tram check but leaves its later turn granted | `tests/crossing-order-protocol.test.mts` delays a driver between two tram decisions, then checks the moving tram’s path and the other driver’s progress. |
 | A driver stops across a rider’s second bend or holds the turn the rider needs to clear | `tests/crossing-order-protocol.test.mts` checks 160 bend approaches and follows a waiting rider through a second rider to the crossing driver |
+| A rider stops across the first bend for a driver blocking the second | The two crossings in `tests/crossing-order-protocol.test.mts` vary in 450 ways. Check contact and clearance with the current car position and with its braking distance |
 | A bicycle inches into the bonnet when its braking distance shrinks or a wait expires | `tests/traffic-rejoin.test.mts` holds the car for another 42 seconds and then lets it leave |
 | A driver looks only on the turn and queues on the rails behind a car already in the next lane | `tests/crossing-order-protocol.test.mts` checks both approaches with the exit occupied and clear |
 | A detour leaves the old exit reserved or a later permit takes it back | `tests/crossing-order-protocol.test.mts` changes the turn before and after the permit, then checks the target and each claim |

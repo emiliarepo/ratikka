@@ -230,6 +230,11 @@ A rider waiting behind someone cannot set off through them. A tram waiting on
 a queue lets the cyclist in front of it clear the crossing, even if the driver
 who needs that space has reserved a conflicting turn.
 At angled crossings, cyclists leave room for an approaching driver to brake.
+A cycle path can cross a lane twice between junctions. The driver and rider
+check the same 36 m of the rider’s route. If a car already blocks the second
+crossing or cannot brake before it, the rider waits before the first crossing.
+Otherwise the driver can stop short and let the rider clear both. Time spent
+waiting never changes the space needed by either body.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

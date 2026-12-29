@@ -1,4 +1,5 @@
-import {stranded} from '../order.js'
+import {lookahead,stranded} from '../order.js'
+import type {Box} from '../index.js'
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
 import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
@@ -12,7 +13,10 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;stopsAt?:(p:{x:number;y:number;z:number;tx:number;tz:number;h:number;w:number},end:number)=>boolean;waitingFor?:number;ahead?:(seconds:number,accelerate?:boolean)=>{x:number;z:number;tx:number;tz:number}}
+export interface Body extends Box {
+  id?:number;uid?:string;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;waitingFor?:number
+  ahead?:(seconds:number,accelerate?:boolean)=>{x:number;z:number;tx:number;tz:number}
+}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1414,7 +1418,7 @@ export class Flow{
         const next=this.bodies.find(o=>o.cycle&&o.id===b.waitingFor)
         if(next)return [next]
         const j=this.id.indexOf(b.waitingFor)
-        return j>=0&&c.link[j]>=0?[j]:[]
+        return j>=0&&c.link[j]>=0?[j]:[b]
       }
       const k=c.link[b],j=c.ahead[b]
       if(j>=0)return [j]
@@ -1822,6 +1826,27 @@ export class Flow{
       }
     }
   }
+  private footprint(i:number,[x,y,z,tx,,tz]:Float64Array):Box{
+    return {x,y,z,tx,tz,h:this.cars.half[i],w:flanks[this.make[i]]}
+  }
+  // Sample the same approach, turn and exit as the driver. Choosing a
+  // new route is the driver's job, so this query cannot change a target.
+  through(driver:number){
+    const c=this.cars,l=this.links,j=this.id.indexOf(driver),out=[]
+    if(j<0||c.link[j]<0)return []
+    const k=c.link[j]
+    let link=k,s=c.s[j]
+    for(let d=0;d<=lookahead;d++,s++){
+      if(s>l.length[link]){
+        s-=l.length[link]
+        link=this.kind[link]===TURN?this.goal[link]:link===k?this.toward(k,this.pick[j],this.make[j]):-1
+        if(link<0||this.inTunnel(link))break
+      }
+      pose(l,link,Math.min(s,l.length[link]),this.spot,0)
+      out.push(this.footprint(j,this.spot))
+    }
+    return out
+  }
   riderAhead(driver:number){return this.waitingForCycle.get(driver)}
   // A creeping queue also needs the player to pull over. Keep moving drivers
   // out of the stopped-driver map used to release cross traffic.
@@ -1872,8 +1897,7 @@ export class Flow{
       const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
       const longTurn=bend&&c.half[i]>3
       const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2+(longTurn?c.half[i]/4:0)):2*reaction
-      const mixed=!!o.stopsAt&&along<.7&&this.kind[k]===TURN
-      const approach=mixed?36:longTurn?Math.max(2*travel,horizon*o.speed):2*travel
+      const approach=longTurn?Math.max(2*travel,horizon*o.speed):2*travel
       if(dx*dx+dz*dz>(range+o.h+approach)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
       // Braking for that cyclist as well would hold both of them here.
@@ -1908,10 +1932,6 @@ export class Flow{
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
-        if(mixed&&!yielding&&o.stopsAt!({x:this.rear[0],y:this.rear[1],z:this.rear[2],tx:this.rear[3],tz:this.rear[5],h:c.half[i],w:flanks[this.make[i]]},36)){
-          if(d<gap){gap=d;lead=0;first=o}
-          break
-        }
         // The end of an angled tram section can be outside the lane even
         // when an extension of its side would cut across the car's path.
         const clear=o.tram&&yielding&&Math.abs(u*this.rear[5]-w*this.rear[3])>=flanks[this.make[i]]+margin+
