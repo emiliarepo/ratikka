@@ -47,7 +47,7 @@ test('a tram gets its arrow only when nothing holds it, and keeps people off the
   assert.equal(run(lit(),0,3,[],[],[tram(Infinity,1)]).tram,'stop')
 })
 
-const city='.local/stage/city/'
+const city='web/city/'
 test('signals stand at every signalled crossing, clear of the trams and of the way across',{skip:!existsSync(city+'paths.rc')},()=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+name+'.rc')).toString())
   const {routes}=read('paths') as {routes:Parameters<typeof trackFinder>[0]},find=trackFinder(routes,192)
