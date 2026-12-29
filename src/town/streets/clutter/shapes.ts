@@ -1,5 +1,6 @@
 import type {Batch,Point} from '../../../render/mesh.js'
 import {box,dice,disc,patch,type Draw} from './draw.js'
+import {tube} from './bicycle.js'
 
 const iron=0x283336,zinc=0x858d87,rubber=0x1b2022,paper=0xe9e6da,card=0xa98459
 const inks=[0xc8452f,0x2c5f86,0xe3b23a,0x3f7d58,0x24292b,0xb9578a,0xe07a35]
@@ -102,36 +103,65 @@ const notes:Draw=m=>{
 
 /** A hired scooter. `at` lays it down. */
 function scooter(m:Batch,at:(x:number,y:number,z:number)=>Point){
-  const rod=(a:[number,number,number],b:[number,number,number],w:number,h:number,c:number)=>m.beam(at(...a),at(...b),w,h,c)
-  const body=0xe4e6e2
+  type Q=readonly [number,number,number]
+  const rod=(a:Q,b:Q,w:number,h:number,c:number)=>m.beam(at(...a),at(...b),w,h,c)
+  const pipe=(a:Q,b:Q,r:number,c:number,end=r)=>tube(m,at(...a),at(...b),r,c,end)
+  const plate=(a:Q,b:Q,c:Q,d:Q,ink:number)=>m.quad(at(...a),at(...b),at(...c),at(...d),ink)
+  const body=0xe4e6e2,dark=0x24282a
   for(const x of [-.44,.47]){
-    const rim=(i:number,r:number,d:number)=>at(x+r*Math.cos(i*Math.PI/6),.115+r*Math.sin(i*Math.PI/6),d)
-    for(let i=0;i<12;i++){
-      m.quad(rim(i,.115,-.024),rim(i+1,.115,-.024),rim(i+1,.115,.024),rim(i,.115,.024),rubber)
-      m.quad(rim(i,.115,.024),rim(i+1,.115,.024),rim(i+1,.062,.022),rim(i,.062,.022),rubber)
-      m.quad(rim(i+1,.115,-.024),rim(i,.115,-.024),rim(i,.062,-.022),rim(i+1,.062,-.022),rubber)
+    const rim=(i:number,r:number,d:number)=>at(x+r*Math.cos(i*Math.PI/7),.115+r*Math.sin(i*Math.PI/7),d)
+    for(let i=0;i<14;i++){
+      m.quad(rim(i,.115,-.014),rim(i+1,.115,-.014),rim(i+1,.115,.014),rim(i,.115,.014),rubber)
+      for(const s of [-1,1]){
+        // The shoulder of the tyre, and the motor in the hub.
+        m.quad(rim(i,.115,s*.014),rim(i+1,.115,s*.014),rim(i+1,.074,s*.027),rim(i,.074,s*.027),rubber)
+        if(i%2===0)m.quad(rim(i,.074,s*.026),rim(i+1,.074,s*.026),rim(i+2,.074,s*.026),at(x,.115,s*.032),i%4?zinc:0x767d79)
+      }
     }
-    rod([x,.115,-.03],[x,.115,.03],.1,.1,zinc)
   }
-  rod([-.31,.135,0],[.27,.135,0],.155,.058,body)
-  rod([-.29,.167,0],[.25,.167,0],.135,.008,rubber)
-  rod([-.31,.14,0],[-.45,.235,0],.07,.02,rubber)
-  rod([-.45,.235,0],[-.565,.2,0],.07,.016,rubber)
-  rod([-.555,.24,0],[-.55,.32,0],.09,.012,paper)
-  rod([.25,.14,0],[.4,.24,0],.075,.06,body)
-  rod([.47,.115,-.045],[.425,.29,-.045],.028,.022,iron)
-  rod([.47,.115,.045],[.425,.29,.045],.028,.022,iron)
-  rod([.427,.27,0],[.31,1.08,0],.062,.066,body)
-  rod([.41,.4,.034],[.36,.75,.034],.03,.006,iron)
-  rod([.41,.4,-.034],[.36,.75,-.034],.03,.006,iron)
-  rod([.31,1.08,-.235],[.31,1.08,.235],.03,.03,iron)
+  // The deck holds the battery. Its edges are bevelled, and the top is rough rubber with a bare front edge.
+  const from=-.33,to=.29
   for(const s of [-1,1]){
-    rod([.31,1.08,s*.13],[.31,1.08,s*.245],.042,.042,rubber)
-    rod([.32,1.075,s*.12],[.375,1.05,s*.2],.012,.01,zinc)
+    plate([from,.166,s*.068],[to,.166,s*.068],[to,.14,s*.085],[from,.14,s*.085],body)
+    plate([from,.14,s*.085],[to,.14,s*.085],[to,.098,s*.066],[from,.098,s*.066],dark)
+    plate([to,.166,s*.068],[to+.09,.2,s*.034],[to+.09,.165,s*.034],[to,.098,s*.066],body)
+    // Stripes that shine in the light of a car.
+    plate([from+.03,.147,s*.0865],[from+.13,.147,s*.0865],[from+.13,.134,s*.0865],[from+.03,.134,s*.0865],0xd98a1f)
+    pipe([.47,.115,s*.045],[.42,.3,s*.036],.013,dark)
+    pipe([-.3,.135,s*.05],[-.44,.115,s*.045],.014,dark)
   }
-  rod([.285,1.1,0],[.34,1.12,0],.075,.035,rubber)
-  rod([.355,.98,0],[.385,.985,0],.05,.04,0xf2f3ea)
-  rod([.01,.13,-.07],[-.05,.005,-.15],.018,.018,zinc)
+  plate([from,.166,-.068],[to,.166,-.068],[to,.166,.068],[from,.166,.068],body)
+  plate([from+.015,.1685,-.06],[to-.05,.1685,-.06],[to-.05,.1685,.06],[from+.015,.1685,.06],rubber)
+  plate([from,.098,-.066],[to,.098,-.066],[to,.098,.066],[from,.098,.066],dark)
+  plate([from,.166,-.068],[from,.166,.068],[from,.098,.066],[from,.098,-.066],dark)
+  plate([to,.166,-.068],[to+.09,.2,-.034],[to+.09,.2,.034],[to,.166,.068],body)
+  // Mudguards follow the wheels.
+  for(const [x,a,b] of [[-.44,.5,2.9],[.47,.35,2.2]] as const)for(let i=0;i<4;i++){
+    const p=a+(b-a)*i/4,q=a+(b-a)*(i+1)/4,r=.13,on=(t:number,z:number):Q=>[x+r*Math.cos(t),.115+r*Math.sin(t),z]
+    plate(on(p,-.032),on(q,-.032),on(q,.032),on(p,.032),dark)
+  }
+  plate([-.568,.15,-.045],[-.568,.15,.045],[-.575,.255,.045],[-.575,.255,-.045],paper)
+  plate([-.556,.128,-.02],[-.556,.128,.02],[-.552,.148,.02],[-.552,.148,-.02],0xa32018)
+  // The stem folds at its foot. The code to hire it is on a plate below the bars.
+  pipe([.43,.24,0],[.418,.33,0],.036,dark,.033)
+  pipe([.418,.33,0],[.315,1.06,0],.029,body,.025)
+  for(const y of [.42,.84]){
+    const x=.418-(y-.33)*.141
+    pipe([x,y,0],[x-.0085,y+.06,0],.0315,dark)
+  }
+  m.wire(at(.445,.3,.03),at(.35,1.03,.045),.004,dark)
+  pipe([.322,1.0,0],[.305,1.1,0],.034,dark,.03)
+  rod([.27,1.107,0],[.345,1.125,0],.082,.02,dark)
+  plate([.283,1.121,-.03],[.33,1.132,-.03],[.33,1.132,.03],[.283,1.121,.03],0x3f5358)
+  pipe([.352,.985,0],[.392,.985,0],.028,dark,.03)
+  plate([.393,.965,-.02],[.393,.965,.02],[.393,1.005,.02],[.393,1.005,-.02],0xf2f3ea)
+  for(const s of [-1,1]){
+    pipe([.31,1.085,0],[.3,1.09,s*.12],.013,dark)
+    pipe([.3,1.09,s*.12],[.287,1.085,s*.225],.0185,rubber,.017)
+    m.wire(at(.325,1.08,s*.11),at(.355,1.06,s*.2),.006,zinc)
+    pipe([.287,1.085,s*.225],[.286,1.085,s*.236],.0195,0xd98a1f)
+  }
+  m.wire(at(.01,.11,-.07),at(-.05,.005,-.15),.009,zinc)
 }
 const standing:Draw=m=>scooter(m,(x,y,z)=>{
   // It rests on its stand, a little to one side.
