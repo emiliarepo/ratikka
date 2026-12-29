@@ -1,6 +1,7 @@
 import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point,type Region} from './kit.js'
 import {initialLevel} from '../../render/levels.js'
 import {legend} from './legends.js'
+import {UNDER} from './loose.js'
 
 export const BLACK=0x16181a,GREY=0x35383b,SEAL=0x0c0d0e,METAL=0x9aa0a2
 type Kit=CabKit
@@ -103,8 +104,8 @@ export function handset(kit:Kit,end:Point){
 export function pages(kit:Kit,w:number,h:number,...prints:readonly Region[]){
   const n=initialLevel.compact?2:7
   kit.use(0xa9a69b,CLOTH)
-  for(const [left,bottom,right,top] of initialLevel.compact?prints.slice(0,1):prints)
-    kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
+  for(const [k,[left,bottom,right,top]] of (initialLevel.compact?prints.slice(0,1):prints).entries())
+    kit.on([0,0,-k*UNDER],0,()=>kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)])))
 }
 /** The sheet with the times of the shift, under a clip. */
 export function runningSheet(kit:Kit,w=.16,h=.07){

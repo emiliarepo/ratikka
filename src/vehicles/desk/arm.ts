@@ -69,7 +69,7 @@ const smooth=(from:number,to:number,v:number)=>{
 
 /** `past` is how far beyond the nearest joint of a finger a point lies, in metres, and `creased` how much the skin folds there. */
 interface Net {points:{at:readonly [x:number,y:number,z:number,shade:number];past:number;creased:number}[];faces:(readonly [number,number,number])[]}
-const joints=digits.flatMap(bones=>[1,2].map(i=>({head:bones[i].head,along:bones[i].tip.clone().sub(bones[i-1].head).normalize(),wide:i===1?.0052:.0036})))
+const joints=initialLevel.compact?[]:digits.flatMap(bones=>[1,2].map(i=>({head:bones[i].head,along:bones[i].tip.clone().sub(bones[i-1].head).normalize(),wide:i===1?.0052:.0036})))
 /** The folds in the skin over the joints of the fingers, on the back of the hand. */
 function crease(x:number,y:number,z:number){
   let past=0,creased=0
@@ -141,12 +141,13 @@ function hand(kit:CabKit,{points,faces}:Net){
   for(const [a,b,c] of faces)kit.face(first+a,first+b,first+c)
   kit.use(0xb99a8d,SMOOTH,.3)
   // The nails, on the back of the last bones. They are pale where they have grown past the finger, and dirt gathers around them.
+  const n=initialLevel.compact?5:7,middle=(n-1)/2
   for(const [d,bones] of digits.entries()){
     const {head,tip}=bones[2],k=fingers[d]?.[1]??1.1,at=head.clone().lerp(tip,.85),{x,y,z}=tip.clone().sub(head)
     const down=Math.atan2(z,Math.hypot(x,y)),aside=Math.atan2(-x,y),c=Math.cos(aside),s=Math.sin(aside)
-    kit.on([at.x,at.y-.0054*k*Math.sin(down),at.z+.0054*k*Math.cos(down)],down,()=>kit.sheet(7,7,(i,j)=>{
-      const x=(i-3)*.00195*k,y=(j-3)*.0022*k
-      return [x*c-y*s,x*s+y*c,.0032*k-x*x*62-y*y*22,i===0||i===6||j===0?.5:j===6?1.35:j===1?1.12:1]
+    kit.on([at.x,at.y-.0054*k*Math.sin(down),at.z+.0054*k*Math.cos(down)],down,()=>kit.sheet(n,n,(i,j)=>{
+      const x=(i/middle-1)*.0058*k,y=(j/middle-1)*.0066*k
+      return [x*c-y*s,x*s+y*c,.0032*k-x*x*62-y*y*22,i===0||i===n-1||j===0?.5:j===n-1?1.35:j===1?1.12:1]
     }))
   }
 }

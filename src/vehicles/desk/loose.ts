@@ -27,8 +27,9 @@ const TAPER=.12
 const HOT=240
 /** Metres that the free edge of a sheet of paper lifts in the draught of the heater, and in the hand that takes it. */
 const LIFT=.011,TAKEN=.03
-/** Seconds in which the first page of a pile goes under the others, and how much lower it lies there. */
-const LEAF=1.8,UNDER=.0007
+/** Seconds in which the first page of a pile goes under the others, and how much lower each page lies than the one on it. */
+const LEAF=1.8
+export const UNDER=.0007
 /** How fast either end of a blind rattles in rad/s, how soon that dies down, how much of the hops of the car it takes, and how far it is from the window. */
 const RATTLE=[34,41],DULL=.07,SHARE=.3,GAP=.004
 /** Coffee dries in so many seconds, seen in steps, and is this much darker then. A drop is as large as it gets when so much more of a cup lies there. */
@@ -108,7 +109,7 @@ class Hanging extends Thing{
 class Blind extends Thing{
   private readonly wide:number
   private readonly long:number
-  private readonly ends=RATTLE.map(rate=>({rate,off:0,speed:0}))
+  private readonly ends=RATTLE.map(rate=>({rate,off:0,speed:0,seen:0}))
   constructor(loose:Loose,rest:Rest){
     super(loose,rest)
     this.wide=Math.abs(at.fromArray(rest.position).applyMatrix4(this.back).x)
@@ -125,12 +126,13 @@ class Blind extends Thing{
   }
   override calm(){for(const end of this.ends)end.off=end.speed=0}
   protected stir(){
-    const [a,b]=this.ends
-    return Math.abs(a.off)+Math.abs(b.off)<STILL?0:a.off+2*b.off
+    const [a,b]=this.ends,moves=Math.abs(a.off)+Math.abs(b.off)>STILL
+    for(const end of this.ends)end.seen=moves?end.off:0
+    return a.seen+2*b.seen
   }
   bend(place:Vector3){
     const [a,b]=this.ends,side=clamp(.5+(place.x-at.setFromMatrixPosition(this.frame).x)/this.wide/2,0,1)
-    place.z+=(a.off+(b.off-a.off)*side)*(at.y-place.y)/this.long
+    place.z+=(a.seen+(b.seen-a.seen)*side)*(at.y-place.y)/this.long
   }
 }
 /** How far a thing reaches down from where it is held. */
@@ -144,18 +146,22 @@ class Paper extends Thing{
   private readonly tall:number
   private readonly wide:number
   private lift=0
-  /** 0 on top of the others and 1 below them. */
+  /** How far it is on its way below the others, from 0 to 1, and how much higher it lies than it was drawn. */
   private gone=0
+  private higher=0
+  /** Its place in the pile, from the top. */
+  first=0
   constructor(loose:Loose,rest:Rest){
     super(loose,rest)
     this.tall=reachOf(rest,this.back)
     this.wide=Math.abs(at.fromArray(rest.position).applyMatrix4(this.back).x)
   }
   protected stir({draught,pages,leafed}:LooseThings){
-    const first=pages[0]===this
-    this.gone=first?leafed:1
-    this.lift=this.gone?0:draught*LIFT
-    return this.lift+this.gone
+    const place=pages.indexOf(this),under=clamp((leafed-.5)*9,0,1)
+    this.gone=place?0:leafed
+    this.lift=place||leafed?0:draught*LIFT
+    this.higher=(this.first-(place?place-under:under*(pages.length-1)))*UNDER
+    return this.lift+this.gone+this.higher
   }
   bend(place:Vector3,facing:Vector3){
     const {gone,tall}=this
@@ -165,7 +171,7 @@ class Paper extends Thing{
     // Whoever takes a page pulls its lower edge up and out, and pushes it back in below the pile.
     const taken=gone<.5?TAKEN*Math.sin(2*Math.PI*gone):0,out=Math.sin(Math.PI*gone)**2
     place.y-=out*tall*1.04
-    place.z+=this.lift*free*free*corner+taken*(.2+.8*free)-UNDER*clamp((gone-.5)*9,0,1)
+    place.z+=this.lift*free*free*corner+taken*(.2+.8*free)+this.higher
     facing.transformDirection(this.back)
     facing.y+=(2*this.lift*free*corner+.8*taken)/tall
     place.applyMatrix4(this.frame)
@@ -249,6 +255,7 @@ export class LooseThings implements Load{
   constructor(loose:readonly Loose[],copy:(name:keyof Rest,of:Loose)=>Float32Array){
     this.things=loose.map(one=>thingOf(one,{position:copy('position',one),normal:copy('normal',one),color:copy('color',one)}))
     this.pages=this.things.filter(thing=>thing instanceof Paper)
+    for(const [i,page] of this.pages.entries())page.first=i
   }
   get coffee(){return this.poured??this.own}
   rest(){
@@ -257,6 +264,7 @@ export class LooseThings implements Load{
     this.own=new Coffee()
     this.leafed=0
     this.leafing=false
+    this.pages.sort((a,b)=>a.first-b.first)
     for(const thing of this.things)thing.calm()
   }
   /** The first page goes below the others. */

@@ -249,7 +249,7 @@ test('what is loose in a cab swings with the car, stays in its place and costs n
     camera.position.copy(cab.localToWorld(new Vector3(...cab.seat)))
     camera.updateMatrixWorld(true)
     const {position}=cab.geometry.attributes,rest=position.array.slice(),{things}=cab.loose
-    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['coat','coffee','cord','keys','paper','stain'])
+    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['blind','coat','coffee','cord','keys','paper','stain'])
     let s=ahead>0?100:300,speed=8*ahead,most=0,acceleration=0
     const live=(seconds:number,asked:number)=>{
       for(let t=0;t<seconds;t+=1/60){

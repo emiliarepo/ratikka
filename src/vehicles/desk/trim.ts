@@ -30,9 +30,9 @@ function folds(drawn:V3){
   const line=(middle:number)=>smoothstep(wide.mul(2),0,abs(at.sub(middle)))
   return line(-.0021).mul(.7).add(line(0)).add(line(.0019).mul(.8)).mul(creased).mul(one.sub(smoothstep(.0012,.003,pixel))).min(1)
 }
-/** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. On a `limb` the grain and the folds of the skin move with it. */
+/** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. On a `limb` the grain and the folds of the skin move with it. A phone has only the colour of the skin. */
 function surface(at:V3,facing:V3,limb=false){
-  const p=varying(at),normal=varying(facing),drawn=limb?varying(positionGeometry):p
+  const fine=limb&&!initialLevel.compact,p=varying(at),normal=varying(facing),drawn=fine?varying(positionGeometry):p
   // The corners are close enough together for the soft light.
   const soft=varying(Fn(()=>daylight(at,facing).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
   const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
@@ -45,7 +45,7 @@ function surface(at:V3,facing:V3,limb=false){
   return Fn(()=>{
     const sign=limb?vec4(0):print.sample(uv()) as unknown as Node<'vec4'>
     const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar(),fold=float(0).toVar()
-    if(limb)If(isKind(SKIN),()=>{
+    if(fine)If(isKind(SKIN),()=>{
       // Blood shows in some places more than in others, most of all over the joints.
       const blood=grain(drawn.xy.mul(95)).mul(.55).add(grain(drawn.xy.mul(260)).mul(.45)).sub(.5).add(uv().y.mul(.45))
       fold.assign(folds(drawn))
@@ -60,7 +60,7 @@ function surface(at:V3,facing:V3,limb=false){
     }
     const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
     // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
-    const laid=(limb?drawn.xy:select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy))).mul(780).toVar()
+    const laid=(fine?drawn.xy:select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy))).mul(780).toVar()
     const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
     const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.8,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
     If(rough.greaterThan(.01),()=>{
