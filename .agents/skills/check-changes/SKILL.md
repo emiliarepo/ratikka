@@ -245,4 +245,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |
 | A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |
 | A cycle bridge crests over a stop because the ground survey picked up the deck | `tests/test_graded_streets.py` checks the floor between the paths, the scan fit over the whole bridge and the change of grade at every joint. |
+| A bridge crests over a bridleway and a narrow trail below it climbs the bank | `tests/test_graded_streets.py` checks the crossing and the corners of the cells along the trail. Walk and ride the trail in both directions after packing. |
 | Bins return but all covers, gullies and cabinets disappear | `tests/test_kerbside.py` stops a bake with an incomplete register before terrain work and checks all three counts, including zero. |

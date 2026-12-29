@@ -974,10 +974,9 @@ def profiles(slabs, ways, land, openings=None):
             # The street stays level with rails on the same deck.
             crest, y = 0., y-np.clip(over, 0, .5)
 
-        # A platform returned to street level no longer forces a crest. Keep its survey
-        # sections so the same slabs are fitted and checked on either side of the stop.
-        over_stop = len(s) == 2 and any(m.id in getattr(land, 'platform_bridges', ()) for m in members)
-        at = cuts(line, s[1:-1], crest >= .05 or over_stop)
+        # Keep the survey sections when opening a walk below removes the crest.
+        over_path = len(s) == 2 and any(m.id in getattr(land, 'path_bridges', ()) for m in members)
+        at = cuts(line, s[1:-1], crest >= .05 or over_path)
         banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
         # A door is supported by its building. Raising the courtyard to
         # support it would close the path underneath.

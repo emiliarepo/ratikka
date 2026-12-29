@@ -93,32 +93,54 @@ class Block:
         return raster[z, x]
 
 
-def buried_platforms(ways, land):
-    """Where the walk through a stop takes the height of the bridge overhead in the survey."""
+def paths_below_bridges(ways, land):
+    """Paths whose survey can show the bridge overhead, and the bridges to fit in sections."""
     def at_grade(f):
         return (main_surface(f) and not f.g.is_ring and f.g.length >= 1.6 and f.get('area') != 'yes' and
                 not f.get('indoor') and f.get('covered') != 'yes' and f.get('layer', '0') == '0' and
                 f.get('level', '0') in ('0', '0.0'))
 
-    def connected(p):
-        return any(f.get('highway') in PATHS and at_grade(f) and f.g.boundary.intersects(p) for f in ways.near(p))
+    def hidden(path, breadth):
+        """A through path loses its survey only where an approach climbs a storey in one road width."""
+        high = False
+        for p in sh.get_parts(path.g.boundary):
+            approaches = [f for f in ways.near(p) if f.id != path.id and f.get('highway') in PATHS and at_grade(f)]
+            if not approaches:
+                return False
+            for f in approaches:
+                at = f.g.project(p)
+                run = f.g.interpolate([max(0., at-breadth), at, at+breadth])
+                before, y, after = land.height(sh.get_coordinates(run))
+                high |= y > min(before, after)+HEAP
+        return high
 
-    platforms, bridges = set(), set()
-    for stop in ways:
-        if stop.get('highway') != 'platform' or not at_grade(stop):
+    paths, bridges = set(), set()
+    for way in ways:
+        kind = way.get('highway')
+        # A path entirely under a carriageway can follow it lengthwise.
+        if way.get('bridge') not in (None, 'no') and (kind or '').removesuffix('_link') in ROADS:
+            breadth = width(way, kind)
+            deck = way.g.buffer(breadth/2, cap_style='flat')
+            for path in ways.near(deck):
+                if path.get('highway') in PATHS and at_grade(path) and deck.covers(path.g) and hidden(path, breadth):
+                    paths.add(path.id)
+        if kind not in ('platform', 'bridleway') or not at_grade(way):
             continue
-        over = [f for f in ways.near(stop.g) if f.get('highway') and f.get('bridge') not in (None, 'no')
-                and f.g.crosses(stop.g)]
+        over = [f for f in ways.near(way.g) if f.get('highway') and f.get('bridge') not in (None, 'no')
+                and f.g.crosses(way.g)]
         if not over:
             continue
-        ends = sh.get_coordinates(stop.g)[[0, -1]]
-        if not all(map(connected, sh.points(ends))):
-            continue
-        crossings = sh.get_coordinates(sh.intersection(stop.g, [f.g for f in over]))
-        if land.height(crossings).max() > land.height(ends).max() + HEAP:
-            platforms.add(stop.id)
-            bridges.update(f.id for f in over)
-    return platforms, bridges
+        if kind == 'platform':
+            ends = sh.get_coordinates(way.g)[[0, -1]]
+            crossings = sh.get_coordinates(sh.intersection(way.g, [f.g for f in over]))
+            if not all(any(f.get('highway') in PATHS and at_grade(f) and f.g.boundary.intersects(p)
+                           for f in ways.near(p)) for p in sh.points(ends)):
+                continue
+            if land.height(crossings).max() <= land.height(ends).max() + HEAP:
+                continue
+        paths.add(way.id)
+        bridges.update(f.id for f in over)
+    return paths, bridges
 
 
 class Sections:
@@ -126,14 +148,14 @@ class Sections:
     def __init__(self, block):
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
-        platforms = []
+        hidden = []
         count = 0
         self.lanes = {}
         self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
-            if not road and kind not in PATHS and f.id not in city.buried_platforms:
+            if not road and kind not in PATHS and f.id not in city.paths_below:
                 continue
             # A bridge joins the streets at its ends, but lies on no ground.
             deck = not tunnel and f.get('bridge') not in (None, 'no') and not f.g.is_ring
@@ -150,8 +172,11 @@ class Sections:
             u /= np.maximum(.05, np.hypot(*u.T))[:, None]
             half = width(f, f.get('highway'))/2
             ids = np.arange(count, count+n)
-            if kind == 'platform':
-                platforms.append(slice(count, count+n))
+            if f.id in city.paths_below and kind != 'bridleway':
+                hidden.append(slice(count, count+n))
+                # Clear every corner of a metre cell crossed by the centre line.
+                # A corner left at deck level cuts a step across a narrow path.
+                half = max(half, np.sqrt(2.))
             count += n
             for end in (0, -1):
                 key = tuple(np.rint(p[end]*100).astype(int))
@@ -174,11 +199,12 @@ class Sections:
         self.survey(city.land, inside)
         self.known &= ~self.deck
         self.weight[self.deck] = 0
-        # A platform under a bridge takes its level from the paths at either end.
-        for stop in platforms:
-            self.weight[stop] = self.fall[stop] = 0
+        # The open parts of a bridleway keep their survey. A hidden path
+        # takes its level from the paths at either end.
+        for path in hidden:
+            self.weight[path] = self.fall[path] = 0
         self.terraces(block)
-        self.under(block.ways)
+        self.under(block)
         self.over(block)
         self.lost()
         self.pin(block.routes)
@@ -227,13 +253,14 @@ class Sections:
         self.weight[off] = 0
         self.known &= ~off
 
-    def under(self, ways):
+    def under(self, block):
         """The survey shows the bridge, not the street below it. Such a street runs on between the two sides.
 
         A walkway that follows the street overhead for a block is no reason to give up the survey, only to doubt it
         on a pavement."""
         self.tip, self.shade = np.zeros((2, len(self.p)), bool)
-        over = [f for f in ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
+        self.crossing = []
+        over = [f for f in block.ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
                 and f.g.geom_type == 'LineString']
         if over:
             # The survey smears the edge that a bridge rests on. Its street runs straight on to it.
@@ -254,6 +281,8 @@ class Sections:
             along = np.abs((self.u[hit]*v).sum(axis=1)) > .85*np.hypot(*v.T)
             self.shade[hit[along]] = True
             self.weight[hit[~along]] = 0
+            opened = np.array([f.id in block.city.land.path_bridges for f in over])
+            self.crossing = hit[opened[deck] & ~along]
 
     def over(self, block):
         """A street runs on level across the trench of a path tunnel, and over a railway tunnel that was once a cutting."""
@@ -624,6 +653,9 @@ def fit(city, x, z):
         return land.height(np.clip(spot+out*np.asarray(at)[:, None], (X0, Z0), (X1, Z1)))
     wet = land.water.flat[cells]
     on = e <= .15
+    if len(s.crossing):
+        # A narrow branch crossing the same opening needs the cell corners too.
+        on |= (e+s.half[k[first]] <= np.sqrt(2.)) & np.isin(k[first], s.crossing)
     # The survey smears a wall over two or three metres. Read it past the smear, so the face starts at the street.
     line = np.stack([survey(q-e) for q in np.arange(-.5, VERGE+.6, .5)])
     sheer = np.abs(line[2:]-line[:-2]).max(axis=0)
@@ -704,7 +736,7 @@ def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
     tunnel_mouths.extend(city)
-    city.buried_platforms, city.land.platform_bridges = buried_platforms(city.ways, city.land)
+    city.paths_below, city.land.path_bridges = paths_below_bridges(city.ways, city.land)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
