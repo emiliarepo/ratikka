@@ -1,6 +1,6 @@
-import type {Node} from 'three/webgpu'
+import type {Node,TextureNode} from 'three/webgpu'
 import type {Texture} from 'three'
-import {abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -13,19 +13,37 @@ export type Grains=(p:V2)=>V4
 export interface Face {paint:V3;lean:V2;rough:F}
 /** A grain of `size` metres is gone before it is smaller than a pixel. */
 const clear=(size:number,pixel:F)=>one.sub(smoothstep(size*.3,size*.95,pixel))
+/** Of a hundred crystals 15 are black mica and the next 27 grey quartz. The numbers of the grain picture are evenly spread. */
+const MICA=.15,QUARTZ=.42
 const turned=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
-/** Red and grey Finnish granite: pale and rosy crystals of a centimetre with black mica of 3 mm between them, in clouds of a hand's width.
- * `dressed` is 1 for a face worked with a chisel, 0 for a sawn one. */
+/** Which crystal a place belongs to, for crystals of `size` metres that grew into each other: two random numbers of its own. */
+function crystal(grains:Grains,p:V2,size:number){
+  const q=p.div(size).toVar(),from=floor(q.sub(.5)).toVar(),best=float(9).toVar(),own=vec2(0).toVar()
+  for(const x of [0,1])for(const y of [0,1]){
+    const cell=from.add(vec2(x,y)).add(.5).toVar(),r=(grains(cell) as TextureNode).level(float(0)).toVar()
+    const d=q.sub(cell).sub(r.xy.sub(.5).mul(.9)).toVar(),far=dot(d,d).toVar()
+    If(far.lessThan(best),()=>{best.assign(far);own.assign(r.zw)})
+  }
+  return own
+}
+/** Red and grey Finnish granite: pale and rosy feldspar, grey quartz and black mica in crystals of 4 mm, in clouds of a hand's width.
+ * Only somebody who stands at the wall can tell the crystals. `dressed` is 1 for a face worked with a chisel, 0 for a sawn one. */
 export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
-  const fine=clear(.0042,pixel).toVar(),middle=clear(.02,pixel).toVar()
-  const a=grains(p.mul(330)).sub(.5).toVar(),b=grains(turned(p).mul(88)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
-  // The grains of feldspar have edges, unlike the noise they come from.
-  const grain=smoothstep(-.13,.13,b.x).sub(.5),mica=smoothstep(.1,.27,a.y.add(b.w.mul(.4))).mul(.58).mul(fine)
-  const spar=a.x.mul(.55).mul(fine).add(grain.mul(.3).mul(middle)).add(c.x.mul(.16))
-  const rosy=b.z.mul(middle).add(c.y.mul(.5)).mul(vec3(.17,.02,-.09))
+  const fine=clear(.0042,pixel).toVar(),middle=clear(.013,pixel).toVar()
+  const a=grains(p.mul(330)).sub(.5).toVar(),b=grains(turned(p).mul(150)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
+  const spar=float(1).toVar(),mica=float(0).toVar(),pink=float(0).toVar()
+  If(fine.greaterThan(0),()=>{
+    const own=crystal(grains,turned(p),.0043)
+    mica.assign(step(own.x,MICA).mul(fine))
+    const quartz=step(own.x,QUARTZ).mul(mica.oneMinus())
+    spar.assign(mix(1,select(quartz.greaterThan(.5),float(.82),own.y.mul(.5).add(.93)),fine))
+    pink.assign(own.y.sub(.5).mul(quartz.oneMinus()).mul(fine))
+  })
+  const cloud=b.x.mul(.3).mul(middle).add(a.x.mul(.18).mul(fine)).add(c.x.mul(.16)).add(1)
+  const rosy=pink.mul(.9).add(b.z.mul(middle).mul(.5)).add(c.y.mul(.5)).mul(vec3(.17,.02,-.09))
   const chisel=b.yw.mul(vec2(1.05,.8)).mul(middle).add(a.zw.mul(.5).mul(fine)).mul(dressed.mul(.8).add(.2))
-  return {paint:vec3(1).add(rosy).mul(spar.add(1)).mul(mica.oneMinus()),lean:chisel.add(c.zw.mul(.12).mul(dressed)),rough:mica.mul(-.4).add(mix(.55,.84,dressed))}
+  return {paint:vec3(1).add(rosy).mul(spar).mul(cloud).mul(mica.mul(-.66).add(1)),lean:chisel.add(c.zw.mul(.12).mul(dressed)),rough:mica.mul(-.3).add(mix(.55,.84,dressed))}
 }
 
 /** Lime plaster: sand under the float, the long sweeps of the trowel, and hairline cracks where it has settled. */

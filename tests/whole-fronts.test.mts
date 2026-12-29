@@ -17,10 +17,14 @@ function house(lean:number,turn=0){
 }
 
 test('a front that the survey bent along a diagonal has one row of windows on every floor',()=>{
-  const [flat]=house(0),fronts=house(40)
-  assert.equal(fronts.length,1)
-  assert.deepEqual(fronts[0].openings.map(o=>[o.left,o.right,o.bottom,o.top].map(v=>v.toFixed(2))),
-    flat.openings.map(o=>[o.left,o.right,o.bottom,o.top].map(v=>v.toFixed(2))))
+  const [flat]=house(0),from=(wall:typeof flat,side:string)=>side==='left'||side==='right'?wall.lo:0
+  for(const lean of [3,40,230]){
+    const fronts=house(lean)
+    assert.equal(fronts.length,1,`leans out by ${lean} cm`)
+    assert.equal(fronts[0].openings.length,flat.openings.length)
+    fronts[0].openings.forEach((o,i)=>{for(const side of ['left','right','bottom','top'] as const)
+      assert.ok(Math.abs(o[side]-from(fronts[0],side)-flat.openings[i][side]+from(flat,side))<.2,`${side} of window ${i} at a lean of ${lean} cm`)})
+  }
 })
 
 test('sills and frames lie on the bent part of a front too',()=>{

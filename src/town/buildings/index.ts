@@ -446,11 +446,11 @@ function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,numb
   return [a,b]
 }
 
-/** The survey bends a wall a little along the diagonal of a triangle. Both sides are one front with one row of windows,
+/** The survey bends or twists a wall along the diagonal of a triangle. Both sides are one front with one row of windows,
  * so every plane that meets a broader one along such a seam joins it. A front that turns does so at an upright edge. */
 function wholeFronts(a:ArrayLike<number>,walls:readonly Face[],planes:readonly Plane[]){
   const joined=new Map<Plane,Plane>()
-  const alike=(p:Plane,o:Plane)=>p.nx*o.nx+p.ny*o.ny+p.nz*o.nz>=WARP
+  const alike=(p:Plane,o:Plane,least=TWIST)=>p.nx*o.nx+p.ny*o.ny+p.nz*o.nz>=least
   const bent=new Set(planes.filter(p=>planes.some(o=>o!==p&&alike(p,o))))
   if(!bent.size)return joined
   const edges=new Map<number,Plane>(),beside=new Map<Plane,Set<Plane>>()
@@ -459,11 +459,13 @@ function wholeFronts(a:ArrayLike<number>,walls:readonly Face[],planes:readonly P
     for(let e=0;e<9;e+=3){
       const i=q+e,j=q+(e+3)%9
       if(Math.hypot(a[i]-a[j],a[i+2]-a[j+2])<100)continue
+      // Along a level seam a wall may also lean back above, so there both sides have to be nearly one plane.
+      const slanted=Math.abs(a[i+1]-a[j+1])>100
       // Both sides see the same middle of the seam, in whole centimetres.
       const key=((a[i+1]+a[j+1])*2**18+a[i]+a[j])*2**18+a[i+2]+a[j+2]
       const other=edges.get(key)
       if(!other)edges.set(key,plane)
-      else if(other!==plane&&alike(plane,other))for(const [p,o] of [[plane,other],[other,plane]])beside.set(p,(beside.get(p)??new Set()).add(o))
+      else if(other!==plane&&alike(plane,other,slanted?TWIST:WARP))for(const [p,o] of [[plane,other],[other,plane]])beside.set(p,(beside.get(p)??new Set()).add(o))
     }
   }
   // The planes come in the order of their broadest triangles.
@@ -476,8 +478,8 @@ function wholeFronts(a:ArrayLike<number>,walls:readonly Face[],planes:readonly P
   }
   return joined
 }
-/** The cosine of three degrees. */
-const WARP=.9986
+/** The cosines of 12 and of 3 degrees. A front whose eaves do not run along its foot is twisted by this much over its length. */
+const TWIST=.978,WARP=.9986
 
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false){
   const a=b.tri
