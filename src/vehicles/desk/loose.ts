@@ -1,44 +1,77 @@
 import {Matrix4,Vector3} from 'three'
 import {Balance} from '../../core/balance.js'
+import {Coffee} from '../../core/coffee.js'
 import {clamp} from '../../core/route.js'
 import type {Load} from '../../core/suspension.js'
 
 /** What is not fixed in a cab, by how it gives way. */
-export type Slack='coffee'|'cord'|'keys'|'coat'|'paper'
-/** Points of a cab that hang from the middle of their frame, with the wall behind them along z, or stand there. Paper lies on the ground of its frame. */
-export interface Loose {slack:Slack;from:number;to:number;frame:Matrix4}
+export type Slack='cord'|'keys'|'coat'|'paper'|'coffee'|'stain'
+/** Where coffee lies when more than `after` of a cup has gone over to one side: 0 ahead, 1 right, 2 behind, 3 left, or anywhere. */
+export interface Drop {side?:number;after:number;/** Its points, as large as it gets. */shape:Float32Array}
+/** Points of a cab that hang from the middle of their frame, with the wall behind them along z, or stand there. Paper and stains lie on the ground of their frame. */
+export type Loose={from:number;to:number;frame:Matrix4}&({slack:'stain';drop:Drop}|{slack:Exclude<Slack,'stain'>})
+/** How the points of a thing are drawn at rest. */
+type Rest=Record<'position'|'normal'|'color',Float32Array>
 /** How fast a piece swings, in rad/s, how soon it comes to rest, and how many metres of it there are before the next one. */
 type Piece=readonly [rate:number,damping:number,long?:number]
-const pieces:Record<Slack,readonly Piece[]>={
-  // Coffee goes from side to side as fast as the width of the cup has it.
-  coffee:[[23,.06]],cord:[[7.6,.05]],keys:[[6.6,.05,.2],[16,.07]],coat:[[4.4,.2]],paper:[]
-}
+const pieces:Record<'cord'|'keys'|'coat',readonly Piece[]>={cord:[[7.6,.05]],keys:[[6.6,.05,.2],[16,.07]],coat:[[4.4,.2]]}
 const GRAVITY=9.81
 /** The most that anything leans, how near it comes to the wall behind it in metres, and what is too small to see. */
 const MOST=.45,NEAR=.014,STILL=2e-4
 /** Rings in a cup of this radius: how high for each metre that the car hops, and the most of it. */
 const CUP=.033,RINGS=.7,HIGH=.0022
+/** Metres that the coffee is lower in an empty cup, and how much narrower the cup is there. */
+export const DEEP=.055
+const TAPER=.12
+/** Seconds until coffee no longer steams. */
+const HOT=240
 /** Metres that the free edge of a sheet of paper lifts in the draught of the heater. */
 const LIFT=.011
+/** Coffee dries in so many seconds, seen in steps, and is this much darker then. A drop is as large as it gets when so much more of a cup lies there. */
+const DRIES=150,STEPS=12,DARKER=.42,GROWS=.02
 const at=new Vector3(),by=new Vector3(),wall=new Vector3()
 
-interface Lean {x:number;z:number}
-class Thing{
-  readonly swings:readonly {balance:Balance;rate:number;long:number;lean:Lean}[]
-  /** What the last picture had, all in one number for each. */
+/** Something loose, which can be drawn anew whenever it has moved. */
+abstract class Thing{
+  /** How far it is from rest, all in one number, now and in the last picture. */
   private shown=0
-  private readonly back:Matrix4
-  /** How far a sheet of paper reaches down from where it is held. */
-  private readonly tall:number
-  rings=0;lift=0
-  constructor(readonly loose:Loose,readonly rest:Record<'position'|'normal',Float32Array>){
-    this.back=loose.frame.clone().invert()
-    this.tall=0
-    for(let i=0;i<rest.position.length;i+=3)this.tall=Math.max(this.tall,-at.fromArray(rest.position,i).applyMatrix4(this.back).y)
-    this.swings=pieces[loose.slack].map(([rate,damping,long=Infinity])=>({rate,long,lean:{x:0,z:0},balance:new Balance({fore:rate,side:rate*1.03,damping,brace:0,after:1})}))
+  readonly frame:Matrix4
+  protected readonly back=new Matrix4()
+  constructor(readonly loose:Loose,readonly rest:Rest){
+    this.frame=loose.frame.clone()
+    this.back.copy(this.frame).invert()
   }
-  /** Take over how it leans by now. Returns whether anybody would see it move. */
-  settle(way:number,draught:number){
+  push(_dt:number,_forward:number,_right:number,_up:number){}
+  calm(){}
+  protected abstract stir(all:LooseThings):number
+  /** Move a point from where it is at rest, with the way it faces and its colour. */
+  abstract bend(place:Vector3,facing:Vector3,ink:Vector3):void
+  /** Take over how it leans by now. Returns whether anybody would see a change. */
+  settle(all:LooseThings){
+    const now=this.stir(all),moved=now!==this.shown
+    this.shown=now
+    return moved
+  }
+  /** It stands in another place from now on. */
+  carry(way:Matrix4){
+    const {frame,rest:{position,normal}}=this
+    for(let i=0;i<position.length;i+=3){
+      at.fromArray(position,i).applyMatrix4(way).toArray(position,i)
+      at.fromArray(normal,i).transformDirection(way).toArray(normal,i)
+    }
+    this.back.copy(frame.premultiply(way)).invert()
+    this.shown=NaN
+  }
+}
+class Hanging extends Thing{
+  private readonly swings
+  constructor(loose:Loose,rest:Rest,parts:readonly Piece[]){
+    super(loose,rest)
+    this.swings=parts.map(([rate,damping,long=Infinity])=>({rate,long,lean:{x:0,z:0},balance:new Balance({fore:rate,side:rate*1.03,damping,brace:0,after:1})}))
+  }
+  override push(dt:number,forward:number,right:number,up:number){for(const {balance} of this.swings)balance.push(dt,forward,right,up)}
+  override calm(){for(const {balance} of this.swings)balance.rest()}
+  protected stir({way}:LooseThings){
     let sum=0
     for(const {balance,rate,lean} of this.swings){
       const k=way*rate*rate/GRAVITY
@@ -46,52 +79,95 @@ class Thing{
       lean.z=clamp(-balance.forward*k,-MOST,MOST)
       sum+=Math.abs(lean.x)+Math.abs(lean.z)
     }
-    this.rings=this.loose.slack==='coffee'?clamp(this.swings[0].balance.up*RINGS,-HIGH,HIGH):0
-    this.lift=this.loose.slack==='paper'?draught*LIFT:0
-    sum+=(Math.abs(this.rings)+this.lift)*20
-    if(sum<STILL){
-      for(const {lean} of this.swings)lean.x=lean.z=0
-      this.rings=this.lift=sum=0
-    }
-    const moves=sum+this.shown>0
-    this.shown=sum
-    return moves
+    if(sum>STILL)return sum
+    for(const {lean} of this.swings)lean.x=lean.z=0
+    return 0
   }
-  /** Where point `i` is now, and which way it faces. */
-  bend(i:number,place:Vector3,facing:Vector3){
-    const {loose:{slack,frame},rest,swings,rings,lift}=this
-    place.fromArray(rest.position,i*3)
-    facing.fromArray(rest.normal,i*3)
+  bend(place:Vector3){
+    const {frame,swings}=this
     at.setFromMatrixPosition(frame)
-    if(slack==='paper'){
-      // It is held at the top, and lifts more towards its lower corners.
-      place.applyMatrix4(this.back)
-      const free=Math.max(0,-place.y)/this.tall,corner=1+5*place.x
-      place.z+=lift*free*free*corner
-      facing.transformDirection(this.back)
-      facing.y+=2*lift*free*corner/this.tall
-      place.applyMatrix4(frame)
-      facing.transformDirection(frame)
-    }else if(slack==='coffee'){
-      const [{lean}]=swings,x=place.x-at.x,z=place.z-at.z,far=Math.hypot(x,z),turn=2*Math.PI/CUP
-      const slope=far>1e-5?-rings*turn*Math.sin(turn*far)/far:0
-      place.y+=lean.x*x+lean.z*z+rings*Math.cos(turn*far)
-      facing.set(-lean.x-slope*x,1,-lean.z-slope*z).normalize()
-    }else{
-      let down=Math.max(0,at.y-place.y)
-      by.set(0,0,0)
-      for(const {long,lean} of swings){
-        const part=Math.min(down,long)
-        by.x+=lean.x*part
-        by.z+=lean.z*part
-        by.y+=(lean.x**2+lean.z**2)*part/2
-        down-=part
-      }
-      const close=by.dot(wall.setFromMatrixColumn(frame,2))+NEAR
-      if(close<0)by.addScaledVector(wall,-close)
-      place.add(by)
+    let down=Math.max(0,at.y-place.y)
+    by.set(0,0,0)
+    for(const {long,lean} of swings){
+      const part=Math.min(down,long)
+      by.x+=lean.x*part
+      by.z+=lean.z*part
+      by.y+=(lean.x**2+lean.z**2)*part/2
+      down-=part
     }
+    const close=by.dot(wall.setFromMatrixColumn(frame,2))+NEAR
+    if(close<0)by.addScaledVector(wall,-close)
+    place.add(by)
   }
+}
+class Paper extends Thing{
+  /** How far it reaches down from where it is held. */
+  private readonly tall:number
+  private lift=0
+  constructor(loose:Loose,rest:Rest){
+    super(loose,rest)
+    let tall=0
+    for(let i=0;i<rest.position.length;i+=3)tall=Math.max(tall,-at.fromArray(rest.position,i).applyMatrix4(this.back).y)
+    this.tall=tall
+  }
+  protected stir({draught}:LooseThings){return this.lift=draught*LIFT}
+  bend(place:Vector3,facing:Vector3){
+    // It is held at the top, and lifts more towards its lower corners.
+    place.applyMatrix4(this.back)
+    const free=Math.max(0,-place.y)/this.tall,corner=1+5*place.x
+    place.z+=this.lift*free*free*corner
+    facing.transformDirection(this.back)
+    facing.y+=2*this.lift*free*corner/this.tall
+    place.applyMatrix4(this.frame)
+    facing.transformDirection(this.frame)
+  }
+}
+/** The surface of the coffee in the cup. */
+class Surface extends Thing{
+  private x=0;private z=0;private rings=0;private low=0
+  protected stir({coffee,way}:LooseThings){
+    this.x=clamp(coffee.aside*way/GRAVITY,-MOST,MOST)
+    this.z=clamp(-coffee.ahead*way/GRAVITY,-MOST,MOST)
+    this.rings=clamp(coffee.hop*RINGS,-HIGH,HIGH)
+    this.low=(1-coffee.left)*DEEP
+    let sum=Math.abs(this.x)+Math.abs(this.z)+Math.abs(this.rings)*20
+    if(sum<STILL)this.x=this.z=this.rings=sum=0
+    return sum+this.low*100
+  }
+  bend(place:Vector3,facing:Vector3){
+    const {x,z,rings,low}=this,narrow=1-TAPER*low/DEEP
+    at.setFromMatrixPosition(this.frame)
+    const right=(place.x-at.x)*narrow,back=(place.z-at.z)*narrow,far=Math.hypot(right,back),turn=2*Math.PI/CUP
+    const slope=far>1e-5?-rings*turn*Math.sin(turn*far)/far:0
+    place.set(at.x+right,place.y-low+x*right+z*back+rings*Math.cos(turn*far),at.z+back)
+    facing.set(-x-slope*right,1,-z-slope*back).normalize()
+  }
+}
+/** A drop or a ring of coffee on the desk. It has no size until something is spilt there. */
+class Stain extends Thing{
+  private size=0;private ink=1
+  constructor(loose:Loose,rest:Rest,private readonly drop:Drop){
+    super(loose,rest)
+    rest.position.set(drop.shape)
+  }
+  protected stir({coffee:{stains,dry}}:LooseThings){
+    const {side,after}=this.drop,lies=side===undefined?stains.reduce((sum,part)=>sum+part,0):stains[side]
+    this.size=clamp((lies-after)/GROWS,0,1)**.5
+    if(!this.size)return 0
+    const drier=Math.floor(clamp(dry/DRIES,0,1)*STEPS)/STEPS
+    this.ink=1-DARKER*drier
+    return this.size+2*drier
+  }
+  bend(place:Vector3,_facing:Vector3,ink:Vector3){
+    const {size,ink:shade,frame}=this
+    place.sub(at.setFromMatrixPosition(frame)).multiplyScalar(size).add(at)
+    ink.multiplyScalar(shade)
+  }
+}
+function thingOf(loose:Loose,rest:Rest):Thing{
+  const {slack}=loose
+  if(slack==='stain')return new Stain(loose,rest,loose.drop)
+  return slack==='coffee'?new Surface(loose,rest):slack==='paper'?new Paper(loose,rest):new Hanging(loose,rest,pieces[slack])
 }
 
 /** Everything loose in one cab. It feels the car through its springs, as the driver does. */
@@ -101,19 +177,32 @@ export class LooseThings implements Load{
   high=1.6
   /** 1 in a cab that looks the way the car does, and -1 in the one at its other end. */
   way=1
+  /** The cup of somebody who drives this trip. Without one the cup belongs to whoever sits here now, and is a fresh one each time. */
+  poured?:Coffee
+  /** Whether it is cold outside. */
+  cold=false
+  private own=new Coffee()
   private time=0
   readonly things:readonly Thing[]
-  constructor(loose:readonly Loose[],copy:(name:'position'|'normal',of:Loose)=>Float32Array){
-    this.things=loose.map(one=>new Thing(one,{position:copy('position',one),normal:copy('normal',one)}))
+  constructor(loose:readonly Loose[],copy:(name:keyof Rest,of:Loose)=>Float32Array){
+    this.things=loose.map(one=>thingOf(one,{position:copy('position',one),normal:copy('normal',one),color:copy('color',one)}))
   }
+  get coffee(){return this.poured??this.own}
   rest(){
     this.time=0
-    for(const {swings} of this.things)for(const {balance} of swings)balance.rest()
+    this.poured=undefined
+    this.own=new Coffee()
+    for(const thing of this.things)thing.calm()
   }
   push(dt:number,forward:number,right:number,up:number){
     this.time+=dt
-    for(const {swings} of this.things)for(const {balance} of swings)balance.push(dt,forward,right,up)
+    if(!this.poured)this.own.push(dt,forward,right,up)
+    for(const thing of this.things)thing.push(dt,forward,right,up)
   }
+  /** How much the coffee steams, from 0 to 1. */
+  get steam(){return this.cold?clamp(1.6*(1-this.coffee.age/HOT),0,1):0}
+  /** Where the cup stands. */
+  get cup(){return this.things.find(({loose})=>loose.slack==='coffee')?.frame}
   /** The heater blows for a while and then not, and never at first. */
   get draught(){
     const t=this.time,gust=Math.max(0,Math.sin(t*.61)+Math.sin(t*.37)-.7)/1.3
