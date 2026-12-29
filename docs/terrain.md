@@ -162,6 +162,8 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 For a mapped retaining wall that turns a corner, the survey must show a continuous drop along at least a third of the line. Looking up to 6 m out on both sides must confirm the same two shelves over at least two thirds. Compare with the ground without the return. Keep the old tile if the change moves a tile edge, blocks a way or leaves a new peak, dip or exposed steep face over a metre high or 2.1 m long.
 
+For short returns, sample the finished ground at both faces every 10 cm. Omit a new wall when the median rise is below 30 cm. If a shallow bank leaves the coping high above the rear shelf, bring the coping down to the actual ground and omit the rail. A wall supporting a fitted stair keeps the two landing heights.
+
 ## Rock and steep banks
 
 `src/town/ground/rock/` decides where bare rock shows and draws it. It works on the published city and needs no new tile data. `bedrock()` runs once per tile in the decoding worker.

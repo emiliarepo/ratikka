@@ -1034,7 +1034,18 @@ def finish(stage, i, k, returns=None):
                     if any(np.linalg.norm(line[:, :2]-piece[0, :2], axis=1).min() < FRONT for line in returns):
                         piece = straighten(piece, FRONT-.06)
                 piece = piece+origin
-                yield from cleared(piece)
+                for clear in cleared(piece):
+                    if returns:
+                        # Some broad flights run only a couple of metres. Their
+                        # ends can meet a return even far from the stair axis.
+                        ways = stage.ways
+                        near = ways.tree.query(sh.LineString(clear[:, :2]), predicate='dwithin', distance=ways.widest+CLEAR)
+                        gaps = [ways.tree.geometries[n].buffer(ways.half[n]+CLEAR, cap_style='flat')
+                                for n in near if ways.stairs[n] and ways.half[n] > ways.tree.geometries[n].length]
+                        if gaps:
+                            yield from parted(clear, gaps)
+                            continue
+                    yield clear
         for part, fence in guards(wall, paint, crossed, stage.ways.above(wall+origin)):
             fence = PAINTED if fence == PARAPET and painted else fence
             for piece in pieces(part):
@@ -1360,6 +1371,251 @@ def taper_ends(old, tile):
         tile.pop('shift', None)
 
 
+def side_of(line, point):
+    """Signed distance, positive on the high side, and distance along the wall."""
+    s = line.project(sh.Point(point))
+    tangent = np.subtract(line.interpolate(min(s+.01, line.length)).coords[0],
+                          line.interpolate(max(s-.01, 0)).coords[0])
+    normal = np.array([tangent[1], -tangent[0]])/np.linalg.norm(tangent)
+    return (point-line.interpolate(s).coords[0])@normal, s
+
+
+def cut_ground(line, h, grid, level):
+    """Replace only the triangles the wall crosses. The two sides share x and z
+    at the cut but have their own heights. At each end they meet again."""
+    x0, z0, x1, z1 = np.rint(line.bounds).astype(int)
+    out = []
+    for z in range(max(z0-2, 0), min(z1+3, T)):
+        for x in range(max(x0-2, 0), min(x1+3, T)):
+            for t, tri in enumerate(TRIANGLES):
+                coords = np.array([grid[z+a, x+b] for a, b in tri])
+                poly = sh.Polygon(coords)
+                if not line.intersects(poly):
+                    continue
+                section = line.intersection(poly)
+                if section.length < 1e-8:
+                    continue
+                if poly.area < 1e-6 or section.geom_type not in ('LineString', 'MultiLineString'):
+                    return
+                # A cut coinciding with a grid vertex needs all incident faces.
+                if sh.distance(line, sh.points(coords)).min() < 1e-5:
+                    return
+                ys = [h[z+a, x+b] for a, b in tri]
+                plane = np.linalg.solve(np.column_stack([coords, np.ones(3)]), ys)
+                faces = []
+                for piece in sh.delaunay_triangles(sh.GeometryCollection([poly, section])).geoms:
+                    if piece.area < 1e-9:
+                        continue
+                    # A diagonal must never cross the bend of a return.
+                    if piece.buffer(-1e-7).intersects(section):
+                        return
+                    sign = np.sign(side_of(line, np.array(piece.centroid.coords[0]))[0])
+                    for point in np.array(sh.orient_polygons(piece).exterior.coords)[2::-1]:
+                        y = np.r_[point, 1]@plane
+                        if line.distance(sh.Point(point)) < 1e-7:
+                            y = level(point, y, sign)
+                        faces.extend([*np.round(point, 5), round(float(y), 3)])
+                if not faces:
+                    return
+                out.append([2*(z*T+x)+t, *faces])
+    return out
+
+
+def split_return(ways, before, tile):
+    """Keep the original grid along streets and through tile edges. A separate
+    surface at a short return can avoid pulling a whole grid cell over a drop."""
+    if before.get('steps') or tile.get('steps'):
+        return False
+    old = before.get('retaining', ())
+    if any(w not in tile.get('retaining', ()) for w in old):
+        return False
+    rows = [np.reshape(w[1], (-1, 4)) for w in tile.get('retaining', ()) if w not in old]
+    # Adjacent pieces can have different railings on the same continuous wall.
+    if not rows or any(not np.array_equal(a[-1], b[0]) for a, b in zip(rows, rows[1:])):
+        return False
+    origin = np.array([tile['i'], tile['k']])*T
+    wall = np.vstack([rows[0], *(row[1:] for row in rows[1:])])
+    line = sh.LineString(wall[:, :2]-origin)
+    ground = layers(before)/100
+    h, dx, dz = ground.transpose(2, 0, 1)
+    if line.length < 4 or not line.is_simple or staggered_walk(wall, h, origin) or np.ptp(wall[:, 2:], axis=0).max() > .1:
+        return False
+    world = sh.LineString(wall[:, :2])
+    near = ways.tree.query(world, predicate='dwithin', distance=ways.widest+5)
+    if any(ways.stairs[n] and world.distance(ways.tree.geometries[n]) < ways.half[n]+FRONT
+           for n in near):
+        return False
+    paths = sh.union_all([ways.tree.geometries[n].buffer(ways.half[n]+CLEAR) for n in near])
+    lo, hi = wall[0, 2:]+[SUNK, -LIP]
+
+    def level(point, prior, side=0):
+        distance, s = side_of(line, point)
+        # Leave one metre of shelf on either side, blending back over two.
+        weight = np.clip((3-abs(distance))/2, 0, 1)
+        weight *= np.clip(min(s, line.length-s, point.min(), T-point.max())/max(1.5, hi-lo), 0, 1)
+        if not paths.is_empty:
+            weight *= min(1., paths.distance(sh.Point(point+origin))/1.5)
+        return prior+weight*((hi if (side or distance) > 0 else lo)-prior)
+
+    z, x = np.indices(h.shape)
+    grid = np.stack((x+dx, z+dz), axis=2)
+    x0, z0, x1, z1 = np.rint(line.bounds).astype(int)
+    for j in range(max(z0-4, 1), min(z1+5, T)):
+        for i in range(max(x0-4, 1), min(x1+5, T)):
+            y = round(level(grid[j, i], h[j, i]), 2)
+            if abs(y-h[j, i]) > 1:
+                return False
+            h[j, i] = y
+    faces = cut_ground(line, h, grid, level)
+    if not faces:
+        return False
+    # Retain the old paint, shifts and props outside the cut.
+    walls = tile['retaining']
+    tile.clear()
+    tile.update(before, retaining=walls, splitGround=faces)
+    move(tile, np.rint(h*100).astype('<i2'))
+    return True
+
+
+def face_heights(tile, points):
+    """Sample the triangles used for walking, including moved vertices and cuts."""
+    grid = layers(tile)/100
+    z, x = np.indices(grid.shape[:2])
+    vertices = np.stack((grid[..., 1]+x, grid[..., 2]+z, grid[..., 0]), axis=-1)
+    cuts = {n: np.reshape(rows, (-1, 3, 3)) for n, *rows in tile.get('splitGround', ())}
+    points = points-np.array([tile['i'], tile['k']])*T
+    # A vertex may move a metre from the grid. Include its neighbours.
+    return np.concatenate([ground_samples(vertices, cuts, batch) for batch in np.array_split(points, (len(points)+99)//100)])
+
+
+def ground_samples(vertices, cuts, points):
+    """The barycentric height of each sample on the triangle that contains it."""
+    cells = np.floor(points).astype(int)
+    offsets = np.indices((3, 3)).reshape(2, -1).T-1
+    cells = np.unique(np.clip(cells[:, None]+offsets, 0, T-1).reshape(-1, 2), axis=0)
+    faces = []
+    for i, j in cells:
+        for t, tri in enumerate(TRIANGLES):
+            index = 2*(j*T+i)+t
+            if index in cuts:
+                faces.extend(cuts[index])
+            else:
+                faces.append([vertices[j+a, i+b] for a, b in tri])
+    faces = np.array(faces)
+    delta = faces[None, :, :, :2]-points[:, None, None, :]
+    a, b = np.moveaxis(delta, -1, 0)
+    cross = a*np.roll(b, -1, axis=2)-b*np.roll(a, -1, axis=2)
+    area = cross.sum(axis=2)
+    weights = np.roll(cross, 2, axis=2)/np.where(abs(area) < 1e-9, 1, area)[:, :, None]
+    best = np.where(abs(area) < 1e-9, -np.inf, weights.min(axis=2)).argmax(axis=1)
+    w = weights[np.arange(len(points)), best].clip(min=0)
+    return (faces[best, :, 2]*w).sum(axis=1)/w.sum(axis=1)
+
+
+def wall_samples(rows):
+    """Pairs of points either side of the wall and the coping between them."""
+    points, tops = [], []
+    for row in rows:
+        wall = np.reshape(row[1], (-1, 4))
+        for a, b in zip(wall, wall[1:]):
+            d = b[:2]-a[:2]
+            length = np.linalg.norm(d)
+            if length < .01:
+                continue
+            count = max(1, round(length/.1))
+            along = (np.arange(count)+.5)/count
+            tops.extend(a[3]+(b[3]-a[3])*along)
+            p = a[:2]+along[:, None]*d
+            normal = np.array([d[1], -d[0]])/length
+            points.extend(np.stack([p-normal*FRONT, p+normal*BACK], axis=1))
+    return np.array(points), np.array(tops)
+
+
+def supported_wall(before, tile):
+    """Measure the rise that the finished ground actually leaves at both faces."""
+    if tile.get('steps'):
+        return True
+    rows = [r for r in tile.get('retaining', ()) if r not in before.get('retaining', ())]
+    if not rows:
+        return False
+    points, tops = wall_samples(rows)
+    if not len(points):
+        return False
+    front, back = face_heights(tile, points.reshape(-1, 2)).reshape(-1, 2).T
+    rise = np.median(back-front)
+    if not np.isfinite(rise) or rise < .3:
+        return False
+    # When the measured crest is far behind a shallow bank, keep a smooth
+    # coping just above its actual shelf. A rail needs a drop, not a high cap.
+    if rise < DROP:
+        for row in rows:
+            del row[2:]
+        if np.median(tops-back) <= .3:
+            return True
+        rear = points[:, 1]
+        for row in rows:
+            wall = np.array(row[1], dtype=float).reshape(-1, 4)
+            fitted = []
+            for a, b in zip(wall, wall[1:]):
+                count = max(1, int(np.ceil(np.linalg.norm(b[:2]-a[:2]))))
+                fitted.extend(np.linspace(a, b, count, endpoint=False))
+            wall = np.vstack([*fitted, wall[-1]])
+            for point in wall:
+                distance = np.linalg.norm(rear-point[:2], axis=1)
+                point[3] = min(point[3], np.max(back-EASY*np.maximum(distance-BACK, 0))+LIP)
+            if (wall[:, 3]-wall[:, 2] < SUNK+LIP).any():
+                return False
+            row[1] = wall.ravel().round(5).tolist()
+        points, tops = wall_samples(rows)
+        if np.median(tops-face_heights(tile, points[:, 1])) > .3:
+            return False
+    return True
+
+
+def trim_low_tips(before, tile, blocks):
+    """Stop a low wall where only its coping would show above the paving."""
+    if tile.get('steps'):
+        return False
+    rows = [r for r in tile.get('retaining', ()) if r not in before.get('retaining', ())]
+    changed = False
+    for row in rows:
+        if len(row) > 2:
+            continue
+        for direction in (1, -1):
+            wall = np.reshape(row[1], (-1, 4))[::direction]
+            start = wall[0, :2]
+            if any(r is not row and np.linalg.norm(np.reshape(r[1], (-1, 4))[[0, -1], :2]-start, axis=1).min() < .05
+                   for r in tile['retaining']):
+                continue
+            line = sh.LineString(wall[:, :2])
+            distance = np.arange(.05, min(2., line.length-.2), .1)
+            if not len(distance):
+                continue
+            xy = sh.get_coordinates(line.interpolate(distance))
+            tangent = (sh.get_coordinates(line.interpolate(distance+.01))-xy)/.01
+            front = xy+direction*FRONT*tangent[:, ::-1]*[-1, 1]
+            along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(wall[:, :2], axis=0), axis=1))]
+            face = np.interp(distance, along, wall[:, 3])-face_heights(tile, front)
+            visible = np.flatnonzero(face >= .3)
+            if not len(visible) or visible[0] < 3:
+                continue
+            end = distance[visible[0]]-.05
+            a = np.array([np.interp(end, along, col) for col in wall.T])
+            # Shorten the same end of the collision outline, leaving neighbours alone.
+            for block in blocks:
+                body = sh.Polygon(block[1][0])
+                if not body.is_valid or body.exterior.distance(sh.Point(start)) > .03:
+                    continue
+                remove = sh.LineString([*wall[along < end, :2], a[:2]])
+                body = body.difference(remove.buffer(.36, cap_style='flat').union(sh.Point(start).buffer(.32)))
+                if body.geom_type != 'Polygon' or body.is_empty:
+                    continue
+                block[1] = [[[round(x, 2), round(z, 2)] for x, z in body.exterior.coords[:-1]]]
+            row[1] = np.vstack([a, wall[along > end+.001]])[::direction].ravel().round(5).tolist()
+            changed = True
+    return changed
+
+
 def convert(names, *, recover=True):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
@@ -1400,7 +1656,20 @@ def convert(names, *, recover=True):
             if not clear_return(stage.ways, before, tile):
                 if not tile.get('steps'):
                     taper_ends(before, tile)
-                if tile.get('steps') or not clear_return(stage.ways, before, tile):
+                if tile.get('steps') or not (clear_return(stage.ways, before, tile) or split_return(stage.ways, before, tile)):
+                    out.append(previous)
+                    continue
+            survey = [r[1][3] for r in rows]
+            if not supported_wall(before, tile):
+                out.append(previous)
+                continue
+            if trim_low_tips(before, tile, blocks) and tile.get('splitGround'):
+                # Repeat the cut at the new endpoints, using the surveyed shelf
+                # rather than the lowered coping to set the bank height.
+                for r, crest in zip(rows, survey):
+                    if r not in before.get('retaining', ()):
+                        r[1][3::4] = [crest]*(len(r[1])//4)
+                if not (split_return(stage.ways, before, tile) and supported_wall(before, tile)):
                     out.append(previous)
                     continue
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
