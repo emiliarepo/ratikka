@@ -1,3 +1,4 @@
+import {lowSkyline} from '../buildings/heights.js'
 import type {SkylineCell,SkylineSquares} from './skyline-squares.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {openingMap} from '../buildings/solid/openings.js'
@@ -344,7 +345,11 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
       yield
       g.computeVertexNormals();g.computeBoundingSphere()
+      let heights:Int8Array|undefined
       if(compact){
+        yield
+        // Only a phone looks for what stands behind the houses.
+        heights=lowSkyline(pos,g.attributes.normal.array,pos.length/3,row.x-SIZE/2,row.z-SIZE/2)
         yield
         packSurface(g)
         yield
@@ -364,7 +369,9 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         material=skyline(map,pixels!==atlas)
         g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       }
-      made.push([model,new T.Mesh(g,material)])
+      const mesh=new T.Mesh(g,material)
+      mesh.userData.skyline=heights
+      made.push([model,mesh])
     }
     for(const [model,mesh] of made){
       if(model)proxies.add({row,model,mesh})
@@ -543,6 +550,11 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(changed&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
+    /** How high the houses of a place stand that shows from afar, in 48 by 48 squares of 4 m. */
+    skyline(key:string):Int8Array|undefined{
+      const row=byKey.get(key)
+      return row?.enabled&&row.building?row.building.userData.skyline as Int8Array|undefined:undefined
+    },
     /** Every house of the skyline, a piece of the city at a time. Nothing is kept. */
     async *shells():AsyncGenerator<readonly SkylineEntry[]>{
       if(!squares)return yield Object.values(data.skyline??{}).flat()

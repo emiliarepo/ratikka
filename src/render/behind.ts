@@ -7,7 +7,7 @@ export interface Roofs {tile:{x:number;z:number};house?:{userData:{skyline?:Floa
 /** Nearer than this everything is drawn. */
 const NEAR=60
 /** Houses farther than this do not hide anything, and a view from this high above the ground looks over them. */
-const REACH=600,HIGH=14
+const REACH=1200,HIGH=14
 /** A thing is looked at again after so many milliseconds, or once the eye has moved this far or this share of the way to it. Houses
  * that hide it then hide it still: that is about the angle between two samples. */
 const AGE=400,MOVED=3,SHARE=.03
@@ -38,14 +38,19 @@ const glows=(m:Material)=>{
 }
 const count=({index,attributes:{position}}:BufferGeometry)=>(index??position).count/3
 
+/** So many triangles say enough about a larger shape. */
+const SAMPLE=8000
+
 /** Measures a shape without waking its packed numbers. */
 export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e}:Matrix4):Faces{
   const held='data' in position?position.data:position,stride='data' in position?position.data.stride:position.itemSize,start='data' in position?position.offset:0
   // Both lists may be lent in the same memory.
   const order=index&&lend(()=>index.array.slice())(),p=lend(()=>held.array)(),n=order?.length??position.count
   const unit=position.normalized?1/(2**(8*p.BYTES_PER_ELEMENT-(p instanceof Uint8Array||p instanceof Uint16Array?0:1))-1):1
+  // An odd step takes both halves of the quads that most shapes are made of.
+  const step=Math.floor(n/3/SAMPLE/2)*2+1
   let side=0,flat=0
-  for(let i=0;i+2<n;i+=3){
+  for(let i=0;i+2<n;i+=3*step){
     const a=(order?order[i]:i)*stride+start,b=(order?order[i+1]:i+1)*stride+start,c=(order?order[i+2]:i+2)*stride+start
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
     const bx=e[0]*x+e[4]*y+e[8]*z,by=e[1]*x+e[5]*y+e[9]*z,bz=e[2]*x+e[6]*y+e[10]*z
@@ -53,19 +58,25 @@ export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e
     side+=Math.hypot(by*cz-bz*cy,bx*cy-by*cx)
     flat+=Math.abs(bz*cx-bx*cz)
   }
-  const area=unit*unit/2
+  const area=unit*unit/2*step
   return {side:side*area,flat:flat*area,triangles:n/3}
 }
 
 /** Finds what stands wholly behind the houses, and what is too fine to be seen from so far. A phone must not draw it: the graphics
  * driver stores every triangle in the view, seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
-export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now(),height=()=>1000){
+export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now(),height=()=>1000,far?:(key:string)=>ArrayLike<number>|undefined){
   const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
   let looks=0,measures=0,scale=0,open=true,riding=false,above=0,view:Camera|undefined
+  // A look goes along one tile for many steps.
+  let atI=NaN,atK=NaN,heights:ArrayLike<number>|undefined
   function roof(x:number,z:number){
-    const i=Math.floor(x/192),k=Math.floor(z/192),row=tiles.get(i+'_'+k)
-    if(!row||row.tile.x!==i*192||row.tile.z!==k*192)return -Infinity
-    return row.house?.userData.skyline?.[Math.floor((z-k*192)/4)*48+Math.floor((x-i*192)/4)]??-Infinity
+    const i=Math.floor(x/192),k=Math.floor(z/192)
+    if(i!==atI||k!==atK){
+      const key=i+'_'+k,row=tiles.get(key)
+      atI=i;atK=k
+      heights=row?row.tile.x===i*192&&row.tile.z===k*192?row.house?.userData.skyline:undefined:far?.(key)
+    }
+    return heights?.[Math.floor((z-k*192)/4)*48+Math.floor((x-i*192)/4)]??-Infinity
   }
   /** Whether at least nine metres of houses stand between the eye and the box in the direction of this point. Its own roofs do not
    * count. What lies `under` the street has the ground over it as well. */
@@ -166,6 +177,7 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
      * when the eye is in a vehicle and not on foot. */
     begin(camera:Camera,all=false,aboard=false){
       view=camera
+      atI=NaN
       eye.setFromMatrixPosition(camera.matrixWorld)
       looks=all?Infinity:LOOKS
       measures=all?Infinity:1
