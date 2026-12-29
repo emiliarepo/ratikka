@@ -155,6 +155,44 @@ test('the wait report names the driver leaving the fork on the other turn',()=>{
   }
 })
 
+// One approach fans out across the track. Both drivers have permission
+// when the road beyond the first driver's chosen exit unloads.
+test('a follower returns a turn when the driver ahead loses the way out',()=>{
+  for(const length of [16,20,24,28])for(const side of [-1,1]){
+    for(const lane of [0,1])for(const gap of [5,6])for(const reverse of [false,true])for(let id=1;id<=6;id++){
+      const scene=JSON.stringify({length,side,lane,gap,reverse,id})
+      const flow=fork(length,side)
+      const k=flow['lanes'].get(0)!,end=flow.links.length[k]
+      const lanes:number[]=flow['turns'][k].map((turn:number)=>flow['owner'][flow['goal'][turn]])
+      const starts=[[id,gap,lanes[lane]],[id+6,gap+6.5,lanes[1-lane]]]
+      for(const [driver,back,next] of reverse?starts.reverse():starts){
+        assert.ok(flow.accept(0,driver,'car',end-back,0))
+        flow['pick'][flow['id'].indexOf(driver)]=next
+      }
+      const lead=flow['id'].indexOf(id),rear=flow['id'].indexOf(id+6)
+      let lost=false,stopped=0
+      for(let tick=1;tick<=360;tick++){
+        flow.advance(at+tick/10,0,0)
+        const cars=flow.visible(at+tick/10,0,0)
+        assert.equal(cars.length,2,scene)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),scene)
+        if(!lost&&flow['held'][lead]>=0&&flow['held'][rear]>=0){
+          assert.equal(flow.cars.link[lead],k,scene)
+          const turn=flow['plans'].get(lead)?.turns[0]
+          assert.ok(turn!==undefined&&flow['plans'].get(rear)?.turns.length,scene)
+          flow['dropLink'](turn)
+          lost=true
+        }
+        stopped=cars.every(c=>c.speed<.05)?stopped+1:0
+        assert.ok(stopped<200,scene)
+        if(cars.every(c=>c.x>length+14||side*c.z>14))break
+        assert.ok(tick<360,scene)
+      }
+      assert.ok(lost,scene)
+    }
+  }
+})
+
 // Two lanes merge before a short block crossed by rails. The drivers need the
 // same exit when the block has no stopping room. Try both processing orders.
 function block(length:number,lanes=2,shift=0){
