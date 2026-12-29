@@ -53,9 +53,9 @@ const behind=(rich?:Node<'float'>)=>Fn(()=>{
     seenRoom.assign(mix(room.mul(reveal),sheetColour,smoothstep(reach.mul(.4),reach,pixel)))
   })
   // The bulbs can exceed white. At midday cap the brightest channel
-  // at a third of white and scale all three together to keep the hue.
+  // at white and scale all three together to keep the hue.
   const peak=max(seenRoom.r,max(seenRoom.g,seenRoom.b))
-  seenRoom.assign(seenRoom.div(max(1,peak.mul(daylight).mul(3))))
+  seenRoom.assign(seenRoom.div(max(1,peak.mul(daylight))))
   return seenRoom
 })()
 const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
@@ -328,7 +328,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
-    print.emissiveNode=glass?glowOf(seenRoom).mul(float(1).sub(daylight.mul(.79))).add(reflectedStreet):inkGlow
+    print.emissiveNode=glass?glowOf(seenRoom).mul(float(1).sub(daylight.mul(.58))).add(reflectedStreet):inkGlow
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(!glass)print.outputNode=inkOutput
