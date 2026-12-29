@@ -46,7 +46,7 @@ export interface Trip {speed?:number;springs?:Springs;coffee?:Coffee;cold?:boole
 
 /** Whoever sits in the cab that the player looks out of. There is never more than one. */
 class Driver{
-  private cab?:Cab
+  cab?:Cab
   private readonly hands=[false,true].map(right=>({limb:new Limb(right),errands:[] as Errand[],shoulder:new Vector3()}))
   /** Whether the right hand has the lever, how firmly, and what the eye and the lever were at the last look. */
   private right=false
@@ -258,13 +258,19 @@ export function enter(vehicle:Object3D|null){
 }
 
 const local=new Vector3()
-let car:Object3D|null=null,cabs:Cab[]=[]
+let car:Object3D|null=null,cabs:Cab[]=[],blades:Object3D[]=[]
+/** The cab that somebody drives, and all that keeps light from its desk. */
+export const seated=()=>driver.cab&&{cab:driver.cab,shapes:[driver.cab,...blades]}
 /** Say which vehicle has the camera in one of its cabs, how long the last picture was ago and how the trip goes. */
 export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,trip:Trip={}){
   if(next!==car){
     car=next
     cabs=[]
-    car?.traverse(o=>{if(o instanceof Cab)cabs.push(o)})
+    blades=[]
+    car?.traverse(o=>{
+      if(o instanceof Cab)cabs.push(o)
+      else if(o.name==='Wipers')blades.push(o)
+    })
   }
   if(!car||!camera)return driver.sit()
   const eye=camera.position

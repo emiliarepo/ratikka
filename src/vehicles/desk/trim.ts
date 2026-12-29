@@ -9,6 +9,7 @@ import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
 import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {cabPane} from './pane.js'
+import {clearOf,shadeEdition} from './shade.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
@@ -63,9 +64,14 @@ function surface(at:V3,facing:V3){
     const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
     got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
-    const direct=beam(p,n,sun).mul(windowSun).mul(smoothstep(.026,.044,pastArm(p,sun)).oneMinus().mul(arm).oneMinus()).toVar()
+    // On Ultra everything in the cab throws a real shadow. Elsewhere only the hood and the arms do.
+    const {deep}=initialLevel,clear=vec2(1).toVar()
+    const direct=beam(p,n,sun,deep).mul(windowSun).toVar(),passed=beam(p,n,lamp,deep).toVar()
+    if(deep)If(direct.add(passed).greaterThan(.001),()=>{clear.assign(clearOf(p,normalize(normal)))})
+    else clear.assign(vec2(smoothstep(.026,.044,pastArm(p,sun)),smoothstep(.02,.055,pastArm(p,lamp))).oneMinus().mul(arm).oneMinus())
+    direct.mulAssign(clear.x)
     If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
-    got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
+    got.addAssign(lampLight().mul(passed).mul(clear.y))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
     If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.12,.93,.87),vec3(1.02,.99,.98),smoothstep(0,.5,dot(got,vec3(.4)))))})
     // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
@@ -94,8 +100,8 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
   const material=new CabMaterial(opening)
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
-  return new Cab(kit.build(),steady(material,streetSun.edition),{controls,fitted,resting,loosened,shifted},eye,()=>{
-    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
+  return new Cab(kit.build(),steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted},eye,()=>{
+    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
     arm.name='Arms'
