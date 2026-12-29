@@ -176,7 +176,9 @@ export function createGround(u:GroundUniforms){
           .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.45).add(1))})
       })
     })
-    return {id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
+    const soil=(a:F,b:F)=>a.lessThan(1.5).and(among(b,6,7,11,13))
+    const turf=select(soil(id,second).or(soil(second,id)),blend,0)
+    return {turf,id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
   }
 
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
@@ -186,7 +188,7 @@ export function createGround(u:GroundUniforms){
     const rawUV=p.sub(origin.xy).mul(origin.z).toVar(),dim=span(land).toVar()
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
-    const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    const {id,second,blend,occlusion,curb,drainage,turf}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
     If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
@@ -788,6 +790,26 @@ export function createGround(u:GroundUniforms){
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
       const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
       albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
+    })
+    // A few centimetres of exposed earth and broken grass tips. Use
+    // the same fine grain as the aggregate, leaving kerb stones clean.
+    If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
+      const fringe=smoothstep(.24,.5,turf.add(speck.sub(.5).mul(.25)))
+      const soil=mix(vec3(.069,.042,.022),vec3(.105,.157,.037),smoothstep(.48,.74,fines.r))
+      albedo.assign(mix(albedo,soil,fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+    })
+    // The quarter-metre wear map follows the rails. Its channels
+    // switch to tyre pressure and footprints when snow settles.
+    If(scanned.greaterThan(0).and(snow.lessThan(.01)).and(reach.lessThan(43)).and(among(id,0,1,7,13,22,25)),()=>{
+      const {tread,close}=tyrePaths(p,across,down)
+      const lawn=id.lessThan(1.5)
+      const pressure=tread.add(speck.sub(.5).mul(.1)).toVar()
+      const band=smoothstep(select(lawn,.09,.38),.73,pressure).mul(close).toVar()
+      const rust=mix(vec3(.088,.037,.015),vec3(.23,.146,.069),smoothstep(.38,.75,fines.r))
+      const dust=mix(albedo.mul(vec3(.55,.41,.32)),rust,.35)
+      const track=mix(select(lawn,vec3(.061,.039,.018),dust),vec3(.026,.019,.016),smoothstep(.6,.81,pressure))
+      const deposit=smoothstep(.22,.78,patina).mul(.44).add(.53)
+      albedo.assign(mix(albedo,track,band.mul(deposit)))
     })
     // Road granite takes up tyre rubber on both sides of the rails.
     // Carry a rough tar joint across the change to asphalt, off the kerbs.
