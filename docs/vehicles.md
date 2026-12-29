@@ -69,9 +69,12 @@ Check a change with `tests/springs.test.mts`.
 [`coachwork.ts`](../src/vehicles/cars/coachwork.ts) presses seven bodies of our own. None copies a make, and none may.
 
 - Lamps, grille, bumpers and lids are strips that `around` lays on the body, so they turn where the pressing turns. Never put a flat part in front of a curved end. `tests/parked-cars.test.mts` checks that no paint cuts through a lens.
-- Body and glass together stay under 3,000 triangles. Beyond 60 m the light body in [`hull.ts`](../src/vehicles/cars/hull.ts) takes over.
+- A door, a lid or a bumper ends in a true gap: `Press.gap` leaves a strip 2 cm wide, and `gap` in the paintwork draws a dark line of 7 mm in it that stays smooth at any distance. Do not paint shut lines or add dark ribs.
+- Vans, buses and lorries come from [`heavy.ts`](../src/vehicles/cars/heavy.ts), pressed with the tools in [`pressing.ts`](../src/vehicles/cars/pressing.ts). `faces` gives the skin of a body, and seams, plates, lamps and sunken panels lie on it, so they follow its bow. Wheels stand in wells. A van stays under 4,300 triangles.
+- `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) has one mirror, the clear coat. It shows the houses, the sky between them and the street in its own light. three's blurred reflection is taken out, because it lies like a mist over paint and glass. Phones read a drawn row of roofs instead of the houses. `tintedGlass` is darker than the paint and has no colour of its own. In rain, everything level gleams like the wet street. So the shelf behind the windows has normals that lean.
+- Body and glass of a car together stay under 3,000 triangles. Beyond 60 m the light body in [`hull.ts`](../src/vehicles/cars/hull.ts) takes over.
 - [`paintwork.ts`](../src/vehicles/cars/paintwork.ts) goes by the shape before it is placed (`positionGeometry`), because an instance has already moved to its street when the material runs. Dirt gathers on the sills, behind the wheels and on the tail. It is dust in summer, slush in rain and salt in winter.
-- `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate and the dirt of a car in its colour. The number starts with a zero, which no real plate does.
+- `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate, the dirt and the place of the axles in the colour of a car. Film from the road lies round those axles, so pass them for a new body. The number starts with a zero, which no real plate does.
 
 ## Cab and seat views
 
@@ -83,7 +86,7 @@ The desk of a tram takes the lowest fifth of a wide picture, and that of a train
 
 A phone held upright shows the desk down to the driver's knees and not its wings. Its lowest fifth must be full of cab too. `consoles()` in `knees.ts` puts a console on each side of the knees, with keys and buttons on the right. Give the lever a `tall` frame there. `lookThrough` moves it, with its scale and the hand, when the picture is less than .64 times as wide as it is tall, and back again. A Valmet has the running sheet, more switches and the heater there instead. Put print on `legends.ts` at the size that a phone shows, and draw paper as grey as it is in the shade.
 
-In a tunnel the screens, the passing lamps and a small reading light over the driver keep the shapes of the desk readable, and the corners stay dark. By day the picture is exposed for the street alone. What is nearer than 2.4 m belongs to the own car and does not count, else a dark desk would wash the street out.
+In a tunnel the screens, the passing lamps and a small reading light over the driver keep the shapes of the desk readable, and the corners stay dark. The picture of a phone does not get used to the dark, so there the screens keep 60% of their light at night, where others go down to 28%, and `trim.ts` adds an even light from the screens and a grey sheen from the street. The desk stays dark, but its switches, their marks and the hands show. By day the picture is exposed for the street alone. What is nearer than 2.4 m belongs to the own car and does not count, else a dark desk would wash the street out.
 
 The light in a cab comes from `light.ts`. The sun falls on the desk only where the street lets it through, so houses and trees shade the desk as the car passes them. `sunReaches` asks the sun's own map at a place 2 m outside, since the roof of the car throws a shadow too. At night the nearest street lamp counts most and its light sweeps over the desk, and the red of tail lights ahead comes in low. `pane.ts` is the inner face of the windscreen. It mirrors the top of the desk and the glow of the screens, and shows dust and the scratches of the wiper around a low sun or a lamp. It adds light and never hides the street. Phones do without it.
 
@@ -93,6 +96,8 @@ One driver sits in the cab that the player looks out of: `lookThrough` says whic
 - The hand takes the nearest switch of that `action` that is in the picture. It is there after .25 to .45 seconds, and the switch goes down and lights up under the finger. The next errand begins where the hand is, so nothing jumps. Give each desk a `kit.control` for every action where a wide picture and an upright phone show it.
 - The hand on the lever stays there while the vehicle moves, except for the emergency brake.
 - The arms cost nothing while they are still. `driver.live` works out the bones only when the lever, the seat or a hand moves.
+
+What lies or hangs loose in a cab moves with the car. Draw it inside `kit.loose(slack, draw)`, in a frame whose middle is where it hangs from and whose z axis points away from the wall. `loose.ts` has one swing for each kind: coffee, a cord, keys, a coat and paper. They feel the same springs as the driver's head, stop at the wall behind them and end exactly where they were drawn, so that a parked cab uploads nothing. On a phone, and with **Reduce camera motion**, they hang still. `belongings.ts` has the jacket, the lanyard and the fire extinguisher. An old cab has more scratches on its enamel and a jacket that has hung there for years, a new one a joint in the ceiling and a cup in a holder.
 
 The wipers have a switch (Z) in every tram. They follow the weather until the player turns it. `Rounds` in `src/core/rounds.ts` keeps the time of the blade for the picture and for the drops on the glass. A blade that is switched off ends its round first.
 

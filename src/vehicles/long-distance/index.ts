@@ -8,7 +8,7 @@ import {farSections,vehiclesOf,type FarRun} from './spec.js'
 
 interface Game {routes:Routes;traffic:readonly {key:string;s:number;speed:number;uid:string;stock?:string;doors?:number;doorSide?:1|-1;run:FarRun}[]}
 /** The nearest carriage of any long-distance train, for the ear. */
-export interface PassingSound {speed:number;distance:number;pan:number}
+export interface PassingSound {x:number;y:number;z:number;speed:number}
 interface Shown {group:T.Group;coaches:{coach:Coach;high:boolean;turn:string}[];cars:string}
 
 const EARSHOT=260
@@ -21,7 +21,7 @@ const LEAD=45,PACE=3
 export function createFarTrains(pace=PACE){
   const group=new T.Group(),trains=new Map<string,Shown>()
   group.name='Kaukojunat'
-  let stock:FarStock|undefined,loading=false,heard:{x:number;z:number;distance:number;speed:number}|undefined
+  let stock:FarStock|undefined,loading=false,heard:PassingSound&{distance:number}|undefined
   const warned=new Set<string>()
   const ends:{x:number;y:number;z:number;yaw:number;front:boolean;dist:number}[]=[]
   function load(){
@@ -53,7 +53,7 @@ export function createFarTrains(pace=PACE){
         using.add(uid)
         for(const [i,part] of parts.entries()){
           const dist=Math.hypot(part.x-eye.x,part.z-eye.z)
-          if(dist<(heard?.distance??EARSHOT))heard={x:part.x,z:part.z,distance:dist,speed:entry.speed}
+          if(dist<(heard?.distance??EARSHOT))heard={x:part.x,y:part.y,z:part.z,distance:dist,speed:entry.speed}
           const known=shown.coaches[i] as Shown['coaches'][number]|undefined
           // Keep the detailed one a little longer on the way out than on the way in.
           const high=dist<near*(known?.high?1.15:1),end=i===0?1:i===list.length-1?-1:0,turn=end+'/'+list[i].cab
@@ -80,12 +80,7 @@ export function createFarTrains(pace=PACE){
         trains.delete(uid)
       }
     },
-    sound(camera:T.Camera):PassingSound|undefined{
-      if(!heard)return
-      const {x,z,distance,speed}=heard,m=camera.matrixWorld.elements,dx=x-camera.position.x,dz=z-camera.position.z
-      // The middle of a carriage is up to half its length away while its side goes by.
-      return {speed,distance:Math.max(2,distance-10),pan:(dx*m[0]+dz*m[2])/Math.max(distance,.1)}
-    },
+    get sound():PassingSound|undefined{return heard},
     /** True once for each train that is about to pass the platform without stopping. */
     warns({routes,traffic}:Game,walker:{x:number;y:number;z:number}|null){
       if(!walker)return false

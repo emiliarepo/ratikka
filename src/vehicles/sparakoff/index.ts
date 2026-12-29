@@ -290,7 +290,8 @@ export function createTram({
         z = (end * (b + d)) / 2;
       box(red, x, 1.084, z, w + 0.013, 1.112, 0.045, "paint", 0, angle);
       box(red, x, 2.875, z, w + 0.015, 0.31, 0.05, "paint", 0, angle);
-      panel(low ? 0x2a3749 : 0x7f9eae, x, 2.18, z, w, 1.08, angle, "glass");
+      // Every pane faces the street. Its back is how it looks from inside.
+      panel(low ? 0x2a3749 : 0x7f9eae, x, 2.18, z, w, 1.08, end < 0 ? angle + pi : angle, "glass");
       box(red, a, 2.18, end * b, 0.077, 1.08, 0.076, "paint", 0, angle);
       if (!low) {
         for (const t of sides) {

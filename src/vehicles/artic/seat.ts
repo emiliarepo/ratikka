@@ -26,8 +26,8 @@ export function outline({ across, along, corner, bends = 0 }: Pad, inset: number
       const angle = ((k + j / steps) * Math.PI) / 2;
       points.push([(k % 3 ? -1 : 1) * a + r * Math.cos(angle), (k < 2 ? 1 : -1) * b + r * Math.sin(angle)]);
     }
-    // The middle of the upper and the lower edge, for pads that wrap around the sitter.
-    if (!(k % 2)) points.push([0, (k ? -1 : 1) * (b + r)]);
+    // The middle of the upper and the lower edge, for pads that wrap around the sitter. A phone goes straight across.
+    if (!(k % 2)) { if (fine) points.push([0, (k ? -1 : 1) * (b + r)]); }
     else for (let j = 1; j <= bends; j++) points.push([(k > 1 ? 1 : -1) * (a + r), (k > 1 ? -1 : 1) * b * (1 - (2 * j) / (bends + 1))]);
   }
   return points;

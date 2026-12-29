@@ -3,9 +3,9 @@
 /** The bones that carry the body. Joints have a bone of their own at half the bend,
  * so that knees, elbows and hips keep their thickness. */
 export const bones={pelvis:0,torso:1,head:2,waist:3,neck:4} as const
-const perSide=12
-export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers'|'toe')=>
-  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers','toe'].indexOf(k)
+const perSide=14
+export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers'|'toe'|'tips'|'thumb')=>
+  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers','toe','tips','thumb'].indexOf(k)
 /** What hangs over both legs follows the leg that is furthest forward in front, and the one furthest back behind. */
 export const drape={front:5+2*perSide,back:6+2*perSide,frontLow:7+2*perSide,backLow:8+2*perSide} as const
 /** The irises, which look around, and the upper lids, which close over them. */
@@ -19,8 +19,8 @@ export type XYZ=readonly [x:number,y:number,z:number]
 export const BALL=.12
 /** What lies ahead of the ball bends with the toes. */
 export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
-/** What a point is made of. The shader gives each its own surface. */
-export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,stubble:5} as const
+/** What a point is made of. The shader gives each its own surface. Between `fur` and the short hair of `pelt` a coat gets shorter. */
+export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6,denim:7,knit:8,wool:9,fur:10,pelt:11} as const
 export type Stuff=keyof typeof stuffs
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
@@ -81,13 +81,16 @@ export interface Form {
   color:Uint8Array
   /** First bone, second bone, blend in sixteen bits, and room for the row of the person. */
   skin:Uint16Array
+  /** `across` and `thin` of `Clay.vertex`. */
+  grain:Float32Array
   index:Uint16Array
   vertices:number
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9100
+const MOST=9350
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
+const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
 
 export class Clay {
@@ -99,20 +102,30 @@ export class Clay {
   /** Points with a direction of their own for the light. */
   private readonly combed:[number,XYZ][]=[]
 
-  vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin){
+  /** `across` counts metres over the strands of hair, up to .3, and is a tenth of how much cloth is crumpled here.
+   * `thin` is the share of hair that is missing, how much light skin lets through, how freely cloth hangs,
+   * or metres along the coat of an animal, the way it lies. */
+  vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin,across=0,thin=0){
     const o=this.points*3
     at[o]=x;at[o+1]=y;at[o+2]=z
     paint[o]=r;paint[o+1]=g;paint[o+2]=b
     hold[o]=a;hold[o+1]=c;hold[o+2]=w
+    grain[this.points*2]=across;grain[this.points*2+1]=thin
     kinds[this.points]=this.kind
     return this.points++
   }
+  /** Light a point as if the surface faced this way. */
+  comb(i:number,way:XYZ){
+    this.combed.push([i,way])
+    return i
+  }
   /** Make something of a stuff. */
-  of(stuff:Stuff,make:()=>void){
+  of<T>(stuff:Stuff,make:()=>T):T{
     const before=this.kind
     this.kind=stuffs[stuff]
-    make()
+    const made=make()
     this.kind=before
+    return made
   }
   /** A lock of fur that lies on a surface and is lit like it. `free` ones stand out and show both sides. */
   lock(root:XYZ,normal:XYZ,way:XYZ,long:number,wide:number,lift:number,colour:Ink,tip:Ink,skin:Skin,free=false){
@@ -128,7 +141,7 @@ export class Clay {
   place(i:number):XYZ{return [at[i*3],at[i*3+1],at[i*3+2]]}
   /** The same place again with another colour, for a sharp edge. */
   copy(i:number,colour:Ink){
-    const twin=this.vertex(this.place(i),colour,[hold[i*3],hold[i*3+1],hold[i*3+2]])
+    const twin=this.vertex(this.place(i),colour,[hold[i*3],hold[i*3+1],hold[i*3+2]],grain[i*2],grain[i*2+1])
     kinds[twin]=kinds[i]
     return twin
   }
@@ -157,7 +170,8 @@ export class Clay {
   }
   /** Close a ring with a middle point. `up` for a ring at the top of a tube. */
   lid(ring:readonly number[],middle:XYZ,colour:Ink,skin:Skin,up=false){
-    const m=this.vertex(middle,colour,skin)
+    // The coat of an animal goes on over the end.
+    const m=this.vertex(middle,colour,skin,0,this.kind<stuffs.fur?0:grain[ring[0]*2+1])
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length]
       if(up)this.face(m,b,a)
@@ -189,6 +203,6 @@ export class Clay {
       color[i*4+3]=kinds[i]
       skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
     }
-    return {position,normal,color,skin,index:faces.slice(0,corners),vertices:n}
+    return {position,normal,color,skin,grain:grain.slice(0,n*2),index:faces.slice(0,corners),vertices:n}
   }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {SIZE,localSurface,type Tile} from '../../ground/spatial.js'
 import {xyz,type Batch,type LinePose,type Point} from '../../../render/mesh.js'
+import {bicycle} from '../../streets/clutter/bicycle.js'
 
 const angle=Math.atan2(.222,.975),c=Math.cos(angle),s=Math.sin(angle)
 const ink=0x343f46,zinc=0x98a4a8,granite=0x777679,white=0xe7e4d7
@@ -130,31 +131,6 @@ export function parkedBike(p:LinePose,props:Batch,key:string){
   const square=/^w(99693699[0-3]|1075173612)-row-/.test(key)
   const seed=(Math.imul(Math.round(p.x*100),73856093)^Math.imul(Math.round(p.z*100),19349663))>>>0
   if(square?!key.endsWith('-1'):seed%7<4)return
-  bicycle(p,props,seed)
-}
-
-export function bicycle(p:LinePose,props:Batch,seed:number,tube=[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6]){
-  const dir=seed&8?1:-1,z=dir*.25
-  const at=(x:number,y:number,d=0)=>xyz(p,dir*x,y,z+d)
-  for(const x of [-.51,.51]){
-    const rim=(i:number,r:number,d=0)=>at(x+r*Math.cos(i*Math.PI/10),.34+r*Math.sin(i*Math.PI/10),d)
-    for(let i=0;i<20;i++){
-      props.quad(rim(i,.34,-.018),rim(i+1,.34,-.018),rim(i+1,.34,.018),rim(i,.34,.018),ink)
-      for(const d of [-.018,.018])props.quad(rim(i,.34,d),rim(i+1,.34,d),rim(i+1,.301,d),rim(i,.301,d),ink)
-      if(i%2===0)props.quad(at(x,.34),rim(i,.302),rim(i+.09,.302),at(x,.345),zinc)
-    }
-  }
-  const rear=at(-.51,.34),hub=at(-.08,.32),seat=at(-.18,.79),stem=at(.36,.79)
-  for(const [a,b] of [[rear,hub],[rear,seat],[hub,seat],[hub,stem],[seed&16?seat:at(-.122,.52),stem],[stem,at(.51,.34)]])
-    props.beam(a,b,.038,.038,tube)
-  props.beam(seat,at(-.2,.92),.031,.031,zinc)
-  props.axis(p,-.2*dir,.93,z,.22,.059,.139,ink)
-  props.beam(stem,at(.32,1),.032,.032,zinc)
-  props.axis(p,.32*dir,1,z,.039,.037,.39,zinc)
-  for(const d of [-1,1]){
-    props.beam(at(.32,1,d*.19),at(.23,1.034,d*.226),.043,.038,ink)
-    props.beam(hub,at(-.08+d*.127,.32+d*.064,d*.086),.021,.021,zinc)
-    props.axis(p,dir*(-.08+d*.127),.32+d*.064,z+d*.1,.067,.028,.091,ink)
-  }
-  props.beam(at(-.51,.34,.046),at(-.08,.32,.046),.022,.069,ink)
+  const dir=seed&8?1:-1
+  bicycle(props,(x,y,d=0)=>xyz(p,dir*x,y,dir*.25+d),seed&~32,[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6])
 }

@@ -2,6 +2,7 @@ import {ease,lerp} from './clay.js'
 import {dice,draw,pick} from './dice.js'
 import type {Dress,StreetPerson} from '../index.js'
 import type {Suit} from './suit.js'
+import {mannerOf,type Manner} from './manner.js'
 
 /** Who a person is and what they wear. The same id gives the same person everywhere.
  * The season changes the clothes and never the person. */
@@ -56,12 +57,13 @@ export interface Look {
   vest?:boolean
   /** Whether the forearms are bare. */
   bare:boolean
+  manner:Manner
 }
 /** What a scene asks of the person. */
 export interface Role {rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
-const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xdca583,0xd09b78,0xc4916f,0xb18263,0x9d7257,0x89654f,0x765646,0x65493c,0x553e34]
+const skins=[0xdcbba8,0xd6b19c,0xcfa790,0xc79b83,0xbc8e75,0xae8068,0x9c6f59,0x89604d,0x765344,0x65483b,0x553d33,0x47342c]
 const lightHair=[0xcdb384,0xb99a68,0xc2a878,0xa98455,0x94724c,0x9d8560,0x7b5c40,0x6a4c36,0x594030,0x4b362a,0x3d2b22,0x7f6248,0x8a5236]
 const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
 const grey=[0xcfcac2,0xb0aca6,0xd3cec5,0x928e89,0xc0b7a8]
@@ -101,9 +103,9 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const n=(from:number,to:number)=>lerp(from,to,d())
   const child=age<13?1:ease((19-age)/6)
   const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.86,1.13)*(woman?.95:1.04),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
-    cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.14*child),chin:n(0,1)*(1-.7*child),
+    cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.24*child),chin:n(0,1)*(1-.7*child),
     round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child),
-    smile:lerp(-.35,1,m()),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
+    smile:lerp(lerp(-.9,.8,m()),.5,child*.5),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
   const iris=tone<3.4?pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f]):pick(d,[0x4a3220,0x3a2619,0x5b3d24])
   const aged=d()<(age-38)/34,colour=d()
   const natural=tone<4?pick(d,tone<2.5?lightHair:lightHair.slice(2)):pick(d,darkHair)
@@ -148,7 +150,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     glasses:warm&&shades&&!grown?'sun':sight?lens:'none',hat,hatInk,top,topInk,second,pattern,bottom,bottomInk,shoes,shoeInk,
     scarf:(cold&&chill<.62||mild&&outer&&chill<.2)&&top!=='work'?pick(w,w()<.42?bright:w()<.5?pale:muted):undefined,
     gloves:cold&&w()<.9?pick(w,muted):undefined,bag,bagInk:pick(w,w()<(age<17?.45:.2)?bright:[...muted,...leathers]),
-    bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5}
+    bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5,manner:mannerOf(id,age,girth,cold)}
   if(role.rain&&!cold&&!grown&&!role.dress&&!role.suit&&top!=='work'){
     const r=dice(id,4)
     if(r()<.36)Object.assign(look,{top:'raincoat',pattern:'plain',bare:false,scarf:undefined})

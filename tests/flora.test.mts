@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {BufferAttribute,DataTexture,InstancedMesh} from 'three'
+import {BufferAttribute,Color,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {float,property,vec3} from 'three/tsl'
-import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour} from '../web/town/flora/shader.js'
+import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour,needleShade,needleShare} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
@@ -105,7 +105,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'f130c3a4d9daa3b8fa37474da9fa6cec69da64d1fd187c7e7a4f12d160629929')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'a5ccd9f4e57dee0ade51cd7e8346ee19e652e70d52ee0bce931089cb80f3b098')
 })
 
 test('a sunlit broadleaf tip stays green and wood keeps its colour',()=>{
@@ -113,6 +113,25 @@ test('a sunlit broadleaf tip stays green and wood keeps its colour',()=>{
   const [r,g,b]=valueOf(leafColour(leaf,float(1)))
   assert.ok(g>r&&r>b&&g<.85)
   assert.deepEqual(valueOf(leafColour(vec3(.25),float(0))),[.25,.25,.25])
+})
+
+test('snow on pines and spruces stays white, and only the needles are green in the shade',()=>{
+  const paint=(...hex:string[])=>hex.map(h=>new Color(h).toArray()).reduce((sum,c)=>sum.map((v,i)=>v+c[i]/hex.length),[0,0,0])
+  const seen=([r,g,b]:number[],broadleaf:number,open:number,depth:number)=>{
+    const share=needleShare(vec3(r,g,b),float(broadleaf)),light=valueOf(needleShade(share,float(open),float(depth)))
+    return [r*light[0],g*light[1],b*light[2]]
+  }
+  for(const depth of [0,1])for(const open of [0,.5,1]){
+    for(const snow of ['#ffffff','#ecf3fa','#93abc1'])assert.deepEqual(seen(paint(snow),0,open,depth),paint(snow))
+    for(const needle of ['#505944','#3d4838']){
+      const [r,g,b]=seen(paint(needle),0,open,depth)
+      assert.ok(g>r&&r>b*1.2,'needles are a warm green')
+      // From afar one texel holds needles and snow.
+      const [,green,blue]=seen(paint(needle,'#ecf3fa'),0,open,depth)
+      assert.ok(blue>green*.93,`snow turns green at ${open} and ${depth}`)
+      assert.deepEqual(valueOf(needleShare(vec3(r,g,b),float(1))),[1])
+    }
+  }
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
