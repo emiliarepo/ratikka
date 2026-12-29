@@ -161,7 +161,8 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       }
       const target=()=>{
         const t=display.getRenderTarget()
-        return !t?'screen':(t.texture?.name||(t.depthTexture&&!t.samples?'depth ':'picture '))+t.width+'x'+t.height+(t.samples?' x'+t.samples:'')
+        // A map of the sun has nothing but depth.
+        return !t?'screen':(t.texture??t.depthTexture)?.name||(t.depthTexture&&!t.samples?'depth ':'picture ')+t.width+'x'+t.height+(t.samples?' x'+t.samples:'')
       }
       backend.initTimestampQuery=function(...args){
         const timer=backend.beginTimer()
