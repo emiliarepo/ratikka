@@ -212,7 +212,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   water.position.y=SEA
   water.renderOrder=5000
   scene.add(sky,water,sun,sun.target,fill)
-  let last='',streetHaze=0
+  let last='',streetHaze=0,exposure=1,film=0,wider=0
   const mirrorCamera=new T.PerspectiveCamera()
   MIRRORS.add(mirrorCamera)
   let sharp=false,small=false
@@ -281,7 +281,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -375,7 +375,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
         u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing*(1-clearDay))
         // Glints and beams keep pace with the sun of a clear day.
-        u.sunlight.value.multiplyScalar(1+.9*clearDay)
+        u.sunlight.value.multiplyScalar(1+.35*clearDay)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
         fill.color.lerp(light.sky,strength)
         fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
@@ -512,10 +512,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),clearDay)),strength),ROOM.develop,indoors)
-      u.film.value=lighting?.post?develop:0
+      film=lighting?.post?develop:0
+      // How much further it opens when all the ground ahead is in the shade.
+      wider=lighting&&!lighting.eye?(metered(light,0)/metered(light)-1)*u.unaided.value*(1-indoors):0
       // Without the light pass, the shaders of a phone apply the curve themselves.
-      renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
+      exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
+    const open=1+wider*(1-(lighting?.sunlit??1))
+    u.film.value=film*open
+    renderer.toneMappingExposure=exposure*(lighting?.post?1:open)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.

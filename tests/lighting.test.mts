@@ -8,6 +8,7 @@ import {openSky} from '../web/render/gpu/lit.js'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
+import {streetSky} from '../web/render/street-sky.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -437,6 +438,32 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(held<.6*open,'a phone with the light pass has no eye that closes')
   sample({...day,weather:'overcast'},{...post,eye:false})
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
+})
+
+test('without the grid the exposure follows how much of the street lies in the sun, and never in one step',()=>{
+  const street=streetSky(),skyline=new Float32Array(48*48).fill(-99),low={x:0,y:.6,z:.8}
+  // A row of houses 24 m high along the south side of a street.
+  for(let j=28;j<32;j++)for(let i=0;i<48;i++)skyline[j*48+i]=24
+  const tile={x:0,z:0,h:new Int16Array(193*193),plants:[]}
+  street.update(new Map([['0_0',{tile,house:{userData:{skyline}}}]]),{x:64,z:64},1)
+  const east={x:1,z:0}
+  assert.equal(street.sunlit({x:64,z:100},east,low),0,'in the shadow of the houses')
+  assert.equal(street.sunlit({x:64,z:40},east,low),1,'across the street')
+  let share=1
+  const light=createLighting(open,()=>levels[1],true,false,()=>share),direct={...renderer,toneMapping:CustomToneMapping},own=createSky(new Scene(),direct)
+  const shown=(seconds:number)=>{own.update(day,{position:driver},forward,light(driver,seconds));return direct.toneMappingExposure}
+  const sunny=shown(.02)
+  share=0
+  const first=shown(.02)
+  assert.ok(first>=sunny&&first<sunny*1.05,'no flash at the edge of a shadow')
+  for(let i=0;i<300;i++)shown(.05)
+  assert.ok(shown(.02)/sunny>1.6,`${shown(.02)/sunny} times as open in the shade`)
+  own.update({...day,weather:'overcast'},{position:driver},forward,light(driver,.02))
+  const dull=direct.toneMappingExposure
+  share=1
+  for(let i=0;i<300;i++)light(driver,.05)
+  own.update({...day,weather:'overcast'},{position:driver},forward,light(driver,.02))
+  assert.ok(Math.abs(direct.toneMappingExposure/dull-1)<.05,'cloud throws no shadows to follow')
 })
 
 test('high clouds stay in one field for the day and vary by date',()=>{

@@ -120,7 +120,28 @@ export function streetSky(){
       map.needsUpdate=true
     }
   }
-  return {map,centre,update}
+  /** The share of the ground ahead that lies in the sun, from the roofs around the eye. */
+  function sunlit(eye:{x:number;z:number},way:{x:number;z:number},sun:{x:number;y:number;z:number}){
+    const long=Math.hypot(way.x,way.z)||1,u=way.x/long,v=way.z/long,flat=Math.hypot(sun.x,sun.z)||1
+    let free=0,lit=0
+    for(let i=0;i<20;i++){
+      const ahead=5+7*Math.floor(i/4),aside=(i%4-1.5)*4
+      let x=(eye.x+u*ahead-v*aside-cx)/4+SIDE/2,z=(eye.z+v*ahead+u*aside-cz)/4+SIDE/2
+      if(!(x>=0&&z>=0&&x<SIDE&&z<SIDE))continue
+      let y=ground[Math.floor(z)*SIDE+Math.floor(x)]
+      if(roof[Math.floor(z)*SIDE+Math.floor(x)]>y+2)continue
+      free++
+      let open=1
+      for(let k=0;k<16&&open;k++){
+        x+=sun.x/flat;z+=sun.z/flat;y+=4*sun.y/flat
+        if(!(x>=0&&z>=0&&x<SIDE&&z<SIDE))break
+        if(roof[Math.floor(z)*SIDE+Math.floor(x)]>y)open=0
+      }
+      lit+=open
+    }
+    return free?lit/free:1
+  }
+  return {map,centre,update,sunlit}
 }
 
 /** Change only skylight. Direct sun, lit windows and street lamps keep their colour. */
@@ -157,9 +178,9 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
   const reflected=vec3(1.33,1.29,1.18).mul(noon)
   // On a clear day the sky has its real strength. A wall sees half of it at most, and the sunlit street and the
-  // houses opposite in place of the rest, so its shade is not as blue as the shade of open ground.
-  const wide=normal?vec3(1.22,1.05,.83):vec3(1,.97,.93)
-  const plain=mix(wide,normal?vec3(.72,.66,.58):vec3(.62,.54,.44),smoothstep(.06,.57,blocked))
+  // houses opposite in place of the rest. So its shade is warmer than that of open ground, as the grid finds it too.
+  const wide=normal?vec3(1.35,.96,.70):vec3(1.1,.97,.85)
+  const plain=mix(wide,normal?vec3(.80,.60,.48):vec3(.68,.54,.40),smoothstep(.06,.57,blocked))
   const fill=mix(shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected),plain,u.unaided)
   // The grid of bounced light already knows the houses. On a clear day leave it to that.
   return {fill:mix(mix(vec3(1),wide,u.unaided),fill,reach.mul(u.bounced.oneMinus())),visible:t.r.mul(coverage).oneMinus()}

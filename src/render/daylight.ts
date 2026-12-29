@@ -161,9 +161,9 @@ function clearDay(degrees:number){
 }
 /** What the light on open ground comes to when the film holds still, for a picture without an eye. */
 const GROUND=1.3
-/** How far to open the film where nothing measures the picture: for paving in the sun, as a hand-held meter would. A low
- * sun leaves most of a street in the shade, and gives less light where it does arrive. */
-export const metered=({ground,skyPower}:Beam)=>Math.min(1,GROUND/Math.max(ground.g*skyPower,.01))
+/** How far to open the film where nothing measures the picture: for paving in the sun, as a hand-held meter would, and
+ * wider where less of the ground is `sunlit`. */
+export const metered=({ground,skyPower}:Beam,sunlit=1)=>Math.min(1,GROUND*(1.8-.8*sunlit)/Math.max(ground.g*skyPower,.01))
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
