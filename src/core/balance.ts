@@ -45,27 +45,11 @@ export class Balance implements Load{
 
 /** How somebody's upper body has gone, as they see it: bent forward in radians and moved to the right in metres. */
 export interface Sway {bow:number;lean:number}
-/** A strap swings freely, but for its bracket. */
-const strap:Posture={fore:TAU*1.05,side:TAU*1.05,damping:.075,brace:0,after:1}
 
 /** Everybody aboard one car. Those who are near each other move alike, but one gives way more than the next. */
 export class Aboard{
   private readonly people=new Map<number,Balance>()
-  private readonly straps=new Map<number,Balance>()
   constructor(private readonly car:Suspension){}
-  /** How far the straps in one body swing for each metre of their length, forward and to the right. */
-  swing(body:number){
-    let one=this.straps.get(body)
-    if(!one){
-      one=new Balance(strap)
-      one.body=body
-      one.high=2.4
-      this.straps.set(body,one)
-      this.car.loads.add(one)
-    }
-    const {forward,right}=one,length=9.81/strap.fore**2
-    return {forward:clamp(forward/length,-.5,.5),right:clamp(right/length,-.5,.5)}
-  }
   /** `turn` is how far they face to the left of the way that the car looks. */
   sway(body:number,id:number,turn:number,stands:boolean):Sway{
     const kind=id%3,key=body*6+kind*2+Number(stands)

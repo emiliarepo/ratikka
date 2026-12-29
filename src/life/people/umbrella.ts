@@ -19,15 +19,18 @@ function canopy(){
   for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){
     const a=(j-1)*n+i,b=(j-1)*n+(i+1)%n,c=a+n,d=b+n
     index.push(a,c,b,b,c,d)
-    // The other side has corners of its own, a little darker.
+    // The other side has corners of its own. Daylight comes through the cloth, less at the ribs.
     index.push(points+a,points+b,points+c,points+b,points+d,points+c)
   }
   at.push(...at)
-  const g=new BufferGeometry(),tone=at.map((_,i)=>i<points*3?1:.52)
+  const g=new BufferGeometry(),tone=at.map((_,i)=>i<points*3?1:Math.floor(i/3)%2?.72:.4)
   g.setAttribute('position',new Float32BufferAttribute(at,3))
   g.setAttribute('color',new Float32BufferAttribute(tone,3))
   g.setIndex(index)
   g.computeVertexNormals()
+  // So it is lit from above, like the side that it is the back of.
+  const normal=g.getAttribute('normal')
+  for(let i=0;i<points;i++)normal.setXYZ(points+i,normal.getX(i),normal.getY(i),normal.getZ(i))
   return g
 }
 export function umbrellas(part:Part){

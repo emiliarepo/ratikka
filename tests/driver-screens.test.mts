@@ -70,9 +70,11 @@ test('every commuter cab shows the speed, the pressures or the next stop, and al
     const train=runningTrain({line:'R',destination:'Helsinki',number:7,detail:'high'},stock),mesh=train.group.getObjectByName('Driver display')
     assert.ok(mesh)
     const said=shown(state=>{train.update(state)},mesh,{speed:15,limit:80,nextStop:'Pasila',doors:1,clock:43200,reverse:true})
-    assert.ok(said.includes('km/h'))
-    assert.equal(said.includes('bar'),stock==='sm2')
-    for(const word of ['Pasila','JUNAN TILA','12:00','ETEEN'])assert.equal(said.includes(word),stock!=='sm2',word+' in the '+stock)
+    // The oldest type has no screens, and the newest no dials.
+    const has={sm2:['km/h','bar'],sm4:['km/h','bar','Pasila','JUNAN TILA','12:00','OVET'],sm5:['km/h','bar','Pasila','JUNAN TILA','12:00:00','OVET'],sm7:['km/h','Pasila','12:00','OVET']}[stock]
+    for(const word of has)assert.ok(said.some(text=>text.includes(word)),word+' in the '+stock)
+    assert.equal(said.includes('bar'),stock!=='sm7')
+    assert.equal(said.includes('Pasila'),stock!=='sm2')
     train.dispose()
   }
 })
