@@ -1,8 +1,9 @@
 import {Color,Vector3} from 'three'
-import {Fn,If,abs,cameraPosition,dot,exp,float,floor,fract,fwidth,length,max,min,mix,normalize,positionWorld,select,sign,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,cameraPosition,dot,exp,float,floor,fract,fwidth,length,max,min,mix,modelWorldMatrix,normalize,positionWorld,select,sign,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
+import {passing} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -44,7 +45,7 @@ interface Pane extends Shown {
   seats:Seats
 }
 
-const one=float(1),fine=!initialLevel.compact
+const one=float(1),fine=!initialLevel.compact,rich=initialLevel.detail===2
 /** How strongly the lamps, and the ceiling and the walls, lie over the street. A phone keeps its small picture for the street. */
 const [LAMPS,ROOM]=fine?[3.4,.6]:[1.5,.2]
 /** How bright the sky over the horizon is when a mirror begins to fade, and when it has faded. It is .07 late at night, .09
@@ -52,6 +53,19 @@ const [LAMPS,ROOM]=fine?[3.4,.6]:[1.5,.2]
 const DUSK=[.08,.2] as const
 /** The second sheet of a double pane mirrors the lamps again, this far behind the first. */
 const GAP=.021
+/** Cloths and sleeves have scratched the glass every way. Of all the fine lines only those that run around a light behind the glass
+ * catch it. `at` is on the glass and `from` the way there from the point in front of the light, in metres. */
+const scratches=(at:V2,from:V2,pixel:F)=>{
+  const out=normalize(from).toVar(),sum=float(0).toVar(),thin=max(pixel.mul(.9),.00035).toVar()
+  for(const [size,offset] of [[.052,1.7],[.083,5.9],[.034,8.3]] as const){
+    const q=at.div(size).add(offset).toVar(),own=speck(floor(q).add(offset)).toVar(),turn=own.mul(37).toVar(),way=vec2(turn.cos(),turn.sin()).toVar(),f=fract(q).sub(.5).toVar()
+    const across=abs(dot(f,vec2(way.y.negate(),way.x))).mul(size),along=abs(dot(f,way).add(own.sub(.5).mul(.16)))
+    const around=smoothstep(.9,.998,abs(dot(way,vec2(out.y.negate(),out.x))))
+    sum.addAssign(smoothstep(thin.mul(.25),thin,across).oneMinus().mul(smoothstep(.16,.4,along).oneMinus()).mul(around).mul(fract(own.mul(13.7)).mul(.7).add(.3)))
+  }
+  // Farther off they are too fine to see one by one.
+  return sum.mul(min(one,float(.0011).div(pixel)))
+}
 /** Mist creeps up from the lower edge in frost, and less on a wet evening. */
 export const mist=max(lying,surfaceWater.mul(.5))
 
@@ -77,19 +91,17 @@ const fittings=(p:V3,d:V3,{shell,strip,rail,light}:Shown,blur:F)=>{
   }
   return sum
 }
-/** Whoever looks out sees themselves in the glass, as somebody dark with the lamps on their hair and shoulders. `at` is measured from the eyes. */
+/** Whoever looks out sees themselves in the glass, as somebody dark with the lamps behind them on their hair and shoulders. There is
+ * no face to see in it, so it has no colour of its own either. `at` is measured from the eyes. */
 const oneself=(room:V3,at:V2,light:V3,soft:F)=>{
   const h=at.sub(vec2(0,.012)).div(vec2(.086,.124)).toVar(),strands=fine?grain(at.mul(vec2(190,34))).toVar():float(.5)
   const head=length(h).sub(1).mul(.1).add(strands.mul(.007))
   const neck=max(abs(at.x).sub(.054),abs(at.y.add(.18)).sub(.12))
   const t=at.add(vec2(0,.5)).div(vec2(.262,.27)).toVar(),body=length(t).sub(1).mul(.262).toVar()
-  const cover=one.sub(smoothstep(soft.negate(),soft,min(head,min(neck,body))))
-  const hair=smoothstep(.028,.05,at.y.add(at.x.mul(at.x).mul(9))).toVar()
-  const eyes=length(vec2(abs(at.x).sub(.031),at.y.mul(1.5))).toVar()
-  const skin=vec3(.2,.13,.095).mul(h.y.mul(.3).add(.75)).mul(smoothstep(.004,.024,eyes).mul(.45).add(.55))
-  const locks=vec3(.036,.027,.021).add(vec3(.2,.17,.14).mul(smoothstep(.45,.95,h.y)).mul(strands.mul(.8).add(.4)))
-  const coat=vec3(.028,.033,.044).add(vec3(.15,.155,.165).mul(smoothstep(.35,.95,t.y)))
-  return mix(room,light.mul(select(head.lessThan(0),mix(skin,locks,hair),coat)),cover)
+  const shape=min(head,min(neck,body)).toVar(),cover=smoothstep(soft.negate(),soft.add(.012),shape).oneMinus()
+  // The lamps hang behind and above, so they catch only the upper edge.
+  const edge=smoothstep(-.034,-.004,shape),above=select(head.lessThan(.004),smoothstep(.1,.9,h.y).mul(strands.mul(.7).add(.5)),smoothstep(.3,.9,t.y))
+  return mix(room,light.mul(vec3(.022,.024,.028).add(vec3(.15,.145,.135).mul(edge).mul(above))),cover.mul(.93))
 }
 
 /** A window from inside. By day it is clear, with the smears of hands and foreheads against the sun. After dark it mirrors
@@ -136,6 +148,15 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const share=one.sub(abs(view.x)).pow(3).mul(.6).add(.15).mul(dark).toVar()
     glow.assign(mix(glow,room.mul(share),dark))
     hidden.assign(mix(hidden,share.mul(.75).add(.06),dark))
+    if(rich){
+      const way=vec4(passing.xyz,0).mul(modelWorldMatrix).xyz.toVar(),far=sight.x.div(way.x.add(1e-4)).toVar()
+      If(passing.w.greaterThan(.01).and(far.greaterThan(0)),()=>{
+        const from=sight.sub(way.mul(far)).zy.toVar(),wide=length(from).div(length(sight)).toVar()
+        If(wide.lessThan(.8),()=>{
+          glow.addAssign(vec3(1,.82,.58).mul(scratches(place.zy,from,pixel)).mul(exp(wide.mul(-5))).mul(passing.w.div(passing.w.add(.08))).mul(dark).mul(.3))
+        })
+      })
+    }
   })
   const above=place.y.sub(sill).toVar()
   If(mist.greaterThan(.01).and(above.lessThan(.5)),()=>{
@@ -160,6 +181,10 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const wiped=grain(vec2(at.x.mul(1.7).add(at.y.mul(2.6)),at.y.mul(58).sub(at.x.mul(37)))).toVar()
     const smear=touched.mul(wiped.mul(.8).add(.35)).add(smoothstep(.55,1,wiped).mul(.13)).toVar()
     if(fine)smear.addAssign(step(.988,speck(floor(at.mul(330)))).mul(.35).mul(one.sub(smoothstep(.0015,.004,pixel))))
+    if(rich){
+      const way=vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz.toVar(),from=sight.sub(way.mul(sight.x.div(way.x.add(1e-4)))).zy
+      smear.addAssign(scratches(at,from,pixel).mul(.85))
+    }
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })

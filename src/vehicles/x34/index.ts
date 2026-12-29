@@ -17,7 +17,8 @@ import { articulation, centres, x34Spec as spec } from './spec.js';
 import { seats } from './interior.js';
 import { seal, steel, tip, wiper, x34Nose } from './ends.js';
 import { body, type Move } from './body.js';
-import { saloon } from './saloon.js';
+import { bench, saloon } from './saloon.js';
+import { furnish } from '../saloon/sunlight.js';
 
 export { x34Spec, x34Sections, floorHeight } from './spec.js';
 
@@ -101,7 +102,10 @@ export function* x34Steps({
     body(b, i, part, materials, low, moves);
     yield;
     seating(part,seats.filter(s=>s.section===i));
-    if (!low) saloon(b, i);
+    if (!low) {
+      furnish(part, seats.filter(s => s.section === i), bench);
+      saloon(b, i);
+    }
     yield* b.finishing();
     yield;
     const leaves = part.children.filter(o => o.name === 'Door');

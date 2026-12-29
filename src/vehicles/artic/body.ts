@@ -1,6 +1,6 @@
 import {initialLevel} from '../../render/levels.js'
 import {seating} from '../saloon/portraits.js'
-import {letIn,type Opening as Light} from '../saloon/sunlight.js'
+import {furnish,letIn,type Opening as Light} from '../saloon/sunlight.js'
 import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
 import { cab } from './cab.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
-import { hangStraps, saloon } from './saloon.js';
+import { bench, hangStraps, saloon } from './saloon.js';
+import { places } from './seat.js';
 import { bogie, equipment, collector } from './running.js';
 
 const dark = 0x101923,
@@ -281,6 +282,7 @@ export function* bodySteps(
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
     letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
+    furnish(root, sides.flatMap((s) => rows[s].flatMap(([localZ, facing]) => places.map(([x]) => ({ x: s * x, localZ, facing, floor: 0.36 })))), bench);
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;
