@@ -60,11 +60,16 @@ const verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],trails=[2.4,1.7,1,.4,3.1]
 /** How far the horizon goes down in an upright picture from outside, in heights of the picture. The houses have more to show than the ground, and
  * the controls lie on the lowest part. */
 const sink=()=>innerWidth<innerHeight?-.09:0
-/** Metres from the end of a vehicle to the outside eye in an upright picture, the same for a short tram and a long train, and from its front back to where the eye looks. */
-const apart=9.5,into=3.5
-const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 /** From the middle of a tram or train to just before its front. */
 const nose=(stock:Session['stock'])=>isTrain(stock)?trains[stock].half+.4:stock==='x34'?13.8:stock==='sparakoff'?5.393:stock==='valmet'?13.44:16.79
+/** Metres from the middle of a vehicle for the outside eye, `chase` or not: where it stands, the place that it turns around, and where it looks. An upright
+ * picture counts them from the nearer end, so that a short tram and a long train look equally large. */
+const orbit=(stock:Session['stock'],chase:boolean)=>{
+  if(innerWidth>=innerHeight)return {stand:isTrain(stock)?trains[stock].half+16.4:chase?30.7:32,round:10,aim:chase?-3:7}
+  const end=nose(stock)
+  return {stand:end+9.5,round:end-6.8,aim:end-(chase?10:3.5)}
+}
+const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
@@ -387,13 +392,13 @@ export class Lens{
       const following=mode==='chase'
       const lanes=following?trails:verges,side=lanes[0],widest=following?3.9:9.5
       const travel=dir*(following?-1:1)
-      const distance=portrait?nose(g.stock)+apart:isTrain(g.stock)?trains[g.stock].half+16.4:following?30.7:32
+      const {stand,round,aim}=orbit(g.stock,following)
       const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
-      const c=Math.cos(this.yaw),turn=travel*(distance-10)*Math.sin(this.yaw)*zoom
+      const c=Math.cos(this.yaw),turn=travel*(stand-round)*Math.sin(this.yaw)*zoom
       if(cut)this.drag.set(0)
       else this.drag.step((fleet.player?.springs.car.forward??0)*(train.flip?-.5:.5),dt)
-      const at=train.s+travel*(10+(distance-10)*c*zoom)-this.drag.value
-      const b=route.pose(train.s+dir*(following?3:portrait?nose(g.stock)-into:7))
+      const at=train.s+travel*(round+(stand-round)*c*zoom)-this.drag.value
+      const b=route.pose(train.s+travel*aim)
       const high=clamp((following?4.7:3.64)*(portrait?.8:1)+this.pitch*18,1.42,28)
       // The space over the track is always free, so the arm reaches out from there.
       const over=(lead:number)=>{
