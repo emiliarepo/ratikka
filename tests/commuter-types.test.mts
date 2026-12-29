@@ -171,7 +171,8 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     })
     const rooms=saloon(sections,plan,trainTypes[stock].trim)
     t.after(()=>rooms.dispose())
-    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)})
+    // Glass is no obstacle.
+    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)}).filter(({material})=>![material].flat().every(m=>m.transparent))
     assert.ok(typeof plan.windows!=='number')
     const ray=new Raycaster()
     for(const {at} of plan.windows)for(const side of [-1,1]){

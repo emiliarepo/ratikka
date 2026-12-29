@@ -1,3 +1,5 @@
+import {mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
+import {evenRows,windowFrom} from '../saloon/window.js'
 import {heater,moulding,brushing,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
@@ -11,7 +13,7 @@ type Paint=Node<'vec3'>
 const at=positionGeometry,facing=attribute<'vec3'>('normal','vec3')
 const localEye=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
 
-/** Metres along the line of the car with the eye in it, and how dark the bore around it is. */
+/** Metres along the line of the car with the eye in its saloon, and how dark it is around that car. */
 export const tunnel=pair()
 
 // From a pane on the outside of the car to an eye out there, else nothing.
@@ -36,9 +38,20 @@ const outer=seen(sum=>{
   sum.assign(select(fromOutside,sum.mul(smoothstep(-.06,.02,rise.negate()).add(.5)).add(skyline),sum.add(paneLight)))
 })
 
+const sill=float(1.85)
+const inner=seen(sum=>{
+  If(fromOutside.not().and(place.x.abs().greaterThan(1.49)),()=>{
+    const film=windowFrom({...mirror,place,sight,sill,lintel:float(2.8),wall,dark:tunnel.y,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),
+      seats:evenRows(vec3(1.62,.24,.16),seatInk,.95,sill)}).toVar()
+    sum.assign(film.xyz)
+    diffuseColor.a.assign(film.w)
+  })
+})
+
 export const glassShape:Shape=light=>{
   stationLit(light)
   outer(light)
+  inner(light)
 }
 
 const saloonShade=(()=>{
@@ -86,14 +99,3 @@ export const litLining=(()=>{
   const glow=shaded.add(.13).mul(vec3(.38,.24,.12)).mul(tunnel.y.mul(spill))
   return lining(select(inside,shaded.add(glow),shaded))
 })()
-
-// Where the pane mirrors the ceiling strips (|x| = 1.01, y = 3.19).
-const gap=at.x.sub(localEye.x).abs()
-const strips=float(3.19).sub(localEye.y).mul(gap).div(gap.add(vec2(.521,2.541)))
-const inPane=varying(select(at.x.abs().greaterThan(1.52).and(at.z.greaterThan(-8.1)),vec2(at.y.sub(localEye.y)).sub(strips),vec2(1)))
-/** The panes from inside, against a dark bore. */
-export const litPanes=seen(sum=>{
-  const near=inPane.abs()
-  const strip=vec2(smoothstep(.025,.085,near.x).oneMinus(),smoothstep(.004,.018,near.y).oneMinus())
-  sum.addAssign(paneLight.add(vec3(.9,.97,1).mul(tunnel.y.mul(dot(strip,vec2(.14,.1))))))
-})

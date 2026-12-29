@@ -1,8 +1,14 @@
 import {skyLight} from '../desk/light.js'
 import * as T from 'three'
 import {heater,upholstery,pile,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
-import {attribute,diffuseColor,materialEmissive,select,varying,vec3} from 'three/tsl'
-import {shelter} from '../../render/gpu/lit.js'
+import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {attribute,diffuseColor,materialEmissive,max,select,varying,vec3,vec4} from 'three/tsl'
+import {openSky,shelter} from '../../render/gpu/lit.js'
+import {ownNumber} from '../../render/gpu/nodes.js'
+import {initialLevel} from '../../render/levels.js'
+import {lying,surfaceWater} from '../../render/materials.js'
+import {mirror,place,roomOf,seatInk,sight,wall} from '../saloon/glass.js'
+import {evenRows,windowFrom} from '../saloon/window.js'
 import {dress,painted} from '../../render/dress.js'
 import {passengerDisplays} from './passenger-displays.js'
 import {batch,type Batch,type Vertex} from './batch.js'
@@ -187,7 +193,24 @@ export function openings(room:TrainInterior,centre:number,start:number,end:numbe
   })
 }
 
-function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
+/** A side window between its frames. */
+interface Pane {side:number,left:number,right:number,base:number,top:number}
+function paneGeometry(panes:readonly Pane[]){
+  const position:number[]=[],edges:number[]=[],index:number[]=[]
+  for(const {side,left,right,base,top} of panes){
+    const i=position.length/3,x=side*1.53
+    position.push(x,base,left,x,base,right,x,top,right,x,top,left)
+    for(let k=0;k<4;k++)edges.push(base,top)
+    index.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setAttribute('edges',new T.Float32BufferAttribute(edges,2))
+  g.setIndex(index)
+  return g
+}
+
+function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
   const {lengths,centres,doors,seats,floorAt,cabDepth}=plan
   const finishes=new Map([[trim.cushion,2],[trim.cushionSide,2],[trim.fabric,2],[trim.headrest,2],
     [trim.headrestEdge,2],[trim.partition,3],[steel,4],[trim.floor,5]])
@@ -215,6 +238,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
         const centreline=(from+to)/2,span=to-from
         const high=floorAt(z+centre)>.85
         const base=high?1.86:1.5,top=high?2.79:2.55
+        panes.push({side,left,right,base,top})
         box(side*1.51,(base+.6)/2,centreline,.135,base-.6,span,trim.wall,high?7:6)
         box(side*1.51,(top+3.22)/2,centreline,.141,3.22-top,span,trim.wall)
         for(const [a,v] of [[from,left],[right,to]])box(side*1.51,(top+base)/2,(a+v)/2,.143,top-base,v-a,trim.wall)
@@ -285,19 +309,35 @@ const materialTone=select(finish.equal(2),upholstery,select(finish.equal(3),moul
   select(finish.equal(4),brushing,select(finish.equal(5),aisle.mul(trainRibs.mul(.48).add(1)),lining))))
 const fittings=select(finish.equal(4),railLight,select(finish.equal(2),pile,vec3(0)))
 
+const edges=varying(attribute<'vec2'>('edges','vec2')).setInterpolation('flat','first')
+const night=ownNumber<{night:number}>(m=>m.night)
+// The backs stand in pairs, two to a window.
+const view=windowFrom({...mirror,place,sight,sill:edges.x,lintel:edges.y,wall,dark:max(night,openSky.oneMinus()),clear:vec4(0),
+  seats:evenRows(vec3(1.83,.16,.47),seatInk,.52,edges.x)})
+function windows(trim:Trim){
+  const strip=trim.strips?[.62,.035,99] as const:[0,.164,1.49] as const
+  const m=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,fog:false})
+  m.colorNode=view
+  // Only passengers look through these, so no driver needs them dimmed.
+  return Object.assign(m,{night:0,room:roomOf({seat:trim.headrest,wall:trim.wall,heights:[0,0,0,0],
+    fittings:{glass:1.53,ceiling:3.19,driver:99,strip,rail:[1.01,2.863,99],light}})})
+}
+
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
   const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72})
   dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).add(fittings)},shelter)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
+  const film=windows(trim),films:T.Mesh[]=[]
   const panels:T.BufferGeometry[]=[]
   const displays=passengerDisplays(plan)
   const rooms=sections.map(({group},i)=>{
-    const glass=batch()
-    const mesh=new T.Mesh(room(i,glass,plan,trim),surface)
-    const pane=glass.build()
-    panels.push(pane)
-    mesh.add(new T.Mesh(pane,divider))
+    const glass=batch(),panes:Pane[]=[]
+    const mesh=new T.Mesh(room(i,glass,panes,plan,trim),surface)
+    const pane=glass.build(),outer=new T.Mesh(paneGeometry(panes),film)
+    panels.push(pane,outer.geometry)
+    films.push(outer)
+    mesh.add(new T.Mesh(pane,divider),outer)
     group.add(mesh)
     displays.attach(mesh,i)
     return mesh
@@ -306,12 +346,15 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
     visible(on:boolean){for(const room of rooms)room.visible=on},
     draw(state:VehicleState){
       surface.emissive.setScalar(lampLevel(state.night))
+      film.night=state.night??0
+      // By day in dry weather there is nothing on them that a phone should pay for.
+      for(const pane of films)pane.visible=!initialLevel.compact||Math.max(film.night,1-openSky.value,lying.value,surfaceWater.value)>.02
       displays.draw(state)
     },
     dispose(){
       for(const room of rooms)room.geometry.dispose()
       displays.dispose()
-      for(const m of [surface,divider,...panels])m.dispose()
+      for(const m of [surface,divider,film,...panels])m.dispose()
     }
   }
 }
