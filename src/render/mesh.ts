@@ -69,12 +69,13 @@ export class Batch {
     this.quad(A,E,F,B,color);this.quad(B,F,G,C,color)
     this.quad(C,G,H,D,color);this.quad(D,H,E,A,color)
   }
-  post(a:Vertex,r:number,height:number,color:Ink,topR=r,n=8){
+  /** A post of `n` sides on `a`. It stands upright unless its top is somewhere else. */
+  post(a:Vertex,r:number,height:number,color:Ink,topR=r,n=8,top:Vertex=[a[0],a[1]+height,a[2]]){
     const pts:[Point,Point][]=[]
     for(let i=0;i<n;++i){
       const theta=i*Math.PI*2/n
       const x=Math.cos(theta),z=Math.sin(theta)
-      pts.push([[a[0]+r*x,a[1],a[2]+r*z],[a[0]+topR*x,a[1]+height,a[2]+topR*z]])
+      pts.push([[a[0]+r*x,a[1],a[2]+r*z],[top[0]+topR*x,top[1],top[2]+topR*z]])
     }
     for(let i=0;i<n;++i){
       const [a,b]=pts[i],[c,d]=pts[(i+1)%n]

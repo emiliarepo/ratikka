@@ -25,6 +25,8 @@ function board(p:LinePose,m:Batch,h:number,out:number,lean=0):Board{
 }
 const ring=(r:number,n:number,turn=0,x=0,y=0)=>Array.from({length:n},(_,i):[number,number]=>
   [x+r*Math.cos(turn+i*2*Math.PI/n),y+r*Math.sin(turn+i*2*Math.PI/n)])
+/** Sides of what is round near the eye. */
+const ROUND=16,DISC_SIDES=36
 const block=(x:number,y:number,w:number,h:number):[number,number][]=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]]
 const stroke=(a:readonly [number,number],b:readonly [number,number],w:number):[number,number][]=>{
   const u=b[0]-a[0],v=b[1]-a[1],d=Math.hypot(u,v)*2/w,x=-v/d,y=u/d
@@ -54,7 +56,7 @@ function head(p:LinePose,m:Batch,x:number,y:number,level:number,walk:boolean,she
   front(block(0,0,wide-.012,tall-.012),black)
   if(level)return
   for(const n of lenses){
-    front(ring(r,8,0,0,n*step),n>0?0x3a1512:n?0x12302a:0x3b2c12,1)
+    front(ring(r,20,0,0,n*step),n>0?0x3a1512:n?0x12302a:0x3b2c12,1)
     if(walk)m.axis(p,x,y+n*step+r+.012,out+.055,wide-.03,.012,.13,black)
     else hood(p,m,x,y+n*step,out-.01,r+.014,.19)
   }
@@ -67,10 +69,10 @@ export function drawSignals(row:Signals,m:Batch,level:number){
     const key=h.x+','+h.z,p=facing(h),arm=tall.has(key)
     if(drawn.has(key))return p
     drawn.add(key)
-    m.post(xyz(p,0,-.15),arm?.085:.056,arm?6.15:3.62,zinc,arm?.06:.056,level?5:8)
+    m.post(xyz(p,0,-.15),arm?.085:.056,arm?6.15:3.62,zinc,arm?.06:.056,level?5:ROUND)
     if(!level){
-      m.post(xyz(p,0,-.05),arm?.13:.085,.13,shade,arm?.13:.085,8)
-      m.post(xyz(p,0,arm?5.98:3.44),.068,.06,pale,.05,8)
+      m.post(xyz(p,0,-.05),arm?.13:.085,.13,shade,arm?.13:.085,ROUND)
+      m.post(xyz(p,0,arm?5.98:3.44),.068,.06,pale,.05,ROUND)
     }
     return p
   }
@@ -84,14 +86,14 @@ export function drawSignals(row:Signals,m:Batch,level:number){
     }else{
       if(!level)for(const y of [.36,-.36])m.beam(xyz(p,0,HEIGHT.drive+y),xyz(p,0,HEIGHT.drive+y,.13),.045,.045,shade)
       head(p,m,0,HEIGHT.drive,level,false,shell,false)
-      if(h.island)pass(p,m)
+      if(h.island)pass(p,m,level?12:DISC_SIDES)
     }
   }
   for(const h of row.trams){
     const p=facing(h),x=h.shared?-SIDE:0
     if(!h.shared){
-      m.post(xyz(p,0,-.15),.05,3.45,zinc,.05,level?5:8)
-      if(!level)m.post(xyz(p,0,-.05),.085,.13,shade,.085,8)
+      m.post(xyz(p,0,-.15),.05,3.45,zinc,.05,level?5:ROUND)
+      if(!level)m.post(xyz(p,0,-.05),.085,.13,shade,.085,ROUND)
     }else if(!level)m.beam(xyz(p,0,HEIGHT.tram+.3),xyz(p,x,HEIGHT.tram+.3,.1),.045,.045,shade)
     head(p,m,x,HEIGHT.tram,level,false,0x20272a,false)
   }
@@ -106,11 +108,11 @@ export function drawSignals(row:Signals,m:Batch,level:number){
 }
 
 // Blue, with an arrow down to the right.
-function pass(p:LinePose,m:Batch){
+function pass(p:LinePose,m:Batch,sides:number){
   const face=board(p,m,1.92,.075)
-  face(ring(.3,12),back,-1)
-  face(ring(.3,12),white)
-  face(ring(.275,12),blue,1)
+  face(ring(.3,sides),back,-1)
+  face(ring(.3,sides),white)
+  face(ring(.275,sides),blue,1)
   face(stroke([-.14,.14],[.07,-.07],.07),white,2)
   face([[.16,-.16],[.13,.06],[-.06,-.13]],white,2)
 }
@@ -133,7 +135,7 @@ const shapes:Record<Sign['kind'],(face:Board,fine:boolean)=>void>={
     face(block(0,0,.565,.565),blue,1)
     face([[-.235,-.2],[.235,-.2],[0,.235]],white,2)
     if(!fine){face(block(0,-.05,.07,.2),black,3);return}
-    face(ring(.027,6,0,.012,.098),black,3)
+    face(ring(.027,12,0,.012,.098),black,3)
     face(stroke([.006,.075],[-.008,-.035],.05),black,3)
     face(stroke([-.002,-.02],[.055,-.15],.03),black,3)
     face(stroke([-.01,-.02],[-.06,-.15],.03),black,3)
@@ -161,25 +163,27 @@ const shapes:Record<Sign['kind'],(face:Board,fine:boolean)=>void>={
     face(block(.13,-.42,.16,.035),white,2)
     face(block(0,-.49,.34,.03),white,2)
   },
-  standing(face){
-    face(ring(DISC,14),red)
-    face(ring(DISC*.76,14),blue,1)
+  standing(face,fine){
+    const sides=fine?DISC_SIDES:14
+    face(ring(DISC,sides),red)
+    face(ring(DISC*.76,sides),blue,1)
     face(stroke([-DISC*.55,DISC*.55],[DISC*.55,-DISC*.55],.07),red,2)
   },
 }
-const outline:Record<Sign['kind'],[number,number][]>={walk:block(0,0,.6,.6),parking:block(0,0,.6,.6),yield:triangle(.52,false,.06),
-  stop:ring(.4,8,Math.PI/8),standing:ring(DISC,14)}
+const outline:Record<Sign['kind'],(fine:boolean)=>[number,number][]>={walk:()=>block(0,0,.6,.6),parking:()=>block(0,0,.6,.6),yield:()=>triangle(.52,false,.06),
+  stop:()=>ring(.4,8,Math.PI/8),standing:fine=>ring(DISC,fine?DISC_SIDES:14)}
 /** The middle of the lowest sign on a post. */
 const SIGN=2.42
 export function drawSign(sign:Sign,m:Batch,level:number){
   const p=facing(sign),top=sign.over?3.72:2.8
   const foot=xyz(p,0,-.1),end=xyz(p,top*sign.lean,top)
-  m.beam(foot,end,.055,.055,zinc)
+  if(level)m.beam(foot,end,.055,.055,zinc)
+  else m.post(foot,.03,top+.1,zinc,.03,ROUND,end)
   const both=sign.kind==='walk',one=(kind:Sign['kind'],h:number,twice:boolean)=>{
     const front=board(p,m,h,.04,sign.lean)
     shapes[kind](front,!level)
     if(twice)shapes[kind](board({...p,tx:-p.tx,tz:-p.tz},m,h,.04,-sign.lean),!level)
-    else front(outline[kind],back,-1)
+    else front(outline[kind](!level),back,-1)
   }
   one(sign.kind,SIGN,both)
   if(sign.over)one(sign.over,3.28,false)
