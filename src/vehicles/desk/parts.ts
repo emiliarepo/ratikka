@@ -1,7 +1,6 @@
 import * as T from 'three'
-import {Arm} from './arm.js'
 import type {CabMaterial} from './light.js'
-import type {CabKit,Control} from './kit.js'
+import type {CabKit,Control,Point} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
 export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'|'wiper'
@@ -12,6 +11,10 @@ export interface Part extends Control {
   /** What the vehicle itself lights, whoever pressed it, and how bright the control is drawn. */
   lamp:number
   shown:number
+  /** How far the finger of the driver has pushed it. */
+  pushed:number
+  /** While the driver reaches for a knob, it stays where it is and this is where it will go. */
+  due?:number
   rest:Record<'position'|'normal'|'color',Float32Array>
 }
 /** Seconds that a hand needs to push the lever most of the way. */
@@ -22,16 +25,17 @@ const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.
 export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   readonly parts:Part[]
   private time?:number
-  private arm?:Arm
-  private glass?:T.Mesh
+  private seen?:readonly T.Mesh[]
   constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],
     /** How many there are of each kind of fitting. */
-    readonly fitted:CabKit['fitted']={},private readonly pane?:()=>T.Mesh){
+    readonly fitted:CabKit['fitted'],
+    /** Where the driver's eye is, where the free hand lies, and what only an eye in the cab can see. */
+    readonly seat:Point,readonly rest:CabKit['resting'],private readonly close:()=>readonly T.Mesh[]){
     super(geometry,material)
     this.name='Cab interior'
     this.renderOrder=-3
     this.parts=controls.map(control=>{
-      const part={...control,level:0,value:0,lamp:0,shown:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
+      const part={...control,level:0,value:0,lamp:0,shown:0,pushed:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
       this.measure(part)
       return part
     })
@@ -49,17 +53,14 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     bounds.makeEmpty()
     for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
-  /** Whether the eye is in this cab. Only then does it need the glass and the arm of the driver. */
+  /** Whether the eye is in this cab. Only then does it need the glass and the arms of the driver. */
   look(inside:boolean){
-    const lever=this.parts.find(part=>part.grip)
-    if(inside&&lever?.grip&&!this.arm)this.add(this.arm=new Arm(this.material,lever,lever.grip))
-    if(inside&&lever)this.arm?.follow(lever.value)
-    if(inside&&this.pane&&!this.glass)this.add(this.glass=this.pane())
-    for(const thing of [this.glass,this.arm])if(thing)thing.visible=inside
+    if(inside&&!this.seen)this.add(...this.seen=this.close())
+    for(const thing of this.seen??[])thing.visible=inside
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls,this.fitted,this.pane)
+    return new Cab(this.geometry,this.material,this.controls,this.fitted,this.seat,this.rest,this.close)
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{
@@ -83,7 +84,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   }
   /** Light a control by `level`, and press it or swing it by `value`. */
   set(part:Part,level:number,value:number){
-    const moved=part.value!==value,shown=Math.max(level,part.lamp)
+    const moved=part.value!==value,shown=Math.max(level,part.lamp,part.pivot?0:part.pushed)
     part.level=level
     if(part.shown===shown&&!moved)return
     part.shown=shown
@@ -106,20 +107,28 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       axis.fromArray(part.axis??[1,0,0])
       write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(axis,angle).add(pivot))
       write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(axis,angle))
-      if(part.grip&&this.arm?.visible)this.arm.follow(value)
     }else if(part.travel){
       travel.fromArray(part.travel).multiplyScalar(value)
       write('position',i=>v.fromArray(rest.position,i*3).add(travel))
     }
     this.measure(part)
   }
-  /** A finger on a control. The vehicle moves the lever, for the player and for the timetable alike. */
+  /** A finger on a control. The vehicle moves the lever, for the player and for the timetable alike, and a key goes down under the hand of the driver. */
   touch(part:Part,level:number,value:number){
-    this.set(part,level,part.pivot?part.value:value)
+    this.set(part,level,part.pivot?part.value:this.seen?.[0].visible?part.pushed:value)
+  }
+  /** The driver pushes a key, or turns a knob to where it is due, by a part from 0 to 1. */
+  push(part:Part,by:number,from=0){
+    part.pushed=by
+    if(!part.pivot)this.set(part,part.level,by)
+    else if(part.due!==undefined)this.set(part,part.level,from+(part.due-from)*by)
   }
   /** Turn what the vehicle itself moves: its lever and its selectors. */
   turn(action:DeskAction,value:number){
-    for(const part of this.parts)if(part.pivot&&part.action===action)this.set(part,part.level,value)
+    for(const part of this.parts)if(part.pivot&&part.action===action){
+      if(part.due===undefined)this.set(part,part.level,value)
+      else part.due=value
+    }
   }
   /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
   follow(effort:number,doors:boolean,time?:number){
@@ -135,14 +144,6 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       }
     }
   }
-}
-
-let inside:T.Object3D|null=null
-/** Say which vehicle has the eye in its cab. */
-export function lookThrough(car:T.Object3D|null){
-  if(car===inside)return
-  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o instanceof Cab)o.look(on)})
-  inside=car
 }
 
 export function instruments(section:DeskSection){

@@ -76,7 +76,7 @@ import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
-import {lookThrough} from '../vehicles/desk/parts.js'
+import {lookThrough} from '../vehicles/desk/driver.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {Points,routesFrom,mod,smooth} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
@@ -1489,7 +1489,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
     // On a Metro ride the Metro knows whose cab it is.
-    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null)
+    if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera.position,step,game.train.speed)
     lamplight?.update(camera,ctx,lampmap)
     glass.update(ctx,camera)
     const drawBegan=performance.now()

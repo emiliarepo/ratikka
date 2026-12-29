@@ -51,7 +51,10 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
       kit.on([0,0,.0078],0,()=>kit.block(.013,.0028,.0022,.0004))
     })
     push('doors',side*(near+step*2),.27,()=>round(kit,red,.0135,legend.shut))
-    for(const [i,turn] of [-.6,.5].entries())desk.on(side*(near+.026+i*.052),.75,()=>knob(kit,side*turn))
+    for(const [i,turn] of [0,.5].entries())desk.on(side*(near+.026+i*.052),.75,()=>{
+      if(side>0&&!i)kit.control('wiper',{pivot:[0,0,0],axis:[0,0,1],swing:1},()=>knob(kit,0))
+      else knob(kit,side*(turn||-.6))
+    })
   }
   desk.on(.688,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
   plate(.785,.12)
@@ -72,6 +75,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   })
   kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125]},()=>lever(kit,.125)),.1)
   kit.on([-.9,1.36,.6],0,()=>cup(kit),.7)
+  kit.on([.36,1.345,.95],-Math.PI/2+.05,()=>kit.rest('desk',.12))
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{
     kit.use(0xe9e5d6,CLOTH)

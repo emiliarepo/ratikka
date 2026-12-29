@@ -79,6 +79,7 @@ function m100(kit:CabKit,desk:Desk){
   })
   for(const x of [.24,.42])kit.on([aside+desk.half+x,1.55,.79],-.32,()=>gauge(kit,.078))
   kit.on([aside-.66,1.574,.72],-Math.PI/2,()=>gooseneck(kit,[.13,-.14,.19]))
+  desk.flat(-.325,1.165,()=>kit.rest('desk'))
 }
 
 /** The horseshoe: round buttons in two rows that follow the edge, banks beside the screens, the controller on the right. No photograph of it was found. */
@@ -107,6 +108,7 @@ function m200(kit:CabKit,desk:Desk){
     controller(kit,0x9ebdce)
   })
   desk.flat(-.62,1.02,()=>handset(kit,[-.05,-.05,-.02]))
+  desk.flat(-.3,1.11,()=>kit.rest('desk'))
 }
 
 /** After photographs of the real desk: the field with three groups of buttons, the controller with its ball between two cheeks, nine more buttons beside
@@ -166,6 +168,7 @@ function m300(kit:CabKit,desk:Desk){
   // A yellow rail before the knees.
   kit.use(0xd99a1c,ENAMEL,.5)
   kit.tube([[-.6,1.345,1.11],[-.6,1.345,1.15],[-.57,1.345,1.165],[-.3,1.345,1.166],[-.03,1.345,1.165],[0,1.345,1.15],[0,1.345,1.11]],.0125,12)
+  kit.on([-.33,1.345,1.166],-Math.PI/2+.1,()=>kit.rest('rail'))
   kit.on([-.14,1.602,.735],-.35,()=>tablet(kit,.19,.075))
 }
 const layouts:Record<MetroStock,(kit:CabKit,desk:Desk)=>void>={M100:m100,M200:m200,M300:m300}

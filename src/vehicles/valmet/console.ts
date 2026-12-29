@@ -129,6 +129,7 @@ export function valmetCab(){
   keys(kit)
   lever(kit)
   belongings(kit)
+  kit.on([.3,1.636,.68],-Math.PI/2,()=>kit.rest('desk',.1))
   // The case of the destination sign, and before it a visor of dark board that hides the lip of the roof.
   kit.use(PAINT,ENAMEL)
   kit.sheet(2,6,(i,j)=>[(i*2-1)*.85,[2.763,2.763,2.768,2.78,3,3.02][j],[.15,.315,.327,.332,.332,.2][j],[.3,.7,.8,.9,.9,.6][j]])

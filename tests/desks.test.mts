@@ -4,7 +4,7 @@ import {Group,Mesh,Vector3,type Object3D} from 'three'
 
 const noop=()=>{},pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):key==='measureText'?()=>({width:10}):noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
-const {Cab,lookThrough}=await import('../web/vehicles/desk/parts.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
+const {Cab}=await import('../web/vehicles/desk/parts.js'),{lookThrough}=await import('../web/vehicles/desk/driver.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroCab}=await import('../web/vehicles/m300/console.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js')
