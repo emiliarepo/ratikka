@@ -109,7 +109,7 @@ export class Night extends Bird {
     // The film begins when the player's own vehicle is where the camera leaves it.
     this.pace=new Pace(shift?.clock??dusk,dawn,this.light)
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,shift)
-    this.way=this.compose({x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},dusk,dawn)
+    this.way=this.compose({x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},dusk,dawn,shift?.keys)
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
     // The streets around the player stay as they are, so that nothing has to be built again for the way home.
@@ -121,16 +121,19 @@ export class Night extends Bird {
     })
   }
   /** The way up and the view over the city, by what shines at night around the player. */
-  private compose(eye:View,dusk:number,dawn:number){
-    const {stage,game}=this.player,{relief,fleet,table}=stage,lines:number[]=[],{season,date}=this.light
+  private compose(eye:View,dusk:number,dawn:number,mine?:ReadonlySet<string>){
+    const {stage,game}=this.player,{relief,fleet,table}=stage,lines:number[]=[],own:number[]=[],{season,date}=this.light
     for(const [key,route] of Object.entries(table.routes)){
       const runs=table.runs[key][mod(Math.floor(game.clock/DAY),7)].length
       if(!runs)continue
       const {points}=route,each=Math.max(1,Math.round(160*(points.length-1)/route.length))
-      for(let i=0;i<points.length;i+=each)lines.push(points.x(i),points.z(i),runs)
+      for(let i=0;i<points.length;i+=each){
+        lines.push(points.x(i),points.z(i),runs)
+        if(mine?.has(key))own.push(points.x(i),points.z(i),999)
+      }
     }
     const [evening,morning]=[dusk,dawn].map(at=>sunPosition(mod(at/3600,24),season,undefined,date))
-    const sights={light:lightMap(new Float32Array(lines)),sea:(x:number,z:number)=>(relief(x,z)??1)<=.05,glow:{x:evening.x+morning.x,z:evening.z+morning.z}}
+    const sights={light:lightMap(new Float32Array(lines)),own:lightMap(new Float32Array(own)),sea:(x:number,z:number)=>(relief(x,z)??1)<=.05,glow:{x:(evening.x+morning.x)/2,z:(evening.z+morning.z)/2}}
     const frame=framing(this.eye.aspect),above=eye.y-(relief(eye.x,eye.z)??eye.y),high=roofFor(overlooked(stage.level.tiles).coarse)
     return new Way({eye,clearance:stage.lens.clearance,...this.from.inside&&fleet.player?{walls:around(fleet.player.group,eye),people:fleet.passengers}:{}},
       compose(eye,sights,high,frame),high,frame,above)

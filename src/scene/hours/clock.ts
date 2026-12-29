@@ -28,7 +28,7 @@ export class Clock {
   /** Draw it into a film. */
   paint(pen:CanvasRenderingContext2D,width:number,height:number,share:number){
     if(share<=0)return
-    const {time,moving}=this.now,upright=height>width,size=upright?width*.145:height*.088,small=size*.42
+    const {time,moving}=this.now,upright=height>width,size=upright?width*.145:height*.088,small=size*.44
     const big=`700 ${size}px Finlandica,sans-serif`,little=`500 ${small}px Finlandica,sans-serif`
     pen.save()
     pen.globalAlpha=share

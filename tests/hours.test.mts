@@ -141,7 +141,7 @@ test('lights fill the picture, not the water, in a wide and in an upright one',(
   // Lines in the north, and the sea everywhere south of the seat.
   const lines=new Float32Array(Array.from({length:900},(_,i)=>[(i%30-15)*120,-Math.floor(i/30)*120,90]).flat()),sea=(_:number,z:number)=>z>60
   for(const frame of [wide,tall])for(const yaw of [0,2,3]){
-    const found=compose({x:0,z:0,yaw},{light:lightMap(lines),sea,glow:{x:0,z:.6}},300,frame)
+    const found=compose({x:0,z:0,yaw},{light:lightMap(lines),own:()=>0,sea,glow:{x:0,z:.6}},300,frame)
     assert.ok(Math.cos(found.yaw)>.3,`${frame.aspect}: ${found.yaw}`)
   }
 })

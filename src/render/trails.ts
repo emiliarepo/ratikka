@@ -40,11 +40,13 @@ function strips(count:number,u:Light){
       const width=max(half,away.mul(pixel).mul(least)).toVar(),thick=away.mul(u.haze)
       mesh.material.positionNode=glow.material.positionNode=place.add(across.mul(side.mul(REACH).mul(width)))
       const d=varying(side.mul(REACH)).abs()
+      const real=varying(half.div(width)).toVar(),near=smoothstep(.75,1,real)
       return {
-        core:float(1).sub(smoothstep(.6,1.35,d)),
-        halo:exp(d.mul(-1.05)).mul(float(1).sub(smoothstep(REACH*.55,REACH,d))),
+        // From nearby a streak falls apart into the thin threads of single lamps.
+        core:float(1).sub(smoothstep(.6,1.35,d)).mul(mix(float(1),smoothstep(-.1,1,cos(d.mul(9))).mul(1.15),near)),
+        halo:exp(d.mul(-1.05)).mul(float(1).sub(smoothstep(REACH*.55,REACH,d))).mul(mix(float(1),float(.3),near)),
         /** How much of the drawn width is real. */
-        real:varying(half.div(width)),
+        real,
         /** 1 where it runs towards the eye, and -1 away from it. */
         facing:varying(along.dot(eye.div(away)) as unknown as F),
         /** What the air leaves of it. A streak right before the eye would only be a bar across the picture, and one beyond
@@ -96,7 +98,7 @@ export function createTrails(exposure:Exposure,u:Light){
   const others=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
   // The player's line has one colour from end to end.
   const mine=varying(own),lamps=mix(others,pick(SALOONS).mul(1.5),mine)
-  const shine=lamps.mul(streak).mul(u.night.mul(1.7).add(.04)).mul(mix(float(1),real,.55)).mul(clear).toVar()
+  const shine=lamps.mul(streak).mul(u.night.sqrt().mul(1.7).add(.04)).mul(mix(float(1),real,.55)).mul(clear).toVar()
   const lit=shine.mul(core.add(halo.mul(.5))).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(clear).mul(.6))
   const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(.8).add(u.skyMid.mul(.7)))
   const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.7).mul(mix(real,float(1),mine)).mul(max(float(1).sub(u.night),mine)).mul(clear)
@@ -137,7 +139,7 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   const waves=wave(170,1).mul(.62).add(wave(61,1.35).mul(.38)),stream=mix(waves.mul(.9).add(.55),smoothstep(.52,.86,waves).mul(2.1),lone)
   const strength=float(1).sub(exp(many.mul(-2.4))).mul(stream)
   const ahead=smoothstep(-.12,.3,facing),lamps=mix(vec3(1,.075,.03).mul(.95),vec3(1,.86,.62).mul(1.25),ahead)
-  const shine=lamps.mul(strength).mul(u.night.mul(2.8).add(.02)).mul(mix(float(1),real,.6)).mul(clear).toVar()
+  const shine=lamps.mul(strength).mul(u.night.sqrt().mul(2.8).add(.02)).mul(mix(float(1),real,.6)).mul(clear).toVar()
   strip.paint(shine.mul(core.add(halo.mul(.26))) as unknown as V3,float(0),shine.mul(halo.mul(.13).add(core.mul(.1))) as unknown as V3)
   strip.mesh.name='Road light'
   return {mesh:strip.mesh,least:strip.least,share,

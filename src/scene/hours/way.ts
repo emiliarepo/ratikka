@@ -22,13 +22,17 @@ export const framing=(aspect:number):Frame=>aspect<.9?{fov:60,pitch:-.36,aspect}
 /** How high the camera rises at least. Where houses are drawn whole only for so many metres around the start, it stays lower
  * and nearer, so that they still fill the picture. */
 export const roofFor=(whole:number)=>mix(210,330,clamp((whole-500)/1300,0,1))
-/** How far it draws back meanwhile, as shares of its height. */
-const BACKS=[.75,1.15,1.6]
+/** How far it draws back meanwhile, for the place that it left to stand at the lower edge of the picture, and more. */
+const BACKS=[1.08,1.35,1.7]
+/** How deep the lower edge of a picture looks. */
+const edge=({fov,pitch}:Frame)=>Math.tan(fov*Math.PI/360-pitch)
 
 /** What the city shows from above: how brightly its lines shine at a place, from 0 to 1, where water lies, and the direction
  * in which the sky keeps its colours. */
 export interface Sights {
   light(x:number,z:number):number
+  /** The same for the line of the player's own vehicle. */
+  own(x:number,z:number):number
   sea(x:number,z:number):boolean
   glow:Readonly<{x:number;z:number}>
 }
@@ -42,7 +46,7 @@ export function lightMap(lines:Float32Array,size=170):Sights['light']{
   return (x,z)=>1-Math.exp(-(cells.get(key(Math.floor(x/size),Math.floor(z/size)))??0)/260)
 }
 /** How much of a picture shines, `high` metres over a place on the ground. Dark water at the lower edge is worth nothing. */
-function worth(x:number,z:number,high:number,yaw:number,{fov,pitch,aspect}:Frame,{light,sea}:Sights){
+function worth(x:number,z:number,high:number,yaw:number,{fov,pitch,aspect}:Frame,{light,own,sea}:Sights){
   const tall=Math.tan(fov*Math.PI/360),cos=Math.cos(pitch),sin=Math.sin(pitch),sx=Math.sin(yaw),sz=-Math.cos(yaw)
   let sum=0,n=0
   for(let row=-7;row<8;row+=2){
@@ -51,17 +55,17 @@ function worth(x:number,z:number,high:number,yaw:number,{fov,pitch,aspect}:Frame
     for(let column=-3;column<=3;column++){
       const far=high/-down,across=column/3.4*tall*aspect*far,u=x+sx*along*far-sz*across,w=z+sz*along*far+sx*across
       n++
-      sum+=sea(u,w)?row<-1?-1.1:-.25:.1+light(u,w)
+      sum+=sea(u,w)?row<-1?-1.1:-.25:.1+light(u,w)+1.6*own(u,w)
     }
   }
   return sum/Math.max(1,n)
 }
 /** Where to look from high above and how far to draw back, so that lights fill the picture. */
 export function compose({x,z,yaw:gaze}:Pick<View,'x'|'z'|'yaw'>,sights:Sights,high:number,frame:Frame){
-  let best={yaw:gaze,back:BACKS[0]*high},top=-Infinity
+  let best={yaw:gaze,back:high/edge(frame)},top=-Infinity
   for(let i=0;i<36;i++)for(const share of BACKS){
-    const yaw=i*TAU/36,back=share*high,sx=Math.sin(yaw),sz=-Math.cos(yaw)
-    const score=.4*worth(x-sx*back*.5,z-sz*back*.5,high*.86,yaw,frame,sights)+.6*worth(x-sx*back,z-sz*back,high,yaw,frame,sights)
+    const yaw=i*TAU/36,back=share*high/edge(frame),sx=Math.sin(yaw),sz=-Math.cos(yaw)
+    const score=.4*worth(x-sx*back*.7,z-sz*back*.7,high*.9,yaw,frame,sights)+.6*worth(x-sx*back,z-sz*back,high,yaw,frame,sights)
       +.16*(sx*sights.glow.x+sz*sights.glow.z)-.12*(1-Math.cos(yaw-gaze))
     if(score>top){top=score;best={yaw:wrap(yaw),back}}
   }
@@ -153,7 +157,7 @@ export class Way {
     // It never comes to rest up there, or the city would look like a model.
     const late=smoother((t-TOP*.55)/(LENGTH*1.12-TOP*.55)),height=(climb*.9+late*.1)*this.high,sway=own?.3:1
     const yaw=this.yaw+mix(-.13,.13,late)*sway,sx=Math.sin(yaw),sz=-Math.cos(yaw),wide=climb**1.3
-    const beside=clamp(height/32,0,1),drawn=own?0:-back*(wide*.45+late*.55),over=mix(-55,55,late)*wide*sway,step=out?this.gone(t)*out.long:0
+    const beside=clamp(height/32,0,1),drawn=own?0:-back*(wide*.66+late*.34),over=mix(-55,55,late)*wide*sway,step=out?this.gone(t)*out.long:0
     // The gaze goes out through the window first, and turns to the city on the way up.
     const turned=smoother((t-OUT*.45)/(TOP*.84-OUT*.45)),leave=out?smoother(t/(OUT*1.2)):0
     const before=eye.yaw+wrap((out?.yaw??eye.yaw)-eye.yaw)*leave

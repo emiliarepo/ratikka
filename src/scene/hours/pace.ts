@@ -6,7 +6,7 @@ const STEP=1/60
 /** Seconds of the film from dusk to dawn. */
 export const LENGTH=15
 /** Degrees of the sun over the edge of the sky when the film begins and ends. */
-const LOW=1,RISEN=1.8
+const LOW=1,RISEN=1.1
 /** In June the film begins before the sun is that low, and lasts until the first trams are out. */
 const LATEST=22.4,EARLIEST=5.75
 /** Metres that the clouds move in a second of the picture, at most, and in a second of the day. */
