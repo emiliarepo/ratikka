@@ -21,6 +21,11 @@ const {values,positionals:[city,...keys]}=parseArgs({allowPositionals:true,optio
 }})
 if(!city||!keys.length)throw Error('Usage: node qa/wait_circles.mjs <city> <line-direction…> [--time=16:30] [--least=20]')
 const [hours,minutes]=values.time.split(':').map(Number),wanted=hours*3600+minutes*60,least=Number(values.least)
+if(!Number.isInteger(least)||least<1||least>20)throw Error('--least must be a whole number from 1 to 20 seconds')
+const rule='Queues and signals can hold traffic without a circle of waits. '+
+  'A brief circle can clear as a driver gives way. '+
+  `Every circle lasting ${least} s or more fails, including those with cyclists, out of view or during a turnaround. `+
+  'A missed arrival, tram contact or a nearby tram held for 300 s also fails.'
 interface Hold {seconds:number;x:number;z:number;clock:number;who:string}
 interface Circle {seconds:number;behind:number;x:number;z:number;clock:number;nearest:number;who:string[]}
 type Id=number|string
@@ -235,6 +240,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
 
 let failed=false
 const table:(number|string)[][]=[]
+console.log(rule)
 const world=load(city),openLayer=await openRegion(city,world.roads,world.ground,world.routes)
 for(const key of keys){
   const {locks,holds,row,failed:missed}=ride(world,key)
@@ -246,6 +252,6 @@ for(const key of keys){
 const summary=process.env.GITHUB_STEP_SUMMARY
 if(summary){
   const heads=['Ride','Time','Arrived after, s','Late at most, s','Tram held, s','Road users drove, m a minute','Stood',`Locks of ${least} s`,'Longest circle, s','Contacts','Longest nearby hold, s','Moving cars within 215 m before arrival']
-  appendFileSync(summary,'\n'+[heads,heads.map(()=>'---'),...table].map(row=>'| '+row.join(' | ')+' |').join('\n')+'\n')
+  appendFileSync(summary,'\n'+rule+'\n\n'+[heads,heads.map(()=>'---'),...table].map(row=>'| '+row.join(' | ')+' |').join('\n')+'\n')
 }
 if(failed)process.exitCode=1
