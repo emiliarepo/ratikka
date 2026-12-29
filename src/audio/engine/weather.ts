@@ -22,6 +22,7 @@ class Side{
   private readonly rustle:Band
   private readonly far:Low
   private readonly farther:Low
+  private readonly air:Low
   private readonly slow:Drift
   private readonly blow:Drift
   private readonly flicker:Drift
@@ -38,6 +39,7 @@ class Side{
     this.rustle=new Band(rate,3600,.6)
     this.far=new Low(rate,130)
     this.farther=new Low(rate,420)
+    this.air=new Low(rate,1700)
     this.slow=new Drift(noise,.11)
     this.blow=new Drift(noise,.31)
     this.flicker=new Drift(noise,1.3)
@@ -51,11 +53,11 @@ class Side{
     this.gust.to(230+420*blow,.6)
     this.gap.to(400+470*blow,16)
     const low=db(76)*blow**1.6*2.4,mid=db(68)*blow**1.8*1.6,whistle=db(66)*Math.max(0,blow-.34)**2*9,rustle=db(62)*leaves*blow**1.4*1.7
-    const pass=.75+.25*this.traffic.step(dt),hum=db(60)*city*(1-.5*snow)*pass
+    const pass=.75+.25*this.traffic.step(dt),hum=db(64)*city*(1-.5*snow)*pass
     const chance=Math.min(.12,1150*rain/rate),thick=db(51)*rain,near=db(74)*Math.sqrt(rain),foliage=db(68)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
-      let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(5*this.far.run(y)+1.2*this.farther.run(x))
+      let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
       if(whistle>0)s+=whistle*this.gap.run(x)
       if(rain>0){
         // Most drops are small and far away. Now and then a heavy one falls close by.

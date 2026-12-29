@@ -184,8 +184,8 @@ class Song{
         this.share[k]=db(-5*k+noise.between(-5,3)+100)
       }
     }
-    this.wanted=sings?db(noise.between(80,90)+level):0
-    this.flange=noise.chance(hard*(.25+.75*dry)*(.35+.5*fast))?db(noise.between(74,84)+level*.8):0
+    this.wanted=sings?db(noise.between(84,95)+level):0
+    this.flange=noise.chance(hard*(.25+.75*dry)*(.35+.5*fast))?db(noise.between(77,88)+level*.8):0
     if(this.hiss<1e-4){
       this.rub.to(noise.between(5000,7000),noise.between(4,9))
       this.edge.to(noise.between(7200,10200),noise.between(3,7))

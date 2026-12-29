@@ -73,17 +73,17 @@ export class Steps{
     beat.fill(0)
     out.fill(0)
     this.thuds.run(beat)
-    this.heel.run(beat,out,loud*2.2)
+    this.heel.run(beat,out,loud*.6)
     beat.fill(0)
     this.knocks.run(beat)
-    this.shoe.run(beat,out,loud*2.4)
+    this.shoe.run(beat,out,loud*8)
     this.rub.to(c.rub,.7)
     for(let j=0;j<8;j+=4)if(scuffs[j+2]){
       const length=scuffs[j+1]
       let t=scuffs[j]
       for(let i=Math.max(0,Math.ceil(-t));i<BLOCK&&t+i<length;i++){
         const s=wave((t+i)/length*.5),x=noise.next()
-        out[i]+=loud*scuffs[j+2]*s*s*.42*(this.rub.run(x)+.16*this.cloth.run(x))
+        out[i]+=loud*scuffs[j+2]*s*s*1.1*(this.rub.run(x)+.2*this.cloth.run(x))
       }
       scuffs[j]=t+=BLOCK
       if(t>=length)scuffs[j+2]=0
@@ -91,7 +91,7 @@ export class Steps{
     for(let j=0;j<this.n;){
       const o=j*GRAIN
       let t=grains[o],e=grains[o+4],p=grains[o+5]
-      const step=grains[o+1],level=grains[o+2]*loud*.32,fall=grains[o+3]
+      const step=grains[o+1],level=grains[o+2]*loud*.7,fall=grains[o+3]
       for(let i=Math.max(0,Math.ceil(-t));i<BLOCK;i++){
         if(e===0)e=1
         out[i]+=level*e*wave(p+=step)
@@ -185,7 +185,7 @@ export class Talk{
       now[k]+=(this.shape[k]*(high?1.14:1)-now[k])*ease(dt,.032)
       this.formants[k].to(now[k],[5,9,10][k])
     }
-    const slope=(this.voiced-was)/BLOCK,loud=db(63)*4,step=this.pitch*(1+.012*noise.next())/rate
+    const slope=(this.voiced-was)/BLOCK,loud=db(70)*4,step=this.pitch*(1+.012*noise.next())/rate
     const consonant=u<.16&&this.rest<=0?.5*(1-u/.16):0
     let e=was
     for(let i=0;i<BLOCK;i++){
@@ -193,7 +193,7 @@ export class Talk{
       // The folds open slowly and shut at once.
       const puff=q<.6?q*q*(3-4*q)*1.6:0,x=this.round.run(puff-.22+.05*noise.next())
       e+=slope
-      out[i]=loud*(e*(this.formants[0].run(x)+.55*this.formants[1].run(x)+.3*this.formants[2].run(x))+consonant*.05*this.breathy.run(noise.next()))
+      out[i]=loud*(e*(this.formants[0].run(x)+1.1*this.formants[1].run(x)+.8*this.formants[2].run(x))+consonant*.05*this.breathy.run(noise.next()))
     }
     this.phase%=1
     return out

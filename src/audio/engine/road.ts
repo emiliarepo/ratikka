@@ -76,7 +76,7 @@ export class Road{
     const {out,noise,rate,push}=this
     if(v<.15&&this.roll<1e-5)return
     // Twice as fast is ten decibels louder, with a peak near 800 Hz. Water hisses above it.
-    const heavy=this.big?1.9:1,goal=v<.15?0:db(84)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
+    const heavy=this.big?1.9:1,goal=v<.15?0:db(87)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
     this.tread.to((this.big?640:860)*(1-.4*t.snow)*(.85+.15*Math.min(1.5,v/11)),.75)
     const wet=t.wet*(1-t.snow)*1.5,tone=(v/(this.big?.052:.031))/rate
     let level=this.roll
@@ -108,6 +108,7 @@ export class Road{
     const goal=Math.max(idle*(1+(t.seed%7-3)*.012),v*ratio*(1+.12*t.power))
     this.rev+=(goal-this.rev)*ease(dt,.18)
     const firing=this.rev*(big?3:2)/rate,load=.4+.6*Math.max(t.power,ramp(this.rev,idle*1.1,most)*.6)
+    const knock=db(big?70:t.seed%10<8?56:62)*load*1.4
     push.fill(0)
     for(let i=0;i<BLOCK;i++){
       this.fire+=firing
@@ -115,9 +116,9 @@ export class Road{
       const u=this.fire
       push[i]=this.strength*Math.exp(-u*5)*(u<.08?u/.08:1)-.17
       const rattle=(this.click*=.9965)*this.clatter.run(noise.next())
-      out[i]+=rattle*db(big?68:t.seed%10<8?52:58)*load*1.4
+      out[i]+=rattle*knock
     }
-    this.pipe.run(push,out,db(big?67:54)*load*2.4)
+    this.pipe.run(push,out,db(big?69:58)*load*2.4)
   }
   /** An electric drive, and the soft chord that warns people of one that crawls. */
   private motor(v:number,t:Trip){
@@ -138,12 +139,12 @@ export class Road{
     const level=db(55)*Math.sqrt(v/5)*(1+.9*t.wet+t.setts),rides=t.seed%3===0?0:1
     this.tread.to(1500*(1-.5*t.snow),.6)
     // A chain purrs. Whoever rolls lets the freewheel tick.
-    const step=(rides?v*48/5.2:v*21/2.1)/rate
+    const step=(rides?v*48/5.2:v*21/2.1)/rate,chain=db(rides?52:60)*3
     for(let i=0;i<BLOCK;i++){
       this.stone+=step
       if(this.stone>=1){this.stone-=1;this.click=noise.between(.6,1)}
       this.click*=rides?.982:.965
-      out[i]+=level*1.6*this.tread.run(noise.next())+db(rides?52:60)*this.click*this.clatter.run(noise.next())*3
+      out[i]+=level*1.6*this.tread.run(noise.next())+chain*this.click*this.clatter.run(noise.next())
     }
   }
   /** A long train: wheels, a wall of air and an edge of steel. */
