@@ -91,10 +91,10 @@ const facing=attribute<'vec3'>('normal','vec3')
 const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing)))())
 const simple=varying(Fn(()=>sunLight().mul(beam(positionGeometry,facing,local(tones.sunDir as unknown as V3)))
   .add(lampLight().mul(beam(positionGeometry,facing,local(normalize(cabGlow.xyz.add(vec3(0,.001,0))))))))())
-// A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them.
+// A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
 const plain=varying(Fn(()=>{
-  const day=skyLight.mul(openSky).toVar()
-  return vec4(soft.mul(day.mul(3).add(1)).add(simple),day.mul(.03).mul(smoothstep(-.3,.8,facing.y)))
+  const day=skyLight.mul(openSky).toVar(),grey=vec3(dot(soft,vec3(.3,.5,.2)))
+  return vec4(soft.add(mix(grey,soft,.4).mul(day).mul(6.5)).add(simple),day.mul(.06).mul(smoothstep(-.3,.8,facing.y)))
 })())
 
 const surface=Fn(()=>{
