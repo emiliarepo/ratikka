@@ -222,8 +222,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   clay.of('cloth',hats)
   clay.of('hard',glasses)
 
-  /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free. */
-  function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false,sweep=0){
+  /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free, and `gather` draws the front together under the chin. */
+  function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false,sweep=0,gather=0){
     const list:number[][]=[]
     for(let j=1;j<=rows+(lined?2:1);j++){
       const inner=j>rows,v=Math.min(1,j/rows)
@@ -236,7 +236,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         // The nose is not part of what lies on the skull.
         const q=outward([p[0],held,way[1]?p[2]:Math.max(p[2],-.094)],inner?-.004:thick(a,v,y,i))
         const drop=held-y,behind=ease((far-1.7)/.9),before=ease((1.5-far)/.4)
-        return clay.vertex(put([q[0]*(1+drop*.35),q[1]-drop,q[2]+(behind*.052-before*.03)*ease(drop/.17)]),
+        return clay.vertex(put([q[0]*(1+drop*.35)*(1-gather*ease((1.75-far)/.8)*Math.min(1,drop/.08)),q[1]-drop,q[2]+(behind*.052-before*.03)*ease(drop/.17)]),
           inner?shade(colour(i,1),.45):colour(i,v),hung(y))
       }))
     }
@@ -283,7 +283,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const crest=bump(v,.37+.12*Math.cos(turns[i]),.19)
       const c=shade(blend(grey,before,left),Math.max(.18,.66+.31*lock(i)+.63*crest-.43*parting(turns[i])*Number(!free)))
       // Clippers leave it shorter at the sides and the neck, and the skin shows through where it ends.
-      if(h==='buzz')return blend(shade(before,.82+.1*lock(i,Math.round(v*6))),skin,.1+.2*ease((Math.abs(turns[i])-.7)/.8)*v+.5*ease((v-.82)/.18))
+      if(h==='buzz')return blend(shade(blend(grey,before,left),.82+.1*lock(i,Math.round(v*6))),skin,.1+.2*ease((Math.abs(turns[i])-.7)/.8)*v+.5*ease((v-.82)/.18))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
@@ -326,7 +326,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const sweep=covered||cropped||tight?0:part===9?.56:part<0?1.26:-1.26
     const rows=near?long||free?12:9:detail?6:3
     if(h==='thinning')shell(strand,(a,i)=>Math.abs(a)<1.15?.158:hem(a,i),(a,v,y,i)=>Math.abs(a)<1.1?-.006:thick(a,v,y,i),near?6:3,.172,1,.02)
-    else shell(strand,hem,thick,rows,.241,1.55,long||medium?.07:.02,long||medium,sweep)
+    // Long hair stays inside a hood.
+    else shell(strand,look.hat==='hood'?(a,i)=>Math.max(.05,hem(a,i)):hem,thick,rows,.241,1.55,long||medium?.07:.02,long||medium,sweep)
     const steps=near?7:4,path=(f:(t:number)=>XYZ,n=steps)=>Array.from({length:n},(_,i)=>f(i/(n-1)))
     if(near&&!covered&&h!=='buzz'&&h!=='thinning'){
       // Overlap the roots, then separate the tips along the same sweep as the hair underneath.
@@ -406,10 +407,10 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         return clay.vertex(put([w*fold*Math.sin(a),y-low*front**.7+.016*Math.sin(a+.6)*late,.012-d*fold*Math.cos(a)]),shade(main,c*(.96+.1*Math.sin(turn))),hung(y-.03))
       })),true)
     }else if(hat==='hood'){
-      // Open round the face with a peak over the brow, roomy behind, and down into the collar.
+      // Open round the face with a peak over the brow, roomy behind, and closed under the chin where it goes into the collar.
       const peak=(a:number,v:number)=>.026*bump(Math.abs(a),0,.6)*ease((v-.55)/.45)
       shell((i,v)=>shade(main,(1+.06*Math.sin(6*turns[i]+5*v))*(1-.12*bump(Math.abs(turns[i]),0,.03))),at=>{const a=Math.abs(at);return lerp(lerp(.2,.17,ease((a-.3)/.4)),lerp(-.012,-.05,ease((a-1)/.6)),ease((a-.66)/.34))},
-        (a,v)=>.021+.012*Math.sin(Math.PI*Math.min(1,v))+peak(a,v)+.018*ease((Math.abs(a)-1.7)/.9)*bump(v,.55,.3)+.003*Math.sin(5*a+6*v),rows+2,.241,1.35,.05,true)
+        (a,v)=>.021+.012*Math.sin(Math.PI*Math.min(1,v))+peak(a,v)+.018*ease((Math.abs(a)-1.7)/.9)*bump(v,.55,.3)+.003*Math.sin(5*a+6*v),rows+2,.241,1.35,.05,true,0,.92)
     }else if(hat==='towel'){
       shell((i)=>shade(ink(0xf3efe6),i%2?.93:1),slope(.17,.12,.075),(a,v)=>.022+.02*Math.sin(Math.PI*v*.8)+.006*Math.sin(a*2+v*5),rows)
       knot(.01,.29,.02,.04,ink(0xe4ddcf))
