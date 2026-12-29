@@ -445,12 +445,13 @@ def cheek(level):
     under = lambda a, b: [(u, top(u)) for u in reversed(span(a, b, .06 if level.bevel else .2))]
     s.panel([(rear, 2.608, .008), on(STRAIGHT-gap, 2.608, .004), *under(rear, along(STRAIGHT-gap, 3.05))], 'black', bevel=.0025)
     joint = EDGE+.043
-    s.panel([(EDGE+.02, .18), on(STRAIGHT, .18), on(STRAIGHT, 1.17), (EDGE+.02, 1.17)], 'rubber', out=-.012, bevel=0, depth=0)
-    s.panel([(PILLAR[0]+.02, 1.13), on(STRAIGHT, 1.13), on(STRAIGHT, 1.19), (PILLAR[0]+.02, 1.19)], 'rubber', out=-.008, bevel=0, depth=0)
+    s.panel([(EDGE+.02, .18), on(STRAIGHT+.025, .18), on(STRAIGHT+.025, .97), on(STRAIGHT+.025, 1.17), (EDGE+.02, 1.17)], 'rubber', out=-.012, bevel=0, depth=0)
+    s.panel([(PILLAR[0]+.02, 1.13), on(STRAIGHT+.025, 1.13), on(STRAIGHT+.025, 1.19), (PILLAR[0]+.02, 1.19)], 'rubber', out=-.008, bevel=0, depth=0)
     s.panel([(PILLAR[0]+.02, 1.13), (rear+.03, 1.13), (rear+.03, 2.95), (PILLAR[0]+.02, 2.95)], 'rubber', out=-.008, bevel=0, depth=0, vs=[1.6, 2.1, 2.6])
     s.panel([(rear-.02, 2.57), on(STRAIGHT+.02, 2.57), *[(u, y+.02) for u, y in under(rear-.02, along(STRAIGHT+.02, 3.05))]], 'rubber', out=-.012, bevel=0, depth=0)
     cap = [on(1.17, .885, .015), on(1.4, .885, .015), on(1.4, 1.035, .015), on(1.17, 1.035, .015)]
-    s.panel([(joint, .507, .008), on(1.21, .507, .06), on(1.3, .57, .06), on(STRAIGHT-gap, .57, .008), on(STRAIGHT-gap, 1.139, .008), (joint, 1.139, .008)],
+    # The front leans from .97 on, so an upright edge has a corner there.
+    s.panel([(joint, .507, .008), on(1.21, .507, .06), on(1.3, .57, .06), on(STRAIGHT-gap, .57, .008), on(STRAIGHT-gap, .97), on(STRAIGHT-gap, 1.139, .008), (joint, 1.139, .008)],
             'white', [cap], bevel=.005)
     inset = [on(1.174, .889, .012), on(1.396, .889, .012), on(1.396, 1.031, .012), on(1.174, 1.031, .012)]
     s.panel(inset, 'white', bevel=.003)
