@@ -42,6 +42,14 @@ test('a plough leaves banks beside the street and never on the rails, a crossing
   assert.deepEqual(layBanks(t,rails),heaps,'the same snow on every visit')
 })
 
+test('a straight kerb has distinct loads of snow with low gaps between them',()=>{
+  const heaps=layBanks(tile(),railMap({})).filter(h=>h.z>76&&h.x>60&&h.x<180&&h.next)
+  const top=heaps.map(h=>h.y+h.high)
+  assert.ok(top.some(y=>y<=0),'the blade runs empty')
+  assert.ok(top.some(y=>y>.5),'full heaps remain')
+  assert.ok(heaps.filter(h=>h.next&&Math.abs(h.y+h.high-h.next.y-h.next.high)>.13).length>10)
+})
+
 test('street furniture keeps clear across cell boundaries and on a return to the same square',()=>{
   const points=[[-1,1,0],[1,1,0],[23,1,0],[25,3,0],[25,3,12],[23,3,12],[1,3,12]]
   const make=(vehicle:string)=>createBanks({grains:{value:new Texture()}},{route:{points,vehicle}})
