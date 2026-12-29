@@ -37,7 +37,8 @@ const LEAP=.02
 export const coverOf=(cloud:number)=>cloud<.59?between(-.3,.49,smooth((cloud-.25)/.3)):
   cloud<.934?between(.49,.839,(cloud-.59)/.344):.26+cloud*.62
 
-const remap=(x:F,a:F|number,b:F|number)=>x.sub(a).div(float(b as F).sub(a))
+/** From 0 to 1 between two values. Under a sky with few clouds the lower one can pass the upper one, and then there is nothing. */
+export const remap=(x:F,a:F|number,b:F|number)=>x.sub(a).div(max(float(b as F).sub(a),.001))
 const lift=(x:F)=>clamp(x,0,1)
 /** How far along a view of this slope the clouds reach a height. */
 const reach=(up:F,height:F|number)=>{
