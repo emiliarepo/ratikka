@@ -39,8 +39,8 @@ const edge=min(heel,ball).add(grit.mul(.46))
 const salt=smoothstep(.78,1.18,edge).sub(smoothstep(1.18,1.48,edge))
 const print=salt.mul(1.28).sub(one.sub(smoothstep(.8,1.15,edge)).mul(.34))
 const wet=lying.mul(smoothstep(.05,1.05,across)).mul(smoothstep(.29,.81,seed))
-// On a rainy day the same soles leave dark water, which shines against the light.
-const water=surfaceWater.mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
+// While it rains the same soles leave dark water, which shines against the light. They dry long before the street does.
+const water=smoothstep(.45,1,surfaceWater).mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
 const sand=step(.982,speck(floor(p.xz.mul(265)))).mul(lying).mul(.62).mul(finely)
 const dirt=wet.mul(print.add(chips.mul(.46)).add(wash.mul(.55))).add(sand)
 
@@ -51,7 +51,7 @@ export const trainRibs=ribs(p.z).mul(smoothstep(.62,.73,p.y)).mul(one.sub(smooth
 export const tramRibs=ribs(mix(p.z,p.x,smoothstep(2.05,2.08,abs(p.z))))
   .mul(smoothstep(.52,.545,p.y)).mul(one.sub(smoothstep(.74,.87,p.y)))
 export const tread=max(.18,one.add(lane.mul(.36).sub(.19).add(wash.mul(.34)).add(chips)
-  .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.43))).mul(visible)))
+  .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.27))).mul(visible)))
 
 /** Short scratches, each its own way: one in a part `share` of the squares of `size` metres, and `thick` metres to each side. */
 const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{

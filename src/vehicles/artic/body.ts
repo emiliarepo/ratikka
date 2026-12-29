@@ -1,4 +1,5 @@
 import {seating} from '../saloon/portraits.js'
+import {letIn,type Opening as Light} from '../saloon/sunlight.js'
 import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
@@ -88,7 +89,8 @@ export function* bodySteps(
   const mid = (a + h) / 2,
     d = h - a;
   const openings: Record<number, Opening[]> = {},
-    rows: Record<number, Row[]> = {};
+    rows: Record<number, Row[]> = {},
+    lights: Light[] = [];
   if (end) cab(b, tip, white, low, rear, classic);
   yield;
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
@@ -179,6 +181,7 @@ export function* bodySteps(
         if (j < n) {
           const pitch = (l - 0.054) / n;
           gasket(strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022, low);
+          lights.push({ side: s, left: p + 0.075, right: p + pitch - 0.075, base: 1.217, top: 2.317 });
         }
       }
       strip(
@@ -214,6 +217,7 @@ export function* bodySteps(
       for (const t of single ? [1] : sides) {
         const w = single ? width : width / 2;
         const p = z + (single ? 0 : (t * w) / 2);
+        lights.push({ side: s, left: p - w / 2 + 0.09, right: p + w / 2 - 0.09, base: 0.645, top: 2.187 });
         if (!low) {
           const key = single ? 0 : t;
           if (!tracks[key]) {
@@ -265,6 +269,7 @@ export function* bodySteps(
   }
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
+    letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;

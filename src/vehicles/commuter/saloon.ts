@@ -3,12 +3,14 @@ import * as T from 'three'
 import {ceiling,heater,pile,pixel,scuffs,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {abs,attribute,diffuseColor,dot,float,length,materialEmissive,max,normalLocal,positionGeometry,select,smoothstep,step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {openSky,shelter} from '../../render/gpu/lit.js'
+import {openSky,shelter,type Shape} from '../../render/gpu/lit.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {mirror,place,roomOf,seatInk,sight,wall} from '../saloon/glass.js'
 import {through} from '../saloon/beams.js'
+import {letIn,sunPatch,type Opening} from '../saloon/sunlight.js'
+import type {TrainType} from './type.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
 import {DASHES,cover,piping,type Weave} from '../saloon/fabric.js'
 import {dress,painted} from '../../render/dress.js'
@@ -18,6 +20,7 @@ import {lampLevel} from '../saloon/layout.js'
 import {rise,sm5Interior,tread,type TrainInterior} from './interior.js'
 import type {VehicleState} from '../artic/index.js'
 
+type Leaf=Pick<TrainType['leaf'],'glass'|'oval'|'slots'>
 const ivory=0xeeeae0,steel=0xb9c0c2,edging=0x56595d,shadow=0x292d32
 
 /** Finish of a lamp cover. */
@@ -186,9 +189,9 @@ function accessibleBay(b:Batch,centre:number,trim:Trim){
   }
 }
 
-interface Opening {at:number,left:number,right:number}
+interface Bay {at:number,left:number,right:number}
 /** The windows between two doors or ends: the opening of each. */
-export function openings(room:TrainInterior,centre:number,start:number,end:number):Opening[]{
+export function openings(room:TrainInterior,centre:number,start:number,end:number):Bay[]{
   const {windows}=room
   if(typeof windows!=='number')return windows.map(({at,width})=>({at:at-centre,left:at-centre-width/2+.05,right:at-centre+width/2-.05}))
     .filter(w=>w.at>start&&w.at<end)
@@ -346,12 +349,27 @@ function windows(trim:Trim){
     fittings:{glass:1.53,ceiling:3.19,driver:99,strip,rail:[1.01,2.863,99],light:trim.light}})})
 }
 
+/** Roof and walls keep the sun out. The panes let in what is left of it behind tinted glass. */
+const sunny:Shape=light=>{
+  shelter(light)
+  light.directDiffuse.mulAssign(sunPatch.mul(vec3(.86,.88,.84)))
+}
+
 /** Lower and upper edge of the windows, which stand lower beside the low floor. */
 const edgesHere=select(place.y.lessThan(1.12),vec3(0,1.5,2.55),vec3(0,1.86,2.79))
 
-export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
+/** The glass in the two leaves of a closed door. */
+function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
+  if(oval)return [{side,left:at-glass*.87,right:at+glass*.87,base:1.6,top:2.52}]
+  return [-1,1].flatMap(d=>(slots?[-1,1]:[0]).map(k=>{
+    const z=at+d*.335+k*(slots?.apart??0)/2
+    return {side,left:z-glass/2,right:z+glass/2,base:slots?.y??1.41,top:slots?slots.y+slots.h:2.715}
+  }))
+}
+
+export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim,leaf:Leaf={glass:.417}){
   const surface=Object.assign(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72}),{weave:trim.weave,strip:trim.strips?.62:0})
-  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},shelter)
+  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},sunny)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
   const film=windows(trim),films:T.Mesh[]=[]
@@ -362,6 +380,8 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
     const mesh=new T.Mesh(room(i,glass,panes,plan,trim),surface)
     const pane=glass.build(),outer=new T.Mesh(paneGeometry(panes),film)
     panels.push(pane,outer.geometry)
+    letIn(group,1.53,[...panes.map(({side,left,right,base,top})=>({side,left:left+.037,right:right-.037,base:base+.033,top:top-.033})),
+      ...plan.doors.filter(d=>d.section===i).flatMap(({side,z})=>doorPanes(leaf,side,z-plan.centres[i]))])
     films.push(outer)
     mesh.add(new T.Mesh(pane,divider),outer)
     group.add(mesh)

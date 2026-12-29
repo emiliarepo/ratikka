@@ -3,6 +3,7 @@ import type { CarSection } from '../artic/index.js';
 import type { Materials as TramMaterials } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, threshold, type Batch } from '../artic/geometry.js';
+import type { Opening } from '../saloon/sunlight.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -125,13 +126,18 @@ export function doors(
 
 export function wall(
   b: Batch, section: CarSection, index: number, side: number, start: number, end: number,
-  entries: readonly (Door | number)[], materials: Materials, low: boolean, moves?: Move[],
+  entries: readonly (Door | number)[], materials: Materials, low: boolean, moves?: Move[], lights: Opening[] = [],
 ) {
   const mid = index === 1;
   let a = start;
   for (const entry of entries) {
     if (typeof entry === 'object') {
       doors(section, entry, b, materials, low, moves);
+      const n = entry.kind === 'plug' ? 2 : 4, w = entry.width / n;
+      for (let i = 0; i < n; i++) {
+        const left = entry.z - entry.width / 2 + i * w;
+        lights.push({ side, left: left + 0.077, right: left + w - 0.077, base: n === 2 ? 0.647 : 1.097, top: n === 2 ? 2.463 : 2.593 });
+      }
       a = entry.z + entry.width / 2;
       continue;
     }
@@ -157,6 +163,7 @@ export function wall(
       );
     }
     pane(b, point, d, sill, 3.015, low, 0.052, 0.118);
+    lights.push({ side, left: a + 0.08, right: entry - 0.08, base: sill + 0.08, top: 2.935 });
     if (!low) {
       b.surface(5);
       b.box(lining, side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);
