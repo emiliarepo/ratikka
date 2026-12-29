@@ -33,7 +33,7 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     lamps.assign(drawing.mul(select(taped,.3,1)))
     If(code.greaterThanEqual(0).and(pixel.lessThan(reach)),()=>{
       const slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.12,dot(v,n))).negate().toVar()
-      const room=shopRoom({at:place.xy,width,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel,open:closed.lessThan(.5)})
+      const room=shopRoom({at:place.xy,width,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel,open:closed.lessThan(.5),time:sky?.t??float(0)})
       const rim=max(abs(place.y.sub(1.52)).sub(1.04),abs(place.x.sub(width.mul(.5))).sub(width.mul(.5).sub(.21)))
       const reveal=smoothstep(0,.15,rim).mul(-.48).add(1),far=smoothstep(reach.mul(.4),reach,pixel).toVar()
       day.assign(mix(room.day.mul(reveal),day,far))
