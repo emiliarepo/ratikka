@@ -53,6 +53,13 @@ export interface StreetPerson extends MovingActor {
   look?:readonly [turn:number,nod:number]
   /** The same for something they have noticed, and how much of it shows over idle glances, from 0 to 1. */
   heed?:readonly [turn:number,nod:number,share:number,eyes?:number]
+  /** Whoever they walk with, and how much they talk to them just now, from 0 to 1. */
+  mate?:Position
+  talks?:number
+  /** Shortly before they step off a kerb. */
+  kerb?:boolean
+  /** Standing still to read a phone. */
+  reads?:boolean
   /** Where the tram that somebody waits for will come from. */
   watch?:Position
   /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */

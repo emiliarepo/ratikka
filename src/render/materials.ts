@@ -1,8 +1,10 @@
 import {rutCentre,rutSpan,wheelMarks} from './ruts.js'
 import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {cameraPosition,float,max,mix,smoothstep,texture,vec2,vec4} from 'three/tsl'
+import {cameraPosition,clamp,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {number} from './gpu/nodes.js'
+import {grit} from './grit.js'
+import {initialLevel} from './levels.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -24,6 +26,7 @@ function dressed<M extends Texture>(map:M,srgb:boolean){
     minFilter:LinearMipmapLinearFilter,anisotropy:8,needsUpdate:true})
   return map
 }
+const noise=texture(grit)
 const empty={colour:blank(true),slope:blank(false)}
 const colours=texture(empty.colour) as TextureNode,slopes=texture(empty.slope) as TextureNode
 /** 0 until the scans are on the graphics card. Give it to `steady` with every material that reads them. */
@@ -44,33 +47,54 @@ export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
 
 /** The scans lie a little askew, so that no row runs along the edges of the tiles. */
 export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998)))
+/** Wheel pressure and footfall at a place. */
+export const rutAt=(p:V2)=>wheelMarks.sample(p.sub(rutCentre).div(rutSpan).add(.5)).level(float(0))
 /** The same worn tyre paths show through dry tar, puddles and slush. */
 export function tyrePaths(p:V2,x:V2,y:V2){
-  const offset=p.sub(rutCentre).div(rutSpan).toVar()
-  const marks=wheelMarks.sample(offset.add(.5)).level(float(0))
+  const marks=rutAt(p)
   // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
   const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
   return {mark:marks.r,tread:marks.g,close}
 }
 /** The share of the ground that `snowCover` leaves white: ploughed carriageways, and pavements. */
-export const COVERED=[.75,.9] as const
-/** Where snow lies. `pavement` is 1 where people walk: a trodden sheet with bare islands. It is 0 on carriageways, where wheels
- * compress the layer along each lane. Ground and road paint must agree on it. */
+export const COVERED=[.86,.9] as const
+/** Clods of snow and slush, 4 to 40 cm across, around 0. */
+export function clods(p:V2,x:V2,y:V2){
+  // Each size lies at its own angle, or the squares of the noise would show as a weave.
+  const at=(scale:number,shift:number,c:number,s:number)=>{
+    const lie=(v:V2)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))).mul(scale/256)
+    return noise.sample(lie(p).add(shift)).grad(lie(x),lie(y)) as unknown as V4
+  }
+  const large=at(2.9,0,.96,.28).r.sub(.5).mul(.62)
+  // A phone has no relief on them, so its second size is finer and stronger.
+  return initialLevel.compact?large.add(at(10,.37,.72,-.694).g.sub(.5).mul(.56)):large.add(at(8.3,.37,.72,-.694).g.sub(.5).mul(.42)).add(at(21,.71,.5,.866).b.sub(.5).mul(.26))
+}
+/** Where snow lies, and what colour the wheels gave it. `pavement` is 1 where people walk: a trodden sheet with bare islands. It is 0 on
+ * carriageways. There the snow stays loose and lumpy between the wheels, a few cars press it flat and grey, and only many wear
+ * through to the wet stone. Ground and road paint must agree on it. `thick` is how high it lies, from 0 to .5, and `shine` where it is wet. */
 export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F},paths=tyrePaths(p,x,y)){
   // The scans are read as if through a wide pixel: islands of snow, not grains.
   const part=(layer:number,at:(v:V2)=>V2,wide:F|number)=>scan(float(layer),at(p),at(x.add(vec2(wide,0))),at(y.add(vec2(0,wide)))).w
   const fine=mix(3.12,5.3,pavement)
-  const field=part(PLASTER,v=>v.div(17),mix(.3,.5,pavement)).mul(mix(.5,.62,pavement))
-    .add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(fine),mix(.08,.2,pavement)).mul(mix(.4,.32,pavement)))
-    .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
-  const {mark,tread,close}=paths
-  const walk=float(.96).sub(tread.mul(.68)).add(field.sub(.54).mul(.22)).clamp(.28,1)
-  // Only the centre of the road wear map is packed down to ice.
-  // Leave powder between passes and break the edges with the snow field.
-  const core=smoothstep(.17,.48,mark.sub(field.sub(.54).mul(.36)))
-  const road=field.sub(.54).mul(.37).add(.94).sub(core.mul(.62)).clamp(.31,1)
-  return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
+  const {mark,tread}=paths,lump=clods(p,x,y).toVar()
+  const small=initialLevel.compact?lump.mul(.6).add(.54):part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(fine),mix(.08,.2,pavement))
+  const field=part(PLASTER,v=>v.div(17),mix(.3,.5,pavement)).mul(mix(.5,.62,pavement)).add(small.mul(mix(.4,.32,pavement))).sub(.49).toVar()
+  // Bare tracks run on down the street. Along them a pixel may be long, as long as it is narrow across.
+  const close=initialLevel.compact?paths.close:smoothstep(37,52,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.2,.6,x.length().mul(y.length()).sqrt()).oneMinus())
+  const walk=smoothstep(.36,.62,float(.96).sub(tread.mul(.68)).add(field.mul(.4)).add(lump.mul(.24))).mul(.69).add(.29)
+  // No two drivers keep the same line, so the edges wander and the ridges between the wheels have gaps. Crumbs lie in the tracks.
+  const thick=float(.57).sub(mark.mul(1.4)).sub(field.mul(.8)).add(lump.mul(.7)).toVar()
+  const loose=max(smoothstep(-.02,.04,thick),smoothstep(.2,.23,lump)).toVar(),pressed=smoothstep(-.43,-.31,thick).toVar()
+  const road=max(loose,pressed.mul(.9)).mul(.97)
+  const top=initialLevel.compact?smoothstep(-.1,.09,lump).mul(.42).add(.74):float(1)
+  const tone=mix(PRESSED.mul(lump.mul(.5).add(1)).mul(smoothstep(-.4,-.05,thick).mul(.35).add(.65)),slush(lump,smoothstep(-.05,.34,thick).oneMinus().mul(.62)).mul(top),loose)
+  return {cover:mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement),tone:mix(slush(float(0),float(.55)),tone,close),
+    thick:clamp(thick,0,.5).mul(pavement.oneMinus()),lump:lump.mul(close),shine:max(road.oneMinus(),loose.oneMinus().mul(.3))}
 }
+/** Snow under the tyres of a few cars: flat, grey and a little glassy. */
+const PRESSED=vec3(.5,.495,.485)
+/** Slush full of grit, where it lies thick and where it is wet through. */
+export const slush=(lump:F,dirt:F)=>mix(vec3(.74,.72,.69),vec3(.17,.137,.108),dirt).mul(lump.mul(1.5).add(1))
 /** Nearly neutral in linear light. The sky and the lamps colour the snow. */
 export const SNOW=[.835,.84,.85] as const
 
