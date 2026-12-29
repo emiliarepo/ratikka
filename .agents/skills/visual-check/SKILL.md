@@ -24,7 +24,7 @@ python3 scripts/fetch_city.py .local/stage/city && mv .local/stage/city/release.
 python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../base/web
 ```
 
-3. Inspect `.local/look/desktop.jpg` and `.local/look/phone.jpg`. The defaults are steps 5 and 2. Use `--levels 2 2` for the same step on both. A portrait touch page cannot measure phone speed or memory. For another camera or simulation step, use `qa.immersion` with `--view` or `--hz` and join the folders with `qa/pair_sheet.py`.
+3. Inspect `.local/look/desktop.jpg` and `.local/look/phone.jpg`. The defaults are steps 5 and 2. Use `--levels 2 2` for the same step on both. A portrait touch page cannot measure phone speed or memory. For another camera or simulation step, use `qa.immersion` with `--view` or `--hz` and join the folders with `qa/pair_sheet.py`. For anything that moves or sounds, film the same ride in both builds with `.venv/bin/python -m qa.ride "$STAGE" NAME --out DIR [--web OLD]`. It drives with real input and writes the picture with its sound.
 4. For outdoor scenes and lawn events use `.venv/bin/python -m qa.scene_gallery "$STAGE" --sheet TITLE NAME...`. It makes a contact sheet for each `--sheet`, and resumes. Add `--plan` to check the cameras without a browser.
 5. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
 

@@ -36,7 +36,8 @@ test('the fine work of a bridge goes only where it is far thinner than a pixel',
     camera.position.set(x, 3, 0); camera.fov = fov
     camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     update({}, camera)
-    assert.ok(group.children.every(o => o.visible || o === part('fine')))
+    assert.ok(group.children.every(o => o.visible || o === part('fine') || o === part('stay')))
+    assert.equal(part('stay').visible, part('fine').visible)
     return part('fine').visible
   }
   assert.equal(seen(-1900), true)

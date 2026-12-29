@@ -4,7 +4,7 @@ import type {Point} from '../../core/route.js'
 import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
-type Part='plain'|'fine'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
+type Part='plain'|'fine'|'stay'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
 type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]

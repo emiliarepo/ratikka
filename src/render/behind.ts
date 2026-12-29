@@ -25,33 +25,38 @@ const STEP=.03,MOST=60
 const FAR=150,MANY=1000,FILLED=.035,PIXELS=260
 
 /** Square metres of all sides of a shape: what of them faces the horizon, and what faces up or down. */
-interface Faces {side:number;flat:number;triangles:number}
+export interface Faces {side:number;flat:number;triangles:number}
 interface Known {box?:Box3|null;faces?:Faces|null;scale:number;open?:boolean;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
 
 /** Its shader puts it somewhere else than its box. */
 const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m as {vertexNode?:unknown}).vertexNode
 
 /** What glows shows from afar however small it is. */
-const glows=(m:Material)=>{
+export const glows=(m:Material)=>{
   const {emissive}=m as {emissive?:{getHex():number}}
   return !emissive||emissive.getHex()!==0
 }
 const count=({index,attributes:{position}}:BufferGeometry)=>(index??position).count/3
 
+/** Whether a shape could fill so few pixels that it is thinner than one of them nearly everywhere. All its sides count as if none hid
+ * another. `rise` is how far it reaches above or below the eye, and `scale` the pixels of a metre seen from a metre away. */
+export const tooFine=({side,flat,triangles}:Faces,far:number,rise:number,scale:number)=>
+  far>=FAR&&(side+flat*Math.min(1,rise/far))*(scale/far)**2<Math.min(PIXELS,triangles*FILLED)
+
 /** So many triangles say enough about a larger shape. */
 const SAMPLE=8000
 
 /** Measures a shape without waking its packed numbers. */
-export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e}:Matrix4):Faces{
+export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e}:Matrix4,first=0,last=Infinity,sample=SAMPLE):Faces{
   const held='data' in position?position.data:position,stride='data' in position?position.data.stride:position.itemSize,start='data' in position?position.offset:0
   // Both lists may be lent in the same memory.
-  const order=index&&lend(()=>index.array.slice())(),p=lend(()=>held.array)(),n=order?.length??position.count
+  const order=index&&lend(()=>index.array.slice(first,last))(),p=lend(()=>held.array)(),n=order?.length??Math.min(last,position.count)-first
   const unit=position.normalized?1/(2**(8*p.BYTES_PER_ELEMENT-(p instanceof Uint8Array||p instanceof Uint16Array?0:1))-1):1
   // An odd step takes both halves of the quads that most shapes are made of.
-  const step=Math.floor(n/3/SAMPLE/2)*2+1
+  const step=Math.floor(n/3/sample/2)*2+1
   let side=0,flat=0
   for(let i=0;i+2<n;i+=3*step){
-    const a=(order?order[i]:i)*stride+start,b=(order?order[i+1]:i+1)*stride+start,c=(order?order[i+2]:i+2)*stride+start
+    const a=(order?order[i]:first+i)*stride+start,b=(order?order[i+1]:first+i+1)*stride+start,c=(order?order[i+2]:first+i+2)*stride+start
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
     const bx=e[0]*x+e[4]*y+e[8]*z,by=e[1]*x+e[5]*y+e[9]*z,bz=e[2]*x+e[6]*y+e[10]*z
     const cx=e[0]*u+e[4]*v+e[8]*w,cy=e[1]*u+e[5]*v+e[9]*w,cz=e[2]*u+e[6]*v+e[10]*w
@@ -142,8 +147,6 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     // Ground that is not there yet may come.
     return !!it.box&&(it.deep||=buried(it.box,DEEP))
   }
-  /** Whether it could fill so few pixels that it is thinner than one of them nearly everywhere. All its sides count as if none
-   * hid another. */
   function fine(o:Mesh,it:Known){
     const {geometry,material}=o,{box,far}=it
     if(!box||far<FAR||it.faces===null)return false
@@ -152,8 +155,7 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
       if(measures--<=0){it.at=-Infinity;return false}
       it.faces=facesOf(geometry,o.matrixWorld)
     }
-    const {side,flat,triangles}=it.faces,rise=Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y))
-    return (side+flat*Math.min(1,rise/far))*(scale/far)**2<Math.min(PIXELS,triangles*FILLED)
+    return tooFine(it.faces,far,Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y)),scale)
   }
   function hides(o:Object3D){
     if(!fixed(o))return false
