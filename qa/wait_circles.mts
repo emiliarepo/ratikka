@@ -106,6 +106,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[]
   const ahead:number[]=[],sections=routes[key].stops.map(()=>({empty:0,total:0}))
+  const encounters=new Map<string,{clock:number,count:number,deep:number,closest:number,car:number,rider:number,x:number,z:number,carAt:number[],riderAt:number[]}>()
   const contacts=new Set<string>(),nearby=new Map<string,Hold>()
   let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
   const report=reportDelays(game,traffic)
@@ -123,6 +124,29 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
+    for(const rider of rows){
+      if(rider.kind!=='cycle')continue
+      const bike=roadSample(rider).boxes[0]
+      for(const car of rows){
+        if(car.kind==='cycle'||Math.abs(car.x-bike.x)>14||Math.abs(car.z-bike.z)>14||Math.abs(car.y-bike.y)>1)continue
+        const part=roadSample(car).boxes.find(box=>overlaps(box,bike)&&overlaps(box,{...bike,h:1,w:.38}))
+        if(!part)continue
+        const pair=car.id+'/'+rider.id
+        const hit=encounters.get(pair)??{clock:game.clock,count:0,deep:0,closest:Infinity,car:car.id,rider:rider.id,x:bike.x,z:bike.z,carAt:[],riderAt:[]}
+        hit.count++
+        const distance=Math.hypot(focus.x-bike.x,focus.z-bike.z)
+        const deep=overlaps(part,bike,-.1)&&overlaps(part,{...bike,h:1,w:.38},-.1)
+        if(deep)hit.deep++
+        if(deep&&hit.deep===1||distance<hit.closest&&(deep||!hit.deep)){
+          hit.clock=game.clock
+          hit.x=bike.x;hit.z=bike.z
+          hit.closest=distance
+          hit.carAt=[part.x,part.y,part.z,part.tx,part.tz,part.h,part.w,car.speed]
+          hit.riderAt=[bike.x,bike.y,bike.z,bike.tx,bike.tz,bike.h,bike.w,rider.speed]
+        }
+        encounters.set(pair,hit)
+      }
+    }
     // Check at the traffic step. A crossing can take less than a second.
     for(const t of game.traffic){
       const route=routes[t.key],p=route.pose(t.s)
@@ -194,6 +218,26 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       hold.seconds++
       hold.who=chain(holder,users)
     }
+    const trace=(first:Id)=>{
+      const path:unknown[]=[],seen=new Set<Id>(),f=traffic.flow,c=f.cars
+      const drivers:Int32Array=f['id']
+      let id:Id|undefined=first
+      while(id!==undefined&&!seen.has(id)){
+        seen.add(id)
+        const u=users.get(id),by=waits.get(id)
+        const j=typeof id==='number'&&u?.kind!=='cycle'?drivers.findIndex((a,k)=>a===id&&c.link[k]>=0):-1
+        if(j>=0){
+          const link=c.link[j],owner=f['owner'][link],turn=f['source'][link]>=0
+          const grant=f['held'][j],plan=f['plans'].get(j),front=c.ahead[j],target=f['lanes'].get(f['pick'][j])
+          const tail=target===undefined?-1:f['tail'][target]
+          path.push({id,by,reason:u?.reason??(front>=0&&drivers[front]===by?'queue':f.delays?.get(drivers[j])?.why),
+            link,owner,turn,grant,pose:f['placed'](j),rider:f.riderAhead(drivers[j]),s:+c.s[j].toFixed(2),speed:+c.v[j].toFixed(2),length:+f.links.length[link].toFixed(2),
+            next:f['pick'][j],tail:tail<0?undefined:drivers[tail],turns:plan?.turns.slice()})
+        }else path.push({id,by,kind:u?.kind,reason:u?.reason,body:rows.find(a=>a.id===id),wait:f['bodies'].find((a:{id?:number;waitingFor?:number})=>a.id===id)?.waitingFor})
+        id=by
+      }
+      return path
+    }
     for(const ids of circles(waits)){
       const id=[...ids].map(String).sort().join('/'),at=ids.map(i=>users.get(i)).find(a=>a!==undefined)
       if(!at)continue
@@ -207,6 +251,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
         all.push(circle)
       }
       circle.seconds++
+      if(circle.seconds===20)console.log('  CYCLE',key,JSON.stringify({clock:circle.clock,path:trace(ids[0])}))
       circle.nearest=Math.min(circle.nearest,away)
       circle.behind=queue(waits,ids)
     }
@@ -214,6 +259,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   }
   const sum=(rows:readonly {seconds:number}[])=>rows.reduce((sum,h)=>sum+h.seconds,0),most=(rows:readonly {seconds:number}[])=>Math.max(0,...rows.map(h=>h.seconds))
   const locks=all.filter(c=>c.seconds>=least),drove=(metres*60/seconds).toFixed(0),stood=(standing/seconds).toFixed(2)
+  for(const hit of encounters.values())console.log('  RIDER',key,values.time,JSON.stringify(hit))
   const cars=(moving/Math.max(1,samples)).toFixed(2)
   console.log(key,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | road users drove',drove,'m a minute,',stood,'stood |',all.length,'circles, longest',most(all),'s | held for',sum(holds),
