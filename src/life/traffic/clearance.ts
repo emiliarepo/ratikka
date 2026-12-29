@@ -1,4 +1,4 @@
-import {Route,type Section} from '../../core/route.js'
+import {Route,type Pose,type Section} from '../../core/route.js'
 import {bodySections} from '../../travel/duties.js'
 import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
 import {workSections,workSpecs} from '../../vehicles/workcars/spec.js'
@@ -41,7 +41,7 @@ interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number, blockedBy?:unknown }
 interface Train { uid?:string, stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
-interface Path { pose(s:number):Axis }
+interface Path { pose(s:number,lateral?:number,out?:Pose):Axis; beyond?(s:number,x:number,z:number,reach:number):boolean }
 /** How far along its route a tram may go until somebody is off its track. */
 export interface Hold<A> { dir:number, limit:number, actor:A }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
@@ -130,7 +130,9 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   }
   const limits=new Map<number,Cached>()
   const nearBuf:A[]=[],candBuf:A[]=[],hitsBuf:A[]=[]
-  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
+  const FREE:Constraint={limit:Infinity}
+  const originScratch={} as Pose,stepScratch={} as Pose,centreScratch={} as Pose
+  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity,midX=0,midZ=0,boxR=0
   function refresh(actors:readonly A[]){
     fleet=actors
     west=north=Infinity
@@ -141,6 +143,9 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       north=Math.min(north,p.z)
       south=Math.max(south,p.z)
     }
+    midX=(west+east)*.5
+    midZ=(north+south)*.5
+    boxR=actors.length?Math.hypot(east-midX,south-midZ):0
     limits.clear()
     paths.clear()
   }
@@ -151,17 +156,18 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   }
   function swept(t:Train,dir:number):Constraint{
     const route=routes[t.key]
-    if(!fleet.length||!route?.pose)return {limit:Infinity}
+    if(!fleet.length||!route?.pose)return FREE
     const speed=Math.abs(t.speed??0)
     const range=Math.ceil((speed*speed/1.8+2*speed+ahead)/10)*10
+    const reach=range+31
+    if(route.beyond?.(t.s,midX,midZ,boxR+1.42*reach))return FREE
     const start=Math.round(t.s/pitch)
     const saved=limits.get(start)
     for(let c=saved;c;c=c.next){
       if(c.key===t.key&&c.stock===t.stock&&c.flip===!!t.flip&&c.dir===dir&&c.range===range)return c
     }
     let limit=Infinity,actor:A|undefined
-    const origin=route.pose(t.s)
-    const reach=range+31
+    const origin=route.pose(t.s,0,originScratch)
     if(origin.x+reach>=west&&origin.x-reach<=east&&origin.z+reach>=north&&origin.z-reach<=south){
       const reach2=reach*reach
       nearBuf.length=0
@@ -174,7 +180,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       // switchbacks and vertically separated roads without projecting them
       // onto an unrelated nearest point of the route.
       for(let d=0;nearBuf.length&&d<range;d+=10){
-        const p=route.pose(start*pitch+dir*(d+5))
+        const p=route.pose(start*pitch+dir*(d+5),0,stepScratch)
         candBuf.length=0
         for(let ni=0;ni<nearBuf.length;ni++){
           const a=nearBuf[ni]
@@ -205,7 +211,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             // A road user on the rails can be waiting for an oncoming
             // vehicle to turn across the track. Leave room for that turn
             // even when the oncoming lane itself clears the tram's flank.
-            const centre=route.pose(i*pitch)
+            const centre=route.pose(i*pitch,0,centreScratch)
             for(const a of candBuf){
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
               const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))

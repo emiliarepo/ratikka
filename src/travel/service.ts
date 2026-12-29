@@ -91,7 +91,7 @@ export interface ActiveRun extends Sample {
 }
 
 function lastDeparture(run: BoundRun) {
-  const time = run.depart.at(-1)
+  const time = run.depart[run.depart.length - 1]
   if (time === undefined) throw Error('Missing departure for '+run.id)
   return time
 }
@@ -225,15 +225,17 @@ export class RunSection {
     const scale=this.minimum/duration
     const t=clamp(elapsed*scale,0,this.minimum)
     const mark=Math.max(0,upperBound(this.marks,t)-1)
-    let i=mark*MARK,from=this.marks[mark],to=from+this.takes(i+1)
-    while(i<this.v.length-2&&to<=t){
+    const v=this.v,ds2=2*this.ds,last=v.length-2
+    let i=mark*MARK,from=this.marks[mark],to=from+ds2/(v[i]+v[i+1])
+    while(i<last&&to<=t){
       from=to
-      to+=this.takes(++i+1)
+      i++
+      to+=ds2/(v[i]+v[i+1])
     }
-    const dt=t-from,v=this.v[i]
-    const a=(this.v[i+1]-v)/(to-from)
-    out.s=this.start+i*this.ds+dt*(v+.5*dt*a)
-    out.speed=(v+dt*a)*scale
+    const dt=t-from,vi=v[i]
+    const a=(v[i+1]-vi)/(to-from)
+    out.s=this.start+i*this.ds+dt*(vi+.5*dt*a)
+    out.speed=(vi+dt*a)*scale
     out.acceleration=a*scale*scale
     return out
   }
@@ -431,17 +433,17 @@ export class Timetable {
   private flatWindow?: {start:number; entries:readonly {key:string; chart:RunningChart; run:Run; offset:number}[]}
 
   private candidates(day:Run[],time:number){
-    const start=Math.floor(time/300)*300
+    const start=Math.floor(time/60)*60
     let window=this.activeWindows.get(day)
     if(!window||window.start!==start){
-      window={start,runs:day.filter(r=>r.arrive[0]<start+300&&lastDeparture(r)>=start)}
+      window={start,runs:day.filter(r=>r.arrive[0]<start+60&&lastDeparture(r)>=start)}
       this.activeWindows.set(day,window)
     }
     return window.runs
   }
 
   protected activeEntries(time: number){
-    const start=Math.floor(time/300)*300
+    const start=Math.floor(time/60)*60
     if(this.flatWindow?.start===start)return this.flatWindow.entries
     const current=Math.floor(start/DAY)
     const entries:{key:string; chart:RunningChart; run:Run; offset:number}[]=[]
@@ -449,7 +451,7 @@ export class Timetable {
       const chart=this.charts[key],week=this.runs[key]
       for(let d=current-1;d<=current+1;d++){
         const offset=d*DAY,lo=start-offset
-        if(lo+300<= -60||lo>DAY+21600)continue
+        if(lo+60<= -60||lo>DAY+21600)continue
         const list=this.candidates(week[mod(d,7)],lo)
         for(let i=0;i<list.length;i++)entries.push({key,chart,run:list[i],offset})
       }
