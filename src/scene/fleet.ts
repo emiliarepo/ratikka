@@ -6,7 +6,7 @@ import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
-import {passengersIn,sunOnPeople} from '../vehicles/saloon/sunlight.js'
+import {crewIn,passengersIn,sunOnPeople} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
 import {tramSteps} from '../vehicles/artic/index.js'
@@ -163,6 +163,8 @@ export class Fleet{
   /** Everybody in this car wears a towel. */
   heated?:Car
   private riders:{person:StreetPerson;section:number;spot:T.Vector3;turn:number}[]=[]
+  /** Who was aboard the player's car when the sun last asked. */
+  private aboard?:{car:Car;selected?:number|null;riders:Fleet['riders']}
   private approaching?:Making & {key:string}
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
@@ -219,6 +221,7 @@ export class Fleet{
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
     if(tram.stock==='sparakoff')return
     const people=this.passengers
+    if(tram===this.current)this.shading(tram,selected)
     const n=tram.seats.length,seed=tram.fleetNumber*101,towel=tram===this.heated
     if(showDriver&&tram.stock==='x34'&&n){
       const body=tram.sections[0].group
@@ -238,6 +241,17 @@ export class Fleet{
       people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
+  }
+
+  /** Whoever sits or stands in the player's car is in the way of the sun. The player is not drawn, and throws no shade. */
+  private shading(car:Car,selected?:number|null){
+    const {riders,aboard}=this
+    if(initialLevel.detail<2||aboard?.car===car&&aboard.selected===selected&&aboard.riders===riders)return
+    this.aboard={car,selected,riders}
+    crewIn(car.sections,[
+      ...car.seats.flatMap(({section,x,z,floor=.38,facing},i)=>i!==selected&&occupied(car.fleetNumber,i)?[{section,x,y:floor,z,facing,standing:false}]:[]),
+      ...riders.map(({section,spot:{x,y,z}})=>({section,x,y,z,facing:1,standing:true})),
+    ])
   }
 
   /** Take over the people who stand in the player's tram, where they are now. */

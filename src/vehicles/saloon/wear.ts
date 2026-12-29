@@ -92,6 +92,19 @@ export function heater(bottom:number,height:number,pitch:number){
     .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
 }
 
+/** Soles polish the floor paler along the aisle, and where they turn in front of a door. `door` is 1 there. */
+export const trodden=(door:typeof p.x)=>{
+  const patchy=grain(p.xz.mul(vec2(3.7,1.9))).mul(.62).add(grain(p.xz.mul(vec2(11,8.3))).mul(.38)).toVar()
+  const aisle=one.sub(smoothstep(.1,.44,abs(p.x).add(patchy.sub(.5).mul(.24))))
+  return max(aisle.mul(.72),door).mul(smoothstep(.2,.72,patchy).mul(.65).add(.35))
+}
+/** Rubber of shoes on whatever stands on the `floor`, up to a hand above the ankle: dark strokes and the grey that rubs off. */
+export const kicked=(floor:typeof p.x)=>{
+  const y=p.y.sub(floor).toVar(),reach=smoothstep(.04,.1,y).mul(one.sub(smoothstep(.2,.34,y)))
+  const strokes=scratches(.13,2.7,.0034,.5).add(scratches(.074,9.1,.0021,.34).mul(.7)).mul(one.sub(smoothstep(.002,.009,pixel)))
+  const rubs=smoothstep(.56,.92,grain(vec2(p.x.add(p.z).mul(6.1),p.y.mul(15))))
+  return one.sub(reach.mul(strokes.mul(.4).add(rubs.mul(.2))).mul(one.sub(abs(normalLocal.y))))
+}
 /** Moulded walls up close: the grain of the plastic, what shoulders and knees leave on it, and on the ends of a car two
  * joints with a screw cap at each side. `sill` is the lower edge of the windows. */
 export const moulded=(sill:typeof p.x)=>{

@@ -1,6 +1,6 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {ceiling,heater,moulded,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
+import {ceiling,heater,kicked,moulded,pile,pixel,scuffs,tread,tramRibs,trodden,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -12,7 +12,7 @@ import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloon
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
-import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
+import {doorway,footShade,footed,indoors,roofed,sheet,sunPastSeats} from '../saloon/sunlight.js'
 import {places} from './seat.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
@@ -29,7 +29,7 @@ const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
-const one=float(1),surface=varying(attribute<'float'>('surfaceId','float'))
+const one=float(1),fine=!initialLevel.compact,rich=initialLevel.detail===2,surface=varying(attribute<'float'>('surfaceId','float'))
 
 // A small fixed pitch error per pane, independent of the camera.
 const paneRay=()=>{
@@ -228,11 +228,25 @@ const saloon=seen((sum,light)=>{
         skin.assign(moulded(windows.y))
         sum.mulAssign(skin)
         sum.addAssign(gleam().mul(skin.sub(1).mul(3).add(1)).mul(grazing.mul(.16).add(.03)))
+        if(rich){
+          const shoes=kicked(windows.y.sub(.81)).toVar()
+          skin.mulAssign(shoes)
+          sum.mulAssign(shoes)
+        }
       })
       // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
-      const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
-      sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
+      let rubber:Node<'float'>=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))),lamps=vec3(.045,.044,.04).mul(wash).mul(grazing)
+      if(rich){
+        const worn=float(0).toVar()
+        If(floor.greaterThan(.5),()=>{
+          worn.assign(trodden(doorway(windows.y.sub(.2))))
+          skin.assign(rubber.mul(worn.mul(.42).add(1)))
+        })
+        rubber=skin
+        lamps=lamps.mul(worn.mul(1.4).add(1))
+      }
+      sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(lamps),floor))
     })
     if(!initialLevel.compact){
       const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
@@ -244,9 +258,16 @@ const saloon=seen((sum,light)=>{
     // the floor while the aisle keeps the overhead light at dusk.
     If(surface.lessThan(2.5).or(surface.greaterThan(4.5)),()=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
-      const under=below.mul(smoothstep(.32,.68,abs(p.x)))
-      sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      const beams=shown.mul((initialLevel.compact?evenSun():sunBeam).add(vec3(.45,.35,.24).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
+      let under:Node<'float'>=below.mul(smoothstep(.32,.68,abs(p.x))),dim:Node<'float'>=under.mul(.56)
+      if(fine){
+        // Where they stand on boxes the floor knows how far each is.
+        const shade=vec2(dim,under).toVar()
+        If(floor.greaterThan(.5).and(footed),()=>{shade.assign(footShade().mul(vec2(1,rich?.3:1)))})
+        dim=shade.x
+        under=shade.y
+      }
+      sum.mulAssign(dim.oneMinus().mul(.79))
+      const beams=shown.mul((fine?sunPastSeats:evenSun()).add(vec3(.45,.35,.24).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
       // White panels keep their joints in the sun. A street lamp only brushes a room that has its own lamps on.
       sum.addAssign(beams.div(beams.mul(.3).add(1)))
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
@@ -303,5 +324,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight)}
+  return {paint:steady(paint,atlas,daylight,...fine?[streetSun.edition,sheet]:[]),glass:steady(glass,atlas,daylight)}
 }

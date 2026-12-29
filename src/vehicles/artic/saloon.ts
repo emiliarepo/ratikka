@@ -3,9 +3,10 @@ import type { Work } from '../../core/works.js';
 import { initialLevel } from '../../render/levels.js';
 import { strap, Straps } from '../straps.js';
 import type { Row, Opening } from '../saloon/layout.js';
+import type { Bench } from '../saloon/sunlight.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
-import { places, seat } from './seat.js';
+import { outline, places, seat } from './seat.js';
 
 const alloy = 0xb3c2ca,
   trim = 0x46525c,
@@ -27,6 +28,8 @@ export function* hangStraps(root: Group, finishes: Parameters<typeof batch>[1], 
   yield* finishing();
   straps.settle();
 }
+/** What shades of a seat: its cushion and shell, and the box it stands on. */
+export const bench: Bench = { half: 0.17, base: 0, pan: 0.46, deep: 0.16, top: 1.25, back: [0.13, 0.2], foot: [0.21, 0.155] };
 /** The yellow stop button around a pole, which bulges towards the door on its side `d`. */
 function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, d: number) {
   if (initialLevel.compact) {
@@ -42,6 +45,30 @@ function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, 
     return [x + d * r * w * Math.sin(a), y + h, z + d * (r * w * Math.cos(a) + swell * Math.max(0, Math.cos(a)))];
   }, true);
   rod(0xad2417, [x, y, z + d * 0.042], [x, y, z + d * 0.052], 0.019, 'paint', 16);
+}
+/** A round sign for prams, 9 cm wide, on the side of a bulkhead that looks towards `way`. */
+function pramSign({ grid, surface }: Batch, x: number, y: number, z: number, way: number) {
+  let lift = 0;
+  const shape = (color: number, points: readonly Vector2Tuple[], u = 0, v = 0, middle: Vector2Tuple = [0, 0]) => {
+    lift += 0.0008;
+    // Points run anticlockwise as seen from the side that shows.
+    grid(color, points.length, 2, (i, j) => {
+      const [a, b] = j ? middle : points[i];
+      return [x + way * (u + a), y + v + b, z + way * lift];
+    }, true);
+  };
+  const arc = (r: number, from: number, to: number, n: number): Vector2Tuple[] =>
+    Array.from({ length: n + 1 }, (_, i) => [r * Math.cos(from + ((to - from) * i) / n), r * Math.sin(from + ((to - from) * i) / n)]);
+  const blue = 0x1d4f8c, white = 0xe8ebe8;
+  surface(3);
+  shape(white, outline({ across: 0.045, along: 0.045, corner: 0.009, thick: 0 }, 0));
+  shape(blue, outline({ across: 0.0415, along: 0.0415, corner: 0.006, thick: 0 }, 0));
+  // The basket, its hood, the handle and two wheels.
+  shape(white, arc(0.0215, Math.PI, 2 * Math.PI, 10), -0.003, 0.003, [0, -0.008]);
+  shape(white, [[0, 0], ...arc(0.0215, 0, Math.PI / 2, 6)], -0.0015, 0.0055, [0.008, 0.008]);
+  shape(white, [[-0.034, 0.014], [-0.0245, 0.0005], [-0.0205, 0.0005], [-0.031, 0.017]], 0, 0, [-0.0275, 0.008]);
+  for (const u of [-0.0135, 0.0085]) shape(white, arc(0.0058, 0, 2 * Math.PI * (11 / 12), 11), u, -0.0265);
+  surface(5);
 }
 export function saloon(
   b: Batch, start: number, stop: number,
@@ -97,7 +124,8 @@ export function saloon(
       box(0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
       box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
       box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
-      grid(0x555e68, 4, 4, (i, j) => [
+      // Above the phone steps the floor works out its own shade.
+      if (initialLevel.compact) grid(0x555e68, 4, 4, (i, j) => [
         centre + s * [-0.56, -0.39, 0.31, 0.42][i],
         0.364,
         p + [-0.369, -0.19, 0.19, 0.369][j],
@@ -130,6 +158,8 @@ export function saloon(
       box(0x9ca7ac, s * 0.987, 1.5, p, 0.305, 2.277, 0.06);
       box(0x9ca7ac, s * 0.574, 2.512, p, 0.578, 0.265, 0.06);
       box(0x9ca7ac, s * 0.758, 2.315, p, 0.163, 0.208, 0.067);
+      // Beside a wide door, where whoever waits with a pram looks.
+      if (initialLevel.detail === 2 && openings[s].some((door) => door.width > 1 && Math.abs(door.z - p) < 1.5)) pramSign(b, s * 0.955, 1.585, p - t * 0.0305, -t);
     }
     strip(
       0xffffff,

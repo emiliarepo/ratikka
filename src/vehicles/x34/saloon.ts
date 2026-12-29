@@ -1,5 +1,6 @@
 import type { Vector3Tuple } from 'three';
 import type { Batch } from '../artic/geometry.js';
+import type { Bench } from '../saloon/sunlight.js';
 import { inside } from '../artic/finishes.js';
 import { centres, floorHeight, x34Spec as spec } from './spec.js';
 import { seats, jointHalf } from './interior.js';
@@ -10,6 +11,8 @@ const red = 0xd7273c,
   ivory = 0xe6e9e6,
   trim = 0x7d8a91;
 
+/** What shades of a seat, whatever it stands on. */
+export const bench: Bench = { half: 0.19, base: 0.25, pan: 0.41, deep: 0.16, top: 1.28, back: [0.15, 0.22] };
 function chair(b: Batch, x: number, y: number, z: number, f: number) {
   const pos = (u: number, h: number, v: number): Vector3Tuple => [x + u, y + h, z + f * v];
   b.surface(5);

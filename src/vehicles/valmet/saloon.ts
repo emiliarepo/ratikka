@@ -1,4 +1,5 @@
 import type { Batch } from '../artic/geometry.js';
+import type { Bench } from '../saloon/sunlight.js';
 import type { Vector3Tuple } from 'three';
 import { steel, dark, seal, yellow, lining } from './panels.js';
 import { inside } from '../artic/finishes.js';
@@ -57,6 +58,8 @@ export function floor(b: Batch, index: number, start: number, end: number) {
   b.surface(0);
 }
 
+/** What shades of a seat. It stands on one leg. */
+export const bench: Bench = { half: 0.18, base: 0.36, pan: 0.44, deep: 0.17, top: 1.09, back: [0.14, 0.23] };
 export function saloon(b: Batch, index: number, start: number, end: number, seats: ValmetSeat[], up = false) {
   const mid = index === 1;
   for (const {localZ, ...place} of layout) {
