@@ -23,7 +23,7 @@ export const liveDepartures=(source:Pick<LiveTrains,'at'>,stored:Departures,town
   if(!trains)return stored(platform,clock,count)
   const found=trains.flatMap(t=>{
     const to=bound(t)
-    return to&&(whole?t.track===number:t.line===own&&to[0]===way[0])?[{...t,to}]:[]
+    return to&&(whole?t.track===(platform.liveTrack??number):t.line===own&&to[0]===way[0])?[{...t,to}]:[]
   })
   const next=found.slice(0,count).map(({line,to,track,scheduled,expected,cancelled})=>({line,to,track:track||number,
     scheduled:clockAt(scheduled,clock),expected:clockAt(expected,clock),cancelled}))
