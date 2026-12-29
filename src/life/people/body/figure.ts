@@ -655,7 +655,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         if(bare&&j===at.length-1)clay.of('hard',()=>{
           // The nail lies on the last joint and ends at the tip.
           const back=long*(1-f)
-          clay.sheet([-.3,.95].map(v=>[-1,0,1].map(w=>clay.vertex(place(w?.86:1.08,-side*w*.66,v*back),shade(nail,v>0?1.12:w?.86:1),bones[j]))),false)
+          clay.sheet([-.45,.42].map(v=>[-1,0,1].map(w=>clay.vertex(place(v>0?w?.72:.93:w?.86:1.08,-side*w*(v>0?.56:.62),v*back),shade(nail,v>0?1.08:w?.88:1),bones[j]))),false)
         })
         return Array.from({length:m},(_,i)=>{
           const a=i*2*Math.PI/m,back=side*Math.sin(a),front=Math.cos(a)
@@ -666,11 +666,16 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       })
       clay.sheet(list,true)
       const f=1-last
-      clay.lid(list[list.length-1],put(x-Math.sin(curl*2.4)*long*f,t+down*long*f,z+over*long*f),blend(colour,red,.4),bones[bones.length-1])
+      // The tip is round.
+      const step=long*f*.62,k=r*thick[thick.length-1]*.66,far=bones[bones.length-1],bend=curl*2.4
+      x-=Math.sin(bend)*step;t+=down*step;z+=over*step
+      const tip=Array.from({length:m},(_,i)=>{const a=i*2*Math.PI/m,w=Math.cos(a)*k;return clay.vertex(put(x+side*Math.sin(a)*k*.9,t+over*w,z-down*w),blend(colour,red,.4),far)})
+      clay.sheet([list[list.length-1],tip],true)
+      clay.lid(tip,put(x-Math.sin(bend)*step*.5,t+down*step*.55,z+over*step*.55),blend(colour,red,.45),far)
     }
     for(const [i,[z,t,long,r]] of ([[-.0297,.078,.075,.0092],[-.0099,.082,.083,.0096],[.0099,.0785,.077,.0091],[.0285,.071,.062,.0079]] as const).entries()){
       const joint=Math.min(.56,Math.max(.4,(TIPS-t)/long)),after=(k:number)=>joint+(1-joint)*k,fan=(i-1.4)*.045
-      finger([-.002,t,z],[Math.sqrt(1-fan*fan),fan],long,r,[0,joint*.3,joint*.76,joint,after(.26),after(.6),after(.86)],[1.03,1,.96,1.06,.95,.93,.8],
+      finger([-.002,t,z],[Math.sqrt(1-fan*fan),fan],long,r,[0,joint*.3,joint*.76,joint,after(.26),after(.6),after(.83)],[1.03,1,.96,1.06,.95,.94,.85],
         [on('hand','fingers',.7),bent,bent,on('fingers','tips',.5),end,end,end],3,.07+.035*i)
     }
     finger([-.005,.012,-.02],[.82,-.57],.074,.0122,[0,.3,.56,.64,.74,.9],[1.15,1.06,.98,1.04,.95,.78],[on('hand','thumb',.35),thumb,thumb,thumb,thumb,thumb],3,.12)
