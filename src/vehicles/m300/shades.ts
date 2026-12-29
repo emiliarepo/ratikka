@@ -2,6 +2,8 @@ import {PANE,mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
 import {lampCover} from '../saloon/beams.js'
 import {cabGlass,glazed} from '../saloon/cab-glass.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
+import {sunBeam} from '../saloon/sunlight.js'
+import {initialLevel} from '../../render/levels.js'
 import {ceiling as panels,heater,moulding,brushing,scratched,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
@@ -82,7 +84,7 @@ const mirroredStrip=varying(at.x.add(at.x.sub(localEye.x).mul(path)))
 const reflected=varying(reflect(at.sub(localEye).normalize(),facing))
 
 /** What the lining, the seats and the poles mirror of the two ceiling strips. */
-const lining=(vertex:Paint)=>Fn(()=>{
+const lining=(vertex:Paint,sun?:Paint)=>Fn(()=>{
   const base=varying(vertex).mul((materialColor as unknown as Node<'vec4'>).rgb)
   const x=spot.x.abs(),y=spot.y,lamp=spot.z.mul(1.9).cos().mul(.06).add(.94)
   const open=smoothstep(.26,.8,x).oneMinus()
@@ -110,9 +112,14 @@ const lining=(vertex:Paint)=>Fn(()=>{
   If(x.sub(1.454).abs().lessThan(.002).and(y.lessThan(1.79)),()=>{
     colour.mulAssign(heater(1.105,.679,1.4))
   })
+  // A white wall in the sun keeps its joints.
+  if(sun){
+    const lit=base.mul(sun).toVar()
+    colour.addAssign(lit.div(lit.mul(.3).add(1)))
+  }
   return colour
 })() as Paint
-export const liningColour=lining(ink.mul(saloonShade))
+export const liningColour=lining(ink.mul(saloonShade),initialLevel.compact?undefined:sunBeam)
 
 /** The lining as the lamps of the bore go by. They alternate sides every 18 m, and fade well before the next one. */
 export const litLining=(()=>{

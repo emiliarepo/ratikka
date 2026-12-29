@@ -6,6 +6,7 @@ import {bogies,coupler} from './gear.js';
 import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
 import { batch, gasket, type Batch } from '../artic/geometry.js';
+import { letIn, type Opening } from '../saloon/sunlight.js';
 
 const orange = 0xff4c15,
   edge = 0xc82f0c,
@@ -202,7 +203,7 @@ function cab(kit: Batch, d: number, near: boolean) {
   rod(rubber,[-d*.96,1.91,d*10.981],[d*.31,1.838,d*10.98],.017);
   rod(rubber,[d*.31,1.838,d*10.98],[d*.863,1.79,d*10.98],.012);
 }
-function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[]) {
+function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[], lights: Opening[]) {
   const moving = new T.Group();
   body.add(moving);
   const { box, rod, strip, finishing } = batch(moving, materials);
@@ -219,6 +220,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         for(const y of [1.487,1.855,2.862])box(rubber,x,y,z,.068,.036,.365);
         strip(pane,[[x,1.502,z-.17],[x,1.502,z+.17]],[[x,2.847,z-.17],[x,2.847,z+.17]],'glass');
         gasket(strip,side,1.564,z,.34,1.502,2.847,.034,!near);
+        lights.push({side,left:z-.155,right:z+.155,base:1.505,top:2.844});
         box(0x42474c,side*1.599,1.225,z,.006,.173,.573);
         box(steel,side*1.599,1.117,z,.008,.024,.607);
         if (near) {
@@ -269,7 +271,8 @@ export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAV
 export function* buildCar(materials: Materials, near: boolean, i: number, doors: number[]) {
   const cabEnd = i===0 ? 1 : i===3 ? -1 : 0;
   const body = new T.Group(),
-    kit = batch(body, materials);
+    kit = batch(body, materials),
+    lights: Opening[] = [];
   const { box, strip, grid } = kit;
   const start = cabEnd === -1 ? -10.08 : cabEnd ? -10.6 : -10.655,
     end = cabEnd === 1 ? 10.08 : cabEnd ? 10.6 : 10.655;
@@ -334,6 +337,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
           'glass',
         );
         gasket(strip,side,1.531,c,step-.418,1.845,2.8,.061,!near);
+        lights.push({side,left:c-step/2+.215,right:c+step/2-.215,base:1.85,top:2.795});
         box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
         box(orange,side*1.59,1.731,c,.010,.038,step-.3);
         if (near) {
@@ -384,7 +388,9 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
   if (cabEnd) cab(kit, cabEnd, near);
   const partition=near&&cabEnd?cabPartition(body,materials,cabEnd):undefined;
   yield* kit.finishing();
-  return { body, shell: body, partition, open: yield* slidingDoors(body, materials, near, doors) };
+  const open = yield* slidingDoors(body, materials, near, doors, lights);
+  if (near) letIn(body, 1.531, lights);
+  return { body, shell: body, partition, open };
 }
 
 // Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its

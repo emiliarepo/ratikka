@@ -94,10 +94,10 @@ const legFolds=(t:number)=>.07+.6*bump(t,.12,.06)+.75*bump(t,THIGH+.01,.07)+1.1*
 const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(Math.sin(a)))+.75*bump(y,.31,.09)*Math.abs(Math.sin(a))**3+.25*bump(y,-.05,.05)
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
-/** The whole person as one mesh, standing straight with the arms a little out. */
-export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):Form{
+/** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
+export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,spare=false):Form{
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
-  const clay=new Clay(),near=detail===2
+  const clay=new Clay(),near=detail===2,fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
   const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
@@ -161,8 +161,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
 
   // Trunk and sleeves share their points round the armholes.
   function top(){
-    const extra:number[]=near&&!cut.quilt&&!furry&&look.top!=='towel'&&look.pattern==='plain'?[.22,.16,.105,.058,.014]:[]
-    const last=cut.hem,step=near?.055:detail?.1:.2
+    const extra:number[]=fine&&!cut.quilt&&!furry&&look.top!=='towel'&&look.pattern==='plain'?[.22,.16,.105,.058,.014]:[]
+    const last=cut.hem,step=fine?.055:near?.07:detail?.1:.2
     for(let y=-.09;y>last+.05;y-=step)extra.push(y)
     // The cloth and its inside bend alike at the hem.
     if(last<-.12)extra.push(last+.03)
@@ -365,7 +365,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       }
     }else if(cut.front==='zip'){
       tape(-.081,.081,ys,.004,()=>shade(main,.43))
-      if(near){
+      if(fine){
         // Folded placket either side of the teeth and a flat metal pull.
         for(const s of [-1,1])tape(s*.092-.027,s*.092+.027,ys,.008,()=>shade(main,1.14))
         tape(-.026,.026,[.446,.438,.417,.412],.015,k=>ink(k===1?0xa9a79f:0x6b6c6d))
@@ -600,7 +600,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const a=ring([-.064,.053,.176,.069],sole),b=ring([-.09,.052,.174,.068],shade(sole,.46))
     clay.sheet([edge,a,b],true)
     clay.lid(b,[x0,0,-.05],shade(sole,.6),on)
-    if(!near||slip||look.shoes==='shoes'&&look.form>.5)return
+    if(!fine||slip||look.shoes==='shoes'&&look.form>.5)return
     // Laces cross over the tongue, from the ankle to where the toes begin.
     const lace=sporty?sole:shade(colour,.45),over=(t:number)=>{
       const [y0,,f0]=rows[Math.floor(t)],[y1,,f1]=rows[Math.floor(t)+1],u=t%1
@@ -625,7 +625,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const a=i*2*Math.PI/m
       return clay.vertex(put(x+side*rx*Math.sin(a),t,z-rz*Math.cos(a)),shade(colour,tone),skin)
     })
-    if(!near){
+    if(!fine){
       const m=detail?6:4,rows=[ring(-.045,0,.021,0,.026,m,on('fore','hand',0)),ring(.03,0,.019,-.002,.04,m,palm),
         ring(.085,-.004,.016,0,.039,m,on('hand','fingers',.5))]
       if(detail){
@@ -815,7 +815,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   else buildRuff(clay,suit,detail,surface,TORSO,!furry)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))
   if(suit)buildSuitHead(clay,suit,(seated?1.02:1.12)*look.head*lerp(1,look.height,.35),detail)
-  else if(!omit.head)clay.of('skin',()=>buildHead(clay,look,detail))
+  else if(!omit.head)clay.of('skin',()=>buildHead(clay,look,detail,spare))
   if(suit)buildTail(clay,suit,detail,seated)
   if(furry){
     buildCoat(clay,furry,detail,surface,skinAt)

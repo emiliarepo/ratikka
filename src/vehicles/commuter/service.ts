@@ -13,7 +13,7 @@ export function runningTrain(...args:Parameters<typeof runningTrainSteps>){
   return complete(runningTrainSteps(...args))
 }
 export function* runningTrainSteps({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
-  const {room,trim,nose}=trainTypes[stock],{lengths,centres,seats,floorAt,doorCentres}=room
+  const {room,trim,nose,leaf}=trainTypes[stock],{lengths,centres,seats,floorAt,doorCentres}=room
   const eye=trainSeat(stock),sections=lengths.map(length=>({length,group:new T.Group()}))
   const train=yield* trainSteps({stock,line,destination,number,detail:detail==='high'?1:0},sections.map(s=>s.group))
   const desk=detail==='high'?trainDesk(sections,stock,trainTypes[stock],{line,destination},
@@ -33,7 +33,7 @@ export function* runningTrainSteps({line,destination,detail,number}:Service & {n
       group.worldToLocal(local.copy(freeEye))
       return Math.abs(local.x)<1.6&&Math.abs(local.z)<length/2&&local.y>.5&&local.y<3.9
     })
-    if(visible)rooms??=saloon(sections,room,trim)
+    if(visible)rooms??=saloon(sections,room,trim,leaf)
     desk?.visible(visible)
     for(const shell of train.shells)shell.visible=!visible
     rooms?.visible(visible)

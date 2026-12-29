@@ -10,7 +10,7 @@ import type {createWalkers} from '../life/walkers/index.js'
 import type {StreetPerson} from '../life/people/index.js'
 import type {Spot} from '../life/walkers/windows.js'
 import {browsers,counterOf,isMarket,layMarket,sellerOf,TENT,trading,type Goods,type Name,type Plaza,type Stall} from '../town/streets/market/index.js'
-import {shapeOf,tent,wares} from '../town/streets/market/shapes.js'
+import {farTent,shapeOf,tent,wares} from '../town/streets/market/shapes.js'
 import type {CityView} from './city.js'
 
 /** Metres of the map in one file of names, and how near a square has to be before it is looked up and laid out. */
@@ -18,6 +18,9 @@ const FILE=1024,AHEAD=260
 /** Two names this near each other belong to the same square. */
 const SAME=160
 const MOST=44
+/** Metres to which a phone draws the poles and folds of a tent. */
+const FOLDS=40
+type Part=Goods|'tent'|'far tent'
 interface Square {name:Name;stalls?:Stall[];job?:ReturnType<typeof layMarket>;walkers?:unknown;change?:number;open:Set<Stall>;hour:number}
 
 function namesOf(raw:unknown):Name[]{
@@ -36,11 +39,11 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
   /** Files on their way. The pool has to look again when they are here. */
   let coming=0
   group.name='Market'
-  const made=new Map<Goods|'tent',T.InstancedMesh>()
-  const pool=(kind:Goods|'tent')=>{
+  const made=new Map<Part,T.InstancedMesh>()
+  const pool=(kind:Part)=>{
     let mesh=made.get(kind)
     if(!mesh){
-      const shape=shapeOf(kind==='tent'?tent:wares[kind]).mesh(material,kind)!
+      const shape=shapeOf(kind==='tent'?tent:kind==='far tent'?farTent:wares[kind]).mesh(material,kind)!
       mesh=new T.InstancedMesh(shape.geometry,material,MOST)
       mesh.name=kind
       mesh.receiveShadow=true
@@ -94,7 +97,7 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
     }
     if((eye.x-x)**2+(eye.z-z)**2>80**2)fresh=true
     x=eye.x;z=eye.z
-    const until=performance.now()+(fresh?25:.8),reach=compact?95:170,detail=compact?34:70
+    const until=performance.now()+(fresh?25:.8),reach=compact?95:170,detail=compact?20:70
     let more=coming>0||arrived
     arrived=false
     near=[]
@@ -143,7 +146,7 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
       bounds.radius=3+d*.055
       if(!clip.intersectsSphere(bounds))continue
       matrix.makeRotationY(Math.atan2(stall.fx,stall.fz)).setPosition(stall.x,stall.y,stall.z)
-      const cover=pool('tent')
+      const cover=pool(compact&&d>FOLDS?'far tent':'tent')
       // Some have been out in the sun for many summers.
       cover.setColorAt(cover.count,tint.setScalar(.86+.14*(stall.seed%17)/16))
       cover.setMatrixAt(cover.count++,matrix)

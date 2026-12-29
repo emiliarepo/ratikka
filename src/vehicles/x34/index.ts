@@ -126,7 +126,7 @@ export function* x34Steps({
     }, 1.39);
     desk.position.z = tip;
     a.add(desk);
-    return { desk, screen: dashboard(a, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
+    return { desk, screen: dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
   }
   yield;
   const controls = low ? null : cab();

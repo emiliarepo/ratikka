@@ -1,4 +1,5 @@
 import {seating} from '../saloon/portraits.js'
+import {letIn,type Opening} from '../saloon/sunlight.js'
 import * as T from "three";
 import { Rounds, needsWipers } from "../../core/rounds.js";
 import {
@@ -45,7 +46,8 @@ export function createTram({
   const kit = batch(body, m),
     { box, rod, panel, quad } = kit;
   const pivots: T.Group[] = [],
-    leaves: { g: T.Group; t: number }[] = [];
+    leaves: { g: T.Group; t: number }[] = [],
+    lights: Opening[] = [];
   function hinge(name: string, x: number, y: number, z: number) {
     const g = new T.Group();
     g.name = name;
@@ -136,8 +138,10 @@ export function createTram({
       s === 1
         ? [-4.67, -3.47, -2.27, -1.07, 0.13, 0.8, 1.47, 2.54, 3.61, 4.67]
         : [-4.67, -3.47, -2.27, -1.07, 0.13, 1.33, 2.53, 3.73, 4.79, 5.82];
-    for (let i = 1; i < cuts.length; i++)
+    for (let i = 1; i < cuts.length; i++) {
       bay(s, cuts[i - 1], cuts[i], s < 0 && i % 2 === 1 && i < 9);
+      lights.push({ side: s, left: cuts[i - 1] + 0.098, right: cuts[i] - 0.098, base: 1.66, top: 2.68 });
+    }
     if (s < 0) box(red, -1.118, 2.18, -5.245, 0.064, 1.08, 1.15);
     for (const y of [1.579, 2.824, 2.868, 0.86, 0.906]) {
       if (low && y !== 1.579) continue;
@@ -224,6 +228,7 @@ export function createTram({
       const g = hinge("door", 1.117, 0, z + t * 0.565),
         k = batch(g, m);
       leaves.push({ g, t });
+      lights.push({ side: 1, left: z + t * 0.283 - 0.15, right: z + t * 0.283 + 0.15, base: 1.69, top: 2.59 });
       k.box(red, 0, 1.053, -t * 0.282, 0.064, 1.264, 0.564);
       k.box(red, 0, 2.66, -t * 0.282, 0.064, 0.12, 0.564);
       for (const u of [0.057, 0.507])
@@ -550,6 +555,7 @@ export function createTram({
   w.box(black, 0, 0.61, -0.012, 0.025, 0.66, 0.021);
   w.finish();
   const seats = low ? [] : saloon(kit);
+  if (!low) letIn(body, 1.12, lights, -4.95);
   kit.finish();
   const desk = low ? undefined : pubCab(),
     instruments = desk && dials(desk, [spec.driver.x, 0, 0], pubPanel, 50);

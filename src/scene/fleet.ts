@@ -6,6 +6,7 @@ import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
+import {passengersIn,sunOnPeople} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
 import {tramSteps} from '../vehicles/artic/index.js'
@@ -181,7 +182,7 @@ export class Fleet{
     this.group.name='vaunut'
     this.carriages=createLife(undefined,light=>{
       const side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun)
-      light.directDiffuse.mulAssign(.46)
+      light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
@@ -277,6 +278,7 @@ export class Fleet{
       }
       this.carriages.group.visible=true
       this.carriages.setLamps(lampLevel(ctx.night))
+      if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.
         unseen:ahead&&(({x,y,z})=>(x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z< -2.5)})

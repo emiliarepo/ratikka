@@ -7,12 +7,13 @@ import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dF
 import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter,type Light} from '../../render/gpu/lit.js'
-import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
+import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {cover,leather,piping} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
+import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -36,9 +37,8 @@ const paneRay=()=>{
   return normalize(ray.add(vec3(0,sin(floor(place.z.mul(.61)).mul(31.7)).mul(.008),0))).toVar()
 }
 const sideView=(ray:Node<'vec3'>)=>initialLevel.detail===2?glazing(ray,positionWorld):vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
-const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
+const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
-  const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
     fromInside(sum)
@@ -90,16 +90,15 @@ const coat=Fn(()=>{
 })()
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
-// Project the sun into the rotating section. Each vehicle supplies its own
-// sill and lintel heights. The repeated mullions use a common pitch.
+// A phone lets the sun in through an even row of windows, one after another along the car.
 const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
-const windowLight=Fn(()=>{
+const evenSun=Fn(()=>{
   const side=abs(localSun.x).max(.06)
   const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
   const at=place.yz.add(localSun.yz.mul(travel))
   const reach=smoothstep(3,6,travel).oneMinus().mul(smoothstep(.06,.32,side))
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
-  return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
+  return vec3(2.9,2.38,1.64).mul(sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky))
 })
 // Two diffusers run parallel to the aisle. Integrate their spread across
 // the seats and the arch of the ceiling in the car's own frame.
@@ -125,7 +124,8 @@ const saloon=seen((sum,light)=>{
   If(surface.greaterThan(PANE-.5),()=>glazed(()=>{sum.assign(cabGlass(falling(light),lamps))},()=>{
     // The low-detail panes share the shader of every cab surface.
     // Keep the live side reflection on the separate close-up glass.
-    const street=(ray:Node<'vec3'>)=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
+    const ray=paneRay(),street=vec3(0).toVar(),still=calm.greaterThan(.5)
+    If(frontFacing.or(still),()=>{street.assign(vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir))})
     const outside=falling(light).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
@@ -134,12 +134,11 @@ const saloon=seen((sum,light)=>{
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
     a.assign(.7)
-    If(calm.greaterThan(.5),()=>{
+    If(still,()=>{
       // The X34 has a continuous, slightly tinted glass wall. Keep its
       // reflection independent of the specular lighting on its body.
-      const ray=paneRay()
-      sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
-    }).Else(()=>outer(sum,false,street))
+      sum.assign(street.mul(vec3(.65,.77,.84)).mul(openSky))
+    }).Else(()=>outer(sum,false,ray,()=>street))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
@@ -149,10 +148,12 @@ const saloon=seen((sum,light)=>{
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
     sum.addAssign(rgb.mul(fill).mul(vec3(1,.96,.89)))
+    // Its own map of shadows is too coarse for a window. The sun comes in below, through the panes.
+    if(!initialLevel.compact)sum.subAssign(light.directDiffuse.add(light.directSpecular).add(light.indirectDiffuse.sub(indoors(light.indirectDiffuse))).mul(roofed))
     // The sun map covers 74 mm per texel, wider than a key. Model
     // diffuse cabin light on the desk and controls, retaining a soft direct accent.
     If(surface.greaterThan(2.5).and(surface.lessThan(3.5)),()=>{
-      sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.36))
+      sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(initialLevel.compact?.36:roofed.oneMinus().mul(.36)))
       sum.addAssign(rgb.mul(.088).mul(daylight))
     })
     const cloth=threads
@@ -215,7 +216,7 @@ const saloon=seen((sum,light)=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
       const under=below.mul(smoothstep(.32,.68,abs(p.x)))
       sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      const beams=rgb.mul(vec3(2.9,2.38,1.64).mul(windowLight()).add(vec3(2.7,2.09,1.42).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
+      const beams=rgb.mul((initialLevel.compact?evenSun():sunBeam).add(vec3(2.7,2.09,1.42).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
       // White panels keep their joints in the sun.
       sum.addAssign(beams.div(beams.mul(.3).add(1)))
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
@@ -272,5 +273,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight),glass:steady(glass,atlas,daylight)}
+  return {paint:steady(paint,atlas,daylight,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight)}
 }

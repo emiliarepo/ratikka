@@ -1,5 +1,6 @@
 import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
+import { letIn, type Opening } from '../saloon/sunlight.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import type { CarSection, Materials, Move } from './panels.js';
@@ -49,8 +50,9 @@ export function sides(
     [-2.025, -0.76, d, 2.025, end],
     [-3.67, e, -0.477, 1.137, 2.75, f],
   ];
+  const lights: Opening[] = [];
   for (const s of [-1, 1]) {
-    wall(b, section, i, s, start, end, s === 1 ? right[i] : left[i], materials, low, moves);
+    wall(b, section, i, s, start, end, s === 1 ? right[i] : left[i], materials, low, moves, lights);
     if (i === 1) {
       if (!low && s === 1) {
         // Original wheelchair pictogram on the accessible entrance.
@@ -125,6 +127,7 @@ export function sides(
       );
     }
   }
+  if (!low) letIn(section.group, 1.13, lights, i === 1 ? 0 : i === 0 ? -2.61 : 2.61);
   roof(b, i, start, end, low);
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
