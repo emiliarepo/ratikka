@@ -2,21 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {Object3D} from 'three'
 
-// What a phone pays for a car near by and far away: thousands of triangles, kB of meshes, of textures and of shaders, and
-// how many fragment shaders. A phone that runs out of memory loses the whole picture, so these only ever go down.
+// What a phone pays for a car: thousands of triangles, kB of meshes, of textures and of shaders, and how many fragment
+// shaders. A phone that runs out of memory loses the whole picture, so these only ever go down.
 type Cost=readonly [triangles:number,meshes:number,textures:number,shaders:number,programs:number]
-const most:Record<string,readonly [near:Cost,far:Cost]>={
-  x54:[[124.1,5141,4596,142,10],[16.6,1047,1136,79,5]],
-  x34:[[72.1,3595,4596,140,10],[10.4,697,1136,79,5]],
-  valmet:[[61.8,3132,5296,140,10],[6.5,400,1136,80,6]],
-  sparakoff:[[46.5,2672,8070,77,10],[3.1,219,2050,34,6]],
-  M300:[[159.4,8625,3774,145,10],[28,2005,2564,33,5]],
-  M200:[[160.2,8579,3861,145,10],[13.6,972,1762,33,5]],
-  M100:[[175.1,8804,3206,145,10],[13.4,960,1762,33,5]],
-  sm2:[[91.7,6454,6080,102,9],[6,628,2052,20,3]],
-  sm4:[[96.9,6901,6431,102,9],[7.1,741,2052,20,3]],
-  sm5:[[119.8,8797,7814,102,9],[10.6,1091,2052,20,3]],
-  sm7:[[125.9,10079,7104,102,9],[8.3,847,2052,20,3]]}
+// The street sees no driver's cab.
+type Costs=Record<string,Cost>
+const inside:Costs={
+  x54:[123.6,5134,4596,142,10],x34:[71.8,3588,4596,140,10],valmet:[61.8,3132,5296,140,10],sparakoff:[46.5,2672,8070,77,10],
+  M300:[159.4,8625,3774,145,10],M200:[160.2,8579,3861,145,10],M100:[175.1,8804,3206,145,10],
+  sm2:[91.7,6454,6080,102,9],sm4:[96.9,6901,6431,102,9],sm5:[119.8,8797,7814,102,9],sm7:[125.9,10079,7104,102,9]}
+const outside:Costs={
+  x54:[86.3,4453,2672,121,8],x34:[53.1,2907,2672,118,8],valmet:[51.6,2759,4272,122,9],sparakoff:[33.5,2191,6146,56,8],
+  M300:[117.7,7849,2750,126,9],M200:[129.3,7997,2837,126,9],M100:[125.6,7885,2182,126,9]}
+const afar:Costs={
+  x54:[16.6,1047,1136,79,5],x34:[10.4,697,1136,79,5],valmet:[6.5,400,1136,80,6],sparakoff:[3.1,219,2050,34,6],
+  M300:[28,2005,2564,33,5],M200:[13.6,972,1762,33,5],M100:[13.4,960,1762,33,5],
+  sm2:[6,628,2052,20,3],sm4:[7.1,741,2052,20,3],sm5:[10.6,1091,2052,20,3],sm7:[8.3,847,2052,20,3]}
 
 const noop=()=>{},brush:object=new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:1})},{get:(own,key)=>Reflect.get(own,key)??noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{createElement:()=>({getContext:()=>brush,width:0,height:0})}})
@@ -29,7 +30,7 @@ const {initialLevel}=await import('../web/render/levels.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),pub=await import('../web/vehicles/sparakoff/index.js')
 const {createMetroTrain}=await import('../web/vehicles/m300/index.js'),{runningTrain}=await import('../web/vehicles/commuter/service.js')
-const {trains}=await import('../web/vehicles/train-type.js')
+const {trains}=await import('../web/vehicles/train-type.js'),{enter}=await import('../web/vehicles/desk/driver.js')
 
 type Cars=Record<string,(far:boolean)=>Object3D>
 const detail=(far:boolean)=>far?'low':'high'
@@ -84,8 +85,10 @@ async function drawn(car:Object3D){
 }
 
 assert.ok(initialLevel.compact)
-for(const [name,both] of Object.entries(most))for(const [i,limit] of both.entries())test(`a phone draws no more of the ${name} ${i?'far away':'near by'} than it did`,async()=>{
-  const car=cars[name](i>0),cost=[...meshes(car),...await drawn(car)]
+for(const [where,most] of Object.entries({inside,outside,afar}))for(const [name,limit] of Object.entries(most))test(`a phone draws no more of the ${name} from ${where} than it did`,async()=>{
+  const car=cars[name](where==='afar')
+  enter(where==='inside'?car:null)
+  const cost=[...meshes(car),...await drawn(car)]
   for(const [i,what] of ['thousand triangles','kB of meshes','kB of textures','kB of shaders','fragment shaders'].entries())
     assert.ok(cost[i]<=limit[i],`${name}: ${cost[i].toFixed(1)} ${what}, at most ${limit[i]}. All: ${cost.map(n=>n.toFixed(1)).join()}`)
 })
