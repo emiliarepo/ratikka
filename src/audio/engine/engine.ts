@@ -200,10 +200,10 @@ export class Engine{
     // What the walls of the car keep out of it still fills the street.
     const open=1/Math.max(.05,w[W.shell])
     for(let i=0;i<this.voices;i++){
-      const o=VOICE_AT+i*VOICE,slot=this.slots[i],{voice}=slot,id=now[o],same=id===slot.id
-      if(!same&&voice.silent)slot.become(id,now[o+S.kind])
+      const o=VOICE_AT+i*VOICE,slot=this.slots[i],{voice}=slot,id=now[o],kind=now[o+S.kind]
+      if((id!==slot.id||kind!==slot.kind)&&voice.silent)slot.become(id,kind)
       if(!slot.id){voice.straight.fill(0);continue}
-      const wanted=slot.id===id
+      const wanted=slot.id===id&&slot.kind===kind
       let sound:Float32Array=nowhere
       if(wanted){
         sound=kinds[slot.kind]==='tram'?this.trams[now[o+S.machine]].parts[now[o+S.part]]:slot.render(now,o,w)

@@ -32,6 +32,10 @@ test('every vehicle starts, runs and stops without clipping or a broken number',
     assert.ok(level(left,4,5)>level(left,0,.3)+8,stock)
   }
 })
+test('a place goes on when a tram in it gives way to a car of the same number',()=>{
+  const {left}=hear(2,t=>({view:'walk',placed:t<1?undefined:[car(3,4,9)]}))
+  assert.ok(level(left,1.5,2)>-60)
+})
 test('mute is silence at once',()=>{
   const {left,right}=hear(2,t=>({view:'cab',speed:12,traction:1,muted:t>=1}))
   assert.ok(level(left,.5,1)>-60)
