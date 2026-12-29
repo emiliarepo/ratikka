@@ -80,7 +80,7 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     facing.assign(normalize(smooth.sub(vec3(slope.x,0,slope.y))))
     // A white heap under a white sky shows its form only by its own shade: little light reaches the hollows, and one side faces the sun.
     const hollow=smoothstep(-.05,.42,crown.mul(.4).add(lump.z.mul(.35)).add(crumb.z.mul(.25)))
-    shade.assign(hollow.mul(.42).add(.6).mul(facing.y.mul(.45).add(.6)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.45).add(1)).mul(fine.y.mul(.1).add(.95)))
+    shade.assign(hollow.mul(.32).add(.76).mul(facing.y.mul(.4).add(.66)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.45).add(1)).mul(fine.y.mul(.1).add(.95)))
     const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.75)
     const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.6)
     const dirt=max(low,specks).toVar()
