@@ -111,11 +111,12 @@ function createSkyline({skyMid,night,snow,awake,shutter}:WeatherUniforms['u']){
       // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
       const top=float(levels),cornice=smoothstep(top.sub(.55),top.sub(.05),st.y),plinth=float(1).sub(smoothstep(0,.55,st.y))
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
-      paint.assign(mix(paint,mix(vec3(.085,.146,.204),skyMid,.32),glass.mul(.69)))
+      paint.assign(mix(paint,vec3(.05,.066,.08),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)).add(skyMid.mul(glass.mul(.09))))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
-      paint.assign(mix(paint,mix(paint,skyMid,.14),float(1).sub(snow)))
+      // What a roof or a pane mirrors is light of its own. In the paint, the sun would light the blue of the sky once more.
+      lit.assign(skyMid.mul(float(1).sub(snow).mul(.035)))
       paint.assign(mix(paint,vec3(.73,.803,.86),snow.mul(.86)))
     })
     return paint
