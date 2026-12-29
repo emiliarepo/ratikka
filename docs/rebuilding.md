@@ -92,6 +92,8 @@ python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
 python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
 ```
 
+The `93488413` package used `8989dc35` for the ground at Parkkitie and Ilmala. The final wall fit ran again without the path buffer. Where walls and shelves matched, the previous fit could be reused. Eight small areas kept the previous ground and walls after inspection, including the shore near Kaapelitehdas. The [wall check](map-checks.md) still flagged 436 samples along 64.58 m of wall against `8989dc35`. The largest rise was a sloping grass bank. All 19,262 tiles met at their edges.
+
 The `8989dc35` package kept seven western tiles from `d26b4353` because fitting paths to the ground cut pits up to 100 m deep.
 
 The `d26b4353` package used the in-build restoration passes and kept one tile from `99ebf5af`. Levelling the parking aisle at Malminkartano left a 2.32 m step on the adjoining driveway. For this package only, `tiles/-23_-50.rc` and its inventory hash came from the released city. All eight neighbouring tiles matched the release. Both centre walks passed again, and all 19,262 tiles met at their edges.
