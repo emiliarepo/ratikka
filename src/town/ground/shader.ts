@@ -53,7 +53,7 @@ const hold=(name:string)=>property('float',name)
 const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
   granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),ice:hold('groundIce'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
-  soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
+  soaked:hold('groundSoaked'),dried:hold('groundDried'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
@@ -213,6 +213,7 @@ export function createGround(u:GroundUniforms){
     look.ice.assign(0)
     look.tar.assign(0)
     look.flood.assign(0)
+    look.dried.assign(0)
     moisture.assign(0)
     look.tone.assign(.5)
     look.recess.assign(0)
@@ -512,6 +513,14 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.93,1))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
         If(water.greaterThan(0),()=>{
+          // After rain a street dries in patches: first where tyres carry the water off and below the trees,
+          // last in the joints and along the kerb. Below a roof it never got wet.
+          const lee=initialLevel.compact?float(0):rutAt(p).b.add(speck.sub(.5).mul(.16)).toVar()
+          const late=patina.sub(.5).mul(.75).add(speck.sub(.5).mul(.24)).add(recess.mul(.34)).add(max(gutter,drainage).mul(.3)).sub(polish.sqrt().mul(.42)).add(.52)
+          const from=mix(late.clamp(.1,.9),1.1,u.falling).sub(lee.mul(mix(.3,1.05,u.falling)))
+          look.dried.assign(max(smoothstep(-.05,.05,one.sub(rain).sub(from)),smoothstep(.68,.8,lee)).mul(detail))
+          // Once the film is gone, what is still damp stays dark.
+          albedo.mulAssign(one.sub(smoothstep(0,.35,one.sub(rain)).mul(water).mul(one.sub(look.dried)).mul(one.sub(snow)).mul(detail).mul(.44)))
           const level=rain.mul(.68).add(patina.sub(.5).mul(.42))
           const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
           If(asphalt,()=>{
@@ -523,7 +532,7 @@ export function createGround(u:GroundUniforms){
             const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
             depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
           })
-          look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail))
+          look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail).mul(one.sub(look.dried)))
         })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
@@ -804,9 +813,9 @@ export function createGround(u:GroundUniforms){
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
     If(high.not().and(asphalt.not()),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
-    const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried)))
+    const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried))).mul(one.sub(look.dried))
     // Paving close by carries a film with the street in it instead.
-    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
+    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0).mul(one.sub(look.dried)))
     If(asphalt,()=>{
       look.soaked.mulAssign(look.flood.mul(.5).add(.5))
       rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
@@ -942,7 +951,7 @@ export function createGround(u:GroundUniforms){
         .ElseIf(id.equal(25),finish(.52,.30))
         .Else(finish(.86,.06))
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
-        const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow))
+        const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(one.sub(look.dried))
         const damp=max(look.flood,max(select(asphalt,0,puddle),wet.mul(.85))).toVar()
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))

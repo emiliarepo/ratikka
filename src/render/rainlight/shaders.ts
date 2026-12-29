@@ -183,6 +183,8 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
+  // After the rain the sky is far brighter than the street. Seen from above, water then shows the dark stone below it.
+  shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
   const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
