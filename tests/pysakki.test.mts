@@ -17,6 +17,26 @@ const paths={bridges:[],platforms:[d]}
 const ground=new Ground({cells:[]},paths)
 const route=new Route(d.track,{length:60,first:0,last:60,stops:[d],points:Array.from({length:61},(_,x)=>[x,5,0]),speed:Array(61).fill(25)})
 
+test('only the warning ribs rise above the platform, including on the ramps',()=>{
+  for(const side of [1,-1] as const){
+    const track=createTrack({'12-0':route},{platforms:[{...d,track:'12-0',side,name:'Test'}]},{nextAt:()=>[]})
+    track.prepare({x:d.s,z:300},Infinity)
+    const island=track.stops.getObjectByName('island Test') as Mesh
+    const p=island.geometry.getAttribute('position'),uv=island.geometry.getAttribute('uv')
+    assert.equal(p.count,uv.count)
+    let raised=0
+    for(let i=0;i<p.count;i++){
+      const along=p.getX(i)-d.start,across=side*p.getZ(i)-1.35
+      const lift=p.getY(i)-5-platformHeight(along,d.end-d.start)
+      if(lift<.00001)continue
+      assert.ok(across>=.23&&across<=.52,`extra face at ${along}, ${across}`)
+      assert.ok(Math.abs(lift-.006)<.00001)
+      raised++
+    }
+    assert.ok(raised>0)
+  }
+})
+
 test('short kerb has five flat Valmet landings and a continuous walking strip',()=>{
   for(const p of boardingPoints(valmetSections(route,d.s))){
     const q=ground.surface(p.x,p.z+.35)
