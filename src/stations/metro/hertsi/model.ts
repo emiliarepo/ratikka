@@ -1,6 +1,6 @@
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
-import {complete} from '../../../core/works.js'
+import {complete,type Steps} from '../../../core/works.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageEscalators} from '../../parts/access/passage.js'
@@ -89,7 +89,11 @@ function drawSign(c:CanvasRenderingContext2D,title:Message,h:number){
   fitText(c,title,512,h*.51,966)
 }
 
-export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all',
+export function createHerttoniemiStudy(...args:Parameters<typeof herttoniemiSteps>){
+  return complete(herttoniemiSteps(...args))
+}
+
+export function* herttoniemiSteps(quality:'light'|'high',surface:Surface='all',
     fitted?:typeof hertsiArtEdge,hasCorridorRails=false){
   const high=quality==='high',group=new Group()
   const crowdObstacles:Obstacle[]=[]
@@ -109,19 +113,20 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   group.name='Herttoniemi · architecture study'
   const maps=finishes(),solid=new Batch(hertsiWorld),glass=new Batch(hertsiWorld),metal=new Batch(hertsiWorld)
   const textures:Batch[]=[]
-  function texture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void,uv?:(p:Point)=>[number,number]){
-    const map=paint(w,h,draw),batch=new Batch(hertsiWorld,map,undefined,uv)
+  function texture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>Steps|void,uv?:(p:Point)=>[number,number]){
+    const map=batchArtwork(w,h,draw),batch=new Batch(hertsiWorld,map,undefined,uv)
     textures.push(batch)
     resources.push(()=>map.dispose())
     return batch
   }
-  const floor=texture(512,512,c=>{
+  const floor=texture(512,512,function*(c){
     c.drawImage(maps.floor.image,0,0)
     c.globalAlpha=.43
     c.drawImage(maps.stone.image,0,0)
     c.globalAlpha=1
     let seed=127
     for(let i=0;i<42000;i++){
+      if(i%3000===2999)yield
       seed=Math.imul(seed,1664525)+1013904223>>>0
       c.fillStyle=i%4?'#40363351':'#fffcf4b0'
       c.fillRect(seed%512,(seed>>>16)%512,1+(i%3)*.33,1)
@@ -290,7 +295,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       prev=next
     }
   }
-  const {face:sign,finish:finishSigns}=signPanels(drawSign)
+  const {face:sign,finishing:finishSigns}=signPanels(drawSign)
   function exitStrip(x:number,y:number,z:number,dir:number){
     sign([x+dir*1.64,y,z],[x-dir*1.64,y,z],.146,dir>0?'← A-B   C →':'← C   A-B →')
   }
@@ -1119,9 +1124,10 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       for(const d of [-1,1])platformSpots(bar,y+.473,centre+d*.942,crown)
     }
   }
-  function lower(){
+  function* lower(){
     posters()
     platformFurniture()
+    yield
     const bands=high?100:64, dx=(east-west)/bands
     const boundary=fitted??hertsiArtEdge
     function floorStrip(a:number,b:number){
@@ -1157,6 +1163,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       }
     }
     for(let i=0;i<bands;i++){
+      if(i&&i%24===0)yield
       const a=west+dx*i,b=a+dx
       // Finer authored slab edges must not multiply signs, posts or wall bays.
       const n=fitted?Math.ceil(dx/.5):1
@@ -1164,7 +1171,9 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       const points=[...Array.from({length:n+1},(_,j)=>a+j*dx/n),...cuts].sort((a,b)=>a-b)
       for(let j=1;j<points.length;j++)floorStrip(points[j-1],points[j])
     }
+    yield
     platformCeiling()
+    yield
     for(let i=1;i<21;i++){
       const x=-91.47+5.23*i
       if(x>-16.8&&x<9.5)continue
@@ -1370,23 +1379,23 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   }
 
   if(surface==='all'||surface==='platform'){
-    lower();lowerC()
+    yield* lower();yield;lowerC();yield
     for(const [a,b,l,r] of [...HERTSI_BANKS.map(bank=>bank.cut),...HERTSI_SHAFTS]){
       for(let x=a+.35;x<b;x+=.85)for(let z=l+.32;z<r;z+=.75)reserve(x,z,.42)
     }
   }
-  if(surface==='all'||surface==='AB')upper('AB')
-  if(surface==='all'||surface==='C')upper('C')
-  for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB'))bank(b)
-  resources.push(wayfinding.finish(local),fixtures.finish(local),finishSigns(group,hertsiWorld))
-  for(const batch of [solid,metal,concreteWall,soffit,...textures])resources.push(batch.finish(group,batch===guard?.94:1))
-  const lamplight=surface==='all'||surface==='platform'?platformLight(group,{length:east-west,world:([x,h,z])=>hertsiWorld([west+x,h+platform,z])},floor.map,'covered',maps.stone):undefined
+  if(surface==='all'||surface==='AB'){upper('AB');yield}
+  if(surface==='all'||surface==='C'){upper('C');yield}
+  for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB')){bank(b);yield}
+  resources.push(yield* wayfinding.finishing(local),yield* fixtures.finishing(local),yield* finishSigns(group,hertsiWorld))
+  for(const batch of [solid,metal,concreteWall,soffit,...textures])resources.push(yield* batch.finishing(group,batch===guard?.94:1))
+  const lamplight=surface==='all'||surface==='platform'?yield* platformLightSteps(group,{length:east-west,world:([x,h,z])=>hertsiWorld([west+x,h+platform,z])},floor.map,'covered',maps.stone):undefined
   if(lamplight)resources.push(lamplight)
   if(surface==='all'||surface==='C'){
-    resources.push(cPlinth.finish(group))
+    resources.push(yield* cPlinth.finishing(group))
     group.children.at(-1)!.name='Herttoniemi C interior glazing plinth'
   }
-  resources.push(glow.finish(group,.35),()=>glowMap.dispose(),shadows.finish(group,.84),()=>shadeMap.dispose(),glass.finish(group))
+  resources.push(yield* glow.finishing(group,.35),()=>glowMap.dispose(),yield* shadows.finishing(group,.84),()=>shadeMap.dispose(),yield* glass.finishing(group))
   const glazing=group.children[group.children.length-1] as Mesh
   const g=glazing.material as MeshBasicMaterial
   g.transparent=true;g.opacity=.29;g.depthWrite=false;glazing.renderOrder=3

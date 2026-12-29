@@ -1,4 +1,5 @@
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {complete} from '../../../core/works.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
@@ -161,7 +162,7 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
   }
 }
 
-function information(group:Group,b:Batch,ceil:number){
+function* informationSteps(group:Group,b:Batch,ceil:number){
   const y=platformY
   const height=1704
   const map=batchArtwork(1024,height,c=>{
@@ -242,11 +243,11 @@ function information(group:Group,b:Batch,ceil:number){
       b.box(x,y+1.68,v,2.71,.033,.077,0xfff6df)
     }
   }
-  const dispose=panel.finish(group)
+  const dispose=yield* panel.finishing(group)
   return ()=>{dispose();map.dispose()}
 }
 
-function trackPanels(group:Group,b:Batch){
+function* trackPanelsSteps(group:Group,b:Batch){
   const art=paint(768,384,c=>{
     c.fillStyle='#153835';c.fillRect(0,0,768,384)
     const leaves=(count:number,base:number,seed:number)=>{
@@ -290,7 +291,7 @@ function trackPanels(group:Group,b:Batch){
       }
     }
   }
-  const dispose=panels.finish(group)
+  const dispose=yield* panels.finishing(group)
   return ()=>{dispose();art.dispose()}
 }
 
@@ -328,7 +329,7 @@ function vending(b:Batch,x:number,z:number){
 /** Station shoulder only: beneath both running beds and the platform edge,
  * bounded by the existing slab and outward retaining side. Native rail and
  * approach lining are separate surfaces. No secondary track or threshold. */
-function ballastShoulder(group:Group,b:Batch,covered:boolean){
+function* ballastShoulderSteps(group:Group,b:Batch,covered:boolean){
   const gravel=typeof document==='undefined'?undefined:paint(512,512,c=>{
     let seed=5011
     const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -356,7 +357,7 @@ function ballastShoulder(group:Group,b:Batch,covered:boolean){
     batch.quad([x,shoulderY,7],[x,shoulderY,13.05],[x,top,13.05],[x,top,7],
       gravel?0xa2978d:0x524a43,[.51,.52,.78,.87],2.25,.23)
   }
-  const dispose=gravel?batch.finish(group):undefined
+  const dispose=gravel?yield* batch.finishing(group):undefined
   return ()=>{dispose?.();gravel?.dispose()}
 }
 
@@ -398,7 +399,11 @@ export type ItisBoardNear=(island:'west'|'east',x:number,baseline:number)=>numbe
 // Separate island footprints, never fill in a track as a shortcut. The
 // third boarding face has art only: no route or authority to board there
 // until the operational geometry supplies its actual tangent.
-export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:ItisBoardNear){
+export function buildItisPlatforms(...args:Parameters<typeof buildItisPlatformsSteps>){
+  return complete(buildItisPlatformsSteps(...args))
+}
+
+export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boarding?:ItisBoardNear){
   const high=quality==='high',b=new Batch(itisWorld)
   const y=platformY,ceil=ceilingY
   const westEdge=.56,eastEdge=15.99
@@ -439,6 +444,7 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     for(const [from,to] of shafts)joints.push(from,to)
     joints.sort((a,b)=>a-b)
     for(let i=1;i<joints.length;i++){
+      if(i%60===0)yield
       const lo=joints[i-1],hi=joints[i],left=front(lo),right=front(hi)
       const shaft=shafts.find(([start,end])=>lo>=start&&hi<=end)
       const inShade=shadows.filter(([x])=>Math.abs(x-lo)<2)
@@ -476,12 +482,13 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
       }
       band(left,right,g,g,0x60594f,b,y-.012)
     }
-    if(deck!==b)finish.push(deck.finish(group))
+    if(deck!==b)finish.push(yield* deck.finishing(group))
   }
 
-  finish.push(ballastShoulder(group,b,!!boarding))
+  finish.push(yield* ballastShoulderSteps(group,b,!!boarding))
   if(boarding)plazaUnderside(b)
   dWellBacking(b)
+  yield
   b.box(77.78,shoulderY,22.07,20.72,y-shoulderY,3,0x736b60)
   b.box(66.55,shoulderY,22.07,1.74,y-shoulderY,3,0x736b60)
   b.box(65.76,y,22.05,.17,streetY-y-.27,2.98,0x786e62)
@@ -494,7 +501,9 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     return [...new Set([a,e,...holes.flatMap(f=>f.slice(idx,idx+2).filter(t=>t>a&&t<e))])].sort((a,b)=>a-b)
   }
   const pitch=bay/7
-  for(let i=-3;piers[0]+(i-.5)*pitch<hi;i++)for(let j=-10;3.78+(j-.5)*pitch<zr;j++){
+  for(let i=-3;piers[0]+(i-.5)*pitch<hi;i++){
+    if((i+3)%16===15)yield
+    for(let j=-10;3.78+(j-.5)*pitch<zr;j++){
     const x=Math.max(lo,piers[0]+(i-.5)*pitch),z=Math.max(zl,3.78+(j-.5)*pitch)
     const u=Math.min(hi,piers[0]+(i+.5)*pitch),v=Math.min(zr,3.78+(j+.5)*pitch)
     if(u<=x||v<=z)continue
@@ -509,6 +518,8 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
         coffer(slab,a,e,s,t,ceil-.32,true)
     }
   }
+  }
+  yield
   for(const [a,e,z] of [[lo,hi,-6.47],[-46.1,65.76,20.605],[68.25,89.3,20.605]]){
     const edges=cuts(a,e,0)
     for(let i=1;i<edges.length;i++){
@@ -538,7 +549,8 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   }
   for(const [x,z] of seats)bench(b,x,z)
   for(const [x,z] of vendingSites)vending(b,x,z)
-  if(typeof document!=='undefined')finish.push(information(group,b,ceil),trackPanels(group,b))
+  yield
+  if(typeof document!=='undefined')finish.push(yield* informationSteps(group,b,ceil),yield* trackPanelsSteps(group,b))
 
   // The photographed separator has a deep green grille, distinct lower
   // yellow guard and a darker horizontal handrail. Retain its old endpoints,
@@ -579,12 +591,12 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
         labels.quad([a,y+2.184,z],[e,y+2.184,z],[e,y+2.449,z],[a,y+2.449,z],0xffffff)
       }
     }
-    finish.push(labels.finish(group),()=>plate.dispose())
+    finish.push(yield* labels.finishing(group),()=>plate.dispose())
   }
-  if(slab!==b)finish.push(slab.finish(group))
-  if(wall!==b)finish.push(wall.finish(group))
-  finish.push(b.finish(group))
-  const lamplight=platformLight(group,{length:134,world:([x,h,z])=>itisWorld([x-46,h+y,z+10])},tile,'covered',stone)
+  if(slab!==b)finish.push(yield* slab.finishing(group))
+  if(wall!==b)finish.push(yield* wall.finishing(group))
+  finish.push(yield* b.finishing(group))
+  const lamplight=yield* platformLightSteps(group,{length:134,world:([x,h,z])=>itisWorld([x-46,h+y,z+10])},tile,'covered',stone)
   if(lamplight)finish.push(lamplight)
   return ()=>{for(const drop of finish)drop()}
 }

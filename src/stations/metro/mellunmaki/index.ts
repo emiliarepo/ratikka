@@ -1,4 +1,4 @@
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Group} from 'three'
 import {Batch,type Obstacle,type Station} from '../../parts/platforms/frame.js'
@@ -322,7 +322,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     cars.push({dispose(){dispose();belt?.dispose()},update(clock:number){car.position.y=lift.y;belt?.update(clock)}})
   }
   const clean=[yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world)]
-  const lamplight=platformLight(group,{world,length},undefined,'covered')
+  const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered')
   if(lamplight)clean.push(lamplight)
   let disposed=false
   return {update(clock:number){for(const car of cars)car.update(clock)},dispose(){

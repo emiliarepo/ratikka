@@ -1,5 +1,5 @@
 import {complete} from '../../../core/works.js'
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
@@ -41,7 +41,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   const screen=new Batch(siiliWorld,maps.screen),gabion=new Batch(siiliWorld,maps.gabion),glass=new Batch(siiliWorld,maps.pane)
   const webs=new Batch(siiliWorld,maps.web)
   const rock=new Batch(siiliWorld,maps.rock)
-  const {face:label,finish:finishLabels}=siiliSigns()
+  const {face:label,finishing:finishLabels}=siiliSigns()
   const box=hard.box.bind(hard)
   const skylights=[[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
     [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const
@@ -364,6 +364,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
     obstacles.push({stationId:SIILITIE,x:xw,z:zw,radius:.4})
   }
 
+  yield
   const overhead=concourseSigns(hard,'Siilitie','Igelkottsvägen')
   overhead.hanging([6.1,1.25],[1,0],deck,2.38,['B','Hissi','Hiss','←'],'platform',3.09)
   overhead.hanging([13.5,.46],[1,0],deck,2.74,['A','Siilitie','Igelkottsvägen','↑'],'platform',3.09)
@@ -371,8 +372,9 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   const [ox,,oz]=siiliWorld([0,0,0])
   signs.position.set(ox,0,oz)
   signs.rotation.y=Math.PI/2-siiliBearing
-  const freeSigns=overhead.finish(signs)
+  const freeSigns=yield* overhead.finishing(signs)
   group.add(signs)
+  yield
   function islandLight(x:number){
     const face=(u:number,h:number,offset:number):Point=>[x+u,deck+h,.355-h*.16+offset]
     for(const side of [-1,1]){
@@ -1167,16 +1169,17 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   for(const f of aroundSiiliLift({start:0,end:bFace,left:hn,right:hp}))
     box((f.start+f.end)/2,bTop-.07,(f.left+f.right)/2,f.end-f.start,2.987,f.right-f.left,painted)
   yield
-  const draw=[hard,tiles,wood,gabion,rock,info,brushed,webs,screen].map(batch=>batch.finish(group))
-  draw.push(glass.finish(group,.89))
+  const draw:(()=>void)[]=[]
+  for(const batch of [hard,tiles,wood,gabion,rock,info,brushed,webs,screen])draw.push(yield* batch.finishing(group))
+  draw.push(yield* glass.finishing(group,.89))
   for(const mesh of group.children.slice(-3,-1)){
     if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
       mesh.material.alphaTest=.45
       mesh.material.alphaToCoverage=true
     }
   }
-  draw.push(finishLabels(group,siiliWorld),shade.finish(group))
-  const lamplight=platformLight(group,{length:islandLength,world:([x,h,z])=>siiliWorld([west+x,h+deck,z])},maps.floor,'open',maps.soffit)
+  draw.push(yield* finishLabels(group,siiliWorld),yield* shade.finishing(group))
+  const lamplight=yield* platformLightSteps(group,{length:islandLength,world:([x,h,z])=>siiliWorld([west+x,h+deck,z])},maps.floor,'open',maps.soffit)
   if(lamplight)draw.push(lamplight)
   group.add(lift.group)
   const probe=eastMeshProbe(group,lift.group)

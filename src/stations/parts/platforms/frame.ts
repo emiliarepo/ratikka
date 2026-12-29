@@ -2,7 +2,7 @@ import {projection,type Projection} from './projection.js'
 import {initialLevel} from '../../../render/levels.js'
 import {storingPanels} from '../../../render/packed.js'
 import {panelSteps} from '../../../render/panels.js'
-import {complete,type Steps} from '../../../core/works.js'
+import {complete,type Work} from '../../../core/works.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 
@@ -192,7 +192,7 @@ export class Batch {
     return complete(this.finishing(group,opacity))
   }
   /** The same mesh, made in steps. */
-  *finishing(group:Group,opacity=1):Steps<()=>void>{
+  *finishing(group:Group,opacity=1):Work<()=>void>{
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
@@ -244,7 +244,7 @@ export class Batch {
   }
 }
 
-export function* finishEach(batches:readonly Batch[],group:Group):Steps<(()=>void)[]>{
+export function* finishEach(batches:readonly Batch[],group:Group):Work<(()=>void)[]>{
   const release:(()=>void)[]=[]
   for(const batch of batches)release.push(yield* batch.finishing(group))
   return release

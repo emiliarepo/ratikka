@@ -1,4 +1,5 @@
 import type {Group} from 'three'
+import {complete} from '../../../core/works.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {signSymbol} from '../../parts/platforms/wayfinding.js'
@@ -84,8 +85,12 @@ function terminalDetails(b:Batch,g:ReturnType<typeof windowBatch>,base:number,hi
   }
 }
 
+export function buildItisInterchange(...args:Parameters<typeof buildItisInterchangeSteps>){
+  return complete(buildItisInterchangeSteps(...args))
+}
+
 // With onStreets, the map has the square and its bus lanes on the roof of the hall, and only what stands there is built.
-export function buildItisInterchange(group:Group,high:boolean,paintPavement=true,onStreets=false){
+export function* buildItisInterchangeSteps(group:Group,high:boolean,paintPavement=true,onStreets=false){
   const y=streetY,base=paintPavement||onStreets?y:y-.35,red=0xb32c27,night=0x472321
   const b=new Batch(itisWorld),g=windowBatch()
   const brick=paintPavement?null:streetPavers()
@@ -205,7 +210,9 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
       b.box(-39.16,road+.008,z+(z<0?-.44:.44),136.32,.006,.136,0xe4ddca)
     }
   }
+  yield
   terminalDetails(b,g,base,high)
+  yield
   for(const z of [-.24,20.78]){
     for(let x=-26.34;x<4;x+=6.74){
       b.box(x,base,z,6.73,y+.223-base,1.108,0xbfb9af)
@@ -239,7 +246,7 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
       }
     }
   }
-  const opaque=b.finish(group),glass=g.finish(group),pavers=brick?deck.finish(group):undefined
+  const opaque=yield* b.finishing(group),glass=g.finish(group),pavers=brick?yield* deck.finishing(group):undefined
   if(typeof document==='undefined')return ()=>{opaque();glass()}
   const map=batchArtwork(640,128*stops.length,c=>stops.forEach(({stand},i)=>{
     const t=i*128
@@ -256,6 +263,6 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
     names.quad([u,h,a],[u,h,e],[u,h+.344,e],[u,h+.344,a],0xffffff,undefined,1,.97/stops.length,
       1-(i+.985)/stops.length)
   }
-  const labels=names.finish(group)
+  const labels=yield* names.finishing(group)
   return ()=>{opaque();glass();labels();map.dispose();pavers?.();brick?.dispose()}
 }

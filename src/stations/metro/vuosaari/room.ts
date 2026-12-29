@@ -1,4 +1,4 @@
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -346,7 +346,7 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
   for(const c of approach.canopies)drawCanopy(solid,c)
   free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
-  const lamplight=platformLight(group,{world,length},undefined,buried?'covered':'open')
+  const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open')
   if(lamplight)free.push(lamplight)
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()

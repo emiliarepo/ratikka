@@ -1,11 +1,13 @@
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
-import {paint,paintNow as draw,signPanels} from '../../parts/platforms/finishes.js'
+import {batchArtwork,paint,signPanels} from '../../parts/platforms/finishes.js'
+
+const rng=(seed:number)=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 
 export function siiliMaterialMaps(){
-  let seed=637132
-  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const tone=(n:number,g=0,b=g)=>'rgb('+n+','+(n+g)+','+(n+b)+')'
-  const floor=draw(512,512,c=>{
+  // Each texture keeps the exact starting LCG state from the original shared stream so its pixels are bit-identical.
+  const floor=batchArtwork(512,512,function*(c){
+    const next=rng(637132)
     c.fillStyle='#585957';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=-1;j<5;j++){
       const n=163+Math.round(next()*13)
@@ -14,28 +16,35 @@ export function siiliMaterialMaps(){
       c.fillStyle=tone(n+7,-2,-8);c.fillRect(x+.7,y+.6,126.6,.7)
     }
     for(let i=0;i<24000;i++){
+      if(i%2000===1999)yield
       const n=88+Math.round(next()*110)
       c.fillStyle=tone(n,-3,-9);c.globalAlpha=.24
       c.fillRect(next()*512,next()*512,next()*1.8+1,1.05)
     }
   })
-  const soffit=draw(512,512,c=>{
+  const soffit=batchArtwork(512,512,function*(c){
+    const next=rng(3841490364)
     c.fillStyle='#33271e';c.fillRect(0,0,512,512)
-    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-      const n=174+Math.round(next()*8),x=i*128+.65,y=j*128+.7
-      c.fillStyle=tone(n,-43,-78);c.fillRect(x,y,127.1,127.1)
-      for(let k=0;k<110;k++){
-        c.fillStyle=tone(n+Math.round(next()*22-10),-40,-74);c.globalAlpha=.15
-        c.fillRect(x+next()*50,y+next()*125,30+next()*44,.4+next()*.42)
+    for(let i=0;i<4;i++){
+      for(let j=0;j<4;j++){
+        const n=174+Math.round(next()*8),x=i*128+.65,y=j*128+.7
+        c.fillStyle=tone(n,-43,-78);c.fillRect(x,y,127.1,127.1)
+        for(let k=0;k<110;k++){
+          c.fillStyle=tone(n+Math.round(next()*22-10),-40,-74);c.globalAlpha=.15
+          c.fillRect(x+next()*50,y+next()*125,30+next()*44,.4+next()*.42)
+        }
+        c.globalAlpha=1
+        c.fillStyle='#59452d'
+        for(const u of [3,124])for(let t=4;t<128;t+=20)c.fillRect(x+u,y+t,.9,.9)
       }
-      c.globalAlpha=1
-      c.fillStyle='#59452d'
-      for(const u of [3,124])for(let t=4;t<128;t+=20)c.fillRect(x+u,y+t,.9,.9)
+      yield
     }
   })
-  const gabion=draw(512,512,c=>{
+  const gabion=batchArtwork(512,512,function*(c){
+    const next=rng(4110152428)
     c.fillStyle='#393834';c.fillRect(0,0,512,512)
     for(let k=0;k<1400;k++){
+      if(k%100===99)yield
       const x=next()*512,y=next()*512,r=3+next()*11
       const value=78+Math.round(next()*56)
       for(const s of [-512,0,512])for(const t of [-512,0,512]){
@@ -55,10 +64,12 @@ export function siiliMaterialMaps(){
       c.fillStyle='#a5a198';c.fillRect(i*32,0,.7,512);c.fillRect(0,i*32,512,.7)
     }
   })
-  const rock=draw(512,512,c=>{
+  const rock=batchArtwork(512,512,function*(c){
+    const next=rng(3117559676)
     c.fillStyle='#484345';c.fillRect(0,0,512,512)
     for(const scale of [92,38,12,4]){
       for(let j=0;j<620000/(scale*scale);j++){
+        if(j%500===499)yield
         const x=next()*512,y=next()*512,v=Math.round(32+next()*138)
         const r=scale*(.48+next()),dy=r*(.45+next())
         c.fillStyle=tone(v,-4,-10);c.globalAlpha=scale>20?.81:.34
@@ -68,14 +79,14 @@ export function siiliMaterialMaps(){
       }
     }
   })
-  const screen=draw(192,96,c=>{
+  const screen=paint(192,96,c=>{
     const shine=c.createLinearGradient(0,0,0,48)
     shine.addColorStop(0,'#eef4ff')
     shine.addColorStop(.24,'#c7cdd3')
     shine.addColorStop(1,'#858d92')
     c.fillStyle=shine;c.fillRect(0,0,192,48)
   })
-  const web=draw(128,96,c=>{
+  const web=paint(128,96,c=>{
     const steel=c.createLinearGradient(0,0,128,0)
     steel.addColorStop(0,'#161c21');steel.addColorStop(.2,'#30353a')
     steel.addColorStop(.83,'#626566');steel.addColorStop(1,'#20252a')
@@ -83,7 +94,7 @@ export function siiliMaterialMaps(){
     c.globalCompositeOperation='destination-out'
     c.beginPath();c.arc(64,48,38,0,2*Math.PI);c.fill()
   })
-  const pane=draw(128,512,c=>{
+  const pane=paint(128,512,c=>{
     const finish=c.createLinearGradient(0,0,0,512)
     for(const [at,tone] of [[0,'#1c222bab'],[.2,'#43362e9a'],[.28,'#422a1e98'],[.34,'#d7eaff44'],
       [.56,'#acb8ca18'],[.58,'#c5ecff4a'],[.61,'#8e9da945'],[.98,'#4346537e']] as const)
@@ -94,7 +105,8 @@ export function siiliMaterialMaps(){
     c.fillStyle='#e3f3ff26'
     for(const x of [6,109,119])c.fillRect(x,0,x===109?8:2,512)
   })
-  const steel=draw(256,512,c=>{
+  const steel=paint(256,512,c=>{
+    const next=rng(1598341220)
     const sheen=c.createLinearGradient(0,0,45,512)
     for(const [at,color] of [[0,'#939998'],[.11,'#e1e2d9'],[.32,'#b2babb'],[.51,'#80898b'],
       [.61,'#979690'],[.82,'#a8a59a'],[1,'#686d6e']] as const)sheen.addColorStop(at,color)
