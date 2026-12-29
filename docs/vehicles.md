@@ -42,13 +42,35 @@ Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/
 
 Estimated: the length of the Ananas, which is two Valmet end sections, its tank and spray nozzles, the width and height of the brush cars, every working speed, all routes and times, and the roof equipment, brush drive and grinding stones in detail. Which lines a car visits on a night is a game choice.
 
+## How a car rides
+
+The track places every body of a car, as it does for doors, boarding, collision and traffic. Then `Springs` in `src/vehicles/springs.ts` moves the drawn bodies on their suspension. Nothing in the game reads that back, and a car that stands ends up exactly where the track has it.
+
+- `src/core/trackbed.ts` holds what the wheels run over: welds, worn joints, points, crossings and long waves in the track. Each belongs to a place on the route, so the same spot knocks the same bogie on every ride. Points come from where shared track ends, and crossings from the packed rail crossings.
+- `src/core/suspension.ts` moves each body up, sideways and in three turns. The driver's real acceleration, the bends and hills under each body and the bed under each bogie drive it, in steps of 1/120 s. It looks the same at 15 and 60 pictures a second.
+- `src/core/balance.ts` is a head or an upper body on such a floor. `src/scene/head.ts` puts the player's eyes there. They keep 70% of the lean and nod out of the view, so the horizon is steadier than the cab.
+- `Fleet.jolts()` lists what the wheels of the player's car ran over in this picture: the kind, bogie, axle, force and place along the car.
+
+| | Tram | Train and Metro |
+| --- | --- | --- |
+| Lean for each m/s² to the side | 1.1° | 0.9°, and a third of the push |
+| Nod under full service braking | 0.4° | below 0.1° |
+| Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
+| Share of a knock that shakes the body | 55% | 26% |
+
+A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
+
+`Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
+
+Check a change with `tests/springs.test.mts`.
+
 ## Cab and seat views
 
 Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle.
 
 The desk takes the lowest fifth of a wide picture. The X54 driver's eye is at (0, 1.9, −2.87) with the view tilted down 0.05 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest. The Metro widens the view until all three screens fit.
 
-Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
 

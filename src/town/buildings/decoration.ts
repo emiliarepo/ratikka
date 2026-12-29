@@ -17,7 +17,7 @@ import {createKarhupuisto} from '../places/karhupuisto/index.js'
 import {createHaakon} from '../places/haakon/index.js'
 import type {Object3D} from 'three'
 import type {Tile} from '../ground/spatial.js'
-import type {Season,SkyUniforms} from '../../render/weather.js'
+import type {Season} from '../../render/weather.js'
 import type {buildingKit} from './index.js'
 import type {Work} from '../../core/works.js'
 
@@ -39,11 +39,11 @@ interface TileDetail {
 
 
 /** Detailed streets share the sky with the window and wall shaders. */
-export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
+export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<typeof createKivitalo>[3]){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
   const quays=createQuays()
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky),createResidential(fronts,city),createRoofs(city),quays,
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky),createResidential(fronts,city,sky?.grains.value),createRoofs(city),quays,
     createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)

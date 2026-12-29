@@ -806,7 +806,7 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,rough:t.scorecard.rough,...handling(t,this.route)}
   }
   /** What keeps the tram from going on between stops, for the people on it to read. */
   get waiting():Wait|undefined{

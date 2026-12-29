@@ -7,8 +7,10 @@ const alloy = 0xb3c2ca,
   trim = 0x46525c,
   shell = 0xd4dcdd,
   ochre = 0xe29b38;
+/** Height of the rails that the hand straps hang from, in metres. */
+export const STRAP = 2.38;
 export function saloon(
-  { box, rod, strip, grid, surface }: Batch, a: number, b: number,
+  { box, rod, strip, grid, surface }: Batch, straps: Batch, a: number, b: number,
   rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
 ) {
   const seat = classic ? 0x337894 : ochre;
@@ -55,12 +57,12 @@ export function saloon(
       box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
       for (let j = -1; j < 2; j++) {
         const p = door.z + j * 0.31;
-        surface(3);
-        rod(trim, [s * 0.412, 2.38, p], [s * 0.412, 2.18, p], 0.014);
-        surface(4);
-        rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p - 0.067], 0.012);
-        rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p + 0.067], 0.012);
-        rod(alloy, [s * 0.412, 2.075, p - 0.067], [s * 0.412, 2.075, p + 0.067], 0.012);
+        straps.surface(3);
+        straps.rod(trim, [s * 0.412, STRAP, p], [s * 0.412, 2.18, p], 0.014);
+        straps.surface(4);
+        straps.rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p - 0.067], 0.012);
+        straps.rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p + 0.067], 0.012);
+        straps.rod(alloy, [s * 0.412, 2.075, p - 0.067], [s * 0.412, 2.075, p + 0.067], 0.012);
       }
     }
     for (const [p, facing] of rows[s]) {

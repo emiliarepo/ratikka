@@ -62,6 +62,25 @@ test('ShiftTracker awards 100% (A) for smooth stops and deducts for emergency br
   assert.deepEqual(new ShiftTracker(route,tracker.save()).summary(),rough)
 })
 
+test('a stop on the full brake costs a little, and one that lets go in time costs nothing',()=>{
+  const line=new Route('soft',{line:'12',length:600,first:0,last:600,points:Array.from({length:601},(_,x):Point=>[x,0,0]),
+    speed:Array<number>(601).fill(60),stops:[{s:0,side:1},{s:600,side:1}]})
+  const stop=(brake:(speed:number)=>number)=>{
+    const cab=new Cab(line,100,{speed:9,holding:false})
+    for(let i=0;i<120*40;i++){
+      cab.step(STEP,{brake:brake(cab.speed)})
+      cab.scorecard.sample(STEP,cab,line)
+    }
+    assert.equal(cab.speed,0)
+    return cab.scorecard
+  }
+  const full=stop(()=>1),eased=stop(v=>v>1.6?.8:Math.max(.15,.4*v))
+  assert.ok(full.rough>.9&&full.rough<=1,`${full.rough}`)
+  assert.equal(eased.rough,0)
+  assert.equal(full.summary().comfort,99)
+  assert.equal(new ShiftTracker(line,full.save()).rough,full.rough)
+})
+
 function atPlatform(){
   const game=tramSession()
   assert.ok(game.train instanceof Cab)
