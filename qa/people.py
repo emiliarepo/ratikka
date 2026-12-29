@@ -36,7 +36,7 @@ VIEWS = {
 TAKE = """async ([v,quality])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,season:v.season,weather:'clear',resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{live:false,quality,season:v.season,weather:'clear',resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
   s.lens.land?.()
   await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.crowd?'exterior':v.facing?'aisle':v.view})
