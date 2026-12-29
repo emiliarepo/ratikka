@@ -229,7 +229,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const u=(2*i/(n-1)-1)*.985,a=Math.abs(u)
       const top=a>.42?lerp(.046,.106,ease((a-.42)/.53)**1.25):.0415-.004*bump(u,0,.2)
       const bottom=full?-.036:-.011,y=lerp(bottom,top,v),edge=Math.sin(Math.PI*Math.min(.97,Math.max(.04,1-v)))**.6
-      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.3+.7*edge)*(1-.9*a*a)
+      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.15+.85*Math.min(edge,ease((1-v)/.7)))*(1-.9*a*a)
       const q=outward(p,t),hang=Math.min(0,y+.01)
       return clay.vertex(put([q[0]*(1+hang*4),q[1]+hang,q[2]-t*.4-hang*.15]),shade(colour,lerp(1.05,.72,ease((.02-y)/.04))),onHead,u*.09,v===1?.97:v>.8?.6:v>.6&&!full?.3:v===0?1:full?0:.22)
     })),false)
@@ -363,9 +363,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         return
       }
       if(tight){
-        // Short hairs that have come loose at the forehead, the temples and the nape.
+        // Short hairs that have come loose at the temples and the nape.
         for(let i=0;i<8;i++){
-          const side=i%2?1:-1,a=side*(.35+.3*i),y=edge(a)+.008
+          const side=i%2?1:-1,a=side*(1+.24*i),y=edge(a)+.008
           add([Math.sin(a)*.08,y,-Math.cos(a)*.09],[side*.8,-.35+.3*chance(i,2),.5],.05+.015*chance(i),.006,[.003,.005,.008],i,{sparse:.56,fall:1.5,veil:true})
         }
         return
@@ -386,9 +386,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         if(h==='fringe')for(let k=0;k<7;k++){
           const a=-.62+1.24*k/6
           add([Math.sin(a)*.05,.232,-.035],[Math.sin(a)*.8,.1,-1],.094+.006*chance(k),.0165,[.012,.017,.012],k+80,{fall:3,veil:true})
-        }else for(const side of [-1,1])for(let k=0;k<3;k++){
+        }else if(hangs)for(const side of [-1,1])for(let k=0;k<3;k++){
           const a=side*(.62+.26*k),y=edge(a)+.02
-          add([Math.sin(a)*.075,y,-Math.cos(a)*.088],[side*.75,-.1,.7],(hangs?size*.62:.036)*(1+.12*chance(k,side)),.012,[.004,.01,hangs?.014:.006],k+90+side*5,{wave,sparse:.3,free:hangs,fall:2.2})
+          add([Math.sin(a)*.075,y,-Math.cos(a)*.088],[side*.75,-.1,.7],size*.62*(1+.12*chance(k,side)),.012,[.004,.01,.014],k+90+side*5,{wave,sparse:.3,free:true,fall:2.2})
         }
         return
       }
@@ -402,7 +402,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         const ahead=ring<2?.55:.1,way:XYZ=[s+swirl*c*.6+swirl*ahead,.1+lively*(.5+.5*chance(n,4))*Number(ring<3),c-swirl*s*.6-ahead]
         const over=body(y,Math.abs(a))
         add([s*Math.sin(polar)*.08,y,.012+c*Math.sin(polar)*.09],way,Math.min(size*(1+.22*chance(n,1)),ring>1||Math.abs(s)>.6&&c<.3?(y-low)*1.1+.008:1),free?.016:.0145,
-          free?[over*.8,over+.004,over*.7]:[over*.8,over+.0015,over*.75+.002+.003*chance(n,6)],n,{fall:free?5:1.6,veil:true})
+          free?[over*.8,over+.004,over*.7]:[over*.55,over+.0015,over*.75+.002+.003*chance(n,6)],n,{fall:free?5:1.6,veil:true})
       }
     }
     const steps=near?7:4,path=(f:(t:number)=>XYZ,n=steps)=>Array.from({length:n},(_,i)=>f(i/(n-1)))
