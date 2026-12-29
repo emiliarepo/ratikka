@@ -8,7 +8,7 @@ import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.j
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
 import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
-import {displayPanels,eatery,frontLights,frontsOf,generatedRows,streetSign,type StreetRow} from './model.js'
+import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,frontsOf,generatedRows,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -124,12 +124,11 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const {x,y,width:w,kind,name}=shop
     const rise=shop.store?datum-y:0
     const seed=Number(shop.id.slice(1))%5
-    const style=(address+seed)%5
+    const style=styleOf(shop.id,address)
     // Group departments in pairs of adjoining windows under one fascia.
     const goods=shop.store&&kind==='shop'?['books','clothes','florist'][(seed+Math.floor(section/2))%3]:kind
     const food=eatery(kind),code=tradeOf(goods,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
-    const awning=kind==='cafe'||kind==='restaurant'&&style!==2||
-      detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+    const awning=awned(shop,address,detailed)
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[style]
     // Wood mullions divide cafés and bookshops into narrow bays. A
     // dress window needs a wider, uninterrupted view of the display.
@@ -238,7 +237,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
-        solid.quad(pt(a,y+2.49,1.21),pt(b,y+2.49,1.21),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
+        solid.quad(pt(a,y+AWNING.high,AWNING.out),pt(b,y+AWNING.high,AWNING.out),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
         panel((a+b)/2,y+2.38,1.21,b-a,.22,col)
       }
       panel(x,y+2.48,1.215,w,.06,iron)
@@ -326,8 +325,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms){
     if(level>1)return null
     const walls=tile.buildings.flatMap(b=>{
       const mapped=frontsOf(data,b)
-      let address=0
-      for(const c of String(b.address||b.id))address=(Math.imul(address,31)+c.charCodeAt(0))>>>0
+      const address=addressOf(b)
       return (mapped.length?mapped:generatedRows(tile,b)).map(row=>({row,address}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])

@@ -83,6 +83,19 @@ export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStr
   })
 }
 
+/** A number that belongs to the address of a house, for what its shops look like. */
+export function addressOf({address,id}:Building){
+  let number=0
+  for(const c of String(address||id))number=(Math.imul(number,31)+c.charCodeAt(0))>>>0
+  return number
+}
+export const styleOf=(id:string,address:number)=>(address+Number(id.slice(1))%5)%5
+/** How far a cloth awning reaches out from the wall, and how high its front edge hangs above the shop. */
+export const AWNING={out:1.21,high:2.49}
+/** Whether one hangs over the window of this shop. A small screen draws fewer. */
+export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
+  detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */

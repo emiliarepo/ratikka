@@ -148,7 +148,7 @@ test('no two sweeps of the wiper are alike',()=>{
     let sum=0
     for(let b=0;b<every;b++){
       left.fill(0)
-      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,wiper:b/every,sweep:1})
+      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
       sum+=left.reduce((all,v)=>all+v*v,0)
     }
     return 10*Math.log10(sum)
@@ -167,14 +167,15 @@ test('the lever clicks from notch to notch, and rests between them',()=>{
   assert.equal(clicks.at(-1),0)
   assert.ok(clicks.length<=11)
 })
+/** How far single spikes stand out of what is high. Steady noise gives 3, and drops out of silence gave 97 to 530. */
+function spiky(x:Float32Array){
+  let second=0,fourth=0
+  for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
+  return fourth*(x.length-2)/second**2
+}
 test('rain on a car is a wash with soft drops in it, not the crackle of a loose wire',()=>{
-  for(const [view,fall] of [['cab',.8],['cab',.15],['saloon',.8]] as const){
-    const {left}=hear(4,()=>({view,weather:'rain',fall})),x=left.subarray(RATE)
-    // Differences keep what is high. Steady noise gives 3 here, and single spikes out of silence gave 97 to 530.
-    let second=0,fourth=0
-    for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
-    assert.ok(fourth*(x.length-2)/second**2<6,`${view} ${fall}`)
-  }
+  for(const [view,fall] of [['cab',.8],['cab',.15],['saloon',.8]] as const)
+    assert.ok(spiky(hear(4,()=>({view,weather:'rain',fall})).left.subarray(RATE))<6,`${view} ${fall}`)
 })
 /** What lies above 2 kHz. */
 function bright(x:Float32Array){
@@ -196,6 +197,58 @@ test('the wiper is heard when its blade passes, and not where it turns',()=>{
     return 10*Math.log10(sum/(b-a))
   }
   assert.ok(Math.min(at(.2,.3),at(.7,.8))>at(.47,.55)+3)
+})
+/** Rain on foot, with nothing else around but these echoes. */
+const rainy=(seconds:number,fall:number,room:Partial<NonNullable<SoundFrame['room']>>={},more:Partial<SoundFrame>={})=>
+  hear(seconds,()=>({view:'walk',placed:[],weather:'rain',fall,hour:22,room:{tail:1.6,echo:.07,dull:5000,leaves:.2,walls:[1,0,7,.8,-1,0,8,.8],...room},...more})).left.subarray(RATE)
+/** Drops that stand 5 dB above the half second around them, every second. */
+function drops(x:Float32Array){
+  const low=new Band(RATE,900,.7),high=new Band(RATE,6000,.7),band=x.map(v=>high.low(low.high(v))),n=192
+  const loud=Array.from({length:Math.floor(x.length/n)},(_,i)=>level(band.subarray(i*n,i*n+n),0,n/RATE))
+  let found=0,on=false
+  for(let i=60;i<loud.length-60;i++){
+    const above=loud[i]>loud.slice(i-60,i+60).sort((a,b)=>a-b)[60]+5
+    if(above&&!on)found++
+    on=above
+  }
+  return found/((loud.length-120)*n/RATE)
+}
+test('rain in the open swells and eases, and single drops fall near',()=>{
+  const x=rainy(16,.9),seconds=Array.from({length:14},(_,i)=>level(x,i,i+1))
+  assert.ok(Math.max(...seconds)-Math.min(...seconds)>2)
+  assert.ok(drops(x)>4,`${drops(x)}`)
+})
+test('under a roof the bright drops near the ears go, and each roof drums in its own way',()=>{
+  const open=rainy(5,.9),share=(x:Float32Array)=>level(bright(x))-level(x)
+  const [stone,glass,cloth]=(['stone','glass','cloth'] as const).map(drum=>rainy(5,.9,{roof:1,drum}))
+  for(const x of [stone,glass,cloth])assert.ok(level(bright(x))<level(bright(open))-3)
+  assert.ok(level(stone)<level(open)-1.5)
+  assert.ok(level(glass)>level(stone)+3&&level(cloth)>level(stone)+3)
+  assert.ok(share(glass)>share(cloth)+3)
+})
+test('rain on foot never crackles, light or heavy, in the open or under a roof',()=>{
+  for(const [fall,room] of [[.06,{}],[.15,{}],[.9,{}],[.9,{tin:1}],[.15,{roof:1,drum:'cloth'}],[.15,{roof:1,drum:'glass'}],[.3,{roof:1,drum:'stone'}]] as const){
+    const of=spiky(rainy(4,fall,room))
+    assert.ok(of<10,`${fall} ${JSON.stringify(room)} ${of}`)
+  }
+})
+test('steps stand above the rain and the street, and more so on wet stone',()=>{
+  const step=(t:number)=>Math.floor(t/.55)!==Math.floor((t-1/HZ)/.55)?1:0
+  const walk=(weather:'clear'|'rain')=>{
+    const x=hear(7,t=>({view:'walk',placed:[],weather,fall:.15,city:.9,hour:13,wind:.2,floor:'stone',footfall:step(t)})).left
+    const low=new Band(RATE,1500,.7),high=new Band(RATE,9000,.7),band=x.map(v=>high.low(low.high(v)))
+    const around:number[]=[],between:number[]=[]
+    for(let k=3;k<12;k++){
+      around.push(Math.max(...Array.from({length:8},(_,i)=>level(band,k*.55+i*.02,k*.55+i*.02+.02))))
+      between.push(level(band,k*.55+.35,k*.55+.5))
+    }
+    const mean=(list:number[])=>list.reduce((a,b)=>a+b)/list.length
+    return {above:mean(around)-mean(between),step:mean(around)}
+  }
+  const dry=walk('clear'),wet=walk('rain')
+  assert.ok(dry.above>7,`${dry.above}`)
+  assert.ok(wet.above>6,`${wet.above}`)
+  assert.ok(wet.step>dry.step+1,`${wet.step} ${dry.step}`)
 })
 /** How far each pitch from `LOWEST` on, `PITCH` Hz apart, stands above the ones around it, in dB. */
 const LOWEST=240,PITCH=4,WINDOW=Float64Array.from({length:8192},(_,i)=>Math.sin(Math.PI*i/8192)**2)

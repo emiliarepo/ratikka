@@ -1,6 +1,6 @@
 import {BLOCK,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
 import {Bird,Event,Water} from './nature.js'
-import {Breath,Steps,Talk} from './people.js'
+import {Breath,Steps,Talk,floors} from './people.js'
 import {EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
 import {Hall,Shell,cabin,street} from './room.js'
@@ -102,7 +102,7 @@ export class Engine{
   private readonly openLeft=new Float32Array(BLOCK)
   private readonly openRight=new Float32Array(BLOCK)
   private readonly nowhere=new Float32Array(BLOCK)
-  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,shut:false,wiper:-1,sweep:1}
+  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1}
   private readonly ear:readonly [Low,Low]
   private volume=0
   private heard=1e-4
@@ -198,6 +198,7 @@ export class Engine{
     const k=ease(dt,.07)
     for(let i=0;i<WALL_AT;i++)w[i]+=(now[i]-w[i])*k
     w[W.floor]=now[W.floor]
+    w[W.drum]=now[W.drum]
     w[W.level]=now[W.level]
     this.places()
     this.beds(dt)
@@ -260,6 +261,8 @@ export class Engine{
     air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.speed=w[W.speed]
     air.inside=Math.round(w[W.inside])
     air.shut=inside>.98&&w[W.muffle]<900
+    air.floor=floors[w[W.floor]]
+    air.roof=w[W.roof];air.drum=w[W.drum];air.tin=w[W.tin]
     air.wiper=this.wiper
     air.sweep=this.now[W.sweep]
     if(this.wiper>=0)this.wiper+=dt
