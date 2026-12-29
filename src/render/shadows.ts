@@ -295,6 +295,8 @@ class LayeredShadow extends ShadowNode {
       this.display.rebind()
       still?.dispose()
       this.still=still=live.clone()
+      still.texture.name='Sun, still'
+      live.texture.name='Sun, moving'
       // Its numbers are read as they are.
       still.depthTexture!.compareFunction=null
       this.due=true

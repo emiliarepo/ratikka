@@ -15,6 +15,7 @@ const UP=90,DOWN=60
  * Drawn in rain and snow, and near stations for the mist, whenever the eye has moved a few metres. */
 export function createCover(display:Display,casters:Casters,shelters:T.Object3D,rooms:(eye:T.Vector3)=>readonly T.Object3D[]){
   const map=lightMap(display),depth=map.depthTexture
+  map.texture.name='Roofs'
   // Drops ask for one texel, and nothing is compared.
   depth.compareFunction=null
   depth.minFilter=depth.magFilter=T.NearestFilter

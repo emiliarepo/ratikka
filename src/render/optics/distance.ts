@@ -96,6 +96,7 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
   shadow.mapSize.set(2048,2048)
   // The same kind of picture as Three's own sun map.
   const map=lightMap(display),depth=map.depthTexture
+  map.texture.name='Distant sun'
   const forward=new T.Vector3(),centre=new T.Vector3(),wanted=new T.Vector3(),direction=new T.Vector3(),drawn=new T.Vector3()
   const right=new T.Vector3(),up=new T.Vector3()
   const matrix=new T.Matrix4()

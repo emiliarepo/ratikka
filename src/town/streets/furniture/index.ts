@@ -14,6 +14,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   // houses are slow to take up another texture.
   const grid=passPicture(),shown=passPicture(),metres=uniform(new T.Vector2()),side=uniform(new T.Vector2(SIZE,SIZE))
   const view=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
+  view.texture.name='Street around'
   const distance=metres.x.div(pick(depthOf(view),place,side).r.add(metres.y))
   // Three resolves the samples of the colour. The distance is that of the first one.
   const keep=new Pass('Surroundings',vec4(pick(pictureNode(view.texture),place,side).rgb,distance))

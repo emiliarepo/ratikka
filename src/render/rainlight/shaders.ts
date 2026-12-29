@@ -19,14 +19,15 @@ const one=float(1)
 /** A picture of the street from behind a mirror. Only the eye it was made for,
  * `viewer`, sees it. Pictures from other places show the sky instead. */
 export interface Probe {target:RenderTarget;image:TextureNode;clip:ReturnType<typeof matrix>;viewer:ReturnType<typeof triple>;live:ReturnType<typeof number>}
-const probe=():Probe=>{
+const probe=(name:string):Probe=>{
   const target=scenePicture(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),image=pictureNode(target.texture)
   image.mergeable=false
+  target.texture.name=name
   return {target,image,clip:matrix(),viewer:triple(),live:number()}
 }
 // Ground and vehicles each have one shader for all their materials, so these
 // belong to the page and not to a stage.
-export const street=probe(),pane=probe(),hall=probe()
+export const street=probe('Wet street'),pane=probe('Tram glass'),hall=probe('Polished floor')
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */

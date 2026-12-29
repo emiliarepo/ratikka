@@ -192,6 +192,7 @@ const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
+  mirror.texture.name='Sea mirror'
   const u={
     grains:{value:grit},
     ...skyUniforms(webGPU(renderer)?streetImage:undefined)

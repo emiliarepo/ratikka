@@ -3,7 +3,7 @@ type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
   readonly api:string;readonly faults:string[];readonly health:{getError():number}
   recorder?:{on:boolean;repeated:number};beginFrame():void
   backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<Span|null>;resolveTimestamps():void;
-    initTimestampQuery?(...args:unknown[]):void}
+    initTimestampQuery?(...args:unknown[]):void;finishRender(...args:unknown[]):void;finishCompute(...args:unknown[]):void}
 }
 type Span={start:number|null;end:number|null;delta:number}
 type PassRow={ms:number;frames:number;draws:number;triangles:number;families:Record<string,number>}
@@ -147,6 +147,7 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       type Shape=import('three').Object3D&{isQuadMesh?:boolean;isMesh?:boolean}
       const {backend,info}=display,begin=backend.initTimestampQuery,count=info.update,roots=new Map(Object.entries(groups).map(([name,root])=>[root,name]))
       const known=new WeakMap<object,string>(),frames:Timed[][]=[],script:number[]=[],whole:number[]=[]
+      const {finishRender,finishCompute}=backend,open:Timed[]=[]
       let now:Timed|undefined
       if(!begin||!backend.device)throw Error('Only WebGPU can time a pass')
       const family=(shape:Shape)=>{
@@ -165,9 +166,18 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       backend.initTimestampQuery=function(...args){
         const timer=backend.beginTimer()
         begin.apply(this,args)
-        now={name:(args[0] as {isRenderContext?:boolean}|null)?.isRenderContext===false||Array.isArray(args[0])?'compute':target(),span:backend.endTimer(timer),draws:0,triangles:0,families:{}}
+        now={name:(args[0] as {isRenderContext?:boolean}).isRenderContext?target():'compute',span:backend.endTimer(timer),draws:0,triangles:0,families:{}}
+        open.push(now)
         frames.at(-1)?.push(now)
       }
+      // A shadow map is drawn while the pass that asks for it is already open.
+      const close=(own:(...args:unknown[])=>void)=>function(this:unknown,...args:unknown[]){
+        own.apply(this,args)
+        open.pop()
+        now=open.at(-1)
+      }
+      backend.finishRender=close(finishRender)
+      backend.finishCompute=close(finishCompute)
       info.update=function(...args){
         const [object,n,instances]=args as unknown as [Shape,number,number]
         if(now&&object){
@@ -192,10 +202,14 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
           whole.push(performance.now()-at)
         },
         async stop(){
-          backend.initTimestampQuery=begin
+          Object.assign(backend,{initTimestampQuery:begin,finishRender,finishCompute})
           info.update=count
           const middle=(a:number[],share=.5)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*share)]??0
           const rows:Record<string,PassRow&{all:number[]}>={},graphics:number[]=[]
+          // Three reads back one lot at a time, and nothing asks for the last one.
+          const asking=setInterval(()=>{backend.resolveTimestamps()},10)
+          await Promise.all(frames.flat().map(pass=>pass.span))
+          clearInterval(asking)
           for(const [i,frame] of frames.entries()){
             const spans=await Promise.all(frame.map(async pass=>({pass,span:await pass.span})))
             const timed=spans.flatMap(({pass,span})=>span?.start!=null&&span.end!=null?[{pass,start:span.start,end:span.end}]:[]).sort((a,b)=>a.end-b.end)
