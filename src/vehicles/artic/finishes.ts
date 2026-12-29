@@ -4,10 +4,12 @@ import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
-import { tramMaterials } from './shader.js';
+import { aglow, tramMaterials } from './shader.js';
+import { modelled } from '../../render/models.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
 import { places } from './seat.js';
+import { lampSign } from './matrix.js';
 import { dress, painted } from '../../render/dress.js';
 import { positionGeometry, select } from 'three/tsl';
 
@@ -18,7 +20,7 @@ const saloonBehind: Behind = {
 };
 
 // Shared by all trams, like every shader of theirs.
-const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), lampCover(mirror.strip), 1));
+const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), modelled() ? lampCover(mirror.strip).mul(aglow.mul(1.6)) : lampCover(mirror.strip), 1));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -81,11 +83,13 @@ export function finishes(
   function setService(line: string, destination: string) {
     c.fillStyle = '#080e14';
     c.fillRect(0, 0, 1024, 176);
-    text(line, 133, 91, 157, 225, '#fff5d9');
-    text(destination, 633, 92, 124, 740, '#fff8e6');
-    c.fillStyle = '#070c12';
-    for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
-    for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
+    if (half) {
+      text(line, 133, 91, 157, 225, '#fff5d9');
+      text(destination, 633, 92, 124, 740, '#fff8e6');
+      c.fillStyle = '#070c12';
+      for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
+      for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
+    } else lampSign(c, line, destination);
     c.fillStyle = '#0c2437';
     c.fillRect(0, 384, 1024, 128);
     text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
@@ -95,10 +99,11 @@ export function finishes(
   const opts = { side: THREE.DoubleSide, vertexColors: true } satisfies THREE.MaterialParameters;
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
-  const daylight = { value: 1 };
+  const daylight = { value: 1 },
+    outdoors = { value: 1 };
   const room = roomOf(behind, fleetNumber);
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room);
-  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room });
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors);
+  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room, coat: { daylight, outdoors } });
   dress(lamps, { colorNode: lampColour });
   const materials = {
     paint,
@@ -115,7 +120,9 @@ export function finishes(
     (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + 15 * lit);
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
-  return { materials, daylight, map, setService, setLamps };
+  /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light. */
+  const look = (eye?: unknown) => { outdoors.value = eye ? 1 : 0; };
+  return { materials, daylight, map, setService, setLamps, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

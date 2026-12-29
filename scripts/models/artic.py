@@ -113,8 +113,11 @@ def front(level):
     w = PILLAR[0]-.007
     # One sheet of glass from the bonnet to the roof, printed black around what the driver sees through.
     clear = rect(-.985, 1.345, .985, 2.57, .07)
-    s.panel(rect(-w, 1.147, w, 3.012, .035), 'black', [clear], bevel=.004)
-    s.panel(clear, 'screen', bevel=0, depth=0)
+    # The game hangs the sign behind the upper opening.
+    shows = rect(-.83, 2.632, .83, 2.934, .02)
+    s.panel(rect(-w, 1.147, w, 3.012, .035), 'black', [clear, shows], bevel=.004)
+    for pane in (clear, shows):
+        s.panel(pane, 'screen', bevel=0, depth=0)
     # What shows in the joints.
     s.panel(rect(-w-.03, 1.1, w+.03, 3.03, .03), 'rubber', [rect(-w+.03, 1.19, w-.03, 2.98, .03)], out=-.007, bevel=0, depth=0)
     end = EDGE+.035
@@ -132,6 +135,11 @@ def front(level):
         lie = lambda u, v: tuple(a+b*hood(u, v) for a, b in zip(nose(u, v), outward(nose, u, v)))
         s.made.append(lathe([(.041, -.012), (.041, .002), (.039, .0045), (.0365, .005), (.034, .003), (.033, -.001), (.02, .0005), (0, .0015)],
                             'steel', outward(lie, 0, y), lie(0, y), steps))
+        # The caps on the shafts of the wipers.
+        for side in (-1, 1):
+            foot, up = nose(side*.547, 1.32), outward(nose, side*.547, 1.32)
+            s.made.append(lathe([(.034, -.004), (.034, .012), (.031, .017), (.024, .019), (.022, .036), (.019, .04), (.0095, .041), (.0085, .047), (0, .048)],
+                                'plastic', up, foot, steps))
     return s.made
 
 

@@ -80,7 +80,7 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setLamps } = finishes(line, destination, fleetNumber, low, palette);
+  const { materials, daylight, map, setService, setLamps, look } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
   const sections: BodySection[] = [];
   for (const [i, length] of lengths.entries()) {
@@ -171,6 +171,7 @@ export function* tramSteps({
     fleetNumber,
     update,
     look(eye?: THREE.Vector3) {
+      look(eye);
       for (const shell of shells) shell.look(eye);
     },
     dispose,

@@ -123,7 +123,7 @@ test('the Artic from the model comes in place of the outside in the code, and ne
   const tram=createTram({detail:'high'}),beside=new Vector3(3.2,1.65,-16),{group}=tram
   group.updateMatrixWorld(true)
   const code=corners(shown(group))
-  const all=(root:Object3D)=>corners(shown(root).filter(m=>m.name!=='Bellows'))
+  const all=(root:Object3D)=>corners(shown(root).filter(m=>m.name!=='Bellows'&&m.name!=='Wipers'&&m.parent?.name!=='Collector'))
   assert.ok(Math.abs(all(group)/all(plain.group)-1)<.02,'until then the shape in the code shows all of it')
   await ride(()=>{
     tram.look(beside)

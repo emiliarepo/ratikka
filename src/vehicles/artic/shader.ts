@@ -14,10 +14,12 @@ import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
 import {places} from './seat.js'
+import {beaded,carRain,onWall,streaked} from './weather.js'
+import {modelled} from '../../render/models.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
-interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
+interface Coat {daylight:{value:number};/** 1 while the eye is outside the vehicle. */outdoors:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
 type Sum=Parameters<Parameters<typeof seen>[0]>[0]
 class TramMaterial extends SheenMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof SheenMaterial>[0]){super(shape)}
@@ -26,6 +28,10 @@ class TramMaterial extends SheenMaterial {
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const windows=ownTriple<TramMaterial>(m=>m.room.heights),row=ownTriple<TramMaterial>(m=>m.room.row)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
+/** The gain of a lit saloon at night, seen from outside. */
+const GLOW=5.5
+/** How much brighter the lit saloon is to eyes that are used to the street at dusk. */
+export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat:{daylight,outdoors}})=>1+GLOW*outdoors.value*(1-daylight.value))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
@@ -128,7 +134,8 @@ const saloon=seen((sum,light)=>{
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   const cabin=one.sub(smoothstep(2.55,2.65,abs(p.z))).mul(one.sub(smoothstep(1.09,1.165,abs(p.x)))).mul(step(.351,p.y)).mul(one.sub(step(2.72,p.y)))
   // From the street, eyes used to the dark see a bright room.
-  const lamps=vec3(.64,.60,.52).mul(one.sub(daylight)).mul(smoothstep(6,14,length(positionView)).mul(1.9).add(1)).toVar()
+  const shining=vec3(.64,.60,.52).mul(one.sub(daylight)),far=smoothstep(6,14,length(positionView)).mul(1.9).add(1)
+  const lamps=shining.mul(modelled()?select(aglow.greaterThan(1.001),1,far):far).toVar()
   sum.addAssign(rgb.mul(lamps).mul(cabin))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
@@ -139,7 +146,7 @@ const saloon=seen((sum,light)=>{
     If(frontFacing.or(still),()=>{street.assign(vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir))})
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
-    If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
+    If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,modelled()?lamps.mul(aglow):lamps))}).Else(()=>{
       // Behind the windscreen, the top of the desk catches the light.
       const lit=one.sub(smoothstep(1.48,1.63,p.y)),desk=initialLevel.models?lit.mul(step(surface,BLACK-.5)):lit
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
@@ -252,16 +259,22 @@ const saloon=seen((sum,light)=>{
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
       sum.addAssign(shown.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })
+    if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
     const ray=paneRay()
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.
-    const share=pow(one.sub(face),4).mul(.71).add(.048).mul(coat).mul(openSky)
+    const plain=pow(one.sub(face),4).mul(.71).add(.048).mul(coat).mul(openSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
+    if(modelled()){
+      const {flat,along}=onWall(normalLocal,p),dirt=streaked(sum,p,along.toVar(),flat.mul(coat.mul(.7).add(.3)))
+      share.mulAssign(one.sub(dirt.share.mul(.7)))
+      sum.assign(dirt.paint)
+    }
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
@@ -275,6 +288,10 @@ const saloon=seen((sum,light)=>{
   If(valmet.greaterThan(.5).and(p.z.lessThan(-3.42)).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)).and(length(positionView).lessThan(2.14)),()=>{
     const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
+  })
+  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(9)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
+    const {flat,along}=onWall(normalLocal,p)
+    sum.assign(beaded(sum,skyAt(tones,vec3(0,1,0)).mul(openSky),p,along.toVar(),flat))
   })
 })
 
@@ -293,8 +310,8 @@ const interiorLight:typeof saloon=light=>{
 }
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
-export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
-  const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
+export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
+  const own:Coat={daylight,outdoors,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,interiorLight)
   paint.side=DoubleSide
   paint.roughnessNode=finish
@@ -303,5 +320,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight)}
+  return {paint:steady(paint,atlas,daylight,outdoors,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight,outdoors)}
 }

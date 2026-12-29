@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import { normalFlat, vec3, vec4, cameraWorldMatrix } from 'three/tsl';
+import { modelled } from '../../render/models.js';
 import { steady } from '../../render/gpu/nodes.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
@@ -16,6 +17,8 @@ const dark = 0x101923,
   steel = 0x8996a3,
   silver = 0xd4dfe2;
 const sides = [-1, 1];
+/** So much brighter is a sign that shines out through a pane. */
+export const BEHIND = 2.3;
 
 // Shallow bowed face with a tight return to the straight side at the door.
 // Keep the pillar on a constant station as the screen leans aft.
@@ -54,7 +57,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   };
   function panel(
     color: number, lo: Profile, hi: Profile, a = -1, z = 1, type: Finish = 'paint',
-    out: Profile = 0, upperOut: Profile = out, uv?: AtlasRegion,
+    out: Profile = 0, upperOut: Profile = out, uv?: AtlasRegion, to = b, shade = 1,
   ) {
     const count = Math.max(2, Math.ceil(n * Math.abs(z - a)));
     const row = (h: Profile, offset: Profile) =>
@@ -72,7 +75,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       lower.reverse();
       upper.reverse();
     }
-    strip(color, lower, upper, type, uv);
+    to.strip(color, lower, upper, type, uv, shade);
   }
   function cap(y: number, color: number, b = inside, into = 0) {
     const rim = Array.from({ length: n * 2 + 1 }, (_, i) => point(i / n - 1, y, into));
@@ -130,6 +133,11 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'windscreen');
   panel(dark, 2.57, 3.015, -0.65, 0.65);
   panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', 0.009, 0.009, sign);
+  if (inside !== b) {
+    // The model has it behind a pane, on a dark board.
+    panel(dark, 2.59, 2.98, -0.56, 0.56, 'paint', -0.034, -0.034, undefined, inside);
+    panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', -0.026, -0.026, sign, inside, BEHIND);
+  }
   const crown = (t: number) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
   panel(0x667587, 3.015, 3.19, -0.65, 0.65);
   panel(white, 3.19, 3.305);
@@ -220,14 +228,19 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
 // each strip edge so even the long blades stay against the raked surface.
 export function wipers(parent: THREE.Group, tip: number) {
   const geometry = new THREE.BufferGeometry();
-  const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
+  // Bars with sides where somebody stands before them.
+  const solid = modelled();
+  const positions = new THREE.BufferAttribute(new Float32Array(2 * (solid ? 4 * (2 * 7 + 2 * 3 + 2 * 11) : 2 * (2 * 7 + 4 + 8)) * 3), 3);
   positions.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
   const material = steady(new MeshBasicNodeMaterial());
   material.side = THREE.DoubleSide;
   // Black rubber takes its light from the street, so it is not grey at night.
-  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
+  const black = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
+  // The sky lies on their upper sides.
+  const up = cameraWorldMatrix.mul(vec4(normalFlat, 0)).y;
+  material.colorNode = solid ? black.mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75)) : black;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
@@ -256,9 +269,31 @@ export function wipers(parent: THREE.Group, tip: number) {
         vertex(a + v * k, b - u * k, d);
       }
     }
+    /** A bar from one height over the glass to another, open at its ends, `w` wide at the foot and `top` above. */
+    function bar(x: number, y: number, u: number, v: number, w: number, top: number, from: number, to: number, n: number) {
+      const k = 1 / Math.hypot(u, v);
+      for (let j = 0; j <= n; j++) {
+        if (j && !geometry.index) for (let e = 0; e < 4; e++) {
+          const f = (e + 1) % 4;
+          indices.push(i - 4 + e, i - 4 + f, i + e, i + e, i - 4 + f, i + f);
+        }
+        const a = x + (u * j) / n,
+          b = y + (v * j) / n;
+        for (const [side, d] of [[-w, from], [-top, to], [top, to], [w, from]]) vertex(a - v * k * side, b + u * k * side, d);
+      }
+    }
     for (const s of sides) {
       const x = s * (0.547 + dx),
         y = 1.32 + dy;
+      if (solid) {
+        for (const q of [-0.015, 0.015]) bar(s * (0.547 + q), 1.32, s * dx, dy, 0.0065, 0.004, 0.034, 0.046, 6);
+        // The joint that holds the blade, the plate over it, the frame of the blade and its rubber lip.
+        bar(x, y - 0.034, 0, 0.09, 0.019, 0.015, 0.02, 0.05, 2);
+        bar(x, y + 0.24, 0, 0.12, 0.01, 0.007, 0.018, 0.034, 2);
+        bar(x, y - 0.095, 0, 0.846, 0.0095, 0.0055, 0.012, 0.024, 10);
+        bar(x, y - 0.095, 0, 0.846, 0.0015, 0.003, 0.0005, 0.013, 10);
+        continue;
+      }
       for (const q of [-0.015, 0.015]) strip(s * (0.547 + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
       strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
       strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);

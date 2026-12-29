@@ -7,7 +7,7 @@ import type { CarSection } from './index.js';
 import type { Livery, Palette } from './livery.js';
 import * as THREE from 'three';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
-import { cab } from './cab.js';
+import { BEHIND, cab } from './cab.js';
 import { shell, type Shell } from './shell.js';
 import { modelled } from '../../render/models.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
@@ -94,8 +94,7 @@ export function* bodySteps(
   const root = new THREE.Group();
   section.group.add(root);
   if (rear) root.rotation.y = Math.PI;
-  const b = batch(root, finishes),
-    { strip } = b;
+  const b = batch(root, finishes);
   // What faces the street is apart where a model takes its place.
   const street = !low && !classic && modelled() ? new THREE.Group() : undefined,
     out = street ? batch(street, finishes) : b,
@@ -125,8 +124,8 @@ export function* bodySteps(
     const layout = sectionLayout(i, last, tip, s, classic);
     openings[s] = layout.openings;
     rows[s] = layout.rows;
-    const side = (color: number, x: number, y: number, z: number, w: number, l: number, uv: AtlasRegion) =>
-      strip(
+    const side = (color: number, x: number, y: number, z: number, w: number, l: number, uv: AtlasRegion, to = b, shade = 1) =>
+      to.strip(
         color,
         [
           [s * x, y, z + (s * l) / 2],
@@ -138,6 +137,7 @@ export function* bodySteps(
         ],
         'print',
         uv,
+        shade,
       );
     b.box(dark, s * 1.165, 2.577, mid, 0.083, 0.32, d);
     // One circle in the side elevation, measured aft from either nose.
@@ -174,7 +174,9 @@ export function* bodySteps(
       // Behind the place where the open front door stands.
       const board = tip + 4.35;
       b.box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
-      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign);
+      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign, out);
+      // The pane of the model lies further out than the one in the code.
+      if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
     }
     function wall(start: number, stop: number) {
       const l = stop - start,
