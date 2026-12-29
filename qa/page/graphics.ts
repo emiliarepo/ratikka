@@ -2,8 +2,11 @@
 type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
   readonly api:string;readonly faults:string[];readonly health:{getError():number}
   recorder?:{on:boolean;repeated:number};beginFrame():void
-  backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<{delta:number}|null>;resolveTimestamps():void}
+  backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<Span|null>;resolveTimestamps():void;
+    initTimestampQuery?(...args:unknown[]):void}
 }
+type Span={start:number|null;end:number|null;delta:number}
+type PassRow={ms:number;frames:number;draws:number;triangles:number;families:Record<string,number>}
 type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:number;bindings:number;uploads:number;uploaded:number}
 
 () => {
@@ -136,6 +139,86 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
         wrap(GPUQueue.prototype,['copyExternalImageToTexture'],()=>{sent(0)})
       }
       return {rows,stop(){for(const back of undo.reverse())back();return rows}}
+    },
+    /** What each pass of a frame costs. `groups` names families of shapes by their root. The corners of one pass are counted
+     * while the card still fills the pixels of the one before, so the time of a pass runs from the last end before it to its own. */
+    bill(display:GraphicsDisplay,groups:Record<string,import('three').Object3D>={}){
+      type Timed={name:string;span:Promise<Span|null>;draws:number;triangles:number;families:Record<string,number>}
+      type Shape=import('three').Object3D&{isQuadMesh?:boolean;isMesh?:boolean}
+      const {backend,info}=display,begin=backend.initTimestampQuery,count=info.update,roots=new Map(Object.entries(groups).map(([name,root])=>[root,name]))
+      const known=new WeakMap<object,string>(),frames:Timed[][]=[],script:number[]=[],whole:number[]=[]
+      let now:Timed|undefined
+      if(!begin||!backend.device)throw Error('Only WebGPU can time a pass')
+      const family=(shape:Shape)=>{
+        let name=known.get(shape)
+        if(name===undefined){
+          let o:import('three').Object3D|null=shape,top=shape as import('three').Object3D
+          for(;o&&!roots.has(o);o=o.parent)if(o.parent)top=o
+          known.set(shape,name=o?roots.get(o)!:top.name||top.type)
+        }
+        return name
+      }
+      const target=()=>{
+        const t=display.getRenderTarget()
+        return !t?'screen':(t.texture?.name||(t.depthTexture&&!t.samples?'depth ':'picture '))+t.width+'x'+t.height+(t.samples?' x'+t.samples:'')
+      }
+      backend.initTimestampQuery=function(...args){
+        const timer=backend.beginTimer()
+        begin.apply(this,args)
+        now={name:(args[0] as {isRenderContext?:boolean}|null)?.isRenderContext===false||Array.isArray(args[0])?'compute':target(),span:backend.endTimer(timer),draws:0,triangles:0,families:{}}
+        frames.at(-1)?.push(now)
+      }
+      info.update=function(...args){
+        const [object,n,instances]=args as unknown as [Shape,number,number]
+        if(now&&object){
+          now.draws++
+          if(object.isQuadMesh)now.name=object.name||now.name
+          else if(object.isMesh){
+            const own=n*instances/3,name=family(object)
+            now.triangles+=own
+            now.families[name]=(now.families[name]??0)+own
+          }
+        }
+        return count.apply(this,args)
+      }
+      return {
+        async frame(draw:()=>void){
+          const at=performance.now()
+          frames.push([])
+          draw()
+          script.push(performance.now()-at)
+          backend.resolveTimestamps()
+          await backend.device!.queue.onSubmittedWorkDone()
+          whole.push(performance.now()-at)
+        },
+        async stop(){
+          backend.initTimestampQuery=begin
+          info.update=count
+          const middle=(a:number[],share=.5)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*share)]??0
+          const rows:Record<string,PassRow&{all:number[]}>={},graphics:number[]=[]
+          for(const [i,frame] of frames.entries()){
+            const spans=await Promise.all(frame.map(async pass=>({pass,span:await pass.span})))
+            const timed=spans.flatMap(({pass,span})=>span?.start!=null&&span.end!=null?[{pass,start:span.start,end:span.end}]:[]).sort((a,b)=>a.end-b.end)
+            if(!timed.length)continue
+            let last=Math.min(...timed.map(t=>t.start))
+            graphics.push(timed.at(-1)!.end-last)
+            for(const {pass,start,end} of timed){
+              const row=rows[pass.name]??={ms:0,frames:0,draws:0,triangles:0,families:{},all:frames.map(()=>0)}
+              row.all[i]+=Math.max(0,end-Math.max(last,start))
+              last=Math.max(last,end)
+              row.draws+=pass.draws/frames.length
+              row.triangles+=pass.triangles/frames.length
+              for(const [name,n] of Object.entries(pass.families))row.families[name]=(row.families[name]??0)+n/frames.length
+            }
+          }
+          for(const row of Object.values(rows)){
+            row.frames=row.all.filter(Boolean).length
+            // What is drawn only now and then has no middle, so share it out over all frames.
+            row.ms=row.frames>frames.length*.9?middle(row.all):row.all.reduce((a,b)=>a+b,0)/frames.length
+          }
+          return {graphics:middle(graphics),graphics95:middle(graphics,.95),script:middle(script),whole:middle(whole),whole95:middle(whole,.95),
+            passes:Object.fromEntries(Object.entries(rows).map(([name,{all:_,...row}])=>[name,row]))}
+        }}
     },
     /** The graphics card goes away, as after a crash of its driver. */
     lose(display:GraphicsDisplay){

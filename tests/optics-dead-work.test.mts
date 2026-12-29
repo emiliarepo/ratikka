@@ -77,11 +77,17 @@ test('composite and extract branch around spill sampling, wet beads, and field b
     return shaders[shaders.length-1]??''
   }
 
-  const extractCode=compile(new Pass('Extract',steps.extract))
+  const extractCode=compile(new Pass('Extract',steps.extract()))
   // Four calls to lampLight must each sit inside an `if (...)` branch, never unconditional `select(...)`.
   assert.ok(extractCode.includes('if ('), 'extract should guard spill samples with an if branch')
   assert.equal((extractCode.match(/if \(/g)??[]).length>=4,true,'every extract tap guards spill sampling')
 
+  // Around the pass that settles the picture, the first half has all the light and the second all the glass.
+  const light=compile(new Pass('Light',steps.composite(6,false,true,'light'))),lens=compile(new Pass('Lens',steps.composite(6,false,true,'lens')))
+  const lit=compile(new Pass('Extract from the lit picture',steps.extract(true)))
+  const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
+  assert.ok(taps(lit)<taps(extractCode),'the lit picture has its lamps already')
+  assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
