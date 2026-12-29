@@ -46,8 +46,11 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
   const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
     h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
     blocked:new Uint8Array(4657),walls:[],rails:[],
-    props:[['light',7,3.2,17,1.3,.62,'l'],['signal',15,3.2,31,.1,1,'s'],
-      ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
+    roadside:{signals:[{id:'s',x:15,y:3.2,z:31,tx:1,tz:0,sx:0,sz:1,half:4,width:2,
+      approaches:[{x:11.6,y:3.2,z:33,dx:1,dz:0,half:2,rank:5,heads:[{x:12,y:3.2,z:36,dx:1,dz:0},{x:12,y:3.2,z:36,dx:1,dz:0,reach:3}]}],
+      walks:[{x:12,y:3.2,z:36,dx:0,dz:1}],trams:[{x:12,y:3.2,z:24,dx:1,dz:0,railX:12,railZ:22}]}],
+      signs:[{x:30,y:3.2,z:40,dx:1,dz:0,kind:'walk',lean:.02,over:'yield'}]},
+    props:[['light',7,3.2,17,1.3,.62,'l'],      ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
       ['rack',70,3.2,80,-1.3,1,'r'],['bin',44,3.2,82,.2,1,'w']]}
   const near=streetScene(tile,0),mid=streetScene(tile,1)
   assert.ok(near&&mid)
@@ -93,7 +96,7 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
-  assert.equal(digest(roots,rows),'33d4b0bf66c9d7b0b6440a24c9ccf7f342873d1629f277747307f9777248cf7a')
+  assert.equal(digest(roots,rows),'2c52fc87493dd23fffb25d429071a1277023ce0a0ae0458ffe138782ee51107f')
   crowd.life.dispose()
 })
 

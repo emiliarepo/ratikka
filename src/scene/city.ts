@@ -31,6 +31,7 @@ import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
+import {trackFinder,type TramWays} from '../town/streets/signals/tracks.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {hills} from '../town/ground/hills.js'
@@ -104,6 +105,8 @@ export interface CityParts {
   parts?:StationParts
   /** Builds what the stations add to the city. */
   stations?:readonly NonNullable<StationModule['scenery']>[]
+  /** The signals that trams obey. */
+  signals?:readonly {x:number;z:number}[]
   /** Leaves out what the houses hide. */
   screen?:Pick<Screen,'behind'|'keep'>
 }
@@ -300,6 +303,8 @@ export class CityView {
   level:Level
   get mobile(){return this.level.compact}
   reader:TileReader
+  /** The tracks and signals of the trams in a tile. */
+  private readonly trams:(key:string)=>TramWays
   active:Map<string,Active>
   pending:Map<string,Promise<void>>
   loaded:Map<string,Tile>
@@ -533,7 +538,9 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    this.reader=new TileReader()
+    const find=trackFinder(paths.routes??{},SIZE,options.signals)
+    this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
+    this.reader=new TileReader(this.trams)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -646,7 +653,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key))):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
