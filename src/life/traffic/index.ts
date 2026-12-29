@@ -2291,6 +2291,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
         const bike=a.bike??={...p,id,speed,cycle:true,stopsAt(b,end){
+          if(!a.speed&&a.reason)return false
           return inWay(a,courseOf(a,end),{d:0,p:a.p,end},{...b,v:0},.2)
         },ahead(time,accelerate){
           const {speed}=a
