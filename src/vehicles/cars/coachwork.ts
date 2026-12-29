@@ -154,10 +154,10 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
   // sill at the feet of the arch, including the short vertical ends.
   const roll=clamp((R+.08-archDistance)/.08)
   const up=(u:number)=>mix(low,high,u)
-  // A hollow below the pressed shoulder catches a long reflection down the doors.
+  // Roll the shoulder in one direction so the panel gaps follow a smooth arc.
   const waist=clamp((high-low)/.49),ridge=high-.135*waist
-  return [[half-.055+.04*roll,low],[half-.011+.017*roll,up(.19)],[half-.024*waist,ridge-.052*waist],[half,ridge],
-    [half-.018,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
+  return [[half-.055+.04*roll,low],[half-.011+.017*roll,up(.19)],[half,ridge-.085*waist],[half-.007*waist,ridge],
+    [half-.033,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
     .map(([x,y]):P=>[x,y,z-Math.sign(z)*.095*(x/w)**2*(1-near)**2])
 }
 
@@ -322,7 +322,9 @@ export function coachwork(car:Coachwork,driven=false){
     m.box(0,roof+.049,.16,.36,.056,.125,0xffbd30)
   }
   // Door seams, handles and mirrors.
-  const doors=car.roof>1.3?[foot+.34,(foot+tail)/2+.02,axles[1]-footing-.02]:[foot+.34,.45]
+  const hinge=Math.max(foot+.34,axles[0]+footing+.02)
+  const base=rows[rows.length-1],post=(base[DOOR][2]+base[DOOR+1][2])/2
+  const doors=car.roof>1.3?[hinge,post,axles[1]-footing-.02]:[hinge,.45]
   // At the doors the body is a straight span between its sampled cross sections.
   // Evaluating the arch flare afresh would put the seam inside that span.
   const panel=(z:number,i:number):P=>{
@@ -331,9 +333,8 @@ export function coachwork(car:Coachwork,driven=false){
     return [mix(a[0],b[0],t),mix(a[1],b[1],t),z]
   }
   for(const z of doors){
-    const upper=doors.length>2&&z===doors[doors.length-1]?.094:0
     const line=(d:number)=>Array.from({length:6},(_,i):P=>{
-      const [x,y,along]=panel(z+d+upper*(i/5)**2,i)
+      const [x,y,along]=panel(z+d,i)
       return [x+.006,y,along]
     })
     m.pair([line(-.007),line(.007)],dark)
