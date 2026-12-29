@@ -101,7 +101,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
   /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
     const share=float(1).toVar()
-    // The shaders of the levels that have one are also full of textures.
+    // The paving of those levels has no room for another texture either.
     if(clouds&&initialLevel.compact)If(clouds.bare.greaterThan(0),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.bare))})
     return share
   }
