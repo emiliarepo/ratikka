@@ -73,7 +73,7 @@ function sprouts(m:Batch,x:number,y:number,r:number,squash:number,count:number,s
   }
 }
 
-/** `few` spends no more on a pot than eight flat sides and six boxes once did. */
+/** `few` is for the small picture of a phone: fewer and broader leaves, which still read across the street. */
 export const plants=(few:boolean):Record<Plant,Draw>=>({
   ball(m){
     const soil=pot(m,12,0x93503c,0xb06a4b),r=.245,y=soil+.205
@@ -82,7 +82,7 @@ export const plants=(few:boolean):Record<Plant,Draw>=>({
     sprouts(m,0,y,r,1,96,.05,0x1f3a14,0x6d8f3c)
   },
   leaves(m){
-    blades(m,pot(m,few?10:12,0x4b575c,0x5c696d,.17,.225,.4),few?36:44,.6,.36,few?.013:.0105,0x23401f,0x86a550,.55)
+    blades(m,pot(m,few?10:12,0x4b575c,0x5c696d,.17,.225,.4),few?34:44,few?.7:.6,few?.37:.36,few?.021:.0105,0x23401f,0x86a550,.55)
   },
   bloom(m){
     const soil=pot(m,12,0x7c827f,0x8e9592,.215,.25,.27),leaf=(v:number)=>(i:number)=>mixed(0x1c3416,0x55802f,v+.3*(dice(i+v*50)-.5))
@@ -106,12 +106,21 @@ export const plants=(few:boolean):Record<Plant,Draw>=>({
   }
 })
 
-/** A board that opens like an A. One reads both sides walking along the wall. `few` leaves out the small letters. */
+/** A board that opens like an A. One reads both sides walking along the wall. `few` writes less on it, in larger letters. */
 const leaning=(s:number,y:number,z:number,lift=0):Point=>[s*(.262-y*.225+lift),y,z]
 function stand(m:Batch,ink:number,low:number,thick:number,few=false){
+  const d=thick/2
   for(const s of [-1,1]){
+    if(few){
+      // Only the faces that show.
+      const slat=(z:number,y:number,Z:number,Y:number)=>m.quad(leaning(s,y,z,d),leaning(s,y,Z,d),leaning(s,Y,Z,d),leaning(s,Y,z,d),ink)
+      const edge=(z:number)=>m.quad(leaning(s,-.11,z,-d),leaning(s,-.11,z,d),leaning(s,1.03,z,d),leaning(s,1.03,z,-d),ink)
+      for(const t of [-.275,.275]){slat(t-d,-.11,t+d,1.03);edge(t-d);edge(t+d)}
+      slat(-.275+d,1.03-thick,.275-d,1.03)
+      continue
+    }
     for(const t of [-1,1])m.beam(leaning(s,-.11,t*.275),leaning(s,1.03,t*.275),thick,thick,ink)
-    for(const y of few?[1]:[low,1])m.beam(leaning(s,y,-.275),leaning(s,y,.275),thick,thick,ink)
+    for(const y of [low,1])m.beam(leaning(s,y,-.275),leaning(s,y,.275),thick,thick,ink)
   }
   if(few)return
   // The strap that keeps the sides from sliding apart.
@@ -142,7 +151,12 @@ export const boards=(few:boolean):Record<Board,Draw>=>({
     for(const s of [-1,1]){
       m.quad(leaning(s,.2,-.27),leaning(s,.2,.27),leaning(s,1,.27),leaning(s,1,-.27),0x232a28)
       if(few){
-        for(let i=0;i<4;i++)stroke(m,s,[-.19,.85-i*.15],[i?.14:.1,.85-i*.15],.011,i?chalk:warm)
+        stroke(m,s,[-.19,.3],[.16,.36],.07,0x2c3432)
+        scrawl(m,s,s+3,-.2,.19,.76,.15,warm,.0105)
+        for(let i=0;i<2;i++){
+          scrawl(m,s,i*41+s*9,-.215,.07,.58-i*.155,.085,chalk,.0075)
+          stroke(m,s,[.13,.6-i*.155],[.21,.6-i*.155],.016,warm)
+        }
         continue
       }
       // Somebody wiped the old menu away with a wet sleeve.
