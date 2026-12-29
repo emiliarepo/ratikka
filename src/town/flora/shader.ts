@@ -28,6 +28,7 @@ const spray=property('float','floraSpray')
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhysicalLightingModel {
+  readonly seesThrough=true
   private sun:V3|undefined
   constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
