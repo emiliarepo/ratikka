@@ -6,13 +6,13 @@ import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
-import {boneCount,limb,UNIT} from '../web/life/people/body/clay.js'
+import {boneCount,limb,stuffs,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
 import {umbrellaOf} from '../web/life/people/umbrella.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
-import {rooms} from '../web/life/people/skin.js'
+import {BONE,rooms} from '../web/life/people/skin.js'
 import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
@@ -36,7 +36,7 @@ function corners(group:Group){
     const {position,skin}=mesh.geometry.attributes as Record<string,BufferAttribute>
     const {data,width}=(mesh.userData.pose as {value:DataTexture}).value.image as {data:Float32Array;width:number}
     for(const v of used(mesh)){
-      const [a,b,t,row]=[skin.getX(v),skin.getY(v),skin.getZ(v)/65535,skin.getW(v)],from=row*width*4
+      const [a,b,t,row]=[skin.getX(v)%BONE,skin.getY(v)%BONE,skin.getZ(v)/65535,skin.getW(v)],from=row*width*4
       const p=[position.getX(v)/UNIT,position.getY(v)/UNIT,position.getZ(v)/UNIT,1]
       const [x,y,z]=[0,1,2].map(r=>p.reduce((n,q,k)=>{
         const at=(bone:number)=>data[from+8+bone*12+r*4+k]
@@ -94,12 +94,13 @@ for(const level of [0,1,2] as const)test(`every body at level ${level} is whole 
 test('bare hands keep four separate fingertips in both street views',()=>{
   const look={...lookOf(24,'summer'),gloves:undefined}
   for(const level of [1,2] as const){
-    const {index,skin}=buildFigure(look,level)
+    const {index,skin,color}=buildFigure(look,level)
     for(const side of [-1,1]){
-      const fingers=limb(side,'fingers'),parts=new Map<number,Set<number>>()
+      const last=limb(side,'tips'),parts=new Map<number,Set<number>>()
       for(let i=0;i<index.length;i+=3){
         const face=index.subarray(i,i+3)
-        if(!face.every(v=>skin[4*v+1]===fingers&&skin[4*v+2]===65535))continue
+        // The nails are parts of their own.
+        if(!face.every(v=>color[4*v+3]===stuffs.skin&&skin[4*v+1]===last&&skin[4*v+2]===65535))continue
         const part=new Set<number>()
         for(const v of face)for(const point of parts.get(v)??[v])part.add(point)
         for(const point of part)parts.set(point,part)
@@ -445,7 +446,7 @@ test('dogs share the ground shade and keep opposite diagonal paws planted',async
   const draw=dogs(pool.part,shade)
   for(let breed=0;breed<4;breed++){
     pool.reset()
-    draw(base,breed,{side:.38,rise:.07,sniff:false},0,false)
+    draw(base,breed,{side:.38,rise:.07,sniff:false},0,false,[.29,1,-.23])
     pool.flush()
     const shadow=group.children.find(o=>o.name==='Foot shadows')!.children[0] as InstancedMesh
     assert.equal(shadow.count,3)

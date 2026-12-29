@@ -449,3 +449,37 @@ test('equally patient drivers compare their noses from the same stop lines',()=>
     }
   }
 })
+
+// A lorry or bus needs several short arcs before it can stand off the
+// tracks. The car behind it cannot take the lane under the long vehicle.
+test('a crossing request cannot circle back to the lane the driver occupies',()=>{
+  for(const width of [27,29,31])for(const height of [12,14]){
+    const corners=[[0,0],[width,0],[width,height],[0,height]]
+    const arcs=corners.map((p,j)=>({...main([...p,...corners[(j+1)%4]]),ring:true,speed:7}))
+    const roads=[...arcs,main([-900,0,0,0]),main([width,-900,width,0]),
+      {...main([width,height,width,900]),rank:1,daily:100},{...main([0,height,-900,height]),rank:1,daily:100}]
+    const junction=build(roads,[-1000,-1000,1000,1000],true,[{track:'1-0',side:1,width:3,start:0,end:width,
+      points:corners.map(([x,z])=>[x,10,z,1,0])}])
+    for(const make of ['lorry','bus'] as const)for(const x of [2,4,6])for(const z of [9,12])for(const reverse of [false,true]){
+      const flow=new Flow(junction,flat,undefined,0),scene=JSON.stringify({width,height,make,x,z,reverse})
+      flow.tracks=new Tracks([{key:'1-0',x:[x,x,width+20],z:[-100,z,z],y:[10,10,10],s:[0,100+z,100+z+width+20-x]}])
+      flow.advance(at,0,0)
+      const length=(lane:number)=>flow.links.length[flow['lanes'].get(lane)!]
+      const starts=[[0,7,make,length(0)-(make==='bus'?7.5:6.2),8] as const,[48,8,'car',length(24)-4,0] as const]
+      for(const [lane,id,type,s,next] of reverse?starts.reverse():starts){
+        assert.ok(flow.accept(lane,id,type,s,0))
+        flow['pick'][flow['id'].indexOf(id)]=next
+      }
+      let stopped=0
+      for(let i=1;i<=400;i++){
+        flow.advance(at+i/10,0,0)
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,2,scene)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),scene)
+        if(cars.every(a=>a.x>width+5||a.z>height+5||a.x< -5))break
+        stopped=cars.every(a=>a.speed<.05)?stopped+1:0
+        assert.ok(stopped<200&&i<400,scene)
+      }
+    }
+  }
+})

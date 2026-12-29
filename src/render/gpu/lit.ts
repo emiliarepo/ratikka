@@ -34,7 +34,7 @@ class ShapedLight extends PhongLightingModel {
     this.shape?.(lightOf(builder))
   }
 }
-class ShapedSheen extends PhysicalLightingModel {
+export class ShapedSheen extends PhysicalLightingModel {
   constructor(private readonly shape?:Shape){super()}
   override start(builder:NodeBuilder){
     super.start(builder)
