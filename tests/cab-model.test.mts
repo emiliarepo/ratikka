@@ -21,11 +21,15 @@ function read(name:string){
   }
 }
 test('every material of the desk has a finish, and a corner stays within the number of its own',()=>{
-  const shape=fineShape(read('desk-artic'))
-  assert.ok(shape)
-  const {trim,position}=shape.attributes
-  assert.equal(trim.count,position.count)
-  for(let i=0;i<trim.count;i++)assert.ok(trim.getX(i)%1<=SHUT+1e-6)
+  const model=read('desk-artic')
+  for(const posts of ['posts-x54','posts-x34']){
+    const shape=fineShape(model,['desk',posts])
+    assert.ok(shape)
+    const {trim,position}=shape.attributes
+    assert.equal(trim.count,position.count)
+    for(let i=0;i<trim.count;i++)assert.ok(trim.getX(i)%1<=SHUT+1e-6)
+  }
+  assert.equal(fineShape(model,['desk','posts-of-another-tram']),undefined)
 })
 test('only the cab that somebody drives is split for a model, and loses no face',()=>{
   const tram=createTram(),cabs:InstanceType<typeof Cab>[]=[]

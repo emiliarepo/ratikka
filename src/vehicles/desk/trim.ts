@@ -18,7 +18,7 @@ import {driverSeat} from './console.js'
 import {SHUT} from './fine.js'
 import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {legends} from './legends.js'
-import {Cab} from './parts.js'
+import {Cab,type ShellModel} from './parts.js'
 
 const print=ownTexture<CabMaterial>(blankDrawing(),legends)
 const one=float(1)
@@ -100,12 +100,12 @@ function surface(at:V3,facing:V3){
 }
 const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace)
 
-/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. `model` replaces the shell of the kit on Ultra. */
-export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z],model?:string){
+/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. Parts of a `model` replace the shell of the kit on Ultra. */
+export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z],model?:ShellModel){
   const material=new CabMaterial(opening)
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
-  const shape=kit.build(),shell=model&&modelled()?{model,split:()=>kit.split(shape)}:undefined
+  const shape=kit.build(),shell=model&&modelled()?{...model,split:()=>kit.split(shape)}:undefined
   return new Cab(shape,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[]]
     skin.colorNode=limbs

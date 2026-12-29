@@ -14,9 +14,10 @@ const coats:Readonly<Record<string,Coat>>={
 export const SHUT=.4
 
 const ink=new Color(),worn=new Color()
-/** All parts of a model as one shape with the lists that a cab has. Gives nothing if it has a material without a coat. */
-export function fineShape({materials,parts}:Model){
-  const shapes=[...parts.values()].map(([shape])=>shape),points=shapes.reduce((sum,{open})=>sum+open.length,0)
+/** Parts of a model as one shape with the lists that a cab has. Gives nothing if a part is missing or has a material without a coat. */
+export function fineShape({materials,parts}:Model,wanted:readonly string[]){
+  const shapes=wanted.flatMap(name=>parts.get(name)?.[0]??[]),points=shapes.reduce((sum,{open})=>sum+open.length,0)
+  if(shapes.length<wanted.length)return
   const position=new Float32Array(3*points),normal=new Float32Array(3*points),color=new Float32Array(3*points),trim=new Float32Array(2*points),index:number[]=[]
   let first=0
   for(const shape of shapes){

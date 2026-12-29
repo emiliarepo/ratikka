@@ -1,4 +1,4 @@
-"""The desk of the Artic as its driver sees it: a panel with three screens, a wing on each side, and one long rubber lip over both.
+"""The desk of the Artic and the X34 as their drivers see it: a panel with three screens, a wing on each side, and one long rubber lip over both.
 
 Its keys, its lever and all that a hand can move stay in the code, in src/vehicles/artic/console.ts. The faces that they stand on are in the
 same places here. Numbers count from the tip of the tram.
@@ -202,7 +202,7 @@ def cover(side):
     parts = [move(plate, (x, y, 0))]
     for sx in (-1, 0, 1):
         for sy in (-1, 1):
-            parts += screw((x+sx*(w/2-.0095), y+sy*(h/2-.0095), -.0002), .0036)
+            parts += screw((x+sx*(w/2-.0095), y+sy*(h/2-.0095), -.0002), .0044)
     return [on_wing(o, side) for o in parts]
 
 
@@ -255,59 +255,77 @@ def microphone():
     return [neck, collar, foam, base]
 
 
-# The posts beside the windscreen.
+# The posts beside the windscreen. Both trams have the same desk, and each has a front of its own.
 
-EDGE, WINDOW, FOOT, SIDE, HEAD = .65, .714, 1.345, 1.19, 2.57
+class X54:
+    """The front as in src/vehicles/artic/cab.ts. `edge` and `window` are where the windscreen ends and the side window begins, and the others
+    are the heights of the lower edges of the two and of the upper one."""
+    edge, window, foot, side, head = .65, .714, 1.345, 1.19, 2.57
+
+    @staticmethod
+    def skin(t, y):
+        across, turn = min(1, t/.65), max(0, (t-.65)/.35)
+        rake = max(0, min(y, 3.015)-.97)*.345+max(0, y-3.015)*.84
+        width = 1.207-max(0, .52-y)*.185-max(0, y-3.015)*.16
+        z = rake+.221*across**2
+        return Vector(((width-.145)*across+.145*turn*(2-turn), y, z+(1.84-z)*turn*(.12+.88*turn)))
 
 
-def nose(t, y):
-    """The skin of the front as in src/vehicles/artic/cab.ts: from the middle at 0 around the corner to the side."""
-    across, turn = min(1, t/.65), max(0, (t-.65)/.35)
-    rake = max(0, min(y, 3.015)-.97)*.345+max(0, y-3.015)*.84
-    width = 1.207-max(0, .52-y)*.185-max(0, y-3.015)*.16
-    z = rake+.221*across**2
-    return Vector(((width-.145)*across+.145*turn*(2-turn), y, z+(1.84-z)*turn*(.12+.88*turn)))
+class X34:
+    """The front as in src/vehicles/x34/ends.ts."""
+    edge, window, foot, side, head = .966, 1.102, 1.45, 1.45, 2.64
+
+    @staticmethod
+    def skin(t, y):
+        turn = max(0, (t-1)/.4)
+        x = min(1, t)+.2*turn*(2-turn)
+        z = (max(.042, .32+(y-1.16)*.8)+max(0, .49-y)*.39 if y < 1.16 else .32+.107*(y-1.16))+.156*x*x
+        return Vector((x*(1-max(0, y-3.18)*.29), y, z+(1.39-z)*turn*turn))
 
 
-def between(t0, t1, y, u, inward):
+def between(front, t0, t1, y, u, inward):
     """A place on the way from one place of the skin to another, `inward` metres inside of it."""
-    a, b = nose(t0, y), nose(t1, y)
+    a, b = front.skin(t0, y), front.skin(t1, y)
     d = b-a
     far = math.hypot(d.x, d.z)
     return Vector((a.x+d.x*u-d.z/far*inward, y, a.z+d.z*u+d.x/far*inward))
 
 
-def post():
+def post(front):
     """A padded cover with a seam, a bead of rubber on each side of it, and the dark dots at the edge of the glass."""
-    low, high = SIDE-.08, HEAD+.05
+    low, high = front.side-.08, front.head+.05
     seam = low+(high-low)*.3
+    t0, t1 = front.edge-.043, front.window+.012
+    # How far a metre goes in the numbers that count along this front.
+    metre = .02/(front.skin(front.edge, 2)-front.skin(front.edge-.02, 2)).length
     section = [(0, -.004), (0, .008), (.012, .0125), (.04, .0185), (.09, .027), (.16, .0355), (.25, .0425), (.36, .0468), (.47, .0482), (.58, .0474), (.69, .0436), (.79, .0368), (.88, .0275), (.95, .0185), (.99, .0125), (1, .008), (1, -.004)]
     ys = [(y, 0) for y in spread(low, high, .045)]
     ys += [(seam-.0052, 0), (seam-.0034, .0008), (seam-.0018, .0052), (seam+.0018, .0052), (seam+.0034, .0008), (seam+.0052, 0)]
     ys.sort()
-    pad = sheet([[between(EDGE-.043, WINDOW+.012, y, u, h-deep) for u, h in section] for y, deep in ys], 'lining')
-    parts = [pad]
+    parts = [sheet([[between(front, t0, t1, y, u, h-deep) for u, h in section] for y, deep in ys], 'lining')]
     ring = [(1, 0), (.92, .006), (.7, .0115), (.4, .0142), (0, .015), (-.4, .0142), (-.7, .0115), (-.92, .006), (-1, 0)]
-    for t, half in ((EDGE-.05, .0125), (WINDOW+.014, .0125)):
-        parts.append(sheet([[between(t-half, t+half, y, .5-.5*a, b) for a, b in ring] for y in spread(low, high, .06)], 'seal'))
+    for t, half in ((front.edge-.05, .0125), (front.window+.014, .0125)):
+        parts.append(sheet([[between(front, t-half, t+half, y, .5-.5*a, b) for a, b in ring] for y in spread(low, high, .06)], 'seal'))
     # The thin lip that lies on the glass.
-    parts.append(sheet([[between(EDGE-.075, EDGE-.055, y, u, h) for u, h in ((0, .0118), (.05, .0136), (.5, .0142), (1, .015))] for y in spread(low, high, .06)], 'seal'))
+    inner = front.edge-.0625
+    rim = inner-.02*metre
+    parts.append(sheet([[between(front, rim, inner+.012*metre, y, u, h) for u, h in ((0, .0118), (.05, .0136), (.5, .0142), (1, .015))] for y in spread(low, high, .06)], 'seal'))
     points, faces = [], []
-    for row, (t, r) in enumerate(((EDGE-.0785, .0021), (EDGE-.0835, .0017), (EDGE-.0885, .0012), (EDGE-.0935, .0008))):
-        n = round((high-FOOT)/.0058)
-        for i in range(n):
-            y = FOOT+(i+.5*(row % 2))*.0058
-            a, b = between(t, t+.004, y, 0, .0116), between(t, t+.004, y, 1, .0116)
-            across, along = (b-a).normalized(), Vector((0, .945, .326))
+    for row, (away, r) in enumerate(((.0055, .0021), (.0135, .0017), (.0215, .0012), (.0295, .0008))):
+        t = rim-away*metre
+        for i in range(round((high-front.foot)/.0058)):
+            y = front.foot+(i+.5*(row % 2))*.0058
+            a, b, above = between(front, t, t+.004, y, 0, .0116), between(front, t, t+.004, y, 1, .0116), between(front, t, t+.004, y+.01, 0, .0116)
+            across, along = (b-a).normalized(), (above-a).normalized()
             first = len(points)
             points += [a+across*r*math.cos(k*math.pi/3)+along*r*math.sin(k*math.pi/3) for k in range(6)]
             faces.append(tuple(range(first, first+6)))
     parts.append(mesh(points, faces, 'dots'))
-    for y in (seam-.03, seam+.03, HEAD-.06):
-        a, b = between(EDGE-.043, WINDOW+.012, y, 0, 0), between(EDGE-.043, WINDOW+.012, y, 1, 0)
+    for y in (seam-.03, seam+.03, front.head-.06):
+        a, b = between(front, t0, t1, y, 0, 0), between(front, t0, t1, y, 1, 0)
         turn = math.atan2(b.x-a.x, b.z-a.z)
-        parts += [put(o, frame(between(EDGE-.043, WINDOW+.012, y, .5, .0476), 0, turn-math.pi/2)) for o in screw((0, 0))]
-    return parts
+        parts += [put(o, frame(between(front, t0, t1, y, .5, .0476), 0, turn-math.pi/2)) for o in screw((0, 0), .0042)]
+    return parts+[mirrored(o) for o in parts]
 
 
 def shapes():
@@ -315,5 +333,4 @@ def shapes():
     for x in (-STEP, 0, STEP):
         desk += device(x)
     desk += [keyway(-STEP/2), keyway(STEP/2), *cover(-1), *cover(1), *gate(), *rail(), *microphone()]
-    posts = post()
-    return {'desk': [desk], 'posts': [posts+[mirrored(o) for o in posts]]}
+    return {'desk': [desk], 'posts-x54': [post(X54)], 'posts-x34': [post(X34)]}
