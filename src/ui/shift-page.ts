@@ -1,6 +1,5 @@
 import {EARLY,LATE,type DriverShift,type ShiftResult,type Wait} from '../travel/driver-shift.js'
 import {clock} from '../core/route.js'
-import {coffeeArrived} from '../travel/shift.js'
 import {icon} from './art.js'
 import {head} from './head.js'
 import {troubleReport,type Order} from './trouble.js'
@@ -47,6 +46,9 @@ export function passengerRemark({score,onTime,doors,smooth,speed}:ShiftResult,pi
   const lines=feedback[score>=95?'perfect':parts.reduce((worst,part)=>part[1]<worst[1]?part:worst)[0]]
   return lines[Math.floor(pick/60)%lines.length]
 }
+
+/** What the driver says about the share of the coffee that is still in the cup. */
+export const coffeeArrived=(left:number)=>left>.995?'all the coffee arrived':left>.8?'most of the coffee arrived':left>.4?'half the coffee arrived':'the desk drank the coffee'
 
 export function shiftPage({shift,previous}:FinishedShift){
   const result=shift.result(),{score,onTime,doors,smooth,speed,signals,coffee}=result,{legs}=shift

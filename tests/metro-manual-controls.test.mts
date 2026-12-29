@@ -39,6 +39,21 @@ test('manual metro driver can brake into an intermediate platform and operate do
   assert.equal(j.train!.doors,1)
 })
 
+test('a Metro driver keeps one cup for the run, and has a fresh one after that',()=>{
+  const j=new MetroJourney(mockService(),[])
+  j.start({mode:'drive',direction:0,index:0,time:43200})
+  const {coffee}=j
+  assert.ok(coffee)
+  coffee.left=.5
+  j.advance(1/60,{})
+  assert.equal(j.coffee,coffee)
+  assert.equal(j.drivenCar()?.coffee,.5)
+  j.start({mode:'drive',direction:0,index:0,time:43200})
+  assert.equal(j.drivenCar()?.coffee,1)
+  j.start({mode:'ride',direction:0,index:0,time:43200})
+  assert.equal(j.coffee,undefined)
+})
+
 const route=new Route('12-0',{
   length:120,first:18,last:100,
   points:Array.from({length:121},(_,i)=>[i,1.5,12]),

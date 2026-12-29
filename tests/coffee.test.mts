@@ -5,7 +5,7 @@ import {Route,type Point} from '../web/core/route.js'
 import {Suspension} from '../web/core/suspension.js'
 import {Trackbed,type Meeting} from '../web/core/trackbed.js'
 import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
-import {coffeeArrived} from '../web/travel/shift.js'
+import {coffeeArrived} from '../web/ui/shift-page.js'
 import {carSpec,pathOf} from '../web/vehicles/springs.js'
 
 /** A straight street, a quarter of a circle of `radius` metres to the right, and another street. */

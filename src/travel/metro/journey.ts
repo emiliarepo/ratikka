@@ -6,6 +6,7 @@ import {sotkatieSetback} from '../../stations/metro/west/layout.js'
 import {eastStation} from '../../stations/metro/admission/geometry.js'
 import {stepWalker} from '../../core/stride.js'
 import {finite} from '../../core/rc.js'
+import {Coffee} from '../../core/coffee.js'
 import {isPedestrian,walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
 import {nativePassengerAperture} from '../../stations/metro/admission/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from '../../vehicles/m300/geometry.js'
@@ -248,6 +249,7 @@ export class MetroJourney {
   clock=0
   person:Pedestrian={x:0,y:0,z:0,pitch:0,bearing:0}
   train?:MetroFrame
+  private cup?:{run:string;coffee:Coffee}
   station:Station
   readonly handle={power:0,brake:0}
   private held=false
@@ -363,7 +365,7 @@ export class MetroJourney {
     this.velocity={x:0,z:0}
     this.handle.power=this.handle.brake=0
     if(!street)this.dispatch=new Dispatch(this.service)
-    this.train=undefined
+    this.train=this.cup=undefined
     if(street){
       if(!this.walking||!options.entrance)throw Error('A street arrival needs a walkable door')
       this.person=street.person
@@ -693,6 +695,13 @@ export class MetroJourney {
     const p=this.person
     return this.walking?this.mappedWalk?.contact.interaction?.([p.x,p.y,p.z],apply):undefined
   }
+  /** The coffee of whoever drives. Each run starts with a fresh cup. */
+  get coffee(){
+    const run=this.train?.run.id
+    if(this.mode!=='drive'||!run||this.turn)return
+    if(this.cup?.run!==run)this.cup={run,coffee:new Coffee()}
+    return this.cup.coffee
+  }
   /** The driven train as a driver shift sees it. Its stops are those of this run. */
   drivenCar():DrivenCar|null{
     const f=this.train
@@ -700,7 +709,7 @@ export class MetroJourney {
     const {run,s,speed,doors}=f
     const at=this.route.stops.findIndex((stop,i)=>i>=run.first&&i<=run.last&&Math.abs(stop.s-s)<=12)
     // The train control system keeps to the speed limit by itself.
-    return {stop:at<0?-1:at-run.first,speed,doorsOpen:doors>.78,held:this.held,harsh:this.emergency&&speed>0,fast:false,slipping:false}
+    return {stop:at<0?-1:at-run.first,speed,doorsOpen:doors>.78,held:this.held,harsh:this.emergency&&speed>0,fast:false,slipping:false,coffee:this.coffee?.left}
   }
   /** This run as a trip of a driver shift. */
   shiftLeg():ShiftLeg|null{

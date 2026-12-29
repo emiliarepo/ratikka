@@ -846,7 +846,7 @@ export class Session{
     return true
   }
   shiftSummary():ShiftSummary|null{
-    return this.mode==='drive'&&this.train instanceof Cab?this.train.scorecard.summary(this.train.coffee.left):null
+    return this.mode==='drive'&&this.train instanceof Cab?this.train.scorecard.summary():null
   }
   takeOver(){
     if(this.mode!=='ride')return false

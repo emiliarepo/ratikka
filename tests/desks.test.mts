@@ -9,7 +9,7 @@ const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroC
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),{pubCab}=await import('../web/vehicles/sparakoff/console.js')
 const {BONES,FINGERS,PALM,bones,digits}=await import('../web/vehicles/desk/arm.js'),{driverView,sights}=await import('../web/vehicles/desk/sight.js'),{Limb}=await import('../web/vehicles/desk/reach.js')
-const {Springs,pathOf}=await import('../web/vehicles/springs.js'),{Route}=await import('../web/core/route.js'),{Trackbed}=await import('../web/core/trackbed.js')
+const {Coffee}=await import('../web/core/coffee.js'),{Springs,pathOf}=await import('../web/vehicles/springs.js'),{Route}=await import('../web/core/route.js'),{Trackbed}=await import('../web/core/trackbed.js')
 const {gauge}=await import('../web/vehicles/desk/dials.js'),{screens}=await import('../web/vehicles/desk/screens.js')
 
 function cabOf(group:Object3D){
