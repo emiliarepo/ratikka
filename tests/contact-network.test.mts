@@ -81,13 +81,13 @@ test('the two halves of a cross-span meet on the contact at full ribbon width',(
   }
 })
 
-test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=>{
+function platformFixture(side:-1|1){
   const key='12-0',points=Array.from({length:41},(_,i):[number,number,number,number,number]=>[i,0,0,1,0])
   const routes={[key]:new Route(key,{points:points.map(([x,y,z])=>[x,y,z]),length:40,first:0,last:40,
-    speed:Array<number>(41).fill(25),stops:[{code:'a',s:20,side:1}]})}
+    speed:Array<number>(41).fill(25),stops:[{code:'a',s:20,side}]})}
   const bases:Point[]=[[20,0,4]]
   const paths:TrackPaths={contactNetwork:{shared:{[key]:[]},rows:[{contacts:[[key,20]],bases,median:true}]},
-    platforms:[{track:key,s:20,start:0,end:40,side:1,width:3,points,code:'a',name:'Test'}]}
+    platforms:[{track:key,s:20,start:0,end:40,side,width:3,points,code:'a',name:'Test'}]}
   const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile:true})
   const meshes=()=>[...track.wireLayer.children,...track.stops.children]
   const camera=new PerspectiveCamera()
@@ -95,6 +95,25 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
     camera.position.set(20,0,z)
     track.update(camera,{night:0,weather:'clear',season:'summer',time:0})
   }
+  return {track,bases,meshes,move}
+}
+
+for(const side of [-1,1] as const)test(`platform on side ${side} faces the lamps along the entire boarding edge`,()=>{
+  const {track,move}=platformFixture(side)
+  move(400)
+  const island=track.stops.getObjectByName('island Test')
+  assert.ok(island instanceof Mesh&&island.geometry instanceof BufferGeometry)
+  const p=island.geometry.getAttribute('position'),n=island.geometry.getAttribute('normal')
+  let tops=0
+  for(let i=0;i<p.count;i++)if(Math.abs(n.getY(i))>.9){
+    assert.ok(n.getY(i)>0)
+    tops++
+  }
+  assert.ok(tops>0)
+})
+
+test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=>{
+  const {track,bases,meshes,move}=platformFixture(1)
   function geometry(o:Object3D){
     assert.ok(o instanceof Mesh)
     const result:unknown=o.geometry

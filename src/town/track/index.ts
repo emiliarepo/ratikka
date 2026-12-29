@@ -3,7 +3,7 @@ import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lying,MEAN,scan,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -47,8 +47,15 @@ const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
 let platform:ReturnType<typeof lampLit>|undefined
 // Metres across and along the raised platform, following its bends.
-// The kerb, tactile strips and side faces use a point in the slab interior.
-const paving=uv().div(vec2(.45,.6))
+// Outside the walking surface sample inside one slab. The warning strip
+// uses the negative range -5 to -1 for four ribs across its width.
+const paving=vec2(uv().x.max(-.2),uv().y).div(vec2(.45,.6))
+const pitch=uv().x
+const flank=fract(pitch).sub(.5)
+const relief=flank.mul(11).clamp(-1,1).mul(float(1).sub(smoothstep(.115,.32,abs(flank))))
+// Blend the two equally sized flanks to their mean before the spacing
+// falls below three pixels. No separate strips can flicker over the slab.
+const ribs=relief.mul(.58).mul(float(1).sub(smoothstep(.12,.34,fwidth(pitch))))
 const edge=vec2(.5).sub(abs(fract(paving).sub(.5)))
 const footprint=max(fwidth(paving),vec2(.001))
 const coverage=min(vec2(.044).div(footprint),vec2(1))
@@ -112,7 +119,8 @@ function platformFinish(){
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
   }
-  platform.colorNode=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+  const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+  platform.colorNode=finish.mul(ribs.mul(step(pitch,-.5)).add(1))
   return platform
 }
 
@@ -132,26 +140,36 @@ function platformMesh(d:TrackPlatform){
   function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
     const ya=(r:number)=>height(lo,1.35+r),yb=(r:number)=>height(hi,1.35+r)
-    const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>{
+    // Keep the winding towards the sky on either side of the track.
+    const face=(l:Point,r:Point,s:Point,t:Point,c:Ink)=>
+      d.side>0?m.quad(l,r,s,t,c):m.quad(r,l,t,s,c)
+    const band=(l:number,r:number,y0:number,y1:number,c:Ink,ribs=false)=>{
       const start=m.p.length/3
-      m.quad(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
-      if(l>=.56&&r<=d.width-.106){
+      face(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
+      if(ribs||l>=.56&&r<=d.width-.106){
+        const u=ribs?-5:l-.56,v=ribs?-1:r-.56
+        const first=d.side>0?u:v,last=d.side>0?v:u
+        const startY=ribs?.3:lo,endY=ribs?.3:hi
         while(coords.length<start*2)coords.push(-.2,.3)
-        coords.push(l-.56,lo,r-.56,lo,r-.56,hi,l-.56,hi)
+        coords.push(first,startY,last,startY,last,endY,first,endY)
       }
     }
-    const side=(r:number,c:Ink)=>m.quad(p(a,r,ya(r)),p(b,r,yb(r)),p(b,r,-.22),p(a,r,-.22),c)
-    side(0,0x928780)
-    side(d.width,0x827a73)
+    face(p(a,0,ya(0)-.027),p(b,0,yb(0)-.027),p(b,0,-.22),p(a,0,-.22),0x928780)
+    const w=d.width
+    face(p(b,w,yb(w)-.013),p(a,w,ya(w)-.013),p(a,w,-.22),p(b,w,-.22),0x827a73)
     band(0,.033,-.027,0,0xcac8c2)
     band(.033,.21,0,0,i%3?0xe0dcd2:0xd9d5cf)
     band(.21,.231,0,0,0x756d62)
-    band(.231,.52,0,0,0xd1c4a4)
+    if(i>1&&i<n-2){
+      band(.231,.242,0,.006,0xb79a5e)
+      band(.242,.509,.006,.006,0xe3c37c,true)
+      band(.509,.52,.006,0,0xae9156)
+    }else band(.231,.52,0,0,0xd1c4a4)
     band(.52,.56,0,0,0xb2aba0)
     const concrete=i%3?0xb5afa5:0xb8b3a8
     const mark=(l:number,r:number)=>{
       const shift=([x,y,z]:Point):Point=>[x+.012*a[3],y+0,z+.012*a[4]]
-      m.quad(p(a,l,ya(l)+.002),p(a,r,ya(r)+.002),
+      face(p(a,l,ya(l)+.002),p(a,r,ya(r)+.002),
         shift(p(a,r,ya(r)+.002)),
         shift(p(a,l,ya(l)+.002)),0x817d76)
     }
@@ -165,9 +183,6 @@ function platformMesh(d:TrackPlatform){
     band(left,d.width-.106,0,0,concrete)
     band(d.width-.106,d.width,0,-.013,0xd2cfc4)
     if(joint)mark(markLeft,d.width-.06)
-    if(i>1&&i<n-2){
-      for(const r of [.273,.34,.407,.474])band(r,r+.019,.006,.006,0xe2d7b8)
-    }
   }
   while(coords.length<m.p.length/3*2)coords.push(-.2,.3)
   const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
