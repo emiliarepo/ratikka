@@ -70,6 +70,17 @@ test('a bridge of the tram line takes over the lanes of the street that reaches 
   }
 })
 
+test('where a street loses a lane, the worn lane runs on without a break',()=>{
+  const part=(from:number,to:number,count:number,half:number)=>[5,ONEWAY,count,count,50,(from-20)*10,[9000,from*100,half,half,0,(to-from)*100,0,0]]
+  const read=map([part(20,70,3,540),part(70,120,2,360)],20)
+  const wear=(z:number)=>{
+    let sum=0
+    for(let x=80;x<90;x+=.25)sum=Math.max(sum,Math.min(...[0,.25,.5].map(d=>read(x+d,z))))
+    return sum
+  }
+  for(let z=40;z<100;z++)assert.ok(Math.abs(wear(z)-wear(z+1))<40&&wear(z)>50,`${wear(z)} then ${wear(z+1)} at ${z}`)
+})
+
 test('a plough leaves banks along the kerb of a deck and none on the ground below',()=>{
   const levels=levelsOf({crossings:[crossing(9,185)]}),raised=(x:number,z:number,y:number)=>levels.at(x,z,y)??levels.secondary(x,z,y)
   const t=tile([south(20,60),south(60,185,DECK,9)])
