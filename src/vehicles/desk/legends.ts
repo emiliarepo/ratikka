@@ -1,14 +1,32 @@
 import {CanvasTexture,SRGBColorSpace,type Texture} from 'three'
 import type {Region} from './kit.js'
 
-const WIDE=512,HIGH=256
+const WIDE=512,HIGH=512
 /** The first square stays empty, for all that carries no print. */
 const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w-1)/WIDE,1-(y+1)/HIGH]
 export const legend={
   open:cell(64,0),shut:cell(128,0),bell:cell(192,0),turn:cell(256,0),lamp:cell(320,0),wiper:cell(384,0),sand:cell(448,0),
   warn:cell(0,64),heat:cell(64,64),speak:cell(128,64),light:cell(192,64),stop:cell(256,64),
-  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,128,160,128)
+  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,128,160,128),
+  gauge:cell(0,384,128,128),holes:cell(128,384,128,128),sheet:cell(256,384,96,128),keypad:cell(352,384,64,128)
 }
+/** What is engraved beside the switches of the trains. */
+const words=['VETO','JARRU','OVET','VALOT','KUULUTUS','AJOVALOT','SEIS','RADIO','HÄTÄSEIS','KULKU','VIRTA','PYYHIN','PESIN','LÄMMITYS','KELLO','SUUNTA',
+  'AUKI','KIINNI','OHJAAMO','ÄÄNIMERKKI','KISKOJARRU','VIRVE','AVAIN','208','150','309-D','TURVA','HIEKKA','VARA','TESTI','SOS','JKV'] as const
+export type Word=typeof words[number]
+const plate=(word:Word):readonly [x:number,y:number]=>{
+  const i=words.indexOf(word)
+  return [i%6*85,256+Math.floor(i/6)*20]
+}
+export const label=(word:Word)=>{
+  const [x,y]=plate(word)
+  return cell(x+1,y+1,83,18)
+}
+/** What stands on coloured keys, in dark print. */
+const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS','R','I','II','△','OVET','SEIS','AJO','X'] as const
+export type Mark=typeof marks[number]
+const small=(mark:Mark):readonly [x:number,y:number]=>[416+marks.indexOf(mark)%4*24,384+Math.floor(marks.indexOf(mark)/4)*20]
+export const markOf=(mark:Mark)=>cell(...small(mark),24,20)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -143,6 +161,60 @@ export function legends(){
     c.fillStyle='#575b5c'
     c.fillRect(268,154+i*12,38+i*29%47,3.5)
     c.fillRect(356,154+i*12,18,3.5)
+  }
+  c.font='14px Arial, sans-serif'
+  c.fillStyle='#c9ccc6'
+  c.textAlign='center'
+  for(const word of words){
+    const [x,y]=plate(word)
+    c.fillText(word,x+42.5,y+15,79)
+  }
+  c.font='bold 15px Arial, sans-serif'
+  c.fillStyle='#14171a'
+  for(const mark of marks){
+    const [x,y]=small(mark)
+    c.fillText(mark,x+12,y+15,21)
+  }
+  // A gauge of its own, up to 10 bar.
+  c.fillStyle='#d9d8d0'
+  c.fillRect(2,386,124,124)
+  sign(32,416,()=>{
+    for(let i=0;i<=50;i++){
+      const a=Math.PI*(.75+1.5*i/50),far=i%10?i%5?52:49:45
+      c.lineWidth=i%5?1.2:2.4
+      line(far*Math.cos(a),far*Math.sin(a),57*Math.cos(a),57*Math.sin(a))
+      if(i%10===0)text(String(i/5),35*Math.cos(a),35*Math.sin(a)+4.5,13,dark,'center')
+    }
+    text('bar',0,34,11,dark,'center')
+    c.lineWidth=3
+    line(-12*Math.cos(3.9),-12*Math.sin(3.9),46*Math.cos(3.9),46*Math.sin(3.9))
+    arc(0,0,5,0,2*Math.PI,true)
+  },dark)
+  // The holes over a loudspeaker.
+  c.fillStyle='#050606'
+  for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+    const x=(i+(j&1)/2)*9.4,y=j*8.2
+    if(Math.hypot(x,y)>55)continue
+    c.beginPath()
+    c.arc(192+x,448+y,2.6,0,2*Math.PI)
+    c.fill()
+  }
+  // A sheet of the timetable and the keys of a telephone.
+  c.fillStyle='#ebe8dc'
+  c.fillRect(256,384,96,128)
+  c.fillStyle='#3a4048'
+  c.fillRect(262,391,50,5)
+  for(let i=0;i<15;i++){
+    c.fillStyle=i%5===4?'#8d3a30':'#767b80'
+    c.fillRect(262,403+i*6.6,20+i*17%24,2)
+    c.fillRect(312,403+i*6.6,12,2)
+    c.fillRect(332,403+i*6.6,12,2)
+  }
+  c.fillStyle='#8fa7a0'
+  c.fillRect(358,390,52,40)
+  for(let i=0;i<15;i++){
+    c.fillStyle=i===12?'#a33a2c':i===14?'#3f8a55':'#9ba19f'
+    c.fillRect(359+i%3*18,437+Math.floor(i/3)*14,13,9)
   }
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace

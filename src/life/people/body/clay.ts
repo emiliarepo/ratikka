@@ -20,7 +20,7 @@ export const BALL=.12
 /** What lies ahead of the ball bends with the toes. */
 export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
 /** What a point is made of. The shader gives each its own surface. */
-export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4} as const
+export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,stubble:5} as const
 export type Stuff=keyof typeof stuffs
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
