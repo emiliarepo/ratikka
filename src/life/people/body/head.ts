@@ -31,6 +31,8 @@ const rowsOf=[[.21,.15,.09,.04,-.008],
   [.232,.217,.196,.174,.154,.141,.132,.124,.114,.105,.097,.093,.089,.0835,.08,.076,.0725,.065,.057,.048,.038,.027,.02,.014,.007,.001,-.006,-.011]]
 const DEPTH=2.15
 
+/** From 1 for a child to 0 for an adult. */
+const youth=(age:number)=>ease((17-age)/4)
 /** The skin of the head at this height, before the size of the head. */
 function surface({face,age}:Look,x:number,y:number,back:boolean,direct=false):XYZ{
   const [w0,f,b]=skull(y),old=ease((age-48)/34)
@@ -43,7 +45,7 @@ function surface({face,age}:Look,x:number,y:number,back:boolean,direct=false):XY
   const nose=y<.15&&y>.06?1.12*r[0]*face.nose*(.66*Math.exp(-((a/(r[1]*face.wings))**2))+.34*Math.exp(-((a/(1.9*r[1]*face.wings))**2)))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
   const push=nose+.011*face.nose*bump(a,.0135*face.wings,.007)*bump(y,.081,.0065)
     -.008*bump(a,.0315,.019)*bump(y,.1135,.013)
-    +(.0028+.006*face.brow)*bump(a,.028,.024)*bump(y,.1315,.0075)
+    +(.0028+.006*face.brow)*(1-.7*youth(age))*bump(a,.028,.024)*bump(y,.1315,.0075)
     +(.003+.01*face.cheek+.004*face.round)*bump(a,.044,.017)*bump(y,.088-.012*face.round,.023)
     -(.0045*old+.003*(1-face.round)*face.cheek)*bump(a,.045,.014)*bump(y,.054,.015)
     +.0045*bump(a,0,.027)*bump(y,.055,.013)
@@ -67,7 +69,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const put=([x,y,z]:XYZ):XYZ=>[x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
   // A blush shows on light skin and hardly on dark skin.
-  const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36)
+  const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36),young=youth(look.age)
   const flush=blend(skin,ink(0xb04c42),.06+.16*light),deep=shade(skin,.76-.1*old)
   const rough=look.beard==='stubble'?.4:look.beard==='none'?woman||look.age<18?0:.12:look.beard==='moustache'?.14:.3
   // Between points this far apart a blush or a shadow would spread over half the face, like a beard.
@@ -152,15 +154,15 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       return [x+side*t*wide,y+h*bend*top+rise+tilt,y+h*bend*bottom+fall+tilt]
     }).sort((a,b)=>a[0]-b[0])
     // The upper lid rests on the iris. Its edge has the lashes.
-    const open=lerp(.56,.86,face.lids)-.16*old,lash=.0008+(look.form>.5?.0005:0)
+    const open=lerp(lerp(.56,.86,face.lids)-.16*old,1,.85*young),lash=.0008+(look.form>.5?.0005:0)
     clay.of('skin',()=>{
       if(near){
-        fold(arc(1.5,1.06,.0026,.0012,w*1.09),.0006,.0046,shade(blend(skin,flush,.5),.68))
+        fold(arc(1.5,1.06,.0026,.0012,w*1.09),.0006,.0046,shade(blend(skin,flush,.5),lerp(.68,.84,young)))
         fold(arc(1.06,open,.0012,0,w*1.07),.0048,.0063,shade(blend(skin,flush,.35),.9),onHead,onLids)
         disc(side*.0098,.0775,.0033,.0016,9,.0015,.0006,shade(skin,.16),shade(blend(skin,flush,.5),.62))
         // Below the eye the lid ends in a pale edge, and a bag hangs under it.
         fold(arc(-.8,-1.02,0,-.0003,w),.0052,.0044,shade(blend(skin,flush,.8),1.02))
-        fold(arc(-1.02,-1.5,-.0003,-.0026,w*1.02),.0044,.0004,shade(blend(skin,flush,.35),.86-.13*old))
+        fold(arc(-1.02,-1.5,-.0003,-.0026,w*1.02),.0044,.0004,shade(blend(skin,flush,.35),lerp(.86-.13*old,.98,young)))
       }else fold(arc(1.12,open,.0022,0,w*1.07),.0012,.0063,shade(skin,.8),onHead,onLids)
     })
     if(near)clay.sheet([arc(-.74,0,0,0,w*.97).map(([u,v])=>clay.vertex(put(on(u,v,.0047)),ink(0xc9b7ae),onHead)),arc(-.86,0,0,0,w*.97).map(([u,v])=>clay.vertex(put(on(u,v,.0052)),ink(0xb08e84),onHead))],false)
@@ -170,11 +172,12 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       clay.of('hair',()=>clay.sheet([[0,0,.25],[-.35,1,1]].map(([up,out,few])=>arc(open,open,0,0,w*1.03).map(([u,v])=>
         clay.vertex(put(on(u+side*out*.0016*Math.sign((u-x)*side)*Math.min(1,Math.abs(u-x)/.008),v+up*long*.4,.0066+out*long)),ink(0x1a1310),onLids,u*.7,few))),false))
     }
-    const lift=.0011+face.brow*.001,full=look.age<14?.0028:(look.form>.5?.0033:.0046)+face.brow*.0012,k=near?8:3
+    // The brows of a child are thin and pale, sit high and start as high as they end.
+    const lift=.0011+face.brow*.001,full=lerp((look.form>.5?.0033:.0046)+face.brow*.0012,.0021,young),k=near?8:3
     hairs(Array.from({length:k},(_,i):[number,number,number,number]=>{
-      const t=i/(k-1),mid=.1292+.0066*Math.sin(Math.PI*(.04+.8*t)),thick=full*(1-.6*t*t)
+      const t=i/(k-1),mid=lerp(.1292+.0066*Math.sin(Math.PI*(.04+.8*t)),.1334+.0052*Math.sin(Math.PI*(.37+.48*t)),young),thick=full*(1-.6*t*t)
       return [side*(.0125+.0375*t),mid+thick,mid-thick,near?Math.max(.62-3*t,.9*ease((t-.72)/.28)):0]
-    }).sort((a,b)=>a[0]-b[0]),near?[.6,.1*(1-face.brow),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,look.age<14?.4:.16))
+    }).sort((a,b)=>a[0]-b[0]),near?[.6,lerp(.1*(1-face.brow),.2,young),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,lerp(.16,.5,young)))
     if(!hidden)clay.of('skin',()=>ear(side))
   })
   function ear(side:number){
