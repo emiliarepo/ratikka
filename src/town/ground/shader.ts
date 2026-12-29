@@ -18,7 +18,7 @@ import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {ASPHALT,COVERED,MEAN,METRES,MINGLED,SLAB,SNOW,askew,clods,rutAt,scan,scanSlope,scanned,setts,slush,snowCover,tyrePaths} from '../../render/materials.js'
+import {ASPHALT,COVERED,MEAN,METRES,MINGLED,SLAB,SNOW,askew,clods,rutAt,scan,scanEdition,scanSlope,scanned,setts,slush,snowCover,tyrePaths} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -392,7 +392,7 @@ export function createGround(u:GroundUniforms){
             look.tar.assign(max(line.mul(.45),clamp(mended.mul(-1.6),0,.5)))
           })
         })
-        look.tar.assign(max(look.tar,polish.mul(.58)))
+        look.tar.assign(max(look.tar,polish.mul(.36)))
         moisture.assign(.67)
       }).ElseIf(id.equal(25),()=>{
         // A cast track bed gets broad aggregate mottling and a small paste sheen.
@@ -1192,7 +1192,7 @@ export function createGround(u:GroundUniforms){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
     }
-    return steady(m,scanned,ruts)
+    return steady(m,scanEdition,ruts)
   }
   return {near,far,mask:openings({rcLand:land,rcOrigin:origin})}
 }
