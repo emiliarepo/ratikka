@@ -391,9 +391,18 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
         }
       })
       if(!items.length)return ready
-      // Small pictures come along. Painted ones take their turn.
-      start(items.filter(item=>!missing(display,item.material).length))
-      working.push(...items)
+      // Small pictures come along. Painted ones take their turn. On a phone so does all that would not travel together.
+      let bytes=0
+      const some=items.filter(({o,material})=>{
+        if(missing(display,material).length||display.sending?.shape(o,o.geometry,bytes))return false
+        bytes+=display.sending?.bytes(o,o.geometry)??0
+        return true
+      })
+      start(some)
+      if(display.sending){
+        working.push(...some)
+        queue.push(...items.filter(item=>!some.includes(item)))
+      }else working.push(...items)
       return false
     },
   }
