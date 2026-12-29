@@ -95,9 +95,9 @@ const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(M
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
-export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,spare=false):Form{
+export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,quality:'spare'|'normal'|'portrait'='normal'):Form{
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
-  const clay=new Clay(),near=detail===2,fine=near&&!spare
+  const clay=new Clay(),near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
   const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
@@ -815,7 +815,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,sp
   else buildRuff(clay,suit,detail,surface,TORSO,!furry)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))
   if(suit)buildSuitHead(clay,suit,(seated?1.02:1.12)*look.head*lerp(1,look.height,.35),detail)
-  else if(!omit.head)clay.of('skin',()=>buildHead(clay,look,detail,spare))
+  else if(!omit.head)clay.of('skin',()=>buildHead(clay,look,detail,spare,near&&quality==='portrait'))
   if(suit)buildTail(clay,suit,detail,seated)
   if(furry){
     buildCoat(clay,furry,detail,surface,skinAt)
