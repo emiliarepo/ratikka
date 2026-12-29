@@ -90,9 +90,9 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
     const uv=floor(xz.div(land.step).add(.5))
     const at=ivec2(uv.sub(floor(uv.div(land.wrap)).mul(land.wrap)))
     const id=texture(horizonMap).load(at).r.mul(255).round()
-    const cover=select(id.lessThan(4),select(id.equal(2),vec3(.046,.109,.072),vec3(.18,.235,.12)),
+    const cover=select(id.lessThan(4),select(id.equal(2),vec3(.03,.056,.034),vec3(.13,.15,.082)),
       select(id.equal(4),vec3(.26,.23,.20),vec3(.31,.30,.264)))
-    const tint=mix(cover,mix(vec3(.18,.205,.175),vec3(.052,.109,.09),wood),smoothstep(1450,1900,d))
+    const tint=mix(cover,mix(vec3(.155,.165,.135),vec3(.034,.058,.042),wood),smoothstep(1450,1900,d))
     const bank=smoothstep(.15,4,positionWorld.y)
     return mix(tint,vec3(.65,.72,.76),u.snow.mul(.74)).mul(bank.mul(.62).add(.38)).mul(u.open)
   })()
@@ -157,7 +157,7 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     const sky=positionLocal.y.mul(.72).add(.31)
     const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
     const wall=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
-    shade.assign(select(tree,mix(vec3(.024,.081,.056),vec3(.116,.249,.119),seed),wall).mul(sky))
+    shade.assign(select(tree,mix(vec3(.018,.042,.026),vec3(.058,.094,.042),seed),wall).mul(sky))
     return vec3(xz.x,y,xz.y)
   })()
   m.colorNode=Fn(()=>{

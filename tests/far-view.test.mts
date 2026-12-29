@@ -203,6 +203,19 @@ test('a slow skyline leaves the first view usable and appears where the player i
   assert.equal(h.root.children.length,1)
 })
 
+test('the skyline knows how far it stands without a gap',async()=>{
+  const h=distant(new SkylineSquares(new Set(['0_0','1_0']),async id=>id==='0_0'?
+    skyline({'1_0':{houses:[house('a',200)]},'4_0':{houses:[house('b',780)]}}):skyline({'8_0':{houses:[house('c',1540)]}})))
+  h.update(0,96,new Set(),1700)
+  assert.equal(h.reach,0,'nothing has loaded')
+  await h.ready()
+  const reached=[h.reach]
+  while(h.pump(Infinity,1))reached.push(h.reach)
+  assert.deepEqual(reached,[...reached].sort((a,b)=>a-b))
+  assert.equal(reached.length,4)
+  assert.ok(reached[0]<200&&reached[1]>300&&reached[1]<780&&reached[3]===1700,String(reached))
+})
+
 test('a damaged square leaves a gap without stopping the game or the lights',()=>quietly(async()=>{
   let asked=0
   const files=new Map([['0_0',new TextEncoder().encode('lost').buffer],['1_0',skyline({'8_0':{houses:[house('b',1540)]}})]])

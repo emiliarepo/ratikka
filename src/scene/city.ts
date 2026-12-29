@@ -64,7 +64,7 @@ import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
-import type {Pose,RouteData} from '../core/route.js'
+import {clamp,type Pose,type RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -590,7 +590,14 @@ export class CityView {
     this.select(x,z,towards.x,towards.z,1.5)
   }
   /** Builds more of the skyline for some milliseconds. */
-  raiseSkyline(budget:number){this.horizon.pump(budget,1)}
+  raiseSkyline(budget:number){
+    if(this.horizon.pump(budget,1))this.layHills()
+  }
+  /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
+  private layHills(){
+    const {coarse}=this.lod(),own=this.level.tiles.coarse
+    this.hills.update(this.heart?clamp(Math.floor(this.horizon.reach/100)*100,own,coarse):coarse,this.origin.x,this.origin.z)
+  }
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
     this.origin={x,z}
@@ -643,7 +650,7 @@ export class CityView {
   private layLand(hurry:boolean|'ahead'){
     // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
     // on the first open selection, even if the camera barely moved.
-    if(!this.underCover)this.hills.update(this.lod().coarse,this.origin.x,this.origin.z)
+    if(!this.underCover)this.layHills()
     this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)

@@ -28,6 +28,8 @@ export interface Overlook {
   /** How many times as far as in the street one sees through the air, and how much more light of lamps the camera takes in at night. */
   sight:number
   shutter:number
+  /** The share of the sunlight that it lets in. */
+  iris:number
 }
 export interface SkyTime {
   time:number
@@ -543,8 +545,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
     const open=1+wider*(1-(lighting?.sunlit??1))
-    u.film.value=film*open
-    renderer.toneMappingExposure=exposure*(lighting?.post?1:open)
+    // From above there is no shade to look into, only sunlit roofs.
+    const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))
+    u.film.value=film*open*iris
+    renderer.toneMappingExposure=exposure*(lighting?.post?1:open*iris)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.

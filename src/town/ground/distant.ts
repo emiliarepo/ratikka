@@ -10,6 +10,7 @@ import {openingAt} from '../buildings/facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {SQUARE} from './far-ground.js'
 import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
 import {bytes,renderTriangles,SIZE} from './spatial.js'
@@ -586,6 +587,16 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
     get begun(){return job!==undefined||near&&pendingHorizon},
+    /** How far the houses stand without a gap. */
+    get reach(){
+      let far=lastDist
+      for(const row of byKey.values())if(!row.resident&&!lastActive?.has(row.key))far=Math.min(far,Math.hypot(row.x-lastX,row.z-lastZ)-SIZE)
+      for(const id of wanted)if(!loaded.has(id)){
+        const [i,k]=id.split('_').map(Number)
+        far=Math.min(far,Math.max(i*SQUARE-lastX,lastX-(i+1)*SQUARE,k*SQUARE-lastZ,lastZ-(k+1)*SQUARE))
+      }
+      return Math.max(0,far)
+    },
     /** Whether places in reach still wait. */
     get waiting(){return pendingHorizon},
     /** `whole` finishes the place that it begins, however long that takes. */
