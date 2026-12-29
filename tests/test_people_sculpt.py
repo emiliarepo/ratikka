@@ -29,4 +29,23 @@ def test_head_landmarks():
             pupil = p[f'pupil{side}']
             assert .46 < (pupil[1]-p['chin'][1])/height < .54
             assert .88 < gap/width < 1.15
-            assert abs(pupil[0]-p[f'mouth{side}'][0]) < .16*width
+            # In repose the corners sit near the inside of the iris.
+            inner_iris = pupil[0]-side*5.8
+            assert abs(inner_iris-p[f'mouth{side}'][0]) < 2.5
+            assert abs(p['mouth1'][1]-p['mouth-1'][1]) < 1
+
+
+def test_no_folds_across_the_face():
+    for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1),
+                  Shape(feminine=1, breadth=-.32, cheek=.56, weight=.31, bridge=-.14),
+                  Shape(age=.66, breadth=.44, bridge=.18, cheek=-.22, weight=.29)]:
+        mesh = head(shape)
+        for face in mesh.faces:
+            points = [mesh.vertices[v] for v in face]
+            if any(z < 36 or y > -40 for x, y, z in points):
+                continue
+            # The face is turned towards -Y. Check both triangles under
+            # the brow, at the inner eye and on the underside of the nose.
+            x, _, z = points[0]
+            for (bx, _, bz), (cx, _, cz) in zip(points[1:], points[2:]):
+                assert (bx-x)*(cz-z) > (cx-x)*(bz-z), (shape, face)
