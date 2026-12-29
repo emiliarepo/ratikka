@@ -1,5 +1,7 @@
 import {rutCentre,rutDepth as DEPTH,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
+import {mix} from '../../core/route.js'
 import {packedRail} from '../track/points/index.js'
 import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
@@ -82,13 +84,26 @@ function cover(x0:number,z0:number,x1:number,z1:number,x2:number,z2:number,mark:
 }
 
 interface Road {street:Street;x:number;z:number;tile?:Tile;joints:Joint[]}
-/** The end of a street whose traffic goes straight on. On a deck of line 12 the lanes start out where the lanes of the street left off. */
-interface Joint {s:number;end:-1|1;y?:number;lanes?:number[]}
+/** The middle of a lane in metres from the street's line, and its share of the traffic in snow. */
+interface Lane {mid:number;follow:number}
+/** The end of a street whose traffic goes straight on, with its lanes as they stand there. A lane that ends has no traffic left. */
+interface Joint {s:number;end:-1|1;y?:number;lanes:readonly Lane[];over?:boolean}
 interface Path {x:number;z:number;nx:number;nz:number;width:number}
 const fade=(d:number)=>Math.min(1,Math.max(0,d))
-/** Metres over which the lanes of a deck move from those of the street to their own. */
+/** Metres over which the lanes of a street move from where they meet others to their own places. */
 const EASE=24
 const smooth=(t:number)=>{const k=fade(t);return k*k*(3-2*k)}
+
+/** How much of the traffic each lane gets in snow, from the right. Cars follow each other, so one lane each way is worn through. */
+const FOLLOWED=[1,.55,.34,.22]
+/** Every lane of a street at one place. Its rank counts from the right, on its own side of the street. */
+const lanesOf=(street:Street,p:ReturnType<Street['at']>)=>{
+  const {lines,centre=0}=lanes(street,p)
+  return lines.slice(1).map((line,l)=>{
+    const back=l<centre,rank=back?l:lines.length-2-l
+    return {mid:(line+lines[l])/2,rank,follow:FOLLOWED[rank]??.2,towards:back?-1:1}
+  })
+}
 
 /** Find where the traffic of one street goes straight on in another. */
 function* joinStreets(roads:readonly Road[]){
@@ -96,32 +111,54 @@ function* joinStreets(roads:readonly Road[]){
     const s=end<0?0:road.street.length,p=road.street.at(s)
     return {road,end,s,x:road.x+p.x,z:road.z+p.z,p}
   }))
+  type End=typeof ends[number]
+  /** The busiest lane goes on in the busiest one of the same direction, wherever the kerbs lead them. `share` is how far it moves there. */
+  const across=({street,x,z}:Road,p:ReturnType<Street['at']>,others:readonly End[],share:number)=>{
+    const found=others.flatMap(b=>{
+      const turned=Math.sign(p.nx*b.p.nx+p.nz*b.p.nz)
+      return lanesOf(b.road.street,b.p).map(lane=>({...lane,towards:lane.towards*turned,
+        mid:(b.x+b.p.nx*lane.mid-x-p.x)*p.nx+(b.z+b.p.nz*lane.mid-z-p.z)*p.nz}))
+    })
+    return lanesOf(street,p).map(own=>{
+      const off=(lane:Lane)=>Math.abs(lane.mid-own.mid)
+      const next=found.filter(lane=>lane.towards===own.towards&&lane.rank===own.rank).sort((a,b)=>off(a)-off(b))[0]
+      return next?{mid:mix(own.mid,next.mid,share),follow:mix(own.follow,next.follow,share)}:{mid:own.mid,follow:0}
+    })
+  }
   for(const a of ends){
     yield
-    const long=!a.road.tile
-    for(const b of ends){
-      const dx=b.x-a.x,dz=b.z-a.z,same=a.p.nx*b.p.nx+a.p.nz*b.p.nz
-      if(a.road===b.road||Math.abs(same)<.93)continue
-      if(!long){
-        // The tiles cut a street where its deck begins, and at every change of its lanes.
-        if(!b.road.tile||dx*dx+dz*dz>.1)continue
-        a.road.joints.push({s:a.s,end:a.end,y:a.p.y??b.p.y})
-        break
-      }
-      // The deck of a tram line has its own length. The street may stop short of it or reach onto it.
-      const along=dx*a.p.nz-dz*a.p.nx,aside=dx*a.p.nx+dz*a.p.nz
-      if(!b.road.tile||Math.abs(along)>15||Math.abs(aside)>(a.p.left+a.p.right)*.6)continue
-      const s=Math.max(0,Math.min(a.road.street.length,a.s+along)),own=a.road.street.at(s),{lines}=lanes(b.road.street,b.p)
-      const mids=lines.slice(1).map((line,i)=>{
-        const mid=(line+lines[i])/2
-        return (b.x+b.p.nx*mid-a.road.x-own.x)*own.nx+(b.z+b.p.nz*mid-a.road.z-own.z)*own.nz
-      })
-      a.road.joints.push({s,end:a.end,lanes:mids.sort((a,b)=>a-b)})
-      b.road.joints.push({s:b.s,end:b.end,y:own.y})
-      break
+    const straight=ends.filter(b=>a.road!==b.road&&b.road.tile&&Math.abs(a.p.nx*b.p.nx+a.p.nz*b.p.nz)>=.93)
+    if(a.road.tile){
+      // The tiles cut a street where its deck begins, and at every change of its lanes.
+      const met=straight.filter(b=>(b.x-a.x)**2+(b.z-a.z)**2<=.1)
+      if(met.length)a.road.joints.push({s:a.s,end:a.end,y:a.p.y??met.find(b=>b.p.y!==undefined)?.p.y,lanes:across(a.road,a.p,met,.5)})
+      continue
     }
+    // The deck of a tram line has its own length. The street may stop short of it or reach onto it.
+    const along=(b:End)=>(b.x-a.x)*a.p.nz-(b.z-a.z)*a.p.nx
+    const b=straight.find(b=>Math.abs(along(b))<=15&&Math.abs((b.x-a.x)*a.p.nx+(b.z-a.z)*a.p.nz)<=(a.p.left+a.p.right)*.6)
+    if(!b)continue
+    const s=Math.max(0,Math.min(a.road.street.length,a.s+along(b))),own=a.road.street.at(s)
+    a.road.joints.push({s,end:a.end,lanes:across(a.road,own,[b],1),over:true})
+    b.road.joints.push({s:b.s,end:b.end,y:own.y,lanes:[]})
   }
 }
+
+/** The two paths of a lane in snow at one place, in metres from the street's line: how hard wheels press there, and how wide. The strip
+ * between them is rubbed grey. All of it hangs on the place alone, so it runs on where a street is cut, and no two streets are alike. */
+interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
+function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
+  const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
+  // Where few drive, both directions share the middle of the street.
+  let mid=middle*(rank<3?.7:1)+.9*(wave(1+r,41)-.5)+.3*(wave(5+r,11)-.5)
+  // Now and then a lane closes up with the busier one beside it.
+  if(r)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
+  const flow=wave(13+r,29),fresh=smooth((wave(17+r,26)-.1)*2)
+  const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
+  return {mid,gauge:.72+.14*wave(21+r,23),left:use*(.8+.35*wave(25+r,19)),right:use*(.8+.35*wave(29+r,19)),bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
+}
+const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
+  bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t)})
 
 // Let a through street keep its wheel marks. Where other traffic crosses it,
 // several turns share the snow and leave only a shallow trace.
@@ -160,16 +197,22 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       }
       return clear
     }
-    let from=1,to=influence(0)
+    const running=(s:number,p:ReturnType<Street['at']>)=>lanesOf(street,p).map((lane,l)=>{
+      // Outside winter wheels keep to the painted lanes of a street.
+      for(const joint of joints)if(winter||joint.over){
+        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/EASE)
+        if(there&&near)lane={...lane,mid:mix(lane.mid,there.mid,near),follow:mix(lane.follow,there.follow,near)}
+      }
+      return lane
+    })
+    let from=1,to=influence(0),behind:Worn[]=[],ahead:Worn[]=[],laid=-1
     for(let s=0;s<street.length;s+=.125){
       if(s%2===0)yield
       if(Number.isInteger(s)){from=to;to=influence(s+1)}
       const p=street.at(s),a=x+p.x,b=z+p.z
       if(a< -p.left-p.right||b< -p.left-p.right||a>rutSpan+p.left+p.right||b>rutSpan+p.left+p.right)continue
       // Where the street reaches onto the deck, it has drawn its lanes already.
-      if(!shown(s,p)||joints.some(joint=>joint.lanes&&(s-joint.s)*joint.end>0))continue
-      const {lines,centre}=lanes(street,p)
-      const eased=joints.map(({s:at,lanes})=>({lanes,share:smooth(1-Math.abs(s-at)/EASE)}))
+      if(!shown(s,p)||joints.some(joint=>joint.over&&(s-joint.s)*joint.end>0))continue
       const ends=fade(Math.min(start?8:s,end?8:street.length-s)/8)
       // A soft tread follows each pavement. A separate channel keeps
       // walkers from cutting across the wheel marks at junctions.
@@ -184,24 +227,36 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
           stamp((a+p.nx*step)*SCALE,(b+p.nz*step)*SCALE,1.32,ends*(.62+.23*Math.sin(phase*1.7)),1)
         }
       }
-      const pressure=weight*ends*(from+(to-from)*(s%1))
-      for(let l=1;l<lines.length;l++){
-        // Keep right. The passing lane sees fewer wheels.
-        const use=l===lines.length-1||centre!==undefined&&l===1?1:.73
-        const phase=(street.start+s)*.39+l*4.3
-        let mid=(lines[l-1]+lines[l])/2
-        for(const {lanes,share} of eased)if(share&&lanes?.length){
-          const own=mid
-          mid+=share*((lanes.length===lines.length-1?lanes[l-1]:lanes.reduce((a,b)=>Math.abs(b-own)<Math.abs(a-own)?b:a))-mid)
+      const clear=mix(from,to,s%1)
+      if(winter){
+        if(s%.25)continue
+        // Turning cars wear a crossing too. They smear the paths there into one grey field.
+        const pressure=weight*ends*(.3+.7*clear),smear=1.9-.9*clear,last=s-s%2,t=(s-last)/2
+        if(laid!==last){
+          const wear=(at:number)=>{
+            const p=street.at(at)
+            return running(at,p).map(lane=>wornLane(lane,street.rank,west+x+p.x,north+z+p.z))
+          }
+          behind=laid===last-2?ahead:wear(last)
+          ahead=wear(last+2)
+          laid=last
         }
-        mid+=.09*Math.sin(phase*.47)
+        for(const [i,wear] of behind.entries()){
+          const {mid,gauge,left,right,bed,wide}=between(wear,ahead[i]??wear,t)
+          const press=(d:number,radius:number,share:number)=>stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,radius*SCALE,Math.min(1,pressure*share),0)
+          if(s%.5===0)press(mid,1.65*Math.sqrt(smear),bed*smear)
+          press(mid-gauge,wide*smear,left)
+          press(mid+gauge,wide*smear,right)
+        }
+        continue
+      }
+      const pressure=weight*ends*clear
+      for(const [l,lane] of running(s,p).entries()){
+        // Keep right. The passing lane sees fewer wheels.
+        const use=lane.rank?.73:1
+        const phase=(street.start+s)*.39+(l+1)*4.3,mid=lane.mid+.09*Math.sin(phase*.47)
         for(let side=-1;side<=1;side+=2){
           const d=mid+side*.78
-          // In snow other cars cut their own, shallower path a little to one side.
-          if(winter&&s%.25===0){
-            const o=d+.32*Math.sin((street.start+s)*.083+l*2.1)+.13*Math.sin(phase*.61+side)
-            stamp((a+p.nx*o)*SCALE,(b+p.nz*o)*SCALE,1.55+.3*Math.sin(phase*.53),pressure*use*(.28+.1*Math.sin((street.start+s)*.19+l)),0)
-          }
           const depth=pressure*use*(.84+.12*Math.sin(phase+side*.6)+.04*Math.sin(phase*2.7))
           const width=2.24+.38*Math.sin(phase*.76+side)
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
