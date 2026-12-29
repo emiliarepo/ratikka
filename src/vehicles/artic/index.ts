@@ -91,8 +91,9 @@ export function* tramSteps({
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
-  materials.glass.userData.deskTip = tip;
-  const desk = low ? null : articCab(x54Nose, { rake: 0.345, bow: 0.196, width: 1.02 }, 1.65);
+  const desk = low ? null : articCab(x54Nose, {
+    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: 0.547, y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
+  }, 1.65);
   if (desk) {
     desk.position.z = tip;
     sections[0].group.add(desk);

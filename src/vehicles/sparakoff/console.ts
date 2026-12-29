@@ -62,5 +62,6 @@ export function pubCab(){
     })
   })
   kit.on([0,2.45,.25],0,()=>visor(kit,.5))
-  return cabMesh(kit,{rake:0,bow:0,width:.89,foot:nose.foot,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek-ASIDE,1.57,.77]})
+  return cabMesh(kit,{rake:0,bow:0,width:.89,foot:nose.foot,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek,1.57,.77],aside:ASIDE,
+    blade:{x:0,y:1.669-RAISED,radius:0,from:.28,to:.94,most:1.07}})
 }

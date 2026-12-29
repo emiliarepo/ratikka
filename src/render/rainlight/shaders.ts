@@ -8,7 +8,7 @@ import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
-import {pictureNode,scenePicture} from '../gpu/passes.js'
+import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
 type F=Node<'float'>
@@ -31,6 +31,16 @@ export const street=probe(),pane=probe(),hall=probe()
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
 export const windowSun=number()
+/** The map of what the sun reaches in the street, for its light in a cab. */
+export const streetSun={map:pictureNode(lightMap({}).depthTexture),clip:matrix(),known:number(),
+  /** Goes up when the map is another one. Steady materials that read it must watch this. */
+  edition:{value:0}}
+streetSun.map.mergeable=false
+/** Whether the sun reaches a place in the world. Ask for one outside the vehicle, as its own roof throws a shadow too. */
+export const sunReaches=(world:V3)=>{
+  const at=streetSun.clip.mul(vec4(world,1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
+  return mix(1,passes(streetSun.map,at),streetSun.known.mul(step(0,min(edge.x,min(edge.y,edge.z)))))
+}
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>

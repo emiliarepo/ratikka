@@ -447,7 +447,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const open=sightline(city)
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
-      if(cabin&&ahead===undefined)(cabin.front?overhead:passBy)(camera.position,u,y,w,reach,watt)
+      if(cabin&&ahead===undefined)(cabin.front?overhead:passBy)(camera.position,u,y,w,reach,watt,g<r*.5)
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?1.52:1),r,g,b,mirrored(u,y,w,ahead),ahead)

@@ -75,5 +75,5 @@ export function well(kit:CabKit,nose:Nose,{half,aside=0,shelf,reach,bow=0,top,fo
   }
   /** Draw on the shelf, seen from above: across, and `z` towards the driver. */
   const flat=(x:number,z:number,draw:()=>void)=>kit.on([aside+x,shelf,z],-Math.PI/2,draw)
-  return {place,on,flat,lean,shelf,foot,aside,half,middle:(panel.y-shelf)/Math.cos(lean),hood:[half+Math.abs(aside),top+.02,upper+LIP] as const}
+  return {place,on,flat,lean,shelf,foot,aside,half,middle:(panel.y-shelf)/Math.cos(lean),hood:[half,top+.02,upper+LIP] as const}
 }

@@ -22,7 +22,6 @@ class TramMaterial extends SheenMaterial {
   get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
-const nose=ownNumber<TramMaterial>(m=>m.userData.deskTip??-100)
 const windows=ownTriple<TramMaterial>(m=>m.room.heights),row=ownTriple<TramMaterial>(m=>m.room.row)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
@@ -41,7 +40,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
   const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
-    sum.assign(vec3(.064,.103,.119).add(paneLight))
+    sum.assign(mix(vec3(tones.horizon).mul(.15),vec3(.064,.103,.119),step(1,abs(place.x))).add(paneLight))
     a.assign(.14)
   }).Else(()=>{
     const rim=pow(one.sub(clamp(facing,0,1)),3).toVar()
@@ -60,20 +59,6 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
 }
 const glass=(stable:boolean)=>seen(sum=>{
   outer(sum,stable)
-  // Dust is fixed to the pane. Let the shelf reflect only in the lowest
-  // part of the glass, fading towards the driver's line of sight.
-  const old=valmet.greaterThan(.5)
-  const front=select(old,place.z.lessThan(-4.18),place.z.lessThan(nose.add(1.02)))
-  if(!initialLevel.compact)If(frontFacing.not().and(front).and(length(positionView).lessThan(2.2)),()=>{
-    const edge=smoothstep(.57,1.08,abs(place.x))
-    const sill=one.sub(smoothstep(0,.35,place.y.sub(select(old,1.76,1.345))))
-    const cell=floor(place.xy.mul(396))
-    const dust=smoothstep(.983,1,fract(fract(dot(cell,vec2(.06711,.005837))).mul(52.982)))
-    const sun=dot(normalWorldGeometry,tones.sunDir).abs().mul(windowSun).mul(openSky)
-    sum.addAssign(vec3(.18,.24,.29).mul(sill).mul(daylight))
-    sum.addAssign(vec3(.64,.54,.39).mul(dust).mul(sun))
-    diffuseColor.a.addAssign(edge.mul(.11).add(sill.mul(.041)).mul(daylight))
-  })
   If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
     const dark=one.sub(smoothstep(.04,.58,daylight))
     const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:riders}).toVar()
