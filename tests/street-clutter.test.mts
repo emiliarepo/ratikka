@@ -10,6 +10,7 @@ import {genericParts} from '../web/town/landmarks/replacements.js'
 import {crossingsOf,flat,footprintOf,frontage,paving,pavementSites,sizes,type Piece,type Site} from '../web/town/buildings/shopfronts/pavement.js'
 import {wares} from '../web/town/buildings/shopfronts/wares.js'
 import {clutter} from '../web/town/streets/clutter/index.js'
+import {boardOf,boards,plantOf,plants} from '../web/town/streets/clutter/greens.js'
 
 const city=new URL('../web/city/',import.meta.url)
 const stop={origin:{x:96,z:96,tx:1,tz:0},sign:{width:3}}
@@ -47,6 +48,26 @@ test('every shape stays within the room that its rule keeps free',()=>{
     // By the wall it may use the strip that people cannot reach.
     assert.ok(max.z<=d/2+.06&&min.z>=-d/2-.2,kind+' is too deep')
   }
+})
+
+test('pots follow the seasons, and no look costs a phone more than the old one or leaves its room',()=>{
+  const seeds=Array.from({length:30},(_,i)=>i),of=(season:string,few=false)=>new Set(seeds.map(s=>plantOf(s,season,few)))
+  assert.deepEqual([...of('summer')].sort(),['ball','bloom','leaves'])
+  assert.ok(!of('autumn').has('bloom'))
+  assert.deepEqual(of('winter'),new Set([undefined,'twigs']))
+  assert.equal(of('summer',true).size,1)
+  assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'summer'))),new Set(['chalk','poster']))
+  assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'winter'))),new Set(['chalk']))
+  const material=new MeshLambertMaterial()
+  for(const few of [false,true])for(const [kind,shapes,old] of [['pot',plants(few),236],['board',boards(few),92]] as const)
+    for(const [name,draw] of Object.entries(shapes)){
+      const {geometry}=wares(kind,1,material,draw),[w,d]=sizes[kind]
+      geometry.computeBoundingBox()
+      const {min,max}=geometry.boundingBox!
+      assert.ok(Math.max(-min.x,max.x)<=w+.09&&Math.max(-min.z,max.z)<=d/2+.13,`${name} spreads to ${[min.x,max.x,min.z,max.z].map(v=>v.toFixed(2))}`)
+      const used=seeds.some(s=>['summer','autumn','winter'].some(t=>plantOf(s,t,true)===name||boardOf(s,t,true)===name))
+      if(few&&used)assert.ok(geometry.index!.count/3<=old,`${name} has ${geometry.index!.count/3} triangles on a phone`)
+    }
 })
 
 for(const key of ['0_-2','2_-6','-1_1','0_-8'])test('people get past everything that stands in the streets of '+key,{skip:!existsSync(new URL('tiles/'+key+'.rc',city))},()=>{

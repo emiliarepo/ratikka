@@ -108,6 +108,12 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     solid.quad(pt(l,t,d),pt(r,t,d),pt(r,t,a),pt(l,t,a),paint)
     solid.quad(pt(l,b,a),pt(r,b,a),pt(r,b,d),pt(l,b,d),paint)
   }
+  /** A bar to pull a door open, held off it by two brackets. `d` is the front of the door. */
+  function handle(x:number,y:number,d:number,h:number){
+    if(!detailed)return box(x,y,d+.052,.026,h,.026,bronze)
+    box(x,y,d+.066,.024,h,.024,bronze)
+    for(const s of [-1,1])box(x,y+s*h*.38,d+.046,.018,.03,.046,iron)
+  }
   function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,serif?:boolean){
     const s=atlas.label(name,bg,serif)
     panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv,s.ink)
@@ -195,7 +201,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       panel(u,y+2.25,.25,1.1,.11,frame)
       box(u,y+.19,.21,1.13,.38,.12,frame)
       box(u,y+.045,.31,1.14,.09,.22,stone)
-      box(u-side*.39,y+1.13,.25,.056,.64,.15,bronze)
+      handle(u-side*.39,y+1.13,.17,.64)
     }
     if(shop.store){
       // A single shop follows the grade in short sections, with one
@@ -270,7 +276,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     if(near){
       for(const s of [-1,1]){
         box(x+s*.71,y+1.15,.35,.048,2.27,.26,bronze)
-        box(x+s*.13,y+1.08,.196,.042,.53,.095,bronze)
+        handle(x+s*.13,y+1.08,.103,.53)
       }
       box(x-.61,y+1.38,.143,.115,.245,.04,iron)
       for(let j=0;j<4;j++)panel(x-.61,y+1.3+j*.046,.148,.066,.015,ivory)
