@@ -53,7 +53,7 @@ test('the player is back in the same seat at the same moment, after the whole da
     const {game,camera,lens,u,stage,settings,player}=journey(),before=structuredClone(game.traffic),train={...game.train},{clock}=game
     lens.frame(62,0,0,.1)
     const eye=camera.matrixWorld.toArray(),picture=camera.projectionMatrix.toArray(),day=new Day(player)
-    let highest=0,since=0
+    let highest=0,since=0,clouds=0
     while(lens.bird){
       if(day.t>=seen){
         day.action('escape')
@@ -61,9 +61,13 @@ test('the player is back in the same seat at the same moment, after the whole da
       }
       day.update(lens,step,{},settings)
       highest=Math.max(highest,camera.position.y)
+      const now=day.sky.turning?.cloud??0
+      assert.ok(Math.abs(now-(clouds||now))<(since?.12:.02),'clouds come and go slowly')
+      clouds=now
       assert.ok(since<2.5,'the way home is short')
     }
     if(seen>20)assert.ok(highest>300)
+    assert.equal(clouds,.23,'the sky of the seat is clear again')
     assert.deepEqual(camera.matrixWorld.toArray(),eye)
     assert.deepEqual(camera.projectionMatrix.toArray(),picture)
     assert.deepEqual(game.traffic,before)

@@ -10,6 +10,7 @@ import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
 import {button} from '../../ui/art.js'
 import {createDaySound,type DaySound} from '../../audio/day.js'
 import {limitedMemory} from '../../render/levels.js'
+import {fairSky} from '../../render/passing.js'
 import {Film,films} from './film.js'
 import {DAY,LENGTH,Pace,TURN} from './pace.js'
 import {lanes} from './roads.js'
@@ -182,6 +183,7 @@ export class Day extends Bird {
     this.hear(rate)
     const {u}=this.player.stage.sky
     this.light.hour=mod((pace.start+gone)/3600,24)
+    if(this.light.weather==='clear')this.light.turning=fairSky(this.light.hour,smooth((t-5)/8)*(1-smooth((t-57)/6)))
     // The sea moves on, and is back where it was at the end.
     this.light.time=this.time+22*Math.sin(Math.PI*t/LENGTH)
     u.cloudPhase.value=this.clouds+pace.clouds(t)/9

@@ -52,6 +52,14 @@ export function passingSky(seconds:number,chosen:Weather):Turning|undefined{
   return {...look,weather:fall>0?'rain':look.cloud>.8?'overcast':'clouds'}
 }
 
+/** How far the clouds of a fair day have grown at every third hour. The warm ground makes them in the forenoon, and they thin out at night. */
+const FAIR=[.3,.24,.42,.72,1,.98,.82,.5]
+/** A clear day with a few clouds of its own, for whoever watches all of it. With a `share` of zero it is the plain clear sky. */
+export function fairSky(hour:number,share:number):Turning{
+  const x=hour/24*FAIR.length,i=Math.floor(x),grown=mix(FAIR[i%FAIR.length],FAIR[(i+1)%FAIR.length],smooth(x-i))
+  return {...LOOKS.clear,cloud:mix(LOOKS.clear.cloud,.46,grown*share),weather:'clear'}
+}
+
 /** The sky on its way to another weather. What falls stops before anything else starts to fall. */
 export function turningSky(seconds:number,from:Turning,to:Weather):Turning|undefined{
   if(!(seconds>=0&&seconds<TURN))return
