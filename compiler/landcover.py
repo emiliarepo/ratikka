@@ -284,7 +284,7 @@ def _fit_hsy(city, f, layers, surveyed, walls=None):
     return kept
 
 
-def recover_hsy(city, root=None, workers=1):
+def recover_hsy(city, root=None, workers=1, cache=None):
     features = sorted(hsy_features(root, workers=workers), key=lambda f: f.id)
     if not features:
         return
@@ -295,7 +295,12 @@ def recover_hsy(city, root=None, workers=1):
     soft = Layer(f for f in features if f.get('material') != PAVE)
     paving = (*(layer for layer in layers if layer[0] is not city.buildings), (gardens, WALL), (town, 0))
     walls = town, soft, paving
-    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
+
+    def run(rows):
+        return spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), rows, workers,
+                      chunk=200, lost=None, at=lambda f: robust.around(f.g))
+
+    fitted = run(features) if cache is None else cache.fit(features, city.land, layers, surveyed, walls, run)
     yield from (f for f in fitted if f is not None)
 
 
@@ -345,9 +350,9 @@ def shoulders(city, features):
                 yield Feature(f'{f.id}/shoulder', strip, {**f.p, 'material': ROAD, 'priority': f.get('priority')+.01})
 
 
-def complete(city, workers=1):
+def complete(city, workers=1, cache=None):
     rel_additions = list(recover(city))
-    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city, woods=rel_additions)]
+    hsy_additions = [*recover_hsy(city, workers=workers, cache=cache), *exposed_rock(city, woods=rel_additions)]
     hsy_additions += shoulders(city, hsy_additions)
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
