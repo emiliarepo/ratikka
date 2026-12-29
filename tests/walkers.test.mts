@@ -39,7 +39,7 @@ test('walker identity, yielding, density and clock resets give the same people e
       }
     }
     assert.ok(count>400&&dogs>0)
-    assert.equal(hash.digest('hex'),'5f44950b89e888d1d87fa647c4e97653f1b6e6d4cc39f2f642d2c1df5a76ee5a')
+    assert.equal(hash.digest('hex'),'510aa726127818c2bb05e862a65122712e473a4c5e1de47c454ea3e3c29cad63')
   } finally {walkers.dispose()}
 })
 
@@ -291,5 +291,50 @@ test('the shopping trip uses mapped pavements in the afternoon and leaves evenin
   assert.ok(afternoon.some(p=>p.routine==='shopping'))
   assert.ok(afternoon.length>sample([]).length)
   assert.deepEqual(at(22,shops).map(p=>p.id),at(22,[]).map(p=>p.id))
+  sim.dispose()
+})
+
+test('nobody brushes along a wall, not even company that passes the player',()=>{
+  // A pavement between a wall and a kerb, and the player in the middle of it.
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]}),WALL=1.6
+  ground.surface=(x,z)=>({x,y:0,z,blocked:z>WALL,kind:z<-1.4?'asphalt':'pavement',tile:'fixture'})
+  const loops=Array.from({length:8},(_,i)=>({points:[[-60,.9,i],[60,.9,i+40]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),player={x:0,y:0,z:0},hz=15
+  let company=0,seen=0,least=9
+  for(let i=0;i<60*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus:player,walker:player,season:'summer',weather:'clear',limit:60})){
+    // The path turns back on itself at its ends.
+    if(i<hz*4||p.speed<.1||Math.abs(p.x)>55)continue
+    seen++
+    if(p.leader!==undefined)company++
+    least=Math.min(least,WALL-p.z)
+  }
+  assert.ok(company>.1*seen,`${company} of ${seen} came along with somebody`)
+  assert.ok(least>.25,`${least} m from the wall`)
+  sim.dispose()
+})
+test('people walk in company, change their pace, slow down before a kerb and stop now and then',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=Array.from({length:14},(_,i)=>({points:[[-60,i*7,i,0,0],[-4,i*7,i+40,0,1],[4,i*7,i+60,0,0],[60,i*7,i+80,0,0],[60,i*7+3,i+120,0,0],[-60,i*7+3,i+160,0,0]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),focus={x:0,y:0,z:45},hz=15
+  const paces=new Map<number,number[]>(),company=new Set<number>(),alone=new Set<number>(),kerb:number[]=[],free:number[]=[]
+  let stood=0,all=0
+  for(let i=0;i<90*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus,season:'summer',weather:'clear',limit:200})){
+    if(p.id<0||Math.hypot(p.x,p.z-45)>44)continue
+    ;(p.mate?company:alone).add(p.id)
+    all++
+    if(p.speed<.1)stood++
+    else if(p.kerb)kerb.push(p.speed)
+    else free.push(p.speed)
+    const own=paces.get(p.id)
+    if(own)own.push(p.speed)
+    else paces.set(p.id,[p.speed])
+  }
+  const mean=(list:readonly number[])=>list.reduce((a,b)=>a+b,0)/list.length
+  assert.ok(company.size>.25*(company.size+alone.size),`${company.size} with somebody, ${alone.size} alone`)
+  assert.ok(stood>.01*all&&stood<.12*all,`${stood/all} of the time standing`)
+  assert.ok(mean(kerb)<.85*mean(free),`${mean(kerb)} m/s before a kerb, ${mean(free)} elsewhere`)
+  const steady=[...paces.values()].filter(v=>v.length>300&&Math.max(...v)-Math.min(...v)<.05)
+  assert.equal(steady.length,0,'nobody walks like a clock')
   sim.dispose()
 })

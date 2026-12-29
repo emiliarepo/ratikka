@@ -1,29 +1,31 @@
 import {stockGeometry,type MetroStock} from '../metro-stock.js'
 import {cabKit} from '../desk/kit.js'
-import {bench,cabinet,driverSeat,flanks,header,panel,pillars,seat,type Finish,type Nose,type Panel} from '../desk/console.js'
+import {cabinet,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
 import {chrome} from '../desk/dials.js'
 import {cabMesh} from '../desk/trim.js'
-import {wings} from '../desk/wings.js'
+import {well,type Well} from '../desk/well.js'
+import {metroControls} from './controls.js'
 
 /** How much higher the desk stands than in a tram, over the rail. */
 export const RAISED=.62
-export const metroPanel:Panel={...panel,w:.29,h:.139,step:.32}
-interface Front extends Finish {
+export const metroPanel:Panel={...panel,w:.285,h:.137,step:.31}
+interface Front extends Omit<Well,'aside'> {
+  lining:number
   /** The windscreen: where it is at the height of 1.72 m and how it leans, half its width, its lower and upper edge, and where the front corner ends. */
-  glass:number;slope:number;half:number;foot:number;top:number;corner:number
+  pane:readonly [z:number,slope:number,half:number,foot:number,top:number];corner:number
   /** Where the side window begins and ends. */
   window:readonly [number,number]
 }
 const fronts:Record<MetroStock,Front>={
-  M100:{desk:0x37322c,lining:0x6b6557,width:.9,glass:-10.7,slope:.094,half:1.34,foot:2.07,top:3.02,corner:-10.35,window:[-10.1,-8.9]},
-  M200:{desk:0x33383b,lining:0x666b6c,width:1.2,glass:-10.85,slope:.052,half:1.35,foot:2,top:2.81,corner:-10.37,window:[-10.12,-8.9]},
-  M300:{desk:0x2f3335,lining:0x72787a,width:1.24,glass:-11.01,slope:.154,half:1.27,foot:2,top:3.19,corner:-10.08,window:[-9.87,-8.5]}
+  M100:{cowl:0x2b2b2a,inside:0x232424,edge:0x3b3c3b,lining:0x6b6557,half:.87,shelf:1.392,reach:1.13,top:1.56,pane:[-10.7,.094,1.34,2.07,3.02],corner:-10.35,window:[-10.1,-8.9]},
+  M200:{cowl:0x8d9599,inside:0x252d35,edge:0xa9b0b3,lining:0x666b6c,half:.87,shelf:1.392,reach:1.12,bow:.12,top:1.56,fold:.45,turn:.3,pane:[-10.85,.052,1.35,2,2.81],corner:-10.37,window:[-10.12,-8.9]},
+  M300:{cowl:0x9a9e9c,inside:0x26282a,edge:0xa5a8a3,lining:0x72787a,half:.87,shelf:1.392,reach:1.13,top:1.56,pane:[-11.01,.154,1.27,2,3.19],corner:-10.08,window:[-9.87,-8.5]}
 }
 const SIDE=1.45
 /** Where the point is that the desk of a train is measured from, in its leading car. */
 export const metroTip=(stock:MetroStock)=>stockGeometry(stock).cab.cabZ-driverSeat.z
 export function metroCab(stock:MetroStock){
-  const {glass,slope,half,foot,top,corner,window,...finish}=fronts[stock],{cab}=stockGeometry(stock)
+  const {pane:[glass,slope,half,foot,top],corner,window,lining,...shape}=fronts[stock],{cab}=stockGeometry(stock)
   const tip=metroTip(stock),back=cab.partitionZ-tip-cab.bulkDepth,turn=corner-tip
   const front=(y:number)=>glass+(Math.max(y+RAISED,foot-.1)-1.72)*slope-tip,along=(z:number)=>2+(z-tip-turn)/(back-turn)
   const nose:Nose={
@@ -37,14 +39,16 @@ export function metroCab(stock:MetroStock){
       return [s*(half+(SIDE-half)*Math.sin(a)),y,turn+(front(y)-turn)*Math.cos(a)]
     }
   }
-  const kit=cabKit(),desk=bench(kit,nose,metroPanel,{...finish,aside:cab.cabX})
-  pillars(kit,nose,finish.lining)
-  flanks(kit,nose,back,finish.lining)
-  header(kit,nose,back,finish.lining,(stock==='M100'?3:3.3)-RAISED)
-  // The driver of the oldest trains sits to the left, beside a long cabinet.
-  if(cab.cabX)cabinet(kit,cab.cabX+finish.width-.03,SIDE,nose.floor,finish.desk)
+  const kit=cabKit(),desk=well(kit,nose,{...shape,aside:cab.cabX})
+  pillars(kit,nose,lining)
+  flanks(kit,nose,back,lining)
+  header(kit,nose,back,lining,(stock==='M100'?3:3.3)-RAISED)
+  // Cabinets stand between the desk and the walls. The driver of the oldest trains sits to the left, beside a long one.
+  cabinet(kit,cab.cabX+shape.half-.01,SIDE,nose.floor,shape.cowl)
+  cabinet(kit,-SIDE,cab.cabX-shape.half+.01,nose.floor,shape.cowl)
   kit.on([cab.cabX,0,(cab.seatZ0+cab.seatZ1)/2-tip-1.5],0,()=>seat(kit,nose.floor))
   if(stock==='M100')kit.on([cab.cabX,0,0],0,()=>chrome(kit,metroPanel))
-  wings(kit,desk)
-  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek+Math.abs(cab.cabX),1.57,.77]})
+  metroControls(stock,kit,desk,metroPanel)
+  if(stock==='M300')for(const s of [-1,1])monitor(kit,s*.93,1.8,.62,driverSeat.z,true)
+  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:desk.hood})
 }

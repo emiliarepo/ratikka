@@ -32,6 +32,8 @@ RIDES = {
     'drive-snow': drive('12-1', 1400, 12, 'snow', 'winter'),
     'saloon-rain': drive('12-0', 700, 21.5, 'rain', 'autumn', 'saloon'),
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
+    'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
+    'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
     'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front'),
     'walk-noon': walk([94, -210], [202, -315], 13),
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),

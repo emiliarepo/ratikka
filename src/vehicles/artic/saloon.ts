@@ -1,6 +1,8 @@
-import type { Vector2Tuple, Vector3Tuple } from 'three';
+import type { Group, Vector2Tuple, Vector3Tuple } from 'three';
+import type { Work } from '../../core/works.js';
+import { strap, Straps } from '../straps.js';
 import type { Row, Opening } from '../saloon/layout.js';
-import type { Batch } from './geometry.js';
+import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 
 const alloy = 0xb3c2ca,
@@ -8,9 +10,22 @@ const alloy = 0xb3c2ca,
   shell = 0xd4dcdd,
   ochre = 0xe29b38;
 /** Height of the rails that the hand straps hang from, in metres. */
-export const STRAP = 2.38;
+const STRAP = 2.38;
+/** Three straps at each door. They swing, so they have a mesh of their own. */
+export function* hangStraps(root: Group, finishes: Parameters<typeof batch>[1], openings: Record<number, Opening[]>, first: number): Work {
+  const places = [-1, 1].flatMap((s) => openings[s].flatMap((door) => [-1, 0, 1].map((j) => [s * 0.412, door.z + j * 0.31] as const)));
+  if (!places.length) return;
+  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), STRAP), { surface, rod, finishing } = batch(straps, finishes);
+  root.add(straps);
+  straps.draw((from, to, part) => {
+    surface(part === 'band' ? 3 : 4);
+    rod(part === 'band' ? trim : alloy, from, to, part === 'band' ? 0.014 : 0.012);
+  });
+  yield* finishing();
+  straps.settle();
+}
 export function saloon(
-  { box, rod, strip, grid, surface }: Batch, straps: Batch, a: number, b: number,
+  { box, rod, strip, grid, surface }: Batch, a: number, b: number,
   rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
 ) {
   const seat = classic ? 0x337894 : ochre;
@@ -55,15 +70,6 @@ export function saloon(
       }
       surface(3);
       box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
-      for (let j = -1; j < 2; j++) {
-        const p = door.z + j * 0.31;
-        straps.surface(3);
-        straps.rod(trim, [s * 0.412, STRAP, p], [s * 0.412, 2.18, p], 0.014);
-        straps.surface(4);
-        straps.rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p - 0.067], 0.012);
-        straps.rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p + 0.067], 0.012);
-        straps.rod(alloy, [s * 0.412, 2.075, p - 0.067], [s * 0.412, 2.075, p + 0.067], 0.012);
-      }
     }
     for (const [p, facing] of rows[s]) {
       const centre = s * 0.711;

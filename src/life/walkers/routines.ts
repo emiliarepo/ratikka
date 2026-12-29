@@ -34,11 +34,11 @@ export function campuses(ground:Ground,focus:{x:number;z:number}){
 export interface Errand {routine?:Routine;stage?:'child';friends:number}
 export function errandOf(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,local:boolean):Errand{
   const {id}=p,age=ageOf(id)
-  // Many people walk in twos.
-  const alone={friends:!p.dog&&!p.aid&&age>=17&&(id>>>7)%5===0?1:0}
+  // Half of the people walk in twos and threes, and fewer on the way to work.
+  const lot=(id>>>7)%20,alone={friends:p.dog||p.aid||age<17||hour>=6&&hour<9&&id%2?0:lot<6?1:lot<8?2:0}
   if(p.dog||p.aid||p.crossing)return alone
   if((local||id%4===0)&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2))return {routine:'school',stage:'child',friends:1+((id>>>5)&1)}
-  if(age<17)return hour>=7&&hour<9||hour>=13&&hour<16?{routine:'school',friends:0}:alone
+  if(age<17)return hour>=7&&hour<9||hour>=13&&hour<16?{routine:'school',friends:lot<8?1:0}:alone
   if(hour<6||hour>=21)return alone
   if((local||id%3!==1)&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2))return {routine:'shopping',friends:id%2?0:1}
   if(id%5>(hour<10||hour>=16||winter?3:1))return alone
@@ -72,21 +72,16 @@ export function act(p:StreetPerson,{routine,stage}:Errand){
   }
 }
 /** The same for whoever comes along. */
-export function accompany(friend:StreetPerson,p:StreetPerson,{routine}:Errand,n:number){
+export function accompany(friend:StreetPerson,p:StreetPerson,{routine}:Errand){
   if(routine==='shopping'){shopping(friend);return}
   if(routine==='run'||routine==='poles'){
     Object.assign(friend,{routine,dress:{kind:'kit',top:p.id%2?0xf96823:0x3886d5,bottom:0x1b2c47},footing:p.footing,hands:p.hands,speed:p.speed})
     return
   }
-  if(!routine){
-    // They turn to each other now and then.
-    const talk=Math.sin(p.x*.31+p.z*.27+p.id)
-    p.look=[talk>.35?-.55:-.08,-.03];friend.look=[talk<-.2?.55:.08,-.03]
-    return
-  }
+  if(!routine)return
   friend.stage='child'
   if(routine==='pulkka')Object.assign(friend,{pose:'sit',seat:.15,look:[.12,.15]})
-  else Object.assign(friend,{routine:'school',look:[n?-.2:.3,0]})
+  else friend.routine='school'
 }
 
 interface Place {id:number;x:number;y:number;z:number;yaw:number;bench:boolean}

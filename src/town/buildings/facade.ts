@@ -949,7 +949,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
             const goods=shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
               slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar(),
-              open:hash(inShop).add(.004).greaterThan(u.closed)})
+              open:hash(inShop).add(.004).greaterThan(u.closed),time:u.t})
             const share=one.sub(fade)
             inside.assign(mix(inside,goods.day,share))
             lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
