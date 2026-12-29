@@ -24,6 +24,8 @@ export interface Instruments {
   doorSide: number;
   time: number;
   weather: string;
+  /** Whether the driver has the wipers on. Without a word from the driver they follow the weather. */
+  wipers: boolean;
   clock: number;
   limit: number;
   wireHeight: number;
@@ -134,7 +136,8 @@ export function* tramSteps({
     }
     screen?.refresh(speed, f, state, undefined, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
-    blades?.refresh(state.weather, state.time);
+    desk?.wipe(state.wipers);
+    blades?.refresh(state);
     setLamps(reverse, night);
     daylight.value = 1 - 0.91 * night;
     for (const move of collectors) move(wireHeight);

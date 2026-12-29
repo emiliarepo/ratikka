@@ -1,9 +1,10 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
-  positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,dot,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
+  normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sign,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {SNOW} from '../../render/materials.js'
+import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
@@ -307,8 +308,8 @@ function ridge(steps:number,profile:readonly (readonly [number,number])[]){
   return {position:new Float32Array(position),normal:new Float32Array(normal),index}
 }
 // Steep where the blade cut it, slumped on the far side.
-const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.58,.85],[-.29,1],[.16,.9],[.62,.49],[1.02,.21],[1.43,.34],[1.9,0]]
-const plain:readonly (readonly [number,number])[]=[[-1,0],[-.51,.94],[-.11,1],[1.1,.38],[1.9,0]]
+const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.84,.8],[-.62,1],[.1,1],[.42,.86],[.8,.36],[1.3,.3],[1.9,0]]
+const plain:readonly (readonly [number,number])[]=[[-1,0],[-.72,.92],[.12,1],[1,.36],[1.9,0]]
 // From afar a bank is a low roof. The others settle into this shape before it takes over.
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
@@ -343,7 +344,8 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     normalLocal.assign(normalize(vec3(side.x.mul(n.z).mul(high),n.y.mul(wide),side.y.mul(n.z).mul(high))))
     // Noise comes from the place, so neighbouring steps meet without a seam.
     const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
-    const slab=clods(place.xz,.39).toVar()
+    // Lumps break off with a flat face and a step beside it.
+    const loose=clods(place.xz,.39),slab=mix(loose,smoothstep(-.09,.09,loose).sub(.5),.7).toVar()
     const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar()
     // The blade shaves one face smooth. The other tumbles into
     // clods, some of them lying apart from the bank at the foot.
@@ -353,26 +355,31 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     place.xz.addAssign(side.mul(rough).mul(slab.y).mul(.25))
     at.assign(place)
     // Carry the wash line along the blade, fading it out over the back.
-    rise.assign(height.add(smoothstep(-.76,.21,p.z).mul(.24)).add(slab.z.mul(.055)))
+    rise.assign(height.add(smoothstep(-.76,.21,p.z).mul(.32)).add(slab.z.mul(.055)))
     return place
   })():Fn(()=>{
     at.assign(positionLocal)
     rise.assign(attribute<'float'>('rise','float'))
     return positionLocal
   })()
+  // Unfold the steep faces, or the grain would run down them in streaks.
+  const spread=at.xz.add(normalWorldGeometry.xz.mul(rise.mul(-1.4).add(.65)))
   material.colorNode=Fn(()=>{
-    const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
+    const coarse=sample(spread.mul(2.3/256*8)).x.toVar(),fine=sample(spread.mul(19/256*4)).y
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
     // The wheels throw grit and slush against the foot of a bank, and the plough turns some of it into the crest.
-    const spatter=coarse.mul(.13).add(fine.mul(.05)).sub(.09),old=sample(at.xz.mul(.37/256*8)).z.toVar()
-    const dirt=smoothstep(.02,.34,rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
-    return mix(tone,vec3(.21,.172,.135).mul(coarse.mul(.7).add(.62)),dirt)
+    const spatter=coarse.mul(.22).add(fine.mul(.085)).sub(.153),old=sample(at.xz.mul(.37/256*8)).z.toVar()
+    const dirt=smoothstep(.06,.4,rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
+    return mix(tone,vec3(.215,.19,.162).mul(coarse.mul(.7).add(.62)),dirt)
   })()
   if(heaped)material.normalNode=Fn(()=>{
-    const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
-    return normalize(normalize(normalViewGeometry)
-      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.34).div(length(positionView).mul(.12).add(1))))
+    const crumb=sample(spread.mul(46/256)).add(sample(spread.mul(15/256))).sub(1) as V3
+    // The lumps move the corners, so half of the light follows the broken faces. Phones have too few corners for that.
+    const smooth=normalize(normalViewGeometry),across=cross(dFdx(positionView),dFdy(positionView)).toVar()
+    const face=initialLevel.compact?smooth:normalize(smooth.sub(normalize(across).mul(sign(dot(across,positionView)))))
+    return normalize(face
+      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.8).div(length(positionView).mul(.12).add(1))))
   })()
   return steady(material)
 }

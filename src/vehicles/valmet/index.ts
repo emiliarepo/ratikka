@@ -21,7 +21,6 @@ import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
-type State = VehicleState & { wipers?: boolean };
 type Options = Partial<Service> & { number?: number; onCabSound?: CabSound };
 
 export interface Valmet extends Vehicle {
@@ -30,7 +29,7 @@ export interface Valmet extends Vehicle {
   seats: ValmetSeat[];
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
-  update(state?: State): void;
+  update(state?: VehicleState): void;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -274,7 +273,7 @@ export function* valmetSteps({
       trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
     return poses;
   }
-  function update(state: State = {}) {
+  function update(state: VehicleState = {}) {
     const open =
       state.doorSide === undefined || state.doorSide === 1 ? T.MathUtils.clamp(state.doors ?? 0, 0, 1) : 0;
     for (const move of moves) move(open);

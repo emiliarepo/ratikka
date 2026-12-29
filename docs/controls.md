@@ -14,7 +14,7 @@ Press **P** to pause or resume. In menus the arrow keys move to the control in t
 | In the aisle | Use **W A S D** to move. Look down at a free seat and press **E** to sit, or press **K** to choose a seat. |
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
 | Riding | Press **X** to cycle through 1×, 2×, 4× and 8× speed. Press **Q** to take the controls at normal speed. |
-| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. When the wheels slip, press **E** or the gamepad’s main button to [sand the rails](events.md#winter-on-the-street). |
+| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**, and switch the wipers of a tram with **Z**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. When the wheels slip, press **E** or the gamepad’s main button to [sand the rails](events.md#winter-on-the-street). |
 | On a city bike | Press **E** at a rack to take a bike, and at a rack with room to return it. Elsewhere, stop and press **E** to get off and push. Pedal with **W**, brake with **S**, steer with **A** and **D** and ring with **B**. On a touchscreen, the stick pedals, brakes and steers. A wheel can catch in a tram rail at a shallow angle: when the handlebars wobble, steer away. |
 | Ticket | Press **L** at a stop or on board to buy one, or to show it to an [inspector](events.md#ticket-inspectors). **E** and the gamepad’s main button also work while the prompt offers it. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
@@ -50,10 +50,11 @@ In Drive, select the driver camera with **1**. Drag on the windscreen to look do
 | Lever on the left | Drag up for power, down to brake | W / S |
 | Key with a bell | Ring bell | B |
 | Key with two arrows | Change ends when stopped with the doors closed | R |
-| Green and white door keys | Toggle doors | Space |
+| Green and red door buttons | Toggle doors | Space |
+| Knob on the right | Start or stop the wipers | Z |
 | Red button on a yellow plate | Hold for emergency braking | F |
 
-The bell has a key on both wings of the desk. The lever and the bell key also move when you drive with the keyboard, a gamepad or the touch pedals, and the door keys stay lit while a door is open. The other trams have the same controls in places of their own. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
+The bell has a key on both wings of the desk. The driver’s hands also move the lever and press the switches when you drive with the keyboard, a gamepad or the touch pedals, and the door buttons stay lit while a door is open. The wipers follow the weather until you turn their knob. The other trams have the same controls in places of their own. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
 
 ## Gamepad
 
