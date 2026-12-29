@@ -81,7 +81,7 @@ export function watch(mark:string){
       if(held.length>=2000)return
       const all=[...kinds].map(([name,bytes]):[string,number]=>[name,Math.round(bytes/2**20*10)/10]).sort((a,b)=>b[1]-a[1])
       held.push([Math.round(performance.now()),Math.round(all.reduce((sum,[,mb])=>sum+mb,0)),all.filter(([,mb])=>mb>=.5).slice(0,14)])
-    },2000)
+    },500)
   }
   let last=0,work=0
   // Time what the page does in each picture, too.
