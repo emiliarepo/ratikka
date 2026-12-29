@@ -537,6 +537,10 @@ const translations:Record<string,string>={Laajasalo:'Degerö',Yliskylä:'Uppby',
   Hakaniemi:'Hagnäs',Korkeasaari:'Högholmen'}
 function swedish(destination:string) {return translations[destination] ?? ''}
 
+// All stops share these nodes. With nodes of its own each would have its shader written anew.
+const cool=tintOf.b.greaterThan(tintOf.r),bright=cool.and(tintOf.g.greaterThan(.4))
+const metal=bright.select(.68,cool.select(.32,0)),rough=bright.select(.29,cool.select(.38,.72))
+
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   platform='1',rows,line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
@@ -557,9 +561,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const printedBody=new BodyMaterial(shelter==='korkeasaari'?6.6:4.23)
   // Brushed fittings, powder-coated frames and varnished wood share a draw.
   printedBody.vertexColors=true
-  const cool=tintOf.b.greaterThan(tintOf.r),bright=cool.and(tintOf.g.greaterThan(.4))
-  printedBody.metalnessNode=bright.select(.68,cool.select(.32,0))
-  printedBody.roughnessNode=bright.select(.29,cool.select(.38,.72))
+  printedBody.metalnessNode=metal
+  printedBody.roughnessNode=rough
   const printed=rows??[{lines:[String(line)],destination,destinationSV}]
   const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
