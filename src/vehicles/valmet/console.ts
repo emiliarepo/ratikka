@@ -110,7 +110,7 @@ function belongings(kit:CabKit){
   const FLOOR=.91
   kit.use(0x22303a,CLOTH)
   kit.on([0,1.33,1.27],-Math.PI/2,()=>kit.slab(.47,.46,.07,[[.03,-.07,.4],[0,-.045,.7],[0,.02],[.012,.05],[.045,.062]]))
-  for(const turn of [0,Math.PI])kit.on([0,1.7,1.505],0,()=>kit.slab(.47,.62,.09,[[0,-.002,.6],[0,.012,.8],[.008,.034],[.05,.046]]),turn)
+  for(const turn of [0,Math.PI])kit.on([0,1.7,1.505],0,()=>kit.slab(.47,.62,.09,[[0,0,.6],[0,.012,.8],[.008,.034],[.05,.046]]),turn)
   kit.use(0x3a3f40,STEEL)
   kit.on([0,FLOOR,1.27],-Math.PI/2,()=>kit.turned([[.17,0,.4],[.17,.02],[.045,.04,.6],[.045,.36,.6]],16))
   kit.on([.365,FLOOR,.729],-Math.PI/2,()=>{
