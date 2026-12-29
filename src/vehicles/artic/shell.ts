@@ -164,6 +164,7 @@ export function shell(root: THREE.Group, now: THREE.Group, body: Body, livery: L
       if (!ready) return;
       if (!from) {
         if (level >= 0) choose(-1);
+        for (const lamp of lamps) lamp.visible = false;
         return;
       }
       root.worldToLocal(eye.copy(from));
