@@ -3,7 +3,7 @@ import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {rutSpan} from '../../render/ruts.js'
 import {addressOf,awned,AWNING,frontsOf,generatedRows} from '../../town/buildings/shopfronts/model.js'
-import {cachedStreets} from '../../town/ground/ruts.js'
+import {streetsOf} from '../../town/streets/roads/record.js'
 import {shelters} from '../../town/ground/shelter.js'
 import {SIZE,cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {Spot} from './survey.js'
@@ -56,7 +56,7 @@ export function createOverhead({tiles,stops,fronts}:Town){
       const tile=tiles.get(cellKey(i*SIZE,k*SIZE))
       if(tile)near.push(tile)
     }
-    yield* shelters(near,tile=>cachedStreets(tile.streets),stops,x-reach,z-reach,{
+    yield* shelters(near,tile=>streetsOf(tile.streets),stops,x-reach,z-reach,{
       round(x,z,radius,share){trees.push({x,z,radius,share})},
       roof(corners,y,glass){next.push({corners,y,drum:glass?'glass':'stone'})}
     })

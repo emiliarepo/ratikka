@@ -99,26 +99,18 @@ export function handset(kit:Kit,end:Point){
   kit.use(SEAL,RUBBER)
   kit.tube(path,.0017,5,1)
 }
-/** A paper cup from the kiosk, with its lid and a sleeve. It stands on the frame's ground, up along y. */
-export function cup(kit:Kit){
-  kit.fit('cup')
-  kit.on([0,0,0],-Math.PI/2,()=>{
-    kit.use(0xb9b2a4,CLOTH)
-    kit.turned([[.0262,0,.4],[.0268,.002,.7],[.0298,.032]])
-    kit.use(0x6d4a30,CLOTH)
-    kit.turned([[.0306,.031,.6],[.0308,.033],[.0341,.071],[.0338,.073]])
-    kit.use(0xb9b2a4,CLOTH)
-    kit.turned([[.0332,.072,.7],[.0356,.1]])
-    kit.use(0x202123,SMOOTH)
-    kit.turned([[.0362,.0985,.6],[.0378,.1],[.0382,.1025],[.0374,.1045],[.0352,.1055],[.0346,.112],[.0336,.1132],[.0322,.113],[.0312,.1098],[.0003,.1094]])
-  })
+/** Paper that is held at its upper edge, over the middle of the frame. */
+export function paper(kit:Kit,w:number,h:number,[left,bottom,right,top]:Region){
+  const n=initialLevel.compact?2:7
+  kit.use(0xa9a69b,CLOTH)
+  kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
 }
 /** The sheet with the times of the shift, under a clip. */
 export function runningSheet(kit:Kit,w=.16,h=.07){
   kit.fit('sheet')
   kit.use(0xa9a69b,CLOTH)
   kit.block(w+.002,h+.002,.0012,.0004,.0015)
-  kit.print(0,0,w,h,.0014,legend.card)
+  kit.on([0,h/2,.0014],0,()=>paper(kit,w,h,legend.card))
   kit.use(0x3b3f42,STEEL)
   kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
 }

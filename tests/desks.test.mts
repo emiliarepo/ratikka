@@ -9,6 +9,7 @@ const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroC
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),{pubCab}=await import('../web/vehicles/sparakoff/console.js')
 const {BONES,FINGERS,PALM,bones,digits}=await import('../web/vehicles/desk/arm.js'),{driverView,sights}=await import('../web/vehicles/desk/sight.js'),{Limb}=await import('../web/vehicles/desk/reach.js')
+const {Coffee}=await import('../web/core/coffee.js'),{Springs,pathOf}=await import('../web/vehicles/springs.js'),{Route}=await import('../web/core/route.js'),{Trackbed}=await import('../web/core/trackbed.js')
 const {gauge}=await import('../web/vehicles/desk/dials.js'),{screens}=await import('../web/vehicles/desk/screens.js')
 
 function cabOf(group:Object3D){
@@ -87,7 +88,7 @@ function sit(cab:InstanceType<typeof Cab>,name:string,aspect=16/9){
   camera.updateMatrixWorld(true)
   const live=(seconds=0,each?:()=>void,speed=0)=>{
     for(let t=0;t<seconds-1e-6;t+=1/60){
-      lookThrough(cab,camera,1/60,speed)
+      lookThrough(cab,camera,1/60,{speed})
       each?.()
     }
   }
@@ -222,5 +223,59 @@ test('on a phone held upright the lever stands beside the knees with the hand on
     assert.ok(palm(0).distanceTo(new Vector3(...lever.grip))<.03,'the hand stays behind')
     for(const [i,{array}] of [position,normal].entries())for(let k=0;k<array.length;k++)assert.ok(Math.abs(array[k]-wide[i][k])<1e-5)
     lookThrough(null)
+  }
+})
+
+test('a fresh cup steams while it is cold outside, and for some minutes only',()=>{
+  for(const [name,{cab:make}] of Object.entries(desks)){
+    const cab=make(),{camera}=sit(cab,name),steams=(age:number,cold:boolean)=>{
+      const coffee=new Coffee()
+      coffee.age=age
+      lookThrough(cab,camera,1/60,{coffee,cold})
+      return cab.children.some(o=>o.name==='Steam'&&o.visible)
+    }
+    assert.deepEqual([steams(5,true),steams(5,false),steams(170,true),steams(600,true)],[true,false,true,false],name)
+    lookThrough(null)
+  }
+})
+
+test('what is loose in a cab swings with the car, stays in its place and costs nothing at rest',()=>{
+  const points:[number,number,number][]=Array.from({length:401},(_,s)=>[0,0,-s]),route=new Route('straight',{length:400,first:0,last:400,points,speed:points.map(()=>14),stops:[{s:0,side:1},{s:400,side:1}]})
+  for(const [end,ahead] of [[0,1],[1,-1]] as const){
+    const tram=createTram(),springs=new Springs(tram.sections,'x54'),path=pathOf(route),bed=new Trackbed('straight'),cabs:InstanceType<typeof Cab>[]=[]
+    tram.group.traverse(o=>{if(o instanceof Cab)cabs.push(o)})
+    const cab=cabs[end],camera=new PerspectiveCamera(66,1.6,.05,20)
+    tram.group.updateMatrixWorld(true)
+    camera.position.copy(cab.localToWorld(new Vector3(...cab.seat)))
+    camera.updateMatrixWorld(true)
+    const {position}=cab.geometry.attributes,rest=position.array.slice(),{things}=cab.loose
+    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['coat','coffee','cord','keys','paper','stain'])
+    let s=ahead>0?100:300,speed=8*ahead,most=0,acceleration=0
+    const live=(seconds:number,asked:number)=>{
+      for(let t=0;t<seconds;t+=1/60){
+        // As fast as the brake of a tram takes hold.
+        acceleration=speed?acceleration+Math.max(-1.1/60,Math.min(1.1/60,asked-acceleration)):0
+        const next=Math.abs(speed)<.02&&acceleration*speed<=0?0:speed+acceleration/60
+        s+=(speed+next)/120
+        speed=next
+        springs.car.advance(path,bed,{s,facing:1,speed,acceleration:speed?acceleration:0},1/60)
+        lookThrough(tram.group,camera,1/60,{speed,springs})
+        for(const {loose:{from,to,slack}} of things)if(slack==='coffee')for(let i=from;i<to;i++)most=Math.max(most,Math.abs(position.getY(i)-rest[i*3+1]))
+      }
+    }
+    // Where the lowest point of the lanyard hangs, towards the driver, compared with rest.
+    const keys=things.find(({loose})=>loose.slack==='keys')?.loose??assert.fail(),low=Array.from({length:keys.to-keys.from},(_,i)=>keys.from+i).reduce((a,b)=>rest[a*3+1]<rest[b*3+1]?a:b)
+    live(6,0)
+    live(1.5,-1.2*ahead)
+    const swung=position.getZ(low)-rest[low*3+2]
+    assert.ok(swung<-.02&&swung>-.12,`cab ${end}: the keys swing by ${swung} m when the tram brakes`)
+    assert.ok(most>.001&&most<.014,`cab ${end}: the coffee moves by ${most} m`)
+    // It stands, and by and by only the paper moves in the draught.
+    live(6,-1.2*ahead)
+    live(60,0)
+    for(const thing of things)if(thing.loose.slack!=='paper')assert.ok(!thing.settle(cab.loose),`cab ${end}: the ${thing.loose.slack} never comes to rest`)
+    lookThrough(null)
+    for(const [i,at] of rest.entries())assert.ok(Math.abs(position.array[i]-at)<1e-6,'nothing stays where it swung')
+    assert.equal(springs.car.loads.size,0)
   }
 })

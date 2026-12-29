@@ -64,7 +64,7 @@ const earless=({hair}:Look)=>hair==='fringe'||hair==='long'||hair==='waves'||hai
 /** The middle of the lips, from the pivot of the head. */
 export const mouthOf=(look:Look):XYZ=>{const [x,y,z]=surface(look,0,.0545,false,true);return [x,y,z-.002]}
 
-export function buildHead(clay:Clay,look:Look,detail:number){
+export function buildHead(clay:Clay,look:Look,detail:number,spare=false){
   const {head:size,face}=look,skin=ink(look.skin),grey=ink(look.hairInk),locksInk=blend(grey,ink(look.hairBase),look.hairLeft)
   const put=([x,y,z]:XYZ):XYZ=>[x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
@@ -138,7 +138,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       return clay.vertex(put(on(x,y,lift*(j===1?1:.4))),colour,onHead,(Math.abs(x)+(y-.1)*slant)*2.2+.04,Math.max(edges[j],few))
     })),false))
   if(detail)for(const side of [-1,1])clay.of('wet',()=>{
-    const x=side*.0312,y=EYES,h=.0066*face.eyes,w=.0139*face.eyes,n=near?12:6
+    const x=side*.0312,y=EYES,h=.0066*face.eyes*(1+.16*young),w=.0139*face.eyes,n=near?12:6
     if(look.eyesClosed){disc(x,y,w,.0013,n,.002,.001,ink(0x412e29));return}
     // The lids shade the white of the eye, which is never white.
     disc(x,y,w,h,n,.0012,.0042,ink(0xb9aea6),up=>blend(ink(0x8b6f66),ink(0x54403a),ease(up)))
@@ -157,8 +157,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const open=lerp(lerp(.56,.86,face.lids)-.16*old,1,.85*young),lash=.0008+(look.form>.5?.0005:0)
     clay.of('skin',()=>{
       if(near){
-        fold(arc(1.5,1.06,.0026,.0012,w*1.09),.0006,.0046,shade(blend(skin,flush,.5),lerp(.68,.84,young)))
-        fold(arc(1.06,open,.0012,0,w*1.07),.0048,.0063,shade(blend(skin,flush,.35),.9),onHead,onLids)
+        fold(arc(lerp(1.5,1.3,young),1.06,lerp(.0026,.0014,young),lerp(.0012,.0008,young),w*1.09),.0006,.0046,shade(blend(skin,flush,.5),lerp(.68,.94,young)))
+        fold(arc(1.06,open,lerp(.0012,.0008,young),0,w*1.07),.0048,.0063,shade(blend(skin,flush,.35),lerp(.9,1,young)),onHead,onLids)
         disc(side*.0098,.0775,.0033,.0016,9,.0015,.0006,shade(skin,.16),shade(blend(skin,flush,.5),.62))
         // Below the eye the lid ends in a pale edge, and a bag hangs under it.
         fold(arc(-.8,-1.02,0,-.0003,w),.0052,.0044,shade(blend(skin,flush,.8),1.02))
@@ -360,7 +360,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const x0=divided?Math.sin(part)*.052:0,edge=(a:number)=>hem(Math.atan2(Math.sin(a),Math.cos(a)),Math.round(a/2/Math.PI*many+many)%many)
       if(covered){
         // What comes out from under a hat.
-        if(long||medium)for(let i=0;i<10;i++){
+        if((long||medium)&&!spare)for(let i=0;i<10;i++){
           const a=(1.05+.24*i)*(i%2?1:-1)*1,[x,z]=[Math.sin(a)*.08,-Math.cos(a)*.09]
           add([x,.12,z],[x*2,-1,z*2],.12-edge(a)+.02*chance(i),.019,[.008,.014,.012],i,{free:true})
         }

@@ -5,6 +5,7 @@ import { equipment } from '../artic/running.js';
 import { green, yellow, seal, steel, seam, end } from './ends.js';
 import { centres, floorHeight, x34Spec as spec } from './spec.js';
 import { jointHalf } from './interior.js';
+import { letIn, type Opening } from '../saloon/sunlight.js';
 
 type Door = (typeof spec.doors)[number];
 export type Move = (open: number) => void;
@@ -54,7 +55,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
   }
 }
 
-function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: boolean) {
+function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: boolean, lights: Opening[]) {
   const z = (a + c) / 2,
     w = c - a;
   const panel = (color: number, y: number, top: number, x = 1.152, depth = 0.096) =>
@@ -77,6 +78,7 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
     ];
     b.strip(0x314654, edge(1.29), edge(2.538), 'glass');
     gasket(b.strip, s, 1.186, (left + right) / 2, right - left, 1.29, 2.538, 0.014, low);
+    lights.push({ side: s, left: left + 0.05, right: right - 0.05, base: 1.34, top: 2.488 });
     if (!low) {
       b.box(0xd0d5d4, s * 1.091, 1.238, (u + v) / 2, 0.093, 0.092, v - u - 0.005);
       b.box(0xb4bdbe, s * 1.082, 2.579, (u + v) / 2, 0.104, 0.09, v - u - 0.005);
@@ -101,22 +103,26 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
     stop = i === 2 ? -seam : half;
   const mid = (start + stop) / 2,
     len = stop - start;
+  const lights: Opening[] = [];
   if (i !== 1) end(b, i === 0, low);
   for (const s of [-1, 1]) {
     let edge = start;
     if (s === 1)
       for (const d of spec.doors.filter((d) => d.section === i)) {
         const left = d.z - d.width / 2;
-        if (left > edge + 0.12) windowBay(b, i, s, edge, left, low);
+        if (left > edge + 0.12) windowBay(b, i, s, edge, left, low, lights);
         else b.box(seal, 1.15, 1.442, (edge + left) / 2, 0.1, 2.504, left - edge);
         door(parent, materials, low, d, moves);
+        const wide = d.single ? d.width : d.width / 2;
+        for (const z of d.single ? [d.z] : [d.z - wide / 2, d.z + wide / 2])
+          lights.push({ side: 1, left: z - wide / 2 + 0.21, right: z + wide / 2 - 0.21, base: 0.565, top: 2.395 });
         if (low) b.box(0x344751, 0.89, 1.462, d.z, 0.05, 2.214, d.width + 0.29);
         b.box(seal, 1.144, 2.648, d.z, 0.112, 0.088, d.width);
         threshold(b, 1, 1.202, 0.358, d.z, d.width, 0.956);
         b.box(0xffcf49, 1.045, 0.365, d.z, 0.129, 0.009, d.width - 0.012);
         edge = d.z + d.width / 2;
       }
-    if (stop - edge > 0.12) windowBay(b, i, s, edge, stop, low);
+    if (stop - edge > 0.12) windowBay(b, i, s, edge, stop, low, lights);
     else b.box(seal, 1.15, 1.442, (edge + stop) / 2, 0.1, 2.504, stop - edge);
     b.box(yellow, s * 1.144, 2.852, mid, 0.112, 0.32, len);
     b.box(0x434d52, s * 1.142, 3.151, mid, 0.11, 0.278, len);
@@ -166,6 +172,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
     b.box(0x748389, 0, 2.503, z, 1.675, 0.265, 0.054);
   }
   if (low) return;
+  letIn(parent, 1.164, lights, i === 1 ? 0 : i === 0 ? start : stop);
   // Split precisely at the four slope breaks of each bogie.
   const cuts = [start, stop];
   for (const at of spec.bogies)

@@ -10,6 +10,7 @@ function setup(){
   const books:Books={
     _attributes:{has:of=>held.has(of),update(of){sent.push(of);get(of).version=1}},
     _textures:{has:of=>held.has(of),get,updateTexture(of){sent.push(of);get(of).version=1}},
+    _geometries:{updateForRender(){}},
   }
   const sending=new Sending(books,()=>new Promise(resolve=>landed.push(resolve)))
   let clock=0
@@ -59,6 +60,25 @@ test('a picture larger than all that may be on its way goes on its own',async()=
   assert.equal(sending.shape(o,shape(.1)),false)
 })
 
+test('a shape that was drawn never waits for a list that no shader reads',()=>{
+  const {sending,books,shape,send,held,o}=setup(),front=shape(.25)
+  // Plain paint has no use for this, so Three leaves it where it is.
+  front.setAttribute('uv',new T.BufferAttribute(new Uint8Array(.25*MB),1))
+  const draw=(overrideMaterial?:object)=>{
+    if(!held.has(front.getAttribute('position')))send(front)
+    books._geometries.updateForRender({geometry:front,scene:{overrideMaterial}})
+  }
+  draw({})
+  send(shape(.75))
+  assert.equal(sending.shape(o,front,0,true),false,'its shadow is there')
+  assert.equal(sending.shape(o,front),true,'its paint may read more than its shadow')
+  draw()
+  assert.equal(sending.bytes(o,front),0)
+  assert.equal(sending.shape(o,front),false)
+  held.delete(front.getAttribute('position'))
+  assert.equal(sending.shape(o,front),true,'it has left the card and comes back like a new one')
+})
+
 test('the places and colours of copies count too',()=>{
   const {sending,send,shape}=setup(),copies=new T.InstancedMesh(new T.BoxGeometry(),undefined,16384)
   assert.equal(sending.shape(copies,copies.geometry),false)
@@ -81,7 +101,7 @@ test('a street that arrives at once becomes an even stream, faster on a fast tra
 
 test('what is drawn once is asked four times a second to take in what had to wait',()=>{
   let asked=0
-  const books:Books={_attributes:{has:()=>false,update(){}},_textures:{has:()=>false,get:()=>({}),updateTexture(){}}}
+  const books:Books={_attributes:{has:()=>false,update(){}},_textures:{has:()=>false,get:()=>({}),updateTexture(){}},_geometries:{updateForRender(){}}}
   const sending=new Sending(books,()=>new Promise(()=>{}),()=>{asked++})
   const big=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Uint8Array(4*MB),1)),o=new T.Object3D()
   for(let t=1000;t<2000;t+=20)sending.step(t)

@@ -1,5 +1,6 @@
 import {cabKit,ENAMEL} from '../desk/kit.js'
 import {cabinet,seat,surround,type Nose,type Skin} from '../desk/console.js'
+import {coat,hook,lanyard} from '../desk/belongings.js'
 import {visor} from '../desk/fittings.js'
 import {cabMesh} from '../desk/trim.js'
 import {well} from '../desk/well.js'
@@ -34,6 +35,8 @@ export function sm2Cab(){
     const z=front(1.04,2.36,.09)[2]
     kit.on([0,2.43,z],0,()=>visor(kit,.42))
   })
+  kit.on(front(.22,2.3,.053),0,()=>hook(kit,()=>lanyard(kit)))
+  kit.on(wall(2.04,2.2,.055),0,()=>coat(kit,0x232a33),-Math.PI/2)
   trainControls('sm2',kit,desk)
   return {desk,cab:cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:desk.hood,aside:desk.aside})}
 }

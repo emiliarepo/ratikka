@@ -7,7 +7,7 @@ const pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({a
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
 // Models keep the level they are built with, so load them as a phone does.
 startGraphics(levels.findIndex(level=>level.compact))
-const {driverView,sights}=await import('../web/vehicles/desk/sight.js')
+const {driverView,sights}=await import('../web/vehicles/desk/sight.js'),{Cab}=await import('../web/vehicles/desk/parts.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),{createTram:createPub}=await import('../web/vehicles/sparakoff/index.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{createMetroTrain}=await import('../web/vehicles/m300/index.js')
@@ -69,5 +69,23 @@ test('a phone held upright sees the street up to the edge of its picture from ev
         assert.ok(!hit,`${name} ${w}×${h}: ${hit?.object.name} hangs into the picture at ${hit?.distance.toFixed(2)} m`)
       }
     }
+  }
+})
+
+test('a cab weighs no more on a phone than it has room for',()=>{
+  for(const name of Object.keys(cars) as (keyof typeof cars)[]){
+    const cab=built.get(name)??cars[name]()
+    let triangles=0
+    const extra:string[]=[]
+    cab.group.traverse(o=>{
+      if(!(o instanceof Cab)||triangles)return
+      o.look(true)
+      triangles=(o.geometry.index?.count??0)/3
+      for(const {name} of o.children)if(!['Arms','Driver display'].includes(name))extra.push(name)
+      for(const {loose} of o.loose.things)if(loose.slack!=='coffee')extra.push(loose.slack)
+      o.look(false)
+    })
+    assert.ok(triangles>0&&triangles<=25000,`${name} has ${triangles} triangles`)
+    assert.deepEqual(extra,[],`${name} draws or moves more than its desk, the arms and the coffee`)
   }
 })

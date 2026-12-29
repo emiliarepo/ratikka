@@ -1,8 +1,7 @@
-import { brushing, tread, paneLight, pixel } from "../saloon/wear.js";
+import { brushing, tread, pixel } from "../saloon/wear.js";
 import { buttoned } from "../saloon/fabric.js";
 import { dress } from "../../render/dress.js";
 import * as T from "three";
-import { MeshPhongNodeMaterial } from "three/webgpu";
 import {
   Fn,
   If,
@@ -10,20 +9,24 @@ import {
   cos,
   diffuseColor,
   float,
+  frontFacing,
   max,
   mix,
   materialEmissive,
   positionGeometry,
   sin,
   smoothstep,
+  step,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
-import { GlossMaterial, seen } from "../../render/gpu/lit.js";
-import { mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
+import { initialLevel } from "../../render/levels.js";
+import { GlossMaterial, seen, type Shape } from "../../render/gpu/lit.js";
+import { fromInside, mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
 import { windowFrom } from "../saloon/window.js";
+import { indoors, roofed, sunBeam } from "../saloon/sunlight.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -56,6 +59,17 @@ const pub: Behind = {
     rail: [0.38, 2.804, 1.77],
     light: 0xffd08a,
   },
+};
+
+const cabin = roofed
+  .mul(step(abs(place.x), 1.09))
+  .mul(step(0.86, place.y))
+  .mul(step(place.y, 3));
+/** The saloon has the sun that its windows let in, and the outside that of the street. */
+const indoorSun: Shape = ({ directDiffuse, directSpecular, indirectDiffuse }) => {
+  directDiffuse.assign(mix(directDiffuse, diffuseColor.rgb.mul(sunBeam), cabin));
+  directSpecular.mulAssign(cabin.oneMinus());
+  indirectDiffuse.assign(mix(indirectDiffuse, indoors(indirectDiffuse), cabin));
 };
 
 export function finishes(low: boolean) {
@@ -168,16 +182,17 @@ export function finishes(low: boolean) {
     }
   }
   setService("Ravintola");
-  const attrs = { side: T.DoubleSide, vertexColors: true };
-  const metal = new MeshPhongNodeMaterial({
+  const attrs = { side: T.DoubleSide, vertexColors: true },
+    sun = initialLevel.compact ? undefined : indoorSun;
+  const metal = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 48,
-    specular: 0x706151,
+    specular: new T.Color(0x706151),
   });
-  const timber = new MeshPhongNodeMaterial({
+  const timber = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 22,
-    specular: 0x372822,
+    specular: new T.Color(0x372822),
   });
   // The colour of each vertex multiplies this.
   timber.colorNode = Fn(() => {
@@ -191,10 +206,10 @@ export function finishes(low: boolean) {
       sin(grain).mul(0.09).add(0.91).add(cos(grain.mul(3.2)).mul(0.047)),
     );
   })();
-  const paint = new MeshPhongNodeMaterial({
+  const paint = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 36,
-    specular: 0x353439,
+    specular: new T.Color(0x353439),
   });
   // Local falloff under the ceiling lamps, without adding scene lights.
   const lamps = number();
@@ -230,14 +245,15 @@ export function finishes(low: boolean) {
   });
   // The glasses on the counter share the material of the windows.
   const looking = seen((sum) => {
-    If(abs(place.x).greaterThan(1).and(abs(place.x.sub(sight.x)).lessThan(1.08)), () => {
+    If(frontFacing.not(), () => fromInside(sum));
+    If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(abs(place.z).lessThan(5.82)), () => {
       const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
       const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: backs }).toVar();
       sum.assign(film.xyz);
       diffuseColor.a.assign(film.w);
     });
   });
-  const pane = Object.assign(low ? new GlossMaterial(inside) : dress(new T.MeshPhongMaterial(), { emissiveNode: paneLight }, looking), { room: roomOf(pub) });
+  const pane = Object.assign(low ? new GlossMaterial(inside) : dress(new T.MeshPhongMaterial(), {}, looking), { room: roomOf(pub) });
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,

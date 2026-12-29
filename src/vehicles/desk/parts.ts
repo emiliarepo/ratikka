@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
+import {LooseThings} from './loose.js'
+import {Steam} from './steam.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
 export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'|'wiper'
@@ -17,9 +19,11 @@ export interface Part extends Control {
   due?:number
   rest:Record<'position'|'normal'|'color',Float32Array>
 }
+/** What a cab has of its kit once it is drawn: what moves, what there is of each fitting, and where the free hand lies. */
+export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>
 /** Seconds that a hand needs to push the lever most of the way. */
 const PUSH=.11
-const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
+const v=new T.Vector3(),facing=new T.Vector3(),ink=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
 
 /** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
 export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
@@ -29,15 +33,19 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private tall=false
   /** Where the free hand lies now. Without a place on the desk it lies in the lap. */
   rest?:Rest
-  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],
-    /** How many there are of each kind of fitting. */
-    readonly fitted:CabKit['fitted'],
-    /** Where the driver's eye is, where the free hand lies, and what only an eye in the cab can see. */
-    readonly seat:Point,private readonly resting:CabKit['resting'],private readonly close:()=>readonly T.Mesh[]){
+  readonly loose:LooseThings
+  /** How many there are of each kind of fitting. */
+  readonly fitted:CabKit['fitted']
+  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly made:Made,
+    /** Where the driver's eye is, and what only an eye in the cab can see. */
+    readonly seat:Point,private readonly close:()=>readonly T.Mesh[]){
     super(geometry,material)
+    const {controls,fitted,resting,loosened}=made
+    this.fitted=fitted
     this.name='Cab interior'
     this.renderOrder=-3
     this.rest=resting
+    this.loose=new LooseThings(loosened,(name,of)=>this.copyOf(name,of))
     this.parts=controls.map(control=>{
       const part={...control,level:0,value:0,lamp:0,shown:0,pushed:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
       this.measure(part)
@@ -49,7 +57,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     if(!(attribute instanceof T.BufferAttribute))throw Error('A cab lacks '+name)
     return attribute
   }
-  private copyOf(name:string,{from,to}:Control){
+  private copyOf(name:string,{from,to}:Pick<Control,'from'|'to'>){
     return Float32Array.from(this.attribute(name).array.subarray(from*3,to*3))
   }
   private measure({bounds,from,to,fixed}:Part){
@@ -72,7 +80,26 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       part.axis=v.fromArray(axis??[1,0,0]).transformDirection(way).toArray()
       part.grip=grip&&v.fromArray(grip).applyMatrix4(way).toArray()
       this.place(part)
-      this.rest=tall?undefined:this.resting
+      this.rest=tall?undefined:this.made.resting
+    }
+    for(const {from,to,way} of this.made.shifted)this.shift(from,to,tall?way:way.clone().invert())
+  }
+  /** Put points somewhere else, with everything loose among them. */
+  private shift(from:number,to:number,way:T.Matrix4){
+    const position=this.attribute('position'),normal=this.attribute('normal')
+    for(let i=from;i<to;i++){
+      v.fromBufferAttribute(position,i).applyMatrix4(way)
+      position.setXYZ(i,v.x,v.y,v.z)
+      v.fromBufferAttribute(normal,i).transformDirection(way)
+      normal.setXYZ(i,v.x,v.y,v.z)
+    }
+    this.send(from,to,position,normal)
+    for(const thing of this.loose.things)if(thing.loose.from>=from&&thing.loose.to<=to)thing.carry(way)
+  }
+  private send(from:number,to:number,...changed:T.BufferAttribute[]){
+    for(const attribute of changed){
+      attribute.addUpdateRange(from*3,(to-from)*3)
+      attribute.needsUpdate=true
     }
   }
   /** Whether the eye is in this cab, for only then does it need the glass and the arms of the driver, and whether the picture is taller than wide. */
@@ -83,7 +110,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls,this.fitted,this.seat,this.resting,this.close)
+    return new Cab(this.geometry,this.material,this.made,this.seat,this.close)
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{
@@ -125,6 +152,26 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     }
     attribute.addUpdateRange(from*3,(to-from)*3)
     attribute.needsUpdate=true
+  }
+  /** Draw what hangs and lies loose where the car has swung it, and what rises from the cup. */
+  sway(){
+    const {cup,steam,coffee}=this.loose
+    for(const thing of this.seen??[])if(cup&&thing instanceof Steam)thing.rise(cup,steam,coffee.age)
+    const position=this.attribute('position'),normal=this.attribute('normal'),color=this.attribute('color')
+    for(const thing of this.loose.things){
+      if(!thing.settle(this.loose))continue
+      const {loose:{from,to,slack},rest}=thing
+      for(let i=from,k=0;i<to;i++,k+=3){
+        v.fromArray(rest.position,k)
+        facing.fromArray(rest.normal,k)
+        ink.fromArray(rest.color,k)
+        thing.bend(v,facing,ink)
+        position.setXYZ(i,v.x,v.y,v.z)
+        normal.setXYZ(i,facing.x,facing.y,facing.z)
+        color.setXYZ(i,ink.x,ink.y,ink.z)
+      }
+      this.send(from,to,position,normal,...slack==='stain'?[color]:[])
+    }
   }
   /** Draw a control where its value has it. */
   private place(part:Part){

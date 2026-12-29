@@ -1,5 +1,6 @@
 import {cabKit,CLOTH,ENAMEL,GRAINED,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from '../desk/kit.js'
 import {surround,type Skin} from '../desk/console.js'
+import {coffee,mug} from '../desk/cup.js'
 import {BLACK,METAL,SEAL,knob,mushroom,rim,round,runningSheet,screw} from '../desk/fittings.js'
 import {paddles,speaker} from '../desk/switches.js'
 import {cabMesh} from '../desk/trim.js'
@@ -129,7 +130,7 @@ function lever(kit:CabKit){
     })
   })
 }
-/** The seat, a flask beside the boot, and a cap on the hook of the pillar. */
+/** The seat, and a flask beside the boot. */
 function belongings(kit:CabKit){
   const FLOOR=.91
   kit.use(0x22303a,CLOTH)
@@ -155,6 +156,7 @@ export function valmetCab(){
   keys(kit)
   lever(kit)
   belongings(kit)
+  coffee(kit,mug,{at:[-.49,1.654,.225],turn:-.6},{at:[.04,1.6355,.587],slope:.02},.6)
   kit.on([.3,1.636,.68],-Math.PI/2,()=>kit.rest('desk',.1))
   // The case of the destination sign, and before it a visor of dark board that hides the lip of the roof.
   kit.use(PAINT,ENAMEL)
