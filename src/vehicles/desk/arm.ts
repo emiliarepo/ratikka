@@ -40,9 +40,9 @@ const bones:Bone[]=[
   [[-.011,-.075,.0185],[-.0115,-.135,.0165],.0185,.0195,.012],[[.012,-.075,.019],[.0125,-.135,.0165],.0185,.0195,.012]
 ]
 /** Metres from the skin, negative inside. */
-function skin(x:number,y:number,z:number){
+function skin(x:number,y:number,z:number,close=bones){
   let d=1
-  for(const [a,b,ra,rb,k] of bones){
+  for(const [a,b,ra,rb,k] of close){
     const e=away(a,b,x,y,z,ra,rb),h=Math.max(0,k-Math.abs(d-e))/k
     d=Math.min(d,e)-h*h*k*.25
   }
@@ -56,12 +56,12 @@ let net:Net|undefined
 function weave():Net{
   const step=initialLevel.compact?.0045:.0032,from:P=[-.064,-.118,-.044],n=[.13,.17,.1].map(w=>Math.ceil(w/step/4)*4+1)
   const field=new Float32Array(n[0]*n[1]*n[2]),at=(i:number,j:number,k:number)=>(k*n[1]+j)*n[0]+i
-  const look=(i:number,j:number,k:number)=>skin(from[0]+i*step,from[1]+j*step,from[2]+k*step)
-  // Blocks of the grid that the skin does not come near need one look.
+  // Blocks of the grid that the skin does not come near need one look, and the others only the bones around them.
   for(let k=0;k<n[2];k+=4)for(let j=0;j<n[1];j+=4)for(let i=0;i<n[0];i+=4){
-    const middle=look(i+1.5,j+1.5,k+1.5),close=Math.abs(middle)<step*4
+    const x=from[0]+(i+1.5)*step,y=from[1]+(j+1.5)*step,z=from[2]+(k+1.5)*step,middle=skin(x,y,z)
+    const close=Math.abs(middle)<step*4?bones.filter(([p,q,ra,rb])=>away(p,q,x,y,z,ra,rb)<middle+.016+step*6):undefined
     for(let c=k;c<Math.min(k+4,n[2]);c++)for(let b=j;b<Math.min(j+4,n[1]);b++)for(let a=i;a<Math.min(i+4,n[0]);a++)
-      field[at(a,b,c)]=close?look(a,b,c):middle
+      field[at(a,b,c)]=close?skin(from[0]+a*step,from[1]+b*step,from[2]+c*step,close):middle
   }
   const cell=new Int32Array(field.length).fill(-1),points:Net['points']=[],faces:Net['faces']=[]
   for(let k=0;k<n[2]-1;k++)for(let j=0;j<n[1]-1;j++)for(let i=0;i<n[0]-1;i++){
@@ -122,18 +122,20 @@ function nail(kit:CabKit){
 /** The sleeve of the uniform, from the wrist over the elbow to the shoulder, and the shirt cuff under it. */
 function sleeve(kit:CabKit){
   const path=new CatmullRomCurve3([[-.008,-.02,.022],WRIST,ELBOW,SHOULDER].map(at=>new Vector3(...at as Point))),n=initialLevel.compact?18:30
-  const start=.1,at=new Vector3(),way=new Vector3(),side=new Vector3(),top=new Vector3()
-  const tube=(rows:readonly (readonly [t:number,r:number,shade?:number])[],folds:number)=>kit.sheet(n,rows.length,(i,j)=>{
-    const [t,r,shade=1]=rows[j],a=i*2*Math.PI/n,u=Math.min(1,start+t*(1-start))
-    path.getPointAt(u,at)
-    path.getTangentAt(u,way)
-    side.crossVectors(UP,way).normalize()
-    top.crossVectors(way,side)
-    const fold=folds*Math.min(1,t*12)*(Math.sin(t*66+Math.sin(a*2+t*11)*1.7+a)*.6+Math.sin(t*37-a*2)*.4),far=r*(1+fold)
-    // It is flatter over the wrist.
-    at.addScaledVector(side,-far*Math.cos(a)*(1+.17*Math.max(0,1-t*5))).addScaledVector(top,far*Math.sin(a))
-    return [at.x,at.y,at.z,shade*(1+fold*2.2)]
-  },true)
+  const start=.1,at=new Vector3()
+  const tube=(rows:readonly (readonly [t:number,r:number,shade?:number])[],folds:number)=>{
+    const rings=rows.map(([t])=>{
+      const u=Math.min(1,start+t*(1-start)),way=path.getTangentAt(u),side=new Vector3().crossVectors(UP,way).normalize()
+      return {middle:path.getPointAt(u),side,top:way.cross(side)}
+    })
+    kit.sheet(n,rows.length,(i,j)=>{
+      const [t,r,shade=1]=rows[j],{middle,side,top}=rings[j],a=i*2*Math.PI/n
+      const fold=folds*Math.min(1,t*12)*(Math.sin(t*66+Math.sin(a*2+t*11)*1.7+a)*.6+Math.sin(t*37-a*2)*.4),far=r*(1+fold)
+      // It is flatter over the wrist.
+      at.copy(middle).addScaledVector(side,-far*Math.cos(a)*(1+.17*Math.max(0,1-t*5))).addScaledVector(top,far*Math.sin(a))
+      return [at.x,at.y,at.z,shade*(1+fold*2.2)]
+    },true)
+  }
   kit.use(0xc9ccce,CLOTH)
   tube([[-.045,.0315,.6],[-.046,.0335,.9],[-.043,.0345],[.02,.036,.5]],0)
   kit.use(0x1b2433,CLOTH)
