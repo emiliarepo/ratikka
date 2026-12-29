@@ -2,6 +2,7 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {attribute,cameraPosition,cos,cross,exp,float,floor,fract,hash,int,ivec2,max,mix,normalize,positionGeometry,sin,smoothstep,texture,uint,varying,vec3,vec4} from 'three/tsl'
 import {number} from './gpu/nodes.js'
+import {LAND_ENDS} from './land.js'
 import type {Exposure} from '../core/exposure.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -12,8 +13,10 @@ type Light=Pick<SkyUniforms,'night'|'sunBright'|'sunlight'|'skyMid'|'haze'>
 const ROW=256
 /** How far the glow of a streak reaches, in half widths. */
 const REACH=6
-/** The lit windows and the paint of a tram, the light rail, a train and the Metro. */
-const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.42,.22,.56],[1,.30,.04]] as const
+/** The lit windows and the paint of a tram, the light rail, a train, the Metro and the player's own vehicle. */
+const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06],[.10,.62,1]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.42,.22,.56],[1,.30,.04],[.10,.62,1]] as const
+/** Which of them is the player's. */
+export const OWN=4
 
 /** A strip of light along a road or a track, seen from afar. It is never thinner than a point of the picture, and pays for that with its strength. */
 function strips(count:number,u:Light){
@@ -44,8 +47,9 @@ function strips(count:number,u:Light){
         real:varying(half.div(width)),
         /** 1 where it runs towards the eye, and -1 away from it. */
         facing:varying(along.dot(eye.div(away)) as unknown as F),
-        /** What the air leaves of it. A streak right before the eye would only be a bar across the picture. */
-        clear:varying(exp(thick.mul(thick).negate()).mul(smoothstep(30,150,away))),
+        /** What the air leaves of it. A streak right before the eye would only be a bar across the picture, and one beyond
+         * the last land that is drawn would run out over the sea. */
+        clear:varying(exp(thick.mul(thick).negate()).mul(smoothstep(30,150,away)).mul(float(1).sub(smoothstep(...LAND_ENDS,away)))),
       }
     },
     /** `lit` is added to the picture, and `cover` hides what is behind. `over` is what rises out of a street. */
@@ -74,7 +78,7 @@ export function createTrails(exposure:Exposure,u:Light){
   strip.g.setAttribute('link',new T.InstancedBufferAttribute(link,3))
   /** How quickly light fills the film. */
   const gain=number(10)
-  const ends=attribute<'vec3'>('link','vec3'),end=positionGeometry.x
+  const ends=attribute<'vec3'>('link','vec3'),end=positionGeometry.x,own=ends.z.sub(OWN).abs().lessThan(.5).select(float(1),float(0)).toVar()
   const at=(map:T.Texture,i:F)=>{const k=int(i.add(.5));return texture(map).load(ivec2(k.mod(int(ROW)),k.div(int(ROW)))) as unknown as V4}
   const a=at(places,ends.x).toVar(),b=at(places,ends.y).toVar()
   // Both strips that meet at a place turn there in the same way, so no gap opens between them.
@@ -82,18 +86,20 @@ export function createTrails(exposure:Exposure,u:Light){
   const along=vec3(sin(bearing),0,cos(bearing).negate()).toVar()
   // The tracks of a station lie side by side. Narrower streaks leave the gaps between them open.
   const rail=ends.z.sub(2).abs().lessThan(.5).select(float(1),float(0)).toVar()
-  const {core,halo:wide,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,mix(1.25,.7,rail) as unknown as F)
+  const {core,halo:wide,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,mix(1.25,.7,rail).add(own.mul(1.6)) as unknown as F)
   const kept=varying(mix(at(lights,ends.x).xy,at(lights,ends.y).xy,end)),kind=varying(ends.z),halo=wide.mul(varying(mix(1,.4,rail)))
   // A place that is often lit gets bright, but never without end. Only the brightest ones burn out to white.
   const filled=(x:F,share=1)=>float(1).sub(exp(x.mul(gain).mul(share).negate())),streak=filled(kept.x).mul(.9).add(filled(kept.y).mul(.45)),hot=filled(max(kept.x,kept.y),.12)
   const pick=(row:readonly (readonly [number,number,number])[])=>row.slice(1).reduce((c,tint,i)=>
     mix(c,vec3(...tint),kind.sub(i+1).abs().lessThan(.5).select(float(1),float(0))) as unknown as V3,vec3(...row[0]) as unknown as V3)
   const ahead=smoothstep(.05,.8,facing),behind=smoothstep(.05,.8,facing.negate())
-  const lamps=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
+  const others=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
+  // The player's line has one colour from end to end.
+  const mine=varying(own),lamps=mix(others,pick(SALOONS).mul(1.5),mine)
   const shine=lamps.mul(streak).mul(u.night.mul(1.7).add(.04)).mul(mix(float(1),real,.55)).mul(clear).toVar()
   const lit=shine.mul(core.add(halo.mul(.5))).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(clear).mul(.6))
   const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(.8).add(u.skyMid.mul(.7)))
-  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.7).mul(real).mul(float(1).sub(u.night)).mul(clear)
+  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.7).mul(mix(real,float(1),mine)).mul(max(float(1).sub(u.night),mine)).mul(clear)
   strip.paint(lit.add(body.mul(cover)) as unknown as V3,cover,shine.mul(halo.mul(.38).add(core.mul(.22))) as unknown as V3)
   strip.mesh.name='Trails'
   return {mesh:strip.mesh,gain,least:strip.least,

@@ -2,7 +2,7 @@ import {createVoices,seeded,unit} from './voices.js'
 
 /** A vehicle that sets out: a number of its line, where it is from left to right, and how near from 0 to 1. */
 export interface Departure {line:number;pan:number;near:number}
-export interface DayFrame {
+export interface NightFrame {
   /** How far the camera has left the street behind, and how close time is to its highest speed, from 0 to 1. */
   height:number
   pace:number
@@ -24,9 +24,9 @@ const LOUD=.6
 /** So many departures are heard in a second. At rush hour they shimmer, and the first trams of the morning come alone. */
 const MOST=15
 
-/** A day from above, heard: wind, a chord that follows the sun, a hum that grows with the number of vehicles,
+/** A night from above, heard: wind, a chord that follows the sun, a hum that grows with the number of vehicles,
  * a note for each vehicle that sets out, and a far bell on every hour. */
-export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
+export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
   const random=seeded(1917),{glide,bus,layer,hit,dispose}=createVoices(c,random,{seconds:4.1,slide:.3,rest:200,attack:.006,bend:1})
   const master=c.createGain(),guard=c.createDynamicsCompressor()
   master.gain.value=0
@@ -51,9 +51,9 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
     a:layer(pad,0,-.4+.2*i),b:layer(pad,0,.4-.2*i),hz:note(step-5),level,warm:i>2}))
   const hum=bus(master,0,300),drones=[[1,-.3],[1.004,.3],[1.5,-.1],[2.003,.15]].map(([k,pan])=>{const v=layer(hum.input,0,pan);return (level:number)=>v(ROOT/2*k,level)})
   const plucks=[-.7,-.35,0,.35,.7].map(pan=>place(pan,5200)),bells=place(.12,3600)
-  let hour:number|undefined,room=0,last=c.currentTime
+  let hour:number|undefined,room=0,last=c.currentTime,rang=-1
   return {
-    frame({height,pace,hour:now,light,busy,departures,volume}:DayFrame){
+    frame({height,pace,hour:now,light,busy,departures,volume}:NightFrame){
       const t=c.currentTime,air=unit(height)
       glide(master.gain,LOUD*unit(volume),.05)
       const gust=.62+.24*Math.sin(t*.47)+.14*Math.sin(t*1.13+1)
@@ -82,8 +82,11 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
         hit(at,hz*4.01,level*.3,.5,delay)
       }
       const struck=Math.floor(now)
-      if(hour!==undefined&&struck!==hour&&pace>.02){
-        const main=struck%6===0,level=air*(main?.075:.022),hz=note(main?-3:0)
+      const main=struck%6===0
+      // The hours of the evening fly by too fast for a bell each.
+      if(hour!==undefined&&struck!==hour&&pace>.02&&(main||t-rang>.5)){
+        rang=t
+        const level=air*(main?.075:.022),hz=note(main?-3:0)
         for(const [k,part,ring] of BELL)hit(bells,hz*k,level*part,(main?5.5:3.2)*ring)
       }
       hour=struck
@@ -101,4 +104,4 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
     },
   }
 }
-export type DaySound=ReturnType<typeof createDaySound>
+export type NightSound=ReturnType<typeof createNightSound>

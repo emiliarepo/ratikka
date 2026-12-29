@@ -39,10 +39,10 @@ RIDES = {
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
-    # The time-lapse of a day, out of the window and back into the seat.
-    'day-saloon': drive('12-0', 245, 16.5, 'clear', 'autumn', 'saloon', 68, day=True),
-    'day-cab': drive('12-1', 1400, 9, view='cab', seconds=68, day=True),
-    'day-walk': walk([94, -210], [202, -315], 13, seconds=68, day=True),
+    # The time-lapse from dusk to dawn, out of the window and back into the seat.
+    'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 19.5, night=True),
+    'night-cab': drive('12-1', 1400, 9, view='cab', seconds=19.5, night=True),
+    'night-walk': walk([94, -210], [202, -315], 13, seconds=19.5, night=True),
 }
 
 START = """async ([v,quality])=>{
@@ -74,7 +74,7 @@ START = """async ([v,quality])=>{
   // A calm driver: up to the limit, off the power early, one even brake to the mark, doors open for a while, and on.
   let served=-1,dwell=0
   const input=t=>{
-    if(v.day)return {}
+    if(v.night)return {}
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
     const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
     const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
@@ -108,15 +108,24 @@ START = """async ([v,quality])=>{
     if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
     s.frame(1/hz,input(clock))
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
-    if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
+    if(picture)return (window.rideFilm?.()??s.display.domElement).toDataURL('image/jpeg',.93).split(',')[1]
   }
   for(let i=0;i<20;i++)s.frame(1/60,{})
   heard.length=0
-  if(v.day){
-    const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()
-    // The day makes its own sound a moment later. This one stays in its place and writes the calls down.
-    const kept={frame:frame=>heard.push([clock,'day',[plain(frame)]]),stream(){},leave(){}}
-    Object.defineProperty(day,'sound',{get:()=>kept,set(){}})
+  if(v.night){
+    const {Night}=await import('/scene/hours/index.js'),night=new Night(a),from=s.camera.matrixWorld.toArray()
+    // The night makes its own sound a moment later. This one stays in its place and writes the calls down.
+    const kept={frame:frame=>heard.push([clock,'night',[plain(frame)]]),stream(){},leave(){}}
+    Object.defineProperty(night,'sound',{get:()=>kept,set(){}})
+    // The clock is part of the film, but not of the canvas.
+    const film=document.createElement('canvas'),pen=film.getContext('2d',{alpha:false}),{dial}=night
+    window.rideFilm=()=>{
+      const {domElement:from}=s.display,{width,height}=from
+      if(film.width!==width||film.height!==height)Object.assign(film,{width,height})
+      pen.drawImage(from,0,0)
+      dial.paint(pen,width,height,s.lens.bird===night?night.dialled:0)
+      return film
+    }
     // How far the eye is from where it left, in metres and in the parts of its bearing.
     window.rideHome=()=>s.camera.matrixWorld.toArray().map((x,i)=>Math.abs(x-from[i])).reduce((a,b)=>Math.max(a,b))
   }
@@ -127,13 +136,13 @@ STATE = """()=>{const g=player.game,p=player.stage.camera.position
   return {home:window.rideHome?.(),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
 
 HEAR = """async seconds=>{
-  const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='day')?(await import('/audio/day.js')).createDaySound:undefined
+  const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='night')?(await import('/audio/night.js')).createNightSound:undefined
   const rate=48000,c=new OfflineAudioContext(2,rate*seconds,rate),Real=window.AudioContext
   window.AudioContext=function(){return new Proxy(c,{get(t,k){if(k==='resume'||k==='close'||k==='suspend')return async()=>{};if(k==='state')return 'running';const v=t[k];return typeof v==='function'?v.bind(t):v}})}
   try{
-    const sound=createSoundscape(),day=above?.(c),log=window.heard,step=128/rate
+    const sound=createSoundscape(),night=above?.(c),log=window.heard,step=128/rate
     let i=0
-    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];name==='day'?day.frame(...args):sound[name](...args)}}
+    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];name==='night'?night.frame(...args):sound[name](...args)}}
     play(0)
     await sound.start()
     const times=[...new Set(log.map(([t])=>Math.ceil(t/step)*step))].filter(t=>t>0&&t<seconds-step)
@@ -187,6 +196,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'.local/rides')
     parser.add_argument('--quality', type=int, default=5, help='graphics step counted from zero, 5 is Ultra')
     parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--height', type=int, help='five eighths of the width if left out')
     parser.add_argument('--hz', type=int, default=30)
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--phone', action='store_true')
@@ -202,6 +212,8 @@ def main():
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
         for name in args.names or RIDES:
             page = open_game(browser, url, errors, args.width, phone=args.phone)
+            if args.height:
+                page.set_viewport_size(dict(width=args.width, height=args.height))
             ride = RIDES[name] | (dict(seconds=args.seconds) if args.seconds else {})
             film(page, out, name, ride, 1 if args.phone else args.quality, args.hz, not args.sound_only, errors)
             page.close()

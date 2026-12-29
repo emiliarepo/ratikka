@@ -4,6 +4,8 @@ export const PACE=12
 const ALONG=PACE*.55,BESIDE=1.1,ABOVE=1.5
 /** How long the shutter stays open, in seconds of the picture: for the streak behind a vehicle, and for the glow of a busy line. */
 const QUICK=.1,SLOW=.8
+/** How long the line of a single vehicle takes to fade, at its head and behind it. */
+const HEAD=.35,LINE=5
 
 const square=(x:number)=>x>0?x*x:0
 
@@ -95,5 +97,14 @@ export class Exposure {
     }
     fresh.fill(0)
   }
-  clear(){this.light.fill(0);this.fresh.fill(0)}
+  /** Instead, every place that a vehicle has touched keeps a line that fades very slowly, with a bright head. */
+  draw(seconds:number){
+    const {light,fresh}=this,head=Math.exp(-seconds/HEAD),line=Math.exp(-seconds/LINE)
+    for(let i=0;i<fresh.length;i++){
+      const now=fresh[i]>0?1:0
+      light[2*i]=Math.max(now,light[2*i]*head)
+      light[2*i+1]=Math.max(now,light[2*i+1]*line)
+    }
+    fresh.fill(0)
+  }
 }

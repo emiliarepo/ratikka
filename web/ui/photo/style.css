@@ -32,5 +32,8 @@
 #bird.photo footer{gap:var(--space-1);align-items:center}
 #bird.photo footer button{min-width:52px;font-size:var(--text-5)}
 @media(max-width:600px){#touch:not([hidden])~#bird.photo footer{bottom:var(--floor)}}
-#bird.day nav{opacity:0;transition:opacity .8s}
-#bird.day.awake nav,#bird.day nav:focus-within{opacity:1;transition-duration:.15s}
+#bird.night nav{opacity:0;transition:opacity .8s}
+#bird.night.awake nav,#bird.night nav:focus-within{opacity:1;transition-duration:.15s}
+#bird.night p{--big:max(8.8vh,44px);position:absolute;margin:0;left:7vh;bottom:8vh;white-space:pre;opacity:0;color:#fff;font:500 calc(var(--big)*.42)/1 var(--title);font-variant-numeric:tabular-nums;text-shadow:0 0 calc(var(--big)*.22) rgb(0 0 0/.5)}
+#bird.night b{font-size:var(--big);font-weight:700}
+@media(orientation:portrait){#bird.night p{--big:14.5vw;left:50%;bottom:auto;top:calc(13.5vh - .8*var(--big));translate:-50%}}

@@ -4,12 +4,13 @@ import {Color,Group,PerspectiveCamera,Scene,Vector2} from 'three'
 import {uniform} from 'three/tsl'
 import {levels} from '../web/render/levels.js'
 import {Clearance} from '../web/scene/clearance.js'
-import type {DayPlayer} from '../web/scene/hours/index.js'
+import type {NightPlayer} from '../web/scene/hours/index.js'
 
 const noop=()=>{}
 class Page {
   classList={add:noop,remove:noop}
   hidden=false
+  style={}
   append(){}
   remove(){}
   focus(){}
@@ -19,12 +20,12 @@ class Page {
 class Canvas extends Page {}
 Object.assign(globalThis,{HTMLElement:Page,HTMLCanvasElement:Canvas,Element:Page,addEventListener:noop,
   document:{hidden:false,body:new Page(),createElement:()=>new Page(),getElementById:()=>new Canvas(),querySelector:()=>new Page(),addEventListener:noop,removeEventListener:noop}})
-const {Day}=await import('../web/scene/hours/index.js'),{LENGTH}=await import('../web/scene/hours/pace.js')
+const {Night}=await import('../web/scene/hours/index.js'),{LENGTH}=await import('../web/scene/hours/pace.js')
 
 /** A tram at a stop with the player in it, in a city without houses. */
 function journey(){
   const pose=(s:number)=>({x:0,y:4,z:-s,tx:0,tz:-1,curvature:0,grade:0})
-  const route={line:'12',length:4000,pose,stops:[{s:240,name:'Hakaniemi'}]},clock=86400+16.5*3600
+  const route={line:'12',length:4000,pose,points:{length:401,x:()=>0,z:(i:number)=>-10*i},stops:[{s:240,name:'Hakaniemi'}]},clock=86400+16.5*3600
   const game={pose:pose(245),paused:false,clock,walking:false,view:'saloon',mode:'drive',key:'12-0',route,train:{s:245,speed:7,doors:0,direction:1},car:{s:245},
     traffic:[{uid:'a',key:'12-0',s:600,speed:4,doors:0},{uid:'b',key:'12-0',s:1600,speed:0,doors:1}]}
   const camera=new PerspectiveCamera(62,16/9,.1,9000)
@@ -32,7 +33,7 @@ function journey(){
   camera.rotation.set(-.05,.8,.02,'YXZ')
   camera.updateMatrixWorld()
   const ground={meta:{bounds:[-1e5,-1e5,1e5,1e5],sea:0},tiles:new Map(),surface:()=>({y:4,blocked:false})}
-  const lens={bird:null as InstanceType<typeof Day>|null,cut:false,clearance:new Clearance(ground),eye:camera,frame(fov:number,_x:number,_y:number,near:number){
+  const lens={bird:null as InstanceType<typeof Night>|null,cut:false,clearance:new Clearance(ground),eye:camera,frame(fov:number,_x:number,_y:number,near:number){
     Object.assign(camera,{fov,near})
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -46,30 +47,32 @@ function journey(){
   const settings={touch:false,fov:62,season:'autumn',weather:'clear',volume:0,muted:true,reduced:false} as const
   const player={game,settings,stage,input:{clear:noop,draw:noop},pages:{hide:noop},hud:{refresh:noop},
     hidden:false,loading:false,playing:true,stale:false,last:0,save:noop,open:noop}
-  return {game,camera,lens,u,stage,settings,player:player as unknown as DayPlayer}
+  return {game,camera,lens,u,stage,settings,player:player as unknown as NightPlayer}
 }
 
-test('the player is back in the same seat at the same moment, after the whole day or a part of it',()=>{
-  for(const [step,seen] of [[1/15,LENGTH],[1/60,.4],[1/60,9],[1/30,40]]){
+test('the player is back in the same seat at the same moment, after the whole night or a part of it',()=>{
+  for(const [step,seen] of [[1/15,LENGTH],[1/60,-.8],[1/60,.4],[1/60,4],[1/30,11]]){
     const {game,camera,lens,u,stage,settings,player}=journey(),before=structuredClone(game.traffic),train={...game.train},{clock}=game
     lens.frame(62,0,0,.1)
-    const eye=camera.matrixWorld.toArray(),picture=camera.projectionMatrix.toArray(),day=new Day(player)
-    let highest=0,since=0,clouds=0,height=Infinity
+    const eye=camera.matrixWorld.toArray(),picture=camera.projectionMatrix.toArray(),night=new Night(player)
+    let highest=0,since=0,clouds=0,height=Infinity,low=90
     while(lens.bird){
-      if(day.t>=seen){
-        day.action('escape')
-        since+=step
-      }
-      day.update(lens,step,{},settings)
+      if(night.t>=seen)night.action('escape')
+      night.update(lens,step,{},settings)
+      if(night.t>=seen)since+=step
       highest=Math.max(highest,camera.position.y)
-      const now=day.sky.turning?.cloud??0
-      assert.ok(Math.abs(now-(clouds||now))<(since?.12:.02),'clouds come and go slowly')
+      const now=night.sky.turning?.cloud??0
+      assert.ok(Math.abs(now-(clouds||now))<(since?.12:.03),'clouds come and go slowly')
       clouds=now
-      assert.ok(since<2.6,'the way home is short')
-      if(since&&seen>9)assert.ok(camera.position.y<=height+.01,'the camera falls straight home')
+      if(night.t>0&&!since)low=Math.min(low,Math.abs(night.sky.hour-24))
+      assert.ok(since<2.9,'the way home is short')
+      if(since>step*2&&seen>2)assert.ok(camera.position.y<=height+.01,'the camera falls straight home')
       height=camera.position.y
     }
-    if(seen>20)assert.ok(highest>300)
+    if(seen>10){
+      assert.ok(highest>280)
+      assert.ok(low<1,'it passed through midnight')
+    }
     assert.equal(clouds,.23,'the sky of the seat is clear again')
     assert.deepEqual(camera.matrixWorld.toArray(),eye)
     assert.deepEqual(camera.projectionMatrix.toArray(),picture)
