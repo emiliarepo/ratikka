@@ -506,7 +506,10 @@ export function createGround(u:GroundUniforms){
         If(water.greaterThan(0),()=>{
           const level=rain.mul(.68).add(patina.sub(.5).mul(.42))
           const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
-          If(asphalt,()=>{
+          if(initialLevel.compact){
+            // A small mirror resolves the film, but not individual pools.
+            If(asphalt,()=>{depth.assign(-1)})
+          }else If(asphalt,()=>{
             // The camber sheds water. Wear only biases where the broader
             // hollows fill, so a tyre path can dry out between two pools.
             const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
@@ -771,14 +774,14 @@ export function createGround(u:GroundUniforms){
     // Paving close by carries a film with the street in it instead.
     look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
     If(asphalt,()=>{
-      look.soaked.mulAssign(look.flood.mul(.5).add(.5))
+      if(!initialLevel.compact)look.soaked.mulAssign(look.flood.mul(.5).add(.5))
       rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
     })
     look.recess.assign(recess)
     look.speck.assign(speck)
     look.scatter.assign(scatter)
     look.grain.assign(g)
-    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
+    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),select(asphalt,water.mul(.055),reflectivity).mul(one.sub(look.soaked))))
     albedo.mulAssign(one.sub(rain.mul(.18)))
     // Weathering crosses dozens of stones at once. The middle of a
     // carriageway wears pale while the kerb retains dust and tar.
@@ -1020,7 +1023,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,lean:look.lean})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,lean:look.lean,visible:street?.w})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

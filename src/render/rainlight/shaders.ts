@@ -71,7 +71,7 @@ export interface Wet {
   /** Fine grain, and the brightness and joint of this stone. */
   grain:F;tone:F;recess:F;near:F
   /** Submerged fraction and remaining slope of scanned paving. */
-  flood?:F;lean?:V2
+  flood?:F;lean?:V2;visible?:F
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
@@ -107,7 +107,7 @@ export function slopeOf({high}:SkyUniforms):V3{
   return up
 }
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean,visible}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
@@ -119,8 +119,9 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
     .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(rain).mul(.42)).toVar()
-  const pool=max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road))).toVar()
-  const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
+  const pool=max(flood,smoothstep(.51,.68,basin).mul(.46).mul(one.sub(road))).toVar()
+  const coat=smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))
+  const film=max(flood,initialLevel.compact?mix(coat,rain.mul(.54),road):coat).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
   const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
   const warp=fleck.mul(vec2(.012,.087)).mul(grit).toVar()
@@ -156,8 +157,21 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
+  if(visible){
+    // Compact mirrors omit trees and distant fronts. Keep the low
+    // band of the reflection in shade where the street closes overhead.
+    const skyline=smoothstep(.025,.31,ray.y).mul(.45).add(visible.mul(.55))
+    const shade=mix(.17,1,skyline)
+    env.mulAssign(mix(1,shade,road.mul(one.sub(night))))
+    // See the dark bed through nearby water. Only a grazing ray can
+    // carry the full sky down to the road.
+    const angle=smoothstep(.04,.48,ray.y).oneMinus()
+    shine.mulAssign(mix(1,angle.mul(1.34).add(.09),road))
+  }
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
-  const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
+  const bottom=dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))).toVar()
+  if(visible)bottom.mulAssign(mix(1,.64,road))
+  const wet=mix(bottom,env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
