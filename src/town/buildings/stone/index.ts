@@ -154,6 +154,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(near)for(let k=first;k<endFloor;k++){
         const mid=y0+h*(k+.49)
         draw.box(ox-.053*dz,mid,oz+.053*dx,dx,dz,.49,h*.51,.047,iron)
+        cases.push({x:ox-.082*dz,y:mid,z:oz+.082*dx,nx:-dz,nz:dx,w:.41,h:h*.51-.08,arch:0,id:i*4+k,house:b.seed})
         draw.box(ox-.08*dz,mid+h*.12,oz+.08*dx,dx,dz,.53,.06,.045,trim)
       }
       box(s*(face-.04),(t+a)/2,.097,t-a,.805,trim,.68)
