@@ -112,6 +112,8 @@ def main():
                     page.evaluate("setTimeout(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))")
             menu('back to a kept page', back)
             page.wait_for_function('ratikka.game.mode==="ride"&&!ratikka.loading')
+            # The pause opens a moment after the cover goes.
+            page.wait_for_function('!ratikka.playing', timeout=3000)
             state = page.evaluate("({at:ratikka.game.clock,playing:ratikka.playing,recovery:!document.querySelector('#recovery').hidden})")
             assert abs(state['at']-left['at']) < 5 and not state['playing'] and not state['recovery'], (left, state)
             print('a kept page starts again in the same journey, paused', state, flush=True)
