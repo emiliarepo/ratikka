@@ -135,6 +135,7 @@ export class Flow{
   /** Optional per-step record of reservation decisions for ride checks. */
   delays?:Map<number,{why:string;by?:number|string}>
   private waitingForCycle=new Map<number,number>()
+  private waitingForSpace=new Map<number,number>()  // the last car in a queue beyond the rails
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
@@ -661,6 +662,7 @@ export class Flow{
     this.plans.delete(i)
   }
   private remove(i:number){
+    this.waitingForSpace.delete(i)
     this.unlink(i);this.release(i);this.drop(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
@@ -1011,6 +1013,13 @@ export class Flow{
       if(c.v[j]>=.05)return []
       if(j===i)return [last]
       if(c.ahead[j]>=0)return [c.ahead[j]]
+      // The next lane can be empty, yet too short to stop on.
+      // Follow the queue at the end of the actual crossing request.
+      const id=this.waitingForSpace.get(j)
+      if(id!==undefined){
+        const blocked=this.id.indexOf(id)
+        if(blocked>=0&&c.link[blocked]>=0)return [blocked]
+      }
       const k=c.link[j],turn=this.kind[k]===TURN?k:this.toward(k,this.pick[j],this.make[j])
       if(turn<0)return []
       if(turn!==k){
@@ -1063,7 +1072,7 @@ export class Flow{
         // stand clear of the tracks. A second lap creates no new room.
         // Plan again via the first legal exit, checking its queue too.
         if(n&&u>=0&&this.circle(b)&&this.circle(this.goal[u])){
-          if(!leaveRing&&turns.some(v=>this.goal[v]===this.goal[u]))return this.crosses(i,rest,at,t,round,true,via)
+          if(!leaveRing&&(this.goal[u]===a||turns.some(v=>this.goal[v]===this.goal[u])))return this.crosses(i,rest,at,t,round,true,via)
           if(leaveRing)u=this.turns[b].find(v=>!this.circle(this.goal[v])&&this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??u
         }
         // A crossing can leave less than a vehicle length before the
@@ -1143,6 +1152,7 @@ export class Flow{
             }
           }
           if(via<0)this.want(i,[t,...turns])
+          if(via<0&&last>=0&&c.v[i]<.05)this.waitingForSpace.set(i,this.id[last])
           return this.deny(i,'no room beyond crossing',b,last)
         }
         break
@@ -1634,6 +1644,9 @@ export class Flow{
   private owns(i:number,t:number){return this.held[i]===t||this.claims.get(t)===i}
   // Everything beyond the current link, and the right to enter a junction.
   private look(i:number){
+    // A stopped neighbour may be checked first. Keep the last refusal
+    // until we check this driver's way out again.
+    if(this.waitingForSpace.size)this.waitingForSpace.delete(i)
     const c=this.cars,l=this.links,k=c.link[i],v=c.v[i],half=c.half[i]
     c.cap[i]=Infinity;c.brake[i]=0
     // Give the junction back once the rear is clear of it.
