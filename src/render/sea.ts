@@ -42,7 +42,7 @@ function seaGrid(){
 /** One endless plane of water with the sky, the sun and the shore in it. */
 export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast,protection}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
-  const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
+  const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,horizon,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
   const mirrorSize=pair(),towardsSun=number(),noShadow=lightMap(renderer).depthTexture,seaShadow=pictureNode(noShadow)
   seaShadow.mergeable=false
@@ -142,8 +142,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const valid=smoothstep(0,.065,min(edge.x,edge.y)).mul(step(0,w))
         .mul(u.showMirror).mul(one.sub(smoothstep(280,MIRROR_REACH,d))).toVar()
       // Hot reds clip first. Keep the silhouettes, then reconstruct the solar
-      // streak below in scene light.
-      const image=min(look(reflection,clamp(m,0,1)).rgb,vec3(1)).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()
+      // streak below in scene light. The sky of a clear day is far brighter than one and keeps its colour.
+      const most=max(1,max(max(horizon.r,horizon.g),horizon.b))
+      const image=min(look(reflection,clamp(m,0,1)).rgb,most).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()
       image.assign(image.mul(vec3(1,one.sub(hot.mul(.21)),one.sub(hot.mul(.17)))))
       sky.assign(mix(sky,image,valid))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))
