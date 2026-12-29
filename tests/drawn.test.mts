@@ -73,7 +73,7 @@ test('the tree atlas can pause and change seasons before its upload',page(async(
   let season:'summer'|'winter'='summer',clears=0,sprays=0,itself=0
   const context=new Proxy({},{get:(_,key)=>key==='drawImage'?(from:unknown)=>{sprays++;if(from===canvas)itself++}:key==='clearRect'?(_x:number,_y:number,w:number)=>{if(w===2048)clears++}:
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined})
-  const map=atlas(species.map((_,i)=>model(i)),()=>season,()=>false)
+  const {map}=atlas(species.map((_,i)=>model(i)),()=>season,()=>false)
   const canvas=canvasOf(map.source)!
   Object.assign(canvas,{getContext:()=>context})
   const steps=paintAhead(map)

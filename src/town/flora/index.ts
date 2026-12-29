@@ -45,7 +45,7 @@ export function createFlora(sky?:SkyUniforms) {
   const shade=contactShade()
   let season:Season='summer',fine=false
   const models=species.map((_,i)=>model(i)),uniforms=floraUniforms(sky)
-  const map=atlas(models,()=>season,()=>fine)
+  const {map,repaint}=atlas(models,()=>season,()=>fine)
   const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
   const near=floraMaterial(map,0,uniforms,'out')
   const proxy=floraMaterial(map,2,uniforms,'in')
@@ -204,7 +204,7 @@ export function createFlora(sky?:SkyUniforms) {
       for(const shape of shapes)if(shape.userData.winter!==undefined)
         shape.setDrawRange(0,next==='winter'?shape.userData.winter:Infinity)
       season=next
-      map.needsUpdate=true
+      repaint()
       for(const tile of tiles.values()) tile.recolour()
     }
   }
@@ -214,7 +214,7 @@ export function createFlora(sky?:SkyUniforms) {
     if(on===fine)return
     fine=on
     for(const material of [...materials,near,proxy,small])material.detail(on)
-    map.needsUpdate=true
+    repaint()
   }
 
   function dispose() {

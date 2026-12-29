@@ -3,7 +3,7 @@ import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { SRGBColorSpace } from 'three'
 import {initialLevel} from '../../render/levels.js'
-import {drawnPicture} from '../../render/drawn.js'
+import {pressedPicture} from '../../render/pressed.js'
 
 const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
@@ -679,10 +679,10 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   c.restore()
 }
 
-/** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
+/** Call `repaint` after the season has changed, or `fine`, which draws single leaves and twigs. */
 export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
   let bark:HTMLImageElement|undefined
-  const texture=drawnPicture(size*4,size*4,function*(c,canvas){
+  const {map:texture,repaint}=pressedPicture(size*4,size*4,function*(c,canvas){
     // A season change or the bark photograph can arrive between crown views.
     // In that case clear the old drawing and finish with the current colours.
     const sprays=document.createElement('canvas')
@@ -701,7 +701,7 @@ export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boo
       if(!photo.onload)return
       photo.src=new URL('../../materials/bark.webp',import.meta.url).href
     }))
-    photo.onload=()=>{bark=photo;texture.needsUpdate=true}
+    photo.onload=()=>{bark=photo;repaint()}
     texture.addEventListener('dispose',()=>{
       cancelAnimationFrame(start)
       photo.onload=null
@@ -709,5 +709,5 @@ export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boo
     })
   }
   texture.colorSpace=SRGBColorSpace
-  return texture
+  return {map:texture,repaint}
 }

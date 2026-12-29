@@ -1,7 +1,7 @@
 import {CanvasTexture,type Texture} from 'three'
 import {complete,type Steps} from '../core/works.js'
 
-interface Picture {readonly canvas:HTMLCanvasElement;readonly width:number;readonly height:number;ahead:()=>Steps}
+interface Picture {readonly canvas?:HTMLCanvasElement;readonly width:number;readonly height:number;ahead:()=>Steps}
 const painted=new WeakMap<object,Picture>()
 /** The canvas behind a drawn picture as it is now, without painting it. */
 export const canvasOf=(source:object)=>painted.get(source)?.canvas
@@ -11,6 +11,11 @@ export const canvasOf=(source:object)=>painted.get(source)?.canvas
 export function* paintAhead(map:Texture):Steps{
   const picture=painted.get(map.source)
   if(picture)yield* picture.ahead()
+}
+
+/** Tell of a picture that comes in another way, for those who paint ahead and those who ask for its size. */
+export function foretell(map:Texture,width:number,height:number,ahead:()=>Steps){
+  painted.set(map.source,{canvas:undefined,width,height,ahead})
 }
 
 const halvings=new WeakMap<Texture,number>()

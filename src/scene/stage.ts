@@ -48,6 +48,7 @@ import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
+import {pressPictures} from '../render/pressed.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
@@ -459,6 +460,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
+  pressPictures(limitedMemory&&display.api==='WebGPU'&&display.hasFeature('texture-compression-astc'))
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
   usePhoneLamps(compact,sky.u)
