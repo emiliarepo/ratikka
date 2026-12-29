@@ -84,7 +84,7 @@ test('single cab on a turned and graded A section, held axes and release on paus
     if (name === 'doors' || name === 'bell') assert.ok(part(name).bounds.max.y < rest - 0.003);
     desk.up(e);
   }
-  assert.deepEqual(actions, ['doors', 'bell', 'reverse']);
+  assert.deepEqual(actions, ['doors', 'bell', 'reverse', 'wiper']);
   assert.deepEqual(
     sounds.map((s) => s[1]),
     ['doors', 'bell', 'reverse', 'wiper'],
@@ -182,14 +182,15 @@ test('effective effort, displayed side, interlock, reverse, sound edges and cach
 
 test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
   function run(hz:number) {
-    const { car, part, cabDesk } = fixture();
+    const { car, part } = fixture();
     const arm = car.group.getObjectByName('Valmet wiper arm');
     assert.ok(arm);
     const trace:number[][] = [];
     for (let i = 0; i <= hz * 5; i++) {
       const time = i / hz;
-      if ([1, 2, 3].includes(time)) cabDesk.press(part('wiper'));
-      car.update({ time, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
+      // The wipers follow the rain until the player switches them off, and later on.
+      const wipers = time < 1 ? undefined : time >= 2 && time < 3;
+      car.update({ time, wipers, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
       if (i % (hz / 15) === 0) trace.push([arm.rotation.z, part('lever').value]);
     }
     car.dispose();

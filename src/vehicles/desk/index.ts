@@ -1,6 +1,6 @@
 import {Raycaster,MathUtils,Vector2,type Camera,type Ray} from 'three'
 import {instruments,type Part as ArticPart,type DeskSection} from './parts.js'
-
+import {driver} from './driver.js'
 import type {Session} from '../../travel/session.js'
 import type {DriveInput} from '../../travel/drive.js'
 import type {Valmet} from '../valmet/index.js'
@@ -24,10 +24,10 @@ export interface DeskSurfaceStage {
 }
 export interface DeskStage extends DeskSurfaceStage {game:Session}
 type DeskPointer=Pick<PointerEvent,'pointerId'|'pointerType'|'buttons'|'button'|'preventDefault'|'timeStamp'|'clientX'|'clientY'>
-export type DeskCommand=Extract<DeskAction,'doors'|'bell'|'reverse'>
+export type DeskCommand=Extract<DeskAction,'doors'|'bell'|'reverse'|'wiper'>
 const labels:Record<DeskAction,string>={
   power:'Hold for power · W',brake:'Hold to brake · S',emergency:'Hold for emergency brake · F',
-  doors:'Toggle doors · Space',bell:'Bell · B',wiper:'Wiper · Auto / Off / On',reverse:'Reverse · R',
+  doors:'Toggle doors · Space',bell:'Bell · B',wiper:'Wipers · Z',reverse:'Reverse · R',
   lever:'Drag up for power, down to brake · W / S'
 }
 
@@ -40,7 +40,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
   let model:Model|null=null,hover:Part|null=null,lastPress=-Infinity,rang=game.lastBellTime
 
   // Keep the part and its updater paired. The X54 moves batched vertices
-  // while the Valmet has separate meshes and an on-press wiper selector.
+  // while the Valmet sounds each key that is pressed.
   function bind<P extends Part>(desk:{
     parts:readonly P[]
     pick:(ray:Ray)=>P|null|undefined
@@ -113,7 +113,10 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     held.set(e.pointerId,{part,y:e.clientY,value:0})
     hint(e.pointerType==='touch'?null:part)
     if(part.action==='lever')canvas.style.cursor='grabbing'
-    if(part.action==='bell'||part.action==='doors'||part.action==='reverse')action(part.action)
+    if(part.action==='bell'||part.action==='doors'||part.action==='reverse'||part.action==='wiper'){
+      driver.wanted=part
+      action(part.action)
+    }
     e.preventDefault()
     return true
   }
