@@ -19,6 +19,7 @@ export interface FlowCar {
   speed:number;braking:boolean;d:number
   bend:number       // how far a tractor turns from its trailer
   signal:-1|0|1     // the indicator: left, none or right
+  right?:-1|0|1     // at a junction close by: has to wait, meets nobody there, or may go
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
@@ -2275,6 +2276,8 @@ export class Flow{
       row.bend=joined?.bend??0
       const t=this.kind[k]===TURN?k:l.length[k]-s<30?this.goalOf(i):-1
       row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
+      const turn=this.kind[k]===TURN?k:l.length[k]-s<45?this.toward(k,this.pick[i],this.make[i]):-1
+      row.right=turn<0?undefined:turn===k||this.owns(i,turn)?1:this.clash[turn].length?-1:0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

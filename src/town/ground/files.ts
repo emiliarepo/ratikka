@@ -36,7 +36,7 @@ interface Job {
   resolve:(tile:Tile)=>void
   reject:(error:Error)=>void
 }
-interface Request {id:number; buffer:ArrayBuffer}
+interface Request {id:number; buffer:ArrayBuffer; tracks?:Float32Array}
 type Reply = {id:number; tile:Tile} | {id:number; error:string}
 
 export class TileReader{
@@ -44,7 +44,8 @@ export class TileReader{
   next:number
   workers:{worker:Worker;owned:Set<number>}[]
   cursor:number
-  constructor(){
+  /** `tracks` finds the tram tracks of a tile. */
+  constructor(private readonly tracks?:(key:string)=>Float32Array){
     this.jobs=new Map<number,Job>()
     this.next=0
     this.workers=[]
@@ -87,33 +88,33 @@ export class TileReader{
     for(const {worker} of this.workers.splice(0))worker.terminate()
   }
   async read(key:string):Promise<Tile>{
-    const url=asset('tiles/'+key+'.rc')
-    if(!this.workers.length)return hydrate(await fetchCity(url))
+    const url=asset('tiles/'+key+'.rc'),tracks=this.tracks?.(key)
+    if(!this.workers.length)return hydrate(await fetchCity(url),false,tracks)
     const buffer=await patiently(async()=>{
       const res=await fetch(url)
       if(!res.ok)throw Error('Missing city tile '+key)
       return res.arrayBuffer()
     })
-    if(!this.workers.length)return hydrate(await fetchCity(url))
+    if(!this.workers.length)return hydrate(await fetchCity(url),false,tracks)
     const slot=this.workers[this.cursor++%this.workers.length]
     return new Promise<Tile>((resolve,reject)=>{
       const id=this.next++
       this.jobs.set(id,{key,resolve,reject})
       slot.owned.add(id)
-      slot.worker.postMessage({id,buffer} satisfies Request,[buffer])
+      slot.worker.postMessage({id,buffer,tracks} satisfies Request,[buffer])
     })
   }
 }
 // This function is serialised into the module worker. Its only dependency is
 // the imported hydrator. The options form of postMessage works on both globals.
 function readTiles(hydrateTile:typeof hydrate){
-  self.onmessage=async({data:{id,buffer}}:MessageEvent<Request>)=>{
+  self.onmessage=async({data:{id,buffer,tracks}}:MessageEvent<Request>)=>{
     try{
       const src=new Uint8Array(buffer)
       const obj:unknown=src[0]===31
         ?await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         :JSON.parse(new TextDecoder().decode(buffer))
-      const tile=hydrateTile(obj,true)
+      const tile=hydrateTile(obj,true,tracks)
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
       if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)

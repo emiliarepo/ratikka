@@ -59,7 +59,8 @@ export class Streets {
   }
   private body({key,s,stock='x54',flip}:Tram){return trainBody(this.routes[key],s,stock,flip)}
   private readonly halfs:Record<string,number>=Object.create(null) as Record<string,number>
-  private half(t:Tram){
+  /** Half the length of a tram. */
+  half(t:Pick<Tram,'key'|'s'|'stock'|'flip'>){
     const stock=t.stock??'x54'
     let h=this.halfs[stock]
     if(h===undefined)this.halfs[stock]=h=this.body(t).spec.lengths.reduce((a,b)=>a+b)/2

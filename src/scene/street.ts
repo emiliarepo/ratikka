@@ -29,6 +29,9 @@ import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Ver
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
+import {createLamps} from '../town/streets/signals/lamps.js'
+import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
+import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
@@ -177,21 +180,6 @@ function bollard(p:LinePose,m:Batch){
   m.post(xyz(p,0,.717),.073,.148,0xe9e6dc)
   cap(p,m,.865,.073,.055,8,steel)
 }
-function signal(p:LinePose,m:Batch,l:Batch){
-  m.post(xyz(p,0,-.124),.067,3.051,steel)
-  m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
-  for(let i=0;i<3;i++){
-    const color=i===0?0xc9482c:0x282e2e
-    const y=3.048-i*.283
-    const lens=(j:number,r:number,d:number)=>xyz(p,r*Math.cos(j*Math.PI/6),y+r*Math.sin(j*Math.PI/6),d)
-    for(let j=0;j<12;j++){
-      m.quad(lens(j,.123,.133),lens(j+1,.123,.133),lens(j+1,.097,.159),lens(j,.097,.159),trim)
-      m.quad(lens(j,.097,.159),lens(j+1,.097,.159),lens(j+1,0,.178),lens(j,0,.178),color)
-      if(j<6)m.quad(lens(j,.121,.137),lens(j+1,.121,.137),lens(j+1,.121,.28),lens(j,.121,.28),dark)
-    }
-  }
-  m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
-}
 function light(p:LinePose,m:Batch,l:Batch,classic:boolean,size=1){
   const h=classic?5.06:7.91*size
   m.post(xyz(p,0,-.18),.098,h+.19,classic?dark:rural,.046,8)
@@ -270,7 +258,6 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       lamps.push(poleLight(p,size))
       if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.88,.88,.18)
     }
-    else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
     else if(level===0){
       if(type==='seat')seat(p,props)
@@ -284,6 +271,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bollard')bollard(p,props)
     }
   }
+  for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
+  for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
   const parked=level===0?parkedCars(tile,shade):null
   shade.add(root,contact,'contact shade')
@@ -476,9 +465,12 @@ export class Neighbours{
   private stepTick=0
   private lastClock=NaN
   private threats:WildlifeThreat[]=[]
+  /** What the traffic signals show, which is what everybody here does. */
+  readonly lights=new Lights()
+  private readonly lamps=createLamps()
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     metro:readonly Line[]=[]){
     this.routes=routes
@@ -494,7 +486,7 @@ export class Neighbours{
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide)
-    this.group.add(this.fleet.group)
+    this.group.add(this.fleet.group,this.lamps.mesh)
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
@@ -623,6 +615,7 @@ export class Neighbours{
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
+    this.light(game,ctx.night,eye.position,trams)
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
@@ -644,5 +637,19 @@ export class Neighbours{
       fronts:this.shops?.fronts,
       threats:this.threats,
     })
+  }
+  /** Lights the signals where their posts are drawn. */
+  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[]){
+    if(!this.lights.due(game.clock))return
+    const {traffic}=this,near=[...this.city.active?.values()??[]].flatMap(({tile,level})=>level<2?tile.roadside?.signals??[]:[])
+    this.lights.place(near)
+    const ways=!traffic||!near.length?[]:trams.flatMap((t):LitTram[]=>{
+      const route=this.routes[t.key]
+      if(!/^\d/.test(t.key)||!route||route.beyond(t.s,eye.x,eye.z,340))return []
+      return [{half:traffic.half(t),speed:t.speed,doors:t.doors??0,room:traffic.room(t),along:d=>route.pose(t.s+d)}]
+    })
+    const {walker}=game,walkers=game.mode==='walk'&&walker?[...this.people,{...walker,yaw:-walker.bearing,speed:game.pace}]:this.people
+    this.lights.update(game.clock,this.roadUsers??[],walkers,ways)
+    this.lamps.update(shown(this.lights.rows),game.clock,night,eye)
   }
 }

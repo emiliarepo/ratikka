@@ -10,12 +10,15 @@ interface Place {x:number;y:number;z:number}
 export interface Head extends Place,Way {reach?:number;/** On an island, with a sign that sends drivers past on its right. */island?:boolean}
 /** Drivers who come up to a crossing from one side, and where the middle of their lanes meets the stop line. */
 export interface Approach extends Place,Way {half:number;rank:number;heads:Head[]}
+/** Trams have white signs of their own. `railX` and `railZ` lie on their track at the stop line. */
+export interface TramHead extends Place,Way {railX:number;railZ:number;/** The post belongs to other heads too, and this one hangs beside them. */shared?:boolean}
 /** A crossing with signals. `sx` and `sz` lead across the road, from one kerb to the other. */
 export interface Signals extends Place {
   id:string;tx:number;tz:number;sx:number;sz:number;half:number;width:number
   approaches:Approach[]
   /** One at each end, for those who come from the other. */
   walks:Head[]
+  trams:TramHead[]
 }
 export type SignKind='walk'|'yield'|'stop'|'parking'|'standing'
 export interface Sign extends Place,Way {kind:SignKind;lean:number;/** A yield sign on the post of a crossing. */over?:'yield'|'stop'}
@@ -26,7 +29,7 @@ type Field=Pick<Tile,'x'|'z'|'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'shift'
 // Pavements, strips and lawns can hold a post. Roads, cycle ways, tracks, platforms and water cannot.
 const firm=new Set([0,1,3,5,6,9,10,11,12,14,15,19,23])
 /** From the middle of a track to the nearest post. A tram takes 1.2 m, and more in a bend. */
-const TRACK=1.95
+const TRACK=2.1
 const TERTIARY=4
 
 function onto(street:Street,x:number,z:number){
@@ -43,7 +46,7 @@ function onto(street:Street,x:number,z:number){
 }
 const seedOf=(x:number,z:number)=>(Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663))>>>0
 
-interface Zebra extends Omit<Signals,'approaches'|'walks'|'y'> {signal:boolean;street?:Street;s:number}
+interface Zebra extends Omit<Signals,'approaches'|'walks'|'trams'|'y'> {signal:boolean;street?:Street;s:number}
 function zebras(tile:Field,streets:readonly Street[]){
   const rows=record(tile.crosswalks)?tile.crosswalks:{},out:Zebra[]=[]
   for(const [kind,x,,z,yaw,length,id] of tile.props){
@@ -110,8 +113,9 @@ function junctions(street:Street,streets:readonly Street[]){
 }
 
 /** Signals and signs beside the streets of a tile, from the crossings, lanes and stop lines that the map knows.
- * Every post stands on firm ground, clear of the trams, of parked cars and of the way over each crossing. */
-export function roadside(tile:Field,surface:typeof localSurface):Roadside{
+ * Every post stands on firm ground, clear of the trams, of parked cars and of the way over each crossing. The
+ * tracks come from a trackFinder, as the map only has those that no line uses. */
+export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike<number>=[]):Roadside{
   const streets=readStreets(tile.streets),out:Roadside={signals:[],signs:[]}
   if(!streets.length)return out
   const all=zebras(tile,streets),rails:number[]=[]
@@ -119,6 +123,7 @@ export function roadside(tile:Field,surface:typeof localSurface):Roadside{
     for(let i=0;i<row[1].length;i+=3){const p=row[1][i];if(numbers(p))rails.push(p[0],p[2])}
   }
   const offTrack=(x:number,z:number,far=TRACK)=>{
+    for(let i=0;i<tracks.length;i+=4)if((tracks[i]-x)**2+(tracks[i+1]-z)**2<far*far)return false
     for(let i=0;i<rails.length;i+=2)if((rails[i]-x)**2+(rails[i+1]-z)**2<far*far)return false
     return true
   }
@@ -177,7 +182,7 @@ export function roadside(tile:Field,surface:typeof localSurface):Roadside{
       }
       continue
     }
-    const signals:Signals={id:c.id,x:c.x,y:surface(tile,c.x,c.z).y,z:c.z,tx:c.tx,tz:c.tz,sx:c.sx,sz:c.sz,half:c.half,width,approaches:[],walks:[]}
+    const signals:Signals={id:c.id,x:c.x,y:surface(tile,c.x,c.z).y,z:c.z,tx:c.tx,tz:c.tz,sx:c.sx,sz:c.sz,half:c.half,width,approaches:[],walks:[],trams:[]}
     for(const sign of both?[1,-1]:[1]){
       const way=wayOf(p,sign)
       // Drivers who have just left a junction go on over the crossing without a signal of their own.
@@ -199,8 +204,11 @@ export function roadside(tile:Field,surface:typeof localSurface):Roadside{
       }
       if(approach.heads.length)signals.approaches.push(approach)
     }
-    if(signals.walks.length)out.signals.push(signals)
+    if(!signals.walks.length)continue
+    out.signals.push(signals)
   }
+
+  tramHeads(out.signals,tracks,post)
 
   // Traffic can also stop where nobody walks across.
   for(const street of streets)if(!(street.flags&DECK))for(const [kind,s,sign] of street.marks){
@@ -212,7 +220,7 @@ export function roadside(tile:Field,surface:typeof localSurface):Roadside{
     if(!at)continue
     const y=surface(tile,x,z).y
     out.signals.push({id:'m'+seedOf(x,z),x:x+way.dx*2,y,z:z+way.dz*2,tx:way.dx,tz:way.dz,sx:p.nx,sz:p.nz,half:0,width:1,
-      approaches:[{...way,x,y,z,half,rank:street.rank,heads:[at]}],walks:[]})
+      approaches:[{...way,x,y,z,half,rank:street.rank,heads:[at]}],walks:[],trams:[]})
   }
 
   // Whoever comes out of a lesser street gives way, just as the drivers here do.
@@ -239,6 +247,33 @@ export function roadside(tile:Field,surface:typeof localSurface):Roadside{
   })
   parking(tile,streets,ends,post,out)
   return out
+}
+
+/** Most tracks lie between two carriageways, and people walk over them from one crossing to the next. So the signal of
+ * the trams belongs to a crossing whose line meets their track. */
+function tramHeads(rows:readonly Signals[],tracks:ArrayLike<number>,
+  post:(x:number,z:number,ox:number,oz:number,way:Way,most?:number)=>(Place&Way)|undefined){
+  const lines:(Way&{c:Signals;railX:number;railZ:number})[]=[]
+  for(const c of rows)for(let i=0;i<tracks.length;i+=4){
+    const u=tracks[i]-c.x,v=tracks[i+1]-c.z,dx=tracks[i+2],dz=tracks[i+3],on=c.width+1.1+u*dx+v*dz
+    // The sample just before the stop line, moved up to it.
+    if(on>0||on<-1.6||Math.abs(dx*c.tx+dz*c.tz)<.9||Math.abs(v*dx-u*dz)>c.half+13)continue
+    lines.push({c,dx,dz,railX:tracks[i]-dx*on,railZ:tracks[i+1]-dz*on})
+  }
+  lines.forEach((a,i)=>{
+    // One at each junction, on the side that the tram comes from.
+    if(lines.some((b,j)=>{
+      const x=a.railX-b.railX,z=a.railZ-b.railZ,on=x*a.dx+z*a.dz
+      return a.dx*b.dx+a.dz*b.dz>.8&&Math.abs(z*a.dx-x*a.dz)<2&&(on>3&&on<34||Math.abs(on)<=3&&j<i)
+    }))return
+    const {c,railX,railZ,...way}=a,own=post(railX-way.dz*1.65,railZ+way.dx*1.65,-way.dz,way.dx,way,1.5)
+    if(own){c.trams.push({...own,railX,railZ});return}
+    const beside=rows.flatMap(r=>[...r.approaches.flatMap(q=>q.heads),...r.walks]).find(h=>{
+      const right=(h.z-railZ)*way.dx-(h.x-railX)*way.dz
+      return right>1.9&&right<7&&Math.abs((h.x-railX)*way.dx+(h.z-railZ)*way.dz)<2.5
+    })
+    if(beside)c.trams.push({x:beside.x,y:beside.y,z:beside.z,...way,railX,railZ,shared:true})
+  })
 }
 
 /** Kerbs with bays get a parking sign, and the others forbid it, once in each block. */

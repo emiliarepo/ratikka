@@ -48,6 +48,7 @@ function solids(tile:SolidTile){
   indexed.set(tile,cells=new Map())
   for(const [kind,x,y,z,yaw] of tile.props??[]){
     if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
+    else if(kind==='sign')file(cells,{x,y,z,r:.05})
     else if(kind==='cabinet')file(cells,line(x,y,z,yaw,.24,.2))
     else if(kind==='bin')file(cells,{x,y,z,r:.2})
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})

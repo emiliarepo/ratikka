@@ -21,7 +21,7 @@ function nearbyPosts(tile:Tile|undefined){
   if(!tile)return
   let posts=lampPosts.get(tile)
   if(!posts){
-    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard'||kind==='signal'||kind==='sign')
     lampPosts.set(tile,posts)
   }
   return posts

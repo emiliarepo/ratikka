@@ -31,6 +31,7 @@ import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
+import {trackFinder} from '../town/streets/signals/tracks.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {hills} from '../town/ground/hills.js'
@@ -300,6 +301,8 @@ export class CityView {
   level:Level
   get mobile(){return this.level.compact}
   reader:TileReader
+  /** The tracks of the tram lines in a tile. */
+  private readonly tracks:(key:string)=>Float32Array
   active:Map<string,Active>
   pending:Map<string,Promise<void>>
   loaded:Map<string,Tile>
@@ -533,7 +536,9 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    this.reader=new TileReader()
+    const find=trackFinder(paths.routes??{},SIZE)
+    this.tracks=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
+    this.reader=new TileReader(this.tracks)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -646,7 +651,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.tracks(key))):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile

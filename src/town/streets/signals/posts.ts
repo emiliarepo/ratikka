@@ -4,7 +4,9 @@ import type {Head,Sign,Signals} from './roadside.js'
 
 const zinc=0x8d9597,pale=0xb9bdb9,black=0x15191a,shade=0x262b2b,white=0xe9e8e2,blue=0x174f9c,red=0xb3241f,amber=0xe9b51d,back=0x858c8d
 /** From the ground to the middle lens of drivers, of those on foot and of a head on an arm. */
-export const HEIGHT={drive:2.88,walk:2.32,arm:5.35}
+export const HEIGHT={drive:2.88,walk:2.32,arm:5.35,tram:2.8}
+/** A head of trams on the post of others hangs this far to the side. */
+export const SIDE=.36
 /** From the middle lens to the ones above and below, and from the middle of the post to the glass. */
 export const LENS={drive:.29,walk:.125,out:.3,walkOut:.24}
 /** The face of a head points at whoever comes this way. */
@@ -84,6 +86,14 @@ export function drawSignals(row:Signals,m:Batch,level:number){
       head(p,m,0,HEIGHT.drive,level,false,shell,false)
       if(h.island)pass(p,m)
     }
+  }
+  for(const h of row.trams){
+    const p=facing(h),x=h.shared?-SIDE:0
+    if(!h.shared){
+      m.post(xyz(p,0,-.15),.05,3.45,zinc,.05,level?5:8)
+      if(!level)m.post(xyz(p,0,-.05),.085,.13,shade,.085,8)
+    }else if(!level)m.beam(xyz(p,0,HEIGHT.tram+.3),xyz(p,x,HEIGHT.tram+.3,.1),.045,.045,shade)
+    head(p,m,x,HEIGHT.tram,level,false,0x20272a,false)
   }
   for(const h of row.walks){
     const p=mast(h)
