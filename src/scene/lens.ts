@@ -53,7 +53,9 @@ export interface MetroGame extends Subject {journey:MetroJourney;view:MetroView}
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
 const target=new T.Vector3(),desired=new T.Vector3(),eyes=new T.Vector3(),before=new T.Vector3()
 const from=new T.Vector3(),probe=new T.Vector3(),bend={} as Pose
-const shoulders=[0,-.45,.45,-.9,.9],verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],widest=9.5
+const shoulders=[0,-.45,.45,-.9,.9]
+/** Metres beside the track where the outside eye may ride, the best first: next to the car, or behind it with the wire above and to its left. */
+const verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],trails=[2.4,1.7,1,.4,3.1]
 const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 /** From the middle of a tram or train to just before its front. */
 const nose=(stock:Session['stock'])=>isTrain(stock)?trains[stock].half+.4:stock==='x34'?13.8:stock==='sparakoff'?5.393:stock==='valmet'?13.44:16.79
@@ -380,7 +382,7 @@ export class Lens{
       this.frame(fov+1,0,0,.4)
     }else{
       const following=mode==='chase'
-      const side=following?0:6.7
+      const lanes=following?trails:verges,side=lanes[0],widest=following?3.9:9.5
       const travel=dir*(following?-1:1)
       const distance=isTrain(g.stock)?trains[g.stock].half+16.4:following?30.7:32
       const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
@@ -389,7 +391,7 @@ export class Lens{
       else this.drag.step((fleet.player?.springs.car.forward??0)*(train.flip?-.5:.5),dt)
       const at=train.s+travel*(10+(distance-10)*c*zoom)-this.drag.value
       const b=route.pose(train.s+dir*(following?3:7))
-      const high=clamp((following?6.56:3.64)+this.pitch*18,1.42,28)
+      const high=clamp((following?4.7:3.64)+this.pitch*18,1.42,28)
       // The space over the track is always free, so the arm reaches out from there.
       const over=(lead:number)=>{
         const p=route.pose(at+lead)
@@ -402,18 +404,18 @@ export class Lens{
       this.corridor.look(at,[route.key,mode,dir].join(),[this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),this.cut,s=>{
         const p=route.pose(s),above=this.ground.surface(p.x,p.z)
         const roof=above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity
-        let free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
+        let free=this.clearance.reach(over(s-at),beside(s-at,widest))
         // Below a roof the eye cannot rise over a wall or a bank, so it stays in front of them.
-        if((side||turn)&&roof<Infinity){
-          const [near,here,far]=[-1,0,1].map(l=>[over(s-at+l).clone(),beside(s-at+l,side?widest:0).clone()] as const)
+        if(roof<Infinity){
+          const [near,here,far]=[-1,0,1].map(l=>[over(s-at+l).clone(),beside(s-at+l,widest).clone()] as const)
           free=Math.min(free,this.between(here,[near,far],p.y,p.y+Math.min(high,roof)))
         }
         return {free,roof,
-          posts:side?verges.map(l=>{
+          posts:lanes.map(l=>{
             // A wall draws the eye in, so look where it really stands.
             const lateral=Math.max(0,Math.min(l,free-.6))
             return this.clearance.crossed(beside(s-at-1.5,lateral).clone(),beside(s-at+1.5,lateral),.6)
-          }):[]}
+          })}
       })
       // Trackside, drift clear of the masts and trees along the next stretch.
       target.set(b.x,b.y+1.41,b.z)
@@ -423,10 +425,10 @@ export class Lens{
         const {x,z}=beside(ahead*dir+t*(train.s+7*dir-at),r*(1-t))
         return contains(x,z,ring)
       }))))
-      const verge=side?this.lane.step(verges,l=>Math.abs(l-side)*.12+Math.max(0,l-this.corridor.width+.7)*.6+(this.corridor.posts[verges.indexOf(l)]??0)+
+      const verge=this.lane.step(lanes,l=>Math.abs(l-side)*.12+Math.max(0,l-this.corridor.width+.7)*.6+(this.corridor.posts[lanes.indexOf(l)]??0)+
         .6*this.clearance.crossed(target,beside(0,l),0)+
         (hidden(l)?3:0)+
-        .8*this.clearance.crossed(beside(0,this.lane.value??side).clone(),beside(14*dir,l),.4),dt,1.8,cut):0
+        .8*this.clearance.crossed(beside(0,this.lane.value??side).clone(),beside(14*dir,l),.4),dt,1.8,cut)
       const long=beside(0,verge).distanceTo(over(0))
       const arm=long>.1?this.boom.step(long,this.corridor.views,.35,dt,cut,.6):0
       desired.copy(over(0))
