@@ -6,12 +6,13 @@ import type {Display} from './gpu/display.js'
 type V3=Node<'vec3'>
 const weights=vec3(.2126,.7152,.0722)
 /* One curve for the whole picture, as film has: light over light plus a constant, raised to the contrast. It is straight
- * around middle grey, which it keeps, opens towards black and takes some three stops above a sunlit wall to reach white. */
-const contrast=1.36,white=1.03
+ * around middle grey, which it keeps. There it is 1.3 times as steep as the light, as in the pictures of a camera, so that
+ * shade is deep and sunlit stone stands out. White comes some two stops above a sunlit wall. */
+const contrast=1.55,white=1.015
 const grey=.18,half=grey/(grey/(white-grey))**(1/contrast)
-// The channels meet a little before the curve and part again after it. A bright colour then pales on its way to white
+// The channels meet before the curve and part again after it. A bright colour then pales on its way to white
 // and keeps its hue, where each channel by itself would turn orange into yellow and sky into cyan.
-const meet=.15,part=.13
+const meet=.27,part=.21
 
 const together=(c:V3,share:number)=>mix(c,vec3(dot(c,weights)),share)
 const apart=(c:V3,share:number)=>c.sub(vec3(dot(c,weights)).mul(share)).div(1-share)

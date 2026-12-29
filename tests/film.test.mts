@@ -22,9 +22,11 @@ test('signs keep their own colours through the film',()=>{
 
 test('dark rail and paving remain distinct below middle grey',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
+  // Out of 255 steps on the screen.
+  const step=(x:number)=>255*(1.055*grey(x)**(1/2.4)-.055)
   assert.equal(grey(0),0)
-  assert.ok(grey(.025)>.012)
-  assert.ok(grey(.05)-grey(.025)>.018)
+  assert.ok(step(.025)>20)
+  assert.ok(step(.05)-step(.025)>20)
   assert.ok(Math.abs(grey(.18)-.18)<.001)
 })
 
