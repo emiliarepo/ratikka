@@ -71,6 +71,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A cyclist can finish passing the bonnet when the driver has stopped for that rider | `tests/one-network.test.mts` checks the gap and both departures at an angled crossing. |
 | A driver cannot leave the rails without a loaded exit and the tram might stop short of that driver | `tests/one-network.test.mts` checks the extra loading distance and a rider holding a car ahead of the stop point. |
 | A driver midway through a wide junction must see a cyclist about to turn across the exit | `tests/one-network.test.mts` checks both clearance and braking after admission. |
+| The body meets each wheel opening without gaps | `tests/parked-cars.test.mts` casts out from the tread into both sides of the arch on every body. |
 | Parked cars and pavement signs stay grounded on a slope | `tests/parked-cars.test.mts` checks both wheel tracks and the open underside. `tests/street-signs.test.mts` probes the feet below the centre of a sloping site. Compare the kerb beside the tyres on dry paving and snow. |
 | A longer bend after the tiles load must not speed up the cars | `tests/region-traffic.test.mts` checks the distance travelled at every tick after the paving changes. |
 | A tunnel hides a car only from the surface | `tests/one-network.test.mts` follows its identity and position under the roof, as does `qa/cars_in_view.mts`. |

@@ -24,6 +24,42 @@ test('every body stands on its wheels and stays inside its length and width',()=
   }
 })
 
+test('the panel turns in above the tyre on both sides of every wheel opening',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  const ray=new Raycaster()
+  for(const car of coachworks){
+    const body=new Mesh(coachwork(car),material)
+    for(const z of car.axles)for(const side of [-1,1])for(let i=0;i<11;i++){
+      const a=Math.PI*(i+.5)/11,up=Math.sin(a),along=Math.cos(a)
+      // Look out from the tread, five centimetres behind the wheel face.
+      ray.set(new Vector3(side*(car.w-.065),car.r+(car.r+.01)*up,z+(car.r+.01)*along),new Vector3(0,up,along))
+      const [hit]=ray.intersectObject(body)
+      assert.ok(hit&&hit.distance<.07,'open wheel well above the tyre')
+    }
+    body.geometry.dispose()
+  }
+  material.dispose()
+})
+
+test('the brake disc sits behind the spokes on each side',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  for(const car of coachworks){
+    const body=new Mesh(coachwork(car),material)
+    for(const z of car.axles)for(const side of [-1,1]){
+      const depth=(a:number)=>{
+        const origin=new Vector3(side*(car.w+.3),car.r*(1+.4*Math.sin(a)),z-side*car.r*.4*Math.cos(a))
+        const ray=new Raycaster(origin,new Vector3(-side,0,0))
+        const [hit]=ray.intersectObject(body)
+        assert.ok(hit&&hit.distance<.4)
+        return hit.distance
+      }
+      assert.ok(depth(Math.PI/5)-depth(0)>.03)
+    }
+    body.geometry.dispose()
+  }
+  material.dispose()
+})
+
 test('a parked car points along the yaw of the city data and lies on the slope',()=>{
   // The ground rises by a tenth to the east.
   const dim=194,h=new Float32Array(193*193).map((_,i)=>i%193*10)
