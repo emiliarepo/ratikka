@@ -348,11 +348,11 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
   })()
   material.colorNode=Fn(()=>{
     const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
-    const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.84).add(fine.mul(.16))).toVar()
+    const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
     // Road spray stains the foot, leaving the rolled crest clean.
     const clean=smoothstep(.08,.51,rise.add(coarse.sub(.5).mul(.23)))
-    return mix(vec3(.21,.245,.29),tone,clean)
+    return mix(vec3(.505,.515,.525),tone,clean)
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3

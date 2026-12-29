@@ -71,8 +71,8 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
   const road=field.sub(.54).mul(.65).add(.9).sub(core.mul(.54)).clamp(.18,1)
   return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
 }
-/** Linear colour of trodden snow, with headroom for sunlit ridges and pools of lamplight. */
-export const SNOW=[.46,.51,.59] as const
+/** Nearly neutral in linear light. The sky and the lamps colour the snow. */
+export const SNOW=[.835,.84,.85] as const
 
 /** What a renderer can unpack. */
 export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean;initTexture(map:Texture):void}

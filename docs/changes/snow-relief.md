@@ -1,1 +1,1 @@
-Snow keeps its ridges, tyre tracks and kerb shadows in low sunlight and under street lamps.
+Street lamps bring out the folds of pale coats, the curves of white cars and the ridges and tyre tracks in snow.
