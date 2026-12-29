@@ -1,3 +1,6 @@
+// Keep room to compute a heading beyond the last point of a 40 m route.
+export const lookahead=36
+
 /**
  * The track in front of a tram. Nobody can hold a tram back. It drives on to
  * the first driver who stands on its track.
