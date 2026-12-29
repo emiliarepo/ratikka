@@ -76,7 +76,7 @@ import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
-import {lookThrough} from '../vehicles/desk/driver.js'
+import {enter,lookThrough} from '../vehicles/desk/driver.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {Points,routesFrom,mod,smooth} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
@@ -829,7 +829,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     life.detail=level.detail
     setSmallCrowd(!level.crowd)
-    sky.sharpen(level.deep,level.reflections)
+    sky.sharpen(level.deep,level.reflections,!level.compact)
     life.mobile=level.compact
     city.force=true
     camera.aspect=innerWidth/innerHeight
@@ -1349,9 +1349,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     details.update(ctx)
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
+    const indoors=onTram&&!menu&&INSIDE.includes(game.view)
+    // A train opens its own cabs, and the Metro does it for its own.
+    if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
-    // The inside of a commuter train is made when somebody first looks.
-    if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
+    // A phone loads a cab, and makes the inside of a commuter train, when somebody first looks.
+    if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,indoors))return
     if(!menu&&!foreseeing&&!covered){
       if(game.walking)storyRoute=undefined
       else if(storyRoute!==game.key){
@@ -1447,8 +1450,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // drawn into the map every frame. See shadows.ts.
     const shadowStride=shadowSamePos?level.stillStride:level.shadowStride,shadowReach=level.shadowReach
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    const shaded=level.shadows&&!((sealed||atStation)&&deep)
-    sky.sun.shadow.intensity=shaded&&!shadows.starting?1:0
+    const shaded=level.shadows&&!((sealed||atStation)&&deep),dark=level.compact&&!sky.u.sunBright.value
+    if(dark!==shadows.dark){
+      shadows.dark=dark
+      if(!dark)startSun()
+    }
+    sky.sun.shadow.intensity=shaded&&!dark&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
     const stillSkip=!shaded||shadowStatic||shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
       sunMove<shadowReach**2&&tick%shadowStride!==0

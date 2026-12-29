@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
+import {sendRows} from '../../render/gpu/uploads.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
@@ -17,7 +18,7 @@ import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
  * This file places them, and `surface.ts` says what they are made of. */
 
 /** Texels of one person: place, turn with lamps and fade, and three rows for each bone. */
-const ROW=2+3*boneCount
+const PLACE=2,ROW=PLACE+3*boneCount
 /** Three gives only three values of a place or a normal. So the numbers of the two bones, which are less than `BONE`,
  * share their sixteen bits with what `across`, in steps of `FINE`, and `thin` say about the point. */
 export const BONE=64
@@ -77,7 +78,9 @@ const shades=new WeakMap<Form,Uint16Array>()
 
 /** Metres around the middle of a person that hold all of them, however they stand. */
 const SIZE=1.6
-const view=new T.Frustum(),clip=new T.Matrix4(),around=new T.Sphere()
+const view=new T.Frustum(),clip=new T.Matrix4(),around=new T.Sphere(),eye=new T.Vector3()
+/** What a limb may be off, as a share of half the height of the picture. That is less than a point of a phone's. */
+const SLACK=.0002
 
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
@@ -85,8 +88,8 @@ class Page {
   readonly rows:number[]
   /** Triangles for the shadow of one person. Their list follows that of all bodies. */
   private readonly shade:number
-  /** `ball` puts a person in a ball and says whether they are shown at all. */
-  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean){
+  /** `ball` puts a person in a ball and says whether they are shown at all. `tell` hears how much each person in view may be off. */
+  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean,slack:(row:number,metres:number)=>void,tell:(display:object)=>void){
     const {vertices,faces}=room,geometry=new T.BufferGeometry()
     const add=(name:string,array:T.TypedArray,normalized=false)=>
       geometry.setAttribute(name,new T.BufferAttribute(array,4,normalized).setUsage(T.DynamicDrawUsage))
@@ -108,15 +111,19 @@ class Page {
       this.mesh.onAfterShadow=()=>{casting=false;geometry.drawRange=whole}
     }
     // Each camera draws from the first to the last person whom it can see. In a cab most of them sit behind it.
-    this.mesh.onBeforeRender=(_renderer,_scene,camera)=>{
-      if(casting)return
+    this.mesh.onBeforeRender=(display,_scene,camera)=>{
+      const {elements}=camera.projectionMatrix,deep=elements[11]!==0,blur=SLACK/Math.abs(elements[5])
+      eye.setFromMatrixPosition(camera.matrixWorld)
       frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
       let first=0,end=0
       for(let i=0;i<whole.count/faces/3;i++){
         if(this.rows[i]<0||!ball(this.rows[i],around)||!view.intersectsSphere(around.applyMatrix4(this.mesh.matrixWorld)))continue
+        slack(this.rows[i],deep?blur*around.center.distanceTo(eye):blur)
         if(!end)first=i
         end=i+1
       }
+      tell(display)
+      if(casting)return
       part.start=first*faces*3
       part.count=(end-first)*faces*3
       geometry.drawRange=part
@@ -191,7 +198,11 @@ export class Skins {
   readonly material:T.MeshStandardMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
-  private uploaded=new Float32Array(0)
+  /** What the card has of them. */
+  private sent=new Float32Array(0)
+  private places=new Float32Array(0)
+  /** Metres by which the limbs of those in view may be off, or -1. */
+  private slack=new Float32Array(0)
   private readonly poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode
   readonly shelves:readonly Shelf[]
   private rows=0
@@ -201,7 +212,7 @@ export class Skins {
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
-      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball))
+      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
       return page
@@ -215,8 +226,12 @@ export class Skins {
     const next=new Float32Array(this.rows*ROW*4)
     next.set(this.data)
     this.data=next
+    this.sent=new Float32Array(next.length).fill(NaN)
+    this.places=new Float32Array(this.rows*PLACE*4)
+    this.slack=new Float32Array(this.rows).fill(-1)
     const old=this.poses.value
     this.poses.value=new T.DataTexture(next,ROW,this.rows,T.RGBAFormat,T.FloatType)
+    this.poses.value.needsUpdate=true
     old.dispose()
   }
   /** `fade` is the share of the body that is drawn, in fine dots. */
@@ -239,20 +254,43 @@ export class Skins {
     return size>0
   }
   hide(row:number){this.data[row*ROW*4+3]=0}
-  /** Upload the pose texture only when at least one float changed since the last send (or after resize). */
+  /** Upload the pose texture only when at least one float changed since the last send (or after resize). On a phone each camera
+   * sends what it needs instead. */
   send(){
-    const {data,uploaded}=this
-    if(uploaded.length!==data.length){
-      this.uploaded=new Float32Array(data)
-      this.poses.value.needsUpdate=true
-      return true
-    }
-    let changed=-1
-    for(let i=0;i<data.length;i++)if(data[i]!==uploaded[i]){changed=i;break}
-    if(changed<0)return false
-    uploaded.set(data.subarray(changed),changed)
+    const {data,sent}=this
+    if(smallCrowd())return false
+    let changed=0
+    while(changed<data.length&&data[changed]===sent[changed])changed++
+    if(changed===data.length)return false
+    sent.set(data.subarray(changed),changed)
     this.poses.value.needsUpdate=true
     return true
+  }
+  /** Whether some of these numbers are further than `by` from what the card has, which is not a number at first. */
+  private differs(from:number,count:number,by:number){
+    const {data,sent}=this
+    for(let i=from;i<from+count;i++)if(!(Math.abs(data[i]-sent[i])<=by))return true
+    return false
+  }
+  /** Send where everybody is, as a mesh is drawn from the first to the last in view, and the limbs of those in view who moved. */
+  private tell(display:object){
+    if(!smallCrowd())return
+    const {data,sent,places,slack,rows,poses:{value}}=this,map=value as T.DataTexture,long=ROW*4,short=PLACE*4
+    let moved=false
+    for(let row=0;row<rows&&!moved;row++)moved=this.differs(row*long,short,0)
+    if(moved){
+      for(let row=0;row<rows;row++)places.set(data.subarray(row*long,row*long+short),row*short)
+      if(sendRows(display,map,places,0,PLACE))for(let row=0;row<rows;row++)sent.set(places.subarray(row*short,(row+1)*short),row*long)
+    }
+    for(let row=0,first=-1;row<=rows;row++){
+      const due=row<rows&&slack[row]>=0&&this.differs(row*long+short,long-short,slack[row])
+      if(due&&first<0)first=row
+      if(due||first<0)continue
+      const part=data.subarray(first*long,row*long)
+      if(sendRows(display,map,part,first,ROW))sent.set(part,first*long)
+      first=-1
+    }
+    slack.fill(-1)
   }
   finish(here:ReadonlySet<number>){
     for(const shelf of this.shelves)for(const page of shelf.pages)page.finish(here)

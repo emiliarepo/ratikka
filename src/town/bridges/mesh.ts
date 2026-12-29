@@ -30,7 +30,9 @@ function sampleStops(stops:readonly (readonly [number,number,number,number])[],t
 // (avoiding 2D canvas getImageData and WebKit canvas backing-store limits).
 export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
   const size=512
-  const data=new Uint8Array(size*size*4)
+  // These three change along one side only, so one row or column of pixels says it all.
+  const wide=kind==='wash'?1:size, high=kind==='glow'||kind==='fins'?1:size
+  const data=new Uint8Array(wide*high*4)
   let seed=34140075
   function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
   if(kind==='glow'){
@@ -39,34 +41,19 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
     for(let x=0;x<size;x++){
       const [,r,g,b]=sampleStops(stops,x/(size-1))
       // Warm white, as the strip in the rail.
-      const cr=clampByte(r), cg=clampByte(g*.91), cb=clampByte(b*.76)
-      for(let y=0;y<size;y++){
-        const i=(y*size+x)*4
-        data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
-      }
+      data.set([clampByte(r),clampByte(g*.91),clampByte(b*.76),255],x*4)
     }
   } else if(kind==='wash'){
     const stops=[[0,52,52,52],[.16,132,132,132],[.27,255,255,255],[.52,237,237,237],[.8,160,160,160],[1,84,84,84]] as const
     for(let y=0;y<size;y++){
       const [,r,g,b]=sampleStops(stops,(size-1-y)/(size-1))
-      const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b)
-      for(let x=0;x<size;x++){
-        const i=(y*size+x)*4
-        data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
-      }
+      data.set([clampByte(r),clampByte(g),clampByte(b),255],y*4)
     }
   } else if(kind==='fins'){
     const stops=[[0,0x93,0x97,0x99],[.55,0xac,0xb0,0xb3],[.62,255,255,255],[1,0xee,0xee,0xee]] as const
-    for(let band=0;band<8;band++){
-      const x0=band*64
-      for(let dx=0;dx<19;dx++){
-        const [,r,g,b]=sampleStops(stops,dx/19)
-        const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b), x=x0+dx
-        for(let y=0;y<size;y++){
-          const i=(y*size+x)*4
-          data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
-        }
-      }
+    for(let band=0;band<8;band++)for(let dx=0;dx<19;dx++){
+      const [,r,g,b]=sampleStops(stops,dx/19)
+      data.set([clampByte(r),clampByte(g),clampByte(b),255],(band*64+dx)*4)
     }
   } else {
     const fillRect=(rx:number,ry:number,rw:number,rh:number,r:number,g:number,b:number)=>{
@@ -94,7 +81,7 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
       data[i+2]=clampByte(data[i+2]+noise)
     }
   }
-  const map=new DataTexture(data,size,size,RGBAFormat)
+  const map=new DataTexture(data,wide,high,RGBAFormat)
   map.flipY=true
   map.generateMipmaps=true
   map.minFilter=LinearMipmapLinearFilter
