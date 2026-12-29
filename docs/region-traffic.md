@@ -136,7 +136,9 @@ device. Ship this client together with the city containing the access rules and 
   junction keep priority until the rear clears.
 - A driver can reserve a turn behind a queue only while the driver ahead
   can leave. If the driver ahead loses the way out, a follower still able
-  to stop before the crossing returns the grant and all unused turns.
+  to stop returns the turn, even at a junction without tracks. Only return
+  the crossing permit that starts at that turn. An earlier permit can
+  still protect the rear.
 - The permit follows the chosen turn. A driver changing course gives up
   the old turn and all unused exits at once. The new route must have room
   beyond the rails and time before the next tram. Keep protection for any
