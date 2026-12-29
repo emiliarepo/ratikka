@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type {Object3D} from 'three'
+import {Group,type Object3D} from 'three'
 
 const noop=()=>{},pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):key==='measureText'?()=>({width:10}):noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
@@ -8,6 +8,7 @@ const {Cab}=await import('../web/vehicles/desk/parts.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroCab}=await import('../web/vehicles/m300/console.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js')
+const {gauge}=await import('../web/vehicles/desk/dials.js'),{screens}=await import('../web/vehicles/desk/screens.js')
 
 function cabOf(group:Object3D){
   let cab:InstanceType<typeof Cab>|undefined
@@ -49,5 +50,27 @@ test('no two types share a desk',()=>{
     const {fitted}=cab(),list=JSON.stringify(Object.entries(fitted).sort())
     assert.equal(seen.get(list),undefined,`${name} has the desk of ${seen.get(list)}`)
     seen.set(list,name)
+  }
+})
+
+test('the counter in a dial covers none of the numbers around it',()=>{
+  for(const [max,steps] of [[100,5],[150,5],[200,10],[260,13]] as const){
+    const numbers:[at:number,left:number,right:number,top:number,foot:number][]=[]
+    let covered=0
+    gauge({...screens(new Group(),[]),
+      text:(value,x,y,px)=>{
+        const half=String(value).length*px*.28
+        numbers.push([Number(value),x-half,x+half,y-px*.72,y])
+      },
+      // The hand is drawn first, around the middle of the dial.
+      rect:(x,y,w,h)=>{
+        if(y<0)return
+        for(const [at,left,right,top,foot] of numbers.slice(0,steps+1)){
+          covered++
+          assert.ok(right<=x||left>=x+w||foot<=y||top>=y+h,`${at} of ${max}`)
+        }
+      }
+    },[0,0,100],160,max,'km/h',{digits:'red',steps})
+    assert.equal(covered,steps+1)
   }
 })

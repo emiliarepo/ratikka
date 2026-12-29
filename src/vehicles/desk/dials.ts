@@ -25,7 +25,8 @@ export function gauge({c,rect,text,ring}:Pen,[x,y,r]:readonly [x:number,y:number
   for(let i=0;i<=marks;i++){
     const a=angle(i/marks),long=i%5?.07:.14,wide=.06/Math.max(5,steps)
     ring(x,y,r*(.88-long/2),a-wide,a+wide,r*long,ivory)
-    if(i%5===0)text(i/marks*max,x+Math.cos(a)*r*.58,y+Math.sin(a)*r*.58+r*.07,r*(steps>7?.16:.2),ivory,r*.5,'center')
+    // The first and the last number stand further out, beside the counter.
+    if(i%5===0)text(i/marks*max,x+Math.cos(a)*r*(i%marks?.58:.65),y+Math.sin(a)*r*(i%marks?.58:.54)+r*.07,r*(steps>7?.16:.2),ivory,r*.5,'center')
   }
   text(unit,x,y+r*(digits?.8:.62),r*.17,ivory,r,'center')
   c.save()
@@ -38,8 +39,8 @@ export function gauge({c,rect,text,ring}:Pen,[x,y,r]:readonly [x:number,y:number
   c.fillStyle='#2a2c2b'
   c.fill()
   if(!digits)return
-  rect(x-.36*r,y+.2*r,.72*r,.42*r,'#050606')
-  text(reading,x,y+.56*r,.44*r,digits,.66*r,'center',700)
+  rect(x-.28*r,y+.2*r,.56*r,.42*r,'#050606')
+  text(reading,x,y+.55*r,.42*r,digits,.53*r,'center',700)
 }
 /** The instruments of the oldest trains, with six signal lamps, or with a small display when the train has a `status`. */
 export function dials(parent:Object3D,tip:Vector3Tuple,panel:Panel,top:number){
