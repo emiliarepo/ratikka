@@ -7,7 +7,7 @@ import {closedShops} from '../web/render/weather.js'
 import {number,triple} from '../web/render/gpu/nodes.js'
 import {awake} from '../web/render/lit-windows.js'
 import {HOME,SHOP,drapes,lampShare,twoPanes} from '../web/town/buildings/glass.js'
-import {backWall,roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
+import {backWall,roomLights,stir,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
@@ -120,4 +120,26 @@ test('ten adjacent flats have different back walls and none opens onto the stair
     assert.deepEqual(new Set(sequence(row)),new Set([0,1,2,3,4,5,8,9,10,11]))
   }
   assert.notDeepEqual(sequence(.28),sequence(.66))
+})
+
+test('people in a shop shift their weight and turn their heads, and all else stays in its place',()=>{
+  const moved=stir(vec2(at('x'),at('y')),at('who'),at('own'),at('time'))
+  const path=(x:number,y:number,who:number,own=.4)=>Array.from({length:400},(_,i)=>valueOf(moved,{x,y,who,own,time:3600+i/10}))
+  const span=(list:readonly number[][])=>Math.max(...list.map(p=>p[0]))-Math.min(...list.map(p=>p[0]))
+  // The pictures are 2.5 m wide, and a head is half way up or a little higher.
+  for(const [who,head] of [[12,.5],[13,.62],[14,.62],[15,.62]]){
+    const own=path(.75,head,who)
+    assert.ok(span(own)*2.5>.08&&span(own)*2.5<.25,`${span(own)*2.5} m`)
+    assert.equal(span(path(.75,.05,who)),0,'the feet stay')
+    const steps=own.slice(1).map((p,i)=>Math.abs(p[0]-own[i][0])*2.5*10)
+    assert.ok(Math.max(...steps)<.5,'nobody jumps')
+    assert.ok(steps.filter(v=>v<.005).length>120,'and they keep still in between')
+  }
+  assert.ok(span(path(.24,.5,12))>.02,'both at the table move')
+  assert.equal(span(path(.3,.6,14)),0,'the coats hang still')
+  assert.equal(span(path(.48,.5,15)),0,'nobody turns under the scissors')
+  const [left,right]=[path(.24,.5,12),path(.76,.5,12)]
+  assert.ok(left.filter((p,i)=>Math.sign(p[0])!==Math.sign(right[i][0])).length>60,'each for themselves')
+  const other=path(.75,.62,13,.7),one=path(.75,.62,13,.2)
+  assert.ok(other.filter((p,i)=>Math.abs(p[0]-one[i][0])>.01).length>100,'and not as in the next window')
 })
