@@ -34,9 +34,10 @@ export class Idle {
   private hurry=0
   constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void){}
 
-  /** These are drawn or made ready now. Shadows and mirrors have an eye of their own and give none. */
-  drawn(list:readonly {geometry:BufferGeometry}[],eye?:{matrixWorld:{elements:ArrayLike<number>}}){
-    if(eye){
+  /** These are drawn or made ready now. Shadows and mirrors have an eye of their own and give none. The flat one that puts
+   * the finished picture on the screen stands at the middle of the map, and is nobody's eye. */
+  drawn(list:readonly {geometry:BufferGeometry}[],eye?:{matrixWorld:{elements:ArrayLike<number>};isOrthographicCamera?:boolean}){
+    if(eye&&!eye.isOrthographicCamera){
       this.x=eye.matrixWorld.elements[12]
       this.z=eye.matrixWorld.elements[14]
     }
