@@ -109,6 +109,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   /** Does the player reach this within three seconds? */
   const close=(o:Drawn)=>distance(o)<30+3*(display.sending?.speed??0)
+  const soon=(item:Wanted)=>!!display.sending&&(!!item.soon||close(item.o))
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
@@ -190,14 +191,17 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const order=display.ahead(scene,camera,items.map(item=>item.o),items[0].target)
     for(const item of items)Object.assign(item,{order,patience:now()+longest})
   }
+  /** What is under way of what is needed soon, or of the rest. */
+  const lane=(hurry:boolean)=>working.filter(item=>soon(item)===hurry)
   /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
-    if(!working.length||working.some(item=>item.order))return
-    // One that is needed soon takes the others with it.
-    const hurry=working.some(item=>item.soon||close(item.o))
-    if(!working.every(({o,material})=>upload(o,material,end,hurry))||!hurry&&working.some(({o})=>display.sending?.shape(o,o.geometry)))return
-    for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
+    // What is needed soon does not wait for the shaders of what is far away.
+    const some=lane(working.some(item=>!item.order&&soon(item)))
+    if(!some.length||some.some(item=>item.order))return
+    const hurry=soon(some[0])
+    if(!some.every(({o,material})=>upload(o,material,end,hurry))||!hurry&&some.some(({o})=>display.sending?.shape(o,o.geometry)))return
+    for(const target of new Set(some.map(item=>item.target)))start(some.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
   function* around():Generator<undefined,void>{
@@ -221,14 +225,15 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
     working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
     // Many at once would delay the frames behind them.
-    while(queue.length&&working.length<4&&now()<end&&!(phone&&working.some(item=>item.order))){
-      const item=queue.reduce((a,b)=>before(b,a)<0?b:a)
+    while(queue.length&&now()<end){
+      const item=queue.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
+      if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
       if(finish(item,end))continue
       // Those that are ordered together also travel together.
-      if(on&&phone&&working.length&&!item.soon&&!close(item.o)&&display.sending?.shape(item.o,item.o.geometry,working.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
+      if(on&&phone&&some.length&&!hurry&&display.sending?.shape(item.o,item.o.geometry,some.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
         queue.push(item)
         break
       }
