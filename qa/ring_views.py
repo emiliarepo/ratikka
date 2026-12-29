@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
-from qa.immersion import open_game
+from qa.immersion import graphics_step, open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SETUP = """async quality=>{
@@ -170,7 +170,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, 960, phone=args.phone)
+        page = open_game(browser, url, errors, 960, phone=args.phone, level=graphics_step(args.quality, args.phone))
         stops = {}
         for row in page.evaluate(SETUP, 0 if args.phone else args.quality):
             stops.setdefault(row['name'], row)
