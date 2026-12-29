@@ -1,5 +1,6 @@
-import {mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
+import {PANE,mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
 import {lampCover} from '../saloon/beams.js'
+import {cabGlass,glazed} from '../saloon/cab-glass.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
 import {ceiling as panels,heater,moulding,brushing,scratched,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
@@ -50,10 +51,24 @@ const inner=seen(sum=>{
   })
 })
 
+/** The lamps of a platform fall into the cab too. */
+const cab=seen((sum,light)=>{
+  sum.assign(cabGlass(light.indirectDiffuse.div(max(diffuseColor.rgb,vec3(.001))),vec3(.5,.48,.43).mul(tunnel.y.max(stationLamps).max(.12))))
+})
 export const glassShape:Shape=light=>{
   stationLit(light)
-  outer(light)
-  inner(light)
+  glazed(()=>{
+    cab(light)
+    diffuseColor.a.assign(1)
+  },()=>{
+    outer(light)
+    inner(light)
+  })
+}
+/** The light model has its panes in the paint. */
+export const farShape:Shape=light=>{
+  stationLit(light)
+  glazed(()=>cab(light),()=>{},attribute<'float'>('surfaceId','float').greaterThan(PANE-.5))
 }
 
 const saloonShade=(()=>{

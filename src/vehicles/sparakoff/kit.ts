@@ -23,6 +23,7 @@ import {
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
 import { GlossMaterial, seen } from "../../render/gpu/lit.js";
+import { cabGlass, glazed } from "../saloon/cab-glass.js";
 import { fromInside, mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
 import { windowFrom } from "../saloon/window.js";
 export type Point = [number, number, number];
@@ -227,16 +228,25 @@ export function finishes(low: boolean) {
   const inside = seen((sum, light) => {
     const sky = light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001)));
     const lamp = vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12));
-    sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+    glazed(() => {
+      sum.assign(cabGlass(sky, lamp));
+    }, () => {
+      sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+    });
   });
   // The glasses on the counter share the material of the windows.
-  const looking = seen((sum) => {
-    If(frontFacing.not(), () => fromInside(sum));
-    If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(abs(place.z).lessThan(5.82)), () => {
-      const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
-      const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: backs }).toVar();
-      sum.assign(film.xyz);
-      diffuseColor.a.assign(film.w);
+  const looking = seen((sum, light) => {
+    glazed(() => {
+      sum.assign(cabGlass(light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001))), vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12))));
+      diffuseColor.a.assign(1);
+    }, () => {
+      If(frontFacing.not(), () => fromInside(sum));
+      If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(abs(place.z).lessThan(5.82)), () => {
+        const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
+        const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: backs }).toVar();
+        sum.assign(film.xyz);
+        diffuseColor.a.assign(film.w);
+      });
     });
   });
   const pane = Object.assign(low ? new GlossMaterial(inside) : dress(new T.MeshPhongMaterial(), {}, looking), { room: roomOf(pub) });

@@ -3,11 +3,12 @@ import {complete,type Work} from '../../core/works.js'
 import * as T from 'three'
 import {keepDry} from '../../render/dry.js'
 import {batch,type Batch,type Rect} from '../commuter/batch.js'
+import {cabIn} from '../saloon/cab-glass.js'
 import {rubber,slate,steel} from '../commuter/cab.js'
 import {GLASS,SALOON,STRIP,finish} from '../commuter/finish.js'
 import {bogie,pantograph} from '../commuter/gear.js'
 import {panel} from '../commuter/panel.js'
-import {curve,faces,front,paint} from './front.js'
+import {curve,faces,front,paint,type Face} from './front.js'
 import {curtains,cutlery,dining,numberOf,panes,paper} from './print.js'
 import type {Vehicle} from './spec.js'
 
@@ -63,13 +64,22 @@ function pane(b:Batch,s:number,x:number,z:number,y:number,w:number,h:number,ink:
   }
 }
 
+const faceOf=(v:Vehicle)=>v.kind==='loco'||v.cab?faces[lookOf(v)]??faces.Sr3:undefined
+/** How far the front reaches past the body. Buffers are part of the length. */
+const reachOf=(v:Vehicle,face:Face)=>(LENGTH[lookOf(v)]??1.2)+(face.buffers?.24:.05)
+/** The cab that points along -z. */
+export function cabOf(v:Vehicle){
+  const face=faceOf(v)
+  if(!face)return
+  const [desk,top]=face.screen,y=desk+.55
+  return {eye:{x:0,y,z:reachOf(v,face)-v.length/2-curve(face.profile,y)+1.15},desk,top}
+}
+
 function* build(v:Vehicle,high:boolean,which:number):Work<T.BufferGeometry>{
   const b=batch(),name=lookOf(v),look=looks[name]??looks.Sr3,{shape,inks,edge}=look,{kind,type}=v
   const loco=kind==='loco',half=v.length/2,gap=.2
   // A cab points along -z. Trains that have one the other way are turned round.
-  const face=loco||v.cab?faces[name]??faces.Sr3:undefined,nose=face?LENGTH[name]??1.2:0
-  // Buffers reach past the front, and are part of the length.
-  const reach=face?nose+(face.buffers?.24:.05):gap,ahead=reach,behind=loco?reach:gap
+  const face=faceOf(v),reach=face?reachOf(v,face):gap,ahead=reach,behind=loco?reach:gap
   const from=-half+ahead,to=half-behind,W=shape[1][0],roof=shape[shape.length-1][1]
   const widths=shape.map(([x,h])=>[h,x] as const),wide=(y:number)=>curve(widths,y)
   for(let i=1;i<shape.length;i++)for(const s of [-1,1]){
@@ -364,6 +374,8 @@ export function createStock(){
       mesh.receiveShadow=true
       if(turned)mesh.rotation.y=Math.PI
       group.add(mesh)
+      const cab=cabOf(plain)
+      if(cab)cabIn(group,{...cab,crew:Math.round(v.length*10)+place},end===1)
       group.rotation.order='YXZ'
       keepDry(group,v.length,3.2,5.2)
       return {group,pose,shadow(on:boolean){mesh.castShadow=on},

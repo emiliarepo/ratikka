@@ -11,6 +11,7 @@ import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
 import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
@@ -288,6 +289,7 @@ export function* valmetSteps({
   }
   update();
   const driver = spec.driver;
+  cabIn(a.group, { eye: driver, desk: 1.76, top: 2.8, crew: number });
   const driverEye = {
     section: 0,
     position: new T.Vector3(driver.x, driver.y, driver.z),
