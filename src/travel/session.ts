@@ -627,8 +627,11 @@ export class Session{
     for(let i=0;i<this.traffic.length;i++){
       const t=this.traffic[i]
       if(t.uid===this.controlled||t.uid===this.displaced)continue
-      if(t.parked||t.run.through||t.run.layover||t.stock!==undefined){trams.push(t);continue}
-      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54',stop:t.stop,service:t})
+      if(t.parked||t.stock!==undefined){trams.push(t);continue}
+      // A moving tram sweeps the track even without a passenger departure.
+      const service=t.run.through||t.run.layover?undefined:t
+      if(!service&&!t.speed){trams.push(t);continue}
+      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54',stop:t.stop,service})
     }
     if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
