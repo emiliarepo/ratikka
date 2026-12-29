@@ -44,7 +44,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     fade.assign(way.w)
     const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=float(second.div(int(BONE))).div(MOST).toVar()
     // On a phone thin hair is made of dots, like somebody who fades in.
-    if(!detailed)fade.mulAssign(gone.mul(step(stuffs.hair-.5,stuff)).mul(step(stuff,stuffs.hair+.5).add(step(stuffs.curls-.5,stuff))).oneMinus())
+    if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
     // A raised foot loses the shade at the sole as it leaves the ground.
     shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))

@@ -170,7 +170,7 @@ People everywhere come from [`life/people/body`](../src/life/people/body/figure.
 - **Encounters.** `life/encounters/company.ts` holds the cast of all scenes. A role keeps its id, so it is the same person every time. Things in hand were made for shoulders at 1.24 m, and `fitted` scales them to the person. `Dress` in `people/index.ts` lists gowns, suits, overalls, kits and vests, and `worn` puts something on the head.
 - **Room for a scene.** `keepClear` in `clear.ts` hides bystanders, for example in the lane of the curling exit.
 
-`python -m qa.lineup` draws a row of people without a city in a few seconds. `python -m qa.people STAGE` takes pictures in a tram, in an I train and at a stop.
+`python -m qa.lineup` draws a row of people without a city in a few seconds. `--phone` draws them with the materials of a phone, which reads `thin` in its own way, so look at both. `python -m qa.people STAGE` takes pictures in a tram, in an I train and at a stop.
 
 ## Sun shadows
 
