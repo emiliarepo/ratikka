@@ -56,7 +56,7 @@ def pumping(x):
     smooth = np.convolve(low, np.ones(100)/100, 'same')
     loud = np.flatnonzero((low > smooth+7) & (low == np.maximum.reduce([np.roll(low, k) for k in range(-20, 21)])))
     dips = [(float(np.median(high[i+6:i+26])-np.median(high[i-40:i-10])), round(i*.01, 1)) for i in loud if 40 < i < len(high)-140]
-    return (len(dips), round(float(np.median([d for d, _ in dips])), 1), min(dips)[1]) if dips else (0, 0, None)
+    return (len(dips), round(float(np.median([d for d, _ in dips])), 1), float(min(dips)[1])) if dips else (0, 0, None)
 
 
 def tones(x):
@@ -114,7 +114,7 @@ def main():
         print(path)
         print('  clicks', len(found), sorted(found, key=lambda c: -c[2])[:8])
         print('  crackle: spiky, spikes a second', crackle(sides[0]))
-        print('  pumping: loud moments, usual fall, worst', pumping(x))
+        print('  pumping: loud moments, usual fall in dB, second of the worst', pumping(x))
         print('  tones (Hz, from, seconds, dB)', tones(x)[:8])
         print('  above 3 kHz: usual and most share', round(float(np.median(share)), 2), round(float(share.max()), 2))
         print('  repeats: samples', *repeats(x))
