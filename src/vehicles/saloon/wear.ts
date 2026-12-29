@@ -1,5 +1,6 @@
 import {abs,cos,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
   reflect,sin,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 
@@ -22,7 +23,7 @@ const chip=fract(bed).sub(.5).add(fract(vec2(17.3,41.9).mul(grit)).sub(.5).mul(.
 const chips=grit.pow2().mul(grit).mul(1.8).sub(one.sub(grit).pow2().pow2().mul(.7)).mul(one.sub(smoothstep(.27,.42,length(chip)))).sub(.065)
   .mul(one.sub(smoothstep(.003,.013,pixel)))
 const wash=grain(p.xz.mul(vec2(4,1.3))).sub(.5)
-const lane=one.sub(smoothstep(.18,.72,abs(p.x.add(wash.mul(.17)))))
+const lane=one.sub(smoothstep(.18,.72,abs(p.x.add(wash.mul(.12)))))
 const shine=one.sub(abs(dot(normalView,positionViewDirection))).pow2().mul(.48)
 
 // Two staggered rows of salt-stained soles lead across each vestibule.
@@ -39,8 +40,8 @@ const edge=min(heel,ball).add(grit.mul(.46))
 const salt=smoothstep(.78,1.18,edge).sub(smoothstep(1.18,1.48,edge))
 const print=salt.mul(1.28).sub(one.sub(smoothstep(.8,1.15,edge)).mul(.34))
 const wet=lying.mul(smoothstep(.05,1.05,across)).mul(smoothstep(.29,.81,seed))
-// On a rainy day the same soles leave dark water, which shines against the light.
-const water=surfaceWater.mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
+// While it rains the same soles leave dark water, which shines against the light. They dry long before the street does.
+const water=(initialLevel.compact?surfaceWater:smoothstep(.45,1,surfaceWater)).mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
 const sand=step(.982,speck(floor(p.xz.mul(265)))).mul(lying).mul(.62).mul(finely)
 const dirt=wet.mul(print.add(chips.mul(.46)).add(wash.mul(.55))).add(sand)
 
@@ -50,8 +51,8 @@ const ribs=(along:typeof p.x)=>sin(along.mul(335)).mul(one.sub(smoothstep(.006,.
 export const trainRibs=ribs(p.z).mul(smoothstep(.62,.73,p.y)).mul(one.sub(smoothstep(.97,1.08,p.y)))
 export const tramRibs=ribs(mix(p.z,p.x,smoothstep(2.05,2.08,abs(p.z))))
   .mul(smoothstep(.52,.545,p.y)).mul(one.sub(smoothstep(.74,.87,p.y)))
-export const tread=max(.18,one.add(lane.mul(.36).sub(.19).add(wash.mul(.34)).add(chips)
-  .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.43))).mul(visible)))
+export const tread=max(.18,one.add(lane.mul(.3).sub(.16).add(wash.mul(.17)).add(chips)
+  .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.27))).mul(visible)))
 
 /** Short scratches, each its own way: one in a part `share` of the squares of `size` metres, and `thick` metres to each side. */
 const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{
@@ -91,6 +92,19 @@ export function heater(bottom:number,height:number,pitch:number){
     .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
 }
 
+/** Moulded walls up close: the grain of the plastic, what shoulders and knees leave on it, and on the ends of a car two
+ * joints with a screw cap at each side. `sill` is the lower edge of the windows. */
+export const moulded=(sill:typeof p.x)=>{
+  const at=vec2(p.x.add(p.z),p.y),y=p.y.sub(sill).toVar()
+  const skin=grain(at.mul(640)).sub(.5).mul(.16).mul(one.sub(smoothstep(.0006,.0018,pixel)))
+  const touched=max(one.sub(abs(y.sub(.27)).div(.2)),one.sub(abs(y.add(.33)).div(.17))).clamp(0,1)
+  const marks=smoothstep(.42,.95,grain(at.mul(vec2(5.3,15)))).mul(.12).add(scratches(.09,5.3,.0008,.5).mul(.2).mul(one.sub(smoothstep(.0009,.004,pixel))))
+  const ends=smoothstep(.7,.9,abs(normalLocal.z)),joint=min(abs(y),abs(y.sub(.78))).toVar(),near=one.sub(smoothstep(.003,.012,pixel))
+  const cap=length(vec2(abs(abs(p.x).sub(.965)).sub(.082),joint.sub(.034)))
+  const parts=one.sub(smoothstep(.0014,.003,joint)).mul(.55).add(one.sub(smoothstep(.002,.02,joint)).mul(.08))
+    .add(one.sub(smoothstep(.0008,.002,abs(cap.sub(.0075)))).mul(.4))
+  return one.add(skin).add(rubbed.mul(.05)).sub(touched.mul(marks)).sub(parts.mul(ends).mul(near))
+}
 /** The panels of a ceiling: a joint at every `pitch` along the car with a row of screws on both sides, a perforated
  * loudspeaker in every second panel, and the grey that settles in between. Only on faces that look down from above `height`. */
 export function ceiling(height:typeof p.x,pitch:number){

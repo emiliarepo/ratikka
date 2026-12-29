@@ -1,8 +1,9 @@
 import * as T from 'three'
-import {Arm} from './arm.js'
+import {initialLevel} from '../../render/levels.js'
 import type {CabMaterial} from './light.js'
-import {heldUpright} from './sight.js'
-import type {CabKit,Control} from './kit.js'
+import type {CabKit,Control,Point,Rest} from './kit.js'
+import {LooseThings} from './loose.js'
+import {Steam} from './steam.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
 export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'|'wiper'
@@ -13,27 +14,43 @@ export interface Part extends Control {
   /** What the vehicle itself lights, whoever pressed it, and how bright the control is drawn. */
   lamp:number
   shown:number
+  /** How far the finger of the driver has pushed it. */
+  pushed:number
+  /** While the driver reaches for a knob, it stays where it is and this is where it will go. */
+  due?:number
   rest:Record<'position'|'normal'|'color',Float32Array>
 }
+/** What a cab has of its kit once it is drawn: what moves, what there is of each fitting, and where the free hand lies. */
+export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>
 /** Seconds that a hand needs to push the lever most of the way. */
 const PUSH=.11
-const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
+const v=new T.Vector3(),facing=new T.Vector3(),ink=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
 
 /** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
 export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   readonly parts:Part[]
   private time?:number
-  private arm?:Arm
-  private glass?:T.Mesh
+  private seen?:readonly T.Mesh[]
   private tall=false
-  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],
-    /** How many there are of each kind of fitting. */
-    readonly fitted:CabKit['fitted']={},private readonly pane?:()=>T.Mesh){
+  /** Where the free hand lies now. Without a place on the desk it lies in the lap. */
+  rest?:Rest
+  readonly loose:LooseThings
+  /** How many there are of each kind of fitting. */
+  readonly fitted:CabKit['fitted']
+  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly made:Made,
+    /** Where the driver's eye is, and what only an eye in the cab can see. */
+    readonly seat:Point,private readonly close:()=>readonly T.Mesh[]){
     super(geometry,material)
+    const {controls,fitted,resting,loosened}=made
+    this.fitted=fitted
     this.name='Cab interior'
     this.renderOrder=-3
+    // A phone leaves it out until somebody comes in.
+    this.visible=!initialLevel.compact
+    this.rest=resting
+    this.loose=new LooseThings(loosened,(name,of)=>this.copyOf(name,of))
     this.parts=controls.map(control=>{
-      const part={...control,level:0,value:0,lamp:0,shown:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
+      const part={...control,level:0,value:0,lamp:0,shown:0,pushed:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
       this.measure(part)
       return part
     })
@@ -43,7 +60,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     if(!(attribute instanceof T.BufferAttribute))throw Error('A cab lacks '+name)
     return attribute
   }
-  private copyOf(name:string,{from,to}:Control){
+  private copyOf(name:string,{from,to}:Pick<Control,'from'|'to'>){
     return Float32Array.from(this.attribute(name).array.subarray(from*3,to*3))
   }
   private measure({bounds,from,to,fixed}:Part){
@@ -51,7 +68,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     bounds.makeEmpty()
     for(let i=from+fixed;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
-  /** In a picture taller than wide the lever stands beside the knees. */
+  /** In a picture taller than wide the lever stands beside the knees. The free hand then lies in the lap, off the keys and out of the way. */
   private stand(tall:boolean){
     if(tall===this.tall)return
     this.tall=tall
@@ -66,23 +83,37 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       part.axis=v.fromArray(axis??[1,0,0]).transformDirection(way).toArray()
       part.grip=grip&&v.fromArray(grip).applyMatrix4(way).toArray()
       this.place(part)
+      this.rest=tall?undefined:this.made.resting
     }
-    this.arm?.removeFromParent()
-    this.arm?.geometry.dispose()
-    this.arm=undefined
+    for(const {from,to,way} of this.made.shifted)this.shift(from,to,tall?way:way.clone().invert())
   }
-  /** Whether the eye is in this cab, for only then does it need the glass and the arm of the driver, and whether the picture is taller than wide. */
+  /** Put points somewhere else, with everything loose among them. */
+  private shift(from:number,to:number,way:T.Matrix4){
+    const position=this.attribute('position'),normal=this.attribute('normal')
+    for(let i=from;i<to;i++){
+      v.fromBufferAttribute(position,i).applyMatrix4(way)
+      position.setXYZ(i,v.x,v.y,v.z)
+      v.fromBufferAttribute(normal,i).transformDirection(way)
+      normal.setXYZ(i,v.x,v.y,v.z)
+    }
+    this.send(from,to,position,normal)
+    for(const thing of this.loose.things)if(thing.loose.from>=from&&thing.loose.to<=to)thing.carry(way)
+  }
+  private send(from:number,to:number,...changed:T.BufferAttribute[]){
+    for(const attribute of changed){
+      attribute.addUpdateRange(from*3,(to-from)*3)
+      attribute.needsUpdate=true
+    }
+  }
+  /** Whether the eye is in this cab, for only then does it need the glass and the arms of the driver, and whether the picture is taller than wide. */
   look(inside:boolean,tall=this.tall){
     this.stand(tall)
-    const lever=this.parts.find(part=>part.grip)
-    if(inside&&lever?.grip&&!this.arm)this.add(this.arm=new Arm(this.material,lever,lever.grip))
-    if(inside&&lever)this.arm?.follow(lever.value)
-    if(inside&&this.pane&&!this.glass)this.add(this.glass=this.pane())
-    for(const thing of [this.glass,this.arm])if(thing)thing.visible=inside
+    if(inside&&!this.seen)this.add(...this.seen=this.close())
+    for(const thing of this.seen??[])thing.visible=inside
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls,this.fitted,this.pane)
+    return new Cab(this.geometry,this.material,this.made,this.seat,this.close)
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{
@@ -106,7 +137,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   }
   /** Light a control by `level`, and press it or swing it by `value`. */
   set(part:Part,level:number,value:number){
-    const moved=part.value!==value,shown=Math.max(level,part.lamp)
+    const moved=part.value!==value,shown=Math.max(level,part.lamp,part.pivot?0:part.pushed)
     part.level=level
     if(part.shown===shown&&!moved)return
     part.shown=shown
@@ -125,6 +156,26 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     attribute.addUpdateRange(from*3,(to-from)*3)
     attribute.needsUpdate=true
   }
+  /** Draw what hangs and lies loose where the car has swung it, and what rises from the cup. */
+  sway(){
+    const {cup,steam,coffee}=this.loose
+    for(const thing of this.seen??[])if(cup&&thing instanceof Steam)thing.rise(cup,steam,coffee.age)
+    const position=this.attribute('position'),normal=this.attribute('normal'),color=this.attribute('color')
+    for(const thing of this.loose.things){
+      if(!thing.settle(this.loose))continue
+      const {loose:{from,to,slack},rest}=thing
+      for(let i=from,k=0;i<to;i++,k+=3){
+        v.fromArray(rest.position,k)
+        facing.fromArray(rest.normal,k)
+        ink.fromArray(rest.color,k)
+        thing.bend(v,facing,ink)
+        position.setXYZ(i,v.x,v.y,v.z)
+        normal.setXYZ(i,facing.x,facing.y,facing.z)
+        color.setXYZ(i,ink.x,ink.y,ink.z)
+      }
+      this.send(from,to,position,normal,...slack==='stain'?[color]:[])
+    }
+  }
   /** Draw a control where its value has it. */
   private place(part:Part){
     const {value}=part
@@ -134,20 +185,32 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       axis.fromArray(part.axis??[1,0,0])
       this.write(part,'position',()=>v.sub(pivot).applyAxisAngle(axis,angle).add(pivot))
       this.write(part,'normal',()=>v.applyAxisAngle(axis,angle))
-      if(part.grip&&this.arm?.visible)this.arm.follow(value)
     }else if(part.travel){
       travel.fromArray(part.travel).multiplyScalar(value)
       this.write(part,'position',()=>v.add(travel))
     }
     this.measure(part)
   }
-  /** A finger on a control. The vehicle moves the lever, for the player and for the timetable alike. */
+  /** A finger on a control. The vehicle moves the lever, for the player and for the timetable alike, and a key goes down under the hand of the driver. */
   touch(part:Part,level:number,value:number){
-    this.set(part,level,part.pivot?part.value:value)
+    this.set(part,level,part.pivot?part.value:this.seen?.[0].visible?part.pushed:value)
+  }
+  /** The driver pushes a key, or turns a knob to where it is due, by a part from 0 to 1. */
+  push(part:Part,by:number,from=0){
+    part.pushed=by
+    if(!part.pivot)this.set(part,part.level,by)
+    else if(part.due!==undefined)this.set(part,part.level,from+(part.due-from)*by)
   }
   /** Turn what the vehicle itself moves: its lever and its selectors. */
   turn(action:DeskAction,value:number){
-    for(const part of this.parts)if(part.pivot&&part.action===action)this.set(part,part.level,value)
+    for(const part of this.parts)if(part.pivot&&part.action===action){
+      if(part.due===undefined)this.set(part,part.level,value)
+      else part.due=value
+    }
+  }
+  /** The knob of the wipers points up while they follow the weather, else to on or off. */
+  wipe(on?:boolean){
+    this.turn('wiper',on===undefined?0:on?-.7:.7)
   }
   /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
   follow(effort:number,doors:boolean,time?:number){
@@ -163,16 +226,6 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       }
     }
   }
-}
-
-let inside:T.Object3D|null=null,upright=false
-/** Say which vehicle has the eye in its cab, and how many times as wide as tall the picture is. */
-export function lookThrough(car:T.Object3D|null,aspect=1){
-  const tall=heldUpright(aspect)
-  if(car===inside&&tall===upright)return
-  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o instanceof Cab)o.look(on,tall)})
-  inside=car
-  upright=tall
 }
 
 export function instruments(section:DeskSection){

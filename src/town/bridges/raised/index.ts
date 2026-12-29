@@ -38,21 +38,8 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
   const [x,z,u,v,L]=d.axis
   const depth=d.depth??clamp(.05*L,.53,1.35)
   const base=(a:Vertex,dy:number):Point=>[a[0],a[1]-dy,a[2]]
-  // On tram bridges the unclassified strip outside the track is often
-  // asphalt infill. Reuse its spare transverse coordinate for snow drift.
-  const tram=d.faces.some(([kind])=>kind===13)
-  const banks=tram?[d.rim,...d.flanks||[]].flat().filter(p=>p[3]):[]
-  function verge(x:number,z:number){
-    let gap=4
-    for(const p of banks){
-      const dx=x-p[0],dz=z-p[2]
-      if(Math.abs(dx)<2&&Math.abs(dz)<2)gap=Math.min(gap,dx*dx+dz*dz)
-    }
-    return Math.sqrt(gap)
-  }
-  for(const [kind,source,pts] of d.faces){
-    const fill=tram&&kind===7&&source==='infill'
-    const tag=fill?32:kind===7&&d.name==='Hakaniemensilta'?31:kind
+  for(const [kind,,pts] of d.faces){
+    const tag=kind===7&&d.name==='Hakaniemensilta'?31:kind
     const point=(k:number):Point=>[pts[k],pts[k+1],pts[k+2]]
     const color=paved.has(kind)?groundPalette[kind]:concrete
     for(let i=0;i<pts.length;i+=9){
@@ -60,7 +47,7 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
       for(const k of [i,i+3,i+6])slab.vertex(point(k),color)
       for(const k of [i,i+3,i+6]){
         const a=pts[k]-x,b=pts[k+2]-z
-        coords.push(fill||kind===13?verge(pts[k],pts[k+2]):b*u-a*v,a*u+b*v,tag)
+        coords.push(b*u-a*v,a*u+b*v,tag)
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue

@@ -1,0 +1,323 @@
+import {BLOCK,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
+import {Bird,Event,Water} from './nature.js'
+import {Breath,Steps,Talk} from './people.js'
+import {EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
+import {Blow,Road,wheels} from './road.js'
+import {Hall,Shell,cabin,street} from './room.js'
+import {Tram} from './tram.js'
+import {Voice} from './voice.js'
+import {Weather,type Air} from './weather.js'
+
+const TRAMS=3
+/** The browser makes what it turns to a side louder than the phone's own way does. */
+const TURN=.7
+/** Bends whatever comes near full scale back below it. */
+function soften(x:Float32Array){
+  for(let i=0;i<x.length;i++){
+    const a=Math.abs(x[i])
+    if(a>.6)x[i]=Math.sign(x[i])*(.6+.38*Math.tanh((a-.6)/.38))
+  }
+}
+/** One place for a sound. It keeps everything it has needed so far, so that a street full of cars asks for no memory. */
+class Slot{
+  id=0;kind=0
+  private readonly road:Road
+  private readonly steps:Steps
+  private readonly talk:Talk
+  private readonly bird:Bird
+  private readonly water:Water
+  private readonly blow:Blow
+  private readonly event:Event
+  readonly voice:Voice
+  constructor(rate:number,private readonly noise:Noise,seconds:number){
+    this.voice=new Voice(rate,seconds)
+    this.road=new Road(rate,noise)
+    this.steps=new Steps(rate,noise,50)
+    this.talk=new Talk(rate,noise)
+    this.bird=new Bird(rate,noise)
+    this.water=new Water(rate,noise)
+    this.blow=new Blow(rate,noise)
+    this.event=new Event(rate,noise)
+  }
+  become(id:number,kind:number){
+    this.id=id
+    this.kind=kind
+    this.voice.reset()
+    const name=kinds[kind]
+    if(name==='steps')this.steps.reset()
+    else if(name==='talk')this.talk.reset()
+    else if(name==='bird')this.bird.reset()
+    else if(name==='siren'||name==='church'||name==='door')this.event.reset()
+    this.fresh=true
+  }
+  private fresh=true
+  foot(floor:number,run:number,force:number,wet:number){this.steps.land(floor,run,force,wet)}
+  ring(){this.road.bell()}
+  render(p:Float32Array,o:number,w:Float32Array):Float32Array{
+    const get=(k:number)=>p[o+k],name=kinds[this.kind],seed=get(S.seed)
+    if(name==='road'){
+      const {trip}=this.road
+      trip.type=get(S.type);trip.speed=get(S.speed);trip.power=get(S.power);trip.brake=get(S.brake)
+      trip.wet=w[W.rain]>0?1:0;trip.snow=w[W.snow];trip.setts=get(S.setts);trip.seed=seed
+      if(this.fresh)this.road.reset()
+      this.fresh=false
+      return this.road.render()
+    }
+    if(name==='steps')return this.steps.render(get(S.type),db(71))
+    if(name==='talk')return this.talk.render(seed,get(S.amount))
+    if(name==='bird')return this.bird.render(get(S.type),get(S.amount))
+    if(name==='shore')return this.water.shore(w[W.wind])
+    if(name==='gutter')return this.water.gutter(Math.max(.05,get(S.amount)),seed)
+    if(name==='vent')return this.blow.vent(seed)
+    if(name==='siren')return this.event.siren(get(S.amount))
+    if(name==='church')return this.event.church(get(S.amount),get(S.speed))
+    return this.event.door()
+  }
+}
+
+/** Makes all the sound of the street, 128 samples at a time. It knows nothing of the page, so it also runs in a plain script. */
+export class Engine{
+  readonly left=new Float32Array(BLOCK)
+  readonly right=new Float32Array(BLOCK)
+  /** One for each place, for the browser to turn to its side. */
+  readonly straight:readonly Float32Array[]
+  private readonly now=new Float32Array(PACKET)
+  private readonly w=new Float32Array(WALL_AT)
+  private readonly noise:Noise
+  private readonly slots:readonly Slot[]
+  private readonly trams:readonly Tram[]
+  private readonly moves=new Uint8Array(TRAMS)
+  private readonly self:Voice
+  private readonly own=new Float32Array(BLOCK)
+  private readonly shoes:Steps
+  private readonly bike:Road
+  private readonly breath:Breath
+  private readonly hits:Hits
+  private readonly weather:Weather
+  private readonly hall:Hall
+  private readonly room:Hall
+  private readonly shell:Shell
+  private readonly out=new Float32Array(BLOCK)
+  private readonly indoors=new Float32Array(BLOCK)
+  private readonly openLeft=new Float32Array(BLOCK)
+  private readonly openRight=new Float32Array(BLOCK)
+  private readonly nowhere=new Float32Array(BLOCK)
+  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,shut:false,wiper:-1,sweep:1}
+  private readonly ear:readonly [Low,Low]
+  private volume=0
+  private heard=1e-4
+  private adapt=1
+  private wiper=-1
+  private started=false
+  private readonly voices:number
+  private readonly echoes:number
+  /** `turned` is for a phone: fewer places, fewer echoes, and the sides are worked out here. */
+  constructor(private readonly rate:number,private readonly turned:boolean){
+    const noise=this.noise=new Noise(612)
+    this.voices=turned?10:VOICES
+    this.echoes=turned?2:WALLS
+    this.slots=Array.from({length:this.voices},(_,i)=>new Slot(rate,new Noise(7919*(i+3)),turned?.3:.6))
+    this.straight=this.slots.map(({voice})=>voice.straight)
+    this.trams=Array.from({length:TRAMS},(_,i)=>new Tram(rate,new Noise(104729*(i+2))))
+    this.self=new Voice(rate,.3)
+    this.shoes=new Steps(rate,noise)
+    this.bike=new Road(rate,noise)
+    this.breath=new Breath(rate,noise)
+    this.hits=new Hits(rate,noise,40)
+    this.weather=new Weather(rate,new Noise(4177))
+    this.hall=new Hall(rate,street)
+    this.room=new Hall(rate,cabin)
+    this.room.to(.07,3200)
+    this.shell=new Shell(rate)
+    this.ear=[new Low(rate,260),new Low(rate,260)]
+  }
+  hit(hits:readonly Hit[]){if(this.w[W.level]>0)for(const hit of hits)this.hits.add(hit)}
+  /** The next step of the game. */
+  take(next:Float32Array){
+    this.now.set(next)
+    const {now,w}=this
+    if(!this.started){w.set(now.subarray(0,WALL_AT));this.started=true}
+    this.wiper=now[W.wiper]
+    const count=Math.min(EVENTS,now[EVENT_AT])
+    this.moves.fill(0)
+    for(let i=0;i<this.voices;i++){
+      const o=VOICE_AT+i*VOICE
+      if(kinds[now[o+S.kind]]!=='tram')continue
+      const m=now[o+S.machine],part=now[o+S.part],tram=this.trams[m]
+      if(!tram)continue
+      const {motion}=tram
+      if(!this.moves[m]){
+        if(this.running[m]!==now[o+S.seed]){tram.reset();this.running[m]=now[o+S.seed]}
+        this.moves[m]=1
+        motion.type=now[o+S.type]
+        motion.speed=now[o+S.speed]
+        motion.power=now[o+S.power]
+        motion.brake=now[o+S.brake]
+        motion.doors=now[o+S.doors]
+        motion.wet=now[W.rain]>0?1:0
+        motion.snow=now[W.snow]
+        motion.far=now[o+S.amount]>0
+        motion.indoor=now[o+S.indoor]>0
+      }
+      if(part===0||part===1||part===2){
+        motion.bend[part]=now[o+S.bend]
+        motion.bridge[part]=now[o+S.setts]
+      }
+    }
+    for(let i=0;i<count;i++){
+      const o=EVENT_AT+1+i*EVENT,what=now[o],a=now[o+1],b=now[o+2],c=now[o+3],d=now[o+4]
+      if(what===IMPACT)this.trams[a]?.impact(b,c,d)
+      else if(what===FOOT)this.slots[a]?.foot(b,c,d,w[W.rain])
+      else if(what===OWN_FOOT)this.shoes.land(b,c,d,w[W.rain])
+      else if(what===TRAM_BELL)this.bell()
+      else if(what===NOTCH)this.notch(a)
+      else if(what===BIKE_BELL){if(a<0)this.bike.bell();else this.slots[a]?.ring()}
+    }
+  }
+  private readonly running=new Float64Array(TRAMS).fill(NaN)
+  /** The middle holds the lever fast, and the ends stop it. */
+  private notch(at:number){
+    const {hits,noise}=this,firm=at===0?1:.5,f=noise.between(.92,1.08)
+    hits.add({hz:1500*f,q:2.4,level:db(66)*firm*noise.between(.8,1.1),seconds:.03,attack:.0012})
+    hits.add({hz:(at?430:310)*f,end:260,level:db(63)*firm,seconds:.05,attack:.002})
+  }
+  private bell(){
+    if(this.moves[0])this.trams[0].bell()
+    else for(const [hz,level,seconds] of [[712,1,2.8],[1093,.6,1.9],[1851,.4,1.1]])this.hits.add({hz,level:db(82)*level,seconds,attack:.001})
+  }
+  render(){
+    const {left,right,now,w,rate}=this,dt=BLOCK/rate,goal=now[W.level]
+    left.fill(0)
+    right.fill(0)
+    if(goal<=0&&this.volume<1e-5){
+      this.volume=0
+      for(const s of this.straight)s.fill(0)
+      this.hits.clear()
+      return
+    }
+    const k=ease(dt,.07)
+    for(let i=0;i<WALL_AT;i++)w[i]+=(now[i]-w[i])*k
+    w[W.floor]=now[W.floor]
+    w[W.level]=now[W.level]
+    this.places()
+    this.beds(dt)
+    this.finish(goal,dt)
+  }
+  private places(){
+    const {now,w,out,indoors,openLeft,openRight,echoes,turned,nowhere,left,right}=this
+    out.fill(0)
+    indoors.fill(0)
+    openLeft.fill(0)
+    openRight.fill(0)
+    for(let m=0;m<TRAMS;m++)if(this.moves[m])this.trams[m].render()
+    // What the walls of the car keep out of it still fills the street.
+    const open=1/Math.max(.05,w[W.shell])
+    for(let i=0;i<this.voices;i++){
+      const o=VOICE_AT+i*VOICE,slot=this.slots[i],{voice}=slot,id=now[o],kind=now[o+S.kind]
+      if((id!==slot.id||kind!==slot.kind)&&voice.silent)slot.become(id,kind)
+      if(!slot.id){voice.straight.fill(0);continue}
+      const wanted=slot.id===id&&slot.kind===kind
+      let sound:Float32Array=nowhere
+      if(wanted){
+        sound=kinds[slot.kind]==='tram'?this.trams[now[o+S.machine]].parts[now[o+S.part]]:slot.render(now,o,w)
+        voice.x=now[o+S.x];voice.y=now[o+S.y];voice.z=now[o+S.z]
+        voice.gain=now[o+S.gain];voice.cut=now[o+S.cut]
+      }
+      const inside=wanted&&now[o+S.indoor]>0
+      voice.run(sound,left,right,openLeft,openRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:14,inside?1:open)
+    }
+    this.myself()
+  }
+  /** Whoever listens has shoes, lungs and perhaps a bicycle. */
+  private myself(){
+    const {own,w,now,self,left,right,openLeft,openRight,out,indoors}=this,inside=w[W.inside]>.5
+    own.fill(0)
+    if(!inside){
+      const s=this.shoes.render(now[W.floor],db(70))
+      for(let i=0;i<BLOCK;i++)own[i]+=s[i]
+      if(now[W.riding]>0){
+        const {trip}=this.bike
+        trip.type=wheels.indexOf('cycle')
+        trip.speed=now[W.riding]
+        trip.seed=now[W.pedalling]?1:3
+        trip.wet=w[W.rain]>0?1:0
+        trip.snow=w[W.snow]
+        trip.setts=now[W.setts]
+      }else this.bike.trip.speed=0
+      this.bike.trip.type=wheels.indexOf('cycle')
+      const b=this.bike.render()
+      for(let i=0;i<BLOCK;i++)own[i]+=b[i]
+      this.breath.run(own,w[W.effort],w[W.frost])
+    }
+    this.hits.run(own)
+    self.x=0;self.y=-.9;self.z=.5
+    self.gain=1
+    self.run(own,left,right,openLeft,openRight,inside?indoors:out,now,inside?0:this.echoes,true,true,inside?4:14,1)
+  }
+  private beds(dt:number){
+    const {w,air,weather,openLeft,openRight,left,right,hall,out,room,indoors,shell}=this,inside=unit(w[W.inside])
+    air.rain=w[W.rain]<.01?0:w[W.rain]
+    air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.speed=w[W.speed]
+    air.inside=Math.round(w[W.inside])
+    air.shut=inside>.98&&w[W.muffle]<900
+    air.wiper=this.wiper
+    air.sweep=this.now[W.sweep]
+    if(this.wiper>=0)this.wiper+=dt
+    weather.open(air)
+    hall.to(w[W.tail],w[W.dull])
+    hall.run(out)
+    const echo=w[W.echo]
+    for(let i=0;i<BLOCK;i++){
+      const l=openLeft[i]+weather.left[i]+echo*hall.left[i],r=openRight[i]+weather.right[i]+echo*hall.right[i]
+      // What comes from everywhere still reaches both ears in part.
+      openLeft[i]=.95*l+.31*r
+      openRight[i]=.95*r+.31*l
+    }
+    const loud=w[W.shell]
+    if(inside>.02)shell.muffle(openLeft,openRight,w[W.muffle])
+    for(let i=0;i<BLOCK;i++){left[i]+=openLeft[i]*loud;right[i]+=openRight[i]*loud}
+    if(inside>.02){
+      weather.sheltered(left,right,air)
+      room.run(indoors)
+      for(let i=0;i<BLOCK;i++){
+        left[i]+=.34*room.left[i]*inside
+        right[i]+=.34*room.right[i]*inside
+      }
+      shell.hum(indoors,left,right,.2*inside)
+    }
+  }
+  /** The ear gets used to a loud place and strains in a quiet one, and the volume has the last word. */
+  private finish(goal:number,dt:number){
+    const {left,right,straight,ear}=this
+    let sum=0
+    for(let i=0;i<BLOCK;i+=2){
+      const l=left[i]-ear[0].run(left[i]),r=right[i]-ear[1].run(right[i])
+      sum+=l*l+r*r
+    }
+    let placed=0
+    if(!this.turned)for(const s of straight)for(let i=0;i<BLOCK;i+=4)placed+=s[i]*s[i]
+    const level=sum/BLOCK+placed*4*TURN**2/BLOCK
+    this.heard+=(level-this.heard)*ease(dt,level>this.heard?.5:2.2)
+    const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?-.55:-.4)))
+    this.adapt+=(aim-this.adapt)*ease(dt,.6)
+    const was=this.volume
+    // Glass and steel keep the street out of the cab, and whoever drives leans in to hear the machine.
+    this.volume+=(goal*this.adapt*(1+.6*unit(this.w[W.inside]-1))-was)*ease(dt,goal>0?.03:.006)
+    if(goal<=0&&this.volume<1e-4)this.volume=0
+    const step=(this.volume-was)/BLOCK
+    let v=was
+    for(let i=0;i<BLOCK;i++){
+      v+=step
+      left[i]*=v
+      right[i]*=v
+    }
+    soften(left)
+    soften(right)
+    if(this.turned)return
+    for(const s of straight){
+      v=was
+      for(let i=0;i<BLOCK;i++)s[i]*=TURN*(v+=step)
+      soften(s)
+    }
+  }
+}

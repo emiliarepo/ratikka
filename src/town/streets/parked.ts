@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
+import {initialLevel} from '../../render/levels.js'
 
 import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
@@ -18,8 +19,9 @@ const hash=(id:string|number)=>{
   return (h^h>>>16)>>>0
 }
 
-/** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro. */
-const CLOSE=60,KEEP=66
+/** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
+ * On a phone it is as near as for those that drive. */
+const closeTo=()=>initialLevel.compact?35:60,KEEP=1.1
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
 
@@ -57,7 +59,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:register(new T.Color(carColours[(h>>>4)%carColours.length]),h),x,z,near:false}
+    const row=rows.get(shape),car={at,color:register(new T.Color(carColours[(h>>>4)%carColours.length]),h,axles),x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
@@ -77,7 +79,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     }
     const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
     // The glass follows the same instances and the same distance cut as its body.
-    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(true),cars.length)
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),cars.length)
     panes.name='parked windows'
     panes.instanceMatrix=round.instanceMatrix
     panes.boundingSphere=round.boundingSphere
@@ -96,18 +98,18 @@ export function parkedCars(tile:Tile,shade?:Batch){
   let from:{x:number;z:number}|undefined
   /** Give the cars near a viewer their round bodies. */
   function approach(x:number,z:number){
+    const close=closeTo()
     if(from&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
     for(const {cars,round,panes,light} of kinds){
       let changed=first
       for(const car of cars){
-        const near=Math.hypot(car.x-x,car.z-z)<(car.near?KEEP:CLOSE)
+        const near=Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)
         if(near!==car.near){car.near=near;changed=true}
       }
       if(!changed)continue
-      const close=cars.filter(c=>c.near)
-      fill(round,close)
+      fill(round,cars.filter(c=>c.near))
       panes.count=round.count
       fill(light,cars.filter(c=>!c.near))
     }

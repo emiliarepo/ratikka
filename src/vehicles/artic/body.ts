@@ -1,4 +1,6 @@
+import {initialLevel} from '../../render/levels.js'
 import {seating} from '../saloon/portraits.js'
+import {letIn,type Opening as Light} from '../saloon/sunlight.js'
 import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
@@ -58,10 +60,17 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
   b.strip(steel, kick(1.217, 0.438), kick(1.209, 0.441));
   if (!low) {
     b.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
-    box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
+    if (fine) {
+      b.surface(4);
+      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', 12);
+      b.surface(0);
+    } else box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
+const fine = !initialLevel.compact;
+/** The panel under a window from its foot over the round edge at the top to the glass. */
+const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
 const frontBogie = 4.681;
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
 export function x54Bogies(lengths: readonly number[]) {
@@ -88,7 +97,8 @@ export function* bodySteps(
   const mid = (a + h) / 2,
     d = h - a;
   const openings: Record<number, Opening[]> = {},
-    rows: Record<number, Row[]> = {};
+    rows: Record<number, Row[]> = {},
+    lights: Light[] = [];
   if (end) cab(b, tip, white, low, rear, classic);
   yield;
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
@@ -169,7 +179,10 @@ export function* bodySteps(
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) {
         b.surface(5);
-        box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+        if (fine) {
+          b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
+          for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
+        } else box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
         b.surface(0);
       }
       const n = Math.max(1, Math.round(l / 1.53));
@@ -179,6 +192,7 @@ export function* bodySteps(
         if (j < n) {
           const pitch = (l - 0.054) / n;
           gasket(strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022, low);
+          lights.push({ side: s, left: p + 0.075, right: p + pitch - 0.075, base: 1.217, top: 2.317 });
         }
       }
       strip(
@@ -214,6 +228,7 @@ export function* bodySteps(
       for (const t of single ? [1] : sides) {
         const w = single ? width : width / 2;
         const p = z + (single ? 0 : (t * w) / 2);
+        lights.push({ side: s, left: p - w / 2 + 0.09, right: p + w / 2 - 0.09, base: 0.645, top: 2.187 });
         if (!low) {
           const key = single ? 0 : t;
           if (!tracks[key]) {
@@ -265,6 +280,7 @@ export function* bodySteps(
   }
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
+    letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;

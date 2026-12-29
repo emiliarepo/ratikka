@@ -279,7 +279,7 @@ test('bellows, wipers and Itäväylä enable frustum culling with finite boundin
   assert.ok(valmetBellows.geometry.boundingSphere&&valmetBellows.geometry.boundingSphere.radius>2)
 
   const w=wipers(new T.Group(),-4)
-  w.refresh('clear',0)
+  w.refresh({weather:'clear',time:0})
   assert.equal(w.mesh.frustumCulled,true)
   assert.ok(w.mesh.geometry.boundingSphere&&w.mesh.geometry.boundingSphere.radius>1)
 

@@ -4,7 +4,7 @@ import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
-import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lampLit} from '../../render/lamplight.js'
 import {localSurface} from '../ground/spatial.js'
@@ -80,5 +80,5 @@ export function roadPaint(){
       return image
     })()
   }
-  return steady(material,scanned,ruts)
+  return steady(material,scanEdition,ruts)
 }

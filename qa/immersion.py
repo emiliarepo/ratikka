@@ -60,6 +60,8 @@ SCENES = {
     'cab-snow': ride('cab', '12-1', 1400, 12, 'snow', 'winter'),
     'saloon-noon': ride('saloon', '12-0', 245, 14),
     'saloon-night': ride('saloon', '12-0', 245, 23, 'clear', 'autumn'),
+    # Lamps on, and the shore still blue under snow: the hardest test for what a window mirrors.
+    'saloon-winter': ride('saloon', '12-0', 3300, 17, 'snow', 'winter'),
     'wall-noon': fly([150, 1.7, -262], [190, 7, -262], 62, 13),
     'wall-low': fly([94, 1.7, -210], [130, 6, -200], 62, 18),
     'lawn-noon': ride('cab', '12-1', 1400, 13),
@@ -132,9 +134,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
-  // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows, over many pictures. Without a pause between
-  // them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.sky.sun.shadow.intensity);i++){
+  // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows over many pictures, if there is
+  // a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
+  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);i++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }

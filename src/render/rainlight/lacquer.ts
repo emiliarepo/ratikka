@@ -1,61 +1,104 @@
-import type {Node} from 'three/webgpu'
-import {atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
+import type {Node,NodeBuilder} from 'three/webgpu'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
+import {Surroundings} from '../gpu/surroundings.js'
+import {initialLevel} from '../levels.js'
+import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 
+const plainRoad=()=>tones.skyMid.mul(.17)
 /** What a car stands among: the sky, a row of roofs, the walls below it and the road.
  * `soft` blurs the roofs. A flat pane close by would show them as one hard line. */
-export function surroundings(ray:V3,soft:number){
+export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
   // Whole turns, so that the row closes behind the car. It slides along as the car moves.
   const turn=atan(ray.x,ray.z),slide=positionWorld.x.add(positionWorld.z).mul(.09)
   const roofs=sin(turn.mul(5).add(slide)).mul(.045).add(sin(turn.mul(13).sub(slide.mul(1.7))).mul(.022)).add(.2)
   const walls=mix(tones.horizon.mul(vec3(.25,.24,.235)),tones.horizon.mul(vec3(.47,.445,.42)),smoothstep(-.02,.16,ray.y))
-  const road=tones.skyMid.mul(.17)
   return mix(mix(road,walls,smoothstep(-.04-soft,-.04+soft,ray.y)),skyAt(tones,ray),smoothstep(-soft,soft,ray.y.sub(roofs)))
+}
+
+/** Metres from the eye within which polish shows the street itself. */
+const NEAR=32
+/** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
+const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
+  const plain=plainRoad(),around='surroundings' in renderer&&renderer.surroundings
+  if(!(around instanceof Surroundings))return plain
+  // The body of a car is a metre above it.
+  const seen=around.at(positionWorld.add(vec3(ray.x,0,ray.z).mul(float(.8).div(ray.y.negate().max(.06)))),vec3(0,1,0))
+  return mix(plain,seen.rgb.mul(vec3(.0285,.0275,.0265)),around.share.mul(seen.w))
+})
+/** What polish shows along `ray`: the houses across the street with their windows, the trees, a passing tram, the road and the sky.
+ * Where little of it is seen, and on phones, a row of roofs stands in for them. `clear` is how much of the detail comes through. */
+function mirrored(ray:V3,share:F,soft:number,clear=1){
+  if(initialLevel.compact)return surroundings(ray,soft).toVar()
+  const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
+  const near=smoothstep(NEAR-8,NEAR,distance(cameraPosition,positionWorld)).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
+  If(near.greaterThan(0),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road),near.mul(clear)))})
+  return image
+}
+/** Which way a surface faces in the world, and the way from the eye to it. */
+const seenAt=(normal:V3)=>{
+  const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
+  const facing=clamp(dot(eye,face).negate(),0,1).toVar(),away=facing.oneMinus().toVar()
+  return {face,ray:reflect(eye,face).toVar(),facing,away,steep:away.mul(away).mul(away).mul(away).toVar()}
 }
 
 /**
  * Lacquer over the colour of a car. The view along the surface shows the street,
  * and the view straight at it shows the paint. Tyres and bumpers stay dull.
  */
-const lacquer=(straight:number,along:number,pane=false,curved=false):Shape=>seen(sum=>{
+const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
   // A pane is flat. The round corners of its frame would squeeze the whole sky into one strip of it.
-  const normal=pane&&!curved?normalFlat:normalView
-  const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar()
-  const eye=normalize(positionWorld.sub(cameraPosition)).toVar()
-  const away=float(1).sub(clamp(dot(eye,face).negate(),0,1)).toVar()
-  const ray=reflect(eye,face).toVar()
+  const {ray,steep}=seenAt(pane?normalFlat:normalView)
   const smoothness:F=pane?float(1):mix(.15,1,smoothstep(.015,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))
-  const share=away.mul(away).mul(away).mul(away).mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
+  const share=steep.mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
   sum.assign(mix(sum,surroundings(ray,pane?.16:.03),share))
   if(pane)diffuseColor.a.assign(mix(diffuseColor.a,1,share))
 })
 /** What each point of an instanced car is made of, from 0 to 1. */
-export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;tint:V3;wet:F}
+export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Bare metal. */metal:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;wet:F}
 /** Colour under a clear coat, with glass, lamps and people in the same mesh. */
-export const bodyPaint=({pane,occupant,enamel,lamp,flake,film,tint,wet}:Finish)=>seen(sum=>{
-  const face=normalize(cameraWorldMatrix.mul(vec4(mix(normalView,normalFlat,pane),0)).xyz).toVar()
-  const eye=normalize(positionWorld.sub(cameraPosition)).toVar()
-  const facing=clamp(dot(eye,face).negate(),0,1).toVar(),away=facing.oneMinus().toVar(),clean=film.oneMinus().toVar()
-  const street=surroundings(reflect(eye,face),.03).toVar(),steep=away.mul(away).mul(away).mul(away).toVar()
-  // Flakes throw the street back in the colour of the paint, most of it where one looks straight at them.
-  sum.assign(mix(sum,street.mul(tint).mul(1.5),flake.mul(facing.mul(.3).add(.16)).mul(clean)))
+export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)=>seen((sum,{indirectSpecular})=>{
+  const {ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane)),clean=film.oneMinus().toVar()
+  // Polish has one mirror. The blurred one of three would lie over it like a mist, and make tyres as pale as their rims.
+  sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  // Flakes lie flat in the paint, so it is bright where one looks straight at it and dark along the side.
+  sum.mulAssign(mix(float(1),facing.mul(facing).mul(.8).add(.52),flake.mul(clean)))
   // A lamp is a bowl behind glass. It is bright from the front and dark from the side.
   sum.mulAssign(mix(float(1),facing.pow(3).mul(.9).add(.16),lamp))
   // Skin and cloth have no clear coat. The instrument panel returns a little light into the shadow of the roof.
   sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(occupant))
-  const varnish=steep.mul(away).mul(.86).add(.045).add(wet.mul(.05)).mul(clean)
-  const glass=steep.mul(.69).add(.05).mul(film.mul(-.5).add(1))
-  const plastic=steep.mul(.09).mul(clean).add(wet.mul(.03))
-  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky)
-  sum.assign(mix(sum,street,share))
+  const varnish=steep.mul(away).mul(.88).add(.065).add(wet.mul(.05)).mul(clean)
+  const glass=steep.mul(.69).add(.07).mul(film.mul(-.5).add(1))
+  const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
+  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).toVar()
+  sum.assign(mix(sum,mirrored(ray,share,.03,.85),share))
 })
-export const clearGlass=lacquer(.044,.69,true)
-/** The same with the gentle bend of a windscreen, for shapes whose normals are those of the glass alone. */
-export const bentGlass=lacquer(.044,.69,true,true)
+/** The same for phones. `kind` is 0 for plastic, 1 for enamel, 2 for a pane or a lamp and 3 for skin and cloth. */
+export const plainPaint=(kind:F,metal:F)=>seen((sum,{indirectSpecular})=>{
+  const person=step(2.5,kind).toVar(),pane=step(1.5,kind).sub(person).toVar(),enamel=step(.5,kind).sub(pane).sub(person)
+  const {ray,away,steep}=seenAt(mix(normalView,normalFlat,pane))
+  sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(person))
+  const share=steep.mul(.09).add(.008).add(steep.mul(away).mul(.88).add(.065).mul(enamel)).add(steep.mul(.69).add(.07).mul(pane))
+    .mul(person.oneMinus()).mul(openSky)
+  sum.assign(mix(sum,surroundings(ray,.03),share))
+})
+/** Glass to see through. It adds nothing of its own but the street that it mirrors, and holds back the light from behind.
+ * `through` is how much of that gets out. Curved glass needs normals that are those of the pane alone. */
+export const tintedGlass=(through:number,curved=false)=>seen((sum,{directSpecular})=>{
+  // No map of shadows is read for the few panes on a phone, so the sun would glint on them in the shade.
+  const glint=initialLevel.compact?vec3(0):directSpecular.min(8)
+  // The drawn roofs are fainter than real houses, and a small pane would look like a hole with so little on it.
+  const [least,clear]=initialLevel.compact?[.11,through*.78]:[.075,through]
+  const {ray,steep}=seenAt(curved?normalView:normalFlat),share=steep.mul(.7).add(least).mul(openSky).toVar()
+  const cover=share.oneMinus().mul(clear).oneMinus().toVar()
+  sum.assign(glint.add(mirrored(ray,share,curved?.06:.16).mul(share)).div(cover))
+  diffuseColor.a.assign(cover)
+})
 export const carPaint=lacquer(.115,.54),carGlass=lacquer(.26,.64,true)
 
 /** Two last words on the light of one material, in this order. */

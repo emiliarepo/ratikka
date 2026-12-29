@@ -1,5 +1,6 @@
 import type {TrainStock} from '../train-type.js'
 import {cabKit} from '../desk/kit.js'
+import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {flanks,header,pillars,seat,type Nose} from '../desk/console.js'
 import {cabMesh} from '../desk/trim.js'
 import {well,type Well} from '../desk/well.js'
@@ -32,8 +33,10 @@ export function trainCab(stock:ModernStock,{nose:shape,room}:Pick<TrainType,'nos
   }
   const back=room.cabDepth-(room.half-shape.tip)-BACK-.06
   const kit=cabKit(),desk=well(kit,nose,{...trainWell,...own})
-  pillars(kit,nose,lining)
-  flanks(kit,nose,back,lining)
+  const posts=pillars(kit,nose,lining),walls=flanks(kit,nose,back,lining)
+  posts.hang(()=>lanyard(kit),[1.86,.3])
+  walls.door(2.12,()=>coat(kit,0xc2581a,true))
+  kit.mirror(()=>walls.on(.75,nose.floor+.36,()=>extinguisher(kit)))
   header(kit,nose,back,lining)
   seat(kit,nose.floor)
   trainControls(stock,kit,desk)

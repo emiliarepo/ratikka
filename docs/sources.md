@@ -426,7 +426,7 @@ Checked on 22 December 2026. Eight pieces of the [game’s music](sound.md#music
 
 ### Tree bark
 
-The tree atlas takes its bark from `web/materials/bark.webp`. These photographs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The hashes cover the downloaded JPEGs before cropping. The white bark has its broad lighting gradient removed. The other two strips use higher contrast and reduced saturation.
+The tree atlas takes its bark from `web/materials/bark.webp`, and the ready-made sheets for phones in `web/materials/trees` hold the same bark. These photographs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The hashes cover the downloaded JPEGs before cropping. The white bark has its broad lighting gradient removed. The other two strips use higher contrast and reduced saturation.
 
 | Use | Source | SHA-256 |
 | --- | --- | --- |

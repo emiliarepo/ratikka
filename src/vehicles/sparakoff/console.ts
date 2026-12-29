@@ -1,9 +1,13 @@
+import {initialLevel} from '../../render/levels.js'
 import {cabKit,ENAMEL,RUBBER} from '../desk/kit.js'
 import {bench,driverSeat,panel,seat,surround,type Nose,type Panel,type Skin} from '../desk/console.js'
+import {coat} from '../desk/belongings.js'
+import {coffee,mug} from '../desk/cup.js'
 import {runningSheet,visor} from '../desk/fittings.js'
 import {chrome} from '../desk/dials.js'
 import {cabMesh} from '../desk/trim.js'
 import {oldWings} from '../desk/wings.js'
+import {red} from './kit.js'
 import {sparakoffSpec as spec} from './spec.js'
 
 const {x:ASIDE,y,z}=spec.driver,RAISED=y-driverSeat.y,TIP=z-driverSeat.z
@@ -44,7 +48,7 @@ export function pubCab(){
   const across=[-1.02,-.89,-.6,.6,.89,1.02],wide=(i:number)=>across[i]*1.08
   kit.use(MAHOGANY,ENAMEL)
   kit.sheet(2,2,(i,j)=>[-1.08,j?high:floor,i?1.08:1.95,.8])
-  kit.use(0xc9bf9d,ENAMEL)
+  kit.use(red,ENAMEL)
   kit.sheet(across.length,6,(i,j)=>[j>2?wide(i):across[i],j<3?low+.008*Math.max(0,j-1):high-.008*Math.max(0,4-j),
     [Math.min(face,glassAt(across[i])),face-.01,face,face,face+.01,1.12][j],[.6,.8,1,.9,.7,.9][j]])
   kit.use(0x24201d,RUBBER)
@@ -57,7 +61,9 @@ export function pubCab(){
     chrome(kit,pubPanel)
     kit.on([-.06,1.3425,.907],-Math.PI/2+.1,()=>runningSheet(kit))
   })
+  if(!initialLevel.compact)coffee(kit,mug,desk.spot(.6,.86),{at:[ASIDE+.085,1.3425,.907],slope:.1},.5)
   kit.on([0,2.45,.25],0,()=>visor(kit,.5))
+  kit.on([-1.078,2.3,1.5],0,()=>coat(kit,0x3b1418),Math.PI/2)
   return cabMesh(kit,{rake:0,bow:0,width:.89,foot:nose.foot,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek,1.57,.77],aside:ASIDE,
     blade:{x:0,y:1.669-RAISED,radius:0,from:.28,to:.94,most:1.07}})
 }

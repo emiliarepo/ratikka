@@ -41,6 +41,15 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
   assert.deepEqual(run(250,1/100),[1.05])
 })
 
+test('a picture grows only on a calm ride, and may shrink at any time',()=>{
+  const c=createCadence()
+  c.reset(true)
+  const run=(n:number,dt:number,calm:boolean)=>Array.from({length:n},()=>c.sample(dt,false,calm)).filter(x=>x!==undefined)
+  assert.deepEqual(run(600,1/60,false),[],'not at 4x or while a street is built')
+  assert.deepEqual(run(40,1/60,true),[1.6])
+  assert.equal(run(40,1/30,false)[0],1.3)
+})
+
 const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}

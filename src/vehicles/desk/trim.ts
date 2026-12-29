@@ -1,3 +1,4 @@
+import {Mesh} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
   step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -5,86 +6,108 @@ import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,place,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
+import {Steam} from './steam.js'
+import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit} from './kit.js'
+import {arms,carriedFace,carriedPlace} from './arm.js'
+import {driverSeat} from './console.js'
+import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
 
 const print=ownTexture<CabMaterial>(blankDrawing(),legends)
 const one=float(1)
-const p=place,normal=varying(attribute<'vec3'>('normal','vec3'))
+/** How dark a cab is by its panes alone, at night or under a roof, and the grey that they mirror in the plastic on a phone. */
+const dark=one.sub(skyLight.mul(openSky)),sheen=mix(vec3(tones.horizon),vec3(dot(vec3(tones.horizon),vec3(.3,.5,.2))),skyLight.oneMinus().mul(.5))
 const trim=varying(attribute<'vec2'>('trim','vec2')),kind=trim.x,worn=trim.y
 const isKind=(which:number)=>abs(kind.sub(which)).lessThan(.5)
 
-// Worked out at the corners of the mesh, which are close enough together for the soft light.
-const facing=attribute<'vec3'>('normal','vec3')
-const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(positionGeometry,facing)))())
-const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(positionGeometry,facing,toSun)).add(lampLight().mul(beam(positionGeometry,facing,toLamp))))())
-// A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
-const plain=varying(Fn(()=>{
-  const day=skyLight.mul(openSky).toVar(),grey=vec3(dot(soft,vec3(.3,.5,.2)))
-  return vec4(soft.add(mix(grey,soft,.4).mul(day).mul(6.5)).add(simple),day.mul(.06).mul(smoothstep(-.3,.8,facing.y)))
-})())
-
-const surface=Fn(()=>{
-  const sign=print.sample(uv()) as unknown as Node<'vec4'>
-  const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
-  const lit:F=isKind(LAMP).select(worn,0)
-  const glow=base.mul(lit).mul(mix(.2,.55,dusk))
-  if(initialLevel.compact){
-    // That much light would wash out paper, skin and white keys. Above a middle grey it has less and less of an effect.
-    const got=base.mul(plain.xyz).toVar(),bright=dot(got,vec3(.3,.5,.2)).sub(.3).max(0).toVar()
-    return got.mul(bright.div(bright.mul(2).add(1)).add(.3).div(bright.add(.3))).add(vec3(tones.horizon).mul(plain.w)).add(glow)
-  }
-  const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
-  // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
-  const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
-  const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
-  const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.35,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
-  If(rough.greaterThan(.01),()=>{
-    const a=grain(laid),b=grain(laid.yx.add(17.3))
-    n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
-    base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
-  })
-  const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
-  // The arm keeps the sky off the desk below it.
-  got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
-  const direct=beam(p,n,sun).mul(windowSun).mul(smoothstep(.026,.044,pastArm(p,sun)).oneMinus().mul(arm).oneMinus()).toVar()
-  If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
-  got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
-  // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
-  If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.12,.93,.87),vec3(1.02,.99,.98),smoothstep(0,.5,dot(got,vec3(.4)))))})
-  // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
-  const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
-  const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
-  const open=leaves(p,ray,dull),seen=max(open.x,open.y).mul(shaded(p,ray).oneMinus()).toVar()
-  const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
-  // Matt plastic mixes the blue above with the grey around it.
-  const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
-  const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
-  const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,.36)))).add(worn.mul(.3)).min(1)
-  const mirror=outside.mul(seen).add(got.mul(.02)).toVar()
-  const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss)).toVar()
-  If(isKind(STEEL),()=>{colour.assign(base.mul(mirror.mul(.8).add(got.mul(.35))))})
-  // Dust shows where the sun comes in low over the desk.
-  const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
-  colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
-  // The blind is thin enough for the sky behind it.
-  return colour.add(glow).add(vec3(tones.horizon).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
-})
-
-/** A cab with its light worked out from the panes. */
-export function cabMesh(kit:CabKit,opening:Opening){
-  const material=new CabMaterial(opening)
-  material.colorNode=surface()
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,initialLevel.compact?undefined:()=>{
-    const pane=cabPane(opening)
-    material.addEventListener('dispose',()=>{
-      pane.geometry.dispose()
-      pane.material.dispose()
+/** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. */
+function surface(at:V3,facing:V3){
+  const p=varying(at),normal=varying(facing)
+  // The corners are close enough together for the soft light.
+  const soft=varying(Fn(()=>daylight(at,facing).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
+  const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
+  // A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
+  // Its picture does not get used to the dark either, so at night the screens light the desk, its switches and the hands enough to tell them apart.
+  const plain=varying(Fn(()=>{
+    const grey=vec3(dot(soft,vec3(.3,.5,.2))),up=smoothstep(-.3,.8,facing.y).toVar(),screens=vec3(.19,.22,.24).mul(up.mul(.5).add(.5)).mul(dark)
+    return vec4(soft.add(mix(grey,soft,.4).mul(one.sub(dark)).mul(6.5)).add(simple).add(screens),mix(.06,openSky.mul(.25),dark).mul(up))
+  })())
+  return Fn(()=>{
+    const sign=print.sample(uv()) as unknown as Node<'vec4'>
+    const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
+    const lit:F=isKind(LAMP).select(worn,0)
+    const glow=base.mul(lit).mul(mix(.2,.55,dusk))
+    if(initialLevel.compact){
+      // That much light would wash out paper, skin and white keys. Above a middle grey it has less and less of an effect.
+      const got=base.mul(plain.xyz).toVar(),bright=dot(got,vec3(.3,.5,.2)).sub(.3).max(0).toVar()
+      return got.mul(bright.div(bright.mul(2).add(1)).add(.3).div(bright.add(.3))).add(sheen.mul(plain.w)).add(glow).add(sign.rgb.mul(sign.a).mul(dark).mul(.2))
+    }
+    const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
+    // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
+    const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
+    const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
+    const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.35,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
+    If(rough.greaterThan(.01),()=>{
+      const a=grain(laid),b=grain(laid.yx.add(17.3))
+      n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
+      base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
     })
-    return pane
+    // Old paint has gone where hands and boots rub, down to the primer and then to the steel.
+    If(isKind(ENAMEL).and(worn.greaterThan(.02)),()=>{
+      const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
+      base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
+    })
+    const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+    // The arm keeps the sky off the desk below it.
+    got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
+    const direct=beam(p,n,sun).mul(windowSun).mul(smoothstep(.026,.044,pastArm(p,sun)).oneMinus().mul(arm).oneMinus()).toVar()
+    If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
+    got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
+    // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
+    If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.12,.93,.87),vec3(1.02,.99,.98),smoothstep(0,.5,dot(got,vec3(.4)))))})
+    // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
+    const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
+    const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
+    const open=leaves(p,ray,dull),seen=max(open.x,open.y).mul(shaded(p,ray).oneMinus()).toVar()
+    const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
+    // Matt plastic mixes the blue above with the grey around it.
+    const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
+    const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
+    const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,.36)))).add(worn.mul(.3)).min(1)
+    const mirror=outside.mul(seen).add(got.mul(.02)).toVar()
+    const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss)).toVar()
+    If(isKind(STEEL),()=>{colour.assign(base.mul(mirror.mul(.8).add(got.mul(.35))))})
+    // Dust shows where the sun comes in low over the desk.
+    const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
+    colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
+    // The blind is thin enough for the sky behind it.
+    return colour.add(glow).add(vec3(tones.horizon).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
+  })()
+}
+const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace)
+
+/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. */
+export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
+  const material=new CabMaterial(opening)
+  material.colorNode=desk
+  const {controls,fitted,resting,loosened,shifted}=kit
+  return new Cab(kit.build(),steady(material,streetSun.edition),{controls,fitted,resting,loosened,shifted},eye,()=>{
+    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
+    skin.colorNode=limbs
+    skin.positionNode=carriedPlace
+    arm.name='Arms'
+    arm.renderOrder=-3
+    arm.frustumCulled=false
+    material.addEventListener('dispose',()=>{
+      skin.dispose()
+      for(const {geometry,material} of seen){
+        geometry.dispose()
+        material.dispose()
+      }
+    })
+    return [arm,...seen]
   })
 }

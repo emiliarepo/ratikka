@@ -5,6 +5,7 @@ import {vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {cinemaUniforms,createCinema,sidePane} from '../web/render/optics/cinema.js'
 import {skyUniforms,type Sky,type Weather} from '../web/render/weather.js'
+import {Rounds} from '../web/core/rounds.js'
 import {wetGlass} from '../web/render/wet-glass.js'
 
 test('rain on High starts beyond the side of the current vehicle',()=>{
@@ -26,6 +27,7 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   const scene=new T.Scene(),car=new T.Group(),wipers=new T.Group(),camera=new T.PerspectiveCamera(),glass=wetGlass(sky)
   wipers.name='Wipers'
   wipers.userData.tip=2
+  wipers.userData.rounds=new Rounds()
   car.add(wipers)
   scene.add(car,glass.group)
   const [front,sides,cab]=glass.group.children

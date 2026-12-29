@@ -218,7 +218,7 @@ function streamingCity(mobile:boolean){
       return hydrate({...plain,i,k,plants:[]})
     }},
     layers:{terrain:new Group()},buildings:{*steps(){return null}},
-    terminus:{prepare(){}},university:{prepare(){}},
+    terminus:{prepare(){}},university:{prepare(){}},flora:{async ready(){}},
     hills:{update(_reach:number,x:number){skyline.push(x)}},horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
     terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},*shape(){},create(tile:Tile){
       const field=new Group()

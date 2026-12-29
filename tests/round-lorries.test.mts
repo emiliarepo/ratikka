@@ -15,7 +15,8 @@ test('round bodies keep the length, width and height that traffic counts on',()=
     const {min,max}=g.boundingBox!
     assert.ok(min.z>=nose&&max.z<=tail&&min.z<nose+.2&&max.z>tail-.2,`${name} from ${min.z} to ${max.z}`)
     assert.ok(max.y<=top&&min.y>=0,`${name} is ${max.y} high`)
-    assert.ok(g.index!.count/3<2800,name+' stays cheap')
+    // At most eight of a kind are drawn round. A third of this goes into seams, lamps and pressings.
+    assert.ok(g.index!.count/3<4300,name+' stays cheap')
     // Only the mirrors reach out beyond the sides, and the paint faces outwards.
     const drawn=new Set(g.index!.array)
     let out=0,all=0

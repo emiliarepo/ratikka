@@ -1,4 +1,6 @@
+import {initialLevel} from '../../render/levels.js'
 import type {TrainStock} from '../train-type.js'
+import {coffee,mug,paperCup,type Vessel} from '../desk/cup.js'
 import {BLACK,METAL,SEAL,bezel,handset,knob,mushroom,rim,screw,slip} from '../desk/fittings.js'
 import {CLOTH,ENAMEL,GRAINED,LAMP,RUBBER,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
 import {legend,type Mark} from '../desk/legends.js'
@@ -45,8 +47,8 @@ function sm2(kit:CabKit,desk:Desk){
     })
   })
   desk.flat(-.34,.985,()=>handset(kit,[-.05,-.05,-.02]))
-  desk.flat(-.24,.9,()=>keyBlock(kit))
-  pair(kit,desk,-.225,.99,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  pair(kit,desk,-.225,.875,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  desk.flat(-.24,1.02,()=>keyBlock(kit))
   desk.flat(.215,.93,()=>reverser(kit))
   pair(kit,desk,.27,.93,[undefined,WHITE,'I'],[undefined,RED,'I'])
   desk.flat(.345,.94,()=>emergency(kit))
@@ -167,6 +169,7 @@ function sm4(kit:CabKit,desk:Desk){
   flat(.585,.98,()=>knob(kit,-.5,.016))
   pair(kit,desk,.51,1.05,[undefined,WHITE,'I'],[undefined,RED,'I'])
   flat(-.3,.845,()=>gooseneck(kit,[-.012,-.03,.13]))
+  flat(-.205,1.09,()=>kit.rest('desk'))
 }
 
 /** Lit keys side by side on a black plate, a row at a time. */
@@ -210,7 +213,10 @@ function sm5(kit:CabKit,desk:Desk){
   flat(-.375,.95,()=>keyBlock(kit))
   pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
-  flat(-.385,1.057,()=>cushion(kit,.2,.1))
+  flat(-.385,1.057,()=>{
+    cushion(kit,.2,.1)
+    kit.on([0,-.045,.03],0,()=>kit.rest('desk',-.1))
+  })
   flat(-.18,1.01,()=>{
     kit.use(0x35393b,GRAINED,.4)
     kit.block(.1,.15,.003,.001,.006)
@@ -231,7 +237,7 @@ function sm5(kit:CabKit,desk:Desk){
       kit.on([0,-.02,0],0,()=>controller(kit))
     })
   })
-  flat(.15,.895,()=>reverser(kit))
+  flat(.125,1.052,()=>reverser(kit))
   flat(.215,.9,()=>paddles(kit,[-.3]))
   flat(.275,.9,()=>{
     lock(kit)
@@ -260,6 +266,7 @@ function sm7(kit:CabKit,desk:Desk){
   pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
   rests(kit,desk,[-.37],1.062,.13,.09)
+  flat(-.37,1.1,()=>kit.on([0,0,.016],0,()=>kit.rest('desk',-.1)))
   for(const [x,z,colour] of [[-.172,.945,YELLOW],[-.172,.995,RED],[-.172,1.045,YELLOW],[-.228,1.02,AMBER]] as const)flat(x,z,()=>ringed(kit,colour,.0135,.8,METAL))
   flat(-.09,1,()=>{
     ringed(kit,BLUE,.0125,.5,METAL)
@@ -267,7 +274,7 @@ function sm7(kit:CabKit,desk:Desk){
     word(kit,0,-.027,'VIRVE',.032)
   })
   flat(.045,1,()=>sheet(kit,.12,.14))
-  flat(.19,.9,()=>reverser(kit))
+  flat(.172,1.045,()=>reverser(kit))
   flat(.29,1,()=>{
     quadrant(kit,.1,.2)
     controller(kit)
@@ -276,6 +283,9 @@ function sm7(kit:CabKit,desk:Desk){
   flat(.485,.97,()=>emergency(kit))
   rests(kit,desk,[.47],1.066,.13,.08)
 }
+type Place=readonly [x:number,z:number]
+/** Where there is room for a cup between the switches. */
+const cups:Record<TrainStock,readonly [vessel:Vessel,wide:Place,tall?:Place]>={sm2:[mug,[.44,.915],[.235,1.055]],sm4:[paperCup,[-.15,.98]],sm5:[paperCup,[.125,.955]],sm7:[paperCup,[.172,.95]]}
 const layouts:Record<TrainStock,(kit:CabKit,desk:Desk)=>void>={sm2,sm4,sm5,sm7}
 /** The instruments of a train in their frames, and all the switches of its desk. */
 export function trainControls(stock:TrainStock,kit:CabKit,desk:Desk){
@@ -295,4 +305,8 @@ export function trainControls(stock:TrainStock,kit:CabKit,desk:Desk){
     })
   }
   layouts[stock](kit,desk)
+  // Of the trains, a phone has a cup only in the Sm2.
+  if(initialLevel.compact&&stock!=='sm2')return
+  const [vessel,wide,tall]=cups[stock]
+  coffee(kit,vessel,desk.spot(...wide),tall&&desk.spot(...tall),.8)
 }

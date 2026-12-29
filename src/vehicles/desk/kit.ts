@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {initialLevel} from '../../render/levels.js'
+import type {Loose,Slack} from './loose.js'
 import type {DeskAction} from './parts.js'
 
 export type Point=readonly [x:number,y:number,z:number]
@@ -15,11 +16,16 @@ export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;a
   tall?:T.Matrix4
   /** How many of its first points stay where they are when it moves. */
   fixed:number}
+/** Where the hand lies that does not hold the lever: flat on the desk, around a rail, or around the rim of a wheel, with which it moves. */
+export interface Rest {at:Point;turn:readonly [number,number,number,number];on:'desk'|'rail'|'wheel'}
+/** Points that stand somewhere else in a picture taller than wide, and the way there. */
+export interface Shift {from:number;to:number;way:T.Matrix4}
 export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],fitted:Record<string,number>={}
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={}
+  let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
   const sides=initialLevel.compact?14:28
@@ -131,6 +137,31 @@ export function cabKit(){
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
     controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
   }
+  /** Everything drawn here is loose, and hangs from the middle of the frame or stands there. On a phone only the coffee moves. */
+  function loose(slack:Exclude<Slack,'stain'>,draw:()=>void){
+    const from=count(),frame=frames[frames.length-1].clone()
+    draw()
+    if(!initialLevel.compact||slack==='coffee')loosened.push({slack,from,to:count(),frame})
+  }
+  /** Coffee that lies on the ground of the frame once more than `after` of a cup went over to one `side` of it. Until then its points are all in one place, where nobody sees them. */
+  function stain(draw:()=>void,side:number|undefined,after:number){
+    const from=count(),frame=frames[frames.length-1].clone(),{elements}=frame
+    draw()
+    const shape=Float32Array.from(p.slice(from*3))
+    for(let i=from*3;i<p.length;i++)p[i]=elements[12+i%3]
+    loosened.push({slack:'stain',from,to:count(),frame,drop:{side,after,shape}})
+  }
+  /** Everything drawn here stands in the frame `tall` instead in a picture taller than wide. */
+  function shift(tall:T.Matrix4|undefined,draw:()=>void){
+    const from=count()
+    draw()
+    if(tall)shifted.push({from,to:count(),way:tall.clone().multiply(frames[frames.length-1].clone().invert())})
+  }
+  /** Rest the free hand here, with its palm down on the ground of the frame and its fingers along y, or by `aside` radians to the left of that. */
+  function rest(on:Rest['on'],aside=0){
+    const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
+    resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
+  }
   function build(){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -139,7 +170,12 @@ export function cabKit(){
     g.setAttribute('trim',new T.Float32BufferAttribute(trim,2))
     g.setIndex(index)
     g.computeVertexNormals()
+    // Coffee that nobody has spilt has no faces yet, and looks up from the desk all the same.
+    for(const {slack,from,to,frame} of loosened)if(slack==='stain'){
+      v.setFromMatrixColumn(frame,2)
+      for(let i=from;i<to;i++)g.attributes.normal.setXYZ(i,v.x,v.y,v.z)
+    }
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,fit,fitted,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,build}
 }

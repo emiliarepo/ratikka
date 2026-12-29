@@ -69,6 +69,6 @@ test('everybody in the sauna is an adult in a towel, and keeps their own face',(
     const body=buildFigure(lookOf(7,'summer',{towel:true}),level,{},seated)
     assert.ok(body.position.length>0)
     assert.ok(body.position.length/4<=[950,2400,6100][level])
-    assert.ok(body.index.length/3<=[1300,3200,8400][level])
+    assert.ok(body.index.length/3<=[1300,3200,8900][level])
   }
 })

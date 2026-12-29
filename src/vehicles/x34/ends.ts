@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
+import { Rounds, needsWipers } from '../../core/rounds.js';
+import type { VehicleState } from '../artic/index.js';
 import type { Nose } from '../desk/console.js';
 
 export const green = 0x008349,
@@ -127,10 +129,10 @@ export function wiper(parent: T.Group) {
   mesh.userData.tip = tip + rake(0.97);
   mesh.frustumCulled = false;
   parent.add(mesh);
+  const rounds = mesh.userData.rounds = new Rounds();
   let previous: number | undefined;
-  return (weather?: string, time = 0) => {
-    const cycle = weather === 'rain' ? 1.68 : weather === 'snow' ? 2.45 : 0;
-    const angle = 0.76 * Math.cos(cycle ? Math.min(1, (time % cycle) / 1.6) * Math.PI * 2 : 0);
+  return ({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'>) => {
+    const angle = 0.76 * Math.cos(Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.45 : 1.68, time) / 1.6) * Math.PI * 2);
     if (angle === previous) return;
     previous = angle;
     const dx = 0.96 * Math.sin(angle),

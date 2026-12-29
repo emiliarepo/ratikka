@@ -1,4 +1,5 @@
 import {ShiftTracker,type SavedScore} from './shift.js'
+import {Coffee,type CoffeeLeft} from '../core/coffee.js'
 import {isTrain,type TrainStock} from '../vehicles/train-type.js'
 import {DOOR_DOCKING_METRES,driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
@@ -7,6 +8,7 @@ import {interior,type Stock} from '../vehicles/stock.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
 import {valmetSpec} from '../vehicles/valmet/spec.js'
 import {x34Spec} from '../vehicles/x34/spec.js'
+import {needsWipers} from '../core/rounds.js'
 import {clamp,approach,type Route,type Stop} from '../core/route.js'
 
 export const STEP=1/120
@@ -45,6 +47,7 @@ export const resistance=(speed:number,curvature:number)=>
 
 export interface CabSave extends Coupled {
   score?: SavedScore
+  coffee?: CoffeeLeft
   approach: number
   flip?: boolean
   s: number
@@ -70,6 +73,7 @@ const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
 
 export class Cab implements CabState {
   readonly scorecard: ShiftTracker
+  readonly coffee: Coffee
   route: Route
   s: number
   approach: number
@@ -93,6 +97,8 @@ export class Cab implements CabState {
   sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
+  // Only a driver who has touched the switch sets these. Otherwise the wipers follow the weather.
+  declare wipers?: boolean
   // Only a coupled train has these.
   declare units?: number
   declare mirrored?: boolean
@@ -126,9 +132,15 @@ export class Cab implements CabState {
     this.adhesion=1
     this.slip=0
     this.sand=0
-    const {score,...state}=initial
+    const {score,coffee,...state}=initial
     Object.assign(this,state)
     this.scorecard=new ShiftTracker(route,score)
+    this.coffee=new Coffee(coffee)
+  }
+  /** The switch of the wipers. They follow the weather again as soon as that is what the driver wants. */
+  switchWipers(weather:string){
+    const wet=needsWipers(weather),on=!(this.wipers??wet)
+    this.wipers=on===wet?undefined:on
   }
   dockingStop(){
     let nearest=-1,distance=Infinity
@@ -205,6 +217,6 @@ export class Cab implements CabState {
   }
   save():CabSave{
     const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
-    return {score:this.scorecard.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
+    return {score:this.scorecard.save(),coffee:this.coffee.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }
