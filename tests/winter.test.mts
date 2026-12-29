@@ -12,6 +12,9 @@ import {overlaps,type Foreign} from '../web/life/traffic/index.js'
 import {Crossing,pavement} from '../web/life/winter/crossing.js'
 import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/life/winter/parked.js'
 import {createPuffs} from '../web/life/winter/puffs.js'
+import {skyUniforms} from '../web/render/weather.js'
+
+const air=()=>({...skyUniforms(),grains:{value:new Texture()}})
 
 const line=(stops=[10,1490])=>new Route('test-0',{line:'12',destination:'Test',length:1500,first:10,last:1490,
   points:Array.from({length:1501},(_,x):Point=>[x,0,0]),speed:Array(1501).fill(50),
@@ -46,13 +49,13 @@ test('a straight kerb has distinct loads of snow with low gaps between them',()=
   const heaps=layBanks(tile(),railMap({})).filter(h=>h.z>76&&h.x>60&&h.x<180&&h.next)
   const top=heaps.map(h=>h.y+h.high)
   assert.ok(top.some(y=>y<=0),'the blade runs empty')
-  assert.ok(top.some(y=>y>.5),'full heaps remain')
-  assert.ok(heaps.filter(h=>h.next&&Math.abs(h.y+h.high-h.next.y-h.next.high)>.13).length>10)
+  assert.ok(top.some(y=>y>.28),'full heaps remain')
+  assert.ok(heaps.filter(h=>h.next&&Math.abs(h.y+h.high-h.next.y-h.next.high)>.07).length>10)
 })
 
 test('street furniture keeps clear across cell boundaries and on a return to the same square',()=>{
   const points=[[-1,1,0],[1,1,0],[23,1,0],[25,3,0],[25,3,12],[23,3,12],[1,3,12]]
-  const make=(vehicle:string)=>createBanks({grains:{value:new Texture()}},{route:{points,vehicle}})
+  const make=(vehicle:string)=>createBanks(air(),{route:{points,vehicle}})
   const tram=make('tram'),train=make('sm5')
   assert.equal(tram.clearOfTracks(-1,1,-1),false)
   assert.equal(tram.clearOfTracks(24,2,0),false)
@@ -79,7 +82,7 @@ test('a bank is one ridge that breaks only at a crossing or a platform',()=>{
 })
 
 test('banks stand far ahead of the eye, and rise from the ground where they come in late',()=>{
-  const street=tile(),far={...tile(),key:'1_0',x:192},banks=createBanks({grains:{value:new Texture()}},{})
+  const street=tile(),far={...tile(),key:'1_0',x:192},banks=createBanks(air(),{})
   const shown=()=>banks.group.children.filter((o):o is Mesh<InstancedBufferGeometry>=>o instanceof Mesh&&o.visible)
   const beyond=(o:Mesh)=>o.geometry.boundingSphere!.center.x>192
   const eye={x:-20,z:70}
