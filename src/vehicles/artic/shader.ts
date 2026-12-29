@@ -139,6 +139,7 @@ const saloon=seen((sum,light)=>{
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
+    const floor=step(4.5,surface).mul(step(.8,dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz))).mul(step(p.y,1.15)).toVar()
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
@@ -194,13 +195,13 @@ const saloon=seen((sum,light)=>{
       sum.mulAssign(ceiling(windows.z,1.5).mul(scuffs(windows.y.sub(.81),.55)))
       // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
-      const floor=step(.8,up).mul(step(p.y,1.15))
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
       sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
     if(!initialLevel.compact){
       const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
-      sum.mulAssign(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)))
+      // The windows reach low enough to light the floor by day.
+      sum.mulAssign(mix(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)),1.5,floor.mul(daylight)))
       sum.addAssign(rgb.mul(coachLight()))
     }
     // Seats occlude the sides of

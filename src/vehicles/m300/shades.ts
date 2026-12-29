@@ -4,8 +4,9 @@ import {evenRows,windowFrom} from '../saloon/window.js'
 import {ceiling as panels,heater,moulding,brushing,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {grain} from '../../render/gpu/grain.js'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
 import {seen,type Shape} from '../../render/gpu/lit.js'
 import {ink,painted} from '../../render/dress.js'
@@ -77,10 +78,15 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7))).mul(scuffs(float(1.1),.6)).mul(panels(float(3.2),1.46))
   const seat=smoothstep(.34,.52,wall.r.sub(wall.g)),steel=smoothstep(.18,.36,wall.g).mul(step(wall.r,wall.b))
   const stripX=spot.x.add(reflected.x.mul(y.sub(3.19).negate()).div(reflected.y.max(.035)))
-  const light=smoothstep(.02,.23,stripX.abs().sub(1.01).abs()).oneMinus()
+  const strip=stripX.abs().sub(1.01).abs(),light=smoothstep(.02,.23,strip).oneMinus()
   const edge=smoothstep(.015,.22,reflected.z.sub(.54).abs()).oneMinus()
-  const polished=wall.mul(select(seat.greaterThan(.1),moulding,select(steel.greaterThan(.1),brushing,1))).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(seat.add(steel)))
+  const metal=wall.mul(select(steel.greaterThan(.1),brushing,1)).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(steel))
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
+  // Years of coats have dulled the shells. A lamp is a haze in which the scratches glint, and the edges have gone pale.
+  const haze=lamp.mul(smoothstep(0,.62,strip).oneMinus()).mul(moulding.sub(1).mul(3.6).add(1)).mul(.085)
+  const rubbed=smoothstep(2.118,2.153,y).max(smoothstep(.535,.56,x).oneMinus().mul(facing.x.abs().oneMinus())).mul(grain(vec2(spot.z.add(spot.x).mul(23),y.mul(31))).mul(.8).add(.2))
+  const shell=mix(wall.mul(moulding),wall.mul(.62).add(vec3(.27,.17,.13)),rubbed.mul(.55)).add(haze).add(edge.mul(.03))
+  const polished=mix(metal,shell,seat)
   const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
       select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base.mul(select(y.greaterThan(3.177).and(y.lessThan(3.212)),lampCover(vec3(1.01,.125,99)),1))))).toVar()
