@@ -100,8 +100,8 @@ const oneself=(room:V3,at:V2,light:V3,soft:F)=>{
   const t=at.add(vec2(0,.5)).div(vec2(.262,.27)).toVar(),body=length(t).sub(1).mul(.262).toVar()
   const shape=min(head,min(neck,body)).toVar(),cover=smoothstep(soft.negate(),soft.add(.012),shape).oneMinus()
   // The lamps hang behind and above, so they catch only the upper edge.
-  const edge=smoothstep(-.034,-.004,shape),above=select(head.lessThan(.004),smoothstep(.1,.9,h.y).mul(strands.mul(.7).add(.5)),smoothstep(.3,.9,t.y))
-  return mix(room,light.mul(vec3(.022,.024,.028).add(vec3(.15,.145,.135).mul(edge).mul(above))),cover.mul(.93))
+  const edge=smoothstep(-.034,-.004,shape),above=select(head.lessThan(.004),smoothstep(.45,1,h.y).mul(strands.mul(.9).add(.25)),smoothstep(.45,.95,t.y))
+  return mix(room,light.mul(vec3(.022,.024,.028).add(vec3(.1,.096,.09).mul(edge).mul(above))),cover.mul(.93))
 }
 
 /** A window from inside. By day it is clear, with the smears of hands and foreheads against the sun. After dark it mirrors
