@@ -133,8 +133,10 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
     }),.011,6)
   })
 }
-/** The edge of the roof, and a blind that is pulled down a hand's breadth. */
+/** The edge of the roof, and a blind that is pulled down a hand's breadth. A phone held upright sees so far up that both would hide
+ * a fifth of the picture, so small steps leave them out. */
 export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceiling=top+.034){
+  if(initialLevel.compact)return
   const n=16,edge=panes[0]
   const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
   kit.use(ink,GRAINED)
@@ -147,8 +149,8 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
     const [x,y,z]=at((i/8*2-1)*edge,top-.032)
     return [x,y,z+.014]
   }),.011,6,2)
-  // On a phone held upright the eye is higher, and the blind would hide the street. Below a low window frame it stays up.
-  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(initialLevel.compact||top-driverSeat.y<.68?.075:.208)
+  // Below a low window frame the blind stays up.
+  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)
   kit.tube([[-w-.03,top-.045,z],[w+.03,top-.045,z]],.021,14)
   kit.use(0x34383b,CLOTH,1)

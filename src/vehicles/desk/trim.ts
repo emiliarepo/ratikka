@@ -97,7 +97,8 @@ const surface=Fn(()=>{
   const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
   const lit:F=isKind(LAMP).select(worn,0)
   const glow=base.mul(lit).mul(mix(.55,.2,smoothstep(.1,.5,windowSun)))
-  if(initialLevel.compact)return base.mul(soft.add(simple)).add(glow)
+  // Without mirrors in the plastic the desk of a phone needs more of the plain daylight.
+  if(initialLevel.compact)return base.mul(soft.mul(skyLight.mul(1.1).add(1)).add(simple)).add(glow)
   const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
   // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
   const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
