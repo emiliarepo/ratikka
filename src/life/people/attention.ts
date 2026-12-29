@@ -19,6 +19,8 @@ export interface Scene {trams:readonly (Place&{uid:string;speed:number})[];walke
 interface Mind {
   /** Head turn to the left and nod up now, how fast they change, and how much they count next to idle glances. */
   turn:number;nod:number;spin:number;tip:number;share:number
+  /** How far the eyes are turned in the head. */
+  eyes:number
   /** What they have noticed, when they turn to it, and when they lose interest. */
   what?:Notice;from:number;until:number
   /** What they have seen enough of, and until when. */
@@ -29,6 +31,8 @@ interface Mind {
 const FAR=1.2,SEEN=46
 /** Rate of the spring that moves the head, per second. */
 const RATE=8
+/** The eyes set out this many seconds before the head, turn at most so far, and take over while the head is on its way. */
+const AHEAD=.16,ROLL=.5
 
 /** People notice what happens around them, each after a moment of their own. Nobody stares, and nobody keeps looking at a stranger. */
 export function createAttention(){
@@ -65,7 +69,7 @@ export function createAttention(){
       if(p.look||p.aboard||p.pose==='cycle'||(p.x-eye.x)**2+(p.z-eye.z)**2>SEEN**2)continue
       const lot=seed(id+4409)
       let m=minds.get(id)
-      if(!m)minds.set(id,m={turn:0,nod:0,spin:0,tip:0,share:0,from:0,until:0,bored:clock+lot%5,seen:0})
+      if(!m)minds.set(id,m={turn:0,nod:0,spin:0,tip:0,share:0,eyes:0,from:0,until:0,bored:clock+lot%5,seen:0})
       m.seen=round
       const to=(n:Notice)=>angle(p.yaw,Math.atan2(p.x-n.x,p.z-n.z)),waits=p.watch!==undefined
       // A quarter of the people looks round in each update.
@@ -105,8 +109,10 @@ export function createAttention(){
         ;[m.turn,m.spin]=ease(m.turn,m.spin,on?turn:m.turn)
         ;[m.nod,m.tip]=ease(m.nod,m.tip,on?nod:m.nod)
         m.share=mix(m.share,on?1:0,-Math.expm1(-(on?5:2.2)*dt))
+        const sees=what&&m.what===what&&clock>=m.from-AHEAD
+        m.eyes=mix(m.eyes,sees?clamp(to(what)-m.turn*m.share,-ROLL,ROLL):0,-Math.expm1(-32*dt))
       }
-      if(m.share>.004)p.heed=[m.turn,m.nod,m.share]
+      if(m.share>.004||Math.abs(m.eyes)>.01)p.heed=[m.turn,m.nod,m.share,m.eyes]
     }
     if(round%128===0)for(const [id,m] of minds)if(m.seen<round-1)minds.delete(id)
   }

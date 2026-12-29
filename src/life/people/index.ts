@@ -52,7 +52,7 @@ export interface StreetPerson extends MovingActor {
   /** Head turn to the left and nod up, in radians, in place of idle glances. */
   look?:readonly [turn:number,nod:number]
   /** The same for something they have noticed, and how much of it shows over idle glances, from 0 to 1. */
-  heed?:readonly [turn:number,nod:number,share:number]
+  heed?:readonly [turn:number,nod:number,share:number,eyes?:number]
   /** Where the tram that somebody waits for will come from. */
   watch?:Position
   /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */

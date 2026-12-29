@@ -1,38 +1,73 @@
-import type {Matrix4} from 'three'
+import {BufferGeometry,Color,Float32BufferAttribute,TorusGeometry,type Matrix4} from 'three'
 import type {StreetPerson} from './index.js'
 import type {Part} from './kit.js'
 
-const bags=[0xfaf8ec,0xf6c72e,0xb87a46,0x307664,0xe6d4ad]
+const bags=[0xe9e6dc,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
 
 export function shopping(p:StreetPerson){
   p.routine='shopping'
   const item=purchase(p.id)
-  p.hands=item===0||item===1?undefined:item<5?{right:[.35,.86,-.09],left:[-.35,.86,-.09]}:
-    item%2?{right:[.35,.86,-.09]}:{left:[-.35,.86,-.09]}
+  p.hands=item===0||item===1?undefined:item<5?{right:[.3,.86,-.09],left:[-.3,.86,-.09]}:
+    item%2?{right:[.3,.86,-.09]}:{left:[-.3,.86,-.09]}
+}
+
+/** A paper bag that hangs from a hand at its middle: open above, with folded sides and a square bottom. */
+function paper(){
+  const at:number[]=[],tone:number[]=[]
+  const quad=(a:number[],b:number[],c:number[],d:number[],ink:number,low=ink)=>{
+    at.push(...a,...b,...c,...a,...c,...d)
+    for(const t of [ink,ink,low,ink,low,low])tone.push(t,t,t)
+  }
+  // Height, half depth across the walk, half width along it, and how far the narrow sides fold in.
+  const rows=[[.335,.056,.157,.034],[.17,.076,.166,.016],[.03,.074,.163,.004],[0,.068,.156,0]]
+  const ring=([y,x,z,fold]:number[])=>[[x,-z],[0,fold-z],[-x,-z],[-x,0],[-x,z],[0,z-fold],[x,z],[x,0]].map(([u,v],i)=>[u*(i%4===3?1.09:1),y,v])
+  const shade=[.9,.72,1,.97,.72,.9,1,.97]
+  for(let j=0;j<3;j++){
+    const a=ring(rows[j]),b=ring(rows[j+1])
+    for(let i=0;i<8;i++){
+      const k=(i+1)%8
+      quad(a[k],a[i],b[i],b[k],shade[i]*(j===1?1:.95),shade[i]*(j===2?.72:1))
+      // The inside of the rim, dark towards the bottom.
+      if(!j)quad(a[i],a[k],b[k],b[i],.5,.12)
+    }
+  }
+  const foot=ring(rows[3])
+  quad(foot[0],foot[2],foot[4],foot[6],.5)
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(at,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(tone,3))
+  geometry.setIndex(Array.from({length:at.length/3},(_,i)=>i))
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 export function errands(part:Part){
+  const bag=part(24,({add})=>{
+    add(paper())
+    for(const x of [-.05,.05])add(new TorusGeometry(.052,.0035,4,10,Math.PI).scale(1,1.65,1),new Color(.7,.7,.7),x,.33,0,0,Math.PI/2,x*-4.4)
+  })
   const box=part(64,({box})=>box(0xffffff,0,0,0,1,1,1))
   const steel=0x5d686b,red=0xe63326
-  return (base:Matrix4,p:StreetPerson,time:number)=>{
+  /** `swing` is how far the right hand is in front of its place, in metres. */
+  return (base:Matrix4,p:StreetPerson,time:number,swing=0)=>{
     switch(p.routine){
       case 'shopping':{
         const item=purchase(p.id)
         if(item<2)break
         for(const side of [-1,1]){
           if(side<0?!p.hands?.left:!p.hands?.right)continue
-          const x=side*.35,ink=bags[(item+side+((p.id>>>5)%5))%5]
-          if(item===10){
-            box(base,0xc79962,x,.7,-.09,0,0,0,.24,.25,.95)
-            box(base,0xeee7d9,x,.7,-.09,0,0,0,.245,.255,.07)
+          const x=side*.3,ink=bags[(item+side+((p.id>>>5)%5))%5],z=-.09-side*swing
+          if(item===10&&p.id&8){
+            box(base,0xc79962,x,.72,z,0,0,0,.17,.18,.4)
+            box(base,0xeee7d9,x,.72,z,0,0,0,.174,.184,.045)
             continue
           }
-          box(base,ink,x,.55,-.09,0,0,0,.24,.4,.37)
-          for(const s of [-1,1])box(base,ink,x,.8,-.09+s*.048,s*-.72,0,0,.028,.17,.025)
+          // The bag follows the hand a moment later.
+          bag(base,ink,x,.445,z+side*swing*.55,side*swing*1.3,.06*side,0)
           if(item===11){
-            box(base,0x436d29,x,.91,-.17,0,0,0,.035,.43,.035)
-            for(const s of [-1,1])box(base,0x619635,x,1.04,-.17+s*.09,s*.87,0,0,.13,.29,.085)
+            // The end of a loaf looks out.
+            box(base,0xb98246,x,.77,z-.06,.09,0,-.05,.056,.34,.056)
           }
         }
         break

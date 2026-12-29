@@ -1,9 +1,11 @@
-import {blend,bones,bump,curve,ease,ink,lerp,shade,type Clay,type Ink,type Skin,type XYZ} from './clay.js'
+import {blend,bones,bump,curve,ease,gazing,ink,lerp,shade,type Clay,type Ink,type Skin,type XYZ} from './clay.js'
 import type {Look} from './look.js'
 
 /** Where the head turns, from the ground of a person who stands straight. */
 export const headPivot:XYZ=[0,1.483,-.036]
-const onHead:Skin=[bones.head,bones.torso,0]
+const onHead:Skin=[bones.head,bones.torso,0],onEyes:Skin=[gazing.eyes,bones.head,0],onLids:Skin=[gazing.lids,bones.head,0]
+/** Height of the eyes over the pivot of the head. */
+export const EYES=.1135
 
 // Height above the chin, half width, front and back, all in metres of an adult.
 const skull=curve([[.241,.004,.004,.004],[.236,.026,.026,.036],[.222,.049,.053,.069],[.198,.066,.074,.093],[.168,.0735,.086,.1],[.135,.0745,.0895,.1],
@@ -73,7 +75,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     let c=skin
     if(!back){
       c=blend(c,flush,.78*bump(Math.abs(x),.043,.022)*bump(y,.083,.021)+.5*bump(x,0,.014)*bump(y,.087,.009))
-      c=blend(c,deep,.72*bump(Math.abs(x),.0315,.017)*bump(y,.112,.014)+.55*bump(x,0,.019)*bump(y,.076,.004))
+      c=blend(c,deep,.72*bump(Math.abs(x),.0315,.017)*bump(y,.112,.014)+.12*bump(x,0,.019)*bump(y,.076,.004))
       if(rough)c=blend(c,ink(look.browInk),rough*ease((.076-y)/.02)*(1-.75*bump(x,0,.017)*bump(y,.066,.006)))
       if(old)c=shade(c,1-old*(.14*bump(Math.abs(x),.031,.012)*bump(y,.098,.005)+.16*bump(Math.abs(x),.03+(.07-y)*.35,.006)*bump(y,.066,.014)+.07*Math.abs(Math.sin(x*190+y*330))*Number(y>.02)))
     }
@@ -93,9 +95,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const hairline=look.hat!=='none'?.157:look.hair==='fringe'?.145:bald?.29:.181
     const awning=ease((y-hairline+.032)/.043)
     const wing=bump(a,.013,.007)*bump(y,.092,.017)
-    const value=1-.29*socket-.48*nostril-.27*bump(y,.039,.006)*bump(x,0,.021)
-      -.35*jaw-.25*temple+.17*cheek+.18*bridge-.18*hollow-.29*awning-.24*wing
-    const warm=cheek*.13+wing*.07+nostril*.11+temple*.06
+    const value=1-.29*socket-.08*nostril-.27*bump(y,.039,.006)*bump(x,0,.021)
+      -.35*jaw-.25*temple+.17*cheek+.18*bridge-.18*hollow-.29*awning-.1*wing
+    const warm=cheek*.09+wing*.05+nostril*.09+temple*.04
     return [c[0]*(value+warm),c[1]*value,c[2]*(value-.46*warm+.08*hollow)]
   }
   // Skin.
@@ -114,26 +116,25 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     clay.sheet([points.map(([x,t],i)=>clay.vertex(put(on(x,t,at(i))),colour,onHead)),
       points.map(([x,,b],i)=>clay.vertex(put(on(x,b,at(i)*.6)),colour,onHead))],false)
   }
-  const fold=(points:readonly (readonly [x:number,top:number,bottom:number])[],above:number,below:number,colour:Ink)=>{
-    clay.sheet([points.map(([x,t])=>clay.vertex(put(on(x,t,above)),colour,onHead)),points.map(([x,,b])=>clay.vertex(put(on(x,b,below)),colour,onHead))],false)
+  const fold=(points:readonly (readonly [x:number,top:number,bottom:number])[],above:number,below:number,colour:Ink,upper=onHead,lower=onHead)=>{
+    clay.sheet([points.map(([x,t])=>clay.vertex(put(on(x,t,above)),colour,upper)),points.map(([x,,b])=>clay.vertex(put(on(x,b,below)),colour,lower))],false)
   }
-  const disc=(cx:number,cy:number,w:number,h:number,n:number,lift:number,dome:number,colour:Ink,edge=colour,flat=false)=>{
-    const z=on(cx,cy,0)[2]
-    const p=(x:number,y:number,d:number):XYZ=>flat?[x,y,z-lift-d]:on(x,y,lift+d)
+  const disc=(cx:number,cy:number,w:number,h:number,n:number,lift:number,dome:number,colour:Ink,edge=colour,skin=onHead)=>{
+    const p=(x:number,y:number,d:number)=>on(x,y,lift+d)
     clay.lid(Array.from({length:n},(_,i)=>{
       const a=i*2*Math.PI/n
-      return clay.vertex(put(p(cx+w*Math.sin(a),cy+h*Math.cos(a),0)),edge,onHead)
-    }).reverse(),put(p(cx,cy,dome)),colour,onHead,true)
+      return clay.vertex(put(p(cx+w*Math.sin(a),cy+h*Math.cos(a),0)),edge,skin)
+    }).reverse(),put(p(cx,cy,dome)),colour,skin,true)
   }
   // Hair or a cloth over the ears.
-  const hidden=earless(look)||['headscarf','earflaps','towel'].includes(look.hat)
-  if(detail)for(const side of [-1,1]){
-    const x=side*.0312,y=.1135,h=.0069*face.eyes,w=.0143*face.eyes,n=near?12:6
-    if(look.eyesClosed){disc(x,y,w,.0013,n,.002,.001,ink(0x412e29));continue}
+  const hidden=earless(look)||['headscarf','earflaps','towel','hood'].includes(look.hat)
+  if(detail)for(const side of [-1,1])clay.of('hard',()=>{
+    const x=side*.0312,y=EYES,h=.0069*face.eyes,w=.0143*face.eyes,n=near?12:6
+    if(look.eyesClosed){disc(x,y,w,.0013,n,.002,.001,ink(0x412e29));return}
     disc(x,y,w,h,n,.0012,.0042,ink(0xe9e1d7),ink(0xb59788))
-    disc(x-side*.0006,y+.0002,.0064*face.eyes,h*.92,near?10:6,.0042,.0014,shade(ink(look.iris),1.1),shade(ink(look.iris),.45))
+    disc(x-side*.0006,y+.0002,.0064*face.eyes,h*.92,near?10:6,.0042,.0014,shade(ink(look.iris),1.1),shade(ink(look.iris),.45),onEyes)
     if(near){
-      disc(x-side*.0006,y+.0002,.0029,.0029,8,.0058,.0002,ink(0x0c0a0a))
+      disc(x-side*.0006,y+.0002,.0029,.0029,8,.0058,.0002,ink(0x0c0a0a),undefined,onEyes)
       disc(x+.0019,y+.0015,.00145,.00145,6,.0065,0,ink(0xffffff))
     }
     const segs=near?11:3
@@ -146,10 +147,10 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const open=lerp(.57,.91,face.lids)-.16*old,lash=.0011+(look.form>.5?.0007:0)
     if(near){
       fold(arc(1.44,1,.0026,.001,w*1.07),.0008,.005,shade(flush,.58))
-      fold(arc(1,open,.001,0,w*1.07),.005,.0063,blend(skin,flush,.3))
+      fold(arc(1,open,.001,0,w*1.07),.005,.0063,blend(skin,flush,.3),onHead,onLids)
       disc(side*.0105,.078,.0035,.0018,9,.0015,.0006,shade(skin,.23),shade(flush,.55))
-    }else fold(arc(1.12,open,.0022,0,w*1.07),.0012,.0063,shade(skin,.88))
-    fold(arc(open,open,lash*.6,-lash*.4,w*1.03),.0066,.0066,ink(0x2a1d18))
+    }else fold(arc(1.12,open,.0022,0,w*1.07),.0012,.0063,shade(skin,.88),onHead,onLids)
+    fold(arc(open,open,lash*.6,-lash*.4,w*1.03),.0066,.0066,ink(0x2a1d18),onLids,onLids)
     if(near)fold(arc(-.74,-1.25,0,-.0022,w*1.02),.0046,.0006,shade(flush,.83-.08*old))
     // Brow.
     const lift=.0008+face.brow*.0012,full=(look.form>.5?.0024:.0034)+face.brow*.001,k=near?6:3
@@ -157,8 +158,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const t=i/(k-1),mid=.1295+.0068*Math.sin(Math.PI*(.04+.8*t)),thick=full*(1-.72*t*t)
       return [side*(.0135+.035*t),mid+thick,mid-thick]
     }).sort((a,b)=>a[0]-b[0]),.0022+lift,blend(ink(look.browInk),skin,.09))
-    if(!hidden)ear(side)
-  }
+    if(!hidden)clay.of('skin',()=>ear(side))
+  })
   function ear(side:number){
     const n=near?14:5,at=skullSide(.104),lobe=(k:number,out:number,colour:Ink)=>Array.from({length:n},(_,i)=>{
       const a=i*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a)
@@ -191,7 +192,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     for(const side of [-1,1])fold([[side*.0195,.0775,.0757],[side*.026,.068,.0662],[side*.0305,.055,.0538]].map(([x,t,b]):[number,number,number]=>[x,t,b]).sort((a,b)=>a[0]-b[0]),.0009,.0009,line)
     if(old>.4)for(const y of [.151,.1615])fold([-.03,-.012,.012,.03].map((x):[number,number,number]=>[x,y+.0006-x*x*2,y-.0006-x*x*2]),.0008,.0008,line)
   }
-  if(look.beard!=='none'&&look.beard!=='stubble'&&detail)beard()
+  if(look.beard!=='none'&&look.beard!=='stubble'&&detail)clay.of('hair',beard)
   function beard(){
     const full=look.beard==='full',colour=ink(look.browInk),n=near?13:7
     const lip=Array.from({length:near?7:3},(_,i):[number,number,number]=>{
@@ -215,9 +216,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   // Directions for hair and hats, evenly spread from the front round to the front.
   const many=near?32:detail?16:8,turns=Array.from({length:many},(_,i)=>{const a=i*2*Math.PI/many;return a>Math.PI+1e-6?a-2*Math.PI:a})
   const rim=turns.map(a=>towards(a,face.width))
-  hair()
-  hats()
-  glasses()
+  clay.of('hair',hair)
+  clay.of('cloth',hats)
+  clay.of('hard',glasses)
 
   /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free. */
   function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false,sweep=0){
@@ -313,6 +314,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         if(tucked&&far>1.05&&far<1.75)t*=.45
       }
       t-=(long||medium?.009:.005)*parting(a)*ease((y-.13)/.05)
+      if(look.hat==='hood')t=Math.min(t,.008)
       if(covered&&y>.1)t=Math.min(t,long||medium?y<.15?.014:.007:.004)
       // Thin towards the hairline, so that it grows out of the skin.
       return Math.max(.0012,t*(far<1||!long&&!medium&&!free?1-.72*ease((v-.78)/.22):1))
@@ -349,6 +351,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         clay.sheet(layer,false)
       }
     }
+    // The rest of the hair is inside the hood.
+    if(look.hat==='hood')return
     if(h==='bun')knot(0,covered?.075:.185,covered?.115:.105,.036,shade(locks,.95))
     if(h==='ponytail'){
       const high=covered?.08:.165
@@ -382,18 +386,26 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const hem=slope(.166,.118,.092)
       shell(ribbed,hem,(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
       band(a=>hem(a)+.032,.036,.0125,trim)
-      if(hat==='pompom')knot(0,.288,.01,.032,ink(0xf0ebe2))
+      if(hat==='pompom')knot(0,.279,.01,.04,ink(0xf0ebe2))
     }else if(hat==='earflaps'){
       shell(()=>main,a=>Math.abs(a)<.95?.17:Math.abs(a)<2.05?.02:.075,()=>.017,rows)
       band(a=>a<.95?.205:.17,.036,.026,ink(0xd9cdb8))
     }else if(hat==='headscarf'){
-      shell((_,v)=>shade(main,1.05-.12*v),at=>{const a=Math.abs(at);return lerp(lerp(.188,.16,ease((a-.35)/.5)),-.005,ease((a-.86)/.24))},(a,v)=>.009+.007*Math.sin(Math.PI*Math.min(1,v))+.003*Math.cos(a*3),rows+2)
-      // Wrapped round the neck and under the chin.
-      const m=near?16:detail?10:6
-      clay.sheet([[.012,.05,.052,.9],[.002,.066,.07,1.02],[-.035,.078,.076,.94],[-.075,.1,.084,1],[-.11,.112,.09,.86]].map(([y,w,d,c],j)=>Array.from({length:m},(_,i)=>{
-        const a=i*2*Math.PI/m,slant=.012*Math.sin(a+.6)*Math.min(1,j)
-        return clay.vertex(put([w*Math.sin(a),y+slant,.012-d*Math.cos(a)]),shade(main,c),hung(y-.02))
+      // It lies close along the cheeks, folds fan out from under the chin, and one end is thrown round the neck.
+      const pleat=(a:number,v:number)=>Math.sin(9*Math.abs(a)-7*v)*ease((v-.35)/.4)
+      shell((i,v)=>shade(main,1+.13*pleat(turns[i],v)-.1*v),at=>{const a=Math.abs(at);return lerp(lerp(.19,.165,ease((a-.3)/.4)),-.004,ease((a-.62)/.36))},
+        (a,v)=>.007+.007*Math.sin(Math.PI*Math.min(1,v))+.004*pleat(a,v)+.012*ease((Math.abs(a)-1.6)/.8)*ease((v-.4)/.4),rows+3,.241,1.3,.028)
+      const m=near?20:detail?10:6
+      clay.sheet([[.05,.062,.078,.045,.6],[.043,.078,.09,.046,1.06],[.012,.084,.09,.038,1.1],[-.03,.086,.086,.024,.88],[-.05,.1,.092,.02,1.06],[-.09,.124,.102,.02,1],[-.124,.144,.108,.02,.88],[-.15,.138,.1,.02,.6]].map(([y,w,d,low,c],j)=>Array.from({length:m},(_,i)=>{
+        // Up over the jaw at the sides, and under the chin in front.
+        const a=i*2*Math.PI/m,late=Math.min(1,j/3),turn=5*a+j*1.7,fold=1+.035*Math.sin(turn)*late,front=Math.max(0,Math.cos(a))
+        return clay.vertex(put([w*fold*Math.sin(a),y-low*front**.7+.016*Math.sin(a+.6)*late,.012-d*fold*Math.cos(a)]),shade(main,c*(.96+.1*Math.sin(turn))),hung(y-.03))
       })),true)
+    }else if(hat==='hood'){
+      // Open round the face with a peak over the brow, roomy behind, and down into the collar.
+      const peak=(a:number,v:number)=>.026*bump(Math.abs(a),0,.6)*ease((v-.55)/.45)
+      shell((i,v)=>shade(main,(1+.06*Math.sin(6*turns[i]+5*v))*(1-.12*bump(Math.abs(turns[i]),0,.03))),at=>{const a=Math.abs(at);return lerp(lerp(.2,.17,ease((a-.3)/.4)),lerp(-.012,-.05,ease((a-1)/.6)),ease((a-.66)/.34))},
+        (a,v)=>.021+.012*Math.sin(Math.PI*Math.min(1,v))+peak(a,v)+.018*ease((Math.abs(a)-1.7)/.9)*bump(v,.55,.3)+.003*Math.sin(5*a+6*v),rows+2,.241,1.35,.05,true)
     }else if(hat==='towel'){
       shell((i)=>shade(ink(0xf3efe6),i%2?.93:1),slope(.17,.12,.075),(a,v)=>.022+.02*Math.sin(Math.PI*v*.8)+.006*Math.sin(a*2+v*5),rows)
       knot(.01,.29,.02,.04,ink(0xe4ddcf))
