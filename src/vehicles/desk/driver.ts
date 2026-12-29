@@ -351,7 +351,7 @@ export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,tr
     blades=[]
     car?.traverse(o=>{
       if(o instanceof Cab)cabs.push(o)
-      else if(o.name==='Wipers')blades.push(o)
+      else if(o.name==='Wipers'||o.name==='Wiper')blades.push(o)
     })
   }
   if(!car||!camera)return driver.sit()

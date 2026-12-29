@@ -6,8 +6,9 @@ same places here. Numbers count from the tip of the tram.
 import math
 
 import bmesh
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
+from cab import both, frame, mixed, put, screw, smooth, spread
 from kit import cut, edit, lathe, mesh, mirrored, move, net, prism, round_edges, sheet, slab, tube
 
 REACH = .16
@@ -25,17 +26,6 @@ LOOKS = {
     'right': dict(eye=(.25, 1.75, 1.35), aim=(.68, 1.42, .72), fov=44, light=(1, .55, -.35)),
     'middle': dict(eye=(.1, 1.72, 1.32), aim=(.17, 1.47, .78), fov=34),
 }
-
-
-def frame(at, tilt, turn=0):
-    """The same frames as in the code of the cab: tilted around the axis across the car, then turned around the upright one."""
-    return Matrix.Translation(at) @ Euler((tilt, turn, 0)).to_matrix().to_4x4() if not turn else \
-        Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(tilt, 4, 'X')
-
-
-def put(o, matrix):
-    o.data.transform(matrix)
-    return o
 
 
 def sweep(x):
@@ -65,36 +55,9 @@ def on_wing(o, side):
     return edit(o, bend)
 
 
-def mixed(a, b, t):
-    return a+(b-a)*t
-
-
-def smooth(low, high, x):
-    t = min(1, max(0, (x-low)/(high-low)))
-    return t*t*(3-2*t)
-
-
-def both(make):
-    """A shape for the right, and its mirror image for the left."""
-    right = make()
-    return [right, mirrored(right)]
-
-
-def spread(low, high, step):
-    n = max(1, round((high-low)/step))
-    return [mixed(low, high, i/n) for i in range(n+1)]
-
-
 def droop(x):
     """The hood over the screens comes down a little at its ends."""
     return .016*max(0, (abs(x)-CHEEK+.119)/.12)**3 if abs(x) < CHEEK+.004 else .016
-
-
-def screw(at, r=.0034):
-    """The head of a socket screw, with its hexagon."""
-    head = lathe([(r, -.001), (r, .0009), (r-.0005, .0014), (.0021, .0014), (.0018, .0011)], 'screw', (0, 0, 1), steps=16)
-    socket = lathe([(.0019, .0012), (.0017, -.0004), (0, -.0004)], 'hole', (0, 0, 1), steps=6)
-    return [move(o, (at[0], at[1], at[2] if len(at) > 2 else 0)) for o in (head, socket)]
 
 
 # The body.
