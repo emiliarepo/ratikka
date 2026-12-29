@@ -23,7 +23,7 @@ node qa/phone.mjs --device UDID --runs 3
 | `fast` | A minute at 8×, then back |
 | `map` | Opens and closes the map five times during the ride |
 | `reload` | Reloads in the middle of a ride and continues it |
-| `outside` | Line 12 from the outside on a winter night: a minute at 4× while a finger turns and tilts the view. Only runs when asked for with `--only outside` |
+| `outside` | Line 12 from the outside on a winter night: a minute at 4× while a finger turns and tilts the view |
 
 The `outside` part is the heaviest ride for the graphics memory. Safari ends the graphics of a page at about 300 MB, and the picture then stays black. Use it for changes to shapes, pictures, shaders or the sharpness.
 
