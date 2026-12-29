@@ -237,10 +237,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const tidy=async()=>{if(limitedMemory)await collect()}
   // Often while a journey loads, now and then while somebody plans one or rides.
   let busy=!launch
+  /** Nothing on the way that a short stop of the picture would spoil. */
+  let calm=()=>true
   if(launch)void launch.then(()=>{busy=true})
   if(limitedMemory){
     keepTidy(()=>busy?100:1500)
-    sweep(20000)
+    sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
   const getBytes=(name:string)=>patiently(async()=>{
@@ -609,6 +611,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   stopRegional?.()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
+  calm=()=>game.paused||!game.walking&&Math.abs(game.train.speed)<.05
   function showDepartures(source:Departures){
     city.rata?.showDepartures(source)
     city.terminus.showDepartures(routes,source)
