@@ -161,9 +161,48 @@ def test_misread_bank_leaves_the_bridge_out():
     assert not build(*APPROACH, BRIDGE, land=land)
 
 
+def test_a_bridge_from_the_side_of_a_pavement_reaches_the_door_above_a_courtyard():
+    side = way('path', [(0, -20), (0, 0), (0, 20)], highway='footway', footway='sidewalk')
+    link = way('door', [(7, 0), (0, 0)], highway='footway', bridge='yes')
+    houses = Layer([Feature('house', sh.box(7, -5, 20, 5), {})])
+    ways = Layer([side, link])
+    decks = road_decks.build(ways, NONE, Land(), NONE, buildings=houses)
+    assert np.allclose(road_decks.run(decks, [[0, 0], [7, 0]]), 10)
+    assert not road_decks.build(ways, NONE, Land(), NONE, buildings=NONE)
+    beyond = way('yard', [(7, 0), (15, 0)], highway='footway')
+    through = Layer([side, link, beyond])
+    assert road_decks.levels(through, [link], NONE, Land(), buildings=houses) == (
+        road_decks.levels(through, [link], NONE, Land(), buildings=NONE))
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_sidewalk_stays_open_and_the_lower_path_has_headroom(reverse):
+    side = way('side', [(0, -20), (0, 0), (0, 20)], highway='footway', footway='sidewalk')
+    ends = [(7, 0), (0, 0)]
+    link = way('door', ends[::-1] if reverse else ends, highway='footway', bridge='yes')
+    houses = Layer([Feature('house', sh.box(7, -5, 20, 5), {})])
+    yard = way('yard', [(5, -10), (5, 10)], highway='footway')
+    land = Land()
+    land.h[:, 65] = 8
+    ways = Layer([side, link, yard])
+    deck, = road_decks.build(ways, NONE, land, NONE, buildings=houses)
+    assert deck.ends == (reverse, not reverse)
+    assert deck.g.bounds[0] == pytest.approx(0)
+    assert grade(deck.get('axis'), np.array([[5, 0]]))[0]-deck.get('depth') >= 8+2.1
+    rim = deck.get('rim')
+    rails = [sh.LineString([(a[0], a[2]), (b[0], b[2])]) for a, b in zip(rim, rim[1:]) if a[3]]
+    assert rails and all(g.distance(side.g) > 1 for g in rails)
+    land.h[:, 65] = 9
+    assert not road_decks.build(ways, NONE, land, NONE, buildings=houses)
+    stair = way('steps', [(5, 0), (5, 10)], highway='steps')
+    assert not road_decks.build(Layer([side, link, stair]), NONE, Land(), NONE, buildings=houses)
+    cycle = way('cycle', list(side.g.coords), highway='cycleway')
+    assert not road_decks.build(Layer([cycle, link]), NONE, Land(), NONE, buildings=houses)
+
+
 def test_catalogue_counts_every_member(monkeypatch):
     monkeypatch.setattr('compiler.corridor.entrances', dict)
-    city = SimpleNamespace(ways=Layer([*APPROACH, BRIDGE]), streets=NONE, land=Land(), crossings=NONE, bridges=NONE,
+    city = SimpleNamespace(ways=Layer([*APPROACH, BRIDGE]), buildings=NONE, streets=NONE, land=Land(), crossings=NONE, bridges=NONE,
                            shore=SimpleNamespace(runs={}), counts={})
     road_decks.prepare(city)
     assert list(city.shore.runs) == ['bridge'] and city.counts['road_decks'] == len(city.crossings)
