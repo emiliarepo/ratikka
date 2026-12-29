@@ -17,5 +17,5 @@ export function upright(aspect:number,fov:number,[half,up,glass]:Sight){
   const tall=clamp((.82-aspect)/.36,0,1),lift=tall*clamp(up-.37,0,.28),back=tall*.12,tilt=tall*.55,pitch=tilt-driverSeat.pitch
   const far=(down+lift)*Math.sin(pitch)+(ahead+back)*Math.cos(pitch),wide=Math.max(Math.tan(fov/2/degrees),half/far/aspect)
   const edge=Math.tan(Math.atan((up-lift)/(glass+back))+pitch-.03)
-  return {lift,back,tilt,fov:2*Math.atan(wide)*degrees,shift:tall*clamp((1-edge/wide)/2,-.31,.135)}
+  return {lift,back,tilt,fov:2*Math.atan(wide)*degrees,shift:clamp((1-edge/wide)/2,-.31*tall,Math.min(.135,.3*tall))}
 }
