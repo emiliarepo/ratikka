@@ -362,19 +362,19 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     rise.assign(attribute<'float'>('rise','float'))
     return positionLocal
   })()
+  // Unfold the steep faces, or the grain would run down them in streaks.
+  const spread=at.xz.add(normalWorldGeometry.xz.mul(rise.mul(-1.4).add(.65)))
   material.colorNode=Fn(()=>{
-    // Unfold the steep faces, or the grain would run down them in streaks.
-    const spread=at.xz.sub(normalWorldGeometry.xz.mul(rise).mul(1.4)).toVar()
     const coarse=sample(spread.mul(2.3/256*8)).x.toVar(),fine=sample(spread.mul(19/256*4)).y
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
     // The wheels throw grit and slush against the foot of a bank, and the plough turns some of it into the crest.
-    const spatter=coarse.mul(.13).add(fine.mul(.05)).sub(.09),old=sample(at.xz.mul(.37/256*8)).z.toVar()
-    const dirt=smoothstep(.06,.4,rise.add(spatter.mul(1.7))).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
+    const spatter=coarse.mul(.22).add(fine.mul(.085)).sub(.153),old=sample(at.xz.mul(.37/256*8)).z.toVar()
+    const dirt=smoothstep(.06,.4,rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
     return mix(tone,vec3(.215,.19,.162).mul(coarse.mul(.7).add(.62)),dirt)
   })()
   if(heaped)material.normalNode=Fn(()=>{
-    const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(46/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(15/256))).sub(1) as V3
+    const crumb=sample(spread.mul(46/256)).add(sample(spread.mul(15/256))).sub(1) as V3
     // The lumps move the corners, so half of the light follows the broken faces. Phones have too few corners for that.
     const smooth=normalize(normalViewGeometry),across=cross(dFdx(positionView),dFdy(positionView)).toVar()
     const face=initialLevel.compact?smooth:normalize(smooth.sub(normalize(across).mul(sign(dot(across,positionView)))))
