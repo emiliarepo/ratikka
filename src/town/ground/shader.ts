@@ -281,6 +281,8 @@ export function createGround(u:GroundUniforms){
     const kerbstone=stone&&{here:id.equal(12).and(stone.close).toVar(),
       cell:vec2(select(abs(stone.towards.x).greaterThan(abs(stone.towards.y)),p.y,p.x).div(KERBSTONE.x),stone.off.mul(1.8).add(.35)).toVar()}
     const albedo=base.toVar(),recess=float(0).toVar()
+    // How far a crack in asphalt gapes, and which way its sides lean.
+    const crack=initialLevel.compact?null:{gape:float(0).toVar(),lean:vec2(0).toVar()}
     const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
@@ -414,12 +416,29 @@ export function createGround(u:GroundUniforms){
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
             const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
             const drawn=max(one.x,two.x.mul(.8)).toVar()
-            // Close by, a texel is wider than a crack. Keep only its dark middle there.
-            const line=mix(smoothstep(.23,.61,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
+            // Close by, a texel is wider than a crack. Keep only its dark middle there, and off phones only what the grains leave open.
+            const rim=initialLevel.compact?null:g.sub(.5).mul(.35).add(speck.sub(.5).mul(.22)).toVar(),gapes=(d:F)=>rim?smoothstep(.42,.66,d.add(rim)):smoothstep(.23,.61,d)
+            const line=mix(gapes(drawn),min(1,drawn.mul(rim?.6:1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).add(two.y.sub(128/255).mul(dry).mul(.67)).mul(old).clamp(-.31,.27).toVar()
             const oil=smoothstep(.49,.81,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(mix(polish,polish.oneMinus(),dry))
-            // Old tar is worn grey by the tyres. It shows by its smooth skin more than by its colour.
-            a.mulAssign(mended.mul(.8).add(1).mul(line.mul(-.3).add(1)).mul(oil.mul(-.16).add(1)))
+            if(crack){
+              // A mended place is darker or paler all over, with a seam of tar around it.
+              const tone=(m:F)=>smoothstep(.02,.07,m.negate()).mul(-.36).add(smoothstep(.02,.07,m).mul(.2))
+              a.mulAssign(tone(mended).add(1).mul(line.mul(-.8).add(1)).mul(smoothstep(.18,.45,drawn).mul(old).mul(-.16).add(1)).mul(oil.mul(-.16).add(1)))
+              crack.gape.assign(line)
+              if(deep)If(reach.lessThan(16),()=>{
+                // Metres: a crack goes 12 mm down, and a dark patch stands a little above the road.
+                const level=(p:V2)=>{
+                  const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
+                  return tone(one.y.sub(128/255).add(two.y.sub(128/255).mul(dry).mul(.67))).mul(-.016).sub(gapes(max(one.x,two.x.mul(.8))).mul(.012))
+                }
+                const step=max(length(across),length(down)).max(.01).toVar(),here=level(p).toVar()
+                crack.lean.assign(vec2(here).sub(vec2(level(p.add(vec2(step,0))),level(p.add(vec2(0,step))))).div(step).clamp(-1.2,1.2).mul(old).mul(smoothstep(9,16,reach).oneMinus()))
+              })
+            }else{
+              // Old tar is worn grey by the tyres. It shows by its smooth skin more than by its colour.
+              a.mulAssign(mended.mul(.8).add(1).mul(line.mul(-.3).add(1)).mul(oil.mul(-.16).add(1)))
+            }
             look.tar.assign(max(line.mul(.45),clamp(mended.mul(-1.6),0,.5)))
           })
         })
@@ -546,6 +565,7 @@ export function createGround(u:GroundUniforms){
             // Only the grains count as height. The broad hollows of the scan would come back every 80 cm.
             if(!initialLevel.compact)seen.w.assign(chips.w.sub(mean.w).mul(visible).mul(.5).add(.5))
             lean.assign(scanSlope(layer,at,x,y).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
+            if(crack)lean.addAssign(crack.lean.mul(visible))
           })
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
@@ -588,7 +608,7 @@ export function createGround(u:GroundUniforms){
           }else{
             const {mark,close,lee}=tyrePaths(p,across,down),snowless=one.sub(snow).mul(detail).toVar()
             // Millimetres: a sett stands far out of its joint, a slab a little, and the grains of asphalt hardly at all.
-            const stone=select(asphalt,seen.w.sub(.5).mul(5),seen.w.sub(.68).mul(select(slab,7,20)).sub(recess.mul(4)))
+            const stone=select(asphalt,seen.w.sub(.5).mul(5).sub(crack?crack.gape.mul(8):0),seen.w.sub(.68).mul(select(slab,7,20)).sub(recess.mul(4)))
             const stands=standing({p:q,grown,stone,mark:mark.mul(close),gutter:max(gutter,drainage),steep:smoothstep(.012,.05,length(normalLocal.xz)),
               lee:lee.add(speck.sub(.5).mul(.16)),rain,falling:u.falling})
             look.flood.assign(stands.pool.mul(snowless))
