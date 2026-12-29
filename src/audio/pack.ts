@@ -2,6 +2,7 @@ import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
 import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
+import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
 import {machines} from './engine/tram.js'
 import {seeded,unit} from './voices.js'
@@ -113,6 +114,11 @@ export class Packer{
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
     packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)
     packet[W.leaves]=room.leaves
+    if(!inside){
+      packet[W.roof]=unit(room.roof??0)
+      packet[W.drum]=drums.indexOf(room.drum??'stone')
+      packet[W.tin]=unit(room.tin??0)
+    }
     packet[W.speed]=inside?speed:cycling?.speed??0
     const wiper=view==='cab'?frame.wiper:undefined
     packet[W.wiper]=wiper?.at??-1

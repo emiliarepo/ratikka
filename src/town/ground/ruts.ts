@@ -11,7 +11,7 @@ const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE*DEPTH)
 const parsedStreets=new WeakMap<object,readonly Street[]>()
 
-function cachedStreets(raw:unknown):readonly Street[]{
+export function cachedStreets(raw:unknown):readonly Street[]{
   if(!raw||typeof raw!=='object')return []
   let streets=parsedStreets.get(raw)
   if(!streets){
