@@ -132,8 +132,10 @@ export function appendUniversityEast(root:Group,quality:'high'|'light'){
   group.name='Helsingin yliopisto E · Kaisaniemenkatu eastern stair'
   root.add(group)
   const near=(s:number)=>door[1]+Math.min(0,s)*.0088
-  q.quad(outer(-2.86,-1.256,near(-2.86)),outer(.067,-1.256,door[1]),
-    outer(.067,1.256,door[1]),outer(-2.86,1.256,near(-2.86)),pad,[.82,.93,.95,.83])
+  // The walker needs support beyond the grille to cross the shell.
+  // Tuck its toe below the sloping pavement, which carries the snow.
+  const toe=(w:number)=>outer(-2.86,w,sidewalk[1]-.04)
+  q.quad(toe(-1.275),outer(.067,-1.275,door[1]),outer(.067,1.275,door[1]),toe(1.275),pad,[.82,.93,.95,.83])
   for(const k of [-1,1]){
     // A real masonry return closes the reveal between the known faceted
     // source shell and the dark Metro frame. No view into the city through
@@ -159,7 +161,7 @@ export function appendUniversityEast(root:Group,quality:'high'|'light'){
     const at=(u:number,w:number)=>outer(u,w,near(u)+h)
     q.quad(at(s,-d),at(t,-d),at(t,d),at(s,d),c)
   }
-  sill(-1.83,-.024,1.11,.005,0x44484a)
+  sill(-1.864,-.024,1.11,.005,0x44484a)
   for(let j=0;j<52;j++)sill(-1.81+j*.034,-1.794+j*.034,1.06,.009,j%3?slate:metal)
   sill(-.056,.059,1.104,.012,metal)
   sill(-1.62,-.22,.119,2.614,black)
