@@ -169,6 +169,19 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
   const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
   for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
   for(const n of [-5,-1,0,4])assert.ok(pressure(n)<16)
+  for(let n=-4;n<4;n++)assert.ok(pressure(n)/255>.021,'no loose powder between the rails')
+  assert.equal(pressure(5),0)
+})
+
+test('a siding outside the routes keeps the same winter grooves and no boot prints between them',()=>{
+  const at={x:90,z:70},tiles=new Map([['0_0',tile({rails:[['siding',[[90,3.2,68],[90,3.2,70],[90,3.2,72]]]]},11)]])
+  for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
+  const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
+  for(const n of [-1,0])assert.ok(pressure(n)/255>.021&&pressure(n)<16)
+  assert.equal(pressure(5),0)
+  for(let i=0;i<100&&!wheelTracks(tiles,at,false);i++){}
+  assert.ok(ruts.image.data!.every(v=>v===0))
 })
 
 test('a grass bed keeps two worn shoulders without the joints of a paved track',()=>{
@@ -207,6 +220,36 @@ test('winter adds a trodden path beyond each kerb without changing the carriagew
     assert.ok(tread(side*4.55)>150)
     assert.ok(tread(side*3.2)<30)
   }
+})
+
+test('winter paths reach crossings, platform ends and doors that arrive after the street',()=>{
+  const t=tile({streets:[],props:[['zebra',70,0,70,0,8,'crossing']]},6),tiles=new Map([[t.key,t]]),at={x:90,z:70}
+  const entrances=new WeakMap<Tile,{x:number;z:number;nx:number;nz:number}[]>()
+  const walks:NonNullable<Parameters<typeof wheelTracks>[4]>={entrances,fronts:new WeakMap(),stops:[
+    {d:{side:1,width:3.3,points:[[80,0,74,1,0],[100,0,74,1,0]]}}
+  ]}
+  const draw=(winter:boolean)=>{
+    for(let i=0;i<100;i++)if(wheelTracks(tiles,at,winter,undefined,walks))return
+    assert.fail('wear map did not finish')
+  }
+  const path=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+256+4*(x-at.x))+1]
+  draw(true)
+  assert.ok(path(70,65)>125&&path(70,75)>125)
+  assert.equal(path(70,70),0)
+  assert.ok(path(78,77)>125&&path(102,77)>125)
+  assert.equal(path(90,77),0)
+  assert.equal(path(90,65),0)
+  for(let x=85;x<95;x++)t.ground[68*t.dim+x+1]=7
+  entrances.set(t,[{x:90,z:64,nx:0,nz:1}])
+  draw(true)
+  assert.ok(path(90,65)>125)
+  assert.equal(path(90,69),0)
+  walks.fronts.set(t,[{wall:[80,83,100,83],entries:[10]}])
+  draw(true)
+  assert.ok(path(81,85)>120&&path(90,84)>135&&path(99,85)>120)
+  assert.equal(path(90,82),0)
+  draw(false)
+  assert.equal(path(90,65)+path(78,77),0)
 })
 
 test('turns fade at a crossing while the main tyre paths pass through',()=>{

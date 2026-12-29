@@ -51,7 +51,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),
+  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),ice:hold('groundIce'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -208,6 +208,7 @@ export function createGround(u:GroundUniforms){
     spec.assign(0)
     look.lean.assign(vec2(0))
     look.drift.assign(1)
+    look.ice.assign(0)
     look.tar.assign(0)
     look.flood.assign(0)
     moisture.assign(0)
@@ -239,7 +240,7 @@ export function createGround(u:GroundUniforms){
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
-    const packed=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
+    const packed=float(0).toVar(),powder=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -527,9 +528,17 @@ export function createGround(u:GroundUniforms){
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
-        const pavement=select(among(id,7,8,13,22,24,25),0,1)
+        const pavement=select(among(id,7,8,13,22,24,25),0,1).toVar()
         const lain=mix(...COVERED,pavement).toVar()
-        If(detail.greaterThan(0),()=>{lain.assign(snowCover(p,across,down,{pavement}))})
+        If(detail.greaterThan(0),()=>{
+          const paths=tyrePaths(p,across,down)
+          // A footway can cross the same setts used for a carriageway.
+          // Let its worn edges run on until they meet wheels or rails.
+          const walked=smoothstep(.01,.17,paths.tread).mul(one.sub(smoothstep(.03,.24,paths.mark)))
+          pavement.assign(select(id.equal(22),walked,pavement))
+          powder.assign(one.sub(smoothstep(.002,.021,max(paths.tread,paths.mark))))
+          lain.assign(snowCover(p,across,down,{pavement},paths))
+        })
         // Wheels sweep the tops of the setts, not their joints.
         If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
         const bank=max(drainage,clamp(occlusion.mul(4),0,1)).mul(pavement)
@@ -537,6 +546,11 @@ export function createGround(u:GroundUniforms){
         // Compacted snow still veils the warm pavement beneath it.
         albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.26).add(g.mul(.12)).add(.76)),cover))
+        // Grit settles in the pressed path and leaves the powder on
+        // either side white. Use the same footprint the paint sees.
+        const path=one.sub(smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17)))).mul(pavement).mul(snow).mul(detail)
+        const sand=vec3(.445,.34,.218).mul(fines.r.mul(.88).add(.45))
+        albedo.assign(mix(albedo,sand,path.mul(.76)))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.77).oneMinus())
         recess.mulAssign(cover.oneMinus())
@@ -726,12 +740,13 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
-    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,13,22,25)),()=>{
+    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,8,13,22,24,25)),()=>{
       const {mark,close}=tyrePaths(p,across,down)
       const pressure=mark.add(speck.sub(.5).mul(.12)).toVar()
-      const lip=smoothstep(.19,.28,pressure).sub(smoothstep(.31,.39,pressure))
+      const lip=smoothstep(.11,.2,pressure).sub(smoothstep(.24,.34,pressure))
       const cut=smoothstep(.36,.44,pressure)
-      albedo.mulAssign(one.add(lip.mul(.19).sub(cut.mul(.27)).mul(snow).mul(close)))
+      look.ice.assign(cut.mul(snow).mul(close))
+      albedo.mulAssign(one.add(lip.mul(.32).sub(cut.mul(.18)).mul(snow).mul(close)))
     })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
@@ -740,37 +755,38 @@ export function createGround(u:GroundUniforms){
       const crust=grown(p,13).sub(.5).mul(.29).add(grown(p,5).sub(.5).mul(.44))
       const weight=mark.add(crust.mul(.39)).toVar()
       const trough=smoothstep(.39,.57,weight)
-      const bank=one.sub(smoothstep(.015,.095,abs(weight.sub(.325))))
-      const broken=bank.mul(.29).sub(trough.mul(.155)).add(crust.mul(.72))
+      const bank=one.sub(smoothstep(.02,.12,abs(weight.sub(.23))))
+      look.ice.assign(trough.mul(snow).mul(close))
+      const broken=bank.mul(.36).sub(trough.mul(.17)).add(crust.mul(.62))
       look.drift.assign(one.add(broken.mul(snow).mul(close)))
     })
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
-    if(!initialLevel.compact)If(lies.greaterThan(.49).and(reach.lessThan(18)).and(high).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
+    If(lies.greaterThan(.74).and(powder.greaterThan(0)).and(reach.lessThan(15)).and(among(id,6,10,11,12,16,19,23)),()=>{
       const wide=max(length(across),length(down)).toVar()
       const steps=(direction:V2,pitch:number)=>{
         const along=dot(p,direction).toVar()
-        const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.49)).mul(.46))
+        const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.27)).mul(.12))
         const lane=floor(side.div(pitch)).toVar()
-        const walk=along.div(.65).add(lane.mul(.61))
+        // A 30 × 11 cm sole, 70 cm between steps and 17 cm across.
+        const walk=along.div(.7).add(lane.mul(.61))
         const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
-        const seed=chance(vec2(lane,stride)).toVar()
-        const v=fract(walk).sub(.5).mul(.65).add(seed.sub(.5).mul(.105))
-        const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.12).add(.104))).add(seed.sub(.5).mul(.055))
-        const toe=length(vec2(u,v.sub(.055).mul(.56))).sub(.058)
-        const heel=length(vec2(u,v.add(.086).mul(.81))).sub(.045)
-        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.032)
-        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.48).add(.005)
+        const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
+        const v=fract(walk).sub(.5).mul(.7).add(seed.sub(.5).mul(.05))
+        const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.07).add(.085)))
+        const toe=length(vec2(u,v.sub(.05).mul(.55))).sub(.055)
+        const heel=length(vec2(u,v.add(.1).mul(.82))).sub(.041)
+        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.029)
+        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.42).add(.007)
         const cut=one.sub(smoothstep(aa.negate(),aa,d))
         const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
-        return lip.mul(.23).sub(cut.mul(.49)).mul(seed.mul(.62).add(.58))
+        return lip.mul(.17).sub(cut.mul(.23)).mul(seed.mul(.38).add(.61))
       }
-      // Single trails cross quiet streets. Tyres erase them first.
-      const crossed=steps(vec2(.8,.6),3.7)
-      const dents=select(id.equal(7),crossed.mul(lies),crossed.add(steps(vec2(.28,-.96),5.4)))
-      const trail=one.sub(smoothstep(.056,.2,wide)).mul(one.sub(smoothstep(11,18,reach)))
-      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.49,.69,lies))).clamp(.24,1.31))
+      const crossed=steps(vec2(.8,.6),4.8)
+      const dents=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),8.6))
+      const trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.74,.91,lies)).mul(powder)))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.
@@ -1034,7 +1050,9 @@ export function createGround(u:GroundUniforms){
     // shoulder scatter it. Wet paving below has its own reflection.
     const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
     const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
-    const sheen=skin.mul(facing).mul(near).mul(one.sub(lies)).mul(one.sub(look.soaked))
+    // At a shallow angle the wheel tracks catch a narrow patch of sky.
+    // Snow between the wheels stays matt.
+    const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))
     const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
