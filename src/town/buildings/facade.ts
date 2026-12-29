@@ -15,6 +15,7 @@ import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
+import {burning} from '../../render/lit-windows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -74,15 +75,15 @@ export function glint(toSun:F,pixel:F){
   const close=one.sub(smoothstep(.05,.36,pixel)).toVar()
   return pow(toSun,mix(18,56,close)).mul(mix(.38,.92,close)).add(pow(toSun,150).mul(.95).mul(close))
 }
-interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F}
+interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F;awake:V2}
 /** What hangs in a window, and the light behind it.
  * Homes and offices draw curtains and blinds. Shops show their goods. */
-export function dressing({shop,office,room,glassID,x,y,halfW,night,trading}:Room){
+export function dressing({shop,office,room,glassID,x,y,halfW,night,trading,awake}:Room){
   const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
   const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
   const lamp=select(shop,1,step(select(office,.84,.69),glassID)).toVar()
   const open=step(.12,glassID).mul(.24).add(night).mul(trading)
-  const lit=lamp.mul(select(shop,open,night)).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
+  const lit=lamp.mul(select(shop,open,burning(glassID,night,select(office,awake.y,awake.x)))).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
   return {curtain,blind,lamp,lit}
 }
 
@@ -868,7 +869,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
               slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
           })
-          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(inShop)})
+          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(inShop),awake:u.awake})
           const burns=lit.toVar()
           const roomLight=held(vec3(1))
           if(deep)If(shop.or(entry).not().and(pane.mul(inner).greaterThan(.01)).and(dist.lessThan(155)),()=>{

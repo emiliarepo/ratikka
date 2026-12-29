@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import {BoxGeometry,Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Scene,Vector3} from 'three'
 import {freezeStaticSubtree,markStaticLayer,staticBoundsOf,staticLayerOf,syncStaticLayer} from '../web/render/gpu/still.js'
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {colour,number,pair} from '../web/render/gpu/nodes.js'
 import {FarGround,SQUARE,readLand,type Land} from '../web/town/ground/far-ground.js'
 import {SkylineSquares,readSkyline} from '../web/town/ground/skyline-squares.js'
 import {createScreen} from '../web/render/screen.js'
@@ -31,7 +31,7 @@ function skyline(tiles:Tiles){
     ...parts.map(p=>Buffer.from(p.trees.buffer)),...parts.map(p=>p.houses)]))).buffer
 }
 const unzipped=async(bytes:ArrayBuffer)=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
+const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number(),awake:pair(1,1)}},
   {makeTile(items){planted.push(items);return new Group()}},true,new Set(),mobile)
 async function quietly(run:()=>Promise<void>){
   const {warn}=console

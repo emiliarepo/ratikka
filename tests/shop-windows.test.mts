@@ -1,19 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bool,property} from 'three/tsl'
+import {bool,property,vec2} from 'three/tsl'
 import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
+import {awake} from '../web/render/lit-windows.js'
 import {backWall,roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
 const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),x:at('x'),y:at('y'),
-  halfW:at('halfW'),night:at('night'),trading:at('trading')})
-function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1){
+  halfW:at('halfW'),night:at('night'),trading:at('trading'),awake:vec2(at('homes'),at('offices'))})
+function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1,share=1){
   const all:Record<keyof typeof dressed,number>[]=[]
   for(let room=0;room<1;room+=.05)for(let glassID=0;glassID<1;glassID+=.05)for(const x of [.12,.3,.5,.88])for(const y of [.2,.5,.8]){
-    const given={office:false,...kind,room,glassID,x,y,halfW:.4,night,trading}
+    const given={office:false,...kind,room,glassID,x,y,halfW:.4,night,trading,homes:share,offices:share}
     const look=(name:keyof typeof dressed)=>valueOf(dressed[name],given)[0]
     all.push({curtain:look('curtain'),blind:look('blind'),lamp:look('lamp'),lit:look('lit')})
   }
@@ -36,6 +37,15 @@ test('homes and offices keep their curtains, blinds and lit rooms',()=>{
     assert.ok(Math.abs(share-(1-threshold))<.06,`${share} of the rooms are lit`)
     for(const c of cells({shop:false,office},0))assert.equal(c.lit,0)
   }
+})
+
+test('lamps go on one by one at dusk and out one by one after midnight',()=>{
+  const lit=(night:number,share:number)=>cells({shop:false},night,1,share).filter(c=>c.lit>.05).length
+  const row=[.05,.15,.3,.45,1].map(night=>lit(night,1))
+  assert.ok(row.every((n,i)=>!i||n>=row[i-1])&&row[0]<row[2]&&row[2]<row[4],String(row))
+  assert.ok(lit(1,.1)<lit(1,.5)&&lit(1,.5)<lit(1,1))
+  const [evening,small]=[awake(20),awake(3)]
+  assert.ok(evening[0]>.9&&small[0]<.15&&small[1]>0,'somebody is always up')
 })
 
 test('a closed shop is dim at night but never black',()=>{
