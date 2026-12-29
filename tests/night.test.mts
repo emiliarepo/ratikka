@@ -23,7 +23,7 @@ Object.assign(globalThis,{HTMLElement:Page,HTMLCanvasElement:Canvas,Element:Page
 const {Night}=await import('../web/scene/hours/index.js'),{LENGTH}=await import('../web/scene/hours/pace.js')
 
 /** A tram at a stop with the player in it, in a city without houses. */
-function journey(){
+function journey(weather:'clear'|'snow'='clear'){
   const pose=(s:number)=>({x:0,y:4,z:-s,tx:0,tz:-1,curvature:0,grade:0})
   const route={line:'12',length:4000,pose,points:{length:401,x:()=>0,z:(i:number)=>-10*i},stops:[{s:240,name:'Hakaniemi'}]},clock=86400+16.5*3600
   const game={pose:pose(245),paused:false,clock,walking:false,view:'saloon',mode:'drive',key:'12-0',route,train:{s:245,speed:7,doors:0,direction:1},car:{s:245},
@@ -41,7 +41,7 @@ function journey(){
   const u={cloudPhase:uniform(12.5),night:uniform(0),sunBright:uniform(1),haze:uniform(0),sunlight:uniform(new Color()),skyMid:uniform(new Color())}
   const stage={camera,lens,scene:new Scene(),sky:{u},relief:()=>4,routes:{'12-0':route},life:{blur:undefined},
     table:{routes:{'12-0':route},runs:{'12-0':[[],[],[],[],[],[],[]]},charts:{},at:()=>[]},
-    level:levels[levels.length-1],ctx:{season:'autumn',weather:'clear',time:33,hour:16.5},city:{ground,prepare:async()=>{},overlook(){},raiseSkyline(){}},
+    level:levels[levels.length-1],ctx:{season:'autumn',weather,time:33,hour:16.5},city:{ground,prepare:async()=>{},overlook(){},raiseSkyline(){}},
     display:{domElement:new Canvas(),getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},
     sound:{suspend:noop,resume:noop,context:noop},fleet:{player:{group:new Group(),pose:noop},passengers:[]}}
   const settings={touch:false,fov:62,season:'autumn',weather:'clear',volume:0,muted:true,reduced:false} as const
@@ -85,4 +85,20 @@ test('the player is back in the same seat at the same moment, after the whole ni
     assert.equal(lens.cut,false)
     assert.equal(game.paused,false)
   }
+})
+
+test('snow and grey clouds make way for the city, and are back at the seat',()=>{
+  const {lens,settings,player}=journey('snow'),night=new Night(player),seen:string[]=[]
+  let last=1
+  while(lens.bird){
+    night.update(lens,1/30,{},settings)
+    const {turning,weather}=night.sky,now=turning?.fall??0
+    assert.equal(weather,turning?.weather)
+    assert.ok(Math.abs(now-last)<.2,`${last} to ${now}`)
+    if(night.t>4&&night.t<14)assert.ok(turning&&turning.cloud<.5&&turning.mist<.01&&!now)
+    if(seen.at(-1)!==weather)seen.push(weather)
+    last=now
+  }
+  assert.deepEqual(seen,['snow','clear','snow'])
+  assert.equal(last,1)
 })

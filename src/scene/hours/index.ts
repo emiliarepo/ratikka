@@ -9,7 +9,7 @@ import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
 import {button} from '../../ui/art.js'
 import {createNightSound,type NightSound} from '../../audio/night.js'
 import {overlooked} from '../../render/levels.js'
-import {fairSky} from '../../render/passing.js'
+import {fairSky,LOOKS,type Turning} from '../../render/passing.js'
 import {sunPosition,type SkyTime} from '../../render/weather.js'
 import {Clock} from './clock.js'
 import {Film,films} from './film.js'
@@ -52,6 +52,8 @@ export class Night extends Bird {
   private readonly pace:Pace
   private readonly way:Way
   private readonly light:SkyTime
+  /** The sky that the player left. */
+  private readonly left:Turning
   private readonly apart:boolean
   /** The clock of the light that the player left, and the one that is shown now. */
   private readonly start:number
@@ -95,8 +97,9 @@ export class Night extends Bird {
     this.eye=eye
     const free=new Quaternion().setFromEuler(eye.rotation.clone().set(pitch,-yaw,0,'YXZ'))
     this.from={position:position.clone(),lean:q.multiply(free.invert()),shift:view?[view.offsetX/view.fullWidth,view.offsetY/view.fullHeight]:[0,0],near:eye.near,inside}
-    const {season,weather,date,wind,wet,time}=stage.ctx??{season:player.settings.season,weather:player.settings.weather,time:0}
+    const {season,weather,date,wind,wet,time,turning}=stage.ctx??{season:player.settings.season,weather:player.settings.weather,time:0}
     this.time=time
+    this.left=turning??{...LOOKS[weather],weather}
     // The light of a photo can be that of another hour than the journey's.
     const own=mod(game.clock/3600,24),hour=before?.sky?.hour??own,apart=Math.abs(hour-own)>.02
     this.light={season,weather,date,wind,wet,time,hour:apart?hour:own}
@@ -247,7 +250,8 @@ export class Night extends Bird {
     this.dial.show(this.dialled)
     const {u}=this.player.stage.sky,left=1-(home?.passed??0),out=Math.max(0,t)
     this.light.hour=mod(this.clock/3600,24)
-    if(this.light.weather==='clear')this.light.turning=fairSky(this.light.hour,smooth(out/3)*left)
+    this.light.turning=fairSky(this.light.hour,smooth(out/3)*left,this.left)
+    this.light.weather=this.light.turning.weather
     // The sea and the clouds are back where they were at the end.
     this.light.time=this.time+1.4*out*left
     u.cloudPhase.value=left===0?this.clouds:this.clouds+pace.clouds(out)/9*left

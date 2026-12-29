@@ -60,7 +60,7 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 - `film.ts` records the canvas while the camera is up. Fifteen seconds stay below 10 MB.
 - Land and houses beyond the skyline (`town/ground/hills.ts`) have no lighting of their own. They multiply their colour by `u.open`, the light that falls on open ground. Never give them a fixed brightness or dim them by `u.night`: next to ground that is lit they turn black at noon and in snow at night.
 - `SkyTime.over` is a look over the whole city. It thins the air, takes in more light of windows and street lamps at night, and shows a dot for every lamp, because the posts are too thin from up there.
-- A clear night gets a few clouds of fair weather from `fairSky`, which take the colours of both twilights. Every other weather stays as it is.
+- Over the city the sky is fair (`fairSky`), with a few clouds that take the colours of both twilights. Whatever weather the player left clears up on the way out and is back at the seat, because in rain or under a grey deck nothing of the city would show.
 - Every window lights and goes dark at a time of its own, from the tables in `render/lit-windows.ts`. The street uses the same times, so what is lit from above is lit from the pavement.
 
 ## Lens effects on High
