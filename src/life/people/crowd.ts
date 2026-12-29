@@ -313,7 +313,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const pet=person.dog&&pets.get(id)
     if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet.pet,!body.level)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
-    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
+    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
     if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella)

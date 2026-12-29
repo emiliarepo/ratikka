@@ -492,6 +492,26 @@ test('a dog walks on planted paws, sits down when its owner stops, and holds the
   }
 })
 
+test('a dog shares the mesh of the people, and only its lead is drawn on its own',()=>{
+  const life=createLife(),owner=person(2),eye={x:0,y:1.6,z:-2}
+  const drawn=()=>{
+    let meshes=0
+    life.group.traverse(o=>{if(o instanceof Mesh&&o.visible&&!(o instanceof InstancedMesh&&!o.count))meshes++})
+    return meshes
+  }
+  const draw=(people:StreetPerson[],from:number)=>{for(let i=0;i<8;i++)life.update({time:from+i/30,people,eye})}
+  try{
+    draw([owner],0)
+    const alone=drawn(),faces=corners(life.group).length
+    draw([{...owner,dog:{side:.38,rise:0,sniff:false}}],1)
+    assert.equal(drawn(),alone+1)
+    assert.ok(corners(life.group).length>faces+3000)
+    draw([owner],2)
+    assert.equal(drawn(),alone)
+    assert.equal(corners(life.group).length,faces)
+  }finally{life.dispose()}
+})
+
 test('shoppers carry their own load in zero, one or both hands',()=>{
   const counts=new Set<number>()
   for(let id=1;id<=64;id++){
