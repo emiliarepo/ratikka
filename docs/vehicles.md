@@ -64,6 +64,15 @@ A body leans up to 2° within the speed limits. The driver's head moves by one o
 
 Check a change with `tests/springs.test.mts`.
 
+## Cars on the street
+
+[`coachwork.ts`](../src/vehicles/cars/coachwork.ts) presses seven bodies of our own. None copies a make, and none may.
+
+- Lamps, grille, bumpers and lids are strips that `around` lays on the body, so they turn where the pressing turns. Never put a flat part in front of a curved end. `tests/parked-cars.test.mts` checks that no paint cuts through a lens.
+- Body and glass together stay under 3,000 triangles. Beyond 60 m the light body in [`hull.ts`](../src/vehicles/cars/hull.ts) takes over.
+- [`paintwork.ts`](../src/vehicles/cars/paintwork.ts) goes by the shape before it is placed (`positionGeometry`), because an instance has already moved to its street when the material runs. Dirt gathers on the sills, behind the wheels and on the tail. It is dust in summer, slush in rain and salt in winter.
+- `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate and the dirt of a car in its colour. The number starts with a zero, which no real plate does.
+
 ## Cab and seat views
 
 Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle.

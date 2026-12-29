@@ -4,6 +4,7 @@ import {Color,DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,
 import {streetScene} from '../web/scene/street.js'
 import {carLights,chrome,coachGlass,coachwork,coachworks,glazing,lens,Press,tailLamp} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
+import {register} from '../web/vehicles/cars/plates.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
 
@@ -287,4 +288,16 @@ test('the panel van has two small rear windows, solid cargo sides and clear fron
   body.geometry.dispose()
   glass.geometry.dispose()
   material.dispose()
+})
+
+test('a plate and its dirt travel with the colour and belong to nobody',()=>{
+  const dye=new Color(0x235786),plates=new Set<string>()
+  for(let i=0;i<400;i++){
+    const ink=register(dye.clone(),Math.imul(i+1,0x9e3779b1)>>>0),code=[ink.r,ink.g,ink.b].map(v=>Math.floor(v/2))
+    assert.ok(code[0]>=1&&code[0]<=12**3&&code[1]>=0&&code[1]<100&&code[2]>=1&&code[2]<=7)
+    // What the buffer keeps of the colour is as good as eight bits.
+    ;[dye.r,dye.g,dye.b].forEach((v,k)=>assert.ok(Math.abs(Math.fround([ink.r,ink.g,ink.b][k])-2*code[k]-v)<1/512))
+    plates.add(code.slice(0,2).join())
+  }
+  assert.ok(plates.size>390)
 })
