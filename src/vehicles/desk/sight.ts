@@ -13,6 +13,8 @@ export const sights:Record<Stock|MetroStock,Sight>={
   M100:[.49,.5,.93,.16,.1,[.15,.12]],M200:[.49,.29,1.14,.27],M300:[.49,.67,.87,.27]
 }
 const below=driverSeat.y-panel.y,ahead=driverSeat.z-panel.z,degrees=180/Math.PI
+/** Whether the picture is that of a phone held upright, which ends beside the driver's knees. */
+export const heldUpright=(aspect:number)=>aspect<.64
 /** The view from a cab. In a picture taller than wide the eye rises, moves back over the headrest
  * and looks down, all instruments fit the width, and the picture ends at the upper edge of the windscreen. `fov` is the least height of the view in degrees. */
 export function driverView(aspect:number,fov:number,[half,up,glass,down=0,lean=0,long=[down,lean]]:Sight){

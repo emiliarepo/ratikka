@@ -1,11 +1,22 @@
+import { WOOL } from '../saloon/fabric.js';
 import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
 import { tramMaterials } from './shader.js';
-import { roomOf, type Behind } from '../saloon/glass.js';
+import { mirror, roomOf, type Behind } from '../saloon/glass.js';
+import { lampCover } from '../saloon/beams.js';
+import { dress, painted } from '../../render/dress.js';
+import { positionGeometry, select } from 'three/tsl';
 
-const saloonBehind: Behind = { seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55] };
+const saloonBehind: Behind = {
+  seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55],
+  fittings: { glass: 1.15, ceiling: 2.66, driver: 2.87, strip: [0.565, 0.063, 2.2], rail: [0.412, 2.383, 1.66], light: 0xfff0d2 },
+  row: [0.495, 0.926, WOOL],
+};
+
+// Shared by all trams, like every shader of theirs.
+const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), lampCover(mirror.strip), 1));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -81,12 +92,15 @@ export function finishes(
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
   const daylight = { value: 1 };
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, roomOf(behind,fleetNumber));
+  const room = roomOf(behind, fleetNumber);
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room);
+  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room });
+  dress(lamps, { colorNode: lampColour });
   const materials = {
     paint,
     glass,
     print: basic({ map, alphaTest: 0.36 }),
-    glow: basic(),
+    glow: lamps,
     head: basic(),
     tail: basic(),
   };
