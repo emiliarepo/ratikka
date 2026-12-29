@@ -123,6 +123,13 @@ device. Ship this client together with the city containing the access rules and 
   the earlier crossing again. If an exit goes out of range, give back the
   approach grant before reusing the turn number. Drivers already in the
   junction keep priority until the rear clears.
+- The permit follows the chosen turn. A driver changing course gives up
+  the old turn and all unused exits at once. The new route must have room
+  beyond the rails and time before the next tram. Keep protection for any
+  crossing still under the vehicle.
+- Measure room beyond a crossing up to the rear of the nearest vehicle
+  ahead. While turning in, check both the turn and the receiving lane.
+  Once in the lane, only the queue ahead matters.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.
