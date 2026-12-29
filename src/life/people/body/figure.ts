@@ -112,14 +112,16 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const dip=.021+.046*Math.max(0,Math.cos(a))
       p[1]-=dip*ease((y-.385)/.122)
     }
+    // What is tucked in lies flat under the waistband.
+    const flat=tucked?ease((y-.05)/.1):1
     if(!furry&&y>-.09&&y<.39){
-      const fold=(near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y)
+      const fold=flat*((near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y))
       p[0]+=Math.sin(a)*fold
       p[2]-=Math.cos(a)*fold
     }
     // Cloth gathers diagonally where the torso bends over the waistband.
     if(near&&!furry&&!cut.quilt&&y>.03&&y<.25){
-      const pleat=.012*bump(y,.095,.082)*Math.sin(72*y+2.6*Math.sin(a)+girth)+.013*Math.max(0,tuck(a,y))
+      const pleat=flat*(.012*bump(y,.095,.082)*Math.sin(72*y+2.6*Math.sin(a)+girth)+.013*Math.max(0,tuck(a,y)))
       p[0]+=Math.sin(a)*pleat
       p[2]-=Math.cos(a)*pleat
     }

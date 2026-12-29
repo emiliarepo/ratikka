@@ -10,13 +10,13 @@ export const EYES=.1135
 // Height above the chin, half width, front and back, all in metres of an adult.
 const skull=curve([[.241,.004,.004,.004],[.236,.026,.026,.036],[.222,.049,.053,.069],[.198,.066,.074,.093],[.168,.0735,.086,.1],[.135,.0745,.0895,.1],
   [.114,.073,.0885,.096],[.086,.071,.0895,.086],[.058,.0645,.088,.072],[.034,.055,.085,.059],[.012,.0405,.081,.042],[.002,.029,.072,.034],[-.007,.026,.067,.028],[-.014,.014,.049,.022]])
-const ridge=curve([[.15,0,.012],[.13,.003,.0095],[.114,.0068,.0082],[.099,.0145,.0092],[.0885,.0215,.0112],[.0835,.021,.0125],[.0775,.0105,.0125],[.0725,.002,.0125],[.06,0,.01]])
+const ridge=curve([[.155,0,.014],[.136,.0028,.012],[.114,.0072,.0088],[.099,.0142,.0098],[.0885,.0205,.0114],[.0835,.02,.0125],[.0775,.0128,.0128],[.0725,.0055,.0125],[.066,.0012,.012],[.06,0,.01]])
 
 /** A direction round the head: how far to the side, and whether it is behind. */
 export type Way=readonly [side:number,back:boolean]
 const half:readonly (readonly Way[])[]=[
   [[0,false],[.72,false],[1,false],[0,true]],
-  [[0,false],[.22,false],[.46,false],[.8,false],[1,false],[.72,true],[0,true]],
+  [[0,false],[.16,false],[.42,false],[.8,false],[1,false],[.72,true],[0,true]],
   [[0,false],[.07,false],[.14,false],[.21,false],[.29,false],[.38,false],[.46,false],[.56,false],[.68,false],[.8,false],[.9,false],[.97,false],[1,false],[.97,true],[.88,true],[.7,true],[.38,true],[0,true]]]
 /** The direction at an angle from the front, for what is not tied to the points of the face. */
 function towards(a:number,wide:number):Way{
@@ -38,7 +38,7 @@ function surface({face,age}:Look,x:number,y:number,back:boolean,direct=false):XY
   const depth=(1-Math.abs(u)**DEPTH)**(1/DEPTH)
   if(back)return [across,y,b*depth]
   const r=ridge(y)
-  const nose=y<.15&&y>.06?1.12*r[0]*face.nose*Math.exp(-((a/(r[1]*face.wings))**2))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
+  const nose=y<.15&&y>.06?1.12*r[0]*face.nose*(.66*Math.exp(-((a/(r[1]*face.wings))**2))+.34*Math.exp(-((a/(1.9*r[1]*face.wings))**2)))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
   const push=nose+.011*face.nose*bump(a,.0135*face.wings,.007)*bump(y,.081,.0065)
     -.008*bump(a,.0315,.019)*bump(y,.1135,.013)
     +(.0028+.006*face.brow)*bump(a,.028,.024)*bump(y,.1315,.0075)
@@ -71,10 +71,12 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36)
   const flush=blend(skin,ink(0xb54538),.09+.37*light),deep=shade(skin,.72-.1*old)
   const rough=look.beard==='stubble'?.34:look.beard==='none'?0:.55
+  // Between points this far apart a blush or a shadow would spread over half the face, like a beard.
+  const soft=near?1:.3
   const tone=(x:number,y:number,back:boolean):Ink=>{
     let c=skin
     if(!back){
-      c=blend(c,flush,.78*bump(Math.abs(x),.043,.022)*bump(y,.083,.021)+.5*bump(x,0,.014)*bump(y,.087,.009))
+      c=blend(c,flush,soft*(.78*bump(Math.abs(x),.043,.022)*bump(y,.083,.021)+.5*bump(x,0,.014)*bump(y,.087,.009)))
       c=blend(c,deep,.72*bump(Math.abs(x),.0315,.017)*bump(y,.112,.014)+.12*bump(x,0,.019)*bump(y,.076,.004))
       if(rough)c=blend(c,ink(look.browInk),rough*ease((.076-y)/.02)*(1-.75*bump(x,0,.017)*bump(y,.066,.006)))
       if(old)c=shade(c,1-old*(.14*bump(Math.abs(x),.031,.012)*bump(y,.098,.005)+.16*bump(Math.abs(x),.03+(.07-y)*.35,.006)*bump(y,.066,.014)+.07*Math.abs(Math.sin(x*190+y*330))*Number(y>.02)))
@@ -83,10 +85,10 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     // Soft shadow under the brow, alae, lower lip and jaw. These remain
     // readable even in the flat light under a shelter or inside a tram.
     const a=Math.abs(x)
-    const socket=bump(a,.031,.023)*bump(y,.119,.014)
+    const socket=bump(a,.032,.02)*bump(y,.119,.014)
     const nostril=bump(a,.01,.009)*bump(y,.076,.005)
     const cheek=bump(a,.044,.022)*bump(y,.087,.019)
-    const bridge=bump(a,0,.009)*bump(y,.102,.018)
+    const bridge=bump(a,0,.014)*bump(y,.096,.022)
     const jaw=1-ease((y-.002)/.036)
     const temple=ease((a-.049)/.03)
     // A broad warm half-tone leads into the cooler plane below each
@@ -95,9 +97,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const hairline=look.hat!=='none'?.157:look.hair==='fringe'?.145:bald?.29:.181
     const awning=ease((y-hairline+.032)/.043)
     const wing=bump(a,.013,.007)*bump(y,.092,.017)
-    const value=1-.29*socket-.08*nostril-.27*bump(y,.039,.006)*bump(x,0,.021)
-      -.35*jaw-.25*temple+.17*cheek+.18*bridge-.18*hollow-.29*awning-.1*wing
-    const warm=cheek*.09+wing*.05+nostril*.09+temple*.04
+    const value=1-.35*jaw-.25*temple-.29*awning
+      -soft*(.29*socket+.08*nostril+.27*bump(y,.039,.006)*bump(x,0,.021)-.17*cheek-.06*bridge+.18*hollow+.05*wing)
+    const warm=soft*(cheek*.09+wing*.05+nostril*.09)+temple*.04
     return [c[0]*(value+warm),c[1]*value,c[2]*(value-.46*warm+.08*hollow)]
   }
   // Skin.

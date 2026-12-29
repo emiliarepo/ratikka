@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -44,7 +44,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
       // Skirts and long coats hang between two legs, and that is no bend.
       rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(skin.x,drape.front-.5))))
-      kind.assign(vec2(attribute<'vec4'>('color','vec4').w.mul(255),skin.w))
+      // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
+      kind.assign(vec2(attribute<'vec4'>('color','vec4').w.mul(255),fract(at.w.mul(991)).mul(29)))
     }
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
