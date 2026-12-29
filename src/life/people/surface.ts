@@ -1,11 +1,11 @@
 import type {Node} from 'three/webgpu'
 import {abs,dot,exp,float,fract,fwidth,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionViewDirection,select,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
-import {limitedMemory} from '../../render/levels.js'
+import {initialLevel} from '../../render/levels.js'
 import {raised} from '../../render/dress.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
-/** Phones keep one plain surface for all of a person. */
-export const fine=!limitedMemory
+/** Phones and the lower steps keep one plain surface for all of a person. Ask when the material is made. */
+export const fine=()=>!initialLevel.compact
 
 /** Where a point is on the body at rest, and how sharply it is bent there. Folds keep their place as the body moves. */
 export const rest=varyingProperty('vec4','personRest')
@@ -35,7 +35,7 @@ export function surface(){
   const fleck=mx_noise_float(p.mul(vec3(150,95,150))).mul(worn).mul(seen(.011)).toVar()
   const rib=sin(dot(at,vec3(1,step(.5,fract(kind.y.mul(7.3))),.7)).mul(500)).mul(cloth).mul(seen(.0125)).mul(fract(kind.y.mul(3.1)).mul(.8).add(.2)).toVar()
   const edge=dot(normalViewGeometry,positionViewDirection).clamp(0,1).oneMinus()
-  const tone=fold.mul(.42).add(worn.mul(seen(.05)).mul(-.17)).add(fleck.mul(cloth.mul(.14).add(.05))).add(rib.mul(.06)).add(strand.mul(.42)).add(weave.mul(.07)).add(edge.pow(3).mul(cloth).mul(.3)).add(1)
+  const tone=fold.mul(.42).add(worn.mul(seen(.05)).mul(-.17)).add(fleck.mul(cloth.mul(.09).add(.04))).add(rib.mul(.06)).add(strand.mul(.42)).add(weave.mul(.07)).add(edge.pow(3).mul(cloth).mul(.3)).add(1)
   const blush=vec3(.11,.03,.02).mul(broad).mul(skin).mul(seen(.02))
   return {
     tint:blush.add(tone),

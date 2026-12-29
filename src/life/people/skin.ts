@@ -23,7 +23,7 @@ type V4=Node<'vec4'>
 /** Give a material the shape and colours of people, who stand as `poses` says. */
 function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
-  const shade=varyingProperty('float','personContact')
+  const shade=varyingProperty('float','personContact'),detailed=fine()
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
     const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
@@ -39,7 +39,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
     // A raised foot loses the shade at the sole as it leaves the ground.
     shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
-    if(fine){
+    if(detailed){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
       // Skirts and long coats hang between two legs, and that is no bend.
@@ -50,7 +50,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  const cloth=fine?surface():undefined,colour=ink.mul(ink).mul(shade)
+  const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
   return Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
 }
 
