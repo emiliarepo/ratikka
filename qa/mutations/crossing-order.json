@@ -46,5 +46,13 @@
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
+  },
+  {
+    "name": "a farther car with an earlier slot goes first",
+    "file": "life/traffic/flow/index.js",
+    "from": "otherRest === rest && j < i",
+    "to": "j < i",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "equally patient drivers compare their noses from the same stop lines"
   }
 ]

@@ -1,6 +1,5 @@
-// Two rail crossings on the same approach, with room to stop between them.
-// Every combination of spacing, speed and arrival below runs the street controller.
-// The first crossing must not lock the junction or spare the driver a new tram check.
+// Check which driver can cross first and when the driver has to ask again.
+// Run every combination of spacing, speed and arrival below on the street controller.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Route} from '../web/core/route.js'
@@ -171,6 +170,37 @@ test('a stopped driver waiting for a blocked cyclist leaves the crossing free',(
       if(rider.speed&&cars.some(a=>a.id===2&&a.x>12))break
       stopped=cars.every(a=>a.speed<.05)?stopped+1:0
       assert.ok(stopped<200&&i<360,JSON.stringify({x,arrival,side,stopped}))
+    }
+  }
+})
+
+// The fronts of two stopped cars can be different distances from the stop
+// lines. They must agree on who is first, however the slots were assigned.
+test('equally patient drivers compare their noses from the same stop lines',()=>{
+  const junction=build([way([-900,0,0,0,900,0],4),way([0,-900,0,0,0,900],4)],[-1000,-1000,1000,1000])
+  const gaps=[0,.05,.25,.5,.75,1,1.25,1.5,2]
+  for(const a of gaps)for(const b of gaps)for(const reverse of [false,true]){
+    const flow=new Flow(junction,flat,undefined,0)
+    flow.advance(at,0,0)
+    const starts=[[0,2,a],[32,7,b]]
+    if(reverse)starts.reverse()
+    for(const [lane,id,gap] of starts){
+      const k=flow['lanes'].get(lane/2)
+      assert.ok(k!==undefined)
+      const stop=flow['links'].length[k]-flow['ends'](k,2.25)-.6
+      assert.ok(flow.accept(lane,id,'car',stop-2.25-gap,0))
+    }
+    for(let i=1;i<=200;i++){
+      flow.advance(at+i/10,0,0)
+      if(i===1){
+        const winner=starts[0][2]<=starts[1][2]?0:1
+        assert.ok(flow['held'][winner]>=0,JSON.stringify({a,b,reverse}))
+      }
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,2)
+      assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      if(cars.every(car=>car.x>12||car.z>12))break
+      assert.ok(i<200,JSON.stringify({a,b,reverse}))
     }
   }
 })

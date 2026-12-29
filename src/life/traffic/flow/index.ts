@@ -1371,14 +1371,18 @@ export class Flow{
       // The driver on the main road has already agreed to let this
       // queue drain. Its first car must be able to take that offer.
       if(c.v[j]<.05&&(this.wanted.get(t)?.at??-Infinity)>=this.now-1&&this.yields(j,u))continue
-      const left=l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
+      const nose=l.length[a]-c.s[j]-c.half[j],lap=this.ends(a,c.half[j])
+      const left=nose-lap,eta=left/Math.max(c.v[j],.8)
       const other=this.rank(u)
       let yieldTo=false
       if(other>own){
         // After a while a side road takes its chance, unless the main road has waited longer.
         yieldTo=eta<time+1.2&&(this.wait[i]<this.patience(i,t,u)||this.wait[j]>this.wait[i])
       }else if(other===own){
-        yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i))
+        // Compare both noses with their stop lines. Only a tie needs the slot order.
+        const otherRest=nose-setback-lap
+        yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&
+          (otherRest<rest||otherRest===rest&&j<i))
       }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
       if(yieldTo){
         // The driver holding the crossing may need us to clear the merge.

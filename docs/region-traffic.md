@@ -96,6 +96,10 @@ device. Ship this client together with the city containing the access rules and 
   Where both approach and exit are clear of tracks, traffic continuing along a counted arterial
   can get the same sixteen seconds across a tram crossing. Every car still checks for a gap between trams
   and space beyond the tracks.
+- When priority and waiting time match, compare the distance from each
+  nose to its own stop line, including the setback. A nose past the line
+  has a negative distance. The smaller distance wins. The car slot decides
+  only an exact tie.
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
   A driver with a grant goes before a stopped queue without one outside the merge.
