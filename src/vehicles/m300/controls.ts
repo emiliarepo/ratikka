@@ -56,7 +56,7 @@ function m100(kit:CabKit,desk:Desk){
   desk.on(-.685,desk.middle,()=>speaker(kit,.11))
   // The shelf.
   for(let i=0;i<10;i++)for(let j=0;j<2;j++)desk.flat(-.29+i*.05,.9+j*.05,()=>{
-    const work:Work={'5 0':'doors','6 0':'doors','4 0':'bell','4 1':'reverse'}
+    const work:Work={'5 0':'doors','6 0':'doors','4 0':'bell','3 0':'reverse'}
     button(kit,work[i+' '+j],()=>key(kit,colours[(j*2+i)%5],undefined,.026))
   })
   for(const [x,z,leans] of [[-.52,.92,[.3,-.3,.3]],[-.4,1.01,[-.3,.3]],[-.24,1.03,[.3,.3,-.3]],[-.03,1.03,[-.3,.3]],[.13,1.03,[.3,-.3]],[.62,.93,[.3,.3]]] as const)

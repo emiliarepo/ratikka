@@ -142,8 +142,8 @@ class Driver{
       turn.fromArray(rest.turn)
       if(rest.on==='wheel'){
         // The rim runs through this hand, which goes along for only a part of the way.
-        at.sub(up.fromArray(lever?.pivot??[0,0,0])).applyAxisAngle(axis,angle*.6).add(up)
-        turn.premultiply(spin.setFromAxisAngle(axis,angle*.3))
+        at.sub(up.fromArray(lever?.pivot??[0,0,0])).applyAxisAngle(axis,angle*.75).add(up)
+        turn.premultiply(spin.setFromAxisAngle(axis,angle*.4))
       }
       if(rest.on!=='desk')at.addScaledVector(side.set(0,0,1).applyQuaternion(turn),-.0095)
       limb.aim(at,turn,rest.on==='desk'?grasps.rest:between(grasps.ease,grasps.rim,rest.on==='wheel'?firm:.25))

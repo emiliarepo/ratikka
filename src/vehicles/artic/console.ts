@@ -58,7 +58,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   }
   desk.on(.688,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
   plate(.785,.12)
-  push('bell',.747,.26,()=>key(kit,0x26292b,legend.bell,.027))
+  for(const [x,v] of [[.658,.8],[.747,.26]] as const)push('bell',x,v,()=>key(kit,0x26292b,legend.bell,.027))
   for(const [x,v,sign] of [[.747,.7,legend.speak],[.785,.26,legend.warn],[.785,.7,legend.heat],[.823,.26,legend.light],[.823,.7,legend.sand]] as const)
     desk.on(x,v,()=>key(kit,0x26292b,sign,.027))
   desk.on(.872,.22,()=>ignition(kit))

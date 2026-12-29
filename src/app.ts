@@ -20,6 +20,8 @@ import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createLessons,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
+import {driver} from './vehicles/desk/driver.js'
+import {Cab} from './travel/drive.js'
 import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
@@ -971,6 +973,7 @@ export class Player{
         else s.lens.choose(g,'cab')
       }
       if(effect.save)this.save()
+      if((a==='doors'||a==='reverse')&&(w?.journey??g).mode==='drive')driver.press(a)
       this.hud.timer=0
       return
     }
@@ -991,8 +994,15 @@ export class Player{
     }else if(a==='bell'&&g.bicycle&&g.walker){
       g.bicycle.ring(g.walker,g.clock)
       s.sound.bell(true)
-    }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
-    else if(a==='bell'&&w)this.antics?.water()
+    }else if(a==='bell'&&g.mode==='drive'){
+      driver.press(a)
+      this.score.soften(2.9)
+      s.sound.bell()
+      g.lastBellTime=s.ctx.time
+    }else if(a==='wiper'&&!w&&g.mode==='drive'&&g.train instanceof Cab&&!g.train.stock){
+      driver.press(a)
+      g.train.switchWipers(s.ctx.weather)
+    }else if(a==='bell'&&w)this.antics?.water()
     else if(a==='reverse'&&!w&&g.mode==='ride'&&g.atEnd)
       this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     this.hud.timer=0

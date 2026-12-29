@@ -3,6 +3,7 @@ import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
+import { Rounds } from '../../core/rounds.js';
 
 export function end(b: Batch, front: boolean, low: boolean) {
   const t = front ? -1 : 1,
@@ -143,21 +144,9 @@ export function blade(group: T.Group, materials: Materials) {
   b.finish();
   group.add(arm);
   arm.name = 'Valmet wiper arm';
-  let start: number | undefined,
-    previous = 0,
-    parkAt: number | undefined;
-  const period = Math.PI / 2;
-  return (enabled: boolean, time = 0) => {
-    if (time < previous) start = undefined;
-    previous = time;
-    if (enabled) {
-      start ??= time;
-      parkAt = undefined;
-    } else if (start !== undefined) {
-      parkAt ??= start + Math.ceil((time - start) / period) * period;
-      if (time >= parkAt) start = undefined;
-    }
-    const phase = start === undefined ? 0 : (time - start) * 4;
-    arm.rotation.z = -0.87 + 0.77 * (1 - Math.cos(phase));
+  const rounds = arm.userData.rounds = new Rounds(),
+    period = Math.PI / 2;
+  return (on: boolean, time?: number) => {
+    arm.rotation.z = -0.87 + 0.77 * (1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time))));
   };
 }

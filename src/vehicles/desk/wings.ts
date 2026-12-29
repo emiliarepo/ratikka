@@ -17,7 +17,7 @@ export function wheel(kit:CabKit){
     })
     for(const a of [.5,.5+Math.PI*2/3,.5+Math.PI*4/3])kit.tube([[0,0,0],[.09*Math.cos(a),.09*Math.sin(a),0]],.007,10)
     kit.turned([[.021,-.008,.5],[.021,.006],[.018,.0095],[.0003,.0105]])
-    kit.on([r*Math.cos(.75),r*Math.sin(.75),0],0,()=>kit.rest('wheel',-.55))
+    kit.on([r*Math.cos(.35),r*Math.sin(.35),0],0,()=>kit.rest('wheel',-.55))
     kit.on([grip[0],grip[1],.008],0,()=>kit.turned([[.008,0,.5],[.008,.006],[.0135,.014],[.0148,.03],[.0132,.042],[.008,.0475],[.0003,.049]],16))
   }))
 }

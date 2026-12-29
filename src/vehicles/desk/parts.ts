@@ -130,6 +130,10 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       else part.due=value
     }
   }
+  /** The knob of the wipers points up while they follow the weather, else to on or off. */
+  wipe(on?:boolean){
+    this.turn('wiper',on===undefined?0:on?-.7:.7)
+  }
   /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
   follow(effort:number,doors:boolean,time?:number){
     const dt=time===undefined||this.time===undefined?Infinity:Math.abs(time-this.time)
