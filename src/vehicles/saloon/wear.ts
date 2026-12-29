@@ -15,10 +15,12 @@ const worn=one.sub(abs(dot(normalView,positionViewDirection)))
 /** The sheen of the pile at its edges. */
 export const pile=vec3(.87,.86,.72).mul(worn.pow2().mul(.058).mul(visible))
 
-// Chips in the rubber survive the first metre. The softer polish along
+// Pale and dark chips in the rubber, each with its own shape, survive the first metre. The softer polish along
 // the aisle stays visible after individual grains have merged.
-const grit=speck(floor(p.xz.mul(142))).toVar()
-const chips=grit.pow2().mul(grit).mul(1.37).sub(.30).mul(one.sub(smoothstep(.003,.013,pixel)))
+const bed=p.xz.mul(142),grit=speck(floor(bed)).toVar()
+const chip=fract(bed).sub(.5).add(fract(vec2(17.3,41.9).mul(grit)).sub(.5).mul(.4)).mul(vec2(1,fract(grit.mul(7.7)).mul(.7).add(.8)))
+const chips=grit.pow2().mul(grit).mul(1.8).sub(one.sub(grit).pow2().pow2().mul(.7)).mul(one.sub(smoothstep(.27,.42,length(chip)))).sub(.065)
+  .mul(one.sub(smoothstep(.003,.013,pixel)))
 const wash=grain(p.xz.mul(vec2(4,1.3))).sub(.5)
 const lane=one.sub(smoothstep(.18,.72,abs(p.x.add(wash.mul(.17)))))
 const shine=one.sub(abs(dot(normalView,positionViewDirection))).pow2().mul(.48)
@@ -51,13 +53,14 @@ export const tramRibs=ribs(mix(p.z,p.x,smoothstep(2.05,2.08,abs(p.z))))
 export const tread=max(.18,one.add(lane.mul(.36).sub(.19).add(wash.mul(.34)).add(chips)
   .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.43))).mul(visible)))
 
-// Keys, zips and buckles leave short scratches, each its own way. Between them the shell is dull or rubbed smooth.
-const scratches=(size:number,offset:number)=>{
+/** Short scratches, each its own way: one in a part `share` of the squares of `size` metres, and `thick` metres to each side. */
+const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{
   const at=vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).div(size).add(offset),cell=floor(at),own=speck(cell.add(offset)).toVar()
   const turn=own.mul(37),way=vec2(cos(turn),sin(turn)),from=fract(at).sub(.5)
   const across=abs(dot(from,vec2(way.y.negate(),way.x))).mul(size),along=abs(dot(from,way).add(sin(own.mul(91)).mul(.1)))
-  return one.sub(smoothstep(.0002,max(.0007,pixel.mul(.9)),across)).mul(one.sub(smoothstep(.18,.38,along))).mul(step(.56,fract(own.mul(17.3))))
+  return one.sub(smoothstep(thick*.3,max(thick,pixel.mul(.9)),across)).mul(one.sub(smoothstep(.18,.38,along))).mul(step(1-share,fract(own.mul(17.3))))
 }
+// Keys, zips and buckles scratch the shells. Between the scratches they are dull or rubbed smooth.
 const rubbed=grain(vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).mul(vec2(4.1,6.7))).sub(.5)
 export const moulding=one.add(scratches(.061,.3).add(scratches(.034,7.7).mul(.7)).mul(one.sub(smoothstep(.0009,.004,pixel))).mul(.3)
   .add(rubbed.mul(.13)).add(fleck.mul(.15)).mul(visible))
@@ -101,9 +104,9 @@ export function ceiling(height:typeof p.x,pitch:number){
   const dust=grain(p.xz.mul(vec2(5,1.7))).sub(.5).mul(.11)
   return one.sub(joint.add(screw).add(speaker).mul(near).sub(dust).mul(smoothstep(-.7,-.95,normalLocal.y)).mul(smoothstep(height.sub(.02),height,p.y)))
 }
-/** Kicks and bags leave grey streaks on what stands `height` or less above the floor. */
+/** Shoes and bags leave a few grey marks on what stands `height` or less above the floor, most of them low. */
 export function scuffs(floor:typeof p.x,height:number){
-  const low=one.sub(smoothstep(height*.35,height,p.y.sub(floor))),run=p.z.add(p.x)
-  const smudge=smoothstep(.52,.86,grain(vec2(run.mul(3.1),p.y.mul(17)))),streak=smoothstep(.7,.93,grain(vec2(run.mul(19).add(p.y.mul(31)),p.y.mul(90))))
-  return one.sub(low.mul(smudge.mul(.2).add(streak.mul(finely).mul(.24)).add(.05)).mul(one.sub(abs(normalLocal.y))))
+  const low=one.sub(smoothstep(0,height*.8,p.y.sub(floor))),run=p.z.add(p.x)
+  const grey=grain(vec2(run.mul(2.3),p.y.mul(5.1))).mul(.1).add(.02),heels=scratches(.17,3.1,.0032,.5).mul(one.sub(smoothstep(.002,.008,pixel)))
+  return one.sub(low.mul(grey.add(heels.mul(.27))).mul(one.sub(abs(normalLocal.y))))
 }
