@@ -157,7 +157,10 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
   // The film pass returns light from the street. On the direct path
   // restore the blue skylight lost when metering the open sun instead.
-  const clear=mix(vec3(3.56,4.04,4.7),vec3(2.3,2.13,1.97),smoothstep(0,.5,u.film))
+  // Walls see warmer pavement as well as sky. Too much blue here
+  // bleaches the yellow out of sunlit plaster.
+  const direct=normal?vec3(3.97,3.83,3.2):vec3(3.56,4.04,4.7)
+  const clear=mix(direct,vec3(2.3,2.13,1.97),smoothstep(0,.5,u.film))
   const reflected=mix(vec3(1.33,1.29,1.18),clear,smoothstep(.06,1,u.sunBright)).mul(noon)
   const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
   return {fill:mix(vec3(1),fill,reach),visible:t.r.mul(coverage).oneMinus()}
