@@ -63,7 +63,9 @@ function* draw(roads:Road[],winter:boolean){
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
   roads.sort((a,b)=>priority(b)-priority(a))
   for(const {street,x,z} of roads){
-    const paths:Path[]=[],weight=[.25,.33,.47,.65,.88,1][street.rank]??1
+    const paths:Path[]=[],load=[.25,.33,.47,.65,.88,1][street.rank]??1
+    // Snow keeps the marks of a few cars as well.
+    const weight=winter?(load+1)/2:load
     const atEdge=(s:number)=>{
       const p=street.at(s)
       return Math.min(p.x,p.z,SIZE-p.x,SIZE-p.z)<.02
@@ -119,8 +121,8 @@ function* draw(roads:Road[],winter:boolean){
           const d=mid+side*.78
           // In snow other cars cut their own, shallower path a little to one side.
           if(winter&&s%.25===0){
-            const o=d+.46*Math.sin((street.start+s)*.083+l*2.1)+.13*Math.sin(phase*.61+side)
-            stamp((a+p.nx*o)*SCALE,(b+p.nz*o)*SCALE,2.1+.5*Math.sin(phase*.53),pressure*use*(.42+.22*Math.sin((street.start+s)*.19+l)),0)
+            const o=d+.32*Math.sin((street.start+s)*.083+l*2.1)+.13*Math.sin(phase*.61+side)
+            stamp((a+p.nx*o)*SCALE,(b+p.nz*o)*SCALE,1.55+.3*Math.sin(phase*.53),pressure*use*(.28+.1*Math.sin((street.start+s)*.19+l)),0)
           }
           const depth=pressure*use*(.84+.12*Math.sin(phase+side*.6)+.04*Math.sin(phase*2.7))
           const width=2.24+.38*Math.sin(phase*.76+side)
