@@ -50,7 +50,7 @@ export function pressedPicture(width:number,height:number,draw:Paint):Repainted{
         const parts=draw(c,canvas)
         if(parts)yield* parts
         const {data}=c.getImageData(0,0,width,height)
-        press({px:data,width,height}).then(sizes=>{packed=sizes},(why:unknown)=>{fault=why})
+        const at=performance.now();press({px:data,width,height}).then(sizes=>{packed=sizes;(globalThis as {PL?:{errors:string[]}}).PL?.errors.push('packing '+Math.round(performance.now()-at)+' ms')},(why:unknown)=>{fault=why})
       }finally{canvas.width=canvas.height=0}
       while(!packed&&!fault)yield 'wait'
       if(!packed)throw fault
