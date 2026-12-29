@@ -1260,7 +1260,7 @@ async function boot(shell?:BootShell){
     stage.resize()
   }
   theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
-  const player=new Player(stage,shell)
+  const player=new Player(stage,shell);Object.assign(window,{player})
   if(shell?.motionPaused){
     player.motionPaused=true
     player.game.paused=true
