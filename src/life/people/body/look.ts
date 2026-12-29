@@ -2,6 +2,7 @@ import {ease,lerp} from './clay.js'
 import {dice,draw,pick} from './dice.js'
 import type {Dress,StreetPerson} from '../index.js'
 import type {Suit} from './suit.js'
+import {mannerOf,type Manner} from './manner.js'
 
 /** Who a person is and what they wear. The same id gives the same person everywhere.
  * The season changes the clothes and never the person. */
@@ -56,6 +57,7 @@ export interface Look {
   vest?:boolean
   /** Whether the forearms are bare. */
   bare:boolean
+  manner:Manner
 }
 /** What a scene asks of the person. */
 export interface Role {rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
@@ -148,7 +150,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     glasses:warm&&shades&&!grown?'sun':sight?lens:'none',hat,hatInk,top,topInk,second,pattern,bottom,bottomInk,shoes,shoeInk,
     scarf:(cold&&chill<.62||mild&&outer&&chill<.2)&&top!=='work'?pick(w,w()<.42?bright:w()<.5?pale:muted):undefined,
     gloves:cold&&w()<.9?pick(w,muted):undefined,bag,bagInk:pick(w,w()<(age<17?.45:.2)?bright:[...muted,...leathers]),
-    bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5}
+    bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5,manner:mannerOf(id,age,girth,cold)}
   if(role.rain&&!cold&&!grown&&!role.dress&&!role.suit&&top!=='work'){
     const r=dice(id,4)
     if(r()<.36)Object.assign(look,{top:'raincoat',pattern:'plain',bare:false,scarf:undefined})
