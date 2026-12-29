@@ -35,6 +35,6 @@
 #bird.night nav{opacity:0;transition:opacity .8s}
 #bird.night.awake nav,#bird.night nav:focus-within{opacity:1;transition-duration:.15s}
 #bird.night nav{top:auto;bottom:var(--floor)}
-#bird.night p{--big:max(8.8vh,44px);position:absolute;margin:0;left:7vh;top:calc(15vh - .8*var(--big));white-space:pre;opacity:0;color:#fff;font:500 calc(var(--big)*.44)/1 var(--title);text-shadow:0 0 calc(var(--big)*.22) rgb(0 0 0/.5)}
-#bird.night b{font-size:var(--big);font-weight:700;font-variant-numeric:tabular-nums}
+#bird.night p{--big:max(8.8vh,44px);position:absolute;margin:0;left:7vh;top:calc(15vh - .8*var(--big));white-space:pre;opacity:0;color:var(--ivory);font:var(--regular) calc(var(--big)*.44)/1 var(--title);text-shadow:0 0 calc(var(--big)*.22) var(--shade)}
+#bird.night b{font-size:var(--big);font-weight:var(--heavy);font-variant-numeric:tabular-nums}
 @media(orientation:portrait){#bird.night p{--big:14.5vw;left:50%;top:calc(13.5vh - .8*var(--big));translate:-50%}}

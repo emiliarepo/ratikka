@@ -603,7 +603,7 @@ test('snow at dusk and dawn is blue but no paint, and the ice of the bay gets th
 
 test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
   const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
-  const over={x:0,z:0,sight:2,shutter:3,iris:.7,above:1}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7,above:1,pools:1,dim:1,arcs:0}
   const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
   assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
   assert.equal(at(1,over)[2]>2,true)
@@ -612,6 +612,7 @@ test('a look over the city sees farther by day and takes in more light of its la
   const film=(hour:number,over?:SkyTime['over'])=>{at(hour,over);return u.film.value}
   assert.ok(Math.abs(film(13,over)/film(13)-.7)<.01)
   assert.ok(Math.abs(film(1,over)/film(1)-1)<.01)
+  assert.ok(Math.abs(film(1,{...over,dim:.4})/film(1)-.4)<.01,'and takes in less when only lamps are left')
 })
 
 test('the light on open ground follows the sun, and snow at night still has some',()=>{

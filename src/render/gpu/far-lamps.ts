@@ -14,6 +14,8 @@ export const GONE=[120,180] as const
 /** From here to there pools flow together into a line of light, and get this much stronger. A street is only a few
  * pixels wide by then, and most of it hides behind its houses. */
 const LINES=[150,450] as const,STRONGER=2.6,FLOW=.55
+/** From above every pool still stands apart at so many times that distance. Without this they run into a white fog beside the street. */
+const APART=5
 /** A street lamp hangs this share of its reach above the road. */
 const HEIGHT=.525
 /** A lamp is dark this far below itself. The lamps of a high bridge do not shine through its deck on the water. */
@@ -91,6 +93,8 @@ export class LampMap {
 export class FarLamps {
   /** How far lamps are on. Zero by day and under ground. */
   readonly level=number()
+  /** How far the eye has left the street, from 0 to 1. */
+  readonly above=number()
   /** The streets around the eye, `texel` metres to a texel, and those out to the horizon, 16 m to a texel. */
   readonly near:LampMap
   readonly wide:LampMap
@@ -102,7 +106,7 @@ export class FarLamps {
   shine(p:V3,n:V3,away:F,share:F,use:(light:V3)=>void){
     If(this.level.greaterThan(.004),()=>{
       If(share.greaterThan(0),()=>{
-        const lines=smoothstep(...LINES,away).toVar(),flat=smoothstep(.3,.7,n.y).toVar()
+        const lines=smoothstep(...LINES,away.div(this.above.mul(APART-1).add(1))).toVar(),flat=smoothstep(.3,.7,n.y).toVar()
         // A wall is lit by the street in front of it.
         const at=p.xz.add(n.xz.mul(4)).toVar(),q=this.near.place(at).toVar(),pool=vec4(0).toVar(),inner=smoothstep(.98,.84,max(abs(q.x),abs(q.y))).toVar()
         If(inner.greaterThan(0),()=>{

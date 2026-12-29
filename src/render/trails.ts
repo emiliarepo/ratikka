@@ -24,7 +24,7 @@ function strips(count:number,u:Light){
   g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3))
   g.setIndex([0,1,2,0,2,3])
   g.instanceCount=count
-  const pixel=number(.001),least=number(.62),amount=number(0),risen=number(0)
+  const pixel=number(.001),least=number(.62),amount=number(0),risen=number(0),bright=number(1)
   const sheet=(depthTest:boolean)=>{
     const material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,depthTest,side:T.DoubleSide,fog:false}),mesh=new T.Mesh(g,material)
     Object.assign(material,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
@@ -56,10 +56,12 @@ function strips(count:number,u:Light){
     },
     /** `lit` is added to the picture, and `cover` hides what is behind. `over` is what rises out of a street. */
     paint(lit:V3,cover:F,over:V3){
-      mesh.material.colorNode=vec4(lit.mul(amount),cover.mul(amount)) as unknown as Node<'vec4'>
-      glow.material.colorNode=vec4(over.mul(amount).mul(risen),0) as unknown as Node<'vec4'>
+      mesh.material.colorNode=vec4(lit.mul(amount).mul(bright),cover.mul(amount)) as unknown as Node<'vec4'>
+      glow.material.colorNode=vec4(over.mul(amount).mul(bright).mul(risen),0) as unknown as Node<'vec4'>
     },
-    look(camera:T.PerspectiveCamera,height:number,strength:number){
+    /** `more` is how much brighter lamps are than the rest of a dark picture. */
+    look(camera:T.PerspectiveCamera,height:number,strength:number,more:number){
+      bright.value=more
       pixel.value=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,height)
       amount.value=strength
       risen.value=T.MathUtils.smoothstep(camera.position.y,90,280)
@@ -106,8 +108,8 @@ export function createTrails(exposure:Exposure,u:Light){
   strip.mesh.name='Trails'
   return {mesh:strip.mesh,gain,least:strip.least,
     /** Show what the shutter has kept. */
-    show(camera:T.PerspectiveCamera,height:number,strength=1){
-      strip.look(camera,height,strength)
+    show(camera:T.PerspectiveCamera,height:number,strength=1,more=1){
+      strip.look(camera,height,strength,more)
       if(!strip.mesh.visible)return
       light.set(exposure.light)
       lights.needsUpdate=true
@@ -115,6 +117,11 @@ export function createTrails(exposure:Exposure,u:Light){
     dispose(){strip.dispose();places.dispose();lights.dispose()}}
 }
 export type Trails=ReturnType<typeof createTrails>
+
+/** The lamp on the roof of a snow plough or a sweeper. One in so many metres of road at most. */
+const AMBER=[1,.46,.05] as const,APART=900
+/** Metres of road that such a lamp draws, and between two of its flashes. */
+const DRAWN=130,FLASH=17
 
 /** Roads for `createRoadLight`: from where to where, metres from the start of the road at both ends, and the cars of a day. */
 export interface Lanes {count:number;from:Float32Array;to:Float32Array;flow:Float32Array}
@@ -126,6 +133,8 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   strip.g.setAttribute('flow',new T.InstancedBufferAttribute(flow,2))
   /** The cars of this hour as a share of the busiest one, and the metres that the stream has moved. */
   const share=number(0),moved=number(0)
+  /** The share of the ploughs that are out, and the metres that they have gone. */
+  const crews=number(0),gone=number(0)
   const a=attribute<'vec4'>('begin','vec4'),b=attribute<'vec4'>('finish','vec4'),cars=attribute<'vec2'>('flow','vec2'),end=positionGeometry.x
   const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end) as unknown as V3,normalize(b.xyz.sub(a.xyz)) as unknown as V3,float(1.5))
   const s=varying(mix(a.w,b.w,end)),busy=varying(cars.x),seed=varying(cars.y)
@@ -140,14 +149,21 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   const strength=float(1).sub(exp(many.mul(-2.4))).mul(stream)
   const ahead=smoothstep(-.12,.3,facing),lamps=mix(vec3(1,.075,.03).mul(.95),vec3(1,.86,.62).mul(1.25),ahead)
   const shine=lamps.mul(strength).mul(u.night.sqrt().mul(2.8).add(.02)).mul(mix(float(1),real,.6)).mul(clear).toVar()
-  strip.paint(shine.mul(core.add(halo.mul(.26))) as unknown as V3,float(0),shine.mul(halo.mul(.13).add(core.mul(.1))) as unknown as V3)
+  // A crew is alone on its road. Its lamp turns, so it draws a row of short flashes that ends at the plough.
+  const x=s.sub(gone).div(APART).add(seed.mul(613)).toVar(),cell=floor(x),dice=hash(uint(cell.add(1e5)).add(uint(seed.mul(32749)))).toVar()
+  const behind=dice.mul(37).fract().mul(1-DRAWN/APART).add(DRAWN/APART).sub(fract(x)).mul(APART).toVar(),out=dice.lessThan(crews).and(behind.greaterThan(0)).select(float(1),float(0))
+  const flash=out.mul(exp(behind.mul(-3/DRAWN))).mul(smoothstep(.1,.9,cos(s.mul(2*Math.PI/FLASH)).mul(.5).add(.5)).mul(.75).add(.25)).mul(u.night).mul(clear)
+  const amber=vec3(...AMBER).mul(flash).mul(2.6).toVar()
+  strip.paint(shine.mul(core.add(halo.mul(.26))).add(amber.mul(core.add(halo.mul(.6)))) as unknown as V3,float(0),shine.mul(halo.mul(.13).add(core.mul(.1))).add(amber.mul(halo.mul(.3).add(core.mul(.3)))) as unknown as V3)
   strip.mesh.name='Road light'
   return {mesh:strip.mesh,least:strip.least,share,
-    /** `metres` that the stream has moved on, and the `cars` of the hour from 0 to 1. */
-    show(camera:T.PerspectiveCamera,height:number,strength:number,metres:number,hourly:number){
-      strip.look(camera,height,strength)
+    /** `metres` that the stream has moved on, the cars of the hour from 0 to 1, and the share of the ploughs that are out. */
+    show(camera:T.PerspectiveCamera,height:number,strength:number,metres:number,hourly:number,out=0,more=1){
+      strip.look(camera,height,strength,more)
       moved.value=metres
+      gone.value=metres*.55
       share.value=hourly
+      crews.value=out
     },
     dispose:strip.dispose}
 }

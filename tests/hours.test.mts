@@ -7,9 +7,10 @@ import {createRoadLight,createTrails} from '../web/render/trails.js'
 import {Exposure} from '../web/core/exposure.js'
 import {DAY,LENGTH,nightAround,Pace,rush} from '../web/scene/hours/pace.js'
 import {reading} from '../web/scene/hours/clock.js'
-import {shiftFrom} from '../web/scene/hours/runs.js'
+import {firstTram,shiftFrom} from '../web/scene/hours/runs.js'
+import {awake,wakes} from '../web/render/lit-windows.js'
 import {sunPosition} from '../web/render/weather.js'
-import {lanes} from '../web/scene/hours/roads.js'
+import {crews,lanes} from '../web/scene/hours/roads.js'
 import {compose,exit,framing,lightMap,roofFor,Way} from '../web/scene/hours/way.js'
 import {around,blocked} from '../web/scene/hours/window.js'
 import {Clearance,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
@@ -20,16 +21,32 @@ const lit=(e:Exposure)=>e.light.filter((_,i)=>i%2===0).reduce((a,b)=>a+b,0)
 test('the film runs from dusk to dawn in one even stream, whatever the season and the hour of the journey',()=>{
   const sun=(clock:number,season:'winter'|'summer')=>Math.asin(sunPosition(clock/3600%24,season).y)*180/Math.PI
   for(const season of ['winter','summer'] as const)for(const hour of [0,3.7,8,12.5,17.5,23]){
-    const start=DAY+hour*3600,{dusk,dawn}=nightAround(start,{season}),pace=new Pace(dusk,dawn,{season})
+    const start=DAY+hour*3600,{dusk,dawn}=nightAround(start,{season}),pace=new Pace(dusk,dawn,{season},(Math.floor(dusk/DAY)+1)*DAY+5.5*3600)
     assert.ok(Math.abs(dusk-start)<=DAY/2,'the light goes to the nearest dusk')
     assert.ok(Math.abs(pace.at(0)-dusk)<1e-6&&Math.abs(pace.at(LENGTH)-dawn)<1e-6)
-    assert.ok(sun(dusk,season)>0&&sun(dusk,season)<4&&sun(dawn,season)>1,`the sun is near the edge: ${sun(dusk,season)} and ${sun(dawn,season)}`)
+    assert.ok(sun(dusk,season)>-1.5&&sun(dusk,season)<4&&sun(dawn,season)>1,`the sun is near the edge: ${sun(dusk,season)} and ${sun(dawn,season)}`)
     const speed=(t:number)=>(pace.at(t+.1)-pace.at(t-.1))*5
-    for(let t=.2;t<4;t+=.1)assert.ok(Math.abs(speed(t)/speed(2)-1)<.12,`${season}: the first seconds are even, ${speed(t)} at ${t}`)
-    for(let t=.2;t<LENGTH-.2;t+=.1)assert.ok(speed(t)>300&&speed(t)<14000,`${speed(t)} at ${t}`)
+    for(let t=.2;t<3.2;t+=.1)assert.ok(Math.abs(speed(t)/speed(2)-1)<.12,`${season}: the first seconds are even, ${speed(t)} at ${t}`)
+    for(let t=.2;t<LENGTH-.2;t+=.1)assert.ok(speed(t)>300&&speed(t)<16000,`${speed(t)} at ${t}`)
   }
   const winter=nightAround(DAY+12*3600,{season:'winter'})
   assert.ok(winter.dawn-winter.dusk>17*3600,'the city is lit almost all day')
+  // The first tram has a moment for itself, after the fastest hours of the night.
+  const first=(Math.floor(winter.dusk/DAY)+1)*DAY+5.5*3600,pace=new Pace(winter.dusk,winter.dawn,{season:'winter'},first),spent=(from:number,to:number)=>{
+    let n=0
+    for(let t=0;t<LENGTH;t+=.01)if(pace.at(t)>first+from*3600&&pace.at(t)<first+to*3600)n++
+    return n/100
+  }
+  assert.ok(spent(0,.4)>.7&&spent(-1.4,-1)<.4,`${spent(0,.4)} s for the first tram, ${spent(-1.4,-1)} s before it`)
+})
+
+test('the city falls asleep and wakes up, and only crews are out in between',()=>{
+  const home=(hour:number)=>awake(hour)[0]
+  for(const [a,b] of [[21,22.5],[22.5,23.5],[23.5,.5],[.5,2]])assert.ok(home(a)>1.5*home(b)||a===21&&home(a)>home(b),`${a} to ${b}`)
+  assert.ok(home(2)<.1&&home(4.5)<.1&&home(6)>4*home(4.5)&&home(7)>home(6))
+  assert.deepEqual([22,2,3,4.6,8,17].map(wakes),[0,0,0,1,1,0])
+  for(const snow of [true,false])assert.ok(crews(3.7,snow)>.1&&crews(17,snow)===0&&crews(9,snow)===0)
+  assert.ok(crews(1,true)>2*crews(3.7,false),'snow calls out the ploughs')
 })
 
 test('time rushes to dusk and back so that the last vehicles come to a stop',()=>{
@@ -53,6 +70,9 @@ test('the player’s own vehicle works until its last stop, and the first one of
   const shift=shiftFrom(table,'12-0',400,2*DAY+16*3600)
   assert.ok(shift)
   assert.ok(Math.abs(shift.clock-(2*DAY+16*3600+400))<1,'the film begins when it is at the seat')
+  assert.equal(shift.first,3*DAY+5.5*3600+30)
+  const routes={'12-0':{},'12-1':{},'1-0':{}} as unknown as Parameters<typeof firstTram>[0]['routes']
+  for(const clock of [2*DAY+16*3600,3*DAY+2*3600])assert.equal(firstTram({runs:table.runs,routes},clock),3*DAY+5.5*3600+30)
   assert.deepEqual([...shift.keys].sort(),['12-0','12-1'])
   const has=(key:keyof typeof row,i:number,day:number)=>shift.has(row[key][i] as unknown as Parameters<typeof shift.has>[0],day*DAY)
   assert.deepEqual([has('12-0',0,2),has('12-1',0,2),has('12-0',1,2),has('12-0',2,3),has('12-0',0,3)],[true,true,false,true,false])
@@ -81,6 +101,8 @@ test('the line of one vehicle starts where it stood and stays behind it',()=>{
   const at=(s:number)=>e.light[2*way.nodes[Math.round(s/way.step)]+1]
   assert.equal(at(0),0)
   assert.ok(at(620)>.6&&at(4900)>.98&&at(4900)>=at(2500)&&at(2500)>at(620))
+  for(let i=0;i<90;i++)e.draw(1/60,false)
+  assert.ok(at(4900)<.06,'it goes out when the vehicle has gone in')
 })
 
 test('a vehicle that waits burns its place in, and lines share their track',()=>{

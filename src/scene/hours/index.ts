@@ -1,5 +1,5 @@
 import {Quaternion,Vector2,type PerspectiveCamera} from 'three'
-import {clamp,mod,smooth} from '../../core/route.js'
+import {clamp,mix,mod,smooth} from '../../core/route.js'
 import type {Work} from '../../core/works.js'
 import {createRoadLight,createTrails,type RoadLight,type Trails} from '../../render/trails.js'
 import {peak,share} from '../../life/traffic/flow/day.js'
@@ -11,11 +11,12 @@ import {createNightSound,type NightSound} from '../../audio/night.js'
 import {overlooked} from '../../render/levels.js'
 import {fairSky,LOOKS,type Turning} from '../../render/passing.js'
 import {sunPosition,type SkyTime} from '../../render/weather.js'
+import {awake} from '../../render/lit-windows.js'
 import {Clock} from './clock.js'
 import {Film,films} from './film.js'
 import {DAY,LENGTH,nightAround,Pace,rush} from './pace.js'
-import {lanes} from './roads.js'
-import {Runs,shiftFrom} from './runs.js'
+import {crews,lanes} from './roads.js'
+import {firstTram,Runs,shiftFrom} from './runs.js'
 import {compose,framing,lightMap,roofFor,TOP,Way,type View} from './way.js'
 import {around} from './window.js'
 
@@ -32,9 +33,15 @@ const PATIENCE=4
 /** The film begins when the camera is on its way already, so its first picture moves. */
 const ROLLING=.25
 /** From high above the camera sees this many times as far, takes in so much more light of the lamps and so much of the sun's, and looks at a place so many metres ahead. */
-const OVER={sight:2.4,shutter:3.2,iris:.7,ahead:1000}
+const OVER={sight:2.4,shutter:3.2,iris:.7,ahead:850}
 /** Snow gives back so much of the lamplight that the shutter closes sooner. */
 const SNOWY=1.9
+/** After dark it lets in such a share of all light, the smaller one when everybody is asleep. Then only lamps are left of the city. */
+const DARK=[.26,.4] as const
+/** How bright that leaves windows and lamps, and the light of street lamps on the ground, by the same two hours. */
+const LAMPS=[.68,.78] as const,POOLS=[.42,.8] as const
+/** The stars draw the arc of so many seconds of the picture, and at least and at most of such an angle. */
+const ARC=.45,ARCS=[.03,.24] as const
 /** The speed of time at which the first vehicle turns into a streak, and how much later the last one does. */
 const BLUR=14,LATE=12
 /** An hour at which nothing runs. */
@@ -63,6 +70,10 @@ export class Night extends Bird {
   private readonly start:number
   private clock:number
   private readonly time:number
+  /** The moment at which the first tram of the morning sets out: the player's line, or whoever is first. */
+  private readonly first:number
+  /** The speed of time in the last picture. */
+  private rate=0
   private readonly runs:Runs
   private readonly making:Work<void>
   private readonly trails:Trails[]=[]
@@ -74,7 +85,7 @@ export class Night extends Bird {
   private readonly clouds:number
   private stream=0
   /** The timetable at the moment when the journey stopped. */
-  private first?:Map<string,ReturnType<Stage['table']['at']>[number]>
+  private then?:Map<string,ReturnType<Stage['table']['at']>[number]>
   private homeward?:{at:number;since:number;passed:number;from:View;gap:number}
   private readonly size=new Vector2()
   private readonly over=new AbortController()
@@ -114,7 +125,8 @@ export class Night extends Bird {
     this.start=this.clock=apart?Math.floor(game.clock/DAY)*DAY+hour*3600:game.clock
     const {dusk,dawn}=nightAround(this.start,this.light),shift=game.walking?undefined:shiftFrom(stage.table,game.key,game.train.s,dusk)
     // The film begins when the player's own vehicle is where the camera leaves it.
-    this.pace=new Pace(shift?.clock??dusk,dawn,this.light)
+    this.first=shift?.first??firstTram(stage.table,dusk)
+    this.pace=new Pace(shift?.clock??dusk,dawn,this.light,this.first)
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,shift)
     this.way=this.compose({x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},dusk,dawn,shift?.keys)
     this.making=this.make()
@@ -186,12 +198,12 @@ export class Night extends Bird {
     this.whole||=this.made&&!this.player.stage.display.missed
     if(this.t>=ROLLING&&!this.homeward)this.reel?.take(this.dial,this.dialled)
   }
-  private hear(rate:number){
+  private hear(rate:number,before:number){
     const {settings,stage}=this.player,{position}=this.eye,height=clamp((position.y-this.from.position.y)/90,0,1),{elements:e}=this.eye.matrixWorld
     this.hours.street=(1-height)**2*(1-between(rate,2,60)*.6)
     // It ends with the film.
     const whole=1-smooth((this.t-LENGTH+.7)/.7)
-    this.sound?.frame({height,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),
+    this.sound?.frame({height,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),first:!this.homeward&&before<this.first&&this.clock>=this.first,
       volume:settings.volume*(settings.effects??1)*whole*(1-smooth((this.homeward?.passed??0)*2)),departures:this.runs.fresh.map(({line,x,z})=>{
         const dx=x-position.x,dz=z-position.z,far=Math.hypot(dx,dz)
         return {line,pan:(dx*e[0]+dz*e[2])/Math.max(far,1),near:1/(1+far/1500)}
@@ -211,8 +223,15 @@ export class Night extends Bird {
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
     this.hours.aboard=this.from.inside&&!this.way.outside(seen)
     const up=smooth((v.y-this.from.position.y-25)/150)
-    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+((this.light.season==='winter'?SNOWY:OVER.shutter)-1)*up,iris:1+(OVER.iris-1)*up,above:up}:undefined
+    const {dim,lamps,pools}=this.exposed(up)
+    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:mix(1,OVER.sight,up),
+      shutter:mix(1,(this.light.season==='winter'?SNOWY:OVER.shutter)*lamps,up),iris:mix(1,OVER.iris,up),dim,pools,arcs:up*clamp(this.rate*ARC*2*Math.PI/DAY,...ARCS),above:up}:undefined
     lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
+  }
+  /** How the camera sees the night: the share of all light that it lets in, and what makes up for that in windows and in lamps on the ground. */
+  private exposed(up:number){
+    const night=this.player.stage.sky.u.night.value*up,late=awake(this.light.hour)[0],dim=mix(1,mix(...DARK,late),night)
+    return {dim,lamps:mix(1,mix(...LAMPS,late)/dim,night),pools:mix(1,mix(...POOLS,late)/dim,night)}
   }
   /** Where the camera is, and the moment of its way that belongs to that. */
   private view():{seen:number;v:View}{
@@ -248,7 +267,7 @@ export class Night extends Bird {
       away=this.t<0?rush(pace.dusk-start,smooth(1+this.t/FALL)):NaN
       this.clock=this.t<0?start+away:pace.at(this.t)
     }
-    const rate=dt>0?Math.abs(this.clock-before)/dt:0,{t}=this
+    const rate=this.rate=dt>0?Math.abs(this.clock-before)/dt:0,{t}=this
     if(!this.made){
       const until=performance.now()+7
       while(!this.made&&performance.now()<until)this.made=!!this.making.next().done
@@ -257,7 +276,7 @@ export class Night extends Bird {
     if(!home&&t>0)runs.pass(Math.max(before,pace.dusk),this.clock)
     this.shine(dt,rate)
     this.traffic(home||t<0?away:DAY/2,home||t<0?rate:Infinity)
-    this.hear(rate)
+    this.hear(rate,before)
     if(t>=0&&!home)this.dial.set(this.clock,runs.count)
     this.dial.show(this.dialled)
     const {u}=this.player.stage.sky,left=1-(home?.passed??0),out=Math.max(0,t)
@@ -275,12 +294,14 @@ export class Night extends Bird {
     const {trails,roads,eye,runs,t}=this,high=this.player.stage.display.getDrawingBufferSize(this.size).y
     if(!this.made)return
     runs.exposure.take(dt)
-    runs.own.draw(dt)
+    runs.own.draw(dt,runs.working||!!this.homeward)
     // While dusk falls they are drawn without any light, so that nothing has to be prepared later.
     const strength=Math.max(.0011,smooth(t/1.4)*(1-smooth((this.homeward?.passed??0)*2)))
-    for(const trail of trails)trail.show(eye,high,strength)
+    // Lamps of vehicles stay as bright as they are, while the rest of the picture goes dark.
+    const more=1/(this.light.over?.dim??1)
+    for(const trail of trails)trail.show(eye,high,strength,more)
     this.stream+=Math.min(14*rate,330)*dt
-    roads?.show(eye,high,strength,this.stream,share(this.clock)/peak)
+    roads?.show(eye,high,strength,this.stream,share(this.clock)/peak,crews(this.light.hour,this.light.season==='winter'),more)
   }
   /** Vehicles and people near the street as long as time is slow. Each goes at another moment, so nobody sees it. */
   private traffic(seconds:number,rate:number){
@@ -294,7 +315,7 @@ export class Night extends Bird {
     const stays=(uid:string)=>rate<BLUR*LATE**chance(uid)
     // In the light of another hour the timetable has other vehicles, so these only wait for time to blur them.
     if(this.apart){shown.traffic=game.traffic.filter(({uid})=>stays(uid));return}
-    const now=new Map(stage.table.at(game.clock+seconds).map(t=>[t.uid,t])),then=this.first??=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
+    const now=new Map(stage.table.at(game.clock+seconds).map(t=>[t.uid,t])),then=this.then??=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
     // Whoever is late or early at first keeps to the timetable a minute later.
     const kept=Math.exp(-Math.abs(seconds)/60)
     shown.traffic=game.traffic.filter(({uid})=>stays(uid)).map(t=>{

@@ -11,6 +11,8 @@ export interface NightFrame {
   light:number
   busy:number
   departures:readonly Departure[]
+  /** The first tram of the morning sets out in this very picture. */
+  first:boolean
   volume:number
 }
 
@@ -19,13 +21,15 @@ const SCALE=[0,2,4,7,9],ROOT=146.83
 const note=(step:number)=>ROOT*2**(Math.floor(step/5)+SCALE[(step%5+5)%5]/12)
 /** The tones of a bell above the one that is heard, with their strength and how long they ring. */
 const BELL=[[.5,.6,1],[1,1,.72],[1.19,.42,.6],[1.5,.3,.45],[2,.5,.34],[2.74,.2,.2],[3.01,.12,.15]] as const
+/** The bell of a tram, struck twice when the first one of the morning leaves. */
+const GONG=[[1,1,1],[2.76,.36,.5],[5.4,.14,.25]] as const
 /** The whole of it, so that it stands a little above the sound of a quiet street. */
 const LOUD=.6
 /** So many departures are heard in a second. At rush hour they shimmer, and the first trams of the morning come alone. */
 const MOST=15
 
 /** A night from above, heard: wind, a chord that follows the sun, a hum that grows with the number of vehicles,
- * a note for each vehicle that sets out, and a far bell on every hour. */
+ * a note for each vehicle that sets out, a far bell on every hour, and the bell of the first tram. */
 export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
   const random=seeded(1917),{glide,bus,layer,hit,dispose}=createVoices(c,random,{seconds:4.1,slide:.3,rest:200,attack:.006,bend:1})
   const master=c.createGain(),guard=c.createDynamicsCompressor()
@@ -53,7 +57,7 @@ export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
   const plucks=[-.7,-.35,0,.35,.7].map(pan=>place(pan,5200)),bells=place(.12,3600)
   let hour:number|undefined,room=0,last=c.currentTime,rang=-1
   return {
-    frame({height,pace,hour:now,light,busy,departures,volume}:NightFrame){
+    frame({height,pace,hour:now,light,busy,departures,first,volume}:NightFrame){
       const t=c.currentTime,air=unit(height)
       glide(master.gain,LOUD*unit(volume),.05)
       const gust=.62+.24*Math.sin(t*.47)+.14*Math.sin(t*1.13+1)
@@ -81,6 +85,7 @@ export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
         hit(at,hz*2,level,1.5,delay)
         hit(at,hz*4.01,level*.3,.5,delay)
       }
+      if(first)for(const after of [0,.17])for(const [k,part,ring] of GONG)hit(plucks[2],note(16)*k,air*.085*part,2.6*ring,after)
       const struck=Math.floor(now)
       const main=struck%6===0
       // The hours of the evening fly by too fast for a bell each.

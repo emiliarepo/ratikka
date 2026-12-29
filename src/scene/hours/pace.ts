@@ -5,8 +5,8 @@ export const DAY=86400
 const STEP=1/60
 /** Seconds of the film from dusk to dawn. */
 export const LENGTH=15
-/** Degrees of the sun over the edge of the sky when the film begins and ends. */
-const LOW=1,RISEN=1.1
+/** Degrees of the sun over the edge of the sky when the film begins and ends. Lamps are on behind windows at the beginning. */
+const LOW=-.6,RISEN=1.1
 /** In June the film begins before the sun is that low, and lasts until the first trams are out. */
 const LATEST=22.4,EARLIEST=5.75
 /** Metres that the clouds move in a second of the picture, at most, and in a second of the day. */
@@ -24,19 +24,26 @@ export function nightAround(clock:number,light:Light){
   return {dusk:from,dawn:from+mod(dawn-dusk,24)*3600}
 }
 
-/** How long an hour is worth looking at: the colours of the sky, and the city asleep until the first tram leaves. */
-function interest(hour:number,light:Light){
-  const twilight=smooth((degrees(hour,light)+12)/6),asleep=(hour-3.7)/1.2
-  return 1+twilight*(6.2+1.8*Math.cos((hour-18)*Math.PI/12))+1.3*Math.exp(-asleep*asleep)
+/** The hours, counted from midnight, in which the city goes to bed, gets up, and is awake. */
+const LATE=-2.2,EARLY=5.4,AWAKE=7.7
+/** For so many hours after it has set out, the first tram of the morning has the picture for itself. */
+const ALONE=.22
+
+/** How long a moment is worth looking at: the colours of the sky, a city that falls asleep house by house, and the first tram. */
+function interest(clock:number,light:Light,first:number){
+  const hour=mod(clock/3600,24),twilight=smooth((degrees(hour,light)+12)/6),night=mod(hour+12,24)-12
+  const asleep=smooth((night-LATE)/.8)*(1-smooth((night-EARLY+.4)/.8)),waking=smooth((night-EARLY)/.4)*(1-smooth((night-AWAKE+.6)/.6)),tram=((clock-first)/3600-ALONE)/.2
+  return 1+twilight*(7.4+3*Math.cos((hour-18)*Math.PI/12))+.9*asleep+2.1*waking+10*Math.exp(-tram*tram)
 }
 
 /** How the hours from dusk to dawn go by in the film. */
 export class Pace {
   private readonly clock:Float64Array
   private readonly blown:Float64Array
-  constructor(readonly dusk:number,readonly dawn:number,light:Light){
+  /** `first` is the moment at which the first tram of the morning sets out. */
+  constructor(readonly dusk:number,readonly dawn:number,light:Light,first=-Infinity){
     const n=Math.round(LENGTH/STEP),slots=n*4,span=(dawn-dusk)/slots,seen=new Float64Array(slots+1)
-    for(let i=0;i<slots;i++)seen[i+1]=seen[i]+interest(mod((dusk+(i+.5)*span)/3600,24),light)
+    for(let i=0;i<slots;i++)seen[i+1]=seen[i]+interest(dusk+(i+.5)*span,light,first)
     this.clock=new Float64Array(n+1)
     for(let i=0,k=0;i<=n;i++){
       const want=seen[slots]*i/n

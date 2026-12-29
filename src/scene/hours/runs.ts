@@ -13,6 +13,10 @@ const WINDOW=600
 const LOOK=7
 /** The player's vehicle is found if one of its line passes within so many seconds. */
 const NEAR=1800
+/** The last trams of a night have gone in by then, in seconds of the day. */
+const DAWN=3.5*3600
+/** The own vehicle has gone in when it has not run for so many seconds. */
+const REST=1500
 export const KINDS={tram:0,light:1,train:2,metro:3} as const
 const HALF={tram:13.8,light:17.2,train:37.5,far:75,metro:44}
 
@@ -23,6 +27,8 @@ interface Seen {s:number;look:number}
 export interface Shift {
   /** The moment at which it is where the player left it. */
   readonly clock:number
+  /** The moment at which the line sets out again in the morning. */
+  readonly first?:number
   /** The routes that it serves. */
   readonly keys:ReadonlySet<string>
   has(run:DutyRun,offset:number):boolean
@@ -51,7 +57,15 @@ export function shiftFrom({runs,charts}:DutyTable,key:string,s:number,clock:numb
   if(!best||Math.abs(best.clock-clock)>NEAR)return
   const {run,offset}=best,morning=runs[key][mod(offset/DAY+1,7)].reduce<DutyRun|undefined>((a,b)=>b.absent||a&&a.arrive[0]<=b.arrive[0]?a:b,undefined)
   const works=[{vehicle:run.vehicle,offset},{vehicle:morning?.vehicle,offset:offset+DAY}],has=(other:DutyRun,at:number)=>works.some(w=>w.vehicle!==undefined&&w.vehicle===other.vehicle&&w.offset===at)
-  return {clock:best.clock,has,keys:new Set(Object.keys(runs).filter(k=>works.some(w=>runs[k][mod(w.offset/DAY,7)].some(other=>has(other,w.offset)))))}
+  return {clock:best.clock,first:morning&&offset+DAY+morning.depart[0],has,keys:new Set(Object.keys(runs).filter(k=>works.some(w=>runs[k][mod(w.offset/DAY,7)].some(other=>has(other,w.offset)))))}
+}
+
+/** The moment at which the first tram of all sets out in the morning after `clock`. */
+export function firstTram({runs,routes}:Pick<DutyTable,'runs'|'routes'>,clock:number){
+  const offset=(Math.floor((clock-12*3600)/DAY)+1)*DAY
+  let first=Infinity
+  for(const [key,week] of Object.entries(runs))if(routes[key].vehicle!=='sm5')for(const {absent,depart:[at]} of week[mod(offset/DAY,7)])if(!absent&&at>DAWN)first=Math.min(first,offset+at)
+  return first
 }
 
 /** Every tram, commuter train and Metro train of the timetable, as light on its tracks. */
@@ -71,6 +85,9 @@ export class Runs {
   /** The line that the player's own vehicle draws, and its tracks. */
   readonly own=new Exposure()
   private readonly mine=new Map<string,Way>()
+  private worked=NaN
+  /** Whether the player's own vehicle, or the one that takes over from it, is at work. */
+  working=true
   constructor(private readonly table:DutyTable,private readonly service:MetroService|undefined,private readonly shift?:Shift){}
   /** Lay all tracks, a line at a time. */
   *lay():Work<void>{
@@ -133,7 +150,9 @@ export class Runs {
           const spot=4*way.nodes[Math.round(clamp(this.sample.s,0,way.step*(way.nodes.length-1))/way.step)]
           this.fresh.push({line,x:this.exposure.spots[spot],z:this.exposure.spots[spot+2]})
         }
-        this.meet(id,way,this.sample.s,1/n,half,this.shift?.has(run,offset)?this.mine.get(key):undefined)
+        const own=this.shift?.has(run,offset)
+        if(own)this.worked=clock
+        this.meet(id,way,this.sample.s,1/n,half,own?this.mine.get(key):undefined)
         this.count++
       }
       for(const {route,way} of this.metro)for(const frame of route.at(clock))if(!outOfService(frame)){
@@ -141,6 +160,7 @@ export class Runs {
         this.count++
       }
     }
+    this.working=mod(to-this.worked,WEEK)<REST
     if(this.look%512<n)for(const [id,{look}] of this.seen)if(look<this.look-2)this.seen.delete(id)
   }
 }

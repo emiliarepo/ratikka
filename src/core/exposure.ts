@@ -6,6 +6,8 @@ const ALONG=PACE*.55,BESIDE=1.1,ABOVE=1.5
 const QUICK=.1,SLOW=.8
 /** How long the line of a single vehicle takes to fade, at its head and behind it. */
 const HEAD=.35,LINE=5
+/** The same for one that has gone in for the night. */
+const GONE=.5
 
 const square=(x:number)=>x>0?x*x:0
 
@@ -97,9 +99,9 @@ export class Exposure {
     }
     fresh.fill(0)
   }
-  /** Instead, every place that a vehicle has touched keeps a line that fades very slowly, with a bright head. */
-  draw(seconds:number){
-    const {light,fresh}=this,head=Math.exp(-seconds/HEAD),line=Math.exp(-seconds/LINE)
+  /** Instead, every place that a vehicle has touched keeps a line that fades very slowly, with a bright head. When it has gone in, all of the line goes out. */
+  draw(seconds:number,working=true){
+    const {light,fresh}=this,head=Math.exp(-seconds/HEAD),line=Math.exp(-seconds/(working?LINE:GONE))
     for(let i=0;i<fresh.length;i++){
       const now=fresh[i]>0?1:0
       light[2*i]=Math.max(now,light[2*i]*head)

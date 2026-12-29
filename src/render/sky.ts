@@ -1,12 +1,16 @@
 import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
-  positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
+  positionGeometry,pow2,sin,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
 import {initialLevel} from './levels.js'
 
 export const moonPos=vec3(-.64,.53,-.44).normalize()
+/** The pole of the sky over Helsinki, and the direction of the south at a right angle to it. */
+const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
+/** Looks along the arc of a star. */
+const STEPS=9
 
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
@@ -118,10 +122,25 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     })
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
-      const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
-      const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
-      col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
-        .mul(dark).mul(smoothstep(.04,.4,h))))
+      // From above they come into view with their arcs.
+      const turning=min(u.arcs.mul(40),1).toVar()
+      If(turning.greaterThan(0),()=>{
+        // Hours pass in seconds, so the sky turns around its pole and every star leaves an arc.
+        const flat=vec2(d.x,dot(d,NOON)).div(dot(d,POLE).add(1)).mul(300).toVar(),light=float(0).toVar()
+        Loop(STEPS,({i})=>{
+          const back=float(i).div(STEPS).toVar(),angle=u.heavens.sub(back.mul(u.arcs)).toVar(),c=cos(angle),s=sin(angle)
+          const uv=vec2(flat.x.mul(c).add(flat.y.mul(s)),flat.y.mul(c).sub(flat.x.mul(s))).toVar(),point=fract(uv).sub(.5)
+          const star=smoothstep(.986,1,texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b)
+          light.assign(max(light,star.mul(exp(dot(point,point).mul(-14))).mul(back.oneMinus())))
+        })
+        col.addAssign(vec3(.74,.86,1).mul(light).mul(dark).mul(u.shutter).mul(turning).mul(.2).mul(smoothstep(.01,.14,h)))
+      })
+      If(turning.lessThan(1),()=>{
+        const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
+        const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
+        col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
+          .mul(dark).mul(turning.oneMinus()).mul(smoothstep(.04,.4,h))))
+      })
       const l=max(0,float(1).sub(dot(d,moonPos)))
       col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
         .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))

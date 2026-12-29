@@ -8,8 +8,10 @@ export interface View extends Place {yaw:number;pitch:number;fov:number}
 const OUT=1.3
 export const TOP=5.4
 const ROOFS=70
-/** Every second of the climb multiplies the height, so that the street falls away as fast as the city opens. */
-const STEEP=3.4
+/** Every second of the climb multiplies the height, so that the street falls away as fast as the city opens. The roofs are below after two of them. */
+const STEEP=2.2
+/** Houses between so many metres from a window make a street of it. */
+const STREET=[11,170] as const
 const TAU=2*Math.PI
 const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -79,9 +81,22 @@ export interface Start {
   people?:readonly Place[]
   clearance:Pick<Clearance,'reach'|'crossed'>
 }
-/** The way out of the vehicle: a window as near to the gaze as there is and rather on the side of the coming view, with free air outside. */
+/** How much of a street a lens sees that looks out of here in a direction, from 0 to 1: houses, neither in its face nor out of sight. */
+function streets({x,y,z}:Place,clearance:Pick<Clearance,'reach'>,rays=48){
+  const houses=Array.from({length:rays},(_,i)=>{
+    const a=i*TAU/rays,far=clearance.reach({x,y:y+5,z},{x:x+Math.sin(a)*STREET[1],y:y+5,z:z-Math.cos(a)*STREET[1]})
+    return far>STREET[0]&&far<STREET[1]-.1?1:0
+  })
+  return (yaw:number)=>{
+    let sum=0
+    for(let i=-4;i<=4;i++)sum+=houses[((Math.round(yaw/TAU*rays)+i)%rays+rays)%rays]
+    return sum/9
+  }
+}
+/** The way out of the vehicle: a window as near to the gaze as there is and rather on the side of the coming view, with a street and free air outside. */
 export function exit({eye,walls,people=[],clearance}:Start,view=eye.yaw){
   if(!walls)return
+  const seen=streets(eye,clearance)
   let best={dx:0,dz:0,yaw:eye.yaw,long:0},least=Infinity
   for(let i=-36;i<=36;i++){
     const yaw=eye.yaw+i*TAU/144*1.35,dx=Math.sin(yaw),dz=-Math.cos(yaw),wall=blocked(walls,dx,dz)
@@ -90,7 +105,7 @@ export function exit({eye,walls,people=[],clearance}:Start,view=eye.yaw){
       return along>.1&&along<2.6&&Math.abs(x*dz-z*dx)<.36
     }).length
     const long=3.1,free=clearance.reach(eye,{x:eye.x+dx*long,y:eye.y,z:eye.z+dz*long})
-    const cost=Math.abs(i)*.045+.5*(1-Math.cos(yaw-view))+(wall?3+Math.min(6,weight(walls,dx,dz)):0)+seated*2+(free<long-.05?5*(1-free/long)+1:0)
+    const cost=Math.abs(i)*.045+.5*(1-Math.cos(yaw-view))+1.4*(1-seen(yaw))+(wall?3+Math.min(6,weight(walls,dx,dz)):0)+seated*2+(free<long-.05?5*(1-free/long)+1:0)
     if(cost<least){least=cost;best={dx,dz,yaw,long:Math.min(long,free-.3)}}
   }
   return best
@@ -153,7 +168,7 @@ export class Way {
   }
   /** Where the camera is `t` seconds after it left. */
   at(t:number,back=this.back):View{
-    const {start:{eye},out,aside,own,frame}=this,begun=out?.6:.1,lift=smoother((t-begun)/(TOP-begun)),climb=(Math.exp(STEEP*lift)-1)/(Math.exp(STEEP)-1)
+    const {start:{eye},out,aside,own,frame}=this,begun=out?.35:.1,lift=smoother((t-begun)/(TOP-begun)),climb=(Math.exp(STEEP*lift)-1)/(Math.exp(STEEP)-1)
     // It never comes to rest up there, or the city would look like a model.
     const late=smoother((t-TOP*.55)/(LENGTH*1.12-TOP*.55)),height=(climb*.9+late*.1)*this.high,sway=own?.3:1
     const yaw=this.yaw+mix(-.13,.13,late)*sway,sx=Math.sin(yaw),sz=-Math.cos(yaw),wide=climb**1.3

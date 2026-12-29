@@ -32,7 +32,7 @@ export class Clock {
     const big=`700 ${size}px Finlandica,sans-serif`,little=`500 ${small}px Finlandica,sans-serif`
     pen.save()
     pen.globalAlpha=share
-    pen.fillStyle='#fff'
+    pen.fillStyle='#fcf9eb'
     pen.shadowColor='rgb(0 0 0/.5)'
     pen.shadowBlur=size*.22
     // The digits have the same width, so that the running clock stands still.
