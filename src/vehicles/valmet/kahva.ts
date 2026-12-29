@@ -1,18 +1,15 @@
 import * as T from 'three';
 import type { Cab, Part } from '../desk/parts.js';
-import type { DeskAction } from '../desk/parts.js';
 import type { Train } from '../../travel/session.js';
 
-type Sound = (...event:['press',DeskAction]|['detent',number])=>void;
 type State = Partial<Train> & {weather?:string,wipers?:boolean,reverse?:boolean};
 const keys = ['OVET', 'KELLO', 'SUUNTA', 'PYYHIN', 'HÄTÄ'];
 const unit = (value?:number) => typeof value==='number' && Number.isFinite(value) ? T.MathUtils.clamp(value,0,1) : 0;
 
 /** What the lever, the selectors and the keys of the old desk do. */
-export function controller(cab:Cab, group:T.Object3D, sound?:Sound) {
+export function controller(cab:Cab, group:T.Object3D) {
   const caster = new T.Raycaster();
-  let mode:'auto'|'off'|'on' = 'auto',
-    notch = 0;
+  let mode:'auto'|'off'|'on' = 'auto';
   function pick(ray:T.Ray) {
     const part = cab.pick(ray);
     if (!part) return null;
@@ -27,7 +24,6 @@ export function controller(cab:Cab, group:T.Object3D, sound?:Sound) {
   }
   function press(part:Part) {
     if (part.action === 'wiper') mode = mode === 'auto' ? 'off' : mode === 'off' ? 'on' : 'auto';
-    sound?.('press', part.action);
   }
   function read(state:State) {
     const reverse = state.reverse;
@@ -35,9 +31,6 @@ export function controller(cab:Cab, group:T.Object3D, sound?:Sound) {
     const brake = state.emergency ? 1 : unit(state.brake);
     const effort = brake ? -brake : locked ? 0 : unit(state.traction);
     cab.turn('lever', effort);
-    const next = Math.round(effort * 6);
-    if (next !== notch) sound?.('detent', next);
-    notch = next;
     cab.turn('reverse', reverse ? -0.58 : 0.58);
     cab.turn('wiper', { auto: 0, off: 0.7, on: -0.7 }[mode]);
     const wiping =

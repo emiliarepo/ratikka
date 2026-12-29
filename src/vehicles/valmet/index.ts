@@ -2,7 +2,6 @@ import {seating} from '../saloon/portraits.js'
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import type { CarSection, Materials, Move } from './panels.js';
-import type { CabSound } from './cab.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
@@ -20,7 +19,7 @@ import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
 type State = VehicleState & { wipers?: boolean };
-type Options = Partial<Service> & { number?: number; onCabSound?: CabSound };
+type Options = Partial<Service> & { number?: number };
 
 export interface Valmet extends Vehicle {
   livery: 'valmet';
@@ -157,7 +156,6 @@ export function createValmet(options: Options = {}): Valmet {
 /** The same tram, made in steps. */
 export function* valmetSteps({
   number = 109,
-  onCabSound,
   detail = 'high',
   line = '4',
   destination = 'Katajanokka',
@@ -212,7 +210,7 @@ export function* valmetSteps({
   yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
   const screen = low ? undefined : {
-    ...cab(body, a.group, materials, number, onCabSound),
+    ...cab(body, a.group, materials, number),
     wipe: blade(a.group, materials),
   };
   yield* body.finishing();
