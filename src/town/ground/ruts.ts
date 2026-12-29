@@ -104,6 +104,11 @@ function* draw(roads:Road[],winter:boolean){
         const mid=(lines[l-1]+lines[l])/2+.09*Math.sin(phase*.47)
         for(let side=-1;side<=1;side+=2){
           const d=mid+side*.78
+          // In snow other cars cut their own, shallower path a little to one side.
+          if(winter&&s%.25===0){
+            const o=d+.46*Math.sin((street.start+s)*.083+l*2.1)+.13*Math.sin(phase*.61+side)
+            stamp((a+p.nx*o)*SCALE,(b+p.nz*o)*SCALE,2.1+.5*Math.sin(phase*.53),pressure*use*(.42+.22*Math.sin((street.start+s)*.19+l)),0)
+          }
           const depth=pressure*use*(.84+.12*Math.sin(phase+side*.6)+.04*Math.sin(phase*2.7))
           const width=2.24+.38*Math.sin(phase*.76+side)
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
