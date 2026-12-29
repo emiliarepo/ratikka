@@ -8,8 +8,8 @@ export function reading(clock:number,vehicles:number):Reading{
   return {time:two(Math.floor(minutes/60))+':'+two(minutes%60),moving:vehicles+' on the move'}
 }
 
-/** The clock over the sleeping city, on the page and in the film alike. In an upright picture it stands in the sky, and in a
- * wide one in the lower corner. */
+/** The clock over the sleeping city, on the page and in the film alike. It stands in the sky, where no light is
+ * behind it: across an upright picture, and in the corner of a wide one. */
 export class Clock {
   readonly node=document.createElement('p')
   private readonly time=document.createElement('b')
@@ -39,7 +39,7 @@ export class Clock {
     pen.font=big
     const digit=pen.measureText('0').width,colon=pen.measureText(':').width,whole=4*digit+colon
     pen.font=little
-    const rest=' · '+moving,y=upright?height*.135:height*.92
+    const rest=' · '+moving,y=height*(upright?.135:.15)
     let x=upright?(width-whole-pen.measureText(' · 188 on the move').width)/2:height*.07
     pen.fillText(rest,x+whole,y)
     pen.font=big

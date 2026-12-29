@@ -23,7 +23,7 @@ export const framing=(aspect:number):Frame=>aspect<.9?{fov:60,pitch:-.36,aspect}
  * and nearer, so that they still fill the picture. */
 export const roofFor=(whole:number)=>mix(210,330,clamp((whole-500)/1300,0,1))
 /** How far it draws back meanwhile, for the place that it left to stand at the lower edge of the picture, and more. */
-const BACKS=[1.08,1.35,1.7]
+const BACKS=[1.25,1.5,1.85]
 /** How deep the lower edge of a picture looks. */
 const edge=({fov,pitch}:Frame)=>Math.tan(fov*Math.PI/360-pitch)
 

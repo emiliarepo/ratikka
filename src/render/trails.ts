@@ -14,7 +14,7 @@ const ROW=256
 /** How far the glow of a streak reaches, in half widths. */
 const REACH=6
 /** The lit windows and the paint of a tram, the light rail, a train, the Metro and the player's own vehicle. */
-const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06],[.10,.62,1]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.42,.22,.56],[1,.30,.04],[.10,.62,1]] as const
+const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06],[.03,.42,1]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.42,.22,.56],[1,.30,.04],[.03,.42,1]] as const
 /** Which of them is the player's. */
 export const OWN=4
 
@@ -34,13 +34,13 @@ function strips(count:number,u:Light){
   const mesh=sheet(true),glow=sheet(false)
   mesh.add(glow)
   return {g,mesh,least,
-    /** `along` is the way it runs at this end, and `half` its real width to each side. */
-    lay(place:V3,along:V3,half:F){
+    /** `along` is the way it runs at this end, and `half` its real width to each side. A `solid` one is a single line from nearby too. */
+    lay(place:V3,along:V3,half:F,solid:F=float(0)){
       const eye=cameraPosition.sub(place).toVar(),away=eye.length().toVar(),across=normalize(cross(along,eye)).toVar(),side=positionGeometry.y
       const width=max(half,away.mul(pixel).mul(least)).toVar(),thick=away.mul(u.haze)
       mesh.material.positionNode=glow.material.positionNode=place.add(across.mul(side.mul(REACH).mul(width)))
       const d=varying(side.mul(REACH)).abs()
-      const real=varying(half.div(width)).toVar(),near=smoothstep(.75,1,real)
+      const real=varying(half.div(width)).toVar(),near=smoothstep(.75,1,real).mul(float(1).sub(varying(solid)))
       return {
         // From nearby a streak falls apart into the thin threads of single lamps.
         core:float(1).sub(smoothstep(.6,1.35,d)).mul(mix(float(1),smoothstep(-.1,1,cos(d.mul(9))).mul(1.15),near)),
@@ -88,7 +88,7 @@ export function createTrails(exposure:Exposure,u:Light){
   const along=vec3(sin(bearing),0,cos(bearing).negate()).toVar()
   // The tracks of a station lie side by side. Narrower streaks leave the gaps between them open.
   const rail=ends.z.sub(2).abs().lessThan(.5).select(float(1),float(0)).toVar()
-  const {core,halo:wide,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,mix(1.25,.7,rail).add(own.mul(1.6)) as unknown as F)
+  const {core,halo:wide,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,mix(1.25,.7,rail).add(own.mul(1.3)) as unknown as F,own)
   const kept=varying(mix(at(lights,ends.x).xy,at(lights,ends.y).xy,end)),kind=varying(ends.z),halo=wide.mul(varying(mix(1,.4,rail)))
   // A place that is often lit gets bright, but never without end. Only the brightest ones burn out to white.
   const filled=(x:F,share=1)=>float(1).sub(exp(x.mul(gain).mul(share).negate())),streak=filled(kept.x).mul(.9).add(filled(kept.y).mul(.45)),hot=filled(max(kept.x,kept.y),.12)
@@ -97,11 +97,11 @@ export function createTrails(exposure:Exposure,u:Light){
   const ahead=smoothstep(.05,.8,facing),behind=smoothstep(.05,.8,facing.negate())
   const others=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
   // The player's line has one colour from end to end.
-  const mine=varying(own),lamps=mix(others,pick(SALOONS).mul(1.5),mine)
+  const mine=varying(own),lamps=mix(others,pick(SALOONS),mine)
   const shine=lamps.mul(streak).mul(u.night.sqrt().mul(1.7).add(.04)).mul(mix(float(1),real,.55)).mul(clear).toVar()
-  const lit=shine.mul(core.add(halo.mul(.5))).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(clear).mul(.6))
+  const lit=shine.mul(core.add(halo.mul(.5))).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(clear).mul(.6).mul(float(1).sub(mine)))
   const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(.8).add(u.skyMid.mul(.7)))
-  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.7).mul(mix(real,float(1),mine)).mul(max(float(1).sub(u.night),mine)).mul(clear)
+  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(mix(.7,.95,mine)).mul(mix(real,float(1),mine)).mul(max(float(1).sub(u.night),mine)).mul(clear)
   strip.paint(lit.add(body.mul(cover)) as unknown as V3,cover,shine.mul(halo.mul(.38).add(core.mul(.22))) as unknown as V3)
   strip.mesh.name='Trails'
   return {mesh:strip.mesh,gain,least:strip.least,

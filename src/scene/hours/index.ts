@@ -31,6 +31,8 @@ const FALL=1.2,HOME=2.6
 const ROLLING=.25
 /** From high above the camera sees this many times as far, takes in so much more light of the lamps and so much of the sun's, and looks at a place so many metres ahead. */
 const OVER={sight:2.4,shutter:3.2,iris:.7,ahead:1000}
+/** Snow gives back so much of the lamplight that the shutter closes sooner. */
+const SNOWY=1.9
 /** The speed of time at which the first vehicle turns into a streak, and how much later the last one does. */
 const BLUR=14,LATE=12
 /** An hour at which nothing runs. */
@@ -203,7 +205,7 @@ export class Night extends Bird {
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
     this.hours.aboard=this.from.inside&&!this.way.outside(seen)
     const up=smooth((v.y-this.from.position.y-25)/150)
-    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+(OVER.shutter-1)*up,iris:1+(OVER.iris-1)*up}:undefined
+    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+((this.light.season==='winter'?SNOWY:OVER.shutter)-1)*up,iris:1+(OVER.iris-1)*up}:undefined
     lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
   }
   /** Where the camera is, and the moment of its way that belongs to that. */
