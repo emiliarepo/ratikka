@@ -66,7 +66,7 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
   }
 }
 /** The panel under a window from its foot over the round edge at the top to the glass. */
-const panel = [[1.073, 0.345], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
+const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
 const frontBogie = 4.681;
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
 export function x54Bogies(lengths: readonly number[]) {
@@ -176,7 +176,7 @@ export function* bodySteps(
       if (!low) {
         b.surface(5);
         b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
-        for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.117 : panel[i][0]), panel[i][1], z + t * l / 2]);
+        for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
         b.surface(0);
       }
       const n = Math.max(1, Math.round(l / 1.53));
