@@ -3,7 +3,8 @@ import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,material
 import {shopGlazing,tones} from '../../../render/rainlight/shaders.js'
 import {showing,streetSeen} from '../../streets/furniture/shader.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
-import {speck} from '../../../render/gpu/grain.js'
+import {grain,speck} from '../../../render/gpu/grain.js'
+import {initialLevel} from '../../../render/levels.js'
 import {SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
 import {shopRoom} from './room.js'
 
@@ -39,7 +40,9 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
       day.assign(mix(room.day.mul(reveal),day,far))
       lamps.assign(mix(room.lamps.mul(reveal),lamps,far))
     })
-    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))).mul(glazed)
+    const [dirt,run]=initialLevel.compact?[speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))]
+      :[grain(place.xy.mul(vec2(6.1,9.7)).add(own)),grain(vec2(place.x.mul(17),place.y.mul(.8).add(own)))]
+    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),dirt,run).mul(glazed)
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
   const mirror=Fn(()=>{

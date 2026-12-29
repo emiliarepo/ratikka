@@ -83,7 +83,7 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 
 Wet ground mirrors one level plane at the height under the eye. Tram glass mirrors one plane at the nearer side of the nearest tram. Both leave out the surface that receives them. The module adds code to existing materials at named points, so if you reshape a terrain or glass shader, keep those points or the patch is skipped.
 
-Ultra's window reflections draw the street along six axes into one flat texture and refresh two views a frame. Writing the faces of a cube texture instead took about 30 ms a frame in Chrome on an M1 Max.
+Ultra's window reflections draw the street along six axes into one flat texture and refresh two views a frame. Writing the faces of a cube texture instead took about 30 ms a frame in Chrome on an M1 Max. A ray that slips behind something goes on until it meets something else. When it counted as a hit after a few metres, every wire left a comb of black teeth in the glass. The houses that `fronts.ts` paints into car paint run together where the bent sheet makes them smaller than a pixel, so pass how fast the ray turns as `spread` for anything curved.
 
 The sea uses the existing slope texture for wind waves and, on desktop, a second swell crossing them. The displacement of the reflected image depends on the distance from the water to the reflected object. A bridge support should meet its reflection at the waterline in calm and rough weather.
 
