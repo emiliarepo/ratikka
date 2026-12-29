@@ -1,6 +1,6 @@
 import {LinearMipmapLinearFilter,RepeatWrapping,type Texture} from 'three'
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,dot,equirectDirection,equirectUV,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,dot,equirectDirection,equirectUV,float,max,mix,positionWorld,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 import {initialLevel} from './levels.js'
@@ -28,11 +28,20 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     const rough=context.getTextureLevel()
     // Three asks separately for the diffuse hemisphere. The city probes already supply it.
     if('isConstNode' in rough)return vec3(0)
-    const uv=equirectUV(context.getUV())
+    const way=context.getUV().toVar(),uv=equirectUV(way)
     // Match angular blur across map sizes. One level halves both axes.
     const level=height===64?max(0,rough.mul(7).sub(1)):rough.mul(7)
-    const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb
-    return colour.mul(openSky)
+    const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb.mul(openSky).toVar()
+    const around=display.surroundings
+    if(around){
+      // A dull surface mirrors a wide part of what stands before it. In a street that is houses and paving, not the open sky.
+      const share=smoothstep(.12,.42,rough).mul(around.share).toVar()
+      If(share.greaterThan(0),()=>{
+        const seen=around.at(positionWorld,way)
+        colour.assign(mix(colour,colour.mul(seen.w.oneMinus()).add(seen.rgb.div(Math.PI)),share))
+      })
+    }
+    return colour
   })()
   function update(){
     const saved=display.getRenderTarget()
