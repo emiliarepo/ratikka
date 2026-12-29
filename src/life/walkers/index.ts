@@ -1,5 +1,6 @@
 import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import type {Tile} from '../../town/ground/spatial.js'
+import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
 import type {Sill} from './pose.js'
@@ -33,8 +34,8 @@ interface LoopActor extends Manner {local?:boolean;sniffUntil?:number;sniffSide?
   errand?:Errand
   /** Where they walk beside the path when nobody is in the way, and when they look for that again. */
   lane?:number;settled?:number
-  /** Which of its places each companion has taken, and until when it stays there if it can. */
-  places?:{at:number;until:number;look:number;fits:boolean}[]
+  /** Which of its places each companion has taken, until when it stays there if it can, and how it moves. */
+  places?:({at:number;until:number;look:number;fits:boolean}&Company)[]
   /** Whether a house hides them, and when that was last looked at. */
   hidden?:boolean;looked?:number}
 const crossing=1,offsetLane=2
@@ -44,7 +45,10 @@ interface Frame {
   season?:string;weather?:string
   roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
-  aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
+  aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar
+  /** What stands on the pavement in front of somebody who walks this way. */
+  upright?:(p:Point,dx:number,dz:number)=>readonly Upright[]
+  walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
   /** Places in front of shop windows nearby. */
   windows?:readonly Spot[]
   /** More people around the eye in busy places. */
@@ -63,11 +67,12 @@ import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken as looksIn,type Spot} from './windows.js'
 import {JUMP,UNSEEN} from './fade.js'
+import {keep,meets,past,type Company} from './company.js'
 import {manner,step,type Manner,type Other} from './manners.js'
 import {lane,pause,reads,tempo,word} from './whims.js'
 import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
-import {mod} from '../../core/route.js'
+import {angle,clamp,mod} from '../../core/route.js'
 import {complete} from '../../core/works.js'
 
 function rand(n:number){
@@ -87,6 +92,8 @@ type Slots=readonly (readonly [ahead:number,right:number])[]
 const RIGHT:Slots=[[-.16,.87],[-.95,.22],[-1.9,0]],LEFT:Slots=[[-.12,-.84],[-1.02,-.31],[-1.1,0]],FLOCK:Slots=[[-.97,-.29],[-1.7,.1]],SLED:Slots=[[-1.14,0]]
 /** Metres from the middle of a body to a wall that it does not touch. */
 const SHOULDER=.42
+/** On the way a body faces at most so far from the path, in radians, and turns at most so fast. */
+const SWERVE=.4,SPIN=2.4
 /** Within this many metres people mind each other. */
 const MINDFUL=48
 const companionPath=new Set(['pavement','asphalt pavement','setts','granite','gravel','meadow','ground','garden','soil','quay','sand'])
@@ -443,7 +450,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     }
     return false
   }
-  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,upright,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)||season!==worn
     const dt=reset?0:delta
@@ -526,13 +533,14 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         aboard:riding,hand,grip,sill,rank:rank(id,p,d),...watch?{watch}:{}})
     }
     exchange.platform(submit,dt)
-    /** The way and the speed of the last step, so that no foot slides over the ground. Whoever stands turns to `rest`. */
-    function moved(id:number,p:Planar,yaw:number,speed:number,rest?:number){
+    /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away
+     * from the path, and whoever stands turns to `rest`. */
+    function moved(id:number,p:Planar,path:number,speed:number,rest?:number){
       const was=last.get(id)
-      if(!was||!dt)return {yaw:was?.yaw??yaw,speed:was?.speed??speed}
+      if(!was||!dt)return {yaw:was?.yaw??path,speed:was?.speed??speed}
       const x=(p.x-was.x)/dt,z=(p.z-was.z)/dt,now=Math.min(3.4,Math.hypot(x,z))
-      const stands=now<=.2,goal=stands?rest??was.yaw:facing(x,z),turn=Math.atan2(Math.sin(goal-was.yaw),Math.cos(goal-was.yaw))
-      return {yaw:was.yaw+turn*-Math.expm1((stands?-2.6:-9)*dt),speed:was.speed+(now-was.speed)*-Math.expm1(-14*dt)}
+      const stands=now<=.2,goal=stands?rest??was.yaw:path+clamp(angle(path,facing(x,z)),-SWERVE,SWERVE)
+      return {yaw:was.yaw+clamp(angle(was.yaw,goal)*-Math.expm1((stands?-2.6:-9)*dt),-SPIN*dt,SPIN*dt),speed:was.speed+(now-was.speed)*-Math.expm1(-14*dt)}
     }
     const stranger:Other|undefined=walker?{id:NaN,x:walker.x,y:walker.y,z:walker.z,yaw:0,speed:0}:undefined
     if(stranger&&walker&&hadWalker&&dt){
@@ -540,6 +548,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       stranger.speed=Math.min(4,Math.hypot(x,z));stranger.yaw=facing(x,z)
     }
     if(walker){stood.x=walker.x;stood.z=walker.z}
+    const roams={x:-Math.sin(stranger?.yaw??0)*(stranger?.speed??0),z:-Math.cos(stranger?.yaw??0)*(stranger?.speed??0)}
     const share=rush&&busyAt(focus)?hour>=7&&hour<9||hour>=15&&hour<18?1:hour>=9&&hour<21?.6:hour>=21||hour>=6&&hour<7?.25:0:0
     // Whoever is in view when the rush ends walks on until they are out of sight.
     let extras=0,looks=LOOKS
@@ -657,8 +666,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         a.lane=(mates?near.find(abreast):undefined)??near.find(side=>open(side))??0
         if(!known)a.side=a.lane
       }
+      const posts=away<MINDFUL**2?upright?.({x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side},dx,dz)??[]:[]
       if(away<MINDFUL**2)step(a,{id,x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side,dx,dz,speed:pace,room:a.aid==='pram'||a.aid==='chair'?.2:0,hurry:caught&&quick===1&&!a.aid,
-        lane:a.lane,pace:usual},last.values(),stranger,open,!!halt,dt)
+        lane:a.lane,pace:usual},last.values(),stranger,posts,open,!!halt,dt)
       else{a.pace=halt?0:usual;a.side+=((a.lane??0)-a.side)*-Math.expm1(-dt)}
       a.lag+=dt*(1-a.pace*quick)
       const next=sampleInto(loop,s+speed*dt*a.pace*quick,sign,stepSample),nx=next.x-origin.x,nz=next.z-origin.z
@@ -667,7 +677,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const round=aside?.(clear,base.y,dx,dz)??clear
       // Nobody jumps to the side. The way round a post or a bonnet takes its time.
       const off=a.off??={x:round.x-p.x,z:round.z-p.z},ox=round.x-p.x-off.x,oz=round.z-p.z-off.z
-      const ease=Math.min(-Math.expm1(-12*dt),dt*1.7/(Math.hypot(ox,oz)||1))
+      const ease=Math.min(-Math.expm1(-12*dt),dt*.5/(Math.hypot(ox,oz)||1))
       off.x+=ox*ease;off.z+=oz*ease
       const spot={x:p.x+off.x,z:p.z+off.z}
       // Nobody out of view is drawn, so they need no ground to stand on.
@@ -719,9 +729,12 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const fits=([along,side]:readonly [number,number],reach=0)=>{
           const foot=place(along+reach,side)
           return !foot.blocked&&!foot.missing&&Math.abs(foot.y-person.y)<=.16&&companionPath.has(foot.kind)&&!place(along+reach,side+Math.sign(side)*SHOULDER).blocked&&
-            !conflict(foot,vx,vz,bodies,1.6)&&!conflict(foot,vx,vz,rails,AHEAD)&&!(walker&&dist(walker,foot)<1.15**2)
+            !conflict(foot,vx,vz,bodies,1.6)&&!conflict(foot,vx,vz,rails,AHEAD)&&
+            // They fall in behind the other in good time before a post, or before they meet the player.
+            !posts.some(q=>q.ahead-q.along<3.4&&q.ahead+q.along>along-.2&&Math.abs(q.across-side)<q.wide+.3)&&
+            !(walker&&Math.abs(walker.y-foot.y)<2&&meets(foot,{x:dx*walked,z:dz*walked},walker,roams,1.05,2.6))
         }
-        const taken=(a.places??=[])[n]??={at:0,until:0,look:0,fits:false}
+        const taken=(a.places??=[])[n]??={at:0,until:0,look:0,fits:false,on:walked,over:0}
         const friend=-2*id-n,fellow=people.length,was=last.get(friend)
         // The ground beside somebody changes slowly, so companions look for room a few times a second.
         if(cut||!(clock<taken.look)){
@@ -736,24 +749,32 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const own=friend*1.7,drift=sled?0:errand.stage?.32:.17
         const along=slots[taken.at][0]+drift*Math.sin(clock*.31+own),side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
         let foot:ReturnType<typeof place>
-        // They hurry to a new place beside or behind the other, and never jump.
         if(was&&dt&&!sled){
-          const follow=(to:Planar)=>{
-            const x=to.x-was.x,z=to.z-was.z,go=Math.min(1,(pace+.55)*dt/(Math.hypot(x,z)||1))
-            return ground.surface(was.x+x*go,was.z+z*go)
+          const direction={x:dx,z:dz},shy=upright?.(was,dx,dz)??[]
+          const follow=(ahead:number,right:number)=>{
+            const to=past({x:person.x+dx*ahead-dz*right,z:person.z+dz*ahead+dx*right},was,direction,shy),p=keep(taken,was,to,direction,walked,dt)
+            return ground.surface(p.x,p.z)
           }
           const good=(p:typeof foot)=>!p.blocked&&!p.missing&&Math.abs(p.y-was.y)<.3
-          foot=follow({x:person.x+dx*along-dz*side,z:person.z+dz*along+dx*side})
-          if(!good(foot))foot=follow({x:person.x-dx*.95,z:person.z-dz*.95})
-          if(!good(foot))foot={...foot,x:was.x,y:was.y,z:was.z}
+          foot=follow(along,side)
+          // Where a wall is in the way they fall in behind the other.
+          if(!good(foot)){
+            Object.assign(taken,{at:slots.length-1,until:clock+3})
+            foot=follow(-.95,0)
+          }
+          if(!good(foot)){
+            taken.on=0
+            foot={...foot,x:was.x,y:was.y,z:was.z}
+          }
         }else{
+          Object.assign(taken,{on:walked,over:0})
           foot=place(along,side)
           if(!was&&(!taken.fits||known&&!cut&&plain(foot,dist(focus,foot)))){
             if(sled){person.routine=undefined;person.hands=undefined}
             continue
           }
         }
-        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,yaw,walked,still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
+        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
         submit(friend,foot,way.yaw,way.speed)
         const companion=people[fellow]
         if(!companion)continue
