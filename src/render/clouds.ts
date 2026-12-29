@@ -62,6 +62,8 @@ const unfold=(uv:V2):V3=>{const q=uv.mul(2).sub(1),x=q.x.add(q.y).mul(.5),z=q.x.
 export interface Clouds {
   /** Is the eye under the open sky, and how far? */
   on:F;shading:F
+  /** The same where no last pass follows, so that walls and ground take the sun away themselves. */
+  bare:F
   /** Light of the sun and of the sky that the clouds along a view send here, and the share of the view that they hide. */
   look(d:V3):{sunny:F;open:F;share:F}
   /** Metres to them along a view. */
@@ -72,8 +74,8 @@ export interface Clouds {
   grain(p:V3):F
   /** The share of the sun that the clouds let through to a place in the city. */
   through(p:V2):F
-  /** `open` is how far the eye is under the open sky. */
-  update(eye:Vector3,open:number):void
+  /** `open` is how far the eye is under the open sky, and `last` says whether a last pass follows. */
+  update(eye:Vector3,open:number,last:boolean):void
   dispose():void
 }
 
@@ -278,7 +280,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const cirrus=createCirrus(display,small?512:1024),aloft=pair()
   const wisps=(d:V3,wide:number)=>{const t=reach(d.y,ICE).toVar();return cirrus.veil(d.xz.mul(t).add(aloft),t.mul(wide).div(max(d.y,.04)))}
 
-  const oldFrom=pair(),youngFrom=pair(),shading=number()
+  const oldFrom=pair(),youngFrom=pair(),shading=number(),bare=number()
   const through=(p:V2)=>{
     const one=(from:Node<'vec2'>,which:F)=>{
       const uv=p.sub(from).div(WIDE).add(.5).toVar(),rim=min(uv,vec2(1).sub(uv)).toVar()
@@ -321,9 +323,10 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     writing=1-writing
     base.value=low.value
   }
-  function update(eye:Vector3,open:number){
+  function update(eye:Vector3,open:number,last:boolean){
     on.value=open>0?1:0
     shading.value=open
+    bare.value=last?0:open
     if(!on.value)return
     if(!carved){carved=true;display.compute(carve);cirrus.paint()}
     // When the wind goes back, what is on show stays where it is. The next picture has other clouds, so it takes its time to fade in.
@@ -367,7 +370,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       shift.value.y+=eye.z-place.y
     }
   }
-  return {on,shading,look,away,wisps,through,update,grain:(p:V3)=>shape(p,1).b,
+  return {on,shading,bare,look,away,wisps,through,update,grain:(p:V3)=>shape(p,1).b,
     /** What is on show and what is being drawn. */
     now:{picture,oldAt,youngAt,blend,old,young,oldFrom,youngFrom},dispose(){for(const one of [shapes,plan,sky,carve,plant,draw,cirrus])one.dispose()}}
 }

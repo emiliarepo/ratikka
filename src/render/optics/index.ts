@@ -157,7 +157,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   }
 
   function render(ctx:LightTime&CinemaFrame,quality=2,smear=false){
-    sky.clouds?.update(camera.position,1-(ctx.below??0))
+    sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
       if(quality<1)release()
       display.render(scene,camera)
@@ -197,8 +197,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         u.towardsSun.value=(display.reversedDepthBuffer?1:-1)*(ctx.hours?.0003:.0004)
         u.distantEnd.value=ctx.hours?3200:900
         u.distantClip.value.multiplyMatrices(distance.matrix,camera.matrixWorld)
-        u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       }
+      u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       u.skyFill.value.copy(sky.fill.color).multiplyScalar(sky.fill.intensity)
       u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)

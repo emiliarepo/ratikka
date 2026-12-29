@@ -20,12 +20,12 @@ const eye=new Vector3()
 
 test('no picture of the sky is drawn while it is on show',()=>{
   const {clouds,u,work}=setup(),{now}=clouds
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   for(let i=0;i<500;i++){
     const shown=[now.youngAt.value,...now.blend.value<1?[now.oldAt.value]:[]]
     work.length=0
     u.cloudPhase.value+=i<250?.01:.6
-    clouds.update(eye,1)
+    clouds.update(eye,1,false)
     if(work.includes('Clouds'))assert.ok(!shown.includes(now.picture.value))
   }
 })
@@ -34,11 +34,11 @@ test('clouds drift by the clock alone, also where one picture takes over from an
   const {clouds,u}=setup(),{now}=clouds
   // Where a cloud of the first picture stands in each later picture, seen from the ground.
   let place=0,before=0,turns=0
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   let shown=now.youngAt.value
   for(let i=0;i<500;i++){
     u.cloudPhase.value+=i<250?.01:.6
-    clouds.update(eye,1)
+    clouds.update(eye,1,false)
     if(now.youngAt.value!==shown){
       // The picture that was the newer one is the older one now, and has not jumped.
       assert.equal(now.oldAt.value,shown)
@@ -62,7 +62,7 @@ test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
   let far=0
   for(let i=0;i<600;i++){
     u.cloudPhase.value+=260/60/9
-    clouds.update(eye,1)
+    clouds.update(eye,1,false)
     if(i>100)far=Math.max(far,now.young.value.length())
   }
   assert.ok(far<520,`${far} m`)
@@ -70,35 +70,35 @@ test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
 
 test('a new weather redraws the sky at once, and under the ground it costs nothing',()=>{
   const {clouds,u,work}=setup()
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.deepEqual(work.splice(0),['Cloud shapes','Cloud plan','Clouds'])
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.deepEqual(work.splice(0),['Cloud plan'])
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.deepEqual(work.splice(0),['Clouds'])
   u.cloud.value=.934
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.deepEqual(work.splice(0),['Cloud plan','Clouds'])
-  clouds.update(eye,0)
+  clouds.update(eye,0,false)
   assert.deepEqual(work.splice(0),[])
   assert.equal(clouds.shading.value,0)
   // A short tunnel leaves the sky as it was.
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.deepEqual(work.splice(0),['Cloud plan'])
-  clouds.update(eye,0)
-  clouds.update(new Vector3(900,0,0),1)
+  clouds.update(eye,0,false)
+  clouds.update(new Vector3(900,0,0),1,false)
   assert.deepEqual(work.splice(0),['Cloud plan','Clouds'])
 })
 
 test('a passing shower turns the sky picture by picture, never all at once',()=>{
   const {clouds,u,work}=setup()
   u.cloud.value=LOOKS.clouds.cloud
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   work.length=0
   let pictures=0
   for(let t=0;t<SHOWER;t+=1/15){
     u.cloud.value=passingSky(t,'clouds')!.cloud
-    clouds.update(eye,1)
+    clouds.update(eye,1,false)
     // One row of the next picture each time.
     const drawn=work.splice(0)
     assert.ok(drawn.filter(name=>name==='Clouds').length<2)
@@ -110,16 +110,16 @@ test('a passing shower turns the sky picture by picture, never all at once',()=>
 test('when a day ends at its beginning, the clouds stay where they are and slowly become the old ones',()=>{
   const {clouds,u}=setup(),{now}=clouds
   u.cloudPhase.value=1000
-  for(let i=0;i<200;i++){u.cloudPhase.value+=.4;clouds.update(eye,1)}
+  for(let i=0;i<200;i++){u.cloudPhase.value+=.4;clouds.update(eye,1,false)}
   const seen=now.young.value.x
   u.cloudPhase.value=20
-  clouds.update(eye,1)
+  clouds.update(eye,1,false)
   assert.equal(now.young.value.x,seen)
   // A normal change of pictures takes 24 frames.
   let longest=0,fading=0
   for(let i=0;i<400;i++){
     u.cloudPhase.value+=.4
-    clouds.update(eye,1)
+    clouds.update(eye,1,false)
     fading=now.blend.value<1?fading+1:0
     longest=Math.max(longest,fading)
   }
@@ -132,7 +132,7 @@ test('a street lies in the shadow of the cloud that hides its sun, wherever the 
     u.cloudPhase.value+=.02
     walker.x+=.4
     walker.z-=.15
-    clouds.update(walker,1)
+    clouds.update(walker,1,false)
     // The sky is looked up from the eye and the shadow from the ground below it. Both must end at one place in the picture.
     for(const [seen,from] of [[now.old.value,now.oldFrom.value],[now.young.value,now.youngFrom.value]]){
       assert.ok(Math.abs(seen.x-(walker.x-from.x))<1e-6)
@@ -155,4 +155,12 @@ test('a phone draws a smaller sky, and draws it no faster than a computer',()=>{
     assert.ok(phone.sky.across<desk.sky.across)
     assert.ok(texels(phone)<texels(desk))
   }
+})
+
+test('only one of the last pass and the walls takes the sun away',()=>{
+  const {clouds}=setup()
+  clouds.update(eye,.7,false)
+  assert.deepEqual([clouds.shading.value,clouds.bare.value],[.7,.7])
+  clouds.update(eye,.7,true)
+  assert.deepEqual([clouds.shading.value,clouds.bare.value],[.7,0])
 })

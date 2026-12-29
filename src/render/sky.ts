@@ -98,11 +98,11 @@ export function createAir(u:SkyUniforms,grains:Texture){
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
       .add(u.wide.mul(exp(v.mul(-3)))).add(u.close.mul(exp(v.mul(-30))))
   })
-  /** The share of the sun that reaches a wall or the ground. High works it out in the last pass, for everything at once. */
+  /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
     const share=float(1).toVar()
-    // There its shaders have no room for one more texture either.
-    if(clouds&&initialLevel.detail<2)If(u.film.equal(0).and(clouds.shading.greaterThan(0)),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.shading))})
+    // The shaders of the levels that have one are also full of textures.
+    if(clouds&&initialLevel.compact)If(clouds.bare.greaterThan(0),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.bare))})
     return share
   }
   return {noise,gradient,glow,cloudSun}
