@@ -471,12 +471,12 @@ export class Player{
     }
   }
   /** A day of the whole city from where the player is, and back. Below the ground there is no way up. */
-  private async watchDay(){
-    const {journeys,stage}=this
-    if(this.loading||this.metro||stage.city.cover(stage.camera.position)>1)return
+  async watchDay(){
+    const {journeys,stage}=this,{bird}=stage.lens
+    if(this.loading||this.metro||!stage.skyAbove())return
     try{
       const {Day}=await part(import('./scene/hours/index.js'))
-      if(journeys===this.journeys&&!this.loading&&!stage.lens.bird)new Day(this)
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours)new Day(this,bird??undefined)
     }catch(error){
       console.warn('Time-lapse unavailable',error)
     }

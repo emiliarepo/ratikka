@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Exposure} from '../web/core/exposure.js'
 import {DAY,LENGTH,Pace} from '../web/scene/hours/pace.js'
+import {lanes} from '../web/scene/hours/roads.js'
 import {compose,exit,Way} from '../web/scene/hours/way.js'
 import {around,blocked} from '../web/scene/hours/window.js'
 import {Clearance,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
@@ -94,4 +95,23 @@ test('the high view turns to the busy lines before the sea',()=>{
   const lines=new Float32Array(Array.from({length:60},(_,i)=>[(i-30)*30,1200,400]).flat())
   const yaw=compose({x:0,z:0},{lines,sea:(_,z)=>z>2400})
   assert.ok(Math.cos(yaw-Math.PI)>.8,String(yaw))
+})
+
+test('a player who has chosen a view from above keeps it',()=>{
+  const high={x:10,y:180,z:40,yaw:1.1,pitch:-.3,fov:40},way=new Way({eye:high,clearance:new Clearance(street())},-2,175)
+  for(let t=0;t<=LENGTH;t+=.5){
+    const now=way.at(t)
+    assert.ok(Math.hypot(now.x-high.x,now.z-high.z)<40&&Math.abs(now.y-high.y)<16&&Math.abs(now.yaw-high.yaw)<.07&&now.fov===40&&Math.abs(now.pitch-high.pitch)<1e-9)
+  }
+})
+
+test('cars keep to the right, and bridges carry their light over the water',()=>{
+  const net={points:new Float32Array([0,0,100,0, 100,0,300,0]),first:new Uint32Array([0,2,4]),from:new Int32Array([0,1]),to:new Int32Array([1,2]),
+    rank:new Uint8Array([4,2]),flags:new Uint8Array([1,4]),daily:new Float32Array([20000,9000])} as unknown as Parameters<typeof lanes>[0]
+  const {count,from,to,flow}=lanes(net,0,0,5000,x=>x<50?8:0)
+  assert.equal(count,3,'both ways over the bridge and one way after it')
+  assert.ok(from[1]>8&&to[1]>8,'above the deck')
+  // East is to the right on the map, and whoever drives there keeps to the south side.
+  assert.ok(from[2]>0&&to[0]>from[0]&&from[6]<0&&to[4]<from[4])
+  assert.ok(flow[0]>flow[4])
 })

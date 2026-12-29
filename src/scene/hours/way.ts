@@ -7,7 +7,7 @@ export interface View extends Place {yaw:number;pitch:number;fov:number}
 /** How long the camera takes to get out of the window, to the top and back from there, in seconds. */
 const OUT=2.1,UP=12.4,DOWN=11
 /** Metres from the street to the highest view. */
-const HIGH=330
+const HIGH=330,ROOFS=70
 /** Every second of the climb multiplies the height, so that the street falls away as fast as the city opens. */
 const STEEP=3.7
 const TAU=2*Math.PI
@@ -81,9 +81,15 @@ export class Way {
   private readonly out:ReturnType<typeof exit>
   private readonly aside:{x:number;z:number}
   readonly yaw:number
-  constructor(private readonly start:Start,yaw:number){
+  /** An eye that is above the roofs already stays there, with the picture that the player has chosen. */
+  private readonly own:boolean
+  private readonly high:number
+  /** `above` is how far the eye is above the ground. */
+  constructor(private readonly start:Start,yaw:number,above=0){
     const {eye}=start
-    this.yaw=eye.yaw+wrap(yaw-eye.yaw)
+    this.own=above>ROOFS
+    this.high=this.own?0:HIGH-above
+    this.yaw=this.own?eye.yaw:eye.yaw+wrap(yaw-eye.yaw)
     this.out=exit(start)
     this.aside=this.free()
   }
@@ -116,23 +122,23 @@ export class Way {
   /** Whether time may pass: never while the camera is still near the window. */
   at(t:number):View{
     const {eye}=this.start,{out,aside}=this,since=this.since(t),lift=smoother((since-(out?OUT*.55:.2))/(UP-(out?OUT*.55:.2)))
-    const climb=(Math.exp(STEEP*lift)-1)/(Math.exp(STEEP)-1),height=climb*HIGH
+    const climb=(Math.exp(STEEP*lift)-1)/(Math.exp(STEEP)-1),height=climb*this.high,far=this.own?0:1,sway=this.own?.35:1
     // The whole minute through the camera moves a little, or the city would look like a model.
     const drift=smoother((t-UP*.6)/(LENGTH-(UP+DOWN)*.6))
-    const yaw=this.yaw+mix(-.17,.17,drift),sx=Math.sin(yaw),sz=-Math.cos(yaw)
-    const beside=clamp(height/32,0,1),wide=climb**1.7,back=-190*wide,over=mix(-95,95,drift)*wide
+    const yaw=this.yaw+mix(-.17,.17,drift)*sway,sx=Math.sin(yaw),sz=-Math.cos(yaw)
+    const beside=clamp(height/32,0,1),wide=climb**1.7,back=-190*wide*far,over=mix(-95,95,drift)*wide*sway
     const step=out?this.gone(t)*out.long:0
     // The gaze goes out first, then down into the street, and comes up again with the horizon.
     const turned=smoother((since-OUT*.6)/(UP*.86-OUT*.6)),leave=out?smoother(since/(OUT*1.2)):0
     const before=eye.yaw+wrap((out?.yaw??eye.yaw)-eye.yaw)*leave
-    const level=mix(-.285,-.255,drift),down=-.62*hill(lift,.05,.93)
+    const level=this.own?eye.pitch:mix(-.285,-.255,drift),down=-.62*far*hill(lift,.05,.93)
     return {
       x:eye.x+(out?.dx??0)*step+aside.x*beside**.625+sx*back-sz*over,
       y:eye.y+height+14*Math.sin(Math.PI*drift)*wide,
       z:eye.z+(out?.dz??0)*step+aside.z*beside**.625+sz*back+sx*over,
       yaw:mix(before,yaw,turned),
       pitch:mix(eye.pitch*(1-leave*.6),level,smoother(lift*1.15))+down,
-      fov:mix(eye.fov,49,smoother(lift*1.3)),
+      fov:mix(eye.fov,this.own?eye.fov:49,smoother(lift*1.3)),
     }
   }
 }

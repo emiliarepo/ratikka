@@ -9,6 +9,8 @@ import {INSIDE} from '../fleet.js'
 import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
 import {button} from '../../ui/art.js'
 import {createDaySound,type DaySound} from '../../audio/day.js'
+import {limitedMemory} from '../../render/levels.js'
+import {Film,films} from './film.js'
 import {DAY,LENGTH,Pace} from './pace.js'
 import {lanes} from './roads.js'
 import {Runs} from './runs.js'
@@ -31,7 +33,9 @@ const smooth=(x:number)=>{const t=clamp(x,0,1);return t*t*(3-2*t)}
 const between=(rate:number,from:number,to:number)=>smooth(Math.log(Math.max(rate,1e-3)/from)/Math.log(to/from))
 const chance=(id:string)=>{let h=7;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296}
 
-const controls=()=>`<nav aria-label="Time-lapse">${button('day','Return to journey','back','text')}</nav>`
+// A phone has no memory to spare for a film of a minute.
+const filmed=()=>!limitedMemory&&films()
+const controls=()=>`<nav aria-label="Time-lapse">${button('day','Return to journey','back','text')}${filmed()?button('film','Save the film','share'):''}</nav>`
 
 /** A whole day of the city in a minute, from the seat of the player and back into it. The journey stands still meanwhile. */
 export class Day extends Bird {
@@ -41,6 +45,7 @@ export class Day extends Bird {
   private readonly pace:Pace
   private readonly way:Way
   private readonly light:SkyTime
+  private readonly apart:boolean
   private readonly time:number
   private readonly exposure=new Exposure()
   private readonly runs:Runs
@@ -53,22 +58,38 @@ export class Day extends Bird {
   private gone=0
   private homeward?:{at:number;to:number;since:number}
   private readonly size=new Vector2()
+  private readonly over=new AbortController()
+  private rest=0
+  /** The buttons show for a moment whenever somebody moves. */
+  private readonly wake=()=>{
+    this.node.classList.add('awake')
+    clearTimeout(this.rest)
+    this.rest=setTimeout(()=>this.node.classList.remove('awake'),2600)
+  }
   private sound?:DaySound
-  override hours:{shown:Session;aboard:boolean;street:number}
+  private reel?:Film
+  override hours:{shown:Session;aboard:boolean;street:number;drawn():void}
 
-  constructor(private readonly player:DayPlayer){
+  constructor(private readonly player:DayPlayer,private readonly before?:Bird){
     const {stage,game}=player,eye=stage.camera,{position}=eye,q=eye.quaternion.clone(),gaze=eye.getWorldDirection(position.clone())
     const yaw=Math.atan2(gaze.x,-gaze.z),pitch=Math.asin(clamp(gaze.y,-1,1)),view=eye.view?.enabled?eye.view:undefined
-    const inside=!game.walking&&INSIDE.includes(game.view)
+    const inside=!before&&!game.walking&&INSIDE.includes(game.view)
     super(player,controls())
     this.node.classList.add('day')
+    if(before)before.node.hidden=true
+    this.wake()
+    addEventListener('pointermove',this.wake,{signal:this.over.signal})
+    addEventListener('pointerdown',this.wake,{signal:this.over.signal})
     this.eye=eye
     const free=new Quaternion().setFromEuler(eye.rotation.clone().set(pitch,-yaw,0,'YXZ'))
     this.from={position:position.clone(),lean:q.multiply(free.invert()),shift:view?[view.offsetX/view.fullWidth,view.offsetY/view.fullHeight]:[0,0],near:eye.near,inside}
     const {season,weather,date,wind,wet,time}=stage.ctx??{season:player.settings.season,weather:player.settings.weather,time:0}
     this.time=time
-    this.light={season,weather,date,wind,wet,time,hour:mod(game.clock/3600,24)}
-    this.pace=new Pace(game.clock,this.light)
+    // The light of a photo can be that of another hour than the journey's.
+    const own=mod(game.clock/3600,24),hour=before?.sky?.hour??own,apart=Math.abs(hour-own)>.02
+    this.light={season,weather,date,wind,wet,time,hour:apart?hour:own}
+    this.apart=apart
+    this.pace=new Pace(apart?Math.floor(game.clock/DAY)*DAY+hour*3600:game.clock,this.light)
     const start={x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},{relief}=stage
     const lines:number[]=[]
     for(const [key,route] of Object.entries(stage.table.routes)){
@@ -77,13 +98,15 @@ export class Day extends Bird {
     }
     const {fleet}=stage
     this.way=new Way({eye:start,clearance:stage.lens.clearance,...inside&&fleet.player?{walls:around(fleet.player.group,start),people:fleet.passengers}:{}},
-      compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05}))
+      compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05}),start.y-(relief(start.x,start.z)??start.y))
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,this.exposure)
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
     const shown:Session=Object.create(game)
-    this.hours={shown,aboard:inside,street:1}
-    void this.listen()
+    this.hours={shown,aboard:inside,street:1,drawn:()=>this.reel?.take(this.t)}
+    void this.listen().then(sound=>{
+      if(filmed()&&stage.lens.bird===this)this.reel=new Film(stage.display.domElement,this.title(),sound)
+    })
   }
   /** The light of all lines and roads, bit by bit while the camera leaves. */
   private *make():Work<void>{
@@ -105,7 +128,15 @@ export class Day extends Bird {
     if(!this.player.settings.volume||this.player.settings.muted)return
     await sound.resume()
     const c=sound.context()
-    if(c?.state==='running'&&this.player.stage.lens.bird===this)this.sound=createDaySound(c)
+    if(c?.state!=='running'||this.player.stage.lens.bird!==this)return
+    this.sound=createDaySound(c)
+    return this.sound.stream()
+  }
+  /** What a film of this day is called: the line, the stop and the date. */
+  private title(){
+    const {game}=this.player,{route}=game,{s}=game.train
+    const stop=[...route.stops].sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0]
+    return [game.walking?'Helsinki':[route.line,stop?.name].filter(Boolean).join('  '),new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})]
   }
   private hear(rate:number){
     const {settings,stage}=this.player,{position}=this.eye,height=clamp((position.y-this.from.position.y)/90,0,1),{elements:e}=this.eye.matrixWorld
@@ -171,14 +202,17 @@ export class Day extends Bird {
     stage.life.blur={gone:between(rate,3,BLUR),seconds:clamp(seconds,-12,12)}
     shown.clock=game.clock+seconds
     if(rate>BLUR*LATE){shown.traffic=[];shown.mode='walk';return}
+    const stays=(uid:string)=>rate<BLUR*LATE**chance(uid)
+    shown.mode=stays('own')?game.mode:'walk'
+    // In the light of another hour the timetable has other vehicles, so these only wait for time to blur them.
+    if(this.apart){shown.traffic=game.traffic.filter(({uid})=>stays(uid));return}
     const now=new Map(stage.table.at(this.pace.service(gone)).map(t=>[t.uid,t])),then=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
     // Whoever is late or early at first keeps to the timetable a minute later.
-    const kept=Math.exp(-Math.abs(seconds)/60),stays=(uid:string)=>rate<BLUR*LATE**chance(uid)
+    const kept=Math.exp(-Math.abs(seconds)/60)
     shown.traffic=game.traffic.filter(({uid})=>stays(uid)).map(t=>{
       const a=now.get(t.uid),b=then.get(t.uid),{length}=stage.routes[t.key]
       return a&&b&&a.key===t.key?{...t,s:clamp(a.s+(t.s-b.s)*kept,0,length),speed:a.speed,doors:seconds?a.doors:t.doors}:t
     })
-    shown.mode=stays('own')?game.mode:'walk'
     if(game.walking||!('speed' in game.train))return
     const s=clamp(game.train.s+game.train.speed*(game.train.direction??1)*clamp(seconds,-40,40),0,game.route.length)
     shown.train={...game.train,s}
@@ -186,6 +220,11 @@ export class Day extends Bird {
   }
   override action(a:string):void|Promise<void>{
     if(a==='pause'||a==='trip')return this.leave(a)
+    if(a==='film'&&this.reel){
+      this.reel.wanted=!this.reel.wanted
+      const node=this.node.querySelector('[data-do="film"]')
+      return void node?.setAttribute('aria-pressed',String(this.reel.wanted))
+    }
     // Whatever else is pressed, the camera falls home.
     if(['day','bird','photo','escape'].includes(a)&&!this.homeward)this.homeward={at:this.t,to:this.t<LENGTH/4?0:LENGTH,since:0}
   }
@@ -194,11 +233,22 @@ export class Day extends Bird {
     ;[this.x,this.y,this.z]=[x,y,z]
     stage.sky.u.cloudPhase.value=this.clouds
     stage.life.blur=undefined
+    this.over.abort()
+    clearTimeout(this.rest)
+    void this.reel?.end()
     this.sound?.leave()
     this.sound=undefined
     for(const light of [this.trails,this.roads])if(light){stage.scene.remove(light.mesh);light.dispose()}
     this.trails=this.roads=undefined
     this.made=true
+    if(this.before){
+      document.removeEventListener('pointerdown',this.dismiss,true)
+      this.node.remove()
+      stage.lens.bird=this.before
+      this.before.node.hidden=false
+      stage.sound.suspend()?.catch(()=>{})
+      return whole?undefined:this.before.leave(action)
+    }
     await super.leave(action)
     // The camera is in its seat already, so the lens goes on from where it was.
     if(whole)stage.lens.cut=false

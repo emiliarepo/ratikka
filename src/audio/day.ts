@@ -86,6 +86,12 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
       }
       hour=struck
     },
+    /** The same sound for a film. */
+    stream(){
+      const film=c.createMediaStreamDestination()
+      guard.connect(film)
+      return film.stream
+    },
     /** Fade out, and be gone a moment later. */
     leave(seconds=.4){
       glide(master.gain,0,seconds/4)

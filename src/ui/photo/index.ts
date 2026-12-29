@@ -35,6 +35,8 @@ export interface Hours {
   readonly aboard:boolean
   /** How much of the street is still heard, from 0 to 1. */
   readonly street:number
+  /** The picture has just been drawn. */
+  drawn?():void
 }
 const nextSpeed:Record<Flight['speed'],Flight['speed']>={Slow:'Glide',Glide:'Fast',Fast:'Slow'}
 export const birdPad:string=`<div id="joystick" data-hold="pad" aria-label="Fly"><i id="lever"></i></div>
