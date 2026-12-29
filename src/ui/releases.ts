@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.6.0',
+    date:'2026-12-29',
+    notes:[
+      'In winter, trodden and gritted paths lead to shop doors, tram stops and crossings, polished wheel tracks run between ridges of loose snow, and ploughed snow lies in rough heaps along the kerb.',
+      'You can walk between the Metro platforms and Espoonlahdenkatu through Espoonlahti E, and reach Jousenpuistonpolku through Urheilupuisto C.',
+      'Phones draw about a sixth less in a busy street. Trams and people cast lighter shadows, and the far shore is drawn only where you look.',
+      'Drivers check for a queue beyond the tram tracks while turning, so fewer cars end up waiting for each other in a circle.',
+      'At Pohjois-Haaga and other train stations, handrails keep you on the stairs and leave room to turn on the landing.',
+      'On phones, painted houses keep their warm colours at noon. From a window seat, daylight reaches the upper walls and the shop lamps recede behind the glass. The Metro screens have a proper back.'
+    ]
+  },
+  {
     version:'3.5.1',
     date:'2026-12-29',
     notes:[
