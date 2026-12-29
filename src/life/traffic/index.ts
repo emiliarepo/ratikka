@@ -25,6 +25,7 @@ interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly Tra
 export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number}
 interface Cyclist extends Foreign {
   cycle:true
+  stopsAt(p:Box,end:number):boolean
   ahead(seconds:number,accelerate?:boolean):Box
 }
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
@@ -1829,9 +1830,9 @@ function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draini
 
 // Hold short of flow vehicles on the path. Oncoming ones keep to their own
 // side, and two drivers waiting for each other across a junction give way in turn.
-function besides(p:RoadSample,b:Foreign,wait:number){
+function besides(p:RoadSample,b:Foreign){
   const dot=p.tx*b.tx+p.tz*b.tz
-  return Math.abs(p.y-b.y)<2.6&&dot>-.7&&(dot>.7||wait<20)
+  return Math.abs(p.y-b.y)<2.6&&dot>-.7
 }
 // A cyclist returning at the edge of the view must leave room for a
 // moving driver to brake. The previous position is one traffic tick old.
@@ -1864,21 +1865,27 @@ function canPassClose(a:Actor,b:Foreign){
   return !b.speed&&(b.waitingFor===a.id||p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35))
 }
 function yieldTo(a:Request,others:readonly Foreign[]){
-  const {p,wait}=a.actor,last=a.path.length-1
+  const {p}=a.actor
+  // At rest the braking path shrinks to three samples. Keep the extra
+  // bicycle and one sample used by the stop below, or the same car
+  // disappears every other tick and the rider inches into its bonnet.
+  const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
   for(const b of others){
-    if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2)continue
+    if((b.x-p.x)**2+(b.z-p.z)**2>(reach+p.h+b.h+2)**2)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz
-    const oncoming=a.actor.kind==='cycle'&&dot<=-.7&&wait<20
-    if(!oncoming&&!besides(p,b,wait))continue
+    const oncoming=a.actor.kind==='cycle'&&dot<=-.7
+    if(!oncoming&&!besides(p,b))continue
     const margin=canPassClose(a.actor,b)?.05:.35
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
+    const extra=across?2*p.h+1:0
+    for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
+      const q=a.path[d]??sample(a.actor,d)
+      if(!overlaps(q,body,margin))continue
       // A gradual turn can move the rider a full bicycle width into the
       // lane while the two headings are still nearly opposite.
-      const q=a.path[d]
       // Even on a straight cycle path a turning car can point across it.
       // Project the nose onto the rider's lateral axis. A small difference
       // in headings stays within the width of the two vehicles.
@@ -1978,7 +1985,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
-      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)){
+      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b)){
         const margin=canPassClose(a,b)?.05:.15
         if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
       }
@@ -2283,14 +2290,17 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        const bike=a.bike??={...p,id,speed,cycle:true,ahead(time,accelerate){
+        const bike=a.bike??={...p,id,speed,cycle:true,stopsAt(b,end){
+          return inWay(a,courseOf(a,end),{d:0,p:a.p,end},{...b,v:0},.2)
+        },ahead(time,accelerate){
           const {speed}=a
           if(!speed&&(!accelerate||a.blockedBy))return a.p
           const pull=accelerate?Math.min(time,Math.max(0,4-speed)/1.1):0
           return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
         }}
         bike.x=p.x;bike.y=p.y;bike.z=p.z;bike.tx=p.tx;bike.tz=p.tz;bike.speed=speed
-        bike.waitingFor=a.outside===undefined?undefined:Math.floor(a.outside/2)
+        bike.waitingFor=a.outside!==undefined?Math.floor(a.outside/2):
+          a.blockedBy&&'id' in a.blockedBy?a.blockedBy.id:undefined
         visit(bike)
       }
     },

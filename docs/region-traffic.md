@@ -172,6 +172,43 @@ and a road blocker once a second. The first count covers the ridden tram up to a
 all trams within 330 m, including the ridden tram and the time after arrival. A nearby blocker can still
 be some distance ahead. These counts alone do not show what caused a delay.
 
+## An order for drivers and cyclists
+
+Test a change at a crossing only if a driver or cyclist can reach it
+before stopping or already occupies it. Everyone must still be able to
+leave one at a time. Include a cyclist who is returning to view, a driver who
+is turning, and anyone waiting for either of them. A stopped car can
+still block the way out with its nose. A rider can still reach a second
+bend while the driver brakes at the first one.
+
+1. Compare both paths through the first place beyond the conflict where
+   the whole vehicle can stop. Count the ground already occupied and the
+   distance each will travel before it can stop. A rider who has stopped
+   still needs a way past the front of the car. A driver already on the
+   rails needs the exit until the rear is clear.
+2. Before either advances, try the new stopping place. Follow each
+   dependency, including a rider waiting for another rider and a driver
+   waiting for room in the next lane. Remove everyone with a clear way
+   out, then everyone who waited only for them. The tram goes first up
+   to the first vehicle already on its track. Use the same test
+   (`stranded`) when a rider joins the street. Follow the connected
+   queue to a clear exit or a repeated vehicle, with no limit on its
+   length. A missing exit at the edge counts as blocked until loaded.
+   Traffic behind the group cannot take a place it already occupies.
+3. If the move would leave a circle, wait before it takes away the last
+   way out. Give up any unused turns that would block whoever can still
+   leave. Keep protection under a vehicle until it clears. A change of
+   turn cancels the old request and its unused reservations together.
+   The new route has to pass the same checks.
+
+A tram never asks permission. A vehicle already on the track gets the
+way out first. Every other refusal must name the body, reservation or
+missing exit that keeps the move unsafe. Recheck as those change.
+Among eligible conflicting requests keep the oldest first. With a clear
+downstream exit and a finite group, someone can always move and each
+completion shortens the queue. This does not promise a time bound for a
+closed exit or an uninterrupted stream of trams.
+
 ## Cyclists
 
 Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than

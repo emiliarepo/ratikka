@@ -8,7 +8,7 @@ import {Flow} from '../web/life/traffic/flow/index.js'
 import {Tracks} from '../web/life/traffic/flow/tracks.js'
 import {build} from '../web/life/traffic/flow/net.js'
 import {covers,Streets} from '../web/life/traffic/flow/streets.js'
-import {overlaps} from '../web/life/traffic/index.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 
 const flat={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -238,5 +238,100 @@ test('a stopped driver waiting for a blocked cyclist leaves the crossing free',(
       stopped=cars.every(a=>a.speed<.05)?stopped+1:0
       assert.ok(stopped<200&&i<360,JSON.stringify({x,arrival,side,stopped}))
     }
+  }
+})
+
+test('a driver and a rider can both clear the second bend of a long turn',()=>{
+  const junction=build([main([-170,900,0,0]),main([0,0,0,-40]),{...main([0,-40,-30,-60]),rank:3},
+    main([-30,-60,-65,-60]),main([-65,-60,-900,30])],[-1000,-1000,1000,1000])
+  const path=[[-120,-35],[-13,-25],[-7,-23],[-1,-17],[-3,-13],[-3.4,-9],[-3.2,-2],[-3,0],[-1.4,1.3],[6,2.4],[100,15]]
+  let checked=0
+  for(const x of [-5,-3,-1,1])for(const z of [-19,-21,-23,-25])for(const distance of [6,8,10,12,14])for(const speed of [4,4.7]){
+    const flow=new Flow(junction,flat,undefined,0),c=flow.cars
+    flow.advance(at,0,0)
+    const lane=flow['lanes'].get(0)!,turn=flow['turns'][lane][0]
+    assert.ok(flow.accept(0,34,'car',flow.links.length[lane]-5,6))
+    const j=flow['id'].indexOf(34)
+    let i=0
+    while(i<100&&(c.link[j]!==turn||c.s[j]<distance))flow.advance(at+(++i)/10,0,0)
+    assert.equal(c.link[j],turn)
+    const p=path.map(([u,v]):[number,number,number]=>[x+u,10,z+v])
+    const riders=createTraffic({version:1,modes:{cycle:[{w:1,p,v:speed,next:[[0,[p.at(-1)!,[100,10,-175],p[0]]]]}]}},
+      flat,{},[{kind:'cycle',id:10,edge:0,s:Math.hypot(107,10),speed}])
+    const streets=new Streets(flow,{},riders)
+    let clear=false
+    for(let t=0;t<400&&!clear;t++){
+      const now=at+(++i)/10
+      streets.advance(.1,[],focus,now)
+      const [car]=flow.visible(now,0,0),[bike]=riders.inspect(focus,300)
+      assert.ok(car&&bike)
+      assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}),JSON.stringify({x,z,distance,speed,t}))
+      clear=car.x<x-13&&bike.x>x+10
+    }
+    assert.ok(clear,JSON.stringify({x,z,distance,speed}))
+    checked++
+  }
+  assert.equal(checked,160)
+})
+
+test('a cyclist in the exit turn keeps a driver off the tracks',()=>{
+  for(const length of [20,23,26])for(const offset of [0,3]){
+    const net=block(length),rail=length/2+offset
+    for(const gap of [1,4])for(const speed of [3,6,9])for(const y of [10,15]){
+      const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail)})
+      const rider={id:89,x:length-gap,z:2.55,y,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:7 as number|undefined}
+      streets.advance(0,[],focus,at)
+      assert.ok(flow.accept(0,2,'car',858,speed))
+      for(let i=1;i<=360;i++){
+        if(i===180){rider.waitingFor=undefined;rider.speed=4}
+        rider.z+=rider.speed/10
+        streets.others=[rider]
+        streets.advance(.1,[],focus,at+i/10)
+        const [car]=flow.visible(at+i/10,0,0),box=covers(car)[0]
+        assert.ok(!overlaps(box,rider))
+        if(y===10&&i<180)assert.ok(car.x+box.h<rail-1.35,JSON.stringify({length,offset,gap,speed,i}))
+        if(car.x>length+12)break
+        assert.ok(i<(y===10?360:180),'a clear exit stays open')
+      }
+    }
+  }
+})
+
+test('a stopped driver returns a turn that the cyclist needs another car to clear',()=>{
+  for(const x of [3,4,5])for(const side of [844,849,854])for(const reverse of [false,true])for(const rails of [false,true])for(const pair of [false,true]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,rails?{'1-0':track('1-0',0)}:{})
+    const rider={id:89,x,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:(pair?90:7) as number|undefined}
+    const leader={...rider,id:90,z:rider.z+5,waitingFor:7 as number|undefined}
+    streets.advance(0,[],focus,at)
+    const starts=[[0,2,868,6],[32,7,side,4]]
+    for(const [lane,id,s,v] of reverse?starts.reverse():starts)assert.ok(flow.accept(lane,id,'car',s,v))
+    const driver=flow['id'].indexOf(2)
+    let turn=-1,stopped=0,passed=false
+    for(let i=1;i<=360;i++){
+      if(turn>=0){
+        rider.z+=rider.speed/10
+        leader.z+=leader.speed/10
+        streets.others=pair?[rider,leader]:[rider]
+      }
+      streets.advance(.1,[],focus,at+i/10)
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,2)
+      assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      if(turn<0){turn=flow['held'][driver];continue}
+      for(const car of cars)assert.ok(!overlaps(covers(car)[0],rider))
+      const main=cars.find(a=>a.id===2)!,cross=cars.find(a=>a.id===7)!
+      if(!passed&&cross.z>6){
+        assert.ok(main.x<0)
+        assert.equal(flow['users'][turn],0)
+        assert.notEqual(flow['plans'].get(driver)?.start,turn)
+        passed=true
+        leader.waitingFor=rider.waitingFor=undefined
+        leader.speed=rider.speed=4
+      }
+      if(passed&&main.x>12)break
+      stopped=cars.every(a=>a.speed<.05)?stopped+1:0
+      assert.ok(stopped<200&&i<360,JSON.stringify({x,side,reverse,rails,pair,stopped}))
+    }
+    assert.ok(passed,'the side road crossed first')
   }
 })

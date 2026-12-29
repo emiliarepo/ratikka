@@ -338,6 +338,12 @@ test('a straight cycle path can cross the nose of a turning oncoming car',()=>{
   for(let i=0;i<50;i++)sim.advance(.1,[],focus)
   const rider=sim.inspect(focus,40)[0]
   assert.ok(rider.x< -3&&rider.speed===0,JSON.stringify(rider))
+  // The driver is still there after twenty seconds. The bicycle must
+  // not inch towards the bonnet each time the wait counter resets.
+  for(let i=0;i<420;i++){
+    sim.advance(.1,[],focus)
+    assert.equal(sim.inspect(focus,40)[0].x,rider.x)
+  }
   sim.around([])
   for(let i=0;i<50;i++)sim.advance(.1,[],focus)
   assert.ok(sim.inspect(focus,40)[0].x>0)
