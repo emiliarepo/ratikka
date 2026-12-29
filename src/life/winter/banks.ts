@@ -241,7 +241,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // The next tile carries on from its edge.
     const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
     const end=!edge&&!(onward.get(h)?.length&&after.has(h))
-    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,high:end?0:h.high,wide:end?h.wide*.45:h.wide}
+    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,high:end?0:h.high,wide:end?h.wide*.74:h.wide}
     set.set(h,out)
     return out
   }
@@ -282,7 +282,9 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       const [right,rise]=nearby[n]
       if(across>right)continue
       const [left,low]=nearby[n-1],h=low+(rise-low)*(across-left)/(right-left)
-      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(from[i+3]*(1-t)+to[i+3]*t+.12)*h-.12)
+      const start=from[i+3],end=to[i+3]
+      const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(crest+.12)*h-.12-.1*(1-h)**2)
       break
     }
   }
@@ -301,8 +303,8 @@ function ridge(steps:number,profile:readonly (readonly [number,number])[]){
   return {position:new Float32Array(position),normal:new Float32Array(normal),index}
 }
 // Steep where the blade cut it, slumped on the far side.
-const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.87,.45],[-.68,.86],[-.37,1],[0,.88],[.5,.46],[1.1,.2],[1.9,0]]
-const plain:readonly (readonly [number,number])[]=[[-1,0],[-.68,.86],[-.18,.96],[.8,.32],[1.9,0]]
+const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.76,.36],[-.56,.84],[-.28,1],[.12,.91],[.53,.61],[1.23,.32],[1.9,0]]
+const plain:readonly (readonly [number,number])[]=[[-1,0],[-.56,.84],[-.15,1],[.96,.43],[1.9,0]]
 // From afar a bank is a low roof. The others settle into this shape before it takes over.
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
@@ -324,7 +326,11 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
     const clods=(p:V2,size:number)=>(grains.sample(p.div(256*size)).level(float(0)) as unknown as Node<'vec4'>).xyz.sub(.5)
     const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),positionGeometry.x).toVar()
-    const wide=mix(form.z,form.w,positionGeometry.x).toVar(),crest=mix(from,to,positionGeometry.x).toVar(),high=crest.w.add(.12).toVar()
+    const t=positionGeometry.x,wide=mix(form.z,form.w,t).toVar(),crest=mix(from,to,t).toVar()
+    // At a free end the plough leaves a rounded cap. Its slope is
+    // horizontal at the join and steeper where it runs into the ground.
+    const cap=select(from.w.equal(0).or(to.w.equal(0)),from.w.add(to.w).mul(t).mul(one.sub(t)),0)
+    const high=crest.w.add(cap).add(.12).toVar()
     const away=smoothstep(reach.x,reach.y,length(crest.xz.sub(cameraPosition.xz))).toVar()
     const across=positionGeometry.z,front=across.add(1).div(TOP+1),back=across.sub(TOP).div(1.9-TOP)
     const p=vec3(positionGeometry.x,mix(positionGeometry.y,min(front,float(1).sub(back)).mul(PEAK),away),across).toVar()
@@ -333,13 +339,14 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     normalLocal.assign(normalize(vec3(side.x.mul(n.z).mul(high),n.y.mul(wide),side.y.mul(n.z).mul(high))))
     // Noise comes from the place, so neighbouring steps meet without a seam.
     const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
-    const slab=clods(place.xz,1.3).toVar()
+    const slab=clods(place.xz,.39).toVar()
     const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar()
     // Keep the foot buried and the plough face continuous along the kerb.
-    place.y.addAssign(p.y.mul(high).mul(crust.mul(slab.x).mul(.29).add(1)).sub(.12))
-    place.xz.addAssign(side.mul(crust).mul(slab.y).mul(.11))
+    const height=p.y.mul(high).mul(crust.mul(slab.x).mul(.52).add(1)).sub(.12).toVar()
+    place.y.addAssign(height.sub(one.sub(p.y).mul(one.sub(p.y)).mul(.1)))
+    place.xz.addAssign(side.mul(crust).mul(slab.y).mul(.23))
     at.assign(place)
-    rise.assign(p.y)
+    rise.assign(height)
     return place
   })():Fn(()=>{
     at.assign(positionLocal)
@@ -351,13 +358,14 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
     // Road spray stains the foot, leaving the rolled crest clean.
-    const clean=smoothstep(.08,.51,rise.add(coarse.sub(.5).mul(.23)))
-    return mix(vec3(.505,.515,.525),tone,clean)
+    const foot=rise.add(coarse.sub(.5).mul(.15)).add(fine.sub(.5).mul(.07))
+    const grit=vec3(.23,.193,.162).mul(coarse.mul(.74).add(fine.mul(.58)).add(.44))
+    return mix(grit,tone,smoothstep(-.018,.14,foot))
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
     return normalize(normalize(normalViewGeometry)
-      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.32).div(length(positionView).mul(.12).add(1))))
+      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.56).div(length(positionView).mul(.12).add(1))))
   })()
   return steady(material)
 }
