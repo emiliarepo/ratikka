@@ -401,6 +401,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     branch?.updateTracks(eye)
     branch?.update(step)
     const near=[...cars.values()].filter(car=>car.near)
+    for(const car of near)car.moving.dist=car===own?0:car.span**2
+    network.trains=near.map(car=>car.moving).sort((a,b)=>a.dist-b.dist)
     people.begin()
     for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season,car.springs?.aboard)
     exchange.update(j.clock,eye,near,settings.season)
@@ -528,6 +530,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();wheels.dispose();people.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     network.surface=undefined
+    network.trains=[]
     stage.game.passing=[]
   }
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
