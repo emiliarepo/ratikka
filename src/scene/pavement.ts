@@ -14,9 +14,9 @@ import type {CityView} from './city.js'
 import type {Markets} from './market.js'
 
 // Under snow nobody sees what lies on the ground, and the tables are packed away.
-const buried=new Set<Piece>(['table','fallen','gum','stain','sand','scraps'])
+const buried=new Set<Piece>(['table','fallen','gum','stain','scraps'])
 /** Marks too faint or too small for the picture of a phone. */
-const faint=new Set<Piece>(['gum','stain','sand','scraps'])
+const faint=new Set<Piece>(['gum','stain','scraps'])
 const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4}
 const looks:Partial<Record<Piece,readonly number[]>>={
   scooter:[0xffffff,0x9fd6cf,0xf0a878,0xb9c4e8],bike:[0x9c4a34,0x4a7274,0x4a5d7a,0x3a4346,0xd8d4c4,0x43573a,0xb8923f],
@@ -67,7 +67,7 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
     const focal=camera.projectionMatrix.elements[5]*.5
     const distance=(s:Site)=>(s.x-x)**2+(s.z-z)**2
     const visible:Site[]=[],bodies:Solid[]=[]
-    const seen=({kind}:Site)=>!(snow&&buried.has(kind)||compact&&faint.has(kind)||kind==='sand'&&season!=='spring')
+    const seen=({kind}:Site)=>!(snow&&buried.has(kind)||compact&&faint.has(kind))
     for(const {tile,props,level,hidden} of city.active.values()){
       if(!props||level>1)continue
       const gap=Math.max(Math.abs(x-tile.x-96),Math.abs(z-tile.z-96))-96

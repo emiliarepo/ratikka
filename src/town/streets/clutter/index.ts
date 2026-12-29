@@ -38,7 +38,7 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
     return paving.has(p.id)&&Math.abs(p.y-y)<.2&&!(tile.walls?occupied(tile,x,z):p.blocked)
   }
   /** A mark on the ground lies on paving all over, and follows its slope. */
-  function mark(kind:Piece,x:number,z:number,tx:number,tz:number,seed:number,ids=paving,kerbside=false){
+  function mark(kind:Piece,x:number,z:number,tx:number,tz:number,seed:number,ids=paving){
     const [w,d]=sizes[kind],rows=[]
     for(const [u,v] of [[0,0],[-w,0],[w,0],[0,-d/2],[0,d/2]]){
       const px=x+tx*u-tz*v,pz=z+tz*u+tx*v
@@ -48,12 +48,6 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
       rows.push(p.y)
     }
     const [y,a,b,c,e]=rows
-    // The ground falls to the road within one cell of the map, and the kerb stones do not. Go by the paving behind them.
-    if(kerbside){
-      const back=localSurface(tile,x+tz*d,z-tx*d).y
-      if(Math.abs(back-y)<.12)out.push({kind,x,y:Math.max(back,c),z,tx,tz,seed,rise:(b-a)/(2*w)})
-      return
-    }
     // A kerb or a step under it would show as a mark in the air.
     if(Math.abs(a+b-2*y)>.03||Math.abs(c+e-2*y)>.03||crossings.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+w))return
     out.push({kind,x,y,z,tx,tz,seed,rise:(b-a)/(2*w),fall:(e-c)/d})
@@ -135,18 +129,6 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
       const turn=(roll(7)-.5)*(kind==='fallen'?1.6:.8),tc=Math.cos(turn),ts=Math.sin(turn)
       const along=side*(.95+roll(8)*.7),back=.12+roll(9)*.25
       put(kind,p.x-away.z*along+away.x*back,p.z+away.x*along+away.z*back,away.z*tc+away.x*ts,-away.x*tc+away.z*ts,away,seed)
-    }
-    for(const step of [-12,-8,-4,0,4,8,12]){
-      const along=step+roll(50+step)*2-1,x=p.x-road.v*along,z=p.z+road.u*along
-      if(!inside(x,z))continue
-      const edge=(d:number)=>{
-        const from={x:x-road.v*d-road.u*1.2,z:z+road.u*d-road.v*1.2}
-        return paving.has(localSurface(tile,from.x,from.z).id)?kerb(tile,from.x,from.z,[{x:road.u,z:road.v}],4)?.r:undefined
-      }
-      const a=edge(-.9),b=edge(0),e=edge(.9)
-      if(a===undefined||b===undefined||e===undefined||Math.abs(a-b)>.2||Math.abs(e-b)>.2)continue
-      const r=b-1.2-.56
-      mark('sand',x+road.u*r,z+road.v*r,road.v,-road.u,seed+step,paving,true)
     }
   }
   // People stand at a stop for minutes, and it shows.

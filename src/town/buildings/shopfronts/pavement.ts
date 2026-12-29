@@ -10,7 +10,7 @@ export const sizes={
   pot:[.31,.58],bike:[.92,.52],grit:[.53,.61],bin:[.29,.53],
   grate:[.51,.38],cover:[.32,.64],outlet:[.13,.37],scuff:[.65,.91],joint:[1.5,1.28],
   cabinet:[.44,.38],cage:[.42,.7],sacks:[.52,.54],scooter:[.6,.5],fallen:[.6,1.24],
-  notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],sand:[1.1,.7],scraps:[.3,.46],
+  notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],scraps:[.3,.46],
 } as const
 export type Piece=keyof typeof sizes
 /** `tx` and `tz` follow the wall. Nobody puts a thing down quite straight: `turn` is how far it stands off that line.
@@ -24,7 +24,7 @@ export type Clear=(x:number,y:number,z:number)=>boolean
 export const paving:ReadonlySet<number>=new Set([6,10,11,19,23])
 const street:Piece[]=['bike','grit','bin','cabinet','bike','scooter','cabinet']
 /** Nobody walks into these. */
-export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','sand','scraps'])
+export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
 /** How far a piece may stand off the line of the wall, in radians each way. */
 const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,sacks:.2,scooter:.3}
 const turned=(kind:Piece,seed:number)=>((seed%211)/105-1)*(loose[kind]??0)

@@ -207,15 +207,6 @@ const stain:Draw=m=>{
   for(let i=0;i<6;i++)disc(m,-.3-.1*i*dice(i+2),.0083,(dice(i+60)-.5)*.5,.012+.017*dice(i+1),c)
 }
 
-/** The grit of the winter, which lies along the kerb until the sweepers come in April. */
-const sand:Draw=m=>{
-  for(let i=0;i<90;i++){
-    const deep=dice(i+100)**2.2,x=(dice(i)-.5)*2.2,z=.33-deep*.66
-    const r=.01+.018*dice(i+300)*(1-deep*.6)
-    disc(m,x,.013+(i%7)*.0006,z,r,[0x6e604d,0x84735c,0x574b3d,0x968468,0x4a4137][i%5],.7,i)
-  }
-}
-
 /** A cup, a lid and a bag from the corner shop. */
 const scraps:Draw=m=>{
   const cup=(x:number,z:number,a:number,c:number)=>{
@@ -231,5 +222,5 @@ const scraps:Draw=m=>{
   m.beam([-.27,.01,-.13],[-.17,.012,-.18],.07,.004,0xc8452f)
 }
 
-export const shapes={cabinet,notes,scooter:standing,fallen,cage,sacks,gum,stain,sand,scraps}
+export const shapes={cabinet,notes,scooter:standing,fallen,cage,sacks,gum,stain,scraps}
 export type Clutter=keyof typeof shapes

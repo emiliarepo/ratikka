@@ -27,7 +27,7 @@ test('things by the posts are the same every time, and never all alike',()=>{
   const once=all(street())
   assert.deepEqual(all(street()),once)
   const kinds=new Set(once.map(s=>s.kind))
-  assert.ok(kinds.has('notes')&&kinds.has('sand'),[...kinds].join())
+  assert.ok(kinds.has('notes')&&kinds.size>1,[...kinds].join())
   assert.ok(once.filter(s=>s.kind==='notes').length<7,'some posts have nothing on them')
 })
 

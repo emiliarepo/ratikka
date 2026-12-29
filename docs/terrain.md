@@ -210,7 +210,7 @@ Known defects and unverified places are in the [issues labelled "city data"](htt
 
 ## Things on the pavement
 
-Two rules fill one pool of instances around the eye ([`pavement.ts`](../src/scene/pavement.ts)). `pavementBudget` in [levels.ts](../src/render/levels.ts) says how many things and how many flat marks each level draws. Phones leave out gum, stains, grit and scraps.
+Two rules fill one pool of instances around the eye ([`pavement.ts`](../src/scene/pavement.ts)). `pavementBudget` in [levels.ts](../src/render/levels.ts) says how many things and how many flat marks each level draws. Phones leave out gum, stains and scraps.
 
 - [`pavementSites`](../src/town/buildings/shopfronts/pavement.ts) puts goods, boxes, bins, bikes and rubbish by the walls. [`clutter`](../src/town/streets/clutter/index.ts) then adds what people leave by lamp posts, racks, bins, doors and stops.
 - Everything that stands keeps 1.9 m free for people to pass, stays 1.1 m from doors and off crossings, stairs, tracks and the 24 m around a stop. `footprintOf` is its solid body. `sizes` is the room that a shape may use, and `tests/street-clutter.test.mts` holds the shapes to it.

@@ -33,6 +33,8 @@ export type Markets=ReturnType<typeof markets>
 /** Tents, counters and goods on the squares near the eye. */
 export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>ReturnType<typeof createWalkers>|undefined){
   const group=new T.Group(),material=paint(),squares:Square[]=[],asked=new Set<string>()
+  /** Files on their way. The pool has to look again when they are here. */
+  let coming=0
   group.name='Market'
   const made=new Map<Goods|'tent',T.InstancedMesh>()
   const pool=(kind:Goods|'tent')=>{
@@ -56,12 +58,15 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
 
   async function ask(key:string){
     asked.add(key)
+    coming++
     try{
       for(const name of namesOf(await (await cityResponse(asset('map-'+key+'.rc'))).json()))
         if(!squares.some(s=>s.name[0]===name[0]&&Math.hypot(s.name[1]-name[1],s.name[2]-name[2])<SAME))squares.push({name,open:new Set(),hour:NaN})
     }catch{
       // Past the edge of the map there are no names, and without them there is no market.
     }
+    coming--
+    arrived=true
   }
   const plaza=():Plaza=>({
     surface:(x,z)=>city.ground.surface(x,z),
@@ -75,7 +80,7 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
     ways:(x,z,reach)=>walkersOf()?.ways(x,z,reach)??[]
   })
   const matrix=new T.Matrix4(),scale=new T.Vector3(),bounds=new T.Sphere(),tint=new T.Color()
-  let near:{stall:Stall;d:number}[]=[]
+  let near:{stall:Stall;d:number}[]=[],arrived=false
 
   /** Returns whether there is more to do in the next frame. */
   function update(eye:{x:number;y:number;z:number},clip:T.Frustum,season:string,hour:number,rain:boolean,bodies:Solid[],compact:boolean){
@@ -84,7 +89,8 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
       if(!asked.has(key))void ask(key)
     }
     const until=performance.now()+.8,reach=compact?95:170,detail=compact?34:70
-    let more=false
+    let more=coming>0||arrived
+    arrived=false
     near=[]
     for(const square of squares){
       const [,x,z]=square.name
