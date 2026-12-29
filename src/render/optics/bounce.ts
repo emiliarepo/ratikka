@@ -9,6 +9,7 @@ import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import type {Casters,CasterCity} from './distance.js'
+import {createGlints} from './glints.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -92,6 +93,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const west=sunlight.mul(raking).mul(facing.pow(4)).mul(smoothstep(.03,.46,d.y).oneMinus()).mul(2.1)
     return west.add(skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))).add(rim)
   }
+
+  const glints=createGlints(groundAt,sunlit,beam,towards)
 
   /** The points of this order: a block of the grid, or every few layers of it. */
   const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
@@ -196,6 +199,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
+    // By day it opens a little further than a meter would, as a photographer does for a street: the shade shows its stone and
+    // the paving in the sun comes close to white.
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x and the number of its places in y.
@@ -206,6 +211,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1),sky.u.daylit.mul(step(1,sum.y))))
     })
+    wanted.mulAssign(mix(1.36,1,night))
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
   })().compute(1)
@@ -284,6 +290,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
+    glints.update(above.facing(),fine?day.value:0)
     skyLight(even,sky.u,skyFill.value)
     sunClip.value.copy(sun.shadow.matrix)
     distantClip.value.copy(maps.distant)
@@ -315,7 +322,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,open,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  return {update,again,waiting:()=>waiting,open,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),glints:glints.light,share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()

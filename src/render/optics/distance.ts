@@ -11,7 +11,7 @@ const STREET={half:460,reach:1500,ahead:190,age:20},CITY={half:1500,reach:2600,a
 /** `ground` holds what covers each spot, `dim` to a row and `factor` to a metre. */
 interface Tile {
   tile?:{x:number;z:number;ground:Uint8Array;dim:number;height?:number;factor:number}
-  house?:T.Object3D & {userData:{skyline?:Float32Array;walls?:Uint8Array}}|null
+  house?:T.Object3D & {userData:{skyline?:Float32Array;walls?:Uint8Array;planes?:Uint8Array}}|null
 }
 export interface CasterCity {
   layers:{terrain?:T.Object3D,buildings?:T.Object3D,bridges?:T.Object3D,landmarks:{visible:boolean}|T.Object3D}
