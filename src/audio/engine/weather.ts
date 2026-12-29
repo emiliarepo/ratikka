@@ -116,10 +116,10 @@ export class Weather{
     const u=wiper/1.52,sweep=u<1?Math.abs(Math.sin(2*Math.PI*u)):0,was=this.rub
     this.rub+=(sweep-this.rub)*ease(BLOCK/rate,.02)
     this.rubber.to(620+800*sweep,1.3)
-    const loud=db(snow?63:60)*2,whirr=db(53)*(u<1?1:0),slope=(this.rub-was)/BLOCK
+    const loud=db(snow?63:60)*2,whirr=db(48)*(u<1?1:0),slope=(this.rub-was)/BLOCK
     let e=was
     for(let i=0;i<BLOCK;i++){
-      const x=loud*(e+=slope)*this.rubber.run(noise.next())+this.motor.run(whirr*(wave(this.phase+=64/rate)+.5*wave(this.phase*3)))
+      const x=loud*(e+=slope)*this.rubber.run(noise.next())+this.motor.run(whirr*(.12*wave(this.phase+=64/rate)+.5*wave(this.phase*3)+.4*wave(this.phase*7)))
       left[i]+=x
       right[i]+=x*.8
     }

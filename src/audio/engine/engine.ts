@@ -9,6 +9,8 @@ import {Voice} from './voice.js'
 import {Weather,type Air} from './weather.js'
 
 const TRAMS=3
+/** The browser makes what it turns to a side louder than the phone's own way does. */
+const TURN=.7
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
@@ -155,10 +157,12 @@ export class Engine{
         motion.wet=now[W.rain]>0?1:0
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
-        motion.bridge=now[o+S.setts]
         motion.indoor=now[o+S.indoor]>0
       }
-      if(part===0||part===1||part===2)motion.bend[part]=now[o+S.bend]
+      if(part===0||part===1||part===2){
+        motion.bend[part]=now[o+S.bend]
+        motion.bridge[part]=now[o+S.setts]
+      }
     }
     for(let i=0;i<count;i++){
       const o=EVENT_AT+1+i*EVENT,what=now[o],a=now[o+1],b=now[o+2],c=now[o+3],d=now[o+4]
@@ -283,9 +287,9 @@ export class Engine{
     }
     let placed=0
     if(!this.turned)for(const s of straight)for(let i=0;i<BLOCK;i+=4)placed+=s[i]*s[i]
-    const level=sum/BLOCK+placed*4/BLOCK
+    const level=sum/BLOCK+placed*4*TURN**2/BLOCK
     this.heard+=(level-this.heard)*ease(dt,level>this.heard?.5:2.2)
-    const aim=Math.max(.4,Math.min(3,(Math.sqrt(this.heard+1e-9)/.042)**-.4))
+    const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?-.55:-.4)))
     this.adapt+=(aim-this.adapt)*ease(dt,.6)
     const was=this.volume
     this.volume+=(goal*this.adapt-was)*ease(dt,goal>0?.03:.006)
@@ -302,7 +306,7 @@ export class Engine{
     if(this.turned)return
     for(const s of straight){
       v=was
-      for(let i=0;i<BLOCK;i++)s[i]*=v+=step
+      for(let i=0;i<BLOCK;i++)s[i]*=TURN*(v+=step)
       soften(s)
     }
   }

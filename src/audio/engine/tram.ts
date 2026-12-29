@@ -71,8 +71,8 @@ export interface Motion {
   snow:number
   /** Another tram in the street, which is heard as two halves and without its smallest sounds. */
   far:boolean
-  /** 1 on a bridge. */
-  bridge:number
+  /** 1 for each bogie on a bridge. */
+  bridge:[number,number,number]
   /** The ears are in this one, with its roof above them. */
   indoor:boolean
 }
@@ -93,6 +93,7 @@ class Truck{
   private turn=0
   private roll=0
   private flat=0
+  private hollow=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
     this.deck=new Modes(rate,3)
@@ -116,7 +117,7 @@ class Truck{
     knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
     knocks.add(delay+.0007,2.4*f*noise.between(.6,1.3),.00028)
   }
-  render(out:Float32Array,nature:Nature,m:Motion,bend:number){
+  render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
     // Rough rails and wheels shake each other. The faster it goes, the finer the bumps that reach into the audible.
     this.smooth.to(90+190*v)
@@ -148,7 +149,8 @@ class Truck{
     for(let i=0;i<push.length;i++)push[i]+=this.knock[i]*db(86)
     this.modes.run(push,out)
     // A deck with nothing under it drones along.
-    if(m.bridge)this.deck.run(push,out,1.6*m.bridge)
+    this.hollow+=(bridge-this.hollow)*ease(dt,.12)
+    if(this.hollow>.01)this.deck.run(push,out,.6*this.hollow)
     this.song.run(out,nature,m,Math.abs(bend),v,this.turn)
   }
 }
@@ -236,7 +238,7 @@ class Song{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:0,indoor:false}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
   private readonly fan:Band
@@ -384,7 +386,7 @@ export class Tram{
     const {nature}=this,dt=BLOCK/rate,v=Math.abs(m.speed)
     for(const part of parts)part.fill(0)
     const [front,middle,rear,body]=parts
-    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i])
+    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
     this.motors(m.far?front:middle,front,rear,nature,m,v,dt)
     // The fans on the roof never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)

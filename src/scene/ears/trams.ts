@@ -52,7 +52,6 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
       const m=machines[index],inside=n===0&&(view==='cab'||view==='saloon'),other=!inside&&tram.far>NEAR
       m.drive(tram,dt)
       const knocks=m.axles.step(stock,s,speed,facing,bed?.(route.key))
-      const bridge=route.bridgeAt(s)?1:0
       for(const part of [0,1,2,3]){
         if(other&&part===1)continue
         const at=part===3?0:partAt(stock,part),p=route.pose(s+facing*at,0,pose)
@@ -67,7 +66,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.brake=m.brake
         sound.bend=p.curvature
         sound.doors=doors
-        sound.setts=bridge
+        sound.setts=route.bridgeAt(s+facing*at)?1:0
         sound.knocks=part<3?knocks[part]:undefined
         if(inside){
           const {gain,cut}=floorOf(view,part)

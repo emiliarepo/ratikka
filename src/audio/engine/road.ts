@@ -34,7 +34,7 @@ export class Road{
     this.spray=new Band(rate,3600,.45)
     this.clatter=new Band(rate,1900,.7)
     this.cobbles=new Modes(rate,4)
-    this.cobbles.set([[74,3,.3],[148,2.6,.5],[315,2.4,.75],[690,2.2,.8]])
+    this.cobbles.set([[95,2,.1],[190,2,.24],[420,1.8,.7],[850,1.6,.85]])
     this.pipe=new Modes(rate,5)
     this.hits=new Hits(rate,noise,8)
     this.drift=new Drift(noise,.7)
