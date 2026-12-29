@@ -61,7 +61,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),slim=varyingProperty('float','rainSlim'),across=varying(vec2(corner.x,corner.y.sub(.5)))
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
-    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:rich?T.ConstantAlphaFactor:T.ZeroFactor,blendAlpha:0,blendDstAlpha:T.OneFactor})
   mat.vertexNode=Fn(()=>{
     // Few drops are large. Those fall fast, and small ones drift with every gust.
     const heavy=seed.w.mul(seed.w).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
@@ -184,6 +184,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     g.instanceCount=Math.ceil((phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY)*amount)
     if(eye)dry.value=rooms.collect(vehicles,eye.position,(phone||rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
+    // Ultra keeps part of the last pictures. A drop has no depth, so this mark tells where the picture is new.
+    mat.blendAlpha=rich&&quality>2?.1:0
     sunk.value=ctx.below??0
     lampShare.value=quality<2&&!phone?0:ctx.night*.9
     drift(ctx.time,ctx.wind??.6,eye)

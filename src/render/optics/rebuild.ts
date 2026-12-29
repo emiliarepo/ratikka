@@ -1,0 +1,127 @@
+import type {Texture} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
+import {number,pair} from '../gpu/nodes.js'
+import {look,pick,pictureNode,place} from '../gpu/passes.js'
+import type {CinemaUniforms} from './cinema.js'
+import type {Space} from './space.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+
+/** The city is drawn with fewer points than the screen has, each time a little beside the last. After this many pictures
+ * the points have been everywhere between their neighbours. */
+export const STEPS=18
+const halton=(i:number,base:number)=>{
+  let share=1,sum=0
+  for(;i>0;i=Math.floor(i/base))sum+=(share/=base)*(i%base)
+  return sum
+}
+/** How far beside its middle each point looks in picture `i`, in points, to the right and down. */
+export const besideAt=(i:number)=>[halton(i%STEPS+1,2)-.5,halton(i%STEPS+1,3)-.5] as const
+
+/** Light above this weighs less and less, or one bright lamp would outweigh all the pictures without it. */
+const KNEE=6
+// Brightness and two differences of colour. The colours of a neighbourhood lie close together in them.
+const pack=(c:V3)=>{
+  const s=max(c,0).toVar(),y=dot(s,vec3(.25,.5,.25)).toVar()
+  return vec3(y,s.r.sub(s.b).mul(.5),s.g.mul(.5).sub(s.r.add(s.b).mul(.25))).div(y.div(KNEE).add(1))
+}
+const unpack=(c:V3)=>{
+  const k=float(1).sub(min(c.x.div(KNEE),.999))
+  return max(vec3(c.x.add(c.y).sub(c.z),c.x.add(c.z),c.x.sub(c.y).sub(c.z)),0).div(k)
+}
+const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const
+
+/** Puts the picture together at the size of the screen from what was drawn now and from the pictures before.
+ * `depth` has the four samples of the city, `metres` turns it into metres, and `reversed` says that near is above far. */
+export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms){
+  const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),moved=pictureNode(moves)
+  moved.mergeable=depth.mergeable=false
+  const read=(map:TextureNode,at:V2)=>map.load(ivec2(at.clamp(vec2(0),inner.sub(1)))) as unknown as Node<'vec4'>
+
+  /** Where the nearest surface around each point was in the last picture, seen from here. Z and W are the metres to it and to
+   * the farthest one, at that time. An edge moves with what stands in front. */
+  const motion=Fn(()=>{
+    const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar()
+    for(const [x,y] of AROUND){
+      const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
+      // A wire may lie between the points, but one of the four samples of a point meets it.
+      const [a,b,c,d]=[0,1,2,3].map(i=>depth.load(ivec2(q)).level(int(i)).r as unknown as F)
+      const hi=max(max(a,b),max(c,d)).toVar(),lo=min(min(a,b),min(c,d)).toVar(),[front,back]=reversed?[hi,lo]:[lo,hi]
+      If(reversed?front.greaterThan(near):front.lessThan(near),()=>{
+        near.assign(front)
+        where.assign(q)
+      })
+      far.assign(reversed?min(far,back):max(far,back))
+    }
+    const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
+    const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
+    const old=cinema.lastClip.mul(vec4(cinema.motion.before(space.ray(seen).mul(z)),1)).toVar()
+    const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
+    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
+  })()
+
+  /** A smooth look at the last picture that keeps its edges, in five reads. */
+  const before=(at:V2)=>{
+    const p=at.mul(screen).toVar(),base=floor(p.sub(.5)).add(.5).toVar(),f=p.sub(base).toVar()
+    const w0=f.mul(f.mul(float(1).sub(f.mul(.5))).sub(.5)).toVar(),w3=f.mul(f).mul(f.sub(1)).mul(.5).toVar()
+    const w1=f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toVar(),w2=float(1).sub(w0).sub(w1).sub(w3).toVar(),w12=w1.add(w2).toVar()
+    const a=base.sub(1).div(screen).toVar(),b=base.add(w2.div(w12)).div(screen).toVar(),c=base.add(2).div(screen).toVar()
+    const sum=vec3(0).toVar(),total=float(0).toVar()
+    for(const [x,y,w] of [[b.x,b.y,w12.x.mul(w12.y)],[a.x,b.y,w0.x.mul(w12.y)],[c.x,b.y,w3.x.mul(w12.y)],[b.x,a.y,w12.x.mul(w0.y)],[b.x,c.y,w12.x.mul(w3.y)]] as const){
+      const k=w.toVar()
+      sum.addAssign(pack(look(past,vec2(x,y)).rgb).mul(k))
+      total.addAssign(k)
+    }
+    return sum.div(total)
+  }
+
+  const rebuild=Fn(()=>{
+    const at=uv().mul(inner).toVar(),tap=floor(at.sub(beside)).toVar(),m=read(moved,tap).toVar(),from=place.add(m.xy).toVar()
+    const rim=min(from,from.oneMinus()),z=space.rangeAt(vec2(tap.x.add(.5),inner.y.sub(tap.y).sub(.5)).div(inner)).toVar()
+    // What was seen there has to lie between the nearest and the farthest surface around this point. A wall that a tram has
+    // just uncovered starts anew, and so does whatever comes into the way.
+    const seen=abs(pick(past,from,screen).a).toVar()
+    const known=keep.greaterThan(0).and(min(rim.x,rim.y).greaterThan(0))
+      .and(seen.greaterThan(m.z.mul(.97).sub(.06))).and(seen.lessThan(m.w.mul(1.03).add(.06))).toVar()
+    // A point drawn now speaks for the points of the screen close to it. Without a past it speaks for all around.
+    const share=select(known,min(screen.x.div(inner.x),1.99),1).toVar()
+    const sum=vec3(0).toVar(),weight=float(0).toVar(),mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(0).toVar(),hi=vec3(0).toVar()
+    const first=vec4(0).toVar(),middle=vec3(0).toVar()
+    for(const [i,[x,y]] of AROUND.entries()){
+      const q=tap.add(vec2(x,y)).toVar(),raw=read(source,q).toVar(),c=pack(raw.rgb).toVar()
+      const d=at.sub(q).sub(.5).sub(beside).mul(share).toVar(),d2=dot(d,d).toVar(),taper=max(0,d2.mul(.25).oneMinus()).toVar()
+      const w=d2.oneMinus().mul(taper.mul(taper)).mul(taper).toVar()
+      if(i){
+        lo.assign(min(lo,c))
+        hi.assign(max(hi,c))
+      }else{
+        first.assign(raw)
+        middle.assign(c)
+        lo.assign(c)
+        hi.assign(c)
+      }
+      sum.addAssign(c.mul(w))
+      weight.addAssign(w)
+      mean.addAssign(c)
+      square.addAssign(c.mul(c))
+    }
+    mean.divAssign(9)
+    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),middle).toVar(),print=first.a.greaterThan(1.3)
+    If(known,()=>{
+      const speed=length(m.xy.mul(screen)).toVar(),old=before(from).toVar()
+      // Only colours that are still around here may stay.
+      const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(mix(1.35,.95,clamp(speed.div(12),0,1))).add(.002)
+      const off=old.sub(mean).toVar(),out=abs(off).div(wide).toVar(),beyond=max(out.x,max(out.y,out.z)).toVar()
+      old.assign(mean.add(off.div(max(beyond,1))))
+      // Rain and snow leave no metres, only a mark in the fourth channel. A drop is somewhere else in every picture.
+      const passing=smoothstep(.004,.03,first.a.sub(1)).mul(select(print,0,.6))
+      const fresh=max(weight,0).mul(share).mul(share).mul(.1).add(clamp(speed.div(40),0,1).mul(.10)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
+      now.assign(mix(old,now,clamp(max(fresh,passing),.02,1)))
+    })
+    return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
+  })()
+  return {motion,rebuild,screen,beside,keep}
+}

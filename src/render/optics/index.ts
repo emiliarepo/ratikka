@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {initialLevel} from '../levels.js'
+import {initialLevel,ultraShare} from '../levels.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import {pair} from '../gpu/nodes.js'
@@ -20,7 +20,7 @@ import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 const GRADES=[
   {drawn:1,scale:3,taps:5,steps:8,windows:false,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
   {drawn:1,scale:2.5,taps:6,steps:9,windows:true,far:0,gather:14,reach:5.2,near:4,smear:6},
-  {drawn:1,scale:1.6,taps:16,steps:24,windows:true,far:16,gather:34,reach:9,near:2,smear:16}] as const
+  {drawn:ultraShare,scale:1.6,taps:16,steps:24,windows:true,far:16,gather:34,reach:9,near:2,smear:16}] as const
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -49,7 +49,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass):undefined
+  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer}):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
@@ -101,7 +101,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
-    if(tier>=2)history?.resize(size.x,size.y)
+    if(tier>=2)history?.resize(size.x,size.y,tier===3?{x:w,y:h}:undefined)
     else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4*share],[wide,8*share],[glow,8*share],[near,q],[indirect,q],[spread,far*share],[halo,far*share],
       [lit,tier===3&&history?1:Infinity]] as const)fit(target,by)
@@ -188,9 +188,13 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
       sky.clouds?.update(camera.position,1-(ctx.below??0))
       display.setRenderTarget(hdr)
-      display.render(scene,camera)
-      const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0
-      space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+      const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
+      rebuilt?.shake(camera,hdr.width,hdr.height)
+      try{display.render(scene,camera)}
+      finally{
+        space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+        rebuilt?.straight(camera)
+      }
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
       u.exposure.value=display.toneMappingExposure
@@ -243,7 +247,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         own.light.draw(display,lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
-        history.draw(display,continuous,lit.texture)
+        history.gather(display,continuous,lit.texture,made)
+        space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
       }else{
         // Keep rails, wires and window edges stable through the windscreen.
         // The history pass rejects the desk in the nearest 1.2 metres.
