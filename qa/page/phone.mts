@@ -3,30 +3,44 @@ export interface Report {opened:string;ended:string;steps:string[];latest?:strin
 export interface Look {
   /** The page we marked is still the same one. */
   here:boolean
-  url:string;graphics:string;loading:boolean;problem:string;menu:boolean;riding:boolean;map:boolean;saved:boolean;rate:string
+  url:string;graphics:string;loading:boolean;problem:string;menu:boolean;riding:boolean;map:boolean;saved:boolean;rate:string;view:string
   errors:string[];gaps:number[]
+  /** Every wait of more than 50 ms: when it began, how long it was and how much of it was script. */
+  waits:Wait[]
   /** The game's own record of this session, and of those before it. */
   now:Report|null;past:Report[]
 }
-interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[]}}
+/** Milliseconds: since the page opened, of the whole wait, and of the script in the picture before it. */
+export type Wait=[at:number,gap:number,work:number]
+interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[]}}
 
 /** Mark this page, and keep its errors and the time between its frames from here on. */
 export function watch(mark:string){
   const at=window as unknown as Marked
   if(at.phoneCheck)return
-  const errors:string[]=[],gaps:number[]=[],keep=(...all:unknown[])=>{
+  const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],keep=(...all:unknown[])=>{
     if(errors.length<50)errors.push(all.map(one=>one instanceof Error?one.message:String(one)).join(' ').slice(0,300))
   }
-  at.phoneCheck={mark,errors,gaps}
+  at.phoneCheck={mark,errors,gaps,waits}
   window.addEventListener('error',event=>{if(event.message)keep(event.message,event.filename.split('/').pop()+':'+event.lineno)})
   window.addEventListener('unhandledrejection',event=>keep('unhandled',event.reason))
   const say=console.error.bind(console)
   console.error=(...all:unknown[])=>{keep(...all);say(...all)}
-  let last=0
+  let last=0,work=0
+  // Time what the page does in each picture, too.
+  const ask=requestAnimationFrame.bind(window)
+  window.requestAnimationFrame=run=>ask(now=>{
+    const began=performance.now()
+    try{run(now)}finally{work+=performance.now()-began}
+  })
   const frame=(now:number)=>{
-    if(last&&gaps.length<30000)gaps.push(Math.round((now-last)*10)/10)
+    if(last&&gaps.length<30000){
+      gaps.push(Math.round((now-last)*10)/10)
+      if(now-last>50&&waits.length<2000)waits.push([Math.round(last),Math.round(now-last),Math.round(work)])
+    }
     last=now
-    requestAnimationFrame(frame)
+    work=0
+    ask(frame)
   }
   requestAnimationFrame(frame)
   // Some phones cannot turn Auto-Lock off. Safari may refuse this until something has been pressed.
@@ -47,19 +61,35 @@ export function look(mark:string,take:boolean):Look{
   return {here,url:location.href,graphics:document.querySelector<HTMLMetaElement>('meta[name="ratikka-graphics"]')?.content??'',
     loading:shown('#load'),problem:shown('#problem')?document.getElementById('reason')?.textContent??'no reason given':'',
     menu:shown('#journeys [data-do="trip"]'),riding:shown('#hud'),map:shown('#screen'),saved:shown('#journeys [data-do="continue"]'),
-    rate:document.getElementById('rate')?.textContent??'',
-    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],
+    rate:document.getElementById('rate')?.textContent??'',view:document.getElementById('hud')?.dataset.view??'',
+    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],
     now:read('trace') as Report|null,past:Array.isArray(past)?past as Report[]:[]}
 }
 
-/** Lay out a saved trip and the settings, so that every version begins at the same place with the same picture. */
-export function lay(trip:object,settings:object){
+/** Lay out a saved trip, if any, and the settings, so that every version begins at the same place with the same picture. */
+export function lay(trip:object|null,settings:object){
   for(const name of Object.keys(localStorage))if(name.startsWith('ratikka.'))localStorage.removeItem(name)
   const put=(name:string,value:unknown)=>localStorage.setItem('ratikka.v1.'+name,JSON.stringify(value))
-  put('session-east-both',trip)
+  if(trip)put('session-east-both',trip)
   put('preferences',settings)
   // Newer versions change the settings of a phone once. These are already chosen.
   put('look',2)
+}
+
+/** One finger that turns and tilts the view for so many seconds, as a hand does. */
+export function turnView(seconds:number){
+  const at=document.getElementById('world')!,began=performance.now()
+  // The page cannot hold on to a finger that is not there.
+  at.setPointerCapture=()=>{}
+  const move=(type:string,x:number,y:number)=>at.dispatchEvent(new PointerEvent(type,{pointerId:77,pointerType:'touch',isPrimary:true,buttons:1,clientX:x,clientY:y,bubbles:true}))
+  move('pointerdown',200,300)
+  const step=()=>{
+    const t=(performance.now()-began)/1000,x=200+260*Math.sin(t*.7),y=300+60*Math.min(t,3)+70*Math.sin(t*.45)
+    if(t>seconds){move('pointerup',x,y);return}
+    move('pointermove',x,y)
+    requestAnimationFrame(step)
+  }
+  step()
 }
 
 export interface Timing {frames:number;gap:number;work:number;width:number;height:number;left:string[];graphics:string;riding:boolean}
