@@ -104,6 +104,16 @@ On desktop High and Ultra `flora.detail` lets edges fill a share of the samples 
 
 On desktop, snow uses the road wear mask for compressed grooves and banks. Footprints are procedural marks fixed to the pavement and crossing surfaces. They do not track individual walkers. Diffuse sky and direct sun light the same snow surface.
 
+## Grass
+
+`town/ground/shader.ts` paints the ground of lawns, meadows, shrubs and woods. `town/flora/blades.ts` stands blades on it near the eye. Both take the same swatch and warm it by the same amount, so that nobody sees where the blades end.
+
+- **Patches.** Dry rises stretch over tens of metres, strong tufts over one or two, and clover keeps to the moist places. A lawn of one green looks like plastic.
+- **Wear.** `trodden` in `town/ground/wear.ts` looks at twelve places on two rings around a point. Beside a straight path at most half of them are paved, and more only inside a corner. That is where people take the short cut, so there the grass thins out to earth. The shader and the blades ask the same places, four of them first and the rest only where two of the four are paved, because most of a lawn is far from any path. Phones leave this out.
+- **Edges.** Lawns end in a narrow cut edge. The mower does not reach the foot of a tree or a post, so blades stay long there.
+- **Woods.** Moss, blueberry and brown needles cover the floor under trees. It must not be the green of a lawn, which turns teal in the shade.
+- **Autumn.** Fallen leaves lie in drifts, and thinner on gravel, out to 90 m on desktop and 10 m on a phone. Where a leaf gets smaller than a pixel, only its colour is left.
+
 ## Scanned ground
 
 Where the level enables scans, paved ground and walls take their grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.

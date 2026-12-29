@@ -90,6 +90,23 @@ export function wearPicture(){
   return data
 }
 
+/** The materials of paths that people walk on, and twelve places on two rings around whoever asks, in metres.
+ * The first four lie on opposite sides. */
+export const PATHS:readonly number[]=[6,8,9,10,11,23,24]
+export const RING:readonly (readonly [x:number,z:number])[]=[0,3,6,9,1,2,4,5,7,8,10,11].map(i=>{
+  const turn=i*TURN/12,reach=i%2?2.9:2.2
+  return [Math.cos(turn)*reach,Math.sin(turn)*reach]
+})
+export const SIDES=4
+/** The share of the ring that lies on a path. Beside a straight path it is half at most, and more only inside a
+ * corner, where people cut it. Two of the first four are paved there, so elsewhere nobody asks the rest.
+ * The ground shader asks the same places, so blades and soil agree. */
+export function trodden(id:(x:number,z:number)=>number|null|undefined,x:number,z:number){
+  const paved=(places:typeof RING)=>places.filter(([dx,dz])=>PATHS.includes(id(x+dx,z+dz)??-1)).length
+  const sides=paved(RING.slice(0,SIDES))
+  return sides<2?0:(sides+paved(RING.slice(SIDES)))/RING.length
+}
+
 /** A 3 m square of cut grass. Blue holds blade light and alpha holds clover.
  * Share the asphalt texture so compact devices need no new texture binding. */
 export const LAWN_METRES=3
