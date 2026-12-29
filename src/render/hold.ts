@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {glance} from './cold.js'
+import {MIRRORS} from './depth.js'
 import {paintAhead} from './drawn.js'
 import type {Steps} from '../core/works.js'
 import type {Display,Order} from './gpu/display.js'
@@ -297,8 +298,9 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       lacking.clear()
       target=display.getRenderTarget()
       cut=jumped(view)
-      // The sun's camera moves in steps. Shadows need all at once only where the player jumped.
-      leapt=display.casting?strayed(camera):cut
+      // The sun's camera moves in steps, and the mirror of the water comes and goes. They need all at once only where the
+      // player jumped.
+      leapt=display.casting||MIRRORS.has(view)?strayed(camera):cut
     }
     if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
