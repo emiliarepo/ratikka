@@ -436,8 +436,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // When the sun passes below the rooftops the west sky still lights the street.
         fill.groundColor.lerp(color(0xffba79),.67*rake)
         fill.color.lerp(color(0x86b4ff),.78*rake)
-        // The sky stands in for what the houses in the sun send back, unless the grid brings that.
+        // The sky stands in for what the houses in the sun send back, unless the grid brings that. The street lies in their
+        // shade and sends up little.
         fill.intensity*=1+(.48-.6*u.bounced.value)*rake
+        fill.groundColor.multiplyScalar(1-.5*rake*(1-u.bounced.value))
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
         // The gold of a low sun belongs to the sun, so that walls, trams and people share it, and the grid carries it into the shade.

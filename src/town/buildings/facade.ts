@@ -1238,7 +1238,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,4.7,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
-    const fill=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(mix(vec3(.66),vec3(1.3),skyView),mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView),u.unaided)
+    const fill=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(mix(vec3(.66),vec3(1.05),skyView),mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView),u.unaided)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
     wall.mulAssign(mix(deep?.54:.6,deep?1.54:1,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.

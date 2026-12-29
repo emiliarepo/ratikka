@@ -169,19 +169,18 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const away=abs(p.xz.sub(cameraPosition.xz)).toVar()
   const coverage=smoothstep(84,136,max(away.x,away.y)).oneMinus().toVar()
   const reach=coverage.mul(smoothstep(DUSK,.14,u.sunDir.y))
-  // Upper storeys see the bright part of the sky. Near the pavement
-  // a sun-facing wall across the street returns a warmer band of light.
-  const open=normal?vec3(1.76,1.82,1.93):vec3(1.34,1.31,1.28)
-  const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
+  // Upper storeys see the bright part of the sky, and a wall no more of it than a car or a tree, or it outshines its own
+  // window frames. Near the pavement a sun-facing wall across the street returns a warmer band of light.
+  const shade=mix(vec3(1.34,1.31,1.28),vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
   // The open-air light balance cuts the sky at noon. Down between
   // buildings the missing half of the sky is a lit wall. It returns
-  // diffuse daylight even under cloud. Use roofs alone, never trees.
+  // diffuse daylight even under cloud, though little of that to a wall. Use roofs alone, never trees.
   const storeys=normal?smoothstep(5,21,height).oneMinus():lower
   const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
-  const reflected=vec3(1.33,1.29,1.18).mul(noon)
+  const reflected=vec3(1.33,1.29,1.18).mul(noon).mul(normal?mix(1,.4,smoothstep(.65,.94,u.cloud)):1)
   // On a clear day the sky has its real strength. A wall sees half of it at most, and the sunlit street and the
   // houses opposite in place of the rest. So its shade is warmer than that of open ground, as the grid finds it too.
   const wide=normal?vec3(2.07,1.31,.77):vec3(1.15,.97,.82)
