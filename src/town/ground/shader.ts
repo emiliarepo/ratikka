@@ -661,7 +661,10 @@ export function createGround(u:GroundUniforms){
       const green=mix(cut,vec3(.102,.224,.036),lawn.y.mul(lush)).mul(light)
       const {tread,mark}=tyrePaths(p,across,down)
       const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
-      const stripe=green.mul(one.add(mark.mul(.13).mul(painted)))
+      // Cloud softens the blade highlights. Keep their yellow-green
+      // colour in daylight without tinting mulch or the worn shoulder.
+      const cloud=smoothstep(.66,.93,u.cloud).mul(smoothstep(.31,.65,u.sunDir.y))
+      const stripe=green.mul(vec3(.26,.1,-.02).mul(cloud).add(one.add(mark.mul(.13).mul(painted))))
       const shoulder=smoothstep(.24,.79,tread.add(speck.sub(.5).mul(.085))).mul(painted)
       const wornEdge=vec3(.105,.078,.043).mul(light)
       const summer=mix(stripe,wornEdge,shoulder.mul(.84))
