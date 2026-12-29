@@ -471,7 +471,7 @@ def even(s, y, limit):
     return s, y
 
 
-def cuts(line, knots, crest):
+def cuts(line, knots, subdivide):
     """Break a run where it bends, changes grade or climbs over something."""
     p, s = np.asarray(line.coords), 0.
     out, turned, last = [0.], 0., None
@@ -490,7 +490,7 @@ def cuts(line, knots, crest):
         if min(abs(k-v) for v in [*out, line.length]) > 4:
             out.append(float(k))
     out = [*sorted(out), line.length]
-    if crest < .05:
+    if not subdivide:
         return np.array(out)
     fine = [0.]
     for a, b in zip(out, out[1:]):
@@ -974,7 +974,10 @@ def profiles(slabs, ways, land, openings=None):
             # The street stays level with rails on the same deck.
             crest, y = 0., y-np.clip(over, 0, .5)
 
-        at = cuts(line, s[1:-1], crest)
+        # A platform returned to street level no longer forces a crest. Keep its survey
+        # sections so the same slabs are fitted and checked on either side of the stop.
+        over_stop = len(s) == 2 and any(m.id in getattr(land, 'platform_bridges', ()) for m in members)
+        at = cuts(line, s[1:-1], crest >= .05 or over_stop)
         banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
         # A door is supported by its building. Raising the courtyard to
         # support it would close the path underneath.
