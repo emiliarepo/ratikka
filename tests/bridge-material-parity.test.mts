@@ -146,10 +146,11 @@ test('deck faces distinguish track, cycleway and footpath without changing handr
       tags.add(field.getY(i))
       for(let j=i;j<i+4;j++){
         assert.equal(field.getY(j),field.getY(i))
-        if(field.getY(j)!==0)assert.equal(field.getX(j),1)
+        // Only a footway lies close enough to a handrail to catch its light.
+        if([1,2].includes(field.getY(j)))assert.equal(field.getX(j),1)
       }
     }
-    assert.deepEqual(tags,new Set([0,1,2]))
+    assert.deepEqual(tags,new Set([1,2,3]))
   }finally{bridge.dispose()}
 })
 

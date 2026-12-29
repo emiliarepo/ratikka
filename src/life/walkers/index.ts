@@ -65,6 +65,7 @@ import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
+import {noseOf} from '../people/dog.js'
 import {taken as looksIn,type Spot} from './windows.js'
 import {JUMP,UNSEEN} from './fade.js'
 import {keep,meets,past,type Company} from './company.js'
@@ -626,11 +627,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
       const dogOwner=!a.local&&!a.aid&&rand(id+57)<dogShare&&ageOf(id)>=16
       if(dogOwner&&away<55**2&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
-        const posts=nearbyPosts(ground.tiles?.get(base.tile))
+        const posts=nearbyPosts(ground.tiles?.get(base.tile)),reach=noseOf(id)
         if(posts)for(const [,x,,z] of posts){
           const offset=(z-base.z)*dx-(x-base.x)*dz
           const along=(x-base.x)*dx+(z-base.z)*dz
-          const reach=id%4===0?1.27:id%4===1?1.48:1.67
           if(Math.abs(offset)>.55||along<reach||along>reach+.16)continue
           a.sniffUntil=clock+2.3
           a.sniffSide=offset

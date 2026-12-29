@@ -56,9 +56,8 @@ test('scene batches keep precision until packing and dispose only owned geometry
 
 test('street rails close both shoulders against the crown and walls on a graded bend',()=>{
   const a=linePose(-234,3.98,-58,-.05),b=linePose(-233,3.97,-58.05,-.04)
-  const street=new Batch(),bridge=new Batch()
-  railPair(street,a,b,100,101,false)
-  railPair(bridge,a,b,100,101,true)
+  const street=new Batch()
+  railPair(street,a,b,100,101)
   for(const sign of [-1,1]){
     for(const p of [a,b]){
       const corners=(m:Batch,r:number,y:number)=>{
@@ -71,24 +70,16 @@ test('street rails close both shoulders against the crown and walls on a graded 
       }
       assert.equal(corners(street,.413,-.013),2)
       assert.equal(corners(street,.612,-.011),2)
-      for(const r of [.510,.559]){
-        assert.equal(corners(street,r,.001),2)
-        assert.equal(corners(bridge,r,.001),2)
-      }
-      assert.equal(corners(bridge,.325,-.013),2)
-      assert.equal(corners(bridge,.715,-.011),2)
-      assert.equal(corners(bridge,.500,-.008),1)
-      assert.equal(corners(bridge,.500,-.011),1)
+      for(const r of [.510,.559])assert.equal(corners(street,r,.001),2)
     }
   }
   assert.equal(street.i.length,2*5*6)
-  assert.equal(bridge.i.length,2*8*6)
 })
 
 test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
   const a={...linePose(-234,3.98,-58,-.05),blade:1},b={...linePose(-233,3.97,-58.05,-.04),blade:.2}
   const line=new Batch(),plain=new Batch(),blade=new Batch()
-  railPair(line,a,b,100,101,false,.3)
+  railPair(line,a,b,100,101,.3)
   for(const sign of [-1,1]){
     railHead(plain,a,{...b,blade:1},sign,100+(sign<0?37:0),101+(sign<0?37:0),.3,true)
     railHead(blade,a,b,sign,100,101,.7,false)

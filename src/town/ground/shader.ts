@@ -12,13 +12,14 @@ import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
+import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {ASPHALT,COVERED,MEAN,METRES,MINGLED,SLAB,SNOW,askew,clods,rutAt,scan,scanEdition,scanSlope,scanned,setts,slush,snowCover,tyrePaths} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,tyrePaths} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -555,53 +556,17 @@ export function createGround(u:GroundUniforms){
       If(loose,()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
-        const slope=vec2(0).toVar()
         // Preserve the wheel paths on road and track setts.
-        const pavement=select(among(id,7,8,13,22,24,25),0,1).toVar()
-        const lain=mix(...COVERED,pavement).toVar(),tone=vec3(...MINGLED).toVar()
-        // Cars bring the grit. A track of its own stays white.
-        const driven=select(id.equal(25),.12,mix(1,.72,u.falling)),soiled=float(.5).toVar()
-        If(detail.greaterThan(0),()=>{
-          const paths=tyrePaths(p,across,down)
-          // A footway can cross the same setts used for a carriageway.
-          // Let its worn edges run on until they meet wheels or rails.
-          const walked=smoothstep(.01,.17,paths.tread).mul(one.sub(smoothstep(.03,.24,paths.mark)))
-          pavement.assign(select(id.equal(22),walked,pavement))
-          powder.assign(one.sub(smoothstep(.002,.021,max(paths.tread,paths.mark))))
-          const lie=snowCover(p,across,down,{pavement},paths)
-          lain.assign(lie.cover)
-          tone.assign(lie.tone)
-          soiled.assign(lie.dirt)
-          look.ice.assign(lie.shine.mul(pavement.oneMinus()).mul(snow).mul(detail))
-          if(!initialLevel.compact)If(high.and(reach.lessThan(32)).and(pavement.lessThan(.5)),()=>{
-            // Clods stand up, and a ridge falls off towards the wheels on both sides.
-            const rise=(e:V2)=>clods(p.add(e),across,down).sub(lie.lump).mul(lie.clod.mul(.85).add(.15)).mul(4).sub(rutAt(p.add(e.mul(5))).r.sub(paths.mark).mul(2))
-            slope.assign(vec2(rise(vec2(.045,0)),rise(vec2(0,.045))).negate().mul(one.sub(smoothstep(18,32,reach))))
-            // Under a grey sky the sides of the clods see less light than their tops.
-            look.drift.assign(slope.length().min(1).mul(-.42).add(1.07))
-          })
-        })
-        dirt.assign(driven.mul(pavement.oneMinus()))
-        // Wheels sweep the tops of the setts, not their joints.
-        If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
-        const bank=max(drainage,clamp(occlusion.mul(4),0,1)).mul(mix(.8,1,pavement))
-        const cover=mix(mix(...COVERED,pavement),mix(lain,1,bank),detail).mul(snow).toVar()
-        tone.assign(mix(tone,slush(speck.sub(.5).mul(.4),float(.5)),bank.mul(.6)))
-        // Compacted snow still veils the warm pavement beneath it.
-        albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
-        // The wheel tracks are wet through.
-        albedo.mulAssign(look.ice.mul(.55).oneMinus())
-        const lying=mix(vec3(...SNOW).mul(speck.mul(.26).add(g.mul(.12)).add(.76)),tone.mul(g.mul(.4).add(.8)),dirt)
-        albedo.assign(mix(albedo,lying,cover))
-        // Grit settles in the pressed path and leaves the powder on
-        // either side white. Use the same footprint the paint sees.
-        const path=one.sub(smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17)))).mul(pavement).mul(snow).mul(detail)
-        const sand=vec3(.36,.295,.222).mul(fines.r.mul(.88).add(.45))
-        albedo.assign(mix(albedo,sand,path.mul(.76)))
+        const lain=streetSnow(albedo,{p,across,down,reach,detail,high,snow,falling:u.falling,pavement:select(among(id,7,8,13,22,24,25),0,1),shared:id.equal(22),own:id.equal(25),
+          joint:select(sett,recess,0),bank:max(drainage,clamp(occlusion.mul(4),0,1)),speck,grain:g,grit:fines.r})
+        look.ice.assign(lain.ice)
+        look.drift.assign(lain.shade)
+        powder.assign(lain.powder)
+        dirt.assign(lain.dirt)
         // Snow fills the joints and lies nearly flat.
-        look.lean.assign(look.lean.mul(cover.mul(mix(.97,.77,pavement)).oneMinus()).add(slope.mul(snow)))
-        recess.mulAssign(cover.oneMinus())
-        packed.assign(cover.mul(dirt.mul(max(soiled,bank).mul(.45).add(.1)).oneMinus()))
+        look.lean.assign(look.lean.mul(lain.bare).add(lain.slope))
+        recess.mulAssign(lain.cover.oneMinus())
+        packed.assign(lain.packed)
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
       albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
@@ -1030,12 +995,7 @@ export function createGround(u:GroundUniforms){
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.01),()=>{
-      // The sky sets the colour of the diffuse bounce from snow.
-      // Preserve direct light and let the fill fall away at dusk.
-      const fill=one.sub(u.night).mul(.161).mul(smoothstep(.3,.96,lies))
-      const sky=light.indirectDiffuse
-      const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
-      sky.addAssign(deficit.mul(skyMid).div(max(.04,luminance(skyMid))))
+      snowFill(light,lies,u)
     })
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.

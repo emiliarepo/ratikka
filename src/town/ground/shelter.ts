@@ -14,16 +14,16 @@ interface Stop {d:Pick<Platform,'side'|'width'|'points'|'code'>}
 interface Marks {
   /** A round shade that fades to its rim. */
   round(x:number,z:number,radius:number,share:number):void
-  /** A roof over this triangle. */
-  roof(corners:readonly [x:number,z:number,x:number,z:number,x:number,z:number]):void
+  /** A roof over this triangle, at a height. */
+  roof(corners:readonly [x:number,z:number,x:number,z:number,x:number,z:number],y:number):void
 }
 
 /** What keeps the rain off the ground: floors above a passage or an arcade, bridges, the roofs of stops, and trees in leaf. */
 export function* shelters<S extends Site>(tiles:Iterable<S>,streets:(tile:S)=>readonly Street[],stops:readonly Stop[],west:number,north:number,{round,roof}:Marks){
   const outside=(x:number,z:number,reach:number)=>x<west-reach||z<north-reach||x>west+rutSpan+reach||z>north+rutSpan+reach
-  const slab=(x:number,z:number,ax:number,az:number,bx:number,bz:number)=>{
-    roof([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz])
-    roof([x-ax-bx,z-az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz])
+  const slab=(y:number,x:number,z:number,ax:number,az:number,bx:number,bz:number)=>{
+    roof([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz],y)
+    roof([x-ax-bx,z-az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz],y)
   }
   for(const tile of tiles){
     yield
@@ -36,7 +36,7 @@ export function* shelters<S extends Site>(tiles:Iterable<S>,streets:(tile:S)=>re
       const p=street.at(s),x=tile.x+p.x,z=tile.z+p.z
       if(p.y===undefined||outside(x,z,12)||p.y-localSurface(tile,x,z).y<HEADROOM)continue
       const middle=(p.right-p.left)/2,half=(p.left+p.right)/2
-      slab(x+p.nx*middle,z+p.nz*middle,p.nz*1.05,-p.nx*1.05,p.nx*half,p.nz*half)
+      slab(p.y,x+p.nx*middle,z+p.nz*middle,p.nz*1.05,-p.nx*1.05,p.nx*half,p.nz*half)
     }
   }
   for(const {d} of stops){
@@ -44,7 +44,7 @@ export function* shelters<S extends Site>(tiles:Iterable<S>,streets:(tile:S)=>re
     if(!p||!sheltered(d.width)||outside(p[0],p[2],12))continue
     const island=isIsland(d.code??''),front=shelterFront(d.width,island),back=shelterBack(d.width)
     const [x,,z]=offset(p,d.side*(1.35+(front+back)/2)),long=island?6.6:3.2,deep=(back-front)/2+.1
-    slab(x,z,p[3]*long,p[4]*long,-p[4]*deep,p[3]*deep)
+    slab(p[1]+2.4,x,z,p[3]*long,p[4]*long,-p[4]*deep,p[3]*deep)
   }
   function undersides(tile:Site,{tri:t}:Pick<Building,'tri'>){
     const cx=tile.x+SIZE/2,cz=tile.z+SIZE/2
@@ -56,7 +56,7 @@ export function* shelters<S extends Site>(tiles:Iterable<S>,streets:(tile:S)=>re
       if((bx-ax)*(dz-az)-(bz-az)*(dx-ax)<=.02)continue
       const mx=(ax+bx+dx)/3,mz=(az+bz+dz)/3
       if(outside(mx,mz,40)||mx<tile.x||mz<tile.z||mx>=tile.x+SIZE||mz>=tile.z+SIZE||y*.01-localSurface(tile,mx,mz).y<HEADROOM)continue
-      roof([ax,az,bx,bz,dx,dz])
+      roof([ax,az,bx,bz,dx,dz],y*.01)
     }
   }
 }
