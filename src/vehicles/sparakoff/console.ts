@@ -5,6 +5,7 @@ import {runningSheet,visor} from '../desk/fittings.js'
 import {chrome} from '../desk/dials.js'
 import {cabMesh} from '../desk/trim.js'
 import {oldWings} from '../desk/wings.js'
+import {red} from './kit.js'
 import {sparakoffSpec as spec} from './spec.js'
 
 const {x:ASIDE,y,z}=spec.driver,RAISED=y-driverSeat.y,TIP=z-driverSeat.z
@@ -45,7 +46,7 @@ export function pubCab(){
   const across=[-1.02,-.89,-.6,.6,.89,1.02],wide=(i:number)=>across[i]*1.08
   kit.use(MAHOGANY,ENAMEL)
   kit.sheet(2,2,(i,j)=>[-1.08,j?high:floor,i?1.08:1.95,.8])
-  kit.use(0xc9bf9d,ENAMEL)
+  kit.use(red,ENAMEL)
   kit.sheet(across.length,6,(i,j)=>[j>2?wide(i):across[i],j<3?low+.008*Math.max(0,j-1):high-.008*Math.max(0,4-j),
     [Math.min(face,glassAt(across[i])),face-.01,face,face,face+.01,1.12][j],[.6,.8,1,.9,.7,.9][j]])
   kit.use(0x24201d,RUBBER)

@@ -47,8 +47,9 @@ export class Hall{
     }
   }
 }
-/** Out in the city, and inside a car. */
-export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.0031,.0037,.0043,.0053,.0061,.0073,.0089,.0107]
+/** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
+ * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
+export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
 
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
@@ -56,8 +57,8 @@ export class Shell{
   private readonly lows:readonly Low[]
   constructor(rate:number){
     this.modes=[new Modes(rate,5),new Modes(rate,5)]
-    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.3]])
-    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.3]])
+    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.15]])
+    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.15]])
     this.lows=[0,1,2,3].map(()=>new Low(rate,900))
   }
   hum(input:Float32Array,left:Float32Array,right:Float32Array,scale:number){
