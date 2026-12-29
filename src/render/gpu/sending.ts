@@ -14,7 +14,7 @@ const FRAME=2**20
 /** Three's books on what the graphics card holds. `get` opens an empty entry, on which Three fails when the shape goes. */
 export interface Books {
   _attributes:{has(of:object):boolean;update(of:object,kind:number):void}
-  _textures:{has(map:Texture):boolean;get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):void}
+  _textures:{has(map:Texture):boolean;get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):unknown}
 }
 const lists=(o:Object3D,{attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[],
   ...o instanceof InstancedMesh?[o.instanceMatrix,...o.instanceColor?[o.instanceColor]:[]]:[]]
@@ -45,8 +45,8 @@ export class Sending {
     }
     _textures.updateTexture=(map,...rest)=>{
       const fresh=!map.isRenderTargetTexture&&!(_textures.has(map)&&_textures.get(map).version!==undefined)?weight(map):0
-      updateTexture.call(_textures,map,...rest)
       this.frame+=fresh
+      return updateTexture.call(_textures,map,...rest)
     }
   }
   /** Must these bytes wait for a later frame? What is large goes when little else is on its way. */
@@ -54,11 +54,16 @@ export class Sending {
     const all=this.way+this.frame
     return bytes>0&&this.frame>0&&this.frame+bytes>FRAME||all>WAY/4&&all+bytes>WAY
   }
-  /** Must this shape wait? One that is on the card already never does. */
-  shape(o:Object3D,shape:BufferGeometry){
+  /** Bytes of this shape that are not on the card yet. */
+  bytes(o:Object3D,shape:BufferGeometry){
     let bytes=0
     for(const list of lists(o,shape))if(!this.books._attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
-    return bytes>0&&this.waits(bytes)
+    return bytes
+  }
+  /** Must this shape wait? One that is on the card already never does. `more` goes with it. */
+  shape(o:Object3D,shape:BufferGeometry,more=0){
+    const bytes=this.bytes(o,shape)
+    return bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>FRAME)
   }
   picture(map:Texture){return this.waits(weight(map))}
   /** Call once a frame, before anything is sent. */

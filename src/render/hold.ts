@@ -219,6 +219,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
       if(finish(item,end))continue
+      // Those that are ordered together also travel together.
+      if(on&&phone&&working.length&&display.sending?.shape(item.o,item.o.geometry,working.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
+        queue.push(item)
+        break
+      }
       working.push(item)
     }
     if(phone)startTogether(end)
