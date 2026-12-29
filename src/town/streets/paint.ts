@@ -5,7 +5,8 @@ import type {Node} from 'three/webgpu'
 import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
 import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,surfaceWater} from '../../render/materials.js'
-import {snowCover} from '../../render/snow-cover.js'
+import {sightline} from '../../render/relief.js'
+import {LAYER,crust,snowCover} from '../../render/snow-cover.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lampLit} from '../../render/lamplight.js'
 import {localSurface} from '../ground/spatial.js'
@@ -53,6 +54,11 @@ const worn=Fn(()=>{
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
       const lie=snowCover(place,px,py),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
+      if(initialLevel.deep){
+        // The edge of the snow in front of a line hides it.
+        const before=crust(place.sub(sightline(positionWorld).mul(LAYER*.5)),px,py,{pavement:float(0)},undefined,false).height
+        cover.assign(max(cover,smoothstep(.4,.6,before).mul(smoothstep(18,30,distance(cameraPosition,positionWorld)).oneMinus()).mul(lying)))
+      }
       // Expose worn paint in the wheel tracks. Under deeper powder
       // let the ground itself carry the snow, its ridges and its light.
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))
