@@ -51,6 +51,7 @@ export class Hull {
     const g=new T.BufferGeometry()
     for(const [name,row] of [['position',this.p],['normal',this.n],['color',this.c]] as const)
       g.setAttribute(name,new T.Float32BufferAttribute(row,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(this.p.length/3*2).fill(-1),2))
     return g
   }
 }
