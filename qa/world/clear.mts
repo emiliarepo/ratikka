@@ -149,6 +149,18 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
   for(const row of [...list(modes.car)?modes.car:[],...list(modes.bus)?modes.bus:[]])if(record(row)&&isPoints(row.p))yield* along('lorry','w'+String(row.w),row.p)
 }
 
+/** Both tunnel builders leave space for all four tracks at the fork, as in prepareEast. */
+export function easternModels(branches:readonly {name:'mellunmaki'|'vuosaari';data:MetroData}[],each:Parameters<typeof triangles>[1]){
+  const tracks=branches.flatMap(({data})=>data.directions)
+  for(const {name,data} of branches){
+    // Scenery removes the trunk sections from the joined route. Supply a matching prefix or suffix.
+    const west=data.directions.map(d=>({...d,corridorSections:d.corridorSections!.slice(0,1)}))
+    const joined=data.directions.map((d,i)=>({...d,corridorSections:d.id?[...d.corridorSections!,...west[i].corridorSections]:[...west[i].corridorSections,...d.corridorSections!]}))
+    const {group,doors}=easternScenery(name,{...data,surroundings:undefined},joined,west,false,tracks)
+    for(const root of new Set([group,...doors.map(d=>d.group)]))triangles(root,each)
+  }
+}
+
 export function clearance(world:World,cells:ReadonlySet<string>,all:boolean,report:(row:object)=>void){
   const byTile=new Map<string,Sample[]>(),count:Record<string,number>={}
   for(const s of samples(world,key=>(all||cells.has(key))&&world.ground.keys.has(key))){
@@ -162,15 +174,9 @@ export function clearance(world:World,cells:ReadonlySet<string>,all:boolean,repo
     const rail=world.paths.rata as Record<string,unknown>|undefined
     const whole=rail&&createRata(world.paths as Parameters<typeof createRata>[0])
     if(whole)triangles(whole.group,(name,corners)=>model.add('station '+name,corners))
-    // The Metro's own halls, tunnels and forecourts must leave its trains alone too.
-    for(const name of ['mellunmaki','vuosaari'] as const)if(existsSync(join(world.city,name+'.json'))){
-      const data=world.read(name+'.json') as MetroData
-      // The game joins a branch to the line from the west and takes the sections of that line off again.
-      const west=data.directions.map(d=>({...d,corridorSections:d.corridorSections!.slice(0,1)}))
-      const joined=data.directions.map((d,i)=>({...d,corridorSections:d.id?[...d.corridorSections!,...west[i].corridorSections]:[...west[i].corridorSections,...d.corridorSections!]}))
-      const {group,doors}=easternScenery(name,{...data,surroundings:undefined},joined,west)
-      for(const root of new Set([group,...doors.map(d=>d.group)]))triangles(root,(part,corners)=>model.add('model '+part,corners))
-    }
+    const branches=(['mellunmaki','vuosaari'] as const).flatMap(name=>existsSync(join(world.city,name+'.json'))?
+      [{name,data:world.read(name+'.json') as MetroData}]:[])
+    easternModels(branches,(part,corners)=>model.add('model '+part,corners))
     const airport=record(rail?.airportTunnel)?rail.airportTunnel:{}
     // The ground over tunnels and rock stations stays. Their own models are measured instead.
     const bores=[...list(airport.tubes)?airport.tubes:[],...['airport','aviapolis'].map(n=>airport[n]),...list(rail?.kivisto)?rail.kivisto:[],rail?.rockStation,

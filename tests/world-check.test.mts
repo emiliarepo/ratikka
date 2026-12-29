@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Fences,type Fence} from '../qa/world/ground.mjs'
-import {decks,reach} from '../qa/world/clear.mjs'
+import {existsSync} from 'node:fs'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {decks,easternModels,reach} from '../qa/world/clear.mjs'
 import {Streets,escape} from '../qa/world/reach.mjs'
 import {joint,stride,walk} from '../qa/world/walk.mjs'
-import type {World} from '../qa/world/ground.mjs'
+import {World} from '../qa/world/ground.mjs'
 
 const rail=(x:number,z0:number,z1:number,y=4):Fence=>({kind:'railing',id:'r',a:[x,z0],b:[x,z1],low:[y,y],high:[y+1,y+1]})
 
@@ -154,4 +156,23 @@ test('a wall at the mouth of an underpass is found, one before it belongs to the
   assert.equal(found(.2)[0].mouth,true)
   assert.equal(found(-5).length,0)
   assert.equal(found(0,x=>x>1?9:4).length,1)
+})
+
+const city=process.env.RATIKKA_CITY??'web/city'
+const branches=['mellunmaki','vuosaari'] as const
+test('the Vuosaari tunnel leaves the westbound Mellunmäki cab clear at the fork',{
+  skip:!branches.every(name=>existsSync(city+'/'+name+'.json'))&&'needs both eastern branches'
+},()=>{
+  const world=new World(city)
+  const models=branches.map(name=>({name,data:world.read(name+'.json') as MetroData}))
+  let gap=1.5,nearby=0
+  easternModels(models,(_,q)=>{
+    for(let i=0;i<q.length;i+=9){
+      if(Math.hypot(q[i]-7443.6,q[i+2]+4569.4)>20)continue
+      nearby++
+      gap=Math.min(gap,reach(q,i,[7443.6,5.163,-4569.4],-.8415,.5403,[1.5,.5,3.6]))
+    }
+  })
+  assert.ok(nearby>0)
+  assert.equal(gap,1.5)
 })
