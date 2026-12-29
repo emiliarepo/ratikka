@@ -1,4 +1,4 @@
-import {BLOCK,Band,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
+import {BLOCK,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
 import {Bird,Event,Water} from './nature.js'
 import {Breath,Steps,Talk} from './people.js'
 import {EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
@@ -95,7 +95,6 @@ export class Engine{
   private readonly nowhere=new Float32Array(BLOCK)
   private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,wiper:-1}
   private readonly ear:readonly [Low,Low]
-  private readonly sway:Band
   private volume=0
   private heard=1e-4
   private adapt=1
@@ -122,7 +121,6 @@ export class Engine{
     this.room.to(.16,3200)
     this.shell=new Shell(rate)
     this.ear=[new Low(rate,260),new Low(rate,260)]
-    this.sway=new Band(rate,90,.8)
   }
   hit(hits:readonly Hit[]){if(this.w[W.level]>0)for(const hit of hits)this.hits.add(hit)}
   /** The next step of the game. */

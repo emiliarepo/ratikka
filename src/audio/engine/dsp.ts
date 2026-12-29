@@ -90,6 +90,8 @@ export class Modes{
   private readonly c:Float64Array
   private n=0
   constructor(private readonly rate:number,private readonly most:number){this.c=new Float64Array(most*5)}
+  private x1=0
+  private x2=0
   set(modes:readonly Mode[]){
     this.n=Math.min(this.most,modes.length)
     for(let i=0;i<this.n;i++){
@@ -97,24 +99,28 @@ export class Modes{
       this.c[i*5]=2*r*Math.cos(w)
       this.c[i*5+1]=-r*r
       // A band of noise comes out as loud as it went in, whatever the ring.
-      this.c[i*5+2]=gain*Math.sin(w)*Math.sqrt(1-r)
+      this.c[i*5+2]=gain*.5*Math.sqrt(1-r)
     }
   }
   /** Adds the ring of `x` to `out`. */
   run(x:Float32Array,out:Float32Array,scale=1){
-    const {c}=this
+    const {c}=this,last=x.length-1
     for(let k=0;k<this.n*5;k+=5){
       const a=c[k],b=c[k+1],g=c[k+2]*scale
-      let y1=c[k+3],y2=c[k+4]
+      let y1=c[k+3],y2=c[k+4],x1=this.x1,x2=this.x2
       for(let i=0;i<x.length;i++){
-        const y=x[i]+a*y1+b*y2
+        const now=x[i],y=now-x2+a*y1+b*y2
         out[i]+=g*y
+        x2=x1
+        x1=now
         y2=y1
         y1=y
       }
       c[k+3]=Math.abs(y1)<1e-15?0:y1
       c[k+4]=Math.abs(y2)<1e-15?0:y2
     }
+    this.x1=x[last]
+    this.x2=x[last-1]
   }
 }
 

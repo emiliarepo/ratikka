@@ -1,4 +1,4 @@
-import {Axles,partAt,type Gap} from './axles.js'
+import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
 import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
@@ -18,17 +18,16 @@ export function shellOf(view:SoundFrame['view'],doors:number){
   return {gain:(cab?.085:.1)+open*(cab?.2:.5),cut:(cab?640:720)*(1+open*(cab?4:9))}
 }
 /** What the floor and the walls of a car let in of its own wheels, and of what stands on its roof. */
-export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:5200}:
-  view==='cab'?{gain:.1,cut:1500}:{gain:.13,cut:1800}
+export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
+  view==='cab'?{gain:.1,cut:2600}:{gain:.13,cut:3000}
 
 /** The player's own tram when nobody says what else there is. */
-function alone({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame,axles:Axles,s:number):Placed[]{
-  const inside=view==='cab'||view==='saloon',eye=view==='cab'?partAt(stock,0)+2:0,knocks=axles.step(stock,s,speed)
+export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame):Placed[]{
+  const inside=view==='cab'||view==='saloon',eye=view==='cab'?partAt(stock,0)+2:0
   return [0,1,2,3].map(part=>{
     const along=part===3?0:partAt(stock,part)-eye,{gain,cut}=inside?floorOf(view,part):{gain:1,cut:2e4}
     return {id:part+1,kind:'tram',type:stock,machine:0,part,seed:1,indoor:inside,gain,cut,speed,power:unit(traction*Math.sign(speed||1)),brake:unit(brake),bend:curvature,doors,
-      ...inside?{x:part===3&&view==='saloon'?1:0,y:part===3?.9:-1.7,z:part===3?-1:along*.35-.4}:{x:part===3?0:along,y:part===3?1.6:-1.2,z:2.2+distance},
-      knocks:knocks[part]}
+      ...inside?{x:part===3&&view==='saloon'?1:0,y:part===3?.9:-1.7,z:part===3?-1:along*.35-.4}:{x:part===3?0:along,y:part===3?1.6:-1.2,z:2.2+distance}}
   })
 }
 
@@ -39,10 +38,8 @@ export class Packer{
   readonly held:(Placed|undefined)[]
   private readonly ids:number[]
   private readonly names=new Map<number,number>()
-  private readonly own=new Axles()
   private readonly random=seeded(612)
   private named=0
-  private way=0
   private effort=0
   private hits=0
   private count=0
@@ -71,7 +68,7 @@ export class Packer{
     for(const sound of placed){
       const r=Math.max(1,Math.hypot(sound.x,sound.y,sound.z)),id=this.name(sound.id)
       const loud=sound.machine===0&&!sound.other?200:loudness[sound.kind]+(sound.kind==='road'||sound.kind==='tram'?26*Math.log10(.12+Math.abs(sound.speed??0)/11):0)-
-        20*Math.log10(r)+20*Math.log10(Math.max(1e-4,sound.gain))+(sound.amount&&sound.kind==='bird'?0:0)+(ids.includes(id)?4:0)
+        20*Math.log10(r)+20*Math.log10(Math.max(1e-4,sound.gain))+(ids.includes(id)?4:0)
       rank.push({sound,loud})
     }
     rank.sort((a,b)=>b.loud-a.loud)
@@ -89,8 +86,7 @@ export class Packer{
   pack(frame:SoundFrame):Float32Array{
     const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',time=0,volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
     const inside=view==='cab'?2:view==='saloon'?1:0,walk=view==='walk',step=dt>0&&dt<.5?dt:0,shell=shellOf(view,doors)
-    this.way+=speed*step
-    const placed=frame.placed??alone(frame,this.own,this.way),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
+    const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
     packet.fill(0)
     this.count=0
     packet[W.level]=muted?0:unit(volume)
@@ -161,4 +157,3 @@ export class Packer{
     return this.packet
   }
 }
-export type {Gap}

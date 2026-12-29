@@ -18,7 +18,7 @@ interface Nature {
   /** What the rail, the ground and the wheels ring at. */
   rail:readonly Mode[]
   roll:number
-  /** Wheels that slip in a bend. Those of trams with rubber inside sing below 1 kHz. */
+  /** What a wheel sings at when it slips in a bend. */
   squeal:readonly number[]
   drive?:Drive
   /** Teeth that meet in a second for each m/s. */
@@ -33,26 +33,27 @@ interface Nature {
   chime:'soft'|'bell'|'none'
 }
 
-const street=(hz:number,tone:number):readonly Mode[]=>[[52*hz,4,.2],[91*hz,4,.26],[170*hz,2.2,.3],[315*hz,2.4,.55],[520*hz,3,.95],[760*hz,3.4,1.05],[1080*hz,4,.95],
-  [1610*hz,22,.8*tone],[2350*hz,30,.75*tone],[3280*hz,40,.6*tone]]
-const artic:Nature={rail:street(1,1),roll:1,squeal:[712,1530,2610,3870],
-  drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:71,body:1650,buzz:0},
+// Rubber inside the wheels of a new tram keeps them from ringing. `tone` is how much of the bell is left.
+const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,.2],[178*hz,1.8,.34],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.95],
+  [1640*hz,2.6+2*tone,1],[2380*hz,2.8+3*tone,1.05],[3420*hz,3+4*tone,1.1],[4900*hz,3+3*tone,1.1],[7100*hz,2.5,1]]
+const artic:Nature={rail:street(1,1),roll:1,squeal:[1240,1910,2740,3980],
+  drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:79,body:1650,buzz:0},
   mesh:53,growl:.5,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
-const train:Nature={rail:[[44,4,.25],[83,4,.3],[205,2.4,.4],[410,2.6,.7],[690,3,1],[980,3.2,1.05],[1480,5,.9],[2120,40,.8],[3050,50,.6]],roll:1.25,
-  squeal:[1120,2240,3600,5100],drive:{turn:3.1,free:1480,until:30,steps:[[27,52],[15,80],[9,130]],level:70,body:1900,buzz:0},
+const train:Nature={rail:[[44,4,.25],[83,4,.3],[205,2.4,.4],[410,2.6,.7],[690,3,1],[980,3.2,1.05],[1480,3,1],[2120,6,1.05],[3050,8,1.1],[4400,7,1.1],[6600,3,1]],roll:1.25,
+  squeal:[1120,2240,3600,5100],drive:{turn:3.1,free:1480,until:30,steps:[[27,52],[15,80],[9,130]],level:77,body:1900,buzz:0},
   mesh:41,growl:.4,fan:[148,520,1.3],air:true,rattle:.3,pump:21,chime:'soft'}
 /** Each kind of vehicle has a voice of its own. */
 export const natures={
   x54:artic,
-  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[838,1790,2950,4210],rattle:.8,mesh:71,growl:.35,fan:[205,760,.9],pump:27,
-    drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:72,body:2300,buzz:0}},
-  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[596,1335,2310,3420],rattle:1.1,mesh:43,growl:1.1,fan:[236,900,1.25],air:true,pump:18.6,
-    drive:{turn:9,free:302,until:400,steps:[],level:71,body:880,buzz:1},chime:'bell'},
-  sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[548,1210,2090,3180],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none'},
-  sm2:{...train,roll:1.5,mesh:36,growl:1.3,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:68,body:300,buzz:1}},
-  sm4:{...train,drive:{turn:3.4,free:640,until:18,steps:[[33,30],[21,52],[11,90],[5,170]],level:72,body:1200,buzz:.15}},
+  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:.35,fan:[205,760,.9],pump:27,
+    drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:80,body:2300,buzz:0}},
+  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.1,fan:[236,900,1.25],air:true,pump:18.6,
+    drive:{turn:9,free:302,until:400,steps:[],level:75,body:880,buzz:1},chime:'bell'},
+  sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[960,1490,2260,3390],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none'},
+  sm2:{...train,roll:1.5,mesh:36,growl:1.3,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:71,body:300,buzz:1}},
+  sm4:{...train,drive:{turn:3.4,free:640,until:18,steps:[[33,30],[21,52],[11,90],[5,170]],level:79,body:1200,buzz:.15}},
   sm5:train,
-  sm7:{...train,roll:1.1,rattle:.2,fan:[163,560,1.1],drive:{turn:3.2,free:2000,until:36,steps:[[45,55],[27,85]],level:68,body:2400,buzz:0}},
+  sm7:{...train,roll:1.1,rattle:.2,fan:[163,560,1.1],drive:{turn:3.2,free:2000,until:36,steps:[[45,55],[27,85]],level:76,body:2400,buzz:0}},
 } satisfies Record<string,Nature>
 export type Machine=keyof typeof natures
 export const machines=Object.keys(natures) as Machine[]
@@ -76,99 +77,150 @@ export interface Motion {
 class Truck{
   private readonly modes:Modes
   private readonly push=new Float32Array(BLOCK)
+  private readonly knock=new Float32Array(BLOCK)
   private readonly knocks:Knocks
   private readonly smooth:Low
   private readonly hum:Low
   private readonly rough:Drift
-  private readonly film:Drift
-  private readonly scrape:Band
-  private readonly hiss:Band
+  private readonly patch:Drift
   private readonly steel:Band
-  private readonly song=new Float64Array(4)
-  private readonly phase=new Float64Array(4)
+  private readonly song:Song
   private turn=0
   private roll=0
+  private flat=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
-    this.knocks=new Knocks(rate,16)
+    this.knocks=new Knocks(rate,24)
     this.smooth=new Low(rate)
     this.hum=new Low(rate,40)
     this.rough=new Drift(noise,1)
-    this.film=new Drift(noise,1.7)
-    this.scrape=new Band(rate,2900,1.1)
-    this.hiss=new Band(rate,5200,.8)
+    this.patch=new Drift(noise,1)
     this.steel=new Band(rate,2600,.5)
+    this.song=new Song(rate,noise)
   }
-  become(nature:Nature){this.modes.set(nature.rail)}
-  /** An axle runs over a gap in the rail. A wheel drops deeper into a wide one. */
-  hit(force:number,delay:number,speed:number){
-    const v=Math.min(1.6,speed/9)
-    this.knocks.add(delay,2.6*force*v,.0065-.0015*Math.min(1,v))
-    this.knocks.add(delay+.0004,3.4*force*v*this.noise.between(.8,1.2),.0011)
+  become(nature:Nature){
+    this.modes.set(nature.rail)
+    this.flat=this.noise.chance(.06+.12*nature.rattle)?this.noise.between(.02,.06):0
+  }
+  /** An axle is thrown up by a gap in the rail, at so many m/s, and comes down again. */
+  hit(force:number,delay:number){
+    const {knocks,noise}=this,f=Math.min(1.3,force*4.3)
+    knocks.add(delay,3*f,.0068)
+    knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
+    knocks.add(delay+.0007,2.4*f*noise.between(.6,1.3),.00028)
   }
   render(out:Float32Array,nature:Nature,m:Motion,bend:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
     // Rough rails and wheels shake each other. The faster it goes, the finer the bumps that reach into the audible.
-    this.smooth.to(30+72*v)
-    this.hum.to(10+7*v)
-    this.turn=(this.turn+v*dt/1.86)%1
-    this.rough.rate=.2+v*.16
-    const worn=1+.3*this.rough.step(dt)+(.09+.05*nature.rattle)*wave(this.turn)+.05*wave(3*this.turn+.2)
-    const goal=v<.05?0:db(83.5)*nature.roll*(v/11)**1.45*worn*(1-.25*m.snow)*2.2
+    this.smooth.to(90+190*v)
+    this.hum.to(14+9*v)
+    const turned=this.turn+v*dt/1.86
+    this.turn=turned%1
+    // A wheel that once slid has a flat side.
+    if(turned>=1&&this.flat&&v>2.5)this.hit(this.flat*Math.min(1,v/8),0)
+    this.rough.rate=.3+v*.32
+    this.patch.rate=v/26
+    // One rail was ground last summer and the next one was not.
+    const worn=10**((3.2*this.patch.step(dt)+1.6*this.rough.step(dt))/20)*(1+(.07+.05*nature.rattle)*wave(this.turn)+.04*wave(3*this.turn+.2))
+    const goal=v<.05?0:db(80)*nature.roll*(v/11)**1.45*worn*(1-.25*m.snow)*2.2
     const step=(goal-this.roll)/push.length
     let level=this.roll
+    const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
-    this.steel.to(1500+110*v,.5)
+    this.steel.to(2100+130*v,.45)
     for(let i=0;i<push.length;i++){
       const w=noise.next(),x=this.smooth.run(w)
       level+=step
       push[i]=(x-this.hum.run(x))*level*3
-      out[i]+=level*.3*this.steel.run(w)
+      // Sand, chips and dents. Most are small, and a few crack.
+      if(noise.chance(grit))push[i]+=level*noise.next()*Math.min(34,3/(noise.share()+.03))
+      out[i]+=level*.36*this.steel.run(w)
     }
     this.knock.fill(0)
     this.knocks.run(this.knock)
-    for(let i=0;i<push.length;i++)push[i]+=this.knock[i]*db(83)
+    for(let i=0;i<push.length;i++)push[i]+=this.knock[i]*db(86)
     this.modes.run(push,out)
-    this.squeal(out,nature,m,Math.abs(bend),v,dt)
+    this.song.run(out,nature,m,Math.abs(bend),v,this.turn)
   }
-  private readonly knock=new Float32Array(BLOCK)
-  /** In a tight bend the wheels are dragged sideways. They stick and slip at the pitch of one of their modes,
-   * which grows out of nothing, holds while the rail is dry and gives way to another. */
-  private squeal(out:Float32Array,nature:Nature,m:Motion,bend:number,v:number,dt:number){
-    const {song,phase,rate}=this,film=this.film.step(dt)
-    const dry=(1-.93*m.wet)*(1-.6*m.snow),creep=unit(bend/.045)*ramp(v,.5,2.2)*(1-.35*ramp(v,7,12))
-    const drag=creep*dry*(1+.55*film)
-    let all=0
-    for(let i=0;i<4;i++)all+=song[i]**2
-    let heard=false
-    for(let i=0;i<4;i++){
-      const a=song[i],own=a*a,others=all-own
-      // The low modes start first. A lubricated moment ends them all.
-      const grow=62*(drag-.42-.07*i-.12*Math.abs(((film*3.1+i*.37)%1)))-46*own-88*others
-      const next=Math.min(1.2,a*Math.exp(Math.max(-60,grow)*dt)+drag*2e-5)
-      if(a>.003||next>.003){
-        heard=true
-        const hz=nature.squeal[i]*(1+.006*film+.0025*wave(this.turn*2+i*.3)),step=hz/rate
-        const loud=db(89-3*i),slope=(next-a)/out.length
-        let p=phase[i],e=a
-        for(let k=0;k<out.length;k++){
-          p+=step
-          e+=slope
-          // Slow to stick and quick to slip.
-          out[k]+=loud*e*(wave(p)+e*(.42*wave(2*p+.1)+.2*wave(3*p+.2)))
-        }
-        phase[i]=p%1
+}
+
+const PARTIALS=4
+/** A bogie in a bend. Its wheels are dragged sideways, and now and then one of them sticks and slips at the pitch of
+ * one of its modes. The flange that rubs along the rail hisses far above that. Both come and go with every few metres
+ * of rail, need some speed, and end in the rain. */
+class Song{
+  private readonly phase=new Float64Array(PARTIALS)
+  private readonly ratio=new Float64Array(PARTIALS)
+  private readonly share=new Float64Array(PARTIALS)
+  private readonly flutter:Drift
+  private readonly bow:Drift
+  private readonly rub:Band
+  private readonly edge:Band
+  private readonly grit:Low
+  private hz=1000
+  private left=0
+  private wanted=0
+  private loud=0
+  private near=0
+  private flange=0
+  private hiss=0
+  constructor(private readonly rate:number,private readonly noise:Noise){
+    this.flutter=new Drift(noise,17)
+    this.bow=new Drift(noise,2.2)
+    this.rub=new Band(rate,6100,5)
+    this.edge=new Band(rate,8300,4)
+    this.grit=new Low(rate,38)
+  }
+  private next(nature:Nature,hard:number,dry:number,v:number){
+    const {noise}=this,fast=ramp(v,4.5,12),level=26*Math.log10(Math.max(.2,v/9))
+    this.left=noise.between(1.2,3+.55*v)
+    const sings=noise.chance(hard*dry*(.14+.7*fast))
+    if(sings&&this.loud<.01){
+      const i=Math.floor(noise.share()**1.5*nature.squeal.length)
+      this.hz=nature.squeal[i]*noise.between(.975,1.025)
+      // A wheel that sticks and slips makes overtones. Some of them are pulled to a mode of their own.
+      for(let k=0;k<PARTIALS;k++){
+        this.ratio[k]=k&&noise.chance(.3)?(k+1)*noise.between(.96,1.05):k+1
+        this.share[k]=db(-5*k+noise.between(-5,3)+100)
       }
-      song[i]=next
     }
-    const rub=creep*(.35+.65*dry)
-    if(rub>.02||heard){
-      const loud=db(76)*rub*(1+.4*wave(this.turn)+.3*film)*2
-      for(let k=0;k<out.length;k++){
-        const x=this.noise.next()
-        out[k]+=loud*(this.scrape.run(x)+.6*this.hiss.run(x))
+    this.wanted=sings?db(noise.between(80,90)+level):0
+    this.flange=noise.chance(hard*(.25+.75*dry)*(.35+.5*fast))?db(noise.between(74,84)+level*.8):0
+    if(this.hiss<1e-4){
+      this.rub.to(noise.between(5000,7000),noise.between(4,9))
+      this.edge.to(noise.between(7200,10200),noise.between(3,7))
+    }
+  }
+  run(out:Float32Array,nature:Nature,m:Motion,bend:number,v:number,turn:number){
+    const {noise,rate,phase,ratio,share}=this,dt=BLOCK/rate,hard=unit((bend-.0035)/.01)*ramp(v,.8,2.4)
+    this.left-=v*dt
+    if(!hard)this.wanted=this.flange=this.left=0
+    else if(this.left<=0)this.next(nature,hard,(1-.95*m.wet)*(1-.6*m.snow),v)
+    const shiver=this.flutter.step(dt),bow=this.bow.step(dt)
+    const was=this.near,song=this.wanted*(1+.45*shiver)*(1+.25*wave(turn))
+    // It takes hold within a few turns of the string, and lets go at once.
+    this.loud+=(song-this.loud)*ease(dt,song>this.loud?.028:.011)
+    this.near=this.loud<1e-5?0:this.loud
+    if(was||this.near){
+      const step=this.hz*(1+.007*bow+.003*wave(turn*2)+.002*shiver)/rate,slope=(this.near-was)/BLOCK
+      for(let k=0;k<PARTIALS;k++){
+        const d=step*ratio[k],g=share[k]
+        if(d>.42)continue
+        let p=phase[k],e=was
+        for(let i=0;i<BLOCK;i++)out[i]+=g*(e+=slope)*wave(p+=d)
+        phase[k]=p%1
       }
     }
+    const before=this.hiss
+    this.hiss+=(this.flange*(1+.6*shiver)-before)*ease(dt,.02)
+    if(this.hiss>1e-5){
+      const slope=(this.hiss-before)/BLOCK
+      let e=before
+      for(let i=0;i<BLOCK;i++){
+        const x=noise.next(),tear=1+9*Math.abs(this.grit.run(x))
+        out[i]+=(e+=slope)*tear*(2.4*this.rub.run(x)+1.7*this.edge.run(x))
+      }
+    }else this.hiss=0
   }
 }
 
@@ -230,10 +282,9 @@ export class Tram{
   /** Another vehicle took over this place. */
   reset(){this.type=-1;this.doors=NaN;this.torque=this.sliding=this.blow=this.rub=0;this.charge=.55+.45*this.noise.share();this.hits.clear()}
   impact(part:number,force:number,delay:number){
-    const v=Math.abs(this.motion.speed)
-    this.trucks[part]?.hit(force,delay,v)
+    this.trucks[part]?.hit(force,delay)
     // Whatever is loose in the body answers.
-    const loose=this.nature.rattle*force*Math.min(1.5,v/9)
+    const loose=this.nature.rattle*Math.min(1.4,force*4.6)
     for(let i=0,at=delay+.012;i<4&&loose>.05;i++){
       at+=this.noise.between(.008,.045)
       this.shake.add(at,loose*this.noise.between(.1,.5)/(1+i*.6),.0009)
@@ -329,7 +380,7 @@ export class Tram{
     // The fans on the roof never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(59.5)*level*(1+.12*lazy),tone=db(46)*level
+    const loud=db(56)*level*(1+.12*lazy),tone=db(26)*level
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
@@ -405,10 +456,10 @@ export class Tram{
     if(this.pumping)this.charge+=dt*.055
     this.speedup+=(this.pumping-this.speedup)*ease(dt,this.pumping?.35:.5)
     if(this.speedup<.01)return
-    const step=nature.pump*(.25+.75*this.speedup)/this.rate,loud=db(66)*this.speedup*(m.far?.6:1)
+    const step=nature.pump*(.25+.75*this.speedup)/this.rate,loud=db(43)*this.speedup*(m.far?.6:1)
     for(let i=0;i<BLOCK;i++){
       const p=this.stroke+=step,u=p-Math.floor(p),kick=Math.exp(-u*7)*Math.min(1,u*30)
-      out[i]+=loud*(.5*wave(p)+.75*wave(2*p)+.5*wave(4*p+.1)+.25*wave(7*p)+2.6*kick*this.pump.run(this.noise.next()))
+      out[i]+=loud*(.2*wave(p)+.4*wave(2*p)+.5*wave(4*p+.1)+.4*wave(7*p)+4*kick*this.pump.run(this.noise.next()))
     }
     this.stroke%=1
   }
@@ -434,7 +485,7 @@ export class Tram{
     this.moves+=(Math.sqrt(travel)-moves)*ease(dt,.03)
     if(this.moves>.003){
       this.slide.to(700+900*travel,.8)
-      const loud=db(60)*2,whirr=db(53),step=(150+130*travel)*(nature.air?.6:1)/this.rate
+      const loud=db(59)*2,whirr=db(36),step=(150+130*travel)*(nature.air?.6:1)/this.rate
       let e=moves
       const slope=(this.moves-moves)/BLOCK
       for(let i=0;i<BLOCK;i++){
