@@ -1,4 +1,5 @@
 import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point,type Region} from './kit.js'
+import {initialLevel} from '../../render/levels.js'
 import {legend} from './legends.js'
 
 export const BLACK=0x16181a,GREY=0x35383b,SEAL=0x0c0d0e,METAL=0x9aa0a2
@@ -129,6 +130,7 @@ export function ignition(kit:Kit){
 }
 /** A sun visor of dark board, `w` to each side, that hangs from its upper edge. */
 export function visor(kit:Kit,w:number){
+  if(initialLevel.compact)return
   kit.use(BLACK,CLOTH)
   kit.sheet(2,3,(i,j)=>[(i*2-1)*w,[-.16,-.155,0][j],[.05,.045,0][j],[.6,.9,1][j]])
   kit.use(BLACK,SMOOTH)
