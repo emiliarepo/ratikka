@@ -10,7 +10,7 @@ import type {MetroJourney} from '../travel/metro/journey.js'
 import {bodyEye,saloonEye} from '../vehicles/saloon/camera.js'
 import {cabSight} from '../vehicles/m300/desk.js'
 import {saloonFor} from '../vehicles/m300/saloon.js'
-import {sights,upright} from '../vehicles/desk/upright.js'
+import {driverView,sights} from '../vehicles/desk/sight.js'
 import type {Position,Rider} from '../vehicles/saloon/index.js'
 import {Passenger} from './passenger.js'
 import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearance.js'
@@ -247,7 +247,7 @@ export class Lens{
       this.head.ride(this.eye,own.model.sections,own.springs,view==='cab'?driver:g.standing?standing:seated,true)
     else this.head.leave()
     // The instruments stay in the picture. The view widens for them as the driver sits down.
-    const cab=view==='cab',seen=cab?upright(aspect,Math.max(opts.fov,cabSight.least),sights[stock??'M300']):undefined
+    const cab=view==='cab',seen=cab?driverView(aspect,Math.max(opts.fov,cabSight.least),sights[stock??'M300']):undefined
     const sat=1-(j.settling?.movement.left??0)
     if(seen){
       this.eye.position.y+=seen.lift*sat
@@ -345,7 +345,7 @@ export class Lens{
     if(mode==='cab'||mode==='saloon'||mode==='aisle'){
       if(!fleet.player)throw Error('Missing camera car')
       const touch=opts.touch&&mobile?.matches
-      const seen=mode==='cab'?upright(innerWidth/innerHeight,opts.fov,sights[g.stock]):undefined
+      const seen=mode==='cab'?driverView(innerWidth/innerHeight,opts.fov,sights[g.stock]):undefined
       let vertical=seen?seen.fov+this.wheel*20:fov+5+(portrait?12:0)
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)

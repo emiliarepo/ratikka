@@ -26,6 +26,8 @@ const LOOKS=12,GROW=10
 const ADAPT=1.6
 /** Places of the picture that it measures on a clear day. */
 const METER=[12,8] as const
+/** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
+const ABOARD=2.4
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
@@ -38,7 +40,7 @@ export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'inten
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
-export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode}){
+export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode;range:TextureNode}){
   const {surroundings,lamps}=display
   if(!surroundings||!city)return
   const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
@@ -196,12 +198,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
-      const stops=float(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      // The stops of the city in x and the number of its places in y.
+      const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
-        const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER))
-        stops.addAssign(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)))
+        const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
+        sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
       })
-      wanted.assign(mix(wanted,pow(exp2(stops.div(METER[0]*METER[1])).div(.28),-.6).clamp(.42,1.25),sky.u.daylit))
+      wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.28),-.6).clamp(.42,1.25),sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))

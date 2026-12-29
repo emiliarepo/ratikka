@@ -4,10 +4,10 @@ import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.j
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
-import { driverSeat, panel } from '../desk/console.js';
+import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
 import { wipers, x54Nose } from './cab.js';
-import { articCab } from './console.js';
+import { articPanel, articCab } from './console.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -97,7 +97,7 @@ export function* tramSteps({
     desk.position.z = tip;
     sections[0].group.add(desk);
   }
-  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
+  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
