@@ -3,6 +3,8 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {machines} from '../web/audio/engine/tram.js'
+import {Suspension} from '../web/core/suspension.js'
+import {Trackbed} from '../web/core/trackbed.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {createRoofs,shade,Survey} from '../web/scene/ears/survey.js'
@@ -47,11 +49,17 @@ test('a passing car comes from one side and leaves on the other',()=>{
   assert.ok(level(right,5,6)>level(left,5,6)+3)
   assert.ok(level(left,3.6,4.4)>level(left,.5,1.3)+8)
 })
+test('a passing car stands out from the city behind it, and a tram from the car',()=>{
+  const {left}=hear(12,t=>({view:'walk',hour:13,city:.9,wind:.25,placed:t<6?[car((t-3)*11,5,11)]:ownTram({view:'exterior',distance:3,speed:t<8?0:11}).map(part=>({...part,x:part.x+(t<8?-60:(t-10)*11)}))}))
+  assert.ok(level(left,2.8,3.2)>level(left,.2,.8)+8)
+  assert.ok(level(left,9.8,10.2)>level(left,2.8,3.2)+2)
+})
+const x54={bogies:[12.32,5.63,-5.63,-12.32],axle:.9}
 test('a joint is met by one bogie after the other, both ways',()=>{
   const bed={visit(from:number,to:number,meet:(knock:{s:number;bend:number})=>void){if(from<100&&to>=100)meet({s:100,bend:.01})}}
   for(const facing of [1,-1] as const){
     const axles=new Axles(),hits:number[]=[]
-    for(let i=0;i<600;i++)for(const row of axles.step('x54',80+facing*0+i*.1,10,facing,bed))for(let j=0;j<row.length;j+=2){
+    for(let i=0;i<600;i++)for(const row of axles.step(x54,80+i*.1,10,facing,bed))for(let j=0;j<row.length;j+=2){
       assert.ok(Math.abs(row[j]-.1)<1e-9)
       hits.push(80+(i-1)*.1+row[j+1]*10)
     }
@@ -60,6 +68,21 @@ test('a joint is met by one bogie after the other, both ways',()=>{
     assert.ok(Math.abs(hits[0]-(100-13.22))<.02)
     assert.ok(Math.abs(hits[1]-hits[0]-1.8)<.02)
   }
+})
+test('the ears meet the same joints as the springs',()=>{
+  const bed=new Trackbed('12-0',[{s:140,kind:'points'},{s:171,kind:'crossing'}]),path={run:()=>({curvature:0,grade:0})}
+  const car=new Suspension({...x54,bodies:[{length:28,at:0}],lean:.02,weight:1.2,felt:1,hard:.5}),axles=new Axles(),felt:number[]=[],heard:number[]=[]
+  for(let i=0;i<900;i++){
+    const s=100+i*.3
+    car.advance(path,bed,{s,facing:1,speed:9},1/30)
+    felt.push(...car.jolts.map(({force})=>force))
+    for(const row of axles.step(x54,s,9,1,bed))for(let j=0;j<row.length;j+=2)heard.push(row[j])
+  }
+  assert.ok(felt.length>60)
+  assert.equal(heard.length,felt.length)
+  const order=(a:number,b:number)=>a-b
+  felt.sort(order)
+  for(const [i,force] of heard.sort(order).entries())assert.ok(Math.abs(force-felt[i])<1e-9)
 })
 /** Houses 20 m high wherever `solid` says so. */
 function town(solid:(x:number,z:number)=>boolean){

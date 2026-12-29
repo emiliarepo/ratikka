@@ -17,7 +17,7 @@ import {createTrams,type Heard} from './trams.js'
 export type Put=(kind:Placed['kind'],id:number,x:number,y:number,z:number,hidden?:boolean)=>Placed
 interface Sources {
   city:Pick<CityView,'active'|'horizon'|'ground'>
-  fleet:Pick<Fleet,'visible'>
+  fleet:Pick<Fleet,'visible'|'player'>
   life:Pick<Neighbours,'roadUsers'|'people'|'wildlife'>
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
@@ -209,12 +209,12 @@ export function createEars({city,fleet,life,bed}:Sources){
       cast.length=0
       if(!game.walking){
         const {car,controlled,route,stock}=game,t=game.train
-        cast.push({uid:controlled??'own',stock,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:0,
+        cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:0,
           traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined})
       }
       if(!deep||inside)for(const {entry,stock,train:body,dist} of fleet.visible)
         if(dist<170**2&&entry.uid!==(game.walking?undefined:game.controlled??'own'))
-          cast.push({uid:entry.uid,stock,route:body.route,s:entry.s,speed:entry.speed,doors:entry.doors,flip:entry.flip,far:Math.sqrt(dist)})
+          cast.push({uid:entry.uid,stock,wheels:body.springs.car.spec,route:body.route,s:entry.s,speed:entry.speed,doors:entry.doors,flip:entry.flip,far:Math.sqrt(dist)})
       cast.sort((a,b)=>a.far-b.far)
       trams(cast,view,dt)
       if(!deep){

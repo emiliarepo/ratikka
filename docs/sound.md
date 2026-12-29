@@ -37,7 +37,7 @@ Rules place what the city has no data for: fans and rain pipes on walls, birds i
 
 ### Trams
 
-Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed and peaks between 500 and 1000 Hz, as [measured on embedded tram track](https://eprints.soton.ac.uk/440880). Joints and points are hit by one wheelset after the other, at the place of its bogie under the car.
+Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest from 600 to 1600 Hz. Joints and points are hit by one wheelset after the other, at the place of its bogie under the car.
 
 Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it.
 

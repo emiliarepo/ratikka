@@ -1,11 +1,11 @@
 import {approach,clamp,type Pose,type Route} from '../../core/route.js'
-import {Axles,partAt,type Bed} from '../../audio/axles.js'
+import {Axles,partAt,type Bed,type Wheels} from '../../audio/axles.js'
 import {floorOf} from '../../audio/pack.js'
 import type {Placed,SoundFrame,TramVoice} from '../../audio/index.js'
 import type {Put} from './index.js'
 
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -42,7 +42,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
     const near=list.slice(0,MOST)
     for(const m of machines)m.used=near.some(({uid})=>uid===m.uid)
     for(const [n,tram] of near.entries()){
-      const {uid,stock,route,s,speed,doors}=tram,facing=tram.flip?-1:1
+      const {uid,stock,wheels,route,s,speed,doors}=tram,facing=tram.flip?-1:1
       let index=machines.findIndex(m=>m.uid===uid)
       if(index<0){
         index=machines.findIndex(m=>!m.used)
@@ -51,7 +51,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
       }
       const m=machines[index],inside=n===0&&(view==='cab'||view==='saloon'),other=!inside&&tram.far>NEAR
       m.drive(tram,dt)
-      const knocks=m.axles.step(stock,s,speed,facing,bed?.(route.key))
+      const knocks=m.axles.step(wheels,s,speed,facing,bed?.(route.key))
       for(const part of [0,1,2,3]){
         if(other&&part===1)continue
         const at=part===3?0:partAt(stock,part),p=route.pose(s+facing*at,0,pose)
