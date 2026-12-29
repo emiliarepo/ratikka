@@ -30,8 +30,8 @@ export function surface(){
   const share=(...names:Stuff[])=>names.map(name=>select(abs(stuff.sub(stuffs[name])).lessThan(.5),float(1),float(0)) as F).reduce((a,b)=>a.add(b))
   const [cloth,shell,denim,knit,wool,curls,skin]=(['cloth','shell','denim','knit','wool','curls','skin'] as const).map(name=>share(name).toVar())
   const soft=cloth.add(denim).add(knit).add(wool).toVar(),worn=soft.add(shell).toVar(),hair=share('hair').add(curls).toVar(),haired=hair.greaterThan(.5)
-  // Metres in one pixel. Every pattern goes before it is too fine to draw.
-  const grain=length(fwidth(at)).toVar(),seen=(size:number)=>smoothstep(size*.22,size*.55,grain).oneMinus()
+  // Metres in one pixel, and across the strands on hair. Every pattern goes before it is too fine to draw.
+  const grain=select(haired,fwidth(strands.x),length(fwidth(at))).toVar(),seen=(size:number)=>smoothstep(size*.22,size*.55,grain).oneMinus()
   const p=at.add(vec3(kind.y.mul(3.7),0,kind.y.mul(1.9))).toVar()
   // Strands keep their number all the way down. Curls swing from side to side.
   const swing=sin(at.y.mul(420).add(strands.x.mul(160)).add(sin(at.y.mul(73)).mul(2))).mul(curls).mul(.003)
@@ -80,7 +80,7 @@ export function surface(){
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
     .add(strand.mul(1.25)).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
-  const combed=cos(strands.x.mul(840).add(broad.mul(5))).mul(.42).mul(seen(.0075)).add(cos(strands.x.mul(2800).add(small.mul(4))).mul(.26).mul(seen(.0022))).mul(hair)
+  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair)
   const bumps=pores.mul(.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint:blush.add(tone),

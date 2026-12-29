@@ -143,7 +143,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     disc(x-side*.0006,y+.0004,.0061*face.eyes,h*.93,near?10:6,.0042,.0014,ink(look.iris),up=>shade(ink(look.iris),.34-.16*up),onEyes)
     if(near){
       disc(x-side*.0006,y+.0004,.0026,.0026,8,.0058,.0002,ink(0x070606),undefined,onEyes)
-      disc(x+.0017,y+.0019,.0012,.001,6,.0065,0,ink(0xe8eef2))
+      disc(x+.0017,y+.0019,.0012,.001,6,.0074,0,ink(0xe8eef2))
     }
     const segs=near?11:3
     /** An arc over the eye between two heights, in shares of half an open eye. Its top is nearer to the nose. */
@@ -209,10 +209,11 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   if(near&&old>.12){
     const line=shade(skin,1-.3*old)
     for(const side of [-1,1])fold([[side*.0195,.0775,.0757],[side*.026,.068,.0662],[side*.0305,.055,.0538]].map(([x,t,b]):[number,number,number]=>[x,t,b]).sort((a,b)=>a[0]-b[0]),.0009,.0009,line)
-    if(old>.3)for(const [k,y] of [.149,.1575,.1665].entries())fold(Array.from({length:11},(_,i):[number,number,number]=>{
-      const u=i/5-1,x=u*(.033-.004*k),mid=y-x*x*2.4+.0007*Math.sin(x*130+k*2+look.age),half=.0011*(1-u*u)
-      return [x,mid+half,mid-half]
-    }),.0013,.0004,shade(skin,1-.2*old))
+    if(old>.3)for(const [k,y] of [.149,.1575,.1665].entries())clay.sheet([1,0,-1].map(v=>Array.from({length:11},(_,i)=>{
+      // The skin around it runs into the line.
+      const u=i/5-1,x=u*(.033-.004*k),at=y-x*x*2.4+.0007*Math.sin(x*130+k*2+look.age)+v*.0021
+      return clay.vertex(put(on(x,at,v?.0002:.001)),shade(tone(x,at,false),v?1:1-.26*old*(1-u*u)),onHead)
+    })),false)
   }
   if(look.beard!=='none'&&look.beard!=='stubble'&&detail)clay.of('hair',beard)
   function beard(){
@@ -228,7 +229,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const u=(2*i/(n-1)-1)*.985,a=Math.abs(u)
       const top=a>.42?lerp(.046,.106,ease((a-.42)/.53)**1.25):.0415-.004*bump(u,0,.2)
       const bottom=full?-.036:-.011,y=lerp(bottom,top,v),edge=Math.sin(Math.PI*Math.min(.97,Math.max(.04,1-v)))**.6
-      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.3+.7*edge)*(1-.6*a*a)
+      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.3+.7*edge)*(1-.9*a*a)
       const q=outward(p,t),hang=Math.min(0,y+.01)
       return clay.vertex(put([q[0]*(1+hang*4),q[1]+hang,q[2]-t*.4-hang*.15]),shade(colour,lerp(1.05,.72,ease((.02-y)/.04))),onHead,u*.09,v===1?.97:v>.8?.6:v>.6&&!full?.3:v===0?1:full?0:.22)
     })),false)
