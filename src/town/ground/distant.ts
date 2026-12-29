@@ -20,7 +20,7 @@ import type {RegisterFacts} from '../buildings/residential/typology.js'
 import type {Sky} from '../../render/weather.js'
 import {complete,type Work} from '../../core/works.js'
 
-type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'|'awake'|'shutter'>}
+type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'horizon'|'unaided'|'night'|'snow'|'awake'|'shutter'>}
 type Proxy='paanu'|'pier'
 type Mesh=T.Mesh<T.BufferGeometry,LitMaterial>
 export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
@@ -86,7 +86,9 @@ class SkylineMaterial extends LitMaterial {
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function createSkyline({skyMid,night,snow,awake,shutter}:WeatherUniforms['u']){
+function createSkyline({skyMid,horizon,unaided,night,snow,awake,shutter}:WeatherUniforms['u']){
+  // Seen from the street a far pane mirrors the low edge of the sky, not the deep blue above.
+  const mirrored=mix(skyMid,horizon,unaided)
   const stand=new T.DataTexture(new Uint8Array(4),1,1)
   stand.needsUpdate=true
   const table=ownTexture<SkylineMaterial>(stand,m=>m.openings),paletted=ownNumber<SkylineMaterial>(m=>+m.paletted)
@@ -114,7 +116,7 @@ function createSkyline({skyMid,night,snow,awake,shutter}:WeatherUniforms['u']){
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
       paint.assign(mix(paint,vec3(.05,.066,.08),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)).add(skyMid.mul(glass.mul(.09))))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)).add(mirrored.mul(glass.mul(.09))))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
       // What a roof or a pane mirrors is light of its own. In the paint, the sun would light the blue of the sky once more.
       lit.assign(skyMid.mul(float(1).sub(snow).mul(.035)))
