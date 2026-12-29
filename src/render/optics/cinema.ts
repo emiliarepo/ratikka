@@ -270,6 +270,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     run.y=(run.y+dt*.34*(1+pace/STALL))%256
   }
 
+  /** The blade before the driver is on its way over the glass. */
+  let wipes=false
   // Follow the wiper the vehicle already draws.
   function follow(c:Cabin){
     if(c.car!==car){
@@ -288,6 +290,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       // A blade at rest crossed the glass in its last round, a moving one also in the round before.
       const now=Math.min(since,LONG)
       blade.set(now,sweep,middle,kind)
+      wipes=since<sweep
       rounds.set(since<sweep?Math.min(gap,LONG):now+1,count%128)
     }
     if(arm.name==='Wipers'){
@@ -354,5 +357,9 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }
     return !cut
   }
-  return {update}
+  return {
+    update,
+    /** The blade before the driver, if it moves. */
+    get wiper(){return blade.w&&wipes?{at:blade.x,sweep:blade.y}:undefined}
+  }
 }
