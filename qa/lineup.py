@@ -16,6 +16,7 @@ from qa.graphics import kit
 
 DRAW = """async o=>{
   const T=await import('three'),{createLife}=await import('/life/people/index.js'),{lookOf}=await import('/life/people/body/look.js').catch(()=>({lookOf:()=>({height:1})}))
+  if(o.phone){(await import('/render/levels.js')).startGraphics(2);(await import('/life/people/budget.js')).setSmallCrowd(true)}
   const r=window.shared??=await graphics.stand()
   // Each picture is drawn on its own and copied to its place, because WebGPU clears the whole canvas every time.
   const sheet=Object.assign(document.createElement('canvas'),{width:o.width,height:o.height}),ink=sheet.getContext('2d')
@@ -96,6 +97,7 @@ def main():
     parser.add_argument('--speed', type=float, default=1.35)
     parser.add_argument('--back', action='store_true')
     parser.add_argument('--more', type=json.loads, default={}, help='JSON for every person, such as {"officer":true}')
+    parser.add_argument('--phone', action='store_true', help='With the materials and the budget of a phone, from this picture on')
     parser.add_argument('--size', default='1600x900')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     shots, words = [], sys.argv[1:]

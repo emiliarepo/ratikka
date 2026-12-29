@@ -1,8 +1,10 @@
-import {BufferGeometry,Color,Float32BufferAttribute,TorusGeometry,type Matrix4} from 'three'
+import {BufferGeometry,Color,Float32BufferAttribute,type Matrix4} from 'three'
 import type {StreetPerson} from './index.js'
-import type {Part} from './kit.js'
+import {sides,V,type Part} from './kit.js'
 import type {Stance} from './body/pose.js'
 
+/** From the bottom of a paper bag to the hand. */
+const GRIP=.415
 const bags=[0xc9c3b4,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
 
@@ -44,9 +46,14 @@ function paper(){
 }
 
 export function errands(part:Part){
-  const bag=part(24,({add})=>{
+  const bag=part(24,({add,rod})=>{
     add(paper())
-    for(const x of [-.05,.05])add(new TorusGeometry(.052,.0035,4,10,Math.PI).scale(1,1.65,1),new Color(.7,.7,.7),x,.33,0,0,Math.PI/2,x*-4.4)
+    // The cords of both sides meet in the fist.
+    const cord=new Color(.7,.7,.7),way=[[.053,.325,-.062],[.03,.388,-.05],[.005,GRIP,-.03],[.005,GRIP,.03],[.03,.388,.05],[.053,.325,.062]]
+    for(const s of sides)for(let i=1;i<way.length;i++){
+      const [a,b]=[way[i-1],way[i]].map(([x,y,z])=>new V(s*x,y,z))
+      rod(cord,a,b,.0035,.0035,4)
+    }
   })
   const box=part(64,({box})=>box(0xffffff,0,0,0,1,1,1))
   const steel=0x5d686b,red=0xe63326
@@ -65,7 +72,7 @@ export function errands(part:Part){
             continue
           }
           // It swings about the hand that holds it.
-          bag(base,ink,x,y-.415,z,-.5*(z+.05),.06*side,0)
+          bag(base,ink,x,y-GRIP,z,-.5*(z+.05),.06*side,0)
           // The end of a loaf looks out.
           if(item===11)box(base,0xb98246,x,y-.09,z-.06,.09,0,-.05,.056,.34,.056)
         }

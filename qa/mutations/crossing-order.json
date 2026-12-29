@@ -8,6 +8,22 @@
     "fails": "a follower gives back an ordinary turn if the road ahead unloads"
   },
   {
+    "name": "the lane already occupied is left out of the roundabout request",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.goal[u] === a || turns.some",
+    "to": "turns.some",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a crossing request cannot circle back to the lane the driver occupies"
+  },
+  {
+    "name": "a stopped driver sees only the next short lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const id = this.waitingForSpace.get(j);",
+    "to": "const id = undefined;",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a crossing request cannot circle back to the lane the driver occupies"
+  },
+  {
     "name": "a follower keeps a turn after the driver ahead loses the way out",
     "file": "life/traffic/flow/index.js",
     "from": "!this.ready(i, k) || crossing && !this.crosses(i, rest,",

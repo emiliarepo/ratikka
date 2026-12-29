@@ -151,8 +151,9 @@ function foliage(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number
   }
 }
 
-/** A branch of a pine with a tuft of long needles on every shoot, or the flat comb of a spruce. */
-function needles(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far:boolean) {
+/** A branch of a pine with a tuft of long needles on every shoot, or the flat comb of a spruce. In winter the share
+ * `bare` of the shoots has no snow. */
+function needles(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far:boolean,bare:number) {
   const pine=id===2,tint=ink(id,season),bark=pine?'#7d5f45':'#4f4234',caps:[number,number,number][]=[]
   const wide=far?4:1
   function tuft(x:number,y:number,angle:number,l:number,light:number){
@@ -214,7 +215,7 @@ function needles(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number
   if(season!=='winter')return
   // Snow rests on the shoots in separate cushions. Blue shade and dark needles stay in view under them.
   for(const [x,y,l] of caps){
-    if(r()<(far?.6:.34))continue
+    if(r()<bare)continue
     const w=l*(1.15+r()*.5),h=l*(.62+r()*.3),snow=c.createLinearGradient(0,y-h,0,y+h)
     snow.addColorStop(0,'#ffffff')
     snow.addColorStop(.55,'#ecf3fa')
@@ -227,9 +228,9 @@ function needles(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number
 }
 
 /** One spray, or with `far` the few strokes that are left of it in a crown the size of a thumb. */
-function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far=false) {
+function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far=false,bare=.5) {
   c.lineCap='round'
-  if(id===2||id===3)needles(c,id,season,r,far)
+  if(id===2||id===3)needles(c,id,season,r,far,bare)
   else if(season!=='winter')(far?clusters:foliage)(c,id,season,r)
   // Winter shrubs use solid forks. Thin painted tips break into dots as the
   // card turns away from the viewer, leaving the snow suspended in the air.
@@ -271,7 +272,8 @@ function turnCrown(tree:TreeModel,angle:number):TreeModel{
 }
 
 const DAB=64,SORTS=4
-/** Small sprays for crowns seen from afar, of each kind from the shade below a bough on the left to its lit top on the right. */
+/** Small sprays for crowns seen from afar, of each kind from the shade below a bough on the left to its lit top on the
+ * right. Snow lies on top. */
 function dabs(season:Season){
   const canvas=document.createElement('canvas')
   canvas.width=DAB*SORTS
@@ -284,11 +286,11 @@ function dabs(season:Season){
     c.rect(0,0,DAB,DAB)
     c.clip()
     c.scale(DAB/size,DAB/size)
-    spray(c,id,season,random(97+id*31+i*7),true)
+    spray(c,id,season,random(97+id*31+i*7),true,[1,.95,.87,.68][i])
     c.globalCompositeOperation='source-atop'
     // On a phone a crown is a few dozen pixels high, and needs deeper shade and wider gaps to be more than a ball.
     const [low,middle]=initialLevel.compact?[.43,.2]:[.34,.16]
-    c.fillStyle=[`rgba(12,20,12,${low})`,`rgba(12,20,12,${middle})`,'rgba(12,20,12,0)','rgba(214,220,120,.13)'][i]
+    c.fillStyle=[`rgba(12,20,12,${low})`,`rgba(12,20,12,${middle})`,'rgba(12,20,12,0)',`rgba(214,220,120,${season==='winter'?0:.13})`][i]
     c.fillRect(0,0,size,size)
     c.restore()
   }
