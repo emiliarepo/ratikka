@@ -639,9 +639,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const beside=(side:number)=>ground.surface(middle.x-dz*side+dx*.6,middle.z+dx*side+dz*.6)
       // Shoulders need room too, and shop fronts stand out from the wall. `tight` is for whoever has no other way.
       const open=(side:number,tight=false)=>{
-        const p=beside(side)
+        const p=beside(side),room=tight?.6*SHOULDER:SHOULDER
         return !p.blocked&&!p.missing&&Math.abs(p.y-base.y)<.11&&(p.kind===base.kind||companionPath.has(p.kind)||!!origin.cross)&&
-          (tight||!beside(side-SHOULDER).blocked&&!beside(side+SHOULDER).blocked)
+          !beside(side-room).blocked&&!beside(side+room).blocked
       }
       // A few steps on: they slow down before a kerb, look both ways, and do not cut the corner of a wall.
       const on=sampleInto(loop,s+sign*2.4,sign,nearSample),far=Math.hypot(on.x-origin.x,on.z-origin.z)||1

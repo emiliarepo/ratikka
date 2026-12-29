@@ -294,6 +294,24 @@ test('the shopping trip uses mapped pavements in the afternoon and leaves evenin
   sim.dispose()
 })
 
+test('nobody brushes along a wall, not even company that passes the player',()=>{
+  // A pavement between a wall and a kerb, and the player in the middle of it.
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]}),WALL=1.6
+  ground.surface=(x,z)=>({x,y:0,z,blocked:z>WALL,kind:z<-1.4?'asphalt':'pavement',tile:'fixture'})
+  const loops=Array.from({length:8},(_,i)=>({points:[[-60,.9,i],[60,.9,i+40]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),player={x:0,y:0,z:0},hz=15
+  let company=0,seen=0,least=9
+  for(let i=0;i<60*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus:player,walker:player,season:'summer',weather:'clear',limit:60})){
+    // The path turns back on itself at its ends.
+    if(i<hz*4||p.speed<.1||Math.abs(p.x)>55)continue
+    seen++
+    if(p.leader!==undefined)company++
+    least=Math.min(least,WALL-p.z)
+  }
+  assert.ok(company>.1*seen,`${company} of ${seen} came along with somebody`)
+  assert.ok(least>.25,`${least} m from the wall`)
+  sim.dispose()
+})
 test('people walk in company, change their pace, slow down before a kerb and stop now and then',()=>{
   const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
   ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
