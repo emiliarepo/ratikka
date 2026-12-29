@@ -22,7 +22,7 @@ import {
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
 import { GlossMaterial, seen } from "../../render/gpu/lit.js";
-import { mirror, place, riders, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
+import { mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
 import { windowFrom } from "../saloon/window.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
@@ -232,7 +232,7 @@ export function finishes(low: boolean) {
   const looking = seen((sum) => {
     If(abs(place.x).greaterThan(1).and(abs(place.x.sub(sight.x)).lessThan(1.08)), () => {
       const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
-      const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: riders }).toVar();
+      const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: backs }).toVar();
       sum.assign(film.xyz);
       diffuseColor.a.assign(film.w);
     });

@@ -60,6 +60,8 @@ SCENES = {
     'cab-snow': ride('cab', '12-1', 1400, 12, 'snow', 'winter'),
     'saloon-noon': ride('saloon', '12-0', 245, 14),
     'saloon-night': ride('saloon', '12-0', 245, 23, 'clear', 'autumn'),
+    # Lamps on, and the shore still blue under snow: the hardest test for what a window mirrors.
+    'saloon-winter': ride('saloon', '12-0', 3300, 17, 'snow', 'winter'),
     'wall-noon': fly([150, 1.7, -262], [190, 7, -262], 62, 13),
     'wall-low': fly([94, 1.7, -210], [130, 6, -200], 62, 18),
     'lawn-noon': ride('cab', '12-1', 1400, 13),
