@@ -128,7 +128,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(v.speed)g.train.speed=v.speed
   // Streets fade in, and a phone draws its first sun shadows, over many pictures. Without a pause between
   // them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<4||s.city.changingStreets||quality===0&&!s.sky.sun.shadow.intensity);i++){
+  // On High the grid of light fills first, and the eye measures the pictures after that.
+  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||quality===0&&!s.sky.sun.shadow.intensity);i++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
