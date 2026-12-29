@@ -1251,7 +1251,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
       const hall=foot&&portals?.streetConcourse?.streetSurface(foot.x,foot.z,foot.y)
-      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
+      metroNetwork.surface((lens.bird?.hours?.shown??game).clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
     display.behind?.begin(camera,covered,onTram&&!lens.free)
@@ -1345,7 +1345,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     if(!menu){
       yard.update(game,ctx,camera,level.detail,level.compact)
-      farTrains.update(game,ctx.night,camera,level.detail,level.compact)
+      farTrains.update(lapse?.shown??game,ctx.night,camera,level.detail,level.compact)
       winter.update(step,ctx,camera)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)

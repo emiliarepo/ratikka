@@ -9,7 +9,7 @@ const [HELD,FAST,SLOW,STILL]=[3.4,12.6,57.5,65.4]
 /** How many times slower time is at first than in the middle of the day. */
 const SPAN=1700
 /** The timetable of the same day begins again at this hour, when hardly anything runs. */
-const TURN=3.7*3600
+export const TURN=3.7*3600
 
 /** Metres that the clouds move in a second of the picture, at most, and in a second of the day. */
 const STREAM=1000,BREEZE=6

@@ -37,6 +37,10 @@ RIDES = {
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
+    # The time-lapse of a day, out of the window and back into the seat.
+    'day-saloon': drive('12-0', 245, 16.5, 'clear', 'autumn', 'saloon', 68, day=True),
+    'day-cab': drive('12-1', 1400, 9, view='cab', seconds=68, day=True),
+    'day-walk': walk([94, -210], [202, -315], 13, seconds=68, day=True),
 }
 
 START = """async ([v,quality])=>{
@@ -67,6 +71,7 @@ START = """async ([v,quality])=>{
   }
   // A plain driver: up to the limit, then a steady brake for the stop.
   const input=t=>{
+    if(v.day)return {}
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
     const train=g.train,next=g.route.stops.find(stop=>stop.s>train.s+.4)
     const left=(next?.s??1e9)-train.s,limit=Math.min(12.5,g.route.limitAt(train.s)/1)
@@ -85,20 +90,26 @@ START = """async ([v,quality])=>{
   }
   for(let i=0;i<20;i++)s.frame(1/60,{})
   heard.length=0
+  if(v.day){
+    const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()
+    day.sound={frame:frame=>heard.push([clock,'day',[plain(frame)]]),leave(){}}
+    // How far the eye is from where it left, in metres and in the parts of its bearing.
+    window.rideHome=()=>s.camera.matrixWorld.toArray().map((x,i)=>Math.abs(x-from[i])).reduce((a,b)=>Math.max(a,b))
+  }
   return {walking:g.walking,stop:g.route.stops.find(stop=>stop.s>g.train.s)?.s-g.train.s}
 }"""
 
 STATE = """()=>{const g=player.game,p=player.stage.camera.position
-  return {s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
+  return {home:window.rideHome?.(),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
 
 HEAR = """async seconds=>{
-  const {createSoundscape}=await import('/audio/index.js')
+  const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='day')?(await import('/audio/day.js')).createDaySound:undefined
   const rate=48000,c=new OfflineAudioContext(2,rate*seconds,rate),Real=window.AudioContext
   window.AudioContext=function(){return new Proxy(c,{get(t,k){if(k==='resume'||k==='close'||k==='suspend')return async()=>{};if(k==='state')return 'running';const v=t[k];return typeof v==='function'?v.bind(t):v}})}
   try{
-    const sound=createSoundscape(),log=window.heard,step=128/rate
+    const sound=createSoundscape(),day=above?.(c),log=window.heard,step=128/rate
     let i=0
-    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];sound[name](...args)}}
+    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];name==='day'?day.frame(...args):sound[name](...args)}}
     play(0)
     await sound.start()
     const times=[...new Set(log.map(([t])=>Math.ceil(t/step)*step))].filter(t=>t>0&&t<seconds-step)

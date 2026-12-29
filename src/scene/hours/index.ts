@@ -11,7 +11,7 @@ import {button} from '../../ui/art.js'
 import {createDaySound,type DaySound} from '../../audio/day.js'
 import {limitedMemory} from '../../render/levels.js'
 import {Film,films} from './film.js'
-import {DAY,LENGTH,Pace} from './pace.js'
+import {DAY,LENGTH,Pace,TURN} from './pace.js'
 import {lanes} from './roads.js'
 import {Runs} from './runs.js'
 import {compose,Way} from './way.js'
@@ -200,7 +200,8 @@ export class Day extends Bird {
   private traffic(gone:number,rate:number){
     const {stage,game}=this.player,{shown}=this.hours,seconds=gone<DAY/2?gone:gone-DAY
     stage.life.blur={gone:between(rate,3,BLUR),seconds:clamp(seconds,-12,12)}
-    shown.clock=game.clock+seconds
+    // A clock at which nothing runs hides the Metro before it would flicker.
+    shown.clock=rate>BLUR?Math.floor(game.clock/DAY)*DAY+TURN:game.clock+seconds
     if(rate>BLUR*LATE){shown.traffic=[];shown.mode='walk';return}
     const stays=(uid:string)=>rate<BLUR*LATE**chance(uid)
     shown.mode=stays('own')?game.mode:'walk'
