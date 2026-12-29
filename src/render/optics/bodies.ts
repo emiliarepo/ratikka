@@ -17,6 +17,27 @@ const GAP=.24,CABIN=.8
 /** A box is this much smaller than its body, so that no paint lies in its own shade. */
 const SKIN=.05
 
+type Axis='x'|'y'|'z'
+/** The axis across each pair of faces, and the two along them. */
+export const FACES:readonly (readonly [Axis,Axis,Axis])[]=[['x','y','z'],['y','z','x'],['z','x','y']]
+/** What one face of a box takes from the light that comes from all around, for a surface that faces `m` at `q` from the middle
+ * of a box with the half sizes `r`: the sum over its four edges, exact for a face that is wholly in front of the surface. */
+export function faceShare(q:V3,m:V3,r:V3,[k,i,j]:readonly [Axis,Axis,Axis]){
+  const s=sign(q[k]).toVar(),depth=s.mul(r[k]).sub(q[k]).toVar()
+  const corner=(a:number,b:number)=>{
+    const part:Record<Axis,F>={x:depth,y:depth,z:depth}
+    part[i]=r[i].mul(a).sub(q[i])
+    part[j]=r[j].mul(b).sub(q[j])
+    return normalize(vec3(part.x,part.y,part.z)).toVar()
+  }
+  const v=[corner(1,1),corner(-1,1),corner(-1,-1),corner(1,-1)]
+  const turns=v.map((a,e)=>{
+    const b=v[(e+1)%4]
+    return dot(m,normalize(cross(a,b))).mul(acos(clamp(dot(a,b),-1,1)))
+  })
+  return turns[0].add(turns[1]).add(turns[2]).add(turns[3]).mul(s).div(-2*Math.PI)
+}
+
 /** The trams, cars and buses around the eye as boxes, moving or not. They hide the sky from the ground beside and below them,
  * also where the picture does not show them. The points of bounced light stand too far apart to know any of them. */
 export function createBodies(city?:Street){
@@ -67,25 +88,10 @@ export function createBodies(city?:Street){
     }
   }
 
-  /** The part of a box that a place sees, as a share of all light that comes from around it: the sum over the edges of each
-   * face that is turned towards the place. */
   const hidden=(q:V3,m:V3,r:V3)=>{
     const sum=float(0).toVar(),away=abs(q).sub(r).toVar()
-    const faces=[['x','y','z'],['y','z','x'],['z','x','y']] as const
-    for(const [k,i,j] of faces)If(away[k].greaterThan(0),()=>{
-      const s=sign(q[k]).toVar(),depth=s.mul(r[k]).sub(q[k]).toVar()
-      const corner=(a:number,b:number)=>{
-        const part={[k]:depth,[i]:r[i].mul(a).sub(q[i]),[j]:r[j].mul(b).sub(q[j])} as Record<'x'|'y'|'z',F>
-        return normalize(vec3(part.x,part.y,part.z)).toVar()
-      }
-      const v=[corner(1,1),corner(-1,1),corner(-1,-1),corner(1,-1)],turn=float(0).toVar()
-      v.forEach((a,e)=>{
-        const b=v[(e+1)%4]
-        turn.addAssign(dot(m,normalize(cross(a,b))).mul(acos(clamp(dot(a,b),-1,1))))
-      })
-      sum.subAssign(turn.mul(s))
-    })
-    return max(0,sum.div(2*Math.PI))
+    for(const face of FACES)If(away[face[0]].greaterThan(0),()=>{sum.addAssign(faceShare(q,m,r,face))})
+    return max(0,sum)
   }
   /** How open the sky and the street are to a surface at `p` that faces `n`, both as the camera sees them. */
   const open=Fn(([p,n]:[V3,V3])=>{
