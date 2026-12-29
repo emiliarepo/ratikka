@@ -6,6 +6,8 @@ import { BufferAttribute, Vector3, Group, Mesh, MeshBasicMaterial } from "three"
 import { createTram } from "../web/vehicles/sparakoff/index.js";
 import { routesFrom } from "../web/core/route.js";
 import { Cab, FixedClock } from "../web/travel/drive.js";
+const drawing: Record<PropertyKey, unknown> = new Proxy({}, { get: (target: Record<PropertyKey, unknown>, key) => target[key] ?? (() => drawing) });
+Object.defineProperty(globalThis, "document", { value: { createElement: () => ({ getContext: () => drawing }) }, configurable: true });
 const near = (a:number, b:number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
 const parts = (tram:ReturnType<typeof createTram>, name:string) => tram.group.getObjectsByProperty("name", name);
 const counts={high:0,low:0};
@@ -59,7 +61,6 @@ for (const detail of ["high", "low"] as const)
         time: 1.65 / 4,
       });
       near(part("contact").position.y, wireHeight);
-      near(part("needle").rotation.z, 0);
       near(part("wiper").rotation.z, 0);
       for (const g of parts(tram, "door"))
         assert(

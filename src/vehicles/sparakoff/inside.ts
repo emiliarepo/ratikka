@@ -1,4 +1,3 @@
-import { footwell } from "../desk/footwell.js";
 import { booths } from "./spec.js";
 import { type Kit, black, steel, wood, brass, cream, wine } from "./kit.js";
 const sides = [-1, 1],
@@ -226,82 +225,4 @@ export function saloon({ box, rod, panel, quad }: Kit) {
   );
   box(0xffdba6, -0.557, 2.53, 4.716, 0.465, 0.025, 1.928, "glow");
   return seats;
-}
-export function cab({ box, rod, panel, quad }: Kit, needle: Kit) {
-  footwell((a, b, c, d, ink) => quad(ink, a, b, c, d), -.06, .86, -6.1535, .61, .58);
-  box(black, -0.089, 1.137, -5.299, 0.48, 0.474, 0.486);
-  box(0x46444a, -0.089, 1.343, -5.299, 0.517, 0.111, 0.475);
-  box(0x46444a, -0.089, 1.602, -5.061, 0.511, 0.677, 0.092);
-  box(mahogany, 0, 1.183, -6.398, 1.612, 0.654, 0.489, "timber");
-  box(0x31343b, 0, 1.523, -6.346, 1.585, 0.067, 0.494);
-  for (const side of sides) {
-    box(steel, side * 0.468, 1.549, -6.217, 0.52, 0.021, 0.205, "metal");
-    box(black, side * 0.468, 1.563, -6.217, 0.477, 0.015, 0.166);
-    for (let i = 0; i < 7; i++)
-      box(cream, side * (0.29 + i * 0.034), 1.574, -6.156, 0.009, 0.009, 0.03);
-    box(steel, side * 0.399, 1.583, -6.412, 0.538, 0.053, 0.138, "metal");
-    for (let j = 0; j < 3; j++)
-      box(black, side * 0.646, 1.221 + j * 0.077, -6.143, 0.161, 0.037, 0.042);
-  }
-  box(black, -0.045, 1.676, -6.431, 0.305, 0.241, 0.124);
-  rod(
-    brass,
-    [-0.045, 1.673, -6.397],
-    [-0.045, 1.673, -6.363],
-    0.118,
-    "metal",
-    36,
-  );
-  panel(
-    0xffffff,
-    -0.045,
-    1.673,
-    -6.361,
-    0.208,
-    0.208,
-    0,
-    "print",
-    [0, 688, 320, 336],
-  );
-  needle.box(0xff5d2f, 0, 0.041, 0, 0.006, 0.104, 0.003, "glow");
-  needle.finish();
-  for (const s of sides) {
-    rod(
-      black,
-      [s * 0.456, 1.536, -6.299],
-      [s * 0.456, 1.596, -6.299],
-      0.103,
-      "paint",
-      24,
-    );
-    rod(
-      steel,
-      [s * 0.456, 1.588, -6.299],
-      [s * 0.337, 1.679, -6.168],
-      0.016,
-      "metal",
-    );
-    rod(
-      wood,
-      [s * 0.337, 1.664, -6.168],
-      [s * 0.337, 1.76, -6.168],
-      0.031,
-      "timber",
-      12,
-    );
-    for (let i = 0; i < 5; i++) {
-      const x = s * (0.219 + i * 0.087);
-      box(black, x, 1.596, -6.462, 0.063, 0.078, 0.073);
-      rod(
-        [0xffae33, 0x458b7f, 0xbd3032][i % 3],
-        [x, 1.635, -6.462],
-        [x, 1.656, -6.462],
-        0.021,
-      );
-    }
-  }
-  box(black, 0.666, 2.614, -6.381, 0.358, 0.136, 0.181);
-  box(0x4a6557, 0.666, 2.617, -6.286, 0.202, 0.048, 0.011);
-  for (const x of [0.525, 0.808])
-    rod(steel, [x, 2.611, -6.294], [x, 2.611, -6.268], 0.027);
 }

@@ -41,9 +41,9 @@ test('A Metro journey from the menu is not drawn off centre',()=>{
   assert.equal(camera.projectionMatrix.elements[9],0)
 })
 
-test('all three classic Metro screens fit an upright phone',()=>{
+test('all three Metro screens fit an upright phone',()=>{
   const journey={walking:false,train:{}} as unknown as MetroJourney
-  for(const stock of ['M100','M200'] as const){
+  for(const stock of ['M100','M200','M300'] as const){
     const model=createMetroTrain({stock})
     model.desk({speed:0,limit:70,distance:0,doors:0,power:0,brake:1,clock:0,stop:'Kamppi',ready:true})
     const camera=new PerspectiveCamera()

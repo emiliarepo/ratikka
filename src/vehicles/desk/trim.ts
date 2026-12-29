@@ -73,7 +73,7 @@ function daylight(from:V3,n:V3){
   const front=opening(vec3(0,rim.x.add(rim.y).mul(.5),pane.x.mul(.95)),2.2)
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
-  const lamps=vec3(.17,.12,.07).mul(one.sub(skyLight))
+  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight))
   const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
@@ -115,7 +115,9 @@ const surface=Fn(()=>{
   const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
   const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
   const open=leaves(p,ray,dull),seen=max(open.x,open.y).mul(shaded(p,ray).oneMinus()).toVar()
-  const outside=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).mul(openSky)
+  const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
+  // Matt plastic mixes the blue above with the grey around it.
+  const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
   const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
   const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,.36)))).add(worn.mul(.3)).min(1)
   const mirror=outside.mul(seen).add(got.mul(.02)).toVar()

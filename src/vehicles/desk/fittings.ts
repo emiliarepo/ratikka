@@ -127,6 +127,13 @@ export function ignition(kit:Kit){
     kit.on([0,0,.021],0,()=>kit.slab(.0042,.021,.002,[[.0008,-.011],[0,-.0095],[0,.0095],[.0008,.011]]))
   })
 }
+/** A sun visor of dark board, `w` to each side, that hangs from its upper edge. */
+export function visor(kit:Kit,w:number){
+  kit.use(BLACK,CLOTH)
+  kit.sheet(2,3,(i,j)=>[(i*2-1)*w,[-.16,-.155,0][j],[.05,.045,0][j],[.6,.9,1][j]])
+  kit.use(BLACK,SMOOTH)
+  kit.tube([[-w,-.16,.05],[w,-.16,.05]],.006,8)
+}
 /** A chrome ring around a dial, over the drawing of its face. */
 export function rim(kit:CabKit,r:number){
   kit.use(0xa9adaa,STEEL,.4)

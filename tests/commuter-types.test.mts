@@ -56,7 +56,7 @@ for(const stock of ['sm2','sm4','sm5','sm7'] as const){
     assert.ok(lever.value>.99)
     const pushed=at()
     // The oldest type has a wheel, which turns where it stands. A lever goes forward.
-    const forward=Math.min(...rest.filter((_,i)=>i%3===2))-Math.min(...pushed.filter((_,i)=>i%3===2))
+    const back=(points:number[])=>Math.max(...points.filter((_,i)=>i%3===2)),forward=back(rest)-back(pushed)
     assert.ok(stock==='sm2'?Math.abs(forward)<.03:forward>.03)
     const screens=meshes(train.group).filter(m=>m.name==='Driver display')
     assert.equal(screens.length,2)
