@@ -1078,9 +1078,17 @@ export class Player{
     this.nextSave=now+12000
   }
   frame(now:number){
+    // The journey goes by the clock, so a picture that is left out does not slow it down.
+    const queue=this.stage?.display.queue
+    if(this.loading)queue?.owe()
+    if(queue?.full(performance.now())){
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     try{
       const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
+      queue?.add(performance.now())
       const work=performance.now()-began
       if(riding&&this.playing)this.pace.frame(gap,work)
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
