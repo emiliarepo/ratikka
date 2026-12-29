@@ -292,7 +292,7 @@ export class Tram{
     this.arc=new Band(rate,3600,.8)
     this.pump=new Band(rate,420,1.1)
     this.idle=new Drift(noise,.4)
-    this.wander=new Drift(noise,.9)
+    this.wander=new Drift(noise,1.3)
     this.jitter=new Drift(noise,45)
     this.shake=new Knocks(rate,24)
     this.panels=new Modes(rate,6)
@@ -433,11 +433,11 @@ export class Tram{
         this.stage=stage
       }
       if(this.gap>0){this.gap-=dt;now=was+(pull*.25-was)*ease(dt,.012)}
-      const pulses=stage?drive.steps[stage-1][0]:0,loose=1+.02*this.wander.step(dt)+.012*this.jitter.step(dt)
+      const pulses=stage?drive.steps[stage-1][0]:0,loose=1+.04*this.wander.step(dt)+.02*this.jitter.step(dt)
       // It climbs a little as the car gathers speed. A pitch that stands still for seconds wears an ear out.
       const hz=pulses?pulses*turn:drive.free*(.8+.2*Math.min(1,turn/drive.until))*loose
       const sing=(hz:number)=>.35+1/(1+((hz-drive.body)/(drive.body*.28))**2)
-      const loud=db(drive.level)*(m.far?1.2:1),a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.8,c=loud*sing(hz)*.35
+      const loud=db(drive.level)*(m.far?1.2:1),a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
       const slope=(now-was)/BLOCK,buzz=drive.buzz*loud*.5
       if(now>.004||was>.004){
         let e=was
