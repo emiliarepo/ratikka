@@ -4,8 +4,8 @@ import {dashboard} from '../desk/dashboard.js'
 import {dials} from '../desk/dials.js'
 import {RAISED,metroCab,metroPanel,metroTip} from './console.js'
 
-/** The picture from the driver's seat, in degrees. `panel` is half the width of the instruments at one metre. */
-export const cabSight=(stock:MetroStock='M300')=>({panel:.67,least:stock==='M300'?0:65,most:114})
+/** The picture from the driver's seat, in degrees. */
+export const cabSight=(stock:MetroStock='M300')=>({least:stock==='M300'?0:65,most:114})
 
 export interface DeskState {
   speed: number;

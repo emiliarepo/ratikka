@@ -1,0 +1,21 @@
+import {clamp} from '../../core/route.js'
+import type {Stock} from '../stock.js'
+import type {MetroStock} from '../metro-stock.js'
+import {driverSeat,panel} from './console.js'
+
+/** What the driver sees: half the width of the instruments, how high the upper edge of the windscreen is over the eye, and how far ahead, in metres. */
+export type Sight=readonly [half:number,up:number,glass:number]
+export const sights:Record<Stock|MetroStock,Sight>={
+  x54:[.45,.67,.98],x34:[.45,.74,1.35],valmet:[.35,.6,1.08],sparakoff:[.41,.54,1.4],
+  sm2:[.41,.47,1.37],sm4:[.5,.66,1.04],sm5:[.5,.74,1.04],sm7:[.5,.76,1.04],
+  M100:[.48,.5,1.13],M200:[.48,.29,1.34],M300:[.48,.67,1.42]
+}
+const down=driverSeat.y-panel.y,ahead=driverSeat.z-panel.z,degrees=180/Math.PI
+/** The view from a cab in a picture taller than wide. The eye rises and looks down, all instruments fit the width, and the
+ * picture ends at the upper edge of the windscreen. `fov` is the least height of the view in degrees. */
+export function upright(aspect:number,fov:number,[half,up,glass]:Sight){
+  const tall=clamp((.82-aspect)/.36,0,1),lift=tall*clamp(up-.37,0,.28),tilt=tall*.55,pitch=tilt-driverSeat.pitch
+  const far=(down+lift)*Math.sin(pitch)+ahead*Math.cos(pitch),wide=Math.max(Math.tan(fov/2/degrees),half/far/aspect)
+  const edge=Math.tan(Math.atan((up-lift)/glass)+pitch-.03)
+  return {lift,tilt,fov:2*Math.atan(wide)*degrees,shift:tall*clamp((1-edge/wide)/2,-.165,.135)}
+}
