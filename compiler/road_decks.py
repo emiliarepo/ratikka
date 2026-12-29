@@ -5,7 +5,7 @@ each bridge way ends on a surveyed street or on another bridge, and the levels
 between run straight, weighted by length. Ways that share a mapped outline or
 touch side by side share one slab.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
@@ -14,11 +14,11 @@ import numpy as np
 from scipy.ndimage import binary_dilation, distance_transform_edt, label, uniform_filter
 import shapely as sh
 
-from . import bridge_scan, bridge_stairs
+from . import bridge_scan, bridge_stairs, crossings
 from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
 from .geo import BOUND, Feature, Layer, area_only, parts
 from .graded_streets import shave
-from .layout import PAVE, ROAD
+from .layout import PAVE, ROAD, main_surface
 from .street_slabs import SOURCE as SLAB
 from .terrain import smooth
 
@@ -78,7 +78,7 @@ def prepare(city):
     for ramp in RAMPS:
         climb(city.land, *ramp)
     for deck in decks:
-        settle(city.land, deck)
+        settle(city.land, deck, ways=city.ways)
     empty(city.land, decks)
     city.crossings = Layer([*city.crossings, *decks])
     city.shore.runs.update(by_way(decks))
@@ -520,6 +520,11 @@ def forked(members):
 
 
 def triangles(shape, axis):
+    if axis[7]:
+        # A long triangle would cut straight through the measured crest.
+        along = (sh.get_coordinates(shape)-axis[:2])@axis[2:4]
+        overhang = max(0., -along.min(), along.max()-axis[4])
+        return crossings.triangles(shape, axis, overhang=overhang)
     out = []
     for g in parts(shape):
         if g.geom_type != 'Polygon' or g.area < .05:
@@ -974,10 +979,9 @@ def profiles(slabs, ways, land, openings=None):
             # The street stays level with rails on the same deck.
             crest, y = 0., y-np.clip(over, 0, .5)
 
-        # A platform returned to street level no longer forces a crest. Keep its survey
-        # sections so the same slabs are fitted and checked on either side of the stop.
-        over_stop = len(s) == 2 and any(m.id in getattr(land, 'platform_bridges', ()) for m in members)
-        at = cuts(line, s[1:-1], crest >= .05 or over_stop)
+        # Keep the survey sections when opening a walk below removes the crest.
+        over_path = len(s) == 2 and any(m.id in getattr(land, 'path_bridges', ()) for m in members)
+        at = cuts(line, s[1:-1], crest >= .05 or over_path)
         banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
         # A door is supported by its building. Raising the courtyard to
         # support it would close the path underneath.
@@ -995,20 +999,23 @@ def profiles(slabs, ways, land, openings=None):
     heights = bridge_scan.fit(spans, bridge_scan.survey())
     for span, measured, (s, y, crest, depth) in zip(spans, heights, records):
         change = abs(measured-span.original)
-        if change.max() > .0005:
-            s, y, crest = span.at, measured, 0.
+        if change.max() > .0005 or span.rise:
+            s, y, crest = span.at, measured, span.rise
         extra = tuple((change[i]+SEAT)/span.limit if span.banks[i] and change[i] > .0005 else 0.
                       for i in (0, -1))
-        yield s, y, crest, depth, span.at, span.banks, extra, span.original
+        yield s, y, crest, depth, span, extra
 
 
 def models(slabs, ways, streets, land, ground=(), openings=None):
     whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
+    ends = Counter(key(s[1].coords[i]) for s in slabs for i in (0, -1))
     names = set()
     for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land, openings))):
         members, line, shape, *_ = slab
         layer = max(map(level, members))
-        s, y, crest, depth, at, banked, extra, original = profile
+        s, y, crest, depth, span, extra = profile
+        at, banked, rise = span.at, span.banks, span.rise
+        forks = [sh.Point(p) for p in (key(line.coords[0]), key(line.coords[-1])) if ends[p] >= 3]
 
         def height(at):
             t = np.clip(at/line.length, 0, 1)
@@ -1058,7 +1065,7 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
                 if piece.geom_type != 'Polygon' or piece.area < 2:
                     continue
                 axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
-                        round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
+                        round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), round(rise, 3)]
                 on = [f for f in members if f.g.intersects(piece)] or [through]
                 # What no lane covers is shoulder on a street bridge.
                 rest = ROAD if any(map(is_road, on)) else PAVE
@@ -1066,7 +1073,12 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
                 # Beside the gap in a wide road another bridge often only touches the corner of a long side.
                 touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
-                ring = with_cuts(piece.exterior, paths+touching+mouths).round(2)
+                edge = piece.exterior.segmentize(2.4) if rise else piece.exterior
+                ring = with_cuts(edge, paths+touching+mouths).round(2)
+                # At a fork, rounding three edges separately can leave a slit
+                # right on the shared node. Keep that vertex on each edge.
+                for fork in forks:
+                    ring = np.asarray(sh.snap(sh.LinearRing(ring), fork, .008).coords)
                 sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
                 middles = sh.line_interpolate_point(sides, .5, normalized=True)
                 d = np.diff(ring, axis=0)
@@ -1091,7 +1103,7 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
                     depth=depth, outline=ring[:-1].tolist(),
                     rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
                     kinds=sorted({roadclass(f) for f in on})))
-                deck.original_axis = [*axis[:5], *original[i:i+2], 0.]
+                deck.original_axis = [*axis[:5], *span.original[i:i+2], 0.]
                 deck.extra = extra
                 deck.ends = first and banked[0], last and banked[1]
                 deck.p['supports'] = [q for q in piers(ways, axis, piece, layer, first)
@@ -1262,7 +1274,7 @@ def empty(land, decks):
         land.put(area, h)
 
 
-def settle(land, deck, dry=None):
+def settle(land, deck, dry=None, *, ways=None):
     """Bring the ground up to a bridge end, and keep it out of the slab elsewhere. dry tells which ends have a bank."""
     x0, z0, x1, z1 = deck.g.bounds
     west, north = land.x0, land.z0
@@ -1289,7 +1301,8 @@ def settle(land, deck, dry=None):
     h, wet = land.h[k, i], land.water[k, i]
     top = grade(axis, p)-SEAT
     out = h.copy()
-    for on, past, extension in zip(dry or deck.ends, (-along, along-axis[4]), extra):
+    banks = getattr(deck, 'original_axis', axis)[5:7]
+    for on, past, extension, bank in zip(dry or deck.ends, (-along, along-axis[4]), extra, banks):
         if on:
             w = smooth((past+1.5)/1.5)*smooth((8-np.maximum(d, past))/6)
             # Straight ahead the bank always meets the slab. A terrace or another street beside it keeps its height.
@@ -1300,6 +1313,14 @@ def settle(land, deck, dry=None):
                 ramp = np.clip(1-(past-2)/max(6., extension), 0., 1.)
                 ahead = smooth(1.5-(d-past))*smooth((past+1.5)/1.5)
                 w += ahead*(ramp-w)
+                # The ramp fans out past the bank. A lower street that misses
+                # the deck already had its own level before the survey fit.
+                low = np.flatnonzero((w > 0) & (past > 0) & (h < bank-STOREY))
+                if len(low) and ways is not None:
+                    points = sh.points(p[low])
+                    for f in ways.near(deck.g, margin):
+                        if is_road(f) and main_surface(f) and f.g.disjoint(deck.g):
+                            w[low[sh.dwithin(points, f.g, walkway_width(f)/2+.5)]] = 0
             out += (top-out)*np.where(wet, 0, w)
     under = smooth((1.5-d)/1.)
     out = np.where(out > top, out+(top-out)*under, out)

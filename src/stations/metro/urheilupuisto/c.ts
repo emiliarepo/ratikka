@@ -1,10 +1,32 @@
 import {Plane,Vector3} from 'three'
+import {cutStreetShell} from '../../parts/access/shell-opening.js'
+import {localSurface,type Tile} from '../../../town/ground/spatial.js'
+import {occupied} from '../../../town/buildings/walls.js'
 import type {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
 
 const deck=-20,transfer=.64,street=3.64
-const north=-541.1,south=-535.6,front=-9075.1,door=-9072.58
+// OSM 7249487158 is an estimate along the east wall of the garage.
+export const garageDoor={x:-9072.585,y:street,z:-535.092,side:1,letter:'C',id:'n7249487158',halfWidth:.825}
+const {x:door,z:centreC,halfWidth}=garageDoor
+const north=-541.1,south=-535.6,front=-9075.1
+export const garageTile='-48_-3'
+export function fitGarage(tile:Tile){
+  return cutStreetShell(tile,{tile:garageTile,owner:'bw542621510',sourceFaces:46,
+    sourceSha256:'45f766af58674ec8babe392e1c8a0e70f59219dabf448c6437b222630f1427f5',
+    boxes:[[[door-.2,street-.1,centreC-halfWidth],[door+.2,street+2.27,centreC+halfWidth]]]})
+}
+export async function garageFits(tile:Tile){
+  if(tile.key!==garageTile||!occupied(tile,door,centreC))return false
+  // Follow 776937997 to its junction with Jousenpuistonpolku.
+  for(let i=2;i<=12;i++)for(const offset of [-.6,0,.6]){
+    const x=door+3.022*i/12,z=centreC+1.079*i/12+offset,p=localSurface(tile,x,z)
+    if(occupied(tile,x,z)||p.id===255||Math.abs(p.y-street)>.12)return false
+  }
+  await fitGarage(tile)
+  return true
+}
 const chord=(z:number)=>-9083.17035-(z+538.9518)*.8581/15.2192
 const foot=-9079.1,head=-9074,rail=-534.32,outer=-532.51
 const stair=(x:number)=>transfer+(street-transfer)*Math.max(0,Math.min(1,(x-foot)/(head-foot)))
@@ -16,7 +38,7 @@ export function eastTerrainCut(x:number|undefined,z:number|undefined,size:number
     || (worldPos.x > ${front} && worldPos.z > -536.2 && worldPos.z <= ${rail})))discard;`
 }
 
-export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourseSigns>){
+export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourseSigns>,open:boolean){
   // The cut removes the mock landing and its signs, leaving the platform floor and bore trim.
   const openings=[[
     new Plane(new Vector3(-1,0,0),-9084),new Plane(new Vector3(1,0,0),9082),
@@ -32,8 +54,11 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
       destinations:short?['C · Jousenpuistonpolku','Metro · Hissit']:['C · Vaihto / Byte','Metro'],
     },[x,z],[1,0])
   })
-  const contains=([x,,z]:Point)=>x>chord(z)-.7&&x<door&&z>north-.5&&z<outer
+  const apron=(x:number,z:number)=>open&&x>=door-.25&&x<door+1.8&&Math.abs(z-centreC)<=halfWidth-.22
+  const contains=([x,y,z]:Point)=>x>chord(z)-.7&&x<door&&z>north-.5&&z<outer||
+    Math.abs(y-street)<.15&&apron(x,z)
   function floor(y:number,x:number,z:number){
+    if(Math.abs(y-street)<.15&&apron(x,z))return street
     if(Math.abs(y-deck)<.15&&x<=front&&z>north+.26&&z<south-.26)return deck
     if(z>rail+.24&&z<outer-.24&&x>=foot&&x<door-.25&&Math.abs(y-stair(x))<.16)return stair(x)
     if(Math.abs(y-transfer)<.15&&x> -9080.75&&x<=front&&z>north+.26&&
@@ -98,14 +123,27 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
   panel(head,street,outer,door,2.85,steel)
   art.quad([-9081,transfer+2.85,rail],[foot,transfer+2.85,rail],[foot,transfer+2.85,outer],[-9081,transfer+2.85,outer],white)
   art.quad([foot,transfer+2.85,rail],[head,street+2.85,rail],[head,street+2.85,outer],[foot,transfer+2.85,outer],white)
-  // C stays inside the parking shell until the door position is surveyed.
   for(const y of [street,street+2.85]){
     art.quad([head,y,rail],[door,y,rail],[door,y,outer],[head,y,outer],y===street?tile:white)
     art.quad([-9073.6,y,-536.2],[door,y,-536.2],[door,y,rail],[-9073.6,y,rail],y===street?tile:white)
   }
   panel(-9073.6,street,-536.2,door,2.85,blue)
-  box(door,street,-534.355,.075,2.85,3.69,ink)
-  for(const z of [-535.09,-533.34]){
+  const centre=-534.44
+  if(open){
+    // One opening opposite the short lift. Keep the adjacent service door fixed.
+    const left=centreC-halfWidth,right=centreC+halfWidth
+    for(const [a,b] of [[centre-1.95,left],[right,centre+1.95]]){
+      box(door+.025,street,(a+b)/2,.23,3.2,b-a,white)
+      box(door-.03,street,(a+b)/2,.08,2.85,b-a,ink)
+    }
+    for(const z of [left-.045,right+.045])box(door+.04,street,z,.28,2.27,.09,steel)
+    box(door+.025,street+2.27,centreC,.23,.93,2*halfWidth,white)
+    box(door+.025,street-.1,centreC,.29,.1,2*halfWidth,steel)
+  }else{
+    box(door,street,-534.355,.075,2.85,3.69,ink)
+    box(door+.065,street,centre,.13,3.2,3.9,white)
+  }
+  for(const z of open?[-533.34]:[-535.09,-533.34]){
     box(door-.07,street,z,.09,2.27,1.65,steel)
     for(const side of [-1,1]){
       const a=z+side*.045,b=z+side*.763
@@ -114,9 +152,7 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
     }
   }
   // Shallow relief on the packed garage wall, inside its collision margin.
-  const centre=-534.44
-  box(door+.065,street,centre,.13,3.2,3.9,white)
-  for(const z of [centre-.8,centre+.8]){
+  for(const z of open?[-533.34]:[centre-.8,centre+.8]){
     box(door+.14,street+.06,z,.036,2.24,1.48,ink)
     glass.quad([door+.17,street+.15,z-.71],[door+.17,street+.15,z+.71],
       [door+.17,street+2.25,z+.71],[door+.17,street+2.25,z-.71],0x769db4)

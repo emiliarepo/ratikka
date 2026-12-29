@@ -61,7 +61,12 @@ async ([n,d,hz,fixture,exit])=>{
  const [edge,,side]=frame.local([start.x,start.y,start.z])
  const lane=Math.sign(side)*4
  const end=(east,v=lane)=>{deck(edge,v);deck(east?frame.length-4:4,v)}
- if(n===4){
+ if(n===4&&label==='C'){
+  end(true)
+  for(const [x,z] of [[-9084.8,-537.38],[-9074.29,-537.38]])go([x,0,z])
+  lift();go([-9076,0,-537.38]);go([-9076,0,-535.3]);go([-9074.35,0,-535.3]);lift()
+  go([-9073.15,0,-535.3]);go([-9072.585,0,-535.092]);go([-9069.563,0,-534.013])
+ }else if(n===4){
   end(false)
   go([-9173.2,0,-540.507])
   for(const [x,z] of [[-9174,-545.67],[-9218.514,-545.67]])go([x,0,z])
@@ -101,7 +106,7 @@ async ([n,d,hz,fixture,exit])=>{
   go(doors[0].at(-.7));go(doors[0].at(doors[0].length))
  }else if(n===10){
   const {espoonlahtiAccess}=await import('/stations/metro/espoonlahti/access.js'),r=espoonlahtiAccess(station,'light')
-  const west=label==='C'||label==='D',upper=label==='C'||label==='A'
+  const west=label==='C'||label==='D'||label==='E',upper=label==='C'||label==='A'
   const {world,layout:{low,high,lift:u}}=west?r.west:r.east
   const sill=upper?high:low
   end(!west)
@@ -117,7 +122,10 @@ async ([n,d,hz,fixture,exit])=>{
   }else{
    at(56,west?6:8);at(west?47.5:35.6,36)
   }
-  for(const distance of [-3.5,-1,3.5])at(...sill.at(distance))
+  if(label==='E'){
+   for(const [x,z] of [[-16217,2142],[-16226.179,2121.214],[-16233.308,2108.82],[-16229.958,2105.674],
+                       [-16218.897,2095.749],[-16216.32,2093.38]])go([x,0,z])
+  }else for(const distance of [-3.5,-1,3.5])at(...sill.at(distance))
   if(label==='A'){
    for(const [d,v] of [[5.6,.3],[10,8.5],[14,6],[15,4],[17.6,2.9],[21.7,-8.4],[25.3,-13.4],[27,-14.5],[30.3,-13.4],[35,-13.4]]){
     at(...high.at(d,v))
@@ -219,7 +227,7 @@ def check_western_city(url, output, stations):
         page.locator('#load').wait_for(state='hidden')
         page.evaluate('ratikka.frame=()=>{}')
         for n in stations:
-            for label in ('A', 'B', 'C', 'D') if n == 10 else (None,):
+            for label in ('A', 'B', 'C', 'D', 'E') if n == 10 else ('A', 'C') if n == 4 else (None,):
                 for hz in (15, 60):
                     for direction in (1,) if n == 11 else (0, 1):
                         result = page.evaluate(TRIP, [n, direction, hz, module, label])

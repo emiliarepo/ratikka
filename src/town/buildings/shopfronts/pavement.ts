@@ -12,6 +12,9 @@ export const sizes={
 } as const
 export type Piece=keyof typeof sizes
 export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number}
+export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
+/** The snow map needs the same door positions as the pavement furniture. */
+export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
 type Stop={origin:{x:number;z:number;tx:number;tz:number};sign:{width?:number}}
 type Clear=(x:number,y:number,z:number)=>boolean
 const paving=new Set([6,10,11,19,23])
@@ -48,10 +51,11 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       crossings.push({x,z,r:r+.65})
     }
   }
-  const sites:Site[]=[]
+  const sites:Site[]=[],walks:FrontWalk[]=[]
   const near=stops.filter(({origin:p})=>Math.abs(p.x-tile.x-96)<133&&Math.abs(p.z-tile.z-96)<133)
-  for(const {wall:[x,z,a,b],doors,shops} of rows){
+  for(const {wall,doors,shops} of rows){
     yield
+    const [x,z,a,b]=wall
     const len=Math.hypot(a-x,b-z)
     if(len<1.6)continue
     const tx=(a-x)/len,tz=(b-z)/len
@@ -65,6 +69,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       if(shop.store==='entry')entries.push(shop.x)
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
+    walks.push({wall,entries})
     function place(kind:Piece,u:number,back:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
@@ -145,6 +150,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       }
     }
   }
+  frontWalks.set(tile,walks)
   return sites
 }
 

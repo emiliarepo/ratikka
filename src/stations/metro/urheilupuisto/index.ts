@@ -6,7 +6,7 @@ import type {Ground} from '../../../town/ground/spatial.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
-import {eastHall,eastTerrainCut} from './c.js'
+import {eastHall,eastTerrainCut,fitGarage,garageDoor,garageFits,garageTile} from './c.js'
 import {slopeHeight,streetHall} from './street.js'
 import {hallContact} from '../west/contact.js'
 import {registerHallDoors} from '../west/registration.js'
@@ -18,8 +18,8 @@ export const sea=()=>'if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurfac
   'if(vSurface.x > -9075.2 && vSurface.x < -9073.3 && vSurface.z > -540.1 && vSurface.z < -536.48)discard;'
 const hall=3.74,deck=-20,top=-9225.58,bottom=-9187.58
 const exits=[
-  {x:-9205.993,z:-557.193,side:1,letter:'B',id:'n4104506147'},
-  {x:-9234.83,z:-558.37,side:-1,letter:'A',id:'n3995242872'},
+  {x:-9205.993,z:-557.193,side:1,letter:'B',id:'n4104506147',y:hall,halfWidth:1.34},
+  {x:-9234.83,z:-558.37,side:-1,letter:'A',id:'n3995242872',y:hall,halfWidth:1.34},
 ]
 const banks=[[-9218.514,-545.67],[-9218.528,-541.559]] as const
 const slope=(x:number)=>(x-top)/(bottom-top)
@@ -30,13 +30,13 @@ const lanes=[-1.42,0,1.42]
 const landing:Point=[-9173.1559,deck,-540.507]
 const edge=(z:number)=>landing[0]-(z-landing[2])*.8726/16.0574
 
-const thresholds=exits.map((exit):StreetThreshold=>{
+function threshold(exit:typeof exits[number]):StreetThreshold{
   const {x,y,z,bearing}=approach(exit)
-  return {point:[x,y,z],outward:bearing,halfWidth:1.34}
-})
+  return {point:[x,y,z],outward:bearing,halfWidth:exit.halfWidth}
+}
 
-function approach({id,letter,x,z,side}:typeof exits[number]){
-  return {station:urheilupuisto,entrance:id,label:letter,x:x+side*1.24,y:hall,z,bearing:side*Math.PI/2,key:'15-0'}
+function approach({id,letter,x,y,z,side}:typeof exits[number]){
+  return {station:urheilupuisto,entrance:id,label:letter,x:x+side*1.24,y,z,bearing:side*Math.PI/2,key:'15-0'}
 }
 
 export function urheiluCut(x?:number,z?:number,size=0){
@@ -46,20 +46,25 @@ export function urheiluCut(x?:number,z?:number,size=0){
     || (worldPos.x > -9219.75 && worldPos.x < -9217.24 && worldPos.z > -547.1 && worldPos.z < -540.25))discard;`
 }
 
-export function registeredWestHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
-  registerHallDoors(stations,urheilupuisto,exits.map(({id,letter,x,z})=>({id,label:letter,x,y:hall,z,landing})))
-  return {...westHall(ground,quality),points:exits.map(approach),thresholds}
+export function registeredWestHall(stations:readonly Station[],quality:'light'|'high',ground:Ground,openC=false){
+  const doors=openC?[...exits,garageDoor]:exits
+  registerHallDoors(stations,urheilupuisto,doors.map(({id,letter,x,y,z})=>({id,label:letter,x,y,z,
+    landing:letter==='C'?[-9083.7,deck,-539.19]:landing})))
+  return {...westHall(ground,quality,openC),points:doors.map(approach)}
 }
 
-export async function open({stations,quality,ground}:Site){
-  return stationRoom({...registeredWestHall(stations,quality,ground),street:{cut:urheiluCut}})
+export async function open({stations,quality,ground,reader}:Site){
+  const openC=await reader.read(garageTile).then(garageFits).catch(()=>false)
+  return stationRoom({...registeredWestHall(stations,quality,ground,openC),
+    street:{cut:urheiluCut,fitTile:openC?fitGarage:undefined}})
 }
 
-export function westHall(ground:Ground,quality:'light'|'high'){
+export function westHall(ground:Ground,quality:'light'|'high',openC=false){
+  const doors=openC?[...exits,garageDoor]:exits,thresholds=doors.map(threshold)
   const group=new Group(),art=new Batch(p=>p),glass=new Batch(p=>p)
   group.name='Urheilupuisto · A/B · C'
   const signs=concourseSigns(art,'Urheilupuisto','Idrottsparken')
-  const east=eastHall(art,glass,signs)
+  const east=eastHall(art,glass,signs,openC)
   const lifts=banks.map(([x,z])=>orientedLift({
     cx:0,cz:0,width:1.04,depth:1.2,door:.77,levels:[hall,deck],upperSide:-1,travel:16,
     name:'Urheilupuisto · Hissi',cab:'Hissikori',destinations:['A / B','Metro'],atBottom:true,
@@ -238,9 +243,9 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   // Cross on the first clear paving beyond the packed wall, retaining
   // the current eye, heading and velocity in either direction.
   function crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-    return exits.find((_,i)=>crossedStreetPortal(thresholds[i],from,[to.x,to.y,to.z],inward))
+    return doors.find((_,i)=>crossedStreetPortal(thresholds[i],from,[to.x,to.y,to.z],inward))
   }
-  return {station:urheilupuisto,group,walk,crossing,openings:east.openings,
+  return {station:urheilupuisto,group,walk,crossing,thresholds,openings:east.openings,
     streetSight:([,y]:Point)=>y>1,
     // The escalators rise into a glazed hall.
     skylit:([x]:Point)=>x<landing[0],

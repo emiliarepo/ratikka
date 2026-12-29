@@ -46,7 +46,11 @@ Water keeps its surveyed level. At a level crossing the track wins, and its heig
 6. Bank the soil between them.
 7. Set walls, then house feet. A wall reads the owner and level on both sides of a step, and decks count as ground there, so no parapet crosses a road that runs on over a bridge.
 
-A walk through a stop under a bridge belongs to the paths that meet its ends. If the ground survey at the crossing rises more than 2.5 m above both entrances, the street solver carries their grade through the stop. The bridge solver then measures clearance from that floor and fits the deck to the laser returns in sections up to 24 m long. Check the whole way from bank to bank. Each slab should be within 0.5 m of the scan, with at most three percentage points of grade change at a joint.
+A walk through a stop under a bridge belongs to the paths that meet its ends. If the ground survey at the crossing rises more than 2.5 m above both entrances, the street solver carries their grade through the stop. Bridleways crossing under a bridge keep the survey on the open stretches. A path running entirely under a road deck takes its grade from the paths at both ends if an approach rises more than 2.5 m in one road width. Clear all four corners of each metre cell its centre line crosses.
+
+The bridge solver measures clearance from that floor and fits the deck to the laser returns in sections up to 24 m long. Check the whole way from bank to bank. Each slab should be within 0.5 m of the scan, with at most three percentage points of grade change at a joint.
+
+On a long straight slab, a continuous scan can show a crest that a straight line between the banks would miss. Fit the rise together with both ends, checking the grade at each bank and the clearance along the curve. At a fork the packed edges share the junction point. A ramp may raise its own approach, but a separate lower street beside it keeps its level.
 
 Several passes work against this today. Tram beds and water are laid before the streets and again after them. `train_room.py` lifts a deck when its streets can no longer follow. `retaining_walls.py` and `ramp_ground.py` reshape streets that are finished, and the ramps run a second time after the walls. `restore_ground.py` puts back the published ground in the places where the rules still do worse. Each of those places is a fault of the rules and goes when its rule is right.
 

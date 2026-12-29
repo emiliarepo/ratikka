@@ -106,6 +106,10 @@ For client changes, run `npm run build && npm run typecheck`. With a prepared ci
 - [Sources and licences](docs/sources.md) documents the data; [web edition](docs/web-edition.md) covers Cloudflare Pages and R2.
 - [Contributor instructions](AGENTS.md) cover building and checks; plans and defects live in [issues](https://github.com/emiliarepo/ratikka/issues).
 
+## Licence
+
+The code is under the [MIT License](LICENSE). Map data, fonts, voices, scanned materials and other third-party parts keep their own licences, listed in [sources and licences](docs/sources.md).
+
 ---
 
 RATIKKA is independent of HSL, the cities of Helsinki, Espoo and Vantaa, and the vehicle manufacturers. AI agents write the code, and a person directs them. The voices are [synthetic](docs/sound.md#street-voices). It uses OpenStreetMap data under ODbL 1.0 and Finnish open data under CC BY 4.0. See [credits and attribution](https://ratikka.emiliarepo.dev/data.html).

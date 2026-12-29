@@ -27,6 +27,20 @@ def test_a_mapped_lower_crossing_keeps_its_room_when_the_scan_is_lower():
     assert abs(np.diff(y)).max() <= 1.20001
 
 
+def test_a_long_crest_respects_approach_grades_and_needs_a_continuous_scan():
+    line = sh.LineString([(0, 0), (100, 0)])
+    span = Span(line, line.buffer(3), np.array([0., 100.]), np.array([10., 10.]), .04,
+                (True, True), [(50., 10.9)], shared=True)
+    points = np.array([(x, z, 10+6*x*(100-x)/100**2) for x in range(100) for z in (-1, 0, 1)])
+    y, = solve([span], Scan(points))
+    np.testing.assert_array_equal(y, [10., 10.])
+    assert .9 <= span.rise <= 1.  # A metre at midspan gives a 4% grade at each bank.
+    solve([span], Scan(points[points[:, 0] < 65]))
+    assert span.rise == 0.
+    solve([span], Scan(points[abs(points[:, 0]-50) > 20]))
+    assert span.rise == 0.
+
+
 def test_another_level_an_isolated_return_or_an_empty_sheet_cannot_move_a_deck():
     for points in (deck(16), deck(length=2), deck(offset=10), []):
         np.testing.assert_array_equal(fit(points), np.full(11, 10.))

@@ -17,7 +17,7 @@ function railSample(value:unknown):value is RailSample{
     (value[9]===undefined||finite(value[9]))
 }
 
-function packedRail(value:unknown):value is PackedRail{
+export function packedRail(value:unknown):value is PackedRail{
   if(!list(value)||typeof value[0]!=='string'||!list(value[1])||!value[1].length)return false
   for(const sample of value[1])if(!railSample(sample))return false
   return true

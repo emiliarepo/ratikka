@@ -1,7 +1,10 @@
 import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {list} from '../../core/rc.js'
+import {packedRail} from '../track/points/index.js'
 import {lanes} from '../streets/roads/layout.js'
+import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
-import {SIZE,cellKey,surfaceId,type Tile} from './spatial.js'
+import {SIZE,cellKey,offset,surfaceId,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE*2)
@@ -86,7 +89,7 @@ function* draw(roads:Road[],winter:boolean){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+1.35+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.1+.65*Math.sin(phase*.67),ends*.79,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.75+.55*Math.sin(phase*.67),ends*.96,1)
           // Footfalls just outside the packed path. Stagger them and
           // let the softer margin swallow some of the impressions.
           const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
@@ -139,10 +142,11 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
       if(m<-.035||m>l+.035||side>1.12)continue
       const offset=(v*SIDE+u)*2+1
       if(winter){
-        // The flange clears a furrow either side of the crown. Keep
-        // footprints in green and retain any deeper road wheel mark.
+        // The flange clears a furrow either side of the crown. A faint
+        // pressure across the whole bed keeps prints out of the gauge,
+        // well below the threshold for a visible wheel track.
         const pressure=fade(1-Math.abs(side-.5)/.39)
-        data[offset-1]=Math.max(data[offset-1],Math.round(230*pressure))
+        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure))
         continue
       }
       if(surface===1){
@@ -165,9 +169,93 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
   }
 }
 
-const loaded=new Map<string,Tile|undefined>()
+const paving=new Set([6,10,11,12,16,19,23])
+interface Door extends Point {nx:number;nz:number}
+interface Walks {
+  entrances:{get(tile:Tile):readonly Door[]|undefined}
+  stops:readonly {d:Pick<Platform,'side'|'width'|'points'>}[]
+  fronts:WeakMap<Tile,FrontWalk[]>
+}
+const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[];fronts?:FrontWalk[]}>()
+
+// Junctions and sidings outside the service routes are drawn from tile
+// samples. Clear the same pair of grooves through the snow over them.
+function* junctions(x:number,z:number,radius:number){
+  for(const {tile} of loaded.values()){
+    if(!list(tile?.rails))continue
+    for(const row of tile.rails){
+      if(!packedRail(row))continue
+      const [,points]=row
+      for(let i=1;i<points.length;i++){
+        const [ax,,az]=points[i-1],[bx,,bz]=points[i]
+        if(Math.min(ax,bx)>x+radius||Math.max(ax,bx)<x-radius||
+           Math.min(az,bz)>z+radius||Math.max(az,bz)<z-radius)continue
+        yield {a:{x:ax,z:az},b:{x:bx,z:bz},s:0}
+      }
+    }
+  }
+}
+
+// Follow the normal of a real threshold or the end of a platform out
+// to the trodden pavement. Never continue the path across traffic.
+function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,north:number){
+  function walk(x:number,z:number,dx:number,dz:number,width:number){
+    if(Math.abs(x-west-RADIUS)>RADIUS+6||Math.abs(z-north-RADIUS)>RADIUS+6)return
+    for(let i=0;i<14;i++){
+      const step=i*.43+.29,a=x+step*dx,b=z+step*dz
+      const tile=tiles.get(cellKey(a,b))
+      if(!tile)break
+      const id=surfaceId(tile,a,b)
+      if(id===7||id===8||id===13||id===22||id===24||id===25)break
+      const u=(a-west)*SCALE,v=(b-north)*SCALE
+      const sway=Math.sin(step*1.1)*.52
+      const use=.94-.03*i
+      stamp(u-dz*sway,v+dx*sway,width,use,1)
+      const foot=(i%2?1:-1)*width*.72
+      stamp(u-dz*foot,v+dx*foot,1.26,use*.84,1)
+    }
+  }
+  for(const {tile,doors,fronts} of loaded.values()){
+    if(!tile)continue
+    if(doors)for(const [i,d] of doors.entries()){
+      if(i%16===0)yield
+      walk(d.x,d.z,d.nx,d.nz,3.55)
+    }
+    // On a broad pavement the shortest route from door to door runs
+    // along the houses, several metres away from the kerb.
+    if(fronts)for(const {wall:[x,z,a,b],entries} of fronts){
+      if(Math.min(x,a)>west+rutSpan+6||Math.max(x,a)<west-6||
+         Math.min(z,b)>north+rutSpan+6||Math.max(z,b)<north-6)continue
+      yield
+      const length=Math.hypot(a-x,b-z),tx=(a-x)/length,tz=(b-z)/length
+      for(const u of entries)walk(x+tx*u,z+tz*u,-tz,tx,3.55)
+      for(let u=0;u<=length;u+=.5){
+        const out=1.88+.14*Math.sin(u*.75)
+        const X=x+tx*u-tz*out,Z=z+tz*u+tx*out
+        const ground=tiles.get(cellKey(X,Z))
+        if(!ground||!paving.has(surfaceId(ground,X,Z)))continue
+        stamp((X-west)*SCALE,(Z-north)*SCALE,5.25,.84,1)
+      }
+    }
+    // The survey stores the road bearing and the crossing length.
+    // Start just past each end, on the pedestrian side of the kerb.
+    for(const [kind,x,,z,yaw,length] of tile.props)if(kind==='zebra'){
+      const dx=-Math.sin(yaw),dz=Math.cos(yaw)
+      for(const side of [-1,1])walk(x+side*dx*length*.5,z+side*dz*length*.5,side*dx,side*dz,5.3)
+    }
+  }
+  for(const [i,{d}] of walks.stops.entries()){
+    if(i%64===0)yield
+    for(const sign of [-1,1]){
+      const p=d.points[sign<0?0:d.points.length-1]
+      if(!p||Math.abs(p[0]-west-RADIUS)>RADIUS+12||Math.abs(p[2]-north-RADIUS)>RADIUS+12)continue
+      const [x,,z]=offset(p,d.side*(1.35+d.width*.5))
+      walk(x,z,p[3]*sign,p[4]*sign,4.8)
+    }
+  }
+}
 let hasTread=false
-function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails){
+function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails,walks?:Walks){
   const west=x-RADIUS,north=z-RADIUS
   loaded.clear()
   data.fill(0)
@@ -175,7 +263,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   for(let i=Math.floor(west/SIZE);i<=Math.floor((west+rutSpan)/SIZE);i++)
     for(let k=Math.floor(north/SIZE);k<=Math.floor((north+rutSpan)/SIZE);k++){
       const key=i+'_'+k,tile=tiles.get(key)
-      loaded.set(key,tile)
+      loaded.set(key,winter&&tile&&walks?{tile,doors:walks.entrances.get(tile),fronts:walks.fronts.get(tile)}:{tile})
       if(!tile)continue
       const dx=tile.x-west,dz=tile.z-north
       for(const street of cachedStreets(tile.streets)){
@@ -187,7 +275,9 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
     }
   yield
   yield* draw(roads,winter)
+  if(winter&&walks)yield* approaches(tiles,walks,west,north)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
+  if(winter)yield* trackWear(true,junctions,x,z,tiles)
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
@@ -196,15 +286,16 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false,rails?:Rails){
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false,rails?:Rails,walks?:Walks){
   if(!pending){
     const centre=rutCentre.value
     if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&winter===hasTread){
       let changed=false
-      for(const [key,tile] of loaded)if(tiles.get(key)!==tile)changed=true
+      for(const [key,{tile,doors,fronts}] of loaded)if(tiles.get(key)!==tile||
+        winter&&tile&&(walks?.entrances.get(tile)!==doors||walks?.fronts.get(tile)!==fronts))changed=true
       if(!changed)return true
     }
-    pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails)
+    pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails,walks)
   }
   const until=performance.now()+.45
   do{

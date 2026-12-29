@@ -56,19 +56,19 @@ export function tyrePaths(p:V2,x:V2,y:V2){
 export const COVERED=[.75,.9] as const
 /** Where snow lies. `pavement` is 1 where people walk: a trodden sheet with bare islands. It is 0 on carriageways, where wheels
  * compress the layer along each lane. Ground and road paint must agree on it. */
-export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
+export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F},paths=tyrePaths(p,x,y)){
   // The scans are read as if through a wide pixel: islands of snow, not grains.
   const part=(layer:number,at:(v:V2)=>V2,wide:F|number)=>scan(float(layer),at(p),at(x.add(vec2(wide,0))),at(y.add(vec2(0,wide)))).w
   const fine=mix(3.12,5.3,pavement)
   const field=part(PLASTER,v=>v.div(17),mix(.3,.5,pavement)).mul(mix(.5,.62,pavement))
     .add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(fine),mix(.08,.2,pavement)).mul(mix(.4,.32,pavement)))
     .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
-  const {mark,tread,close}=tyrePaths(p,x,y)
-  const walk=float(.94).sub(tread.mul(.54)).add(field.sub(.54).mul(.25)).clamp(.34,1)
+  const {mark,tread,close}=paths
+  const walk=float(.96).sub(tread.mul(.68)).add(field.sub(.54).mul(.22)).clamp(.28,1)
   // Only the centre of the road wear map is packed down to ice.
   // Leave powder between passes and break the edges with the snow field.
-  const core=smoothstep(.39,.55,mark.sub(field.sub(.54).mul(.57)))
-  const road=field.sub(.54).mul(.65).add(.9).sub(core.mul(.54)).clamp(.18,1)
+  const core=smoothstep(.17,.48,mark.sub(field.sub(.54).mul(.36)))
+  const road=field.sub(.54).mul(.37).add(.94).sub(core.mul(.62)).clamp(.31,1)
   return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
 }
 /** Nearly neutral in linear light. The sky and the lamps colour the snow. */

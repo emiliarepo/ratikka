@@ -11,7 +11,7 @@ export const liftBank={cars,depth,hall,platform,width:1.04,door:.75,travel:13,
 export const transfer={u:68,w:-28.8}
 export const opening={left:-5.2,right:4.8,height:roof}
 type Corner=[number,number]
-export type Letter='A'|'B'|'C'|'D'
+export type Letter='A'|'B'|'C'|'D'|'E'
 export interface StreetFit {
   entrance:string
   point:Point
@@ -23,7 +23,7 @@ export interface StreetFit {
 
 export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:number)=>Corner,
   world:(u:number,y:number,w:number)=>Point,fits:readonly StreetFit[]){
-  function door(label:Letter,entrance:string,streetName:string,x:number,y:number,z:number,du:number,dw:number){
+  function door(label:Letter,entrance:string,streetName:string,x:number,y:number,z:number,du:number,dw:number,landing=36){
     const [u,w]=plan(x,z),halfWidth=1.5
     const at=(d:number,v=0):Corner=>[u+du*d-dw*v,w+dw*d+du*v]
     const [a,,b]=world(u+du,y,w+dw)
@@ -33,13 +33,20 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
       (f.pavementY===undefined||Math.abs(f.pavementY-y)<1.5)&&Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
     const local=(i:number,j:number):Corner=>[(i-u)*du+(j-w)*dw,(j-w)*du-(i-u)*dw]
     const height=(d:number)=>y+((fit?.pavementY??y)-y)*Math.max(0,d)/3
-    return {label,entrance,streetName,u,w,y,at,local,open:!!fit,height,halfWidth,outward,point:world(u,y,w)}
+    const slope=(v:number)=>hall+(y-hall)*(v-landing)/(w-landing)
+    return {label,entrance,streetName,u,w,y,at,local,open:!!fit,height,slope,halfWidth,outward,point:world(u,y,w)}
   }
   const low=west?door('D','n9610710880','Espoonlahdenkatu',-16195.54,12.27,2123.469,0,1):
     door('B','n9610710878','Espoonlahdenkatu',-16078.275,12.87,2250.828,0,1)
   const du=.465,dw=-Math.sqrt(1-du*du)
   const high=west?door('C','n9620280839','Espoonlahdentori',-16299.807,square,2172.881,du,dw):
     door('A','n9620280842','Solmutori',-16087.213,solmutori,2339.537,0,-1)
+  // The return to E crosses the street and rear walls of the tower above Lippulaiva.
+  // Leave the hall wall intact unless both the mall and tower can be opened.
+  const returnW=47.28
+  const terminal=west?door('E','n10595932733','Espoonlahdenkatu',-16218.897,12.86,2095.749,0,1,returnW):undefined
+  const exit=terminal?.open?terminal:undefined
+  const doors=exit?[low,high,exit]:[low,high]
   const lift=west?31.9:29.5
   const lower=lift-depth,upper=lift+depth
   // C's bank keeps its mapped run but stands 1.75 m further inside the mall's narrow arm.
@@ -60,26 +67,33 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
   const foots:[Corner,Corner]=[lane(-bank.run,-half),lane(-bank.run,half)]
   const change:Corner=west?[66.85,-27.65]:[82.85,8.85]
   const mains:Corner=[upper,5.2],mouth:Corner=[head,.8],turn:Corner=[junction+2.6,36]
+  // Level 0 ways 1046553717 and 1136665208. Turn at the junction before bay 1.
+  const branchE=exit?{door:exit,left:[exit.u+2.5,returnW] as Corner,right:[exit.u-2.5,returnW] as Corner,
+    guide:[[47.5+8.5*2/29,34],[51,34],[69.17,41.62],[83.11,44.78],[exit.u,returnW]] as Corner[]}:undefined
+  const returns:Corner[]=branchE?[[51.26,32],[69.17,39.12],[83.11,42.28],
+    [branchE.left[0],42.7],branchE.left,branchE.right,[69.17,44.12]]:[]
   const hallPlan:Corner[]=[[upper,.8],mouth,[head,-4.8],
     ...west?[[54,-4.8],[58,-13],[65,-27.65],change,[69.15,-27.65],...foots,[59,-4.8],[59,5.2]] satisfies Corner[]:
       [[59,-4.8],[59,3],...foots,[71.65,8.85],change,[82.85,11.15],[58,11.15]] satisfies Corner[],
-    turn,[junction-2.6,36],branch(far[1]),far,near,branch(near[1]),elbow,mains]
+    ...returns,turn,[junction-2.6,36],branch(far[1]),far,near,branch(near[1]),elbow,mains]
   const top:Corner[]=west?
     [[66.85,-29.95],high.at(-19.5,-7.4),high.at(-14.6,-5.6),high.at(-4,-5.6),high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
      high.at(-4,2.5),high.at(-4,2.7),lane(0,half),lane(0,-half),[69.15,-29.95]]:
     [lane(0,-half),[91,4],high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
      high.at(-4,2.5),[98,11.15],[85.15,11.15],[85.15,8.85],lane(0,half)]
-  const slope=(w:number)=>hall+(low.y-hall)*(w-36)/(low.w-36)
   function deck(y:number,plan:Corner[],passages:number[],lifts:number[],height?:(w:number)=>number){
     return {y,plan,open:[...passages,...lifts],lifts,height}
   }
+  const approach=(d:typeof low,left:Corner,right:Corner)=>
+    deck(d.y,[left,d.at(0,-2.5),d.at(0,2.5),right],[1,3],[],d.slope)
   const floors=[
     deck(platform,[[0,-4.8],[foot,-4.8],[foot,.8],[lower,.8],[lower,5.2],[0,5.2]],[1,5],[3]),
-    deck(hall,hallPlan,[mouth,foots[0],turn,far].map(p=>hallPlan.indexOf(p)),[change,mains].map(p=>hallPlan.indexOf(p))),
+    deck(hall,hallPlan,[mouth,foots[0],turn,far,...branchE?[branchE.left]:[]].map(p=>hallPlan.indexOf(p)),[change,mains].map(p=>hallPlan.indexOf(p))),
     deck(high.y,top,west?[5,9]:[3,9],[west?11:7]),
-    deck(low.y,[[junction+2.6,36],low.at(0,-2.5),low.at(0,2.5),[junction-2.6,36]],[1,3],[],slope),
+    approach(low,turn,[junction-2.6,36]),
+    ...branchE?[approach(branchE.door,branchE.left,branchE.right)]:[],
   ]
-  return {lift,floors,flights,low,high,bank,lane,slope,junction,change:(west?[transfer.u,transfer.w]:[84,10]) as Corner,passage:[near,far] as const}
+  return {lift,floors,flights,low,high,doors,branchE,bank,lane,junction,change:(west?[transfer.u,transfer.w]:[84,10]) as Corner,passage:[near,far] as const}
 }
 export type EndPlan=ReturnType<typeof endPlan>
 
