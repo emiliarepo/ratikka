@@ -591,6 +591,16 @@ test('no light jumps while the sun crosses a clear day',()=>{
   }
 })
 
+test('snow at dusk and dawn is blue but no paint, and the ice of the bay gets the same light',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer)
+  for(const hour of [15,15.5,16,16.5,17,1,7.5,8,8.5,9,9.5,12]){
+    own.update({season:'winter',weather:'clear',hour,time:0},{position:driver},forward,post)
+    const {open,shaded}=own.u,{r,g,b}=open.value
+    assert.ok(b/r<4.3&&g>r&&b>g,`${(b/r).toFixed(1)} times as blue as red at ${hour}`)
+    for(const part of ['r','g','b'] as const)assert.ok(shaded.value[part]<=open.value[part]&&shaded.value[part]>.04,`shade at ${hour}`)
+  }
+})
+
 test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
   const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
   const over={x:0,z:0,sight:2,shutter:3,iris:.7,above:1}

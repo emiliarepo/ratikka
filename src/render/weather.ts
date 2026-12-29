@@ -167,6 +167,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
   /** The light that the haze throws forward around the sun, far and near. */
   wide:colour(),close:colour(),
+  /** What is left of `open` in the shade. */
+  shaded:colour(),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
@@ -472,6 +474,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.skyMid.value.lerp(color(0x426b9e),.7*blue)
         u.horizon.value.lerp(color(0x9caecb),.73*blue)
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
+        // Snow shows the true colour of that light, which is no deeper blue than about three parts to one of red.
+        fill.color.lerp(color(0x86a6d4),.88*blue)
         fill.intensity*=1+.39*blue
       }
       // Keep gaps between pools of light. Snow gives more light back to
@@ -534,7 +538,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)
       }
-      u.open.value.copy(fill.color).multiplyScalar(fill.intensity/pi).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
+      u.shaded.value.copy(fill.color).multiplyScalar(fill.intensity/pi)
+      u.open.value.copy(u.shaded.value).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),daylit)),strength),ROOM.develop,indoors)
