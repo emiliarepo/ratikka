@@ -286,7 +286,9 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       const uv=p.sub(from).div(WIDE).add(.5).toVar(),rim=min(uv,vec2(1).sub(uv)).toVar()
       return mix(1,kept.sample(vec3(clamp(uv,.5/shade,1-.5/shade).mul(shade/across),which.add(.5).div(PICTURES))).level(float(0)).b,smoothstep(0,.05,min(rim.x,rim.y)))
     }
-    return mix(one(oldFrom,oldAt),one(youngFrom,youngAt),blend)
+    const share=one(youngFrom,youngAt).toVar()
+    If(blend.lessThan(1),()=>{share.assign(mix(one(oldFrom,oldAt),share,blend))})
+    return share as unknown as F
   }
 
   const places=[new Vector2(),new Vector2()],phases=[0,0],wind=new Vector2(...ALONG).multiplyScalar(PACE),fading=Math.max(1,Math.round(frames*FADE))
