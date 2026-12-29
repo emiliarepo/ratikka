@@ -20,14 +20,14 @@ export interface Manner {
 }
 type Row=readonly [pace:number,step:number,arms:number,elbows:number,stoop:number,nod:number,toes:number,track:number,sway:number,bounce:number,lift:number]
 const ways={
-  brisk:  [1,  1.05,1.15, .26, .075, .02,.02,.044, .7, 1,  1.05],
+  brisk:  [1,  1.05,1.15, .2,  .075, .02,.02,.044, .7, 1,  1.05],
   easy:   [.97,1,   .85,  0,   .015, 0,  .1, .054, 1,  1,  1],
-  stroll: [.84,.94, .6,  -.06,-.045, .02,.25,.066,1.15,.7, .85],
-  slouch: [.9, .96, .45,  .08, .11, -.2, .17,.062, .9, .6, .7],
+  stroll: [.84,.94, .75, -.06,-.045, .02,.25,.066,1.15,.7, .85],
+  slouch: [.9, .96, .65,  .08, .11, -.2, .17,.062, .9, .6, .7],
   spring: [1,  1,   1.3,  .16,-.02,  .05,.05,.05,  .9,2.2, 1.25],
-  march:  [1,  1.08,1.6, -.08,-.06,  .05,0,  .05,  .5, .8, 1.15],
+  march:  [1,  1.08,1.4, -.08,-.06,  .05,0,  .05,  .5, .8, 1.15],
   swing:  [.94,1,   .85,  .05,-.03,  .03,.03,.024,1.9, .9, 1],
-  shuffle:[.86,.74, .4,   .32, .13,  .1, .2, .076,1.1, .35,.35],
+  shuffle:[.86,.74, .5,   .32, .13,  .1, .2, .076,1.1, .35,.35],
 } as const satisfies Record<string,Row>
 
 export function mannerOf(id:number,age:number,girth=1,cold=false):Manner{
@@ -40,5 +40,5 @@ export function mannerOf(id:number,age:number,girth=1,cold=false):Manner{
     // On snow they put the feet down flatter and further apart.
     toes:toes*own(),track:track*own()+.03*heavy+(cold?.008:0),sway:sway*own()+.7*heavy,bounce:bounce*own(),lift:lift*(cold?.8:1),
     limp:sore<(age>58?.14:.025)?side*(.45+.55*d()):0,
-    hands:way==='stroll'&&age>48&&hold<.5?'back':hold<pocket?'pockets':'free'}
+    hands:way==='stroll'&&age>58&&hold<.4?'back':hold<pocket?'pockets':'free'}
 }

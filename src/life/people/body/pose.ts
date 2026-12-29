@@ -9,12 +9,14 @@ import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb} from './clay.js'
 import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {EYES,headPivot} from './head.js'
-import type {Look} from './look.js'
+import type {Bottom,Look,Top} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
 
 /** Height of the joint of the toes above the ground, and how far it is ahead of the ankle. */
 const HIP=hip[1],LEG=.88,TOE=.02
 const sides=[-1,1]
+/** Clothes with pockets for the hands. */
+const jackets:ReadonlySet<Top>=new Set<Top>(['jacket','puffer','coat','parka','raincoat','work','hoodie','uniform']),trousers:ReadonlySet<Bottom>=new Set<Bottom>(['jeans','wide','slim','shorts','work'])
 /** What a closed hand holds, out of the palm and down from the wrist, and where `reachArm` brings to a goal. */
 const FIST=[.025,.083] as const,REACHED=.051
 /** Where the palms go in metres, seen from the person: right, up and back. */
@@ -214,9 +216,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
   const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
-  // Cold and rain pull the shoulders up to the ears.
-  const hunch=.014*air.cold+.012*air.wet
-  transform(torso,0,headPivot[1]-HIP-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
+  // The shoulders of an adult hang and leave the neck free. Cold and rain pull them up to the ears.
+  const grown=ease((look.age-7)/9),hunch=.014*air.cold+.012*air.wet-.014*grown
+  transform(torso,0,headPivot[1]-HIP+.014*grown-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
   transform(torso,0,.505,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
   put(out,at,bones.torso,torso,0,HIP,0)
@@ -234,9 +236,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'
-  // Some keep their hands in their pockets on the way, and more of them in warm clothes.
-  const deep=walking&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
-  const behind=keep==='back'&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'
+  // Some keep their hands in their pockets on the way, and more of them in warm clothes. A skirt has none.
+  const jacket=jackets.has(look.top),pockets=jacket||trousers.has(look.bottom)&&look.top!=='dress'&&look.top!=='robe'
+  const deep=walking&&pockets&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
+  const behind=keep==='back'&&air.wet+air.cold<.3&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'
   stance.phone=stance.stick=stance.umbrella=null
   for(const s of sides){
     const i=s<0?0:1,on=limbs[i],step=s*swing
@@ -281,11 +284,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const load=laden&&!!(s<0?hands?.left:hands?.right)
     const forth=s*moving*Math.sin(gait-.3),after=Math.max(0,s*moving*Math.sin(gait-.75))*(load?.25:1)
     // The two never swing alike, and no arm keeps on in the same way.
-    const wide=(.32+.12*run)*arms*(1+.25*hurry)*(s===bias?1:.42+.5*((a>>>13)%8)/7)*(.86+.2*Math.sin(time*(.27+.03*(b%4))+s+beat))*(load?.3:1)
-    const swinging=.19+.08*other+(.07+elbows+.18*hurry)*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
+    const wide=(.4+.1*run)*arms*(1+.2*hurry)*(s===bias?1:.72+.24*((a>>>13)%8)/7)*(.92+.1*Math.sin(time*(.27+.03*(b%4))+s+beat))*(load?.3:1)
+    const swinging=.12+.06*other+(.04+elbows+.2*hurry)*stride+1.15*ease(run*1.6)+(.3+.2*own)*after+.045*sway*idle+.056*s*bias
     transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
-    let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
+    let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,raised=SHOULDER+hunch+.01,elbowOut=sitting?.22:.45,elbowBack=.35
     if(goal){
       // Things of an errand and a lead have a handle.
       curl=actor.routine||actor.dog?1.35:.5;share=reach
@@ -336,8 +339,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }else if(behind){goal=[s*.035*h,(hipY+(s===bias?.05:.015))*h,(.135*look.girth+.02*Number(s===bias))*h];palm=2.6;curl=.7;elbowOut=.55}
     else if(!load&&!robe&&!officer&&!costume&&!cycling&&(idle||deep)){
       share=deep?1:idle
-      const way=deep&&outer?s===bias||(a>>>9)%3?2:6:b%7
-      if((way===2||way===5&&s===bias)&&outer){goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h];palm=.2;curl=.95;elbowOut=.2;elbowBack=1}
+      const way=deep?s===bias||(a>>>9)%3?2:6:b%7
+      if((way===2||way===5&&s===bias)&&pockets){
+        // Behind the slanted mouth of a jacket pocket, or down beside the thigh and along with it.
+        goal=jacket?[s*.118*look.girth*h,(hipY-.045)*h,-.05*h]:[s*.14*look.girth*h,(hipY-.115)*h,(.05*step*moving-.022)*h]
+        palm=.2;curl=jacket?.95:.7;elbowOut=.75;elbowBack=.75
+      }
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
     }
@@ -347,12 +354,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         const fx=-e[4]*.318+e[12],fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
-      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack)
+      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,raised)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
         const {elements:e}=transform(relaxed[1],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
         const clear=(k:0|1|2)=>goal![k]+share*(e[k]*s*FIST[0]+e[4+k]*(FIST[1]*palmed-REACHED))
-        reachArm(scaleOnly,torso,s,[clear(0),clear(1),clear(2)],h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack)
+        reachArm(scaleOnly,torso,s,[clear(0),clear(1),clear(2)],h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,raised)
       }
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }

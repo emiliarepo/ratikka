@@ -17,12 +17,12 @@ function aim(out:Matrix4,a:Vector3,b:Vector3,size:number){
 /**
  * Bend one arm so that the palm meets a point in metres in the person's own frame:
  * right, up, and forward along negative z. A point out of reach gets a straight arm.
- * The elbow points down, and as far `out` and `back` as that.
+ * The elbow points down, and as far `out` and `back` as that. The `shoulder` is so high above the hips.
  */
-export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [number,number,number],size:number,width:number,upper:Matrix4,fore:Matrix4,out=.6,back=.35){
+export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [number,number,number],size:number,width:number,upper:Matrix4,fore:Matrix4,out=.6,back=.35,shoulder=.414){
   const e=base.elements
   right.set(e[0],e[1],e[2]).normalize()
-  from.set(side*.189/width,.414,0).applyMatrix4(torso)
+  from.set(side*.189/width,shoulder,0).applyMatrix4(torso)
   goal.set(at[0]/size,at[1]/size,at[2]/size).applyMatrix4(base)
   along.subVectors(goal,from)
   const a=UPPER*size,b=FORE*size,d=Math.min(along.length(),(a+b)*.998)
