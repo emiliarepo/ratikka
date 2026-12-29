@@ -89,3 +89,30 @@ def test_a_margin_under_one_texel_keeps_the_track_edge_in_both_directions():
     ids = np.array([[TRAM, ROAD]], 'u1')
     assert _cuts(scan, ids)[0, 0] == 6
     assert _cuts(scan[:, ::-1], ids[:, ::-1])[0, 0] == _STEPS+1-6
+
+
+def test_close_only_unmarked_gaps_up_to_a_metre_between_track_beds():
+    from compiler.layout import GROUND
+    from compiler.space import bed_margins
+    for gap in (1, 2, 3, 4):
+        strip = np.array([[TRAM, *([GROUND]*gap), TRAM]], 'u1')
+        for view in (strip, strip.T):
+            expected = np.full_like(view, TRAM) if gap <= 3 else view
+            np.testing.assert_array_equal(bed_margins(view), expected)
+    for surface in (GRASS, ASPHALT_WALK):
+        marked = np.array([[TRAM, GROUND, surface, TRAM]], 'u1')
+        np.testing.assert_array_equal(bed_margins(marked), marked)
+
+
+def test_apron_edge_keeps_a_wide_walk_and_the_lawn():
+    from compiler.layout import CONCRETE, GROUND, PAVE, ROAD
+    from compiler.space import paving_edges
+    ground = np.array([[ROAD, PAVE, CONCRETE, CONCRETE],
+                       [ROAD, PAVE, PAVE, CONCRETE],
+                       [ROAD, GROUND, GRASS, GRASS],
+                       [ROAD, GRASS, GRASS, GRASS]])
+    expected = ground.copy()
+    expected[0, 1] = CONCRETE
+    expected[2, 1] = PAVE
+    assert np.array_equal(paving_edges(ground), expected)
+    assert np.array_equal(paving_edges(ground.T), expected.T)

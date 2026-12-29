@@ -476,3 +476,48 @@ def test_quay_walk_keeps_the_seabed_out_of_the_paving():
     inland = sh.STRtree([sh.LineString([(106.8, -16), (106.8, -9)])])
     assert np.array_equal(relief.quay_walks(h, paint, inland, at_grade, 100, -20), h)
     assert np.array_equal(relief.quay_walks(h, paint, path, ~at_grade, 100, -20), h)
+
+
+def test_lawn_bank_rounds_a_run_but_keeps_path_verge_and_fixed_ground():
+    from compiler.layout import ASPHALT_CYCLE
+    paint = np.full((29, 33), GRASS)
+    paint[9] = ASPHALT_CYCLE
+    h = np.tile(np.clip(np.arange(29.)-11, 0, 3)[:, None]*.8, (1, 33))
+    free = np.ones_like(h, bool)
+    free[:, :8] = False
+    out = relief.lawn_banks(h, paint, free)
+    assert out[11, 20] > h[11, 20] and out[14, 20] < h[14, 20]
+    assert np.abs(out-h).max() <= .200001
+    assert np.array_equal(out[:11], h[:11])
+    assert np.array_equal(out[:, :9], h[:, :9])
+    assert np.array_equal(relief.lawn_banks(h/2, paint, free), h/2)
+    assert np.array_equal(relief.lawn_banks(h, np.full_like(paint, GRASS), free), h)
+
+
+def test_quay_uses_the_slope_of_the_cap_and_leaves_water_and_carriageway_alone():
+    from compiler.layout import STONE
+    h = np.full((12, 12), 3.)
+    h[:, :3] = -1.6
+    h[7, 4] = 4.
+    paint = np.full(h.shape, STONE)
+    paint[4] = ROAD
+    edge = ['q', 1, [103, 3.1, 20], [103, 3.3, 30]]
+    out = relief.quay_apron(h, paint, [edge], 100, 20)
+    assert out[5, 4] == pytest.approx(3.04)
+    assert out[7, 4] == 4.
+    assert np.array_equal(out[:, :3], h[:, :3])
+    assert np.array_equal(out[:, 6:], h[:, 6:])
+    assert np.array_equal(out[4], h[4])
+    assert np.array_equal(relief.quay_apron(h[:, 2:], paint[:, 2:], [edge], 102, 20), out[:, 2:])
+
+
+def test_quay_first_water_cell_can_cover_a_dry_vertex_but_not_raise_the_seabed():
+    from compiler.layout import SOIL, WATER
+    h = np.full((7, 7), 3.)
+    h[:, :2] = -1.6
+    paint = np.full(h.shape, SOIL)
+    paint[:, :3] = WATER
+    edge = ['q', 1, [2, 3.1, 0], [2, 3.1, 6]]
+    out = relief.quay_apron(h, paint, [edge], 0, 0)
+    assert np.allclose(out[:, 2:4], 2.94)
+    assert np.array_equal(out[:, :2], h[:, :2])

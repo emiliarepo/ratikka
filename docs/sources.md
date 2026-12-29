@@ -444,3 +444,15 @@ The tree atlas takes its bark from `web/materials/bark.webp`. These photographs 
 Save the two downloads under those names in one folder. Run `python -m scripts.city_bikes FOLDER STAGE/city` to regenerate the client list and print omitted stations. Repeat after street or building changes. The script reads the packed ground and keeps the city files untouched.
 
 Each row follows a mapped street or path. On an open square it follows the paving edge and leaves a two-metre passage. Rows fit 4 to 24 docks within 25 m of the source point. A second search extends to 40 m along the same street. The script excludes platform and bridge footprints, rail access, Metro entrances, walls, vegetation and street furniture. The fitter also reserves the client-built Kalasatama pavilion and lift, the Tietotie street hall and the covered approaches on the Vuosaari branch. Helsinki Central’s east steps extend 2.91 m beyond the wall in [the station model](../src/town/landmarks/asema/wings.ts), so the approach starts at the foot of those steps.
+
+### Grass between tram tracks
+
+Where the street inventory does not record the finish, `compiler/overrides/grass_beds.json` supplies two grass reservations on line 15. The outlines follow the ends of the grass at paved crossings. The sides are estimated from the tracks and the April 2026 [Helsinki orthophoto](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi), © Helsingin kaupunki, kaupunkimittauspalvelut, CC BY 4.0. Mapped streets and paths keep priority. The photos are for inspection only.
+
+[Helsinki WMS](https://kartta.hel.fi/ws/geoserver/avoindata/wms) GetMap 1.1.1, `avoindata:Ortoilmakuva_2026_5cm`, JPEG, EPSG:3879.
+
+| Bounds | Pixels | SHA-256 |
+| --- | --- | --- |
+| 25496282,6679894,25496342,6679954 | 900 × 900 | `66bf6b12ceec6960ff0b7caab297855571b4df586a62cbec9b93692fed16fa76` |
+| 25496220,6679890,25496340,6680080 | 720 × 1140 | `4cbb00c8b08362e1c8982dfbe0f3e4c258560954a87044b5e2febbb51b527929` |
+| 25496040,6680040,25496280,6680280 | 720 × 720 | `1196feb0c86a6525ef5fce23383806049bf8c0a918f661efafbd407dd276fd13` |
