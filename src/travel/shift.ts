@@ -11,7 +11,12 @@ export interface ShiftSummary {
   readonly comfort: number
   readonly grade: 'A' | 'B' | 'C'
   readonly summaryLine: string
+  /** How much of the coffee arrived. */
+  readonly coffee: string
 }
+
+/** What the driver says about the share of a cup that is still in it. */
+export const coffeeArrived=(left:number)=>left>.995?'all the coffee arrived':left>.8?'most of the coffee arrived':left>.4?'half the coffee arrived':'the desk drank the coffee'
 
 type Handled = Pick<Cab, 's' | 'speed' | 'acceleration' | 'emergency' | 'slip'>
 
@@ -96,7 +101,7 @@ export class ShiftTracker {
     }
   }
 
-  summary(): ShiftSummary {
+  summary(left = 1): ShiftSummary {
     const stopsServed = this.served.size
     const penalty =
       this.hardBrakes * 8 +
@@ -114,7 +119,8 @@ export class ShiftTracker {
       slipSeconds: Math.round(this.slipSeconds * 10) / 10,
       comfort,
       grade,
-      summaryLine
+      summaryLine,
+      coffee: coffeeArrived(left)
     }
   }
 }

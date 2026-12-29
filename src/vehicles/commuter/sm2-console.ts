@@ -1,7 +1,7 @@
 import {cabKit,ENAMEL} from '../desk/kit.js'
 import {cabinet,seat,surround,type Nose,type Skin} from '../desk/console.js'
 import {coat,hook,lanyard} from '../desk/belongings.js'
-import {mug,visor} from '../desk/fittings.js'
+import {visor} from '../desk/fittings.js'
 import {cabMesh} from '../desk/trim.js'
 import {well} from '../desk/well.js'
 import {FLOOR,RAISED,trainWell} from './console.js'
@@ -27,7 +27,7 @@ export function sm2Cab(){
   })
   kit.use(0x9b9684,ENAMEL)
   kit.sheet(2,2,(i,j)=>[(i*2-1)*(side+.02),ceiling,j?back:0,.8])
-  cabinet(kit,-side,ASIDE-.8,floor,SHELF)(.36,()=>mug(kit),.4)
+  cabinet(kit,-side,ASIDE-.8,floor,SHELF)
   const nose:Nose={at:(x,y)=>front(x,y,.06),panes:[side-.02,side,side],foot:frame.sill+.02,side:frame.sill,top:frame.lintel,floor}
   const desk=well(kit,nose,{...trainWell,shelf:1.395,top:1.655,half:.84,aside:ASIDE,cowl:0x5a564b,inside:SHELF,edge:0x3c2f27})
   kit.on([ASIDE,0,0],0,()=>{

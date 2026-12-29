@@ -236,10 +236,12 @@ test('what is loose in a cab swings with the car, stays in its place and costs n
     camera.position.copy(cab.localToWorld(new Vector3(...cab.seat)))
     camera.updateMatrixWorld(true)
     const {position}=cab.geometry.attributes,rest=position.array.slice(),{things}=cab.loose
-    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['coat','coffee','cord','keys','paper'])
-    let s=ahead>0?100:300,speed=8*ahead,most=0
-    const live=(seconds:number,acceleration:number)=>{
+    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['coat','coffee','cord','keys','paper','stain'])
+    let s=ahead>0?100:300,speed=8*ahead,most=0,acceleration=0
+    const live=(seconds:number,asked:number)=>{
       for(let t=0;t<seconds;t+=1/60){
+        // As fast as the brake of a tram takes hold.
+        acceleration=speed?acceleration+Math.max(-1.1/60,Math.min(1.1/60,asked-acceleration)):0
         const next=Math.abs(speed)<.02&&acceleration*speed<=0?0:speed+acceleration/60
         s+=(speed+next)/120
         speed=next
@@ -251,14 +253,14 @@ test('what is loose in a cab swings with the car, stays in its place and costs n
     // Where the lowest point of the lanyard hangs, towards the driver, compared with rest.
     const keys=things.find(({loose})=>loose.slack==='keys')?.loose??assert.fail(),low=Array.from({length:keys.to-keys.from},(_,i)=>keys.from+i).reduce((a,b)=>rest[a*3+1]<rest[b*3+1]?a:b)
     live(6,0)
-    live(1.2,-1.2*ahead)
+    live(1.5,-1.2*ahead)
     const swung=position.getZ(low)-rest[low*3+2]
     assert.ok(swung<-.02&&swung>-.12,`cab ${end}: the keys swing by ${swung} m when the tram brakes`)
     assert.ok(most>.001&&most<.014,`cab ${end}: the coffee moves by ${most} m`)
     // It stands, and by and by only the paper moves in the draught.
     live(6,-1.2*ahead)
     live(60,0)
-    for(const thing of things)if(thing.loose.slack!=='paper')assert.ok(!thing.settle(1,0),`cab ${end}: the ${thing.loose.slack} never comes to rest`)
+    for(const thing of things)if(thing.loose.slack!=='paper')assert.ok(!thing.settle(cab.loose),`cab ${end}: the ${thing.loose.slack} never comes to rest`)
     lookThrough(null)
     for(const [i,at] of rest.entries())assert.ok(Math.abs(position.array[i]-at)<1e-6,'nothing stays where it swung')
     assert.equal(springs.car.loads.size,0)

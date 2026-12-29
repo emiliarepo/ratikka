@@ -3,6 +3,7 @@ import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
 import {heldUpright} from './sight.js'
 import {Limb,grasps,tipOf,type Grasp} from './reach.js'
+import type {Coffee} from '../../core/coffee.js'
 import type {Springs} from '../springs.js'
 
 const {clamp,lerp}=MathUtils
@@ -55,7 +56,7 @@ class Driver{
   /** The switch that the player pointed at. */
   wanted?:Part
 
-  sit(cab?:Cab,camera?:PerspectiveCamera,springs?:Springs){
+  sit(cab?:Cab,camera?:PerspectiveCamera,springs?:Springs,coffee?:Coffee){
     const tall=heldUpright(camera?.aspect??1)
     this.camera=camera
     if(cab!==this.cab||springs!==this.springs){
@@ -68,6 +69,7 @@ class Driver{
       this.springs=springs
       if(cab)springs?.shake(cab.loose,cab)
     }
+    if(cab)cab.loose.poured=coffee
     if(cab===this.cab&&tall===this.tall)return
     for(const {errands} of this.hands)for(const {part} of errands.splice(0))this.leave(part)
     this.cab?.look(false,false)
@@ -239,8 +241,8 @@ export const driver=new Driver()
 
 const local=new Vector3()
 let car:Object3D|null=null,cabs:Cab[]=[]
-/** Say which vehicle has the camera in one of its cabs, how fast it goes, how long the last picture was ago, and the springs that shake what is loose in the cab. */
-export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0,springs?:Springs){
+/** Say which vehicle has the camera in one of its cabs, how fast it goes, how long the last picture was ago, the springs that shake what is loose in the cab, and the coffee of whoever drives the trip. */
+export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0,springs?:Springs,coffee?:Coffee){
   if(next!==car){
     car=next
     cabs=[]
@@ -251,6 +253,6 @@ export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,sp
   // A vehicle has a cab at each end. The eye is in the one where it is behind the desk.
   const far=(cab:Cab)=>cab.worldToLocal(local.copy(eye)).distanceToSquared(side.fromArray(cab.seat))
   for(const cab of cabs)cab.updateWorldMatrix(true,false)
-  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera,springs)
+  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera,springs,coffee)
   driver.live(eye,dt,speed)
 }

@@ -1,7 +1,8 @@
 import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
-import {BLACK,GREY,cup,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip} from '../desk/fittings.js'
+import {BLACK,GREY,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip} from '../desk/fittings.js'
 import {coat,extinguisher,lanyard} from '../desk/belongings.js'
+import {coffee,paperCup} from '../desk/cup.js'
 import {consoles} from '../desk/knees.js'
 import {legend} from '../desk/legends.js'
 import {tile} from '../desk/switches.js'
@@ -44,9 +45,9 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   })
   const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>desk.on(x,v,()=>kit.control(action,{travel:[0,0,-.0022]},draw))
   for(const x of [-1,1])kit.on([x*articPanel.step/2,panel.y,panel.z],-panel.lean,()=>column(kit))
-  const plate=(x:number,w:number)=>desk.on(x,.48,()=>{
+  const plate=(x:number,v:number,w:number,h:number)=>desk.on(x,v,()=>{
     kit.use(BLACK,SMOOTH)
-    kit.slab(w,.118,.007,[[0,-.002,.4],[0,.0008],[.0009,.0016]])
+    kit.slab(w,h,.007,[[0,-.002,.4],[0,.0008],[.0009,.0016]])
   })
   // The doors of each side have their round buttons, and two knobs beside them. On the right the hand on the buttons is in sight, on the left the lever is in the way.
   for(const [side,near,doors,knobs] of [[1,.562,.72,.25],[-1,.722,.27,.75]] as const){
@@ -63,14 +64,14 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     })
   }
   desk.on(.688,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
-  plate(.785,.12)
-  for(const [x,v] of [[.692,.8],[.747,.26]] as const)push('bell',x,v,()=>key(kit,0x26292b,legend.bell,.027))
-  for(const [x,v,sign] of [[.747,.7,legend.speak],[.785,.26,legend.warn],[.785,.7,legend.heat],[.823,.26,legend.light],[.823,.7,legend.sand]] as const)
+  plate(.785,.25,.12,.08)
+  push('bell',.747,.14,()=>key(kit,0x26292b,legend.bell,.027))
+  for(const [x,v,sign] of [[.747,.36,legend.speak],[.785,.14,legend.warn],[.785,.36,legend.heat],[.823,.14,legend.light],[.823,.36,legend.sand]] as const)
     desk.on(x,v,()=>key(kit,0x26292b,sign,.027))
   desk.on(.872,.22,()=>ignition(kit))
   desk.on(.872,.74,()=>round(kit,amber,.0105))
   desk.on(.94,.5,()=>handset(kit,[.045,-.05,-.02]))
-  plate(-.537,.043)
+  plate(-.537,.48,.043,.118)
   push('reverse',-.537,.7,()=>key(kit,0x26292b,legend.turn,.027))
   push('bell',-.537,.26,()=>key(kit,0x26292b,legend.bell,.027))
   desk.on(-.88,.55,()=>slip(kit,.062,.037,legend.slip))
@@ -102,8 +103,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     reach(2,2,()=>key(kit,0x26292b,legend.light,.036))
     for(const [i,colour] of [white,amber,white].entries())reach(i,3,()=>key(kit,colour,undefined,.034))
   })
-  // On the ledge behind the right wing, before the pillar.
-  kit.on([.9,1.36,.6],0,()=>cup(kit),.7)
+  coffee(kit,paperCup,desk.spot(.706,.9),{at:[.085,1.3438,.907],slope:.1},.5)
   kit.on([.36,1.345,.95],-Math.PI/2+.05,()=>kit.rest('desk',.12))
   // The running sheet lies on a mat on the ledge below the screens.
   kit.on([0,1.3422,.907],-Math.PI/2+.1,()=>{

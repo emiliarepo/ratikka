@@ -26,6 +26,8 @@ export interface DrivenCar {
   signals?:number
   /** Stops that ended with a jerk, counted since the vehicle was taken over. */
   rough?:number
+  /** The share of a cup that the driver has left. */
+  coffee?:number
 }
 
 /** Leaving up to half a minute early or two minutes late counts as on time. */
@@ -40,10 +42,12 @@ export interface ShiftResult {
   readonly excused:number
   /** Signals passed at stop. Each costs ten points. */
   readonly signals:number
+  /** The share of all the coffee of the shift that arrived. */
+  readonly coffee:number
 }
 
 const zero=()=>({leg:0,next:0,stand:-1,left:-1,opened:false,served:0,passed:0,timed:0,punctual:0,
-  harsh:0,rough:0,braking:false,moving:0,fast:0,slip:0,signals:0,excused:0,late:0,over:false})
+  harsh:0,rough:0,braking:false,moving:0,fast:0,slip:0,signals:0,excused:0,late:0,cups:0,coffee:0,over:false})
 type Tally=ReturnType<typeof zero>
 
 /** The driver's side of a vehicle duty: which trip is next and how well it goes. */
@@ -129,6 +133,8 @@ export class DriverShift{
     if(stop!==count-1)return
     // A terminus has no departure to judge, only the arrival. Early is fine.
     this.judge(clock,this.leg.arrive[stop],-Infinity)
+    t.cups++
+    t.coffee+=car.coffee??1
     if(!this.onward)t.over=true
   }
   result():ShiftResult{
@@ -138,7 +144,7 @@ export class DriverShift{
     const smooth=stops?clamp(1-(t.harsh*1.5+t.slip*.2+t.rough*.3)/stops,0,1):0
     const speed=t.moving?clamp(1-2*t.fast/t.moving,0,1):0
     return {score:Math.max(0,Math.round(40*onTime+25*smooth+20*doors+15*speed)-10*t.signals),onTime:[t.punctual,t.timed],doors:[t.served,stops],
-      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals}
+      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals,coffee:t.cups?t.coffee/t.cups:1}
   }
   save(){return {legs:this.legs,tally:{...this.t},...this.trouble&&{trouble:this.trouble.save()}}}
   /** A damaged or older record ends the shift, never the trip. */

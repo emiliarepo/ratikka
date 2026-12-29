@@ -2,6 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
 import {BLACK,GREY,SEAL,bezel,screw} from './fittings.js'
 import {cord,hook} from './belongings.js'
+import type {Spot} from './cup.js'
 import {footwell} from './footwell.js'
 
 /** The inside of the front of a vehicle, in metres from its tip. */
@@ -67,7 +68,9 @@ export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width,aside=0}:Fi
     return [aside+x,y0+(y1-y0)*v,z0+(z1-z0)*v+sweep(x)]
   }
   const on=(x:number,v:number,draw:()=>void)=>kit.on(place(x,v),-LEAN,draw,-Math.sign(x)*Math.atan(SWEEP))
-  return {place,on,cheek,aside,width}
+  /** The same place, for a cup to stand there. */
+  const spot=(x:number,v:number):Spot=>({at:place(x,v),slope:Math.PI/2-LEAN,turn:-Math.sign(x)*Math.atan(SWEEP)})
+  return {place,on,spot,cheek,aside,width}
 }
 export type Bench=ReturnType<typeof bench>
 /** A cabinet beside the desk, from the edge of the desk to the wall, with a rubber mat on its top. */
@@ -77,8 +80,6 @@ export function cabinet(kit:CabKit,from:number,to:number,floor:number,colour:num
   kit.sheet(2,rows.length,(i,j)=>[i?to:from,...rows[j]])
   kit.use(BLACK,RUBBER)
   kit.on([(from+to)/2,1.332,.47],-Math.PI/2+.24,()=>kit.block(to-from-.12,.15,.004,.001,.02))
-  /** Stand something on the mat, by how far it is from the middle. */
-  return (x:number,draw:()=>void,turn=0)=>kit.on([(from+to)/2+x,1.337,.47],0,draw,turn)
 }
 export function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
   const n=28,rows=[0,.2,.72,.74,.78,.9,.92,.96,1]
