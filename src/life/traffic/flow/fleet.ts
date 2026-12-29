@@ -6,8 +6,8 @@ import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
-import {contactShade,dress} from '../../../render/dress.js'
-import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
+import {contactShade} from '../../../render/dress.js'
+import {initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
@@ -21,7 +21,8 @@ import {CLOSE,rolling} from './rolling.js'
 const glass=0x5d717c
 function van(near:boolean){
   const h=new Hull(),w=1.01
-  h.side([[-2.62,.25,.93],[-2.66,.6,.97],[-2.5,1.02,w-.02],[-2.1,1.15,w-.03],[2.62,1.15,w-.03],[2.66,.4,w-.02],[2.6,.25,.95]],white)
+  h.side([[-2.62,.25,.93],[-2.67,.69,w-.01],[2.67,.69,w-.01],[2.62,.25,.95]],rubber)
+  h.side([[-2.65,.69,w-.02],[-2.52,1.04,w-.02],[-2.1,1.15,w-.03],[2.64,1.15,w-.03],[2.66,.69,w-.02]],white)
   h.side([[-2.12,1.14,w-.06],[-1.5,2.08,.84],[2.5,2.1,.86],[2.62,1.14,w-.06]],white,[glass])
   if(!near)return h.geometry()
   for(const s of [-1,1]){
@@ -117,6 +118,7 @@ export function createFleet(glide?:Glide){
   const paint=paintwork()
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color(),plain=new T.Color(0xffffff),smoke=new T.Color(0x577483),amber=new T.Color(0xff9a1c)
+  const carPane=windscreen(.72),pane=windscreen(.6,false),busPane=windscreen(.88,false),panes=new Set<T.Material>([carPane,pane,busPane])
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string,shade=false){
     let mesh=make(size)
     const owners:number[]=[]
@@ -125,7 +127,7 @@ export function createFleet(glide?:Glide){
       m.name=name;m.count=0;m.frustumCulled=false;m.matrixAutoUpdate=false;m.castShadow=shade
       // Before the panes in front of it.
       if(name==='far side')m.renderOrder=-1
-      m.receiveShadow=material===paint
+      m.receiveShadow=material===paint||!initialLevel.compact&&panes.has(material)
       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
       m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage)
       group.add(m)
@@ -173,8 +175,6 @@ export function createFleet(glide?:Glide){
   const fine=[...coachworks.map((s,i)=>crowd(coachwork(s,true),paint,12,'car '+i+' close',true)),
     ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
       .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
-  const glazing=(opacity:number,finish=carGlass)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:finish===clearGlass?0x39464d:0x96a6b0}),{},finish)
-  const pane=glazing(.66),busPane=glazing(.08,clearGlass),carPane=windscreen()
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
@@ -182,7 +182,7 @@ export function createFleet(glide?:Glide){
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
-  const gloom=contactShade()
+  const gloom=contactShade(1.32)
   const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   patch.setAttribute('color',new T.Float32BufferAttribute([0,0,.85,1,0,.85,0,1,.85,1,1,.85],3))
   // Further away the open space under a body is all in the dark.
@@ -208,6 +208,8 @@ export function createFleet(glide?:Glide){
       rims[+steel].add(at.x+c*w+s*along,at.y+q*r-p*z,at.z-s*w+c*along,(side<0?yaw+Math.PI:yaw)+(z===axles[0]?steer:0),side<0?metres/r-pitch:pitch-metres/r,size,size,plain,size)
     }
   }
+  // By day only the line of daylight at the top of a headlamp is lit. The rest is glass with a bowl behind it.
+  let slim=1
   /** Lamps at one end of a round body. They look a little to the side. */
   function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number,blur=-1){
     // On a light shape they lie flat on its ends, and grow to one patch each.
@@ -216,7 +218,7 @@ export function createFleet(glide?:Glide){
     const put=(side:number,w:number,l:number,h:number,sx:number,sy:number,ink:T.Color)=>
       light.add(x-s*l*dir+c*w*side,y+h+Math.sin(pitch)*l*dir,z-c*l*dir-s*w*side,yaw-side*dir*turn,0,sx,sy,ink)
     for(const side of [-1,1]){
-      put(side,w,l,h,wide*glare,high*glare,ink)
+      put(side,w,l,h,wide*glare,high*glare*(dir>0?slim:1),ink)
       if(side!==signal)continue
       // The indicator is the outer end of a wide lamp, and the foot of a tall one.
       const out=wide>.6?.3*wide*.36:0
@@ -240,7 +242,7 @@ export function createFleet(glide?:Glide){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=type==='artic'?pulled:axles[shape]
       ink.set(type==='car'?carColours[h%carColours.length]:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      register(ink,h)
+      register(ink,h,axles[shape].axles)
       const close=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach),level=a.d<150*150?0:1,body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
         (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
         if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
@@ -297,13 +299,14 @@ export function createFleet(glide?:Glide){
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const litLens=T.MathUtils.smoothstep(night,.04,.45)
+      const litLens=T.MathUtils.smoothstep(night,.04,.45),dull=night<=.04&&!a.braking
+      slim=.3+.7*litLens
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
         ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
         lamp(front,x,a.y,z,a.yaw+bend,pitch,1,glare,signal)
         ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518).multiplyScalar(1+6*litLens)
-        lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
+        if(!dull||signal)lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
         if(a.braking&&type==='car')third(a,shape,pitch,1)
         return
       }

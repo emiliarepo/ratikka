@@ -223,14 +223,15 @@ test('door seams run from sill to window without a dent below the shoulder',()=>
         const ray=new Raycaster(new Vector3(side*2,y,z),new Vector3(-side,0,0))
         const hit=ray.intersectObject(mesh)[0]
         assert.ok(hit?.face)
-        return geometry.attributes.color.getX(hit.face.a)<.1?hit.distance:undefined
+        // The strip of paint that carries a gap has a mark of its own, and the sill is dark.
+        return geometry.attributes.uv.getX(hit.face.a)===3||geometry.attributes.color.getX(hit.face.a)<.1?hit.distance:undefined
       }
       // Scan between the arches below the handles, then follow each gap vertically.
       const seams:number[]=[]
       for(let z=car.axles[0]+car.r+.1;z<car.axles[1]-car.r-.1;z+=.01){
         if(gap(z,car.belt-.29)){
-          seams.push(z)
-          z+=.02
+          seams.push(z+.01)
+          z+=.04
         }
       }
       assert.equal(seams.length,3)
@@ -293,11 +294,13 @@ test('the panel van has two small rear windows, solid cargo sides and clear fron
 test('a plate and its dirt travel with the colour and belong to nobody',()=>{
   const dye=new Color(0x235786),plates=new Set<string>()
   for(let i=0;i<400;i++){
-    const ink=register(dye.clone(),Math.imul(i+1,0x9e3779b1)>>>0),code=[ink.r,ink.g,ink.b].map(v=>Math.floor(v/2))
-    assert.ok(code[0]>=1&&code[0]<=12**3&&code[1]>=0&&code[1]<100&&code[2]>=1&&code[2]<=7)
+    const ink=register(dye.clone(),Math.imul(i+1,0x9e3779b1)>>>0,[-1.46,1.42]),code=[ink.r,ink.g,ink.b].map(v=>Math.floor(v/2))
+    assert.ok(code[0]>=1&&code[0]<=12**3&&code[1]%100<100&&code[2]%8>=1&&code[2]%8<=7)
+    // The axles come back to the nearest 12 cm.
+    assert.deepEqual([Math.floor(code[1]/100)/8-10,Math.floor(code[2]/8)/8-10],[-1.5,1.375])
     // What the buffer keeps of the colour is as good as eight bits.
     ;[dye.r,dye.g,dye.b].forEach((v,k)=>assert.ok(Math.abs(Math.fround([ink.r,ink.g,ink.b][k])-2*code[k]-v)<1/512))
-    plates.add(code.slice(0,2).join())
+    plates.add([code[0],code[1]%100].join())
   }
   assert.ok(plates.size>390)
 })

@@ -36,10 +36,9 @@ export function passingGlass(player:Car|undefined,traffic:readonly {train:Car;di
 /** March the reflected ray through four-metre cells. Intersect the actual
  * plane inside a cell before laying out bays in world metres. The grid
  * locates the wall but never becomes the coordinate system of its paint. */
-const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
+const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun,road]:[V3,V3,V3,V3,V3])=>{
   const {map,centre}=streetImage,one=float(1)
   const day=smoothstep(-.13,.14,sun.y).toVar(),dark=one.sub(day)
-  const road=sky.mul(vec3(.13,.135,.14))
   const result=mix(road,sky,smoothstep(-.11,.055,r.y)).toVar()
   const range=length(p.sub(cameraPosition)).toVar()
   // On compact steps a distant window is only a few pixels wide. Fade its
@@ -138,4 +137,8 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
   })
   return result
 })
-export const houseView=opposite(true),vehicleView=opposite(false)
+const seenFrom=(vehicles:boolean)=>{
+  const view=opposite(vehicles)
+  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)))=>view(p,r,sky,sun,road)
+}
+export const houseView=seenFrom(true),vehicleView=seenFrom(false)
