@@ -9,6 +9,9 @@ export type Detail=0|1|2
 export const hip:XYZ=[.092,.961,0],THIGH=.44,SHIN=.44,UPPER=.31,FORE=.267,ANKLE=.09
 /** How far the arms stand out while the body is modelled. */
 export const SPREAD=.3
+/** From the wrist to the knuckles and to the middle joints of the fingers, and the root of the thumb: out of the palm, down and back. */
+export const KNUCKLE=.08,TIPS=.112,THUMB:XYZ=[-.005,.016,-.022]
+export const handSize=({age,form}:Look)=>age<12?.9:lerp(1.02,.91,form)
 export const shoulderOf=({form,age,girth}:Look)=>(age<12?.137:lerp(.153,.132,form))+Math.max(0,girth-1)*.03
 const TORSO=hip[1]
 export const SHOULDER=.401
@@ -598,54 +601,84 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   }
 
   function hand(side:number){
-    const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side,colour=look.gloves===undefined?skin:ink(look.gloves),size=(young?.9:lerp(1.02,.91,look.form))
+    const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side,bare=look.gloves===undefined,colour=bare?skin:ink(look.gloves!),size=handSize(look)
     /** Palm to the body, thumb to the front, fingers down. */
     const put=(x:number,t:number,z:number):XYZ=>{const u=side*x*size,d=UPPER+FORE+t*size;return [side*joints+c*u+q*d,TORSO+SHOULDER+q*u-c*d,z*size-.006]}
-    const palm:Skin=[limb(side,'hand'),limb(side,'fingers'),0],bent:Skin=[limb(side,'hand'),limb(side,'fingers'),1],wrist:Skin=[limb(side,'fore'),limb(side,'hand'),.5]
     if(suit){paw(clay,suit,side,detail,put);return}
+    const on=(from:'fore'|'hand'|'fingers',to:'hand'|'fingers'|'tips'|'thumb',w:number):Skin=>[limb(side,from),limb(side,to),w]
+    const palm=on('hand','fingers',0),bent=on('hand','fingers',1),end=on('fingers','tips',1),thumb=on('hand','thumb',1)
     const ring=(t:number,x:number,rx:number,z:number,rz:number,m:number,skin:Skin,tone=1)=>Array.from({length:m},(_,i)=>{
       const a=i*2*Math.PI/m
       return clay.vertex(put(x+side*rx*Math.sin(a),t,z-rz*Math.cos(a)),shade(colour,tone),skin)
     })
     if(!near){
-      const m=detail?6:4,rows=[ring(-.045,0,.021,0,.026,m,[limb(side,'fore'),limb(side,'hand'),0]),ring(.03,0,.019,-.002,.04,m,palm),
-        ring(.085,-.004,.016,0,.039,m,[limb(side,'hand'),limb(side,'fingers'),.5])]
+      const m=detail?6:4,rows=[ring(-.045,0,.021,0,.026,m,on('fore','hand',0)),ring(.03,0,.019,-.002,.04,m,palm),
+        ring(.085,-.004,.016,0,.039,m,on('hand','fingers',.5))]
       if(detail){
         clay.sheet(rows,true)
         clay.lid(rows[2],put(-.006,.09,0),shade(colour,.68),bent)
         for(let i=0;i<5;i++){
-          const thumb=i===4,z=thumb?-.03:-.029+i*.019,t=thumb?.024:.077,r=thumb?.011:.0085
-          const x=thumb?-.008:-.003,tip=thumb?.077:[.137,.146,.141,.129][i],joint=thumb?palm:bent
-          const start=ring(t,x,r,z,r,4,joint,.82),end=ring(tip-.008,x-.015,r*.87,thumb?-.057:z,r*.87,4,joint)
-          clay.sheet([start,end],true)
-          clay.lid(end,put(x-.019,tip,thumb?-.057:z),colour,joint)
+          const first=i===4,z=first?-.03:-.029+i*.019,t=first?.024:.077,r=first?.011:.0085
+          const x=first?-.008:-.003,tip=first?.077:[.143,.152,.146,.131][i],far=first?thumb:end
+          const start=ring(t,x,r,z,r,4,first?palm:bent,.82),last=ring(tip-.008,x-.006,r*.87,first?-.057:z,r*.87,4,far)
+          clay.sheet([start,last],true)
+          clay.lid(last,put(x-.008,tip,first?-.057:z),colour,far)
         }
       }else{
-        rows.push(ring(.135,-.014,.012,0,.028,m,bent))
+        rows.push(ring(.135,-.008,.012,0,.028,m,end))
         clay.sheet(rows,true)
-        clay.lid(rows[3],put(-.018,.15,0),colour,bent)
+        clay.lid(rows[3],put(-.012,.15,0),colour,end)
       }
       return
     }
-    const rows=[ring(-.05,0,.022,0,.027,10,[limb(side,'fore'),limb(side,'hand'),0]),ring(-.005,0,.0205,0,.0275,10,wrist),ring(.025,.001,.0185,-.003,.034,10,palm),
-      ring(.055,0,.0165,0,.04,10,palm),ring(.082,-.001,.0125,.001,.0385,10,[limb(side,'hand'),limb(side,'fingers'),.3],.96)]
+    // Blood shows at the joints, and the palm is lighter than the back of the hand.
+    const red=bare?blend(skin,ink(0xb8604e),.3):shade(colour,.88),inner=bare?blend(skin,ink(0xd39a86),.42):colour,nail=blend(skin,ink(0xe6b8aa),.55)
+    const rows=([[-.05,0,.0215,0,.0265,on('fore','hand',0)],[-.012,0,.018,0,.0255,on('fore','hand',.5)],[.014,-.001,.0185,-.0035,.031,palm],[.036,-.002,.018,-.004,.0385,palm],
+      [.06,-.002,.0152,-.0005,.0405,palm],[.077,-.002,.0125,.0005,.0402,on('hand','fingers',.3)],[.09,-.004,.0085,.001,.0375,on('hand','fingers',.6)]] as const).map(([t,x,rx,z,rz,skin],j)=>Array.from({length:12},(_,i)=>{
+      const a=i*2*Math.PI/12,back=side*Math.sin(a),front=Math.cos(a),under=Math.max(0,-back)
+      // The ball of the thumb stands out beside a hollow, and the knuckles over the back.
+      const ball=.009*bump(t,.032,.02)*under*bump(front,.65,.45),hollow=.005*bump(t,.056,.02)*under*bump(front,-.1,.5),knuckle=j===5&&back>.4?.0022*Math.cos(front*9.4):0
+      const u=Math.sign(back)*Math.abs(back)**.82*rx-ball+hollow+knuckle,w=Math.sign(front)*Math.abs(front)**.86*rz
+      return clay.vertex(put(x+u,t-(j>4?.14*Math.abs(front+.1)*rz:0),z-w),shade(back>.2?blend(colour,red,j===5?.55:.06):blend(colour,inner,under),j===6?.7:1-.13*hollow/.005),skin)
+    }))
     clay.sheet(rows,true)
-    clay.lid(rows[4],put(-.002,.088,0),shade(colour,.8),palm)
-    const finger=(z:number,length:number,r:number,x0:number,t0:number,fan:number,curl:number,skin:Skin)=>{
-      let x=x0,t=t0,zz=z
-      const list:number[][]=[]
-      for(let j=0;j<4;j++){
-        const thin=r*[1,1.03,.9,.78][j]
-        list.push(ring(t,x,thin,zz,thin,5,skin,j===0?.86:1))
-        const bend=curl*[.1,.9,1.8,2.1][j]
-        x-=Math.sin(bend)*length/3.4;t+=Math.cos(bend)*length/3.4;zz+=fan*length/3.4
-      }
+    clay.lid(rows[6],put(-.004,.091,0),shade(colour,.5),bent)
+    /** A finger from its root: `way` is how much it goes down and back, and `bones` what carries each ring. */
+    const finger=([x,t,z]:XYZ,[down,over]:readonly [number,number],long:number,r:number,at:readonly number[],thick:readonly number[],bones:readonly Skin[],joint:number,curl:number)=>{
+      let last=0
+      const m=6,list=at.map((f,j)=>{
+        const step=(f-last)*long,bend=curl*(f>at[joint]?2.4:1),k=r*thick[j]
+        last=f
+        x-=Math.sin(bend)*step;t+=Math.cos(bend)*step*down;z+=Math.cos(bend)*step*over
+        const [cx,ct,cz]=[x,t,z]
+        const place=(u:number,w:number,on=0)=>put(cx+u*k*.94-Math.sin(bend)*on,ct+over*w*k+Math.cos(bend)*down*on,cz-down*w*k+Math.cos(bend)*over*on)
+        if(bare&&j===at.length-1)clay.of('hard',()=>{
+          // The nail lies on the last joint and ends at the tip.
+          const back=long*(1-f)
+          clay.sheet([-.45,.42].map(v=>[-1,0,1].map(w=>clay.vertex(place(v>0?w?.72:.93:w?.86:1.08,-side*w*(v>0?.56:.62),v*back),shade(nail,v>0?1.08:w?.88:1),bones[j]))),false)
+        })
+        return Array.from({length:m},(_,i)=>{
+          const a=i*2*Math.PI/m,back=side*Math.sin(a),front=Math.cos(a)
+          // It is dark where fingers touch, and creased over the joints.
+          const dark=1-.36*front*front*(1-f)**2-(j?0:.16)-(j===joint?.07:0)
+          return clay.vertex(place(back,front),shade(back>.2?blend(colour,red,j===joint?.6:j===at.length-1?.3:.05):blend(colour,inner,back<-.2?1:.3),dark),bones[j])
+        })
+      })
       clay.sheet(list,true)
-      clay.lid(list[3],put(x+Math.sin(curl)*.006,t-length/3.4+r*.5,zz-fan*length/3.4),shade(blend(colour,ink(0xe7a79a),look.gloves===undefined?.25:0),1.03),skin)
+      const f=1-last
+      // The tip is round.
+      const step=long*f*.62,k=r*thick[thick.length-1]*.66,far=bones[bones.length-1],bend=curl*2.4
+      x-=Math.sin(bend)*step;t+=down*step;z+=over*step
+      const tip=Array.from({length:m},(_,i)=>{const a=i*2*Math.PI/m,w=Math.cos(a)*k;return clay.vertex(put(x+side*Math.sin(a)*k*.9,t+over*w,z-down*w),blend(colour,red,.4),far)})
+      clay.sheet([list[list.length-1],tip],true)
+      clay.lid(tip,put(x-Math.sin(bend)*step*.5,t+down*step*.55,z+over*step*.55),blend(colour,red,.45),far)
     }
-    const long=[.073,.081,.076,.061]
-    for(let i=0;i<4;i++)finger(-.029+i*.0193,long[i],i===3?.0082:.0094,-.001,.078-.007*(i/3)**2,(i-1.4)*.03,.3+i*.05,bent)
-    finger(-.031,.061,.0114,-.007,.018,-.4,.34,palm)
+    for(const [i,[z,t,long,r]] of ([[-.0297,.078,.075,.0092],[-.0099,.082,.083,.0096],[.0099,.0785,.077,.0091],[.0285,.071,.062,.0079]] as const).entries()){
+      const joint=Math.min(.56,Math.max(.4,(TIPS-t)/long)),after=(k:number)=>joint+(1-joint)*k,fan=(i-1.4)*.045
+      finger([-.002,t,z],[Math.sqrt(1-fan*fan),fan],long,r,[0,joint*.7,joint,after(.26),after(.6),after(.83)],[1.03,.96,1.06,.95,.94,.85],
+        [on('hand','fingers',.7),bent,on('fingers','tips',.5),end,end,end],2,.07+.035*i)
+    }
+    finger([-.005,.012,-.02],[.82,-.57],.074,.0122,[0,.3,.56,.64,.74,.9],[1.15,1.06,.98,1.04,.95,.78],[on('hand','thumb',.35),thumb,thumb,thumb,thumb,thumb],3,.12)
   }
 
   function bag(){

@@ -3,9 +3,9 @@
 /** The bones that carry the body. Joints have a bone of their own at half the bend,
  * so that knees, elbows and hips keep their thickness. */
 export const bones={pelvis:0,torso:1,head:2,waist:3,neck:4} as const
-const perSide=12
-export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers'|'toe')=>
-  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers','toe'].indexOf(k)
+const perSide=14
+export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers'|'toe'|'tips'|'thumb')=>
+  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers','toe','tips','thumb'].indexOf(k)
 /** What hangs over both legs follows the leg that is furthest forward in front, and the one furthest back behind. */
 export const drape={front:5+2*perSide,back:6+2*perSide,frontLow:7+2*perSide,backLow:8+2*perSide} as const
 /** The irises, which look around, and the upper lids, which close over them. */
@@ -88,7 +88,7 @@ export interface Form {
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9100
+const MOST=9250
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
 const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
