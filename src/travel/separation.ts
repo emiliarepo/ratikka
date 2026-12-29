@@ -334,7 +334,7 @@ function observeWait<K extends object|string>(
   }
   const elapsed=wait.elapsed
   wait.elapsed+=dt
-  if(elapsed<30&&wait.elapsed>=30)room.onStall({...car})
+  if(elapsed<30&&wait.elapsed>=30)room.onStall(car)
 }
 
 // Feed the cab's own jerk-limited brake. The final bound also protects a
@@ -477,7 +477,6 @@ export class Separation{
   private readonly carPool:IndexedCar[]=[]
   private readonly live=new Map<string,TrafficEntry>()
   private readonly prevIds=new Set<string>()
-  private readonly tramScratch:Car & {flip?:boolean}={key:'',uid:'',s:0,speed:0,flip:false,stock:undefined}
   private group(key:string){
     let g=this.groups.get(key)
     if(!g)this.groups.set(key,g={cars:[],minS:Infinity,maxS:-Infinity})
@@ -809,9 +808,7 @@ export class Separation{
         // The timetable already keeps trains on time out of each other's way.
         if(train&&rail<Infinity&&(offTimetable(e)||leader&&offTimetable(leader)))rail=clearOfSwitches(this.table,e,rail)
         const tram=roadRoom&&this.stockFor?
-          (this.tramScratch.key=e.key,this.tramScratch.uid=e.uid,this.tramScratch.s=e.s,
-            this.tramScratch.speed=e.speed,this.tramScratch.flip=e.flip,this.tramScratch.stock=this.stockFor(e),
-            this.tramScratch):e
+          {key:e.key,uid:e.uid,s:e.s,speed:e.speed,flip:e.flip,stock:this.stockFor(e)}:e
         const road=roadRoom?.(tram)??Infinity
         const available=Math.min(rail,road)
         if(roadRoom&&road<=2&&e.active&&e.doors===0&&rail>road&&rail>.05){

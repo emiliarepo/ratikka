@@ -627,7 +627,8 @@ export class Session{
     for(let i=0;i<this.traffic.length;i++){
       const t=this.traffic[i]
       if(t.uid===this.controlled||t.uid===this.displaced)continue
-      trams.push(t)
+      if(t.parked||t.run.through||t.run.layover||t.stock!==undefined){trams.push(t);continue}
+      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54',stop:t.stop,service:t})
     }
     if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
@@ -698,13 +699,14 @@ export class Session{
     return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  private readonly dressed=new WeakMap<DutyRun,{key:string;flip:boolean|undefined;runStock:string|undefined;stock:Stock|SceneryStock;number:number;unchanged:boolean}>()
+  private readonly dressed=new WeakMap<DutyRun,{key:string;flip:boolean|undefined;rawNumber:number;runStock:string|undefined;restaurant:boolean|undefined;workStock:Stock|SceneryStock|undefined;stock:Stock|SceneryStock;number:number;unchanged:boolean}>()
   private baseDress(t:TrafficEntry){
-    const run=t.run
-    let cached=t.number===run.number?this.dressed.get(run):undefined
-    if(cached&&cached.key===t.key&&cached.flip===t.flip&&cached.runStock===run.stock)return cached
+    const run=t.run,rawNumber=numberFor(t)
+    let cached=this.dressed.get(run)
+    if(cached&&cached.key===t.key&&cached.flip===t.flip&&cached.rawNumber===rawNumber
+      &&cached.runStock===run.stock&&cached.restaurant===run.restaurant&&cached.workStock===run.work?.stock)return cached
     const route=this.routes[t.key]
-    let stock:Stock|SceneryStock='x54',number=numberFor(t),unchanged=false
+    let stock:Stock|SceneryStock='x54',number=rawNumber,unchanged=false
     if(run.work){stock=run.work.stock}
     else if(route.far){stock='kauko'}
     else if(route.vehicle==='sm5'){
@@ -717,8 +719,8 @@ export class Session{
       else if(mod(serial,3)!==0){stock='x34';number=403+mod(serial,70)}
       else{stock='valmet';number=71+mod(Math.floor(serial/3),42)}
     }else unchanged=true
-    cached={key:t.key,flip:t.flip,runStock:run.stock,stock,number,unchanged}
-    if(t.number===run.number)this.dressed.set(run,cached)
+    cached={key:t.key,flip:t.flip,rawNumber,runStock:run.stock,restaurant:run.restaurant,workStock:run.work?.stock,stock,number,unchanged}
+    this.dressed.set(run,cached)
     return cached
   }
   private scheduledStock(t:TrafficEntry):Stock|SceneryStock{

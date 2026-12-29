@@ -1,12 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom,type Point} from '../web/core/route.js'
-import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
-import {dutyDistance,Separation,type TrafficEntry} from '../web/travel/separation.js'
+import {bodySections,DutyTable,surfaceRoutes} from '../web/travel/duties.js'
+import {dutyDistance,Separation,type RoadTram,type TrafficEntry} from '../web/travel/separation.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {docking,shiftAt} from '../web/vehicles/commuter/coupling.js'
 import {trains,type TrainStock} from '../web/vehicles/train-type.js'
+import {lengths as x54Lengths} from '../web/vehicles/saloon/layout.js'
+import {createClearance} from '../web/life/traffic/clearance.js'
+import {overlaps} from '../web/life/traffic/index.js'
+import {Flow,type Body} from '../web/life/traffic/flow/index.js'
+import {Streets} from '../web/life/traffic/flow/streets.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import type {Way} from '../web/life/traffic/flow/map.js'
+import type {Site} from '../web/life/traffic/flow/lanes.js'
 
 const date='2026-12-14'
 const straight=(x:number,from:number,step:number,n:number)=>Array.from({length:n},(_,i):Point=>[x,0,from+i*step])
@@ -156,4 +164,89 @@ test('Session dress cache and 60 s Timetable window keep exact values across min
       assert.equal(redressed.number,shown.number)
     }
   }
+})
+
+test('advanceRoads keeps default stock x54 so curved tram occupancy sweeps ahead of a moving tram',()=>{
+  const {routes,table}=buildNetwork()
+  // Replace 12-0 with a 45 m radius circular arc so the articulated 1-second sweep reaches a bike 20 m ahead.
+  const R=45,step=2,n=501
+  const curve=Array.from({length:n},(_,i):Point=>{
+    const a=i*step/R
+    return [R*Math.sin(a),0,-R*(1-Math.cos(a))]
+  })
+  const curved=routesFrom({version:1,routes:{
+    '12-0':{line:'12',destination:'Töölö',length:1000,first:40,last:940,points:curve,speed:Array(n).fill(40),
+      stops:[stop('A','',40,1,'H1'),stop('B','',500,1,'H2'),stop('D','',940,1,'H5')]},
+  }})['12-0']
+  const testRoutes={...routes,'12-0':curved}
+  const clearance=createClearance(testRoutes,x54Lengths,bodySections,overlaps,a=>a.p)
+  const g=new Session(testRoutes,table)
+  let sent:readonly RoadTram[]=[]
+  g.roads={room:()=>Infinity,advance(_dt,trams){sent=trams}}
+  g.start({mode:'ride',key:'6-0',index:0,time:30058})
+  g.advance(1/60)
+  const tram=sent.find(t=>t.key==='12-0'&&!t.parked)
+  assert.ok(tram,'expected scheduled line 12-0 tram in road traffic')
+  assert.equal(tram.stock,'x54','default scheduled tram must carry explicit stock x54 for roads')
+  // Place a bicycle 20 m ahead of a moving tram at 6.775 m/s on the 45 m curve: occupied() must reject it.
+  const moving={...tram,speed:6.775}
+  const ahead=curved.pose(moving.s+20)
+  const bike={x:ahead.x,y:ahead.y,z:ahead.z,tx:ahead.tx,tz:ahead.tz,h:.93,w:.38}
+  assert.equal(clearance.occupied(moving,bike),true)
+})
+
+test('Streets.advance gives Flow a fresh bodies array so suspended underground catchUp is not mutated',t=>{
+  const way=(p:number[],rank:number,more:Partial<Way>={}):Way=>({p,rank,speed:rank===5?22:13,daily:rank===5?50000:9000,
+    oneway:false,forward:1,back:1,bridge:false,ring:false,...more})
+  const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+  const bounds=[-1500,-1500,1500,1500] as const
+  const town=()=>[
+    way([-1500,-300,1500,-300],5,{oneway:true,forward:2,back:0}),
+    way([1500,-320,-1500,-320],5,{oneway:true,forward:2,back:0}),
+    way([-1500,0,-600,0,0,0,400,0,1500,0],4),way([0,-250,0,0,0,300,0,1500],4),way([400,0,400,300,0,300],1),way([-600,0,-600,1500],4)]
+  const at=17.5*3600
+  const flowA=new Flow(build(town(),bounds),flat),flowB=new Flow(build(town(),bounds),flat)
+  const streets=new Streets(flowA,{})
+  const cyclist:Body={x:0,y:10,z:12,tx:0,tz:-1,h:.93,w:.38,speed:0,cycle:true}
+  let now=0
+  t.mock.method(performance,'now',()=>now+=20)
+  for(let i=0;i<75;i++){
+    const clock=at+i/10
+    const others=i<71?[cyclist]:[]
+    streets.others=others
+    streets.flow.underground(()=>streets.advance(.1,[],{x:0,z:20},clock))
+    // Reference feeds a fresh array directly to Flow.
+    flowB.underground(()=>flowB.advance(clock,0,20,others.slice(),[]))
+  }
+  streets.others=[]
+  streets.advance(.1,[],{x:0,z:20},at+7.5)
+  flowB.advance(at+7.5,0,20,[],[])
+  const a=flowA.visible(at+7.5,0,20).map(c=>({id:c.id,x:c.x,z:c.z,speed:c.speed})).sort((u,v)=>u.id-v.id)
+  const b=flowB.visible(at+7.5,0,20).map(c=>({id:c.id,x:c.x,z:c.z,speed:c.speed})).sort((u,v)=>u.id-v.id)
+  assert.deepEqual(a,b)
+})
+
+test('Session.dress cache follows changed run.number and entry.number',()=>{
+  const {routes,table}=buildNetwork()
+  // Line 4 uses short platforms where 644 -> valmet 73 and 643 -> x34 408.
+  const r6=routes['6-0']
+  const routes4={...routes,'4-0':Object.assign(Object.create(Object.getPrototypeOf(r6)),r6,{key:'4-0',line:'4'})}
+  const g=new Session(routes4,table)
+  const raw=table.at(30080).find(e=>e.key==='6-0')!
+  const run={...raw.run,key:'4-0',number:644}
+  const entry:TrafficEntry={...raw,key:'4-0',run,number:644,flip:false}
+  const first=g.dress(entry)
+  assert.equal(first.stock,'valmet')
+  assert.equal(first.number,73)
+  // Mutate run.number and entry.number on the same DutyRun object: cache must not serve stale valmet 73.
+  run.number=643
+  entry.number=643
+  const second=g.dress(entry)
+  assert.equal(second.stock,'x34')
+  assert.equal(second.number,408)
+  // Also test entry.number changing independently of run.number.
+  entry.number=644
+  const third=g.dress(entry)
+  assert.equal(third.stock,'valmet')
+  assert.equal(third.number,73)
 })

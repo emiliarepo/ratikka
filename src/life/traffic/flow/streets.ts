@@ -98,8 +98,8 @@ export class Streets {
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
     // A driver on a fast road can commit to a long crossing before either vehicle is in street view.
     const forecastR=this.flow.reach.fast+beyond,forecast=forecastR**2,far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
-    this.bodies.length=0
-    for(let i=0;i<this.others.length;i++)this.bodies.push(this.others[i])
+    // Flow.catchUp retains the bodies array across suspended underground steps, so pass a fresh array each step.
+    this.bodies=[...this.others]
     for(const t of trams){
       const route=this.routes[t.key],code=t.key.charCodeAt(0)
       if(code<48||code>57||!route)continue
