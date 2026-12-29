@@ -34,7 +34,7 @@
   {
     "name": "a merging bus yields to a stopped car denied the crossing",
     "file": "life/traffic/flow/index.js",
-    "from": "driver >= 0 && this.entries[b].some(entry => this.owns(driver, entry))",
+    "from": "driver >= 0 && c.v[driver] < .05 && this.entries[b].some(entry => this.owns(driver, entry))",
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped car without a clear crossing cannot take priority at a merge"

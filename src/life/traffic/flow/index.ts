@@ -1390,7 +1390,7 @@ export class Flow{
         // A stopped car waiting for that crossing cannot go before us.
         if(this.merge[t]&&c.v[j]<.05){
           const driver=this.crossingDriver(u)
-          if(driver>=0&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
+          if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
         }
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
         return false
@@ -1445,8 +1445,9 @@ export class Flow{
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05){
             this.waitingForCycle.set(this.id[i],o.id)
-            // Cross traffic may be the very reason the rider cannot leave.
-            if(o.waitingFor!==undefined&&!this.owns(i,t))this.barred[i]=3
+            // Give up priority only if the rider needs a conflicting approach to move.
+            if(o.waitingFor!==undefined&&!this.owns(i,t)&&
+              this.clash[t].some(u=>this.id[this.head[this.source[u]]]===o.waitingFor))this.barred[i]=3
           }
           return true
         }
