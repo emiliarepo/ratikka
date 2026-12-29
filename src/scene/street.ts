@@ -589,7 +589,7 @@ export class Neighbours{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
       }),
-      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
+      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside,focus)
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(gait&&game.walker&&game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow'))){
       const pose=playerPose(gait,game.walker),{hop=0,lean=0}=game.aside?.stumble??{}

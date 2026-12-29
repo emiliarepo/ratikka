@@ -281,26 +281,30 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     show()
     idle.back(geometry,now()-from)
   }
-  display.renderObject=(...args)=>{
-    const show=()=>{draw.apply(display,args)}
-    const [object,root,from,geometry,material]=args
+  display.renderObject=(object,root,from,geometry,material,group,lightsNode,clippingContext,passId)=>{
     // The sun's map draws the city in a material of its own.
     if(root===scene&&!display.preparing&&travels(object,geometry)){
       display.missed++
       return
     }
-    if(root!==scene||root.overrideMaterial)return show()
+    if(root!==scene||root.overrideMaterial){
+      draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId)
+      return
+    }
     if(from===camera&&display.behind?.hides(object))return
-    if(display.preparing)return show()
+    if(display.preparing){
+      draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId)
+      return
+    }
     if(!complete(object,material))return
     const drawnIn=look(object,material)
     if(!drawnIn)return
     if(drawnIn!==material){
-      args[4]=drawnIn
+      material=drawnIn
       display.makeshift()
     }
-    if(display.idle?.gone(geometry))comeBack(object,geometry,show)
-    else show()
+    if(display.idle?.gone(geometry))comeBack(object,geometry,()=>draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId))
+    else draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId)
   }
   display.render=function(root,view){
     const own=root===scene&&!scene.overrideMaterial

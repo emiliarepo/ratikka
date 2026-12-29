@@ -261,15 +261,17 @@ export function syncStaticLayer(group:Object3D){
   return layer
 }
 
+const defaultUpdateMatrixWorld=Object3D.prototype.updateMatrixWorld
+
 function update(o:Object3D,force:boolean){
-  if(o.updateMatrixWorld!==Object3D.prototype.updateMatrixWorld)return o.updateMatrixWorld(force)
+  if(o.updateMatrixWorld!==defaultUpdateMatrixWorld)return o.updateMatrixWorld(force)
   if(!o.visible){
     // Hand a moved parent's update on to the next visible frame.
     if(force)o.matrixWorldNeedsUpdate=true
     return
   }
   if(o.matrixAutoUpdate)o.updateMatrix()
-  const layer=staticLayers.get(o)
+  const {children}=o
   if(o.matrixWorldNeedsUpdate||force){
     if(o.matrixWorldAutoUpdate){
       if(o.parent)o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix)
@@ -280,17 +282,28 @@ function update(o:Object3D,force:boolean){
       staticBounds.delete(o)
       staticEntries.delete(o)
     }
+    const layer=staticLayers.get(o)
     if(layer)layer.dirty=true
-    force=true
-  }else if(staticSubtrees.has(o))return
-  else if(layer){
-    if(layer.dirty||layer.childCount!==o.children.length)syncStaticLayer(o)
-    const {dynamic}=layer
-    for(let i=0;i<dynamic.length;i++)update(dynamic[i],false)
+    if(!children.length)return
+    for(let i=0;i<children.length;i++)update(children[i],true)
     return
   }
-  const {children}=o
-  for(let i=0;i<children.length;i++)update(children[i],force)
+  if(!children.length)return
+  if(staticSubtrees.has(o))return
+  const layer=staticLayers.get(o)
+  if(layer){
+    if(layer.dirty||layer.childCount!==children.length)syncStaticLayer(o)
+    const {dynamic}=layer
+    for(let i=0;i<dynamic.length;i++){
+      const child=dynamic[i]
+      if(child.visible||child.updateMatrixWorld!==defaultUpdateMatrixWorld)update(child,false)
+    }
+    return
+  }
+  for(let i=0;i<children.length;i++){
+    const child=children[i]
+    if(child.visible||child.updateMatrixWorld!==defaultUpdateMatrixWorld)update(child,false)
+  }
 }
 
 /** Three walks the whole city before each pass, including models it then
