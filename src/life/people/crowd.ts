@@ -310,8 +310,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
     if(person.routine)(props??=errands(part))(standing(person),person,time,at.palms)
-    const pet=person.dog&&pets.get(id)
-    if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet.pet,!body.level)
+    const pet=person.dog&&pets.get(id)?.pet
+    if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet,!body.level)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
