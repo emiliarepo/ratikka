@@ -103,7 +103,7 @@ export function dropNodes({blade,bladeArm,seconds,wind}:CinemaUniforms,grains:Te
     const b=bead(p.add(.37),95,heavy.mul(one.sub(smoothstep(.0012,.0030,texel))),mix(.38,.1,ridge))
     // The rubber leaves a thin film in streaks, which dries at once.
     const streak=grain(vec2(at.y.mul(1.7),.37)).x.sub(.5).add(grain(vec2(at.y.mul(.41),.71)).y.sub(.5)).toVar()
-    const film=vec3(streak.mul(.35),streak,exp(gone.mul(-4.5)).mul(within).mul(.6))
+    const film=vec3(streak.mul(.05),streak.mul(.12),exp(gone.mul(-7)).mul(within).mul(.5))
     return select(c.z.greaterThan(.3),c,select(a.z.greaterThan(.02),a,select(b.z.greaterThan(.02),b,film)))
   })
   return raindrops

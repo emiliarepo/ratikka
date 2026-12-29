@@ -68,8 +68,8 @@ function mirrored(view:V3):V3{
       If(direct.greaterThan(.01),()=>{direct.mulAssign(streetShade(at))})
       // A sheet of paper that somebody has left behind the hood.
       const corner=abs(vec2(x.sub(.3).add(at.z.sub(.47).mul(.2)),at.z.sub(.47).sub(x.sub(.3).mul(.2)))).sub(vec2(.1,.06))
-      const paper=smoothstep(.003,-.003,max(corner.x,corner.y)).mul(step(.25,hood.x))
-      const albedo=mix(vec3(.05,.052,.055),vec3(.62,.6,.54),paper)
+      const paper=smoothstep(.007,-.007,max(corner.x,corner.y)).mul(step(.25,hood.x))
+      const albedo=mix(vec3(.05,.052,.055),vec3(.34,.33,.3),paper)
       light.addAssign(albedo.mul(sky.add(sunLight().mul(direct).mul(.5)).add(lampLight().mul(lamp.y.max(0)).mul(.4))).mul(openSky).mul(on).mul(glass))
     })
     const up=hood.z.sub(p.z).div(ray.z),over=p.y.add(ray.y.mul(up)).sub(hood.y).toVar(),beside=abs(p.x.add(ray.x.mul(up)).sub(aside)).toVar()
@@ -109,6 +109,5 @@ export function cabPane(opening:Opening){
   const mesh=new Mesh(geometry,steady(material,streetSun.edition))
   mesh.name='Cab pane'
   mesh.renderOrder=9500
-  mesh.visible=false
   return mesh
 }

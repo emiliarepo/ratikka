@@ -1,11 +1,12 @@
-import {DynamicDrawUsage,Mesh,Vector3,type BufferAttribute,type BufferGeometry,type Material} from 'three'
+import {CatmullRomCurve3,DynamicDrawUsage,Mesh,Vector3,type BufferAttribute,type BufferGeometry} from 'three'
+import type {CabMaterial} from './light.js'
 import {initialLevel} from '../../render/levels.js'
 import {CLOTH,SKIN,SMOOTH,cabKit,type CabKit,type Control,type Point} from './kit.js'
 
 type P=[x:number,y:number,z:number]
 const v=new Vector3(),from=new Vector3(),around=new Vector3()
-/** From the grip to the elbow, across, ahead and up. */
-const ELBOW:Point=[.01,-.38,-.03]
+/** Where the arm goes from the grip: to the right, ahead and up. */
+const WRIST:Point=[.004,-.1,.018],ELBOW:Point=[.12,-.326,-.002],SHOULDER:Point=[.23,-.516,.224],UP=new Vector3(0,0,1)
 /** A round bone from one joint to the next, thicker at one end. */
 type Bone=readonly [a:P,b:P,ra:number,rb:number,blend:number]
 const away=([ax,ay,az]:P,[bx,by,bz]:P,x:number,y:number,z:number,ra:number,rb:number)=>{
@@ -105,7 +106,7 @@ function weave():Net{
 }
 function hand(kit:CabKit){
   const {points,faces}=net??=weave()
-  kit.use(0xb9795a,SKIN,.25)
+  kit.use(0xb07a60,SKIN,.25)
   const first=points.map(at=>kit.vertex(at))[0]
   for(const [a,b,c] of faces)kit.face(first+a,first+b,first+c)
 }
@@ -118,41 +119,42 @@ function nail(kit:CabKit){
     return [x,y,.0026-x*x*62-y*y*22,i===0||i===4||j===0?.72:1]
   }),0)
 }
-/** The sleeve of the uniform, from the wrist to an elbow, with a shirt cuff under it. */
-function sleeve(kit:CabKit,elbow:Point){
-  const wrist:P=[0,-.097,.017],n=initialLevel.compact?18:30
-  const way:P=[elbow[0]-wrist[0],elbow[1]-wrist[1],elbow[2]-wrist[2]],long=Math.hypot(...way)
-  const ring=(t:number,a:number,r:number):P=>{
-    // The sleeve is flatter over the wrist and falls in folds towards the elbow.
-    const c=Math.cos(a),s=Math.sin(a),wide=r*(1+.17*Math.max(0,1-t*3))
-    return [wrist[0]+way[0]*t+c*wide,wrist[1]+way[1]*t+s*r*way[2]/long,wrist[2]+way[2]*t-s*r*way[1]/long]
-  }
+/** The sleeve of the uniform, from the wrist over the elbow to the shoulder, and the shirt cuff under it. */
+function sleeve(kit:CabKit){
+  const path=new CatmullRomCurve3([[-.008,-.02,.022],WRIST,ELBOW,SHOULDER].map(at=>new Vector3(...at as Point))),n=initialLevel.compact?18:30
+  const start=.1,at=new Vector3(),way=new Vector3(),side=new Vector3(),top=new Vector3()
   const tube=(rows:readonly (readonly [t:number,r:number,shade?:number])[],folds:number)=>kit.sheet(n,rows.length,(i,j)=>{
-    const [t,r,shade=1]=rows[j],a=i*2*Math.PI/n
-    const fold=folds*Math.min(1,t*9)*(Math.sin(t*41+Math.sin(a*2+t*7)*1.7+a)*.6+Math.sin(t*23-a*2)*.4)
-    return [...ring(t,a,r*(1+fold)),shade*(1+fold*2.2)]
+    const [t,r,shade=1]=rows[j],a=i*2*Math.PI/n,u=Math.min(1,start+t*(1-start))
+    path.getPointAt(u,at)
+    path.getTangentAt(u,way)
+    side.crossVectors(UP,way).normalize()
+    top.crossVectors(way,side)
+    const fold=folds*Math.min(1,t*12)*(Math.sin(t*66+Math.sin(a*2+t*11)*1.7+a)*.6+Math.sin(t*37-a*2)*.4),far=r*(1+fold)
+    // It is flatter over the wrist.
+    at.addScaledVector(side,-far*Math.cos(a)*(1+.17*Math.max(0,1-t*5))).addScaledVector(top,far*Math.sin(a))
+    return [at.x,at.y,at.z,shade*(1+fold*2.2)]
   },true)
-  kit.use(0xd8dbdc,CLOTH)
-  tube([[-.07,.0315,.6],[-.071,.0335,.9],[-.066,.0345],[.03,.036,.5]],0)
+  kit.use(0xc9ccce,CLOTH)
+  tube([[-.045,.0315,.6],[-.046,.0335,.9],[-.043,.0345],[.02,.036,.5]],0)
   kit.use(0x1b2433,CLOTH)
-  const rows:(readonly [number,number,number?])[]=[[.01,.036,.3],[-.012,.0372,.6],[-.02,.0392],[-.014,.0408,1.1],[.012,.0412],[.05,.041,.92],[.056,.0402,.7],[.062,.0412]]
-  for(let i=1;i<=24;i++)rows.push([.062+i/24*.94,.0412+i/24*.019])
-  tube(rows,.055)
+  const rows:(readonly [number,number,number?])[]=[[.004,.036,.3],[-.009,.0372,.6],[-.014,.0392],[-.01,.0408,1.1],[.007,.0412],[.03,.041,.92],[.034,.0402,.7],[.038,.0412]]
+  for(let i=1;i<=40;i++)rows.push([.038+i/40*.962,.0412+Math.min(1,i/24)*.019])
+  tube([...rows,[1,.03,.6],[1,.0004,.5]],.05)
 }
 /** An arm of the driver with the hand on a grip, which it follows when the grip moves. */
-export class Arm extends Mesh<BufferGeometry,Material> {
+export class Arm extends Mesh<BufferGeometry,CabMaterial> {
   private readonly rest:Float32Array
   private readonly turned:Float32Array
   /** How far each point goes along: the hand all the way, the elbow hardly at all. */
   private readonly loose:Float32Array
   private angle=0
-  constructor(material:Material,readonly lever:Control,grip:Point){
+  constructor(material:CabMaterial,private readonly lever:Control,grip:Point){
     const kit=cabKit()
     kit.on(grip,0,()=>{
       const draw=()=>kit.on([0,.004,0],-Math.PI/2+.32,()=>{
         hand(kit)
         nail(kit)
-        sleeve(kit,ELBOW)
+        sleeve(kit)
       },.12)
       if(grip[0]>0)kit.mirror(draw)
       else draw()
@@ -163,9 +165,11 @@ export class Arm extends Mesh<BufferGeometry,Material> {
     const {position,normal}=this.geometry.attributes as Record<string,BufferAttribute>
     this.rest=Float32Array.from(position.array)
     this.turned=Float32Array.from(normal.array)
-    this.loose=Float32Array.from({length:position.count},(_,i)=>1-.85*Math.min(1,Math.max(0,(position.getZ(i)-grip[2]-.09)/.3)))
+    this.loose=Float32Array.from({length:position.count},(_,i)=>1-.85*Math.min(1,Math.max(0,(position.getZ(i)-grip[2]-.09)/.26)))
     position.setUsage(DynamicDrawUsage)
     normal.setUsage(DynamicDrawUsage)
+    material.hand.set(grip[0],grip[1]+.02,grip[2])
+    material.elbow.copy(material.hand).add(v.set(grip[0]>0?-.16:.16,-.1,.31))
     material.addEventListener('dispose',()=>this.geometry.dispose())
   }
   follow(value:number){

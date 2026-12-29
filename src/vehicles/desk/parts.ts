@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Arm} from './arm.js'
+import type {CabMaterial} from './light.js'
 import type {CabKit,Control} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
@@ -18,13 +19,13 @@ const PUSH=.11
 const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
 
 /** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
-export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
+export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   readonly parts:Part[]
   private time?:number
   private arm?:Arm
-  constructor(geometry:T.BufferGeometry,material:T.Material,private readonly controls:CabKit['controls'],private readonly pane?:T.Mesh){
+  private glass?:T.Mesh
+  constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],private readonly pane?:()=>T.Mesh){
     super(geometry,material)
-    if(pane)this.add(pane)
     this.name='Cab interior'
     this.renderOrder=-3
     this.parts=controls.map(control=>{
@@ -46,16 +47,17 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
     bounds.makeEmpty()
     for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
-  /** Whether the eye is in this cab. Only then are the glass and the arm of the driver drawn. */
+  /** Whether the eye is in this cab. Only then does it need the glass and the arm of the driver. */
   look(inside:boolean){
     const lever=this.parts.find(part=>part.grip)
     if(inside&&lever?.grip&&!this.arm)this.add(this.arm=new Arm(this.material,lever,lever.grip))
     if(inside&&lever)this.arm?.follow(lever.value)
-    for(const thing of [this.pane,this.arm])if(thing)thing.visible=inside
+    if(inside&&this.pane&&!this.glass)this.add(this.glass=this.pane())
+    for(const thing of [this.glass,this.arm])if(thing)thing.visible=inside
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls,this.pane?.clone())
+    return new Cab(this.geometry,this.material,this.controls,this.pane)
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{

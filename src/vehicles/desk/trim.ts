@@ -5,10 +5,10 @@ import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {CabMaterial,beam,daylight,eye,lamp,lampLight,leaves,place,screenLight,shaded,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
+import {CabMaterial,beam,daylight,eye,lamp,lampLight,leaves,pastArm,place,screenLight,shaded,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
 import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,STEEL,type CabKit} from './kit.js'
+import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
 
@@ -33,16 +33,20 @@ const surface=Fn(()=>{
   // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
   const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
   const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
-  const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,0)).mul(one.sub(worn.mul(.7))).mul(near).toVar()
+  const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.35,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
   If(rough.greaterThan(.01),()=>{
     const a=grain(laid),b=grain(laid.yx.add(17.3))
     n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
     base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
   })
-  const got=soft.toVar()
-  const direct=beam(p,n,sun).mul(windowSun).toVar()
+  const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+  // The arm keeps the sky off the desk below it.
+  got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
+  const direct=beam(p,n,sun).mul(windowSun).mul(smoothstep(.026,.044,pastArm(p,sun)).oneMinus().mul(arm).oneMinus()).toVar()
   If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
-  got.addAssign(lampLight().mul(beam(p,n,lamp)))
+  got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
+  // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
+  If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.16,.9,.82),vec3(1.02,.99,.97),smoothstep(0,.5,dot(got,vec3(.4)))))})
   // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
   const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
   const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
@@ -64,11 +68,14 @@ const surface=Fn(()=>{
 
 /** A cab with its light worked out from the panes. */
 export function cabMesh(kit:CabKit,opening:Opening){
-  const material=new CabMaterial(opening),pane=initialLevel.compact?undefined:cabPane(opening)
+  const material=new CabMaterial(opening)
   material.colorNode=surface()
-  material.addEventListener('dispose',()=>{
-    pane?.geometry.dispose()
-    pane?.material.dispose()
+  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,initialLevel.compact?undefined:()=>{
+    const pane=cabPane(opening)
+    material.addEventListener('dispose',()=>{
+      pane.geometry.dispose()
+      pane.material.dispose()
+    })
+    return pane
   })
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,pane)
 }
