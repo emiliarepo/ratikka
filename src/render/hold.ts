@@ -100,7 +100,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     return !!o
   }
   function distance(o:Drawn){
-    const {boundingSphere}=o.geometry
+    const {boundingSphere}=o instanceof T.InstancedMesh?o:o.geometry
     if(!boundingSphere)return o.getWorldPosition(at).distanceTo(eye)
     return at.copy(boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye)-boundingSphere.radius
   }
