@@ -32,6 +32,8 @@ const firm=new Set([0,1,3,5,6,9,10,11,12,14,15,19,23])
 /** From the middle of a track to the nearest post. A tram takes 1.2 m, and more in a bend. */
 const TRACK=2.1
 const TERTIARY=4
+/** Metres from the kerb to a post, and to one behind a cycle way. */
+const NEAR=[.5,.8,1.2],WIDE=[...NEAR,1.9,2.7,3.5]
 
 function onto(street:Street,x:number,z:number){
   const [x0,x1,z0,z1,w]=street.bounds
@@ -148,9 +150,10 @@ export function roadside(tile:Field,surface:typeof localSurface,{tracks,heads}:T
     if(tile.plants.some(([u,,v,height])=>height>1.5&&Math.hypot(u-x,v-z)<.6))return
     return foot.y
   }
-  function post(x:number,z:number,ox:number,oz:number,way:Way,most=2){
-    for(let back=0;back<=most;back+=.5)for(const out of [.5,.8,1.2]){
-      const u=x+ox*out-way.dx*back,v=z+oz*out-way.dz*back,y=stand(u,v)
+  /** The nearest free place beside the road, towards the drivers or, with `on`, past them. `reach` goes over a cycle way. */
+  function post(x:number,z:number,ox:number,oz:number,way:Way,most=2,on=-1,reach:readonly number[]=NEAR){
+    for(let back=0;back<=most;back+=.5)for(const out of reach){
+      const u=x+ox*out+way.dx*back*on,v=z+oz*out+way.dz*back*on,y=stand(u,v)
       if(y===undefined)continue
       posts.push({x:u,z:v})
       return {x:u,y,z:v,...way}
@@ -175,7 +178,10 @@ export function roadside(tile:Field,surface:typeof localSurface,{tracks,heads}:T
     // Out of one of its ends, a post serves the drivers who have it on their right.
     const corner=(way:Way,right:number)=>{
       const e=Math.sign(-c.sx*way.dz+c.sz*way.dx)*right
-      return {at:post(c.x+c.sx*c.half*e-way.dx*(width+.45),c.z+c.sz*c.half*e-way.dz*(width+.45),c.sx*e,c.sz*e,way),e}
+      // Sooner on this side of the strip. Where a lane, a track or a cycle way takes the room, on the other side of it.
+      const at=(on:number,reach:readonly number[])=>
+        post(c.x+c.sx*c.half*e+way.dx*(width+.45)*on,c.z+c.sz*c.half*e+way.dz*(width+.45)*on,c.sx*e,c.sz*e,way,2,on,reach)
+      return {at:at(-1,NEAR)??(c.signal?at(1,NEAR)??at(-1,WIDE)??at(1,WIDE):undefined),e}
     }
     if(!c.signal){
       if(street.rank<2||width*2>7)continue
