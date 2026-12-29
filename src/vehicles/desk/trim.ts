@@ -23,9 +23,16 @@ const dark=one.sub(skyLight.mul(openSky)),sheen=mix(vec3(tones.horizon),vec3(dot
 const trim=varying(attribute<'vec2'>('trim','vec2')),kind=trim.x,worn=trim.y
 const isKind=(which:number)=>abs(kind.sub(which)).lessThan(.5)
 
-/** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. */
-function surface(at:V3,facing:V3){
-  const p=varying(at),normal=varying(facing)
+/** How dark the folds over a joint of a finger are. Three of them cross it, not quite straight. */
+function folds(drawn:V3){
+  const {x:past,y:creased}=uv(),at=past.add(grain(drawn.xy.mul(420)).sub(.5).mul(.0011)).toVar(),pixel=fwidth(past).toVar()
+  const wide=max(.00034,pixel.mul(.6)).toVar()
+  const line=(middle:number)=>smoothstep(wide.mul(2),0,abs(at.sub(middle)))
+  return line(-.0021).mul(.7).add(line(0)).add(line(.0019).mul(.8)).mul(creased).mul(one.sub(smoothstep(.0012,.003,pixel))).min(1)
+}
+/** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. On a `limb` the grain and the folds of the skin move with it. */
+function surface(at:V3,facing:V3,limb=false){
+  const p=varying(at),normal=varying(facing),drawn=limb?varying(positionGeometry):p
   // The corners are close enough together for the soft light.
   const soft=varying(Fn(()=>daylight(at,facing).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
   const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
@@ -36,8 +43,14 @@ function surface(at:V3,facing:V3){
     return vec4(soft.add(mix(grey,soft,.4).mul(one.sub(dark)).mul(6.5)).add(simple).add(screens),mix(.06,openSky.mul(.25),dark).mul(up))
   })())
   return Fn(()=>{
-    const sign=print.sample(uv()) as unknown as Node<'vec4'>
-    const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
+    const sign=limb?vec4(0):print.sample(uv()) as unknown as Node<'vec4'>
+    const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar(),fold=float(0).toVar()
+    if(limb)If(isKind(SKIN),()=>{
+      // Blood shows in some places more than in others, most of all over the joints.
+      const blood=grain(drawn.xy.mul(95)).mul(.55).add(grain(drawn.xy.mul(260)).mul(.45)).sub(.5).add(uv().y.mul(.45))
+      fold.assign(folds(drawn))
+      base.mulAssign(vec3(1.13,.93,.9).sub(1).mul(blood).add(1).mul(one.sub(fold.mul(.42))))
+    })
     const lit:F=isKind(LAMP).select(worn,0)
     const glow=base.mul(lit).mul(mix(.2,.55,dusk))
     if(initialLevel.compact){
@@ -47,9 +60,9 @@ function surface(at:V3,facing:V3){
     }
     const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
     // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
-    const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()
+    const laid=(limb?drawn.xy:select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy))).mul(780).toVar()
     const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
-    const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.35,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
+    const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.8,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
     If(rough.greaterThan(.01),()=>{
       const a=grain(laid),b=grain(laid.yx.add(17.3))
       n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
@@ -67,7 +80,7 @@ function surface(at:V3,facing:V3){
     If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
     got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
-    If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.12,.93,.87),vec3(1.02,.99,.98),smoothstep(0,.5,dot(got,vec3(.4)))))})
+    If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.05,.97,.94),vec3(1.01,1,.99),smoothstep(0,.5,dot(got,vec3(.4)))))})
     // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
     const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
     const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
@@ -76,7 +89,7 @@ function surface(at:V3,facing:V3){
     // Matt plastic mixes the blue above with the grey around it.
     const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
     const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
-    const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,.36)))).add(worn.mul(.3)).min(1)
+    const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,isKind(SKIN).select(one.sub(fold).mul(.2),.36))))).add(worn.mul(.3)).min(1)
     const mirror=outside.mul(seen).add(got.mul(.02)).toVar()
     const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss)).toVar()
     If(isKind(STEEL),()=>{colour.assign(base.mul(mirror.mul(.8).add(got.mul(.35))))})
@@ -87,7 +100,7 @@ function surface(at:V3,facing:V3){
     return colour.add(glow).add(vec3(tones.horizon).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
   })()
 }
-const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace)
+const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace,true)
 
 /** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. */
 export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){

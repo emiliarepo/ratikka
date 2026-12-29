@@ -67,7 +67,22 @@ const smooth=(from:number,to:number,v:number)=>{
   return t*t*(3-2*t)
 }
 
-interface Net {points:(readonly [x:number,y:number,z:number,shade:number])[];faces:(readonly [number,number,number])[]}
+/** `past` is how far beyond the nearest joint of a finger a point lies, in metres, and `creased` how much the skin folds there. */
+interface Net {points:{at:readonly [x:number,y:number,z:number,shade:number];past:number;creased:number}[];faces:(readonly [number,number,number])[]}
+const joints=digits.flatMap(bones=>[1,2].map(i=>({head:bones[i].head,along:bones[i].tip.clone().sub(bones[i-1].head).normalize(),wide:i===1?.0052:.0036})))
+/** The folds in the skin over the joints of the fingers, on the back of the hand. */
+function crease(x:number,y:number,z:number){
+  let past=0,creased=0
+  for(const {head,along,wide} of joints){
+    const dx=x-head.x,dy=y-head.y,dz=z-head.z,s=dx*along.x+dy*along.y+dz*along.z,off=Math.hypot(dx-along.x*s,dy-along.y*s,dz-along.z*s)
+    const much=off<.0145?Math.exp(-((s/wide)**2))*smooth(-.001,.004,dz-along.z*s):0
+    if(much>creased){
+      creased=much
+      past=s
+    }
+  }
+  return {past,creased}
+}
 /** The hand as a net over its shape: one point for each cell of a grid that the skin passes through. */
 function weave():Net{
   const step=initialLevel.compact?.0045:.0032,from:P=[-.074,-.118,-.027],n=[.142,.234,.08].map(w=>Math.ceil(w/step/4)*4+1)
@@ -108,7 +123,7 @@ function weave():Net{
         shade-=.26*near(between,px,py,pz,.0075)
       }
     }
-    cell[here]=points.push([px,py,pz,shade*(.66+.34*smooth(-.011,.004,pz-axis))])-1
+    cell[here]=points.push({at:[px,py,pz,shade*(.66+.34*smooth(-.011,.004,pz-axis))],...crease(px,py,pz)})-1
   }
   // Four cells share an edge that the skin crosses.
   for(let k=1;k<n[2]-1;k++)for(let j=1;j<n[1]-1;j++)for(let i=1;i<n[0]-1;i++)for(let axis=0;axis<3;axis++){
@@ -121,17 +136,17 @@ function weave():Net{
   return {points,faces}
 }
 function hand(kit:CabKit,{points,faces}:Net){
-  kit.use(0xa98069,SKIN,.25)
-  const first=points.map(at=>kit.vertex(at))[0]
+  kit.use(0x9c8172,SKIN,.25)
+  const first=points.map(({at,past,creased})=>kit.vertex(at,past,creased))[0]
   for(const [a,b,c] of faces)kit.face(first+a,first+b,first+c)
-  kit.use(0xc99680,SMOOTH,.3)
-  // The nails, on the back of the last bones.
+  kit.use(0xb99a8d,SMOOTH,.3)
+  // The nails, on the back of the last bones. They are pale where they have grown past the finger, and dirt gathers around them.
   for(const [d,bones] of digits.entries()){
     const {head,tip}=bones[2],k=fingers[d]?.[1]??1.1,at=head.clone().lerp(tip,.85),{x,y,z}=tip.clone().sub(head)
     const down=Math.atan2(z,Math.hypot(x,y)),aside=Math.atan2(-x,y),c=Math.cos(aside),s=Math.sin(aside)
-    kit.on([at.x,at.y-.0054*k*Math.sin(down),at.z+.0054*k*Math.cos(down)],down,()=>kit.sheet(5,5,(i,j)=>{
-      const x=(i-2)*.0028*k,y=(j-2)*.0031*k
-      return [x*c-y*s,x*s+y*c,.0031*k-x*x*62-y*y*22,i===0||i===4||j===0?.72:1]
+    kit.on([at.x,at.y-.0054*k*Math.sin(down),at.z+.0054*k*Math.cos(down)],down,()=>kit.sheet(7,7,(i,j)=>{
+      const x=(i-3)*.00195*k,y=(j-3)*.0022*k
+      return [x*c-y*s,x*s+y*c,.0032*k-x*x*62-y*y*22,i===0||i===6||j===0?.5:j===6?1.35:j===1?1.12:1]
     }))
   }
 }
