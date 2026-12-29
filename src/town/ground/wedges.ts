@@ -6,9 +6,14 @@ export const wedgeOf=(x:number,z:number)=>Math.floor((Math.atan2(z,x)/(2*Math.PI
 /** Lowest and highest place of anything far off. Generous, as this only decides what is out of view. */
 const LOW=-30,HIGH=320
 
+/** The shader places these shapes around the eye, so their numbers do not say where they are.
+ * Whatever hides or sorts by the size of a shape has to take them for everywhere. */
+export function everywhere<G extends BufferGeometry>(shape:G){
+  shape.boundingSphere=new Sphere(undefined,1e5)
+  return shape
+}
+
 export class Wedge<G extends BufferGeometry=BufferGeometry> extends Mesh<G,Material>{
-  /** Its shader places it, so its own numbers do not say where it is. No group may leave it out by them. */
-  readonly boundingSphere=new Sphere(undefined,Infinity)
   private near=Infinity
   private far=0
   private left=0

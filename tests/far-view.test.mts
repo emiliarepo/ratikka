@@ -2,11 +2,12 @@ import {hills} from '../web/town/ground/hills.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
-import {Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Vector3} from 'three'
+import {BoxGeometry,Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Scene,Vector3} from 'three'
 import {freezeStaticSubtree,markStaticLayer,staticBoundsOf,staticLayerOf,syncStaticLayer} from '../web/render/gpu/still.js'
 import {colour,number} from '../web/render/gpu/nodes.js'
 import {FarGround,SQUARE,readLand,type Land} from '../web/town/ground/far-ground.js'
 import {SkylineSquares,readSkyline} from '../web/town/ground/skyline-squares.js'
+import {createScreen} from '../web/render/screen.js'
 import {farView} from '../web/scene/far-view.js'
 import {skirtDrop,terrainKit} from '../web/town/ground/terrain.js'
 import {makeHorizon} from '../web/town/buildings/index.js'
@@ -346,9 +347,32 @@ test('the far ground is not left out as a group by the size of its shapes',async
   city.add(layer.mesh)
   markStaticLayer(city)
   freezeStaticSubtree(layer.mesh)
-  assert.equal(staticBoundsOf(layer.mesh),undefined)
+  assert.ok(staticBoundsOf(layer.mesh)!.radius>=1e5)
   syncStaticLayer(city)
   const {cells,unbounded}=staticLayerOf(city)!
   assert.equal(cells.length,0)
   assert.equal(unbounded.length,layer.mesh.children.length)
+})
+
+test('a house in front of the middle of the map does not hide the far ground',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm(),layer=hills(land,sky.u,terrainKit({bounds},land,sky))
+  const scene=new Scene(),camera=new PerspectiveCamera(60,1,.1,8000),houses=new Group(),wall=new BoxGeometry(60,40,10).translate(0,10,20),house=new Mesh(wall)
+  const screen=createScreen(scene,camera)
+  screen.behind(houses)
+  screen.keep(house,[Array.from(wall.toNonIndexed().attributes.position.array,v=>v*100)],0,0)
+  houses.add(house)
+  scene.add(houses,layer.mesh)
+  // It looks north, and the middle of the map lies behind the house.
+  camera.position.set(0,2,60)
+  layer.update(720,0,60)
+  layer.follow(0,60)
+  // Drawing measures a shape that has no size yet.
+  for(const piece of layer.mesh.children as Mesh[])if(!piece.geometry.boundingSphere)piece.geometry.computeBoundingSphere()
+  for(let i=0;i<6;i++){
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    scene.onBeforeRender({} as never,scene,camera,null as never,null as never,null as never)
+    assert.equal(screen.hidden.length,0)
+    screen.restore()
+  }
 })

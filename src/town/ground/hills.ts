@@ -5,7 +5,7 @@ import {number,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
-import {WEDGES,Wedge,wedgeOf} from './wedges.js'
+import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
 /** One grid beyond the individual ground patches. Snap it to the survey,
  * so the distant banks stay still as the eye moves. */
@@ -99,7 +99,7 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
     g.setAttribute('position',places)
     g.setIndex(new BufferAttribute(new Uint16Array(size),1))
     // The shader snaps the grid to the survey.
-    const piece=new Wedge(g,paint,i,step*1.5)
+    const piece=new Wedge(everywhere(g),paint,i,step*1.5)
     piece.renderOrder=11 // Let the detailed ground write depth first.
     piece.name='Kaukoranta'
     return piece
@@ -134,7 +134,7 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     g.setIndex([0,2,1,1,2,3])
     g.setAttribute('position',new BufferAttribute(new Float32Array([-.5,0,0,-.5,1,0,.5,0,0,.5,1,0]),3))
     g.setAttribute('block',new InstancedBufferAttribute(new Float32Array(count*4),4))
-    return g
+    return everywhere(g)
   }
   const m=new MeshBasicNodeMaterial({side:DoubleSide}),block=attribute<'vec4'>('block','vec4')
   const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette')
