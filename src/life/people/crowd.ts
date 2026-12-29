@@ -235,8 +235,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     pet.strike(skins.data,skins.bones(row))
     if((person.fade??1)<.5)return
     const under=shade??=footShade(),at=transform(null,pet.x,pet.y,pet.z,0,pet.yaw,0,1,1,1,ground)
-    under(at,undefined,0,.027,0,0,0,0,.42,1,.62)
-    if(body.level)for(const z of [-.2,.2])under(at,undefined,0,.029,z*pet.size,0,0,0,.2*pet.size,1,.2*pet.size)
+    // Lower than that of a shoe, or it would lie over the paws.
+    under(at,undefined,0,.012,0,0,0,0,.42*pet.size,1,.62*pet.size)
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person

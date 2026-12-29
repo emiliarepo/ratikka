@@ -138,7 +138,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       return clay.vertex(put(on(x,y,lift*(j===1?1:.4))),colour,onHead,(Math.abs(x)+(y-.1)*slant)*2.2+.04,Math.max(edges[j],few))
     })),false))
   if(detail)for(const side of [-1,1])clay.of('wet',()=>{
-    const x=side*.0312,y=EYES,h=.0066*face.eyes,w=.0139*face.eyes,n=near?12:6
+    const x=side*.0312,y=EYES,h=.0066*face.eyes*(1+.16*young),w=.0139*face.eyes,n=near?12:6
     if(look.eyesClosed){disc(x,y,w,.0013,n,.002,.001,ink(0x412e29));return}
     // The lids shade the white of the eye, which is never white.
     disc(x,y,w,h,n,.0012,.0042,ink(0xb9aea6),up=>blend(ink(0x8b6f66),ink(0x54403a),ease(up)))
@@ -157,8 +157,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const open=lerp(lerp(.56,.86,face.lids)-.16*old,1,.85*young),lash=.0008+(look.form>.5?.0005:0)
     clay.of('skin',()=>{
       if(near){
-        fold(arc(1.5,1.06,.0026,.0012,w*1.09),.0006,.0046,shade(blend(skin,flush,.5),lerp(.68,.84,young)))
-        fold(arc(1.06,open,.0012,0,w*1.07),.0048,.0063,shade(blend(skin,flush,.35),.9),onHead,onLids)
+        fold(arc(lerp(1.5,1.3,young),1.06,lerp(.0026,.0014,young),lerp(.0012,.0008,young),w*1.09),.0006,.0046,shade(blend(skin,flush,.5),lerp(.68,.94,young)))
+        fold(arc(1.06,open,lerp(.0012,.0008,young),0,w*1.07),.0048,.0063,shade(blend(skin,flush,.35),lerp(.9,1,young)),onHead,onLids)
         disc(side*.0098,.0775,.0033,.0016,9,.0015,.0006,shade(skin,.16),shade(blend(skin,flush,.5),.62))
         // Below the eye the lid ends in a pale edge, and a bag hangs under it.
         fold(arc(-.8,-1.02,0,-.0003,w),.0052,.0044,shade(blend(skin,flush,.8),1.02))

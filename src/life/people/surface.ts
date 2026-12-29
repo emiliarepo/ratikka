@@ -79,14 +79,16 @@ export function surface(){
   const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
   // Pores, the shadow of a shave, and blood that is nowhere spread evenly.
-  // A long coat is locks that lie over each other like tiles, each dark at the root and frayed at the tip.
-  const hairs=fleck.mul(seen(.0022)).toVar(),wavy=strands.x.add(broad.mul(.006)).toVar()
+  // A long coat is locks that lie over each other like tiles, each dark at the root. Single hairs fray their tips,
+  // because clean ones look like scales. Those that a pixel can still hold have to do it.
+  const wavy=strands.x.add(broad.mul(.005)).toVar(),fray=mid.mul(.7).add(thin.mul(.4)).toVar()
   const tiles=(wide:number,long:number,seed:number)=>{
-    const across=wavy.div(wide).add(seed),column=floor(across).toVar(),c=fract(across).sub(.5).toVar(),c2=c.mul(c).toVar()
-    const along=strands.y.div(long).add(hash(column.add(seed*99))).add(c2.mul(2.6)).add(hairs.mul(.6)).toVar(),t=fract(along).toVar()
-    return t.sub(.5).mul(.5).sub(t.oneMinus().pow(5).mul(.45)).add(hash(column.mul(57).add(floor(along)).add(seed*99)).sub(.5).mul(.4)).sub(c2.mul(c2).mul(4)).mul(seen(wide))
+    const across=wavy.div(wide).add(seed),column=floor(across).toVar(),c=fract(across).sub(.5),c2=c.mul(c).toVar()
+    const along=strands.y.div(long).add(hash(column.add(seed*99))).add(c2.mul(3.4)).add(fray).toVar(),t=fract(along).toVar()
+    return t.sub(.5).mul(.5).sub(t.oneMinus().pow(4).mul(.3)).add(hash(column.mul(57).add(floor(along)).add(seed*99)).sub(.5).mul(.34)).sub(c2.mul(c2).mul(3)).mul(seen(wide))
   }
-  const coat=mix(mid.mul(.1).add(thin.mul(.14)),tiles(.019,.06,1).mul(.3).add(tiles(.0088,.036,5).mul(.2)).add(thin.mul(.26)),shaggy).mul(fur)
+  const long=tiles(.0125,.075,1).mul(.26).add(tiles(.0068,.05,5).mul(.2)).add(mid.mul(.24)).add(thin.mul(.2)).add(far.mul(.1))
+  const coat=mix(mid.mul(.14).add(thin.mul(.14)).add(far.mul(.05)),long,shaggy).mul(fur).toVar()
   const pores=small.mul(skin).mul(seen(.0028)).toVar(),shaved=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1).mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
