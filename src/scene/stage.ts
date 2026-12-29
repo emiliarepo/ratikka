@@ -1216,6 +1216,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const turning=light?menuSky.step(elapsed,{weather:chosen,season,live:true}):
       menu||game.work?undefined:passing.step(elapsed,settings)
     const weather=game.work?'clear':turning?.weather??chosen
+    const previous=ctx
     ctx=conditions(season,weather,turning,!!onBoard)
     if(light){ctx.hour=light.hour;ctx.date=undefined}
     // The menu and pictures show each weather as it is after hours of it.
@@ -1223,6 +1224,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
+    // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
+    if(previous&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
+       Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard
     const onTram=!shared&&!metroEye&&!game.walking
