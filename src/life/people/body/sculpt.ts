@@ -49,7 +49,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1,(look.girth-.95)*3.3))
   const axes=[form,old,mass,(face.width-1)*6,(face.bridge-.5)*1.1,(face.cheek-.5)*1.25]
   const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk),hair=ink(look.hairInk)
-  const onHead:Skin=[bones.head,bones.torso,0],onLids:Skin=[gazing.lids,bones.head,0]
+  const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
   let base=0
   const eyes:XYZ[]=[]
@@ -94,7 +94,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     let paint=shade(colour,z<-.034?value:.86),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
-      if(upper&&layer>=3)bone=layer===3?[bones.head,gazing.lids,.32]:onLids
+      if(upper&&layer>=2){
+        // The corners stay put. Draw the upper lid over the whole curved
+        // opening, with more slack at the crease than at the lash line.
+        const arc=Math.sin((i%32)*Math.PI/16)**1.48
+        bone=[bones.head,gazing.lids,arc*(layer===2?.12:layer===3?.67:1)]
+      }
       if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(rose,.85)
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
     }
@@ -239,9 +244,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       const c=put(0,0),ring=Array.from({length:n},(_,i)=>put(r*Math.sin(2*Math.PI*i/n),r*Math.cos(2*Math.PI*i/n)))
       for(let i=0;i<n;i++)clay.face(c,ring[i],ring[(i+1)%n])
     }
-    disc(0,0,.00615,.00088,shade(ink(look.iris),.44),16)
+    disc(0,0,.00595,.00088,shade(ink(look.iris),.74),16)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
-    disc(.0015,.0011,.0007,.00143,ink(0xc3cdd5),6)
+    disc(.0015,.0011,.00087,.00143,ink(0xc3cdd5),6)
   })
   const result=clay.form()
   result.fit={eyePivot:.022,lap:.086*(1+.11*mass-.06*form)+(coat?.022:0)}

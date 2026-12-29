@@ -6,10 +6,22 @@ import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,limb,sculptRoom,stuffs,type XYZ} from '../web/life/people/body/clay.js'
+import {UNIT,boneCount,bones,gazing,limb,sculptRoom,stuffs,type Form,type XYZ} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
+
+function posedPoint({skin,position}:Form,b:Float32Array,v:number){
+  const i=4*v,t=skin[i+2]/65535
+  const axis=(row:number)=>{
+    const at=(column:number)=>{
+      const offset=row*4+column
+      return b[12*skin[i]+offset]*(1-t)+b[12*skin[i+1]+offset]*t
+    }
+    return at(3)+(position[i]*at(0)+position[i+1]*at(1)+position[i+2]*at(2))/UNIT
+  }
+  return new Vector3(axis(0),axis(1),axis(2))
+}
 
 test('each close jacket and coat fits the page and keeps its accessories',()=>{
   for(const id of [37,107,144,162,184,301]){
@@ -39,12 +51,7 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
       const fingers:XYZ[]=[],legs:XYZ[]=[]
       let sole=Infinity,seat=Infinity
       for(let i=0;i<body.skin.length;i+=4){
-        const bone=body.skin[i],other=body.skin[i+1],t=body.skin[i+2]/65535
-        const world=(r:number)=>{
-          const at=(k:number)=>b[bone*12+r*4+k]*(1-t)+b[other*12+r*4+k]*t
-          return at(3)+(body.position[i]*at(0)+body.position[i+1]*at(1)+body.position[i+2]*at(2))/UNIT
-        }
-        const x=world(0),y=world(1),z=world(2)
+        const bone=body.skin[i],{x,y,z}=posedPoint(body,b,i/4)
         if(bone===limb(side,'hand')||bone===limb(side,'fingers'))fingers.push([x,y,z])
         if(bone===limb(side,'thigh'))legs.push([x,y,z])
         if(bone===limb(side,'foot'))sole=Math.min(sole,y)
@@ -61,12 +68,8 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
   for(const id of [144,184]){
     const look=lookOf(id,'winter'),body=sculpt(model,look)
     assert.ok(body?.fit)
-    const {index,skin,position,color}=body,b=new Float32Array(poseSize)
-    const point=(v:number)=>{
-      const i=v*4,j=skin[i]*12
-      const axis=(row:number)=>b[row+3]+(position[i]*b[row]+position[i+1]*b[row+1]+position[i+2]*b[row+2])/UNIT
-      return new Vector3(axis(j),axis(j+4),axis(j+8))
-    }
+    const {index,skin,color}=body,b=new Float32Array(poseSize)
+    const point=(v:number)=>posedPoint(body,b,v)
     const irises=new Map<number,number>(),whites:number[]=[]
     for(let i=0;i<index.length;i+=3){
       const v=index[i]
@@ -85,6 +88,32 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
       }
     }
   }
+})
+
+test('the lids cover both irises at the bottom of a blink and lift clear again',()=>{
+  const id=184,look=lookOf(id,'winter'),form=sculpt(model,look)
+  assert.ok(form?.fit)
+  const {index,skin}=form,b=new Float32Array(poseSize)
+  const irises=new Set<number>(),lids:number[][]=[]
+  for(let i=0;i<index.length;i+=3){
+    const triangle=[index[i],index[i+1],index[i+2]]
+    if(triangle.some(v=>skin[v*4+1]===gazing.lids||skin[v*4]===gazing.lids))lids.push(triangle)
+    for(const v of triangle)if(skin[v*4]===gazing.eyes)irises.add(v)
+  }
+  assert.ok(irises.size>0)
+  const visible=(time:number)=>{
+    const {head}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[0,0]},look,time,0,b,0,undefined,undefined,form.fit)
+    const surface=lids.map(triangle=>triangle.map(v=>posedPoint(form,b,v)))
+    // Trace outwards from each iris, so the triangle faces away from the ray.
+    const forward=new Vector3(0,0,-1).transformDirection(head),hit=new Vector3()
+    return [...irises].filter(v=>{
+      const ray=new Ray(posedPoint(form,b,v),forward)
+      return !surface.some(([a,b,c])=>ray.intersectTriangle(c,b,a,true,hit))
+    }).length
+  }
+  // Passenger 184 closes her eyes 80 ms into the blink that starts at 17.9 s.
+  assert.equal(visible(17.98),0)
+  assert.ok(visible(18.16)>.9*irises.size)
 })
 
 test('the waistband stays inside the winter coat through a stride',()=>{

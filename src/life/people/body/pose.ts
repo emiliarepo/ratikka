@@ -230,7 +230,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   transform(head,0,eyeY-(texting?.0021*calm:0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
-  transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
+  if(fit){
+    const shut=(1-open)/1.7
+    transform(head,0,-.0123*shut,-.0038*shut,0,0,0,1,1,1,eyes)
+  }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 

@@ -115,6 +115,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
 | The inner edge of a wide lid folds across the nose and the resting mouth stretches into a smile | `tests/test_people_sculpt.py` checks the projected triangles and resting lip corners against the irises. Inspect each head in plain grey and with eyes using the clay studies in the graphics guide. |
+| The pupil shows through a closed eyelid | `tests/people-sculpt.test.mts` traces rays from both irises to the lids at the bottom of a blink and again when the eyes open. |
 | A sideways glance hides one iris, and seated hands float above the knees | `tests/people-sculpt.test.mts` checks both irises against the whites at three angles and measures the gaps at the palms, seat and floor. |
 | Fingertips poke through a pocket or a pocket takes a hand intended for a prop | `tests/people-sculpt.test.mts` checks the same jacket from eight sides with the hand free and with a hand pose requested. |
 | Jeans break through the side of a coat when the legs swing apart | `tests/people-sculpt.test.mts` checks the lining and waistband from eight angles across four phases of a stride. |

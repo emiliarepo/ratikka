@@ -113,22 +113,22 @@ def skin(s, x, h):
     # The jaw in plan is a curved V. The face is broader across the zygoma.
     width += (-3.2*f + 3*mass + .4*age)*mandible + 6*s.breadth + 3*mass*bell(h, 76, 34)
     width += (4.4-1.6*f)*ramp(h, 229, 199)+2.1*bell(h, 122, 26)
-    width += (1.7+.8*f)*bell(h, 53, 24)
+    width += (1.6+1.6*f)*bell(h, 51, 35)
     z = h + rise * t**3.8 + (3.2*f-1.5)*bell(h, 6, 25) + 1.8*t*t*bell(h, 32, 29)
     d = front * sqrt(max(0, 1-t*t)) + (8-4*mandible)*t*t*(1-t**6)
     d -= (2-f)*bell(a, 59, 12)*bell(h, 121, 22)
     d += (4 + 2*s.cheek)*bell(a, 46, 23)*bell(h, 92, 22)
-    d += (5+3*f+6*mass-3*age)*bell(a, 38, 24)*bell(h, 74-8*age, 30)
+    d += (5+3*f+6*mass-3*age)*bell(a, 37, 32)*bell(h, 72-8*age, 35)
     d += (2.5+mass-1.6*age)*bell(a, 51, 17)*bell(h, 54, 25)
     d += (3-2*f)*bell(a, 16, 24)*bell(h, 18, 12)
     d -= 5.8*bell(h, 0, 7)*(1-t**2)
     d += (3.2-2*f)*bell(a, 36, 16)*bell(h, 37, 22)
     d -= 3*f*bell(h, 22, 38)
-    d += 3.6*bell(a, 29, 16)*bell(h, 54, 17)
-    d -= 1.7*bell(a, 28, 12)*bell(h, 26, 13)
-    d += 3*bell(a, 50, 15)*bell(h, 42, 24)
+    d += 2.1*bell(a, 28, 22)*bell(h, 54, 20)
+    d -= .5*bell(a, 28, 15)*bell(h, 26, 14)
+    d += 2*bell(a, 49, 18)*bell(h, 42, 26)
     d -= .9*bell(a, 0, 20)*bell(h, 29, 8)
-    d += 0.45*bell(a, 9, 8)*bell(h, 16, 11)
+    d += .3*bell(a, 5, 13)*bell(h, 16, 11)
     d -= .4*bell(a, 22, 11)*bell(h, 28, 13)
     # Orbits, bridge and the arch of the brow.
     d -= (6-1.5*f)*bell(a, 30, 18)*bell(h, 112, 12)
@@ -142,8 +142,8 @@ def skin(s, x, h):
     if 62 <= h <= 135 and a < 26:
         row = section(NOSE, h)
         reach = section(list(zip(X, [*row, 0])), a)[0]
-        d += reach*(.88-.09*f+.07*s.bridge)
-        d += .85*bell(a, 14, 4.5)*bell(h, 77, 6)
+        d += reach*(.85-.14*f+.07*s.bridge)
+        d += .42*bell(a, 14, 4.5)*bell(h, 77, 6)
         d -= 2*bell(a, 0, 8)*bell(h, 113, 12)
         # Tilt the base under the alae. The nostril is a shallow recess in
         # the underside and its rim continues to the outer wing.
@@ -154,7 +154,7 @@ def skin(s, x, h):
     d -= (.14+1.05*age)*bell(a, 20+.35*(70-h), 5+age)*bell(h, 61, 19)
     d -= (.35+.55*age)*bell(a, 26, 5)*bell(h, 49, 5)
     d += .38*bell(a, 5, 4.5)*bell(h, 62, 8)-.08*bell(a, 0, 4)*bell(h, 62, 7)
-    d -= .6*bell(a, 20, 10)*bell(h, 48, 12)
+    d += .25*bell(a, 19, 12)*bell(h, 48, 14)
     if 33 <= h <= 62:
         extent = 1-ramp(a, 9, 27)
         bow = 1.05*bell(a, 6, 5) - .45*bell(a, 0, 3.5)
@@ -162,7 +162,7 @@ def skin(s, x, h):
         z += ((.07*f-.11*age)*(h-47.5)-.8*bell(a, 0, 5))*extent*bell(h, 48, 8)
         d += section(LIPS, h)[0]*(.95+.17*f-.06*age)*extent
         d -= .55*bell(h, 47.5, 1.3)*bell(a, 19, 6)
-        z += 1.72*bell(a, 23, 9)*bell(h, 48, 8)
+        z += 2.7*bell(a, 22, 10)*bell(h, 48, 10)
     # The masseter ends at a palpable angle below the ear. Width falls away
     # quickly below that line. The jaw is narrower behind the ramus.
     angle = 33-27*ramp(d, 1, 74)
@@ -172,6 +172,33 @@ def skin(s, x, h):
     z += (x/70)*.85*bell(h, 134, 17)
     x = x*width/70 + .48*bell(h, 31, 25) - .48*bell(h, 87, 13) + x*.065*f*bell(h, 48, 14)*bell(a, 24, 16)
     return x, d, z
+
+
+def soften(mesh, front):
+    """Blend neighbouring planes through the cheek and the wing of the nose.
+
+    Only adjust depth. The lips have closely spaced loops, so use the
+    distance between samples when averaging slopes on either side.
+    """
+    def depth(v, lo, hi, axis):
+        a, b = points[lo], points[hi]
+        return lerp(a[1], b[1], (points[v][axis]-a[axis])/(b[axis]-a[axis]))
+
+    for _ in range(3):
+        points = mesh.vertices.copy()
+        for j, row in enumerate(front):
+            h = Z[j]
+            if not 17 <= h < 95:
+                continue
+            for i, v in row.items():
+                x, y, z = points[v]
+                if abs(i) > X.index(51):
+                    continue
+                across = depth(v, row[i-1], row[i+1], 0)
+                vertical = depth(v, front[j-1][i], front[j+1][i], 2)
+                weight = .84*ramp(abs(x), 54, 41)*ramp(h, 95, 83)*ramp(h, 12, 32)
+                weight *= 1-.74*bell(x, 0, 18)*bell(h, 47, 7)-.58*bell(x, 0, 17)*bell(h, 77, 9)
+                mesh.vertices[v] = x, lerp(y, .64*across+.36*vertical, weight), z
 
 
 def skull(mesh, s):
@@ -215,6 +242,7 @@ def skull(mesh, s):
                 mesh.join([prev[i], prev[i+1]], [row[i], row[i+1]])
             mesh.join(last, [row[len(X)-1], *rear, row[1-len(X)]])
         last = [row[len(X)-1], *rear, row[1-len(X)]]
+    soften(mesh, front)
     mesh.landmarks['chin'] = front[0][0]
     mesh.landmarks['crown'] = mesh.point(0, -4, 229)
     mesh.cap(band, mesh.landmarks['crown'])
