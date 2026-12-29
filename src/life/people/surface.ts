@@ -103,6 +103,6 @@ export function surface(){
     roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,fur,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

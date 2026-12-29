@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,atan,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -9,10 +9,10 @@ import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {FleshLight,strands} from './flesh.js'
+import {FleshLight,halfTrunk,strands,trunk} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
+import {boneCount,bones,drape,stuffs,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -57,6 +57,10 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
       kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
       strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
+      // The middle of the trunk goes with the bone of the chest, which people and dogs have at the same place.
+      const fur=step(stuffs.fur-.5,stuff).toVar(),middle=vec4(mix(vec3(0,1.17,0),vec3(0,.47,0),fur),1).toVar()
+      const [x,y,z]=[0,1,2].map(k=>dot(texel(int(PLACE+3*bones.torso+k)),middle))
+      trunk.assign(vec4(posed.sub(vec3(x,y,z)).div(halfTrunk(fur)),atan(way.y,way.x)))
     }
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
