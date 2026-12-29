@@ -113,6 +113,9 @@ test('the sides of a shape are measured, packed or not, and it stays packed',()=
   chill(box.index as never,true)
   assert.deepEqual(facesOf(box,turned),open)
   assert.ok(isPacked(box.attributes.position))
+  const large=facesOf(new BoxGeometry(2,4,6,90,90,90),turned)
+  assert.equal(large.triangles,6*90*90*2)
+  assert.ok(Math.abs(large.side/open.side-1)<.02&&Math.abs(large.flat/open.flat-1)<.02,'a sample is enough')
 })
 
 test('a fine railing far away is left out, near by it is not, and neither is a lamp or a plain wall',()=>{
@@ -145,4 +148,17 @@ test('a longer lens brings back what was too fine',()=>{
   camera.fov=4
   camera.updateProjectionMatrix()
   assert.equal(hides(railing),false)
+})
+
+test('houses far away hide things too, until their own tile takes over',()=>{
+  const {camera,root,thing}=street(),far=new Int8Array(48*48).fill(-99),behindFar=thing(480,10)
+  // A row of houses across the street, 104 m into the second tile.
+  for(let k=0;k<48;k++)for(let i=26;i<30;i++)far[k*48+i]=20
+  const near=new Map<string,Roofs>(),behind=createBehind(near,()=>0,[root],()=>0,undefined,key=>key==='1_0'?far:undefined)
+  behind.begin(camera,true)
+  assert.equal(behind.hides(behindFar),true)
+  near.set('1_0',{tile:{x:192,z:0},house:null})
+  const again=createBehind(near,()=>0,[root],()=>0,undefined,key=>key==='1_0'?far:undefined)
+  again.begin(camera,true)
+  assert.equal(again.hides(behindFar),false,'the houses near by are not there yet')
 })
