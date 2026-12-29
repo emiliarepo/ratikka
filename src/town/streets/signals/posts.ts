@@ -1,0 +1,176 @@
+import type {Batch,LinePose,Point} from '../../../render/mesh.js'
+import {xyz} from '../../../render/mesh.js'
+import type {Head,Sign,Signals} from './roadside.js'
+
+const zinc=0x8d9597,pale=0xb9bdb9,black=0x15191a,shade=0x262b2b,white=0xe9e8e2,blue=0x174f9c,red=0xb3241f,amber=0xe9b51d,back=0x858c8d
+/** From the ground to the middle lens of drivers, of those on foot and of a head on an arm. */
+export const HEIGHT={drive:2.88,walk:2.32,arm:5.35}
+/** From the middle lens to the ones above and below, and from the middle of the post to the glass. */
+export const LENS={drive:.29,walk:.125,out:.3,walkOut:.24}
+/** The face of a head points at whoever comes this way. */
+export const facing=({x,y,z,dx,dz}:Omit<Head,'reach'>):LinePose=>({x,y,z,tx:-dx,tz:-dz})
+
+/** Shapes on an upright board, in metres to the right and up from its middle as its readers see it. */
+type Board=(shape:readonly (readonly [number,number])[],ink:number,layer?:number)=>void
+function board(p:LinePose,m:Batch,h:number,out:number,lean=0):Board{
+  const at=([u,v]:readonly [number,number],layer:number):Point=>xyz(p,(h+v)*lean-u,h+v,out+layer*.006)
+  return (shape,ink,layer=0)=>{
+    for(let i=1;i+1<shape.length;i+=2){
+      const d=shape[Math.min(i+2,shape.length-1)]
+      m.quad(at(shape[0],layer),at(shape[i],layer),at(shape[i+1],layer),at(d,layer),ink)
+    }
+  }
+}
+const ring=(r:number,n:number,turn=0,x=0,y=0)=>Array.from({length:n},(_,i):[number,number]=>
+  [x+r*Math.cos(turn+i*2*Math.PI/n),y+r*Math.sin(turn+i*2*Math.PI/n)])
+const block=(x:number,y:number,w:number,h:number):[number,number][]=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]]
+const stroke=(a:readonly [number,number],b:readonly [number,number],w:number):[number,number][]=>{
+  const u=b[0]-a[0],v=b[1]-a[1],d=Math.hypot(u,v)*2/w,x=-v/d,y=u/d
+  return [[a[0]+x,a[1]+y],[a[0]-x,a[1]-y],[b[0]-x,b[1]-y],[b[0]+x,b[1]+y]]
+}
+const triangle=(r:number,up:boolean,y=0)=>ring(r,3,up?Math.PI/2:-Math.PI/2,0,y)
+
+/** Tubes over the lenses keep the sun out, and hide the light from the side. */
+function hood(p:LinePose,m:Batch,x:number,y:number,out:number,r:number,length:number){
+  for(let i=0;i<5;i++){
+    const a=Math.PI*(i*.24-.1),b=Math.PI*((i+1)*.24-.1)
+    const at=(t:number,z:number):Point=>xyz(p,x+r*Math.cos(t),y+r*Math.sin(t),z)
+    m.quad(at(a,out),at(b,out),at(b,out+length),at(a,out+length),black)
+  }
+}
+function head(p:LinePose,m:Batch,x:number,y:number,level:number,walk:boolean,shell:number,plate:boolean){
+  const step=walk?LENS.walk:LENS.drive,r=walk?.095:.105,lenses=walk?[1,-1]:[1,0,-1]
+  const tall=walk?.52:.92,wide=walk?.25:.29,out=walk?LENS.walkOut:LENS.out,deep=.19
+  m.axis(p,x,y,out-.012-deep/2,wide,tall,deep,shell)
+  const front=board({...p,x:xyz(p,x)[0],z:xyz(p,x)[2]},m,y,out-.011)
+  if(plate){
+    const rear=board({...p,x:xyz(p,x)[0],z:xyz(p,x)[2]},m,y,out-.1)
+    rear(block(0,0,.66,1.32),white)
+    rear(block(0,0,.6,1.26),black,1)
+    rear(block(0,0,.66,1.32),back,-1)
+  }
+  front(block(0,0,wide-.012,tall-.012),black)
+  if(level)return
+  for(const n of lenses){
+    front(ring(r,8,0,0,n*step),n>0?0x3a1512:n?0x12302a:0x3b2c12,1)
+    if(walk)m.axis(p,x,y+n*step+r+.012,out+.055,wide-.03,.012,.13,black)
+    else hood(p,m,x,y+n*step,out-.01,r+.014,.19)
+  }
+}
+
+export function drawSignals(row:Signals,m:Batch,level:number){
+  const drawn=new Set<string>(),shell=[0xaaa889,0x2a302f,0x2a302f,0x8f958e][Math.abs(Math.round(row.x*3+row.z))%4]
+  const heads=row.approaches.flatMap(a=>a.heads),tall=new Set(heads.filter(h=>h.reach).map(h=>h.x+','+h.z))
+  const mast=(h:Head)=>{
+    const key=h.x+','+h.z,p=facing(h),arm=tall.has(key)
+    if(drawn.has(key))return p
+    drawn.add(key)
+    m.post(xyz(p,0,-.15),arm?.085:.056,arm?6.15:3.62,zinc,arm?.06:.056,level?5:8)
+    if(!level){
+      m.post(xyz(p,0,-.05),arm?.13:.085,.13,shade,arm?.13:.085,8)
+      m.post(xyz(p,0,arm?5.98:3.44),.068,.06,pale,.05,8)
+    }
+    return p
+  }
+  for(const h of heads){
+    const p=mast(h)
+    if(h.reach){
+      const y=HEIGHT.arm+.62
+      m.beam(xyz(p,0,y),xyz(p,h.reach+.2,y+.1),.09,.09,zinc)
+      m.beam(xyz(p,h.reach,y+.08),xyz(p,h.reach,y-.2,.08),.05,.05,zinc)
+      head(p,m,h.reach,HEIGHT.arm,level,false,shell,true)
+    }else{
+      if(!level)for(const y of [.36,-.36])m.beam(xyz(p,0,HEIGHT.drive+y),xyz(p,0,HEIGHT.drive+y,.13),.045,.045,shade)
+      head(p,m,0,HEIGHT.drive,level,false,shell,false)
+      if(h.island)pass(p,m)
+    }
+  }
+  for(const h of row.walks){
+    const p=mast(h)
+    head(p,m,0,HEIGHT.walk,level,true,shell,false)
+    if(level)continue
+    // The button is for those who start here, so it looks the other way.
+    m.axis(p,0,1.06,-.095,.105,.21,.09,0xd9a919)
+    m.axis(p,0,1.07,-.144,.05,.05,.012,0x2a2d2c)
+  }
+}
+
+// Blue, with an arrow down to the right.
+function pass(p:LinePose,m:Batch){
+  const face=board(p,m,1.92,.075)
+  face(ring(.3,12),back,-1)
+  face(ring(.3,12),white)
+  face(ring(.275,12),blue,1)
+  face(stroke([-.14,.14],[.07,-.07],.07),white,2)
+  face([[.16,-.16],[.13,.06],[-.06,-.13]],white,2)
+}
+
+const letters:Record<string,readonly (readonly [number,number,number,number])[]>={
+  S:[[1,2,0,2],[0,2,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],T:[[0,2,1,2],[.5,2,.5,0]],
+  O:[[0,0,0,2],[0,2,1,2],[1,2,1,0],[1,0,0,0]],P:[[0,0,0,2],[0,2,1,2],[1,2,1,1],[1,1,0,1]],
+}
+function write(face:Board,word:string,x:number,y:number,size:number,weight:number,layer:number){
+  const pitch=size*.92
+  ;[...word].forEach((c,i)=>{
+    const left=x+(i-word.length/2)*pitch+pitch*.17
+    for(const [a,b,u,v] of letters[c]??[])face(stroke([left+a*size*.6,y+(b-1)*size/2],[left+u*size*.6,y+(v-1)*size/2],weight),white,layer)
+  })
+}
+const DISC=.32
+const shapes:Record<Sign['kind'],(face:Board,fine:boolean)=>void>={
+  walk(face,fine){
+    face(block(0,0,.6,.6),white)
+    face(block(0,0,.565,.565),blue,1)
+    face([[-.235,-.2],[.235,-.2],[0,.235]],white,2)
+    if(!fine){face(block(0,-.05,.07,.2),black,3);return}
+    face(ring(.027,6,0,.012,.098),black,3)
+    face(stroke([.006,.075],[-.008,-.035],.05),black,3)
+    face(stroke([-.002,-.02],[.055,-.15],.03),black,3)
+    face(stroke([-.01,-.02],[-.06,-.15],.03),black,3)
+    face(stroke([0,.06],[.06,-.01],.02),black,3)
+    face(stroke([0,.06],[-.05,-.005],.02),black,3)
+    for(const x of [-.14,-.045,.05,.145])face(block(x,-.176,.05,.02),black,3)
+  },
+  yield(face){
+    face(triangle(.52,false,.06),red)
+    face(triangle(.37,false,.06),0xe3bf2f,1)
+  },
+  stop(face,fine){
+    face(ring(.4,8,Math.PI/8),white)
+    face(ring(.375,8,Math.PI/8),red,1)
+    if(fine)write(face,'STOP',0,0,.2,.04,2)
+  },
+  parking(face,fine){
+    face(block(0,0,.6,.6),white)
+    face(block(0,0,.565,.565),blue,1)
+    write(face,'P',.03,0,.36,.075,2)
+    if(!fine)return
+    face(block(0,-.45,.6,.24),white)
+    face(block(0,-.45,.57,.21),blue,1)
+    face(block(-.12,-.42,.2,.035),white,2)
+    face(block(.13,-.42,.16,.035),white,2)
+    face(block(0,-.49,.34,.03),white,2)
+  },
+  standing(face){
+    face(ring(DISC,14),red)
+    face(ring(DISC*.76,14),blue,1)
+    face(stroke([-DISC*.55,DISC*.55],[DISC*.55,-DISC*.55],.07),red,2)
+  },
+}
+const outline:Record<Sign['kind'],[number,number][]>={walk:block(0,0,.6,.6),parking:block(0,0,.6,.6),yield:triangle(.52,false,.06),
+  stop:ring(.4,8,Math.PI/8),standing:ring(DISC,14)}
+/** The middle of the lowest sign on a post. */
+const SIGN=2.42
+export function drawSign(sign:Sign,m:Batch,level:number){
+  const p=facing(sign),top=sign.over?3.72:2.8
+  const foot=xyz(p,0,-.1),end=xyz(p,top*sign.lean,top)
+  m.beam(foot,end,.055,.055,zinc)
+  const both=sign.kind==='walk',one=(kind:Sign['kind'],h:number,twice:boolean)=>{
+    const front=board(p,m,h,.04,sign.lean)
+    shapes[kind](front,!level)
+    if(twice)shapes[kind](board({...p,tx:-p.tx,tz:-p.tz},m,h,.04,-sign.lean),!level)
+    else front(outline[kind],back,-1)
+  }
+  one(sign.kind,SIGN,both)
+  if(sign.over)one(sign.over,3.28,false)
+}
