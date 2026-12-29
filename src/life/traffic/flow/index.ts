@@ -1446,9 +1446,20 @@ export class Flow{
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05){
             this.waitingForCycle.set(this.id[i],o.id)
-            // Give up priority only if the rider needs a conflicting approach to move.
-            if(o.waitingFor!==undefined&&!this.owns(i,t)&&
-              this.clash[t].some(u=>this.id[this.head[this.source[u]]]===o.waitingFor))this.barred[i]=3
+            // The cyclist needs a car whose turn we exclude. A grant is
+            // rechecked only before the stop line. At rest we can return it
+            // together with its unused exit, never a crossing under the car.
+            if(o.waitingFor!==undefined&&this.clash[t].some(u=>{
+              const j=this.head[this.source[u]]
+              return this.id[j]===o.waitingFor&&this.goalOf(j)===u
+            })){
+              if(this.held[i]===t&&!this.cars.v[i]){
+                this.release(i)
+                if(this.plans.get(i)?.start===t)this.drop(i)
+                this.until[t]=0
+              }
+              if(!this.owns(i,t))this.barred[i]=3
+            }
           }
           return true
         }

@@ -174,6 +174,45 @@ test('a stopped driver waiting for a blocked cyclist leaves the crossing free',(
   }
 })
 
+// The main road has the turn before the cyclist arrives. The rider's
+// exit depends on the side road, which now needs that very grant.
+test('a stopped driver returns a turn that the cyclist needs another car to clear',()=>{
+  for(const x of [3,4,5])for(const side of [844,849,854])for(const reverse of [false,true])for(const rails of [false,true]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,rails?{'1-0':track('1-0',0)}:{})
+    const rider={id:89,x,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:7 as number|undefined}
+    streets.advance(0,[],focus,at)
+    const starts=[[0,2,868,6],[32,7,side,4]]
+    for(const [lane,id,s,v] of reverse?starts.reverse():starts)assert.ok(flow.accept(lane,id,'car',s,v))
+    const driver=flow['id'].indexOf(2)
+    let turn=-1,stopped=0,passed=false
+    for(let i=1;i<=360;i++){
+      if(turn>=0){
+        rider.z+=rider.speed/10
+        streets.others=[rider]
+      }
+      streets.advance(.1,[],focus,at+i/10)
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,2)
+      assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      if(turn<0){turn=flow['held'][driver];continue}
+      for(const car of cars)assert.ok(!overlaps(covers(car)[0],rider))
+      const main=cars.find(a=>a.id===2)!,cross=cars.find(a=>a.id===7)!
+      if(!passed&&cross.z>6){
+        assert.ok(main.x<0)
+        assert.equal(flow['users'][turn],0)
+        assert.notEqual(flow['plans'].get(driver)?.start,turn)
+        passed=true
+        rider.waitingFor=undefined
+        rider.speed=4
+      }
+      if(passed&&main.x>12)break
+      stopped=cars.every(a=>a.speed<.05)?stopped+1:0
+      assert.ok(stopped<200&&i<360,JSON.stringify({x,side,reverse,rails,stopped}))
+    }
+    assert.ok(passed,'the side road crossed first')
+  }
+})
+
 // The fronts of two stopped cars can be different distances from the stop
 // lines. They must agree on who is first, however the slots were assigned.
 test('equally patient drivers compare their noses from the same stop lines',()=>{

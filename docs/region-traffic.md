@@ -132,6 +132,11 @@ device. Ship this client together with the city containing the access rules and 
   the earlier crossing again. If an exit goes out of range, give back the
   approach grant before reusing the turn number. Drivers already in the
   junction keep priority until the rear clears.
+- A stopped driver still behind the line cannot keep a turn while waiting
+  for a cyclist who needs a conflicting driver to pass first. Return the
+  unused grant and its onward reservations together. The crossing driver
+  still needs a clear exit and a gap between trams. The first driver
+  checks the whole route again once the cyclist clears.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.
