@@ -36,7 +36,7 @@ export const valmetSpec = Object.freeze({
   standing: 120,
   massKg: 33500,
   powerKW: 312,
-  driver: Object.freeze({ section: 0, x: 0, y: 2.066, z: -3.674 }),
+  driver: Object.freeze({ section: 0, x: 0, y: 2.16, z: -3.674 }),
   collector: Object.freeze({ section: 0, z: -1.55, nominalHeight: 5.5 }),
   doubleEnded: false,
 });

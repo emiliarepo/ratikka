@@ -5,7 +5,7 @@ import {dress} from '../../render/dress.js'
 import {abs,diffuseColor,float,positionGeometry as p,smoothstep,varying,vec3} from 'three/tsl'
 import {skyLight,throughCab} from '../desk/light.js'
 import {type Shape,shelter} from '../../render/gpu/lit.js'
-import type {DeskAction} from '../desk/parts.js'
+import type {DeskAction as AnyAction} from '../desk/parts.js'
 import type {CarSection} from '../artic/index.js'
 import {batch,type Vertex} from './batch.js'
 import {instruments} from './instruments.js'
@@ -23,6 +23,8 @@ const deskLighting:Shape=light=>{
   const lamps=vec3(.035,.076,.109).mul(spill).mul(shelf).add(diffuseColor.rgb.mul(switches).mul(1.25))
   light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(incoming).mul(.61).add(lamps.mul(skyLight.oneMinus())))
 }
+
+type DeskAction=Exclude<AnyAction,'wiper'>
 
 function consoleBody(stock:TrainStock){
   const b=batch(),{box,rod}=b

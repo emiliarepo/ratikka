@@ -205,7 +205,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   })
   const x=-.612,[y0,z0]=wing[9],[y1,z1]=wing[10],v=.42
   const foot:Point=[x,y0+(y1-y0)*v,z0+(z1-z0)*v+sweep(x)]
-  kit.control('lever',{pivot:[x,foot[1]-.05,foot[2]-.02]},()=>kit.on(foot,-LEAN*.94,()=>lever(kit,.125),.1))
+  kit.control('lever',{pivot:[x,foot[1]-.05,foot[2]-.02],swing:-.35},()=>kit.on(foot,-LEAN*.94,()=>lever(kit,.125),.1))
   kit.on([-.88,1.36,.6],0,()=>cup(kit),.7)
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{

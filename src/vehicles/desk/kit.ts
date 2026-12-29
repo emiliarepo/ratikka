@@ -10,7 +10,7 @@ export type Region=readonly [number,number,number,number]
 /** What a part of a cab is made of. The shader of `trim` reads the number. */
 export const GRAINED=0,SMOOTH=1,RUBBER=2,ENAMEL=3,STEEL=4,LAMP=5,CLOTH=6,SKIN=7,GLASS=8
 /** Vertices from one number up to another that move and light up together. */
-export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;travel?:Point}
+export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point}
 export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
@@ -110,8 +110,8 @@ export function cabKit(){
     face(a,a+1,a+2)
     face(a,a+2,a+3)
   }
-  /** Everything drawn here moves as one: around `pivot` like a lever, or along `travel` like a key. */
-  function control(action:DeskAction,motion:{pivot:Point}|{travel:Point},draw:()=>void){
+  /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way. */
+  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number}|{travel:Point},draw:()=>void){
     const from=count()
     draw()
     controls.push({action,from,to:count(),...motion})

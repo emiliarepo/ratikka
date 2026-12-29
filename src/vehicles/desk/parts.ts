@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {CabKit,Control} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
-export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'
+export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'|'wiper'
 export interface Part extends Control {
   bounds:T.Box3
   level:number
@@ -14,8 +14,7 @@ export interface Part extends Control {
 }
 /** Seconds that a hand needs to push the lever most of the way. */
 const PUSH=.11
-const SWING=.35,across=new T.Vector3(1,0,0)
-const v=new T.Vector3(),pivot=new T.Vector3(),travel=new T.Vector3()
+const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
 
 /** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
 export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
@@ -88,14 +87,24 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
     write('color',i=>v.fromArray(rest.color,i*3).multiplyScalar(1+shown*.9))
     if(!moved)return
     if(part.pivot){
+      const angle=value*(part.swing??0)
       pivot.fromArray(part.pivot)
-      write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(across,-value*SWING).add(pivot))
-      write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(across,-value*SWING))
+      axis.fromArray(part.axis??[1,0,0])
+      write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(axis,angle).add(pivot))
+      write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(axis,angle))
     }else if(part.travel){
       travel.fromArray(part.travel).multiplyScalar(value)
       write('position',i=>v.fromArray(rest.position,i*3).add(travel))
     }
     this.measure(part)
+  }
+  /** A finger on a control. The vehicle moves the lever, for the player and for the timetable alike. */
+  touch(part:Part,level:number,value:number){
+    this.set(part,level,part.pivot?part.value:value)
+  }
+  /** Turn what the vehicle itself moves: its lever and its selectors. */
+  turn(action:DeskAction,value:number){
+    for(const part of this.parts)if(part.pivot&&part.action===action)this.set(part,part.level,value)
   }
   /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
   follow(effort:number,doors:boolean,time?:number){
@@ -120,7 +129,6 @@ export function instruments(section:DeskSection){
   return cab&&{
     parts:cab.parts,
     pick:(ray:T.Ray)=>cab.pick(ray),
-    // The vehicle moves the lever, for the player and for the timetable alike.
-    update:(part:Part,level:number,value:number)=>cab.set(part,level,part.action==='lever'?part.value:value)
+    update:(part:Part,level:number,value:number)=>cab.touch(part,level,value)
   }
 }
