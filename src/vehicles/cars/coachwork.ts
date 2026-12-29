@@ -109,23 +109,23 @@ export class Press {
     }),color)
   }
   wheel(z:number,x:number,r:number,side:number){
-    const ring=(q:number,out:number,n=20):P[]=>Array.from({length:n},(_,i)=>{
-      const a=i*Math.PI*2/n
-      return [side*(x+out),r+q*Math.sin(a),z-side*q*Math.cos(a)]
-    })
+    const point=(a:number,q:number,d:number):P=>[side*(x+d),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)]
+    const ring=(q:number,d:number,n=20)=>Array.from({length:n},(_,i)=>point(i*Math.PI*2/n,q,d))
     const closed=(row:P[])=>[...row,row[0]]
-    // Turn the tyre down to the bead, then recess the dish behind it.
-    this.sheet([closed(ring(r,-.2)),closed(ring(r,-.031)),closed(ring(r*.735,0))],rubber)
-    this.sheet([closed(ring(r*.765,.004,16)),closed(ring(r*.59,-.034,16))],chrome)
-    this.face(ring(r*.59,-.034,16),dark)
+    const bead=closed(ring(.75,0)),hub:P[]=[]
+    this.sheet([closed(ring(1,-.2)),closed(ring(1,-.031)),bead],rubber)
+    this.sheet([bead,closed(ring(.59,-.034))],chrome)
+    // The rim hides the perimeter of the disc. Its flats cover the opening.
+    this.face(ring(.65,-.034,8),dark)
     for(let i=0;i<5;i++){
-      const point=(a:number,q:number,d:number):P=>[side*(x+d),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)]
-      const a=i*Math.PI*.4
-      // A folded ridge catches the sky along one side of each spoke.
-      this.sheet([[point(a-.18,.73,-.009),point(a,.74,.003),point(a+.18,.73,-.009)],
-        [point(a-.51,.16,.01),point(a,.16,.021),point(a+.51,.16,.01)]],alloy)
+      const a=i*Math.PI*.4,half=Math.PI/10
+      const left=point(a-half,.225,.021),right=point(a+half,.225,.021)
+      hub.push(left,right)
+      // Each spoke runs from a flat of the hub to the tyre bead.
+      this.sheet([[point(a-.18,.69,-.015),bead[i*4],point(a+.18,.69,-.015)],
+        [left,point(a,.225*Math.cos(half),.021),right]],alloy)
     }
-    this.face(ring(r*.225,.019,8),chrome)
+    this.face(hub,chrome)
   }
   geometry(){
     const g=new T.BufferGeometry()
