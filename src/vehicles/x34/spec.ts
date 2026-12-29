@@ -36,7 +36,7 @@ export const x34Spec = Object.freeze({
   standing: 100,
   massKg: 41600,
   powerKW: 520,
-  driver: Object.freeze({ section: 0, x: 0, y: 1.92, z: -3.335 }),
+  driver: Object.freeze({ section: 0, x: 0, y: 1.9, z: -3.045 }),
   collector: Object.freeze({ section: 0, z: -0.425, nominalHeight: 5.5 }),
   doubleEnded: false,
 });

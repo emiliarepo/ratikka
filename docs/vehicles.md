@@ -66,7 +66,9 @@ Check a change with `tests/springs.test.mts`.
 
 ## Cab and seat views
 
-The X54 driver's eye is at (0, 1.816, −2.962) with the view tilted down 0.087 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest.
+Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle.
+
+The desk takes the lowest fifth of a wide picture. The X54 driver's eye is at (0, 1.9, −2.87) with the view tilted down 0.05 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest. The Metro widens the view until all three screens fit.
 
 Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
@@ -94,8 +96,8 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
 - The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
-- In the SpåraKOFF the bar and taps do nothing, the cab is blocky up close, and seat changes and stepping out still snap.
-- Rotary knobs on the X54 desk are decorative.
+- In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
+- The rotary knobs, the radio and the keys for the lights and the heating are decorative in every cab.
 - Independent wheel and trailing motion on tight curves is simplified.
 
 ## Sources

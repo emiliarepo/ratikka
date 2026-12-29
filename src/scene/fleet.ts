@@ -139,7 +139,7 @@ export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=fal
   if(cab)tmp.y+=lift
   if(turn&&cab)tmp.z*=-1
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
-  const pitch=view==='aisle'?-.09:cab?(isTrain(tram.stock)?-.187:-.087):-.055
+  const pitch=view==='aisle'?-.09:cab?tram.driverEye.pitch:-.055
   bodyEye(eye,car,tmp,yaw+look.yaw,pitch+look.pitch-lift*1.35)
 }
 

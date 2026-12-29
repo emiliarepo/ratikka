@@ -1,11 +1,10 @@
-import { footwell, panels } from '../desk/footwell.js';
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import {stockGeometry,type ClassicStock} from '../metro-stock.js'
-import {seatTrim,seatShell} from '../m300/model.js'
+import {seatShell} from '../m300/model.js'
 import {screenCase} from '../metro-screens/index.js'
 import {classicRows} from './geometry.js'
-import {sides,chrome,rubber,charcoal} from './body.js'
+import {sides,chrome} from './body.js'
 
 const shell=0xff4b19, lining=0xefe9e1, trim=0x99928a
 
@@ -83,84 +82,10 @@ export function saloon(kit:Batch,stock:ClassicStock,doors:number[],end:number){
   }
 }
 
-export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
-  const modern=stock==='M200'
-  const {cab:l}=stockGeometry(stock),x=l.cabX,z=l.cabZ
-  const light=modern?0xc7cccb:0x817c71
+/** The floor of the cab. */
+export function cab({box}:Batch,stock:ClassicStock,front:number){
+  const {partitionZ}=stockGeometry(stock).cab
   // Keep the slab inside the sloped lower nose and its curved corners.
   const floorFront=front+.06
-  box(0x343238,0,1.068,(floorFront+l.partitionZ)/2,3.025,.072,l.partitionZ-floorFront,'glow')
-  seatTrim(strip,x,(l.seatZ0+l.seatZ1)/2,-1)
-  box(charcoal,x,l.seatTop-.085,(l.seatZ0+l.seatZ1)/2,.541,.13,.55,'glow')
-  box(0x29343b,x,1.91,(l.backZ0+l.backZ1)/2,.538,.88,.16,'glow')
-  rod(charcoal,[x,1.1,z],[x,1.5,z],.145,'glow')
-  const deskZ=z-.744
-  footwell(panels(strip,'glow'),x,1.104,deskZ+.075,.687,.64)
-  box(light,0,1.633,deskZ-.082,2.932,.967,.314,'glow')
-  box(0x1e2224,x,2.113,deskZ+.013,1.429,.278,.125,'glow',-.32)
-  if(modern){
-    const arc=(r:number,y:number):Point[]=>Array.from({length:29},(_,i)=>{
-      const a=(i-14)*.085
-      return [r*Math.sin(a),y,z-r*.75*Math.cos(a)-.084]
-    })
-    strip(0xb9c0c3,arc(.52,2.01),arc(1.53,2.01),'glow')
-    strip(light,arc(.52,2.01),arc(.52,1.89),'glow')
-    strip(0x2d3946,arc(.56,2.022),arc(1.261,2.022),'glow')
-  }else{
-    box(light,x,1.926,deskZ+.142,1.772,.169,.536,'glow')
-    box(0x23282d,x,2.011,deskZ+.132,1.693,.028,.478,'glow')
-    box(light,.904,1.672,deskZ+.053,1.168,.8,.483,'glow')
-    for(const u of [.514,.748]){
-      rod(rubber,[u,2.17,deskZ],[u,2.17,deskZ+.079],.108,'glow',20)
-      rod(0xd5d4ce,[u,2.17,deskZ+.079],[u,2.17,deskZ+.085],.084,'glow',20)
-      rod(charcoal,[u,2.17,deskZ+.091],[u-.041,2.213,deskZ+.091],.006,'glow')
-    }
-  }
-  const brass=modern?0xc2cbcf:0xbdb6a4
-  const shoulders=modern?[-.62,-.182,.135,.502]:[-.656,-.215,.103,.434]
-  for(const s of sides){
-    box(light,s*1.32,2.549,front+.349,.146,1.316,.165,'glow')
-    box(0x44484a,s*1.307,2.472,front+.446,.085,.276,.021,'glow')
-  }
-  for(const dx of shoulders){
-    box(0x41484c,x+dx,2.133,deskZ+.088,.012,.232,.014,'glow',-.32)
-    for(const y of [2.043,2.227]){
-      const zz=deskZ+.095-(y-2.133)*.332
-      rod(brass,[x+dx,y,zz],[x+dx,y,zz+.006],.006,'glow',6)
-    }
-  }
-  box(modern?0x9ca6a8:0x57534d,x,2.276,deskZ+.018,1.467,.026,.13,'glow')
-  if(!modern){
-    box(charcoal,x-.493,2.027,deskZ+.24,.315,.015,.286,'glow')
-    for(let i=0;i<4;i++){
-      const u=x-.606+i*.075
-      rod(brass,[u,2.035,deskZ+.306],[u,2.043,deskZ+.306],.026,'glow')
-      rod(rubber,[u,2.043,deskZ+.306],[u,2.073,deskZ+.276],.011,'glow')
-      box(rubber,u,2.073,deskZ+.276,.037,.025,.02,'glow')
-    }
-  }
-  const colors=modern?[0xf5c62a,0xe8c843,0x346ab6,0x42484e,0xd6442d]:[0xd3cda9,0x28251f,0x5e9d55,0xd89329,0xbc3826]
-  for(const side of sides)for(let i=0;i<5;i++){
-    const u=x+side*(.064+i*.061)
-    for(let j=0;j<2;j++){
-      const p=deskZ+.296-j*.074+(modern?i*i*.0035:0)
-      rod(rubber,[u,2.022,p],[u,2.035,p],.026,'glow',12)
-      rod(brass,[u,2.035,p],[u,2.04,p],.022,'glow',12)
-      const tint=colors[(j*2+i)%5]
-      if(modern)rod(tint,[u,2.04,p],[u,2.049,p],.018,'glow',14)
-      else box(tint,u,2.044,p,.032,.017,.032,'glow')
-    }
-  }
-  const bank=modern?[-.662,.551,.643]:[.459,.555,.651]
-  for(const [j,dx] of bank.entries()){
-    const u=x+dx
-    for(let n=0;n<3;n++){
-      const y=2.178-.053*n,p=deskZ+.092-(y-2.135)*.331
-      rod(brass,[u,y,p],[u,y,p+.01],.021,'glow',12)
-      rod(colors[(n+j)%5],[u,y,p+.01],[u,y,p+.017],.016,'glow',14)
-    }
-  }
-  rod(0xedd12a,[x+.375,2.02,deskZ+.25],[x+.375,2.045,deskZ+.25],.046,'glow',16)
-  rod(0xea2c25,[x+.375,2.045,deskZ+.25],[x+.375,2.109,deskZ+.25],.033,'glow',16)
-  box(rubber,x+.516,2.035,deskZ+.169,.078,.022,.236,'glow')
+  box(0x343238,0,1.068,(floorFront+partitionZ)/2,3.025,.072,partitionZ-floorFront,'glow')
 }

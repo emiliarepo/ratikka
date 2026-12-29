@@ -10,9 +10,10 @@ else:
 def controls(page):
     targets = page.evaluate("""() => {
         const s = ratikka.stage
-        return s.fleet.player.trainDesk.parts.slice(0,7).map(({mesh, action}) => {
-            const v = mesh.position.clone().set(0,action==='lever'?.14:action==='reverse'?.07:.025,0)
-            mesh.localToWorld(v).project(s.camera)
+        const cab = s.fleet.player.group.getObjectByName('Cab interior')
+        return cab.parts.map(({bounds, action}) => {
+            const v = bounds.min.clone().add(bounds.max).multiplyScalar(.5)
+            cab.localToWorld(v).project(s.camera)
             return [action,(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2]
         })
     }""")
