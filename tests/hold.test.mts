@@ -384,6 +384,29 @@ test('a shader that never comes does not keep the loading cover up',async()=>{
   assert.deepEqual(s.frame(),[],'left out until its shader is ready')
 })
 
+test('on a phone, a fast tram after a long picture has not jumped, and nothing is sent all at once',()=>{
+  const s=setup(),travelled:number[]=[]
+  Object.assign(s.display,{sending:{speed:60,shape:()=>true,bytes:()=>1,picture:()=>false,travelled(metres:number){travelled.push(metres)}}})
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined})
+  s.mesh('tower').position.z=-5000
+  const go=(ms:number,metres:number,degrees:number)=>{
+    s.wait(ms-16)
+    s.camera.position.x+=metres
+    s.camera.rotation.y+=degrees*Math.PI/180
+    s.camera.updateMatrixWorld()
+    return s.frame()
+  }
+  s.scene.updateMatrixWorld(true)
+  s.camera.updateMatrixWorld()
+  s.frame()
+  hold.begin(0)
+  assert.deepEqual(go(16,1,1),[],'it waits for its turn')
+  assert.deepEqual(go(400,26,40),[],'400 ms at 65 m a second, while a finger turns the view')
+  assert.deepEqual([...new Set(travelled)],[1,26])
+  assert.deepEqual(go(16,60,0),['tower'],'a jump shows all')
+  assert.deepEqual(go(16,0,60),['tower'],'and so does a cut to another view')
+})
+
 test('on a phone, ground without its shader is drawn in one colour and never makes a frame wait',()=>{
   const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'})
   const s=setup(()=>false,()=>false,o=>o.name==='ground'?plain:undefined),patient:boolean[]=[],draw=s.display.renderObject
