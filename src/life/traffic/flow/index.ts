@@ -1673,9 +1673,16 @@ export class Flow{
         // Keep the crossing under the car and seek a new grant for the exit.
         if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3)cur=this.detour(i,k,cur)
       }
-      // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
-      if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&
-        (!this.ready(i,k)||!this.crosses(i,rest,l.length[k]-lap,cur))){this.release(i);this.drop(i)}
+      // A driver cannot keep a turn after the leader loses the way out.
+      // Only give up a track permit if it starts at this turn. An earlier
+      // crossing still protects the rear until it leaves the tracks.
+      if(this.held[i]===cur&&rest>v*v/3.4){
+        const crossing=this.plans.get(i)?.start===cur
+        if(!this.ready(i,k)||crossing&&!this.crosses(i,rest,l.length[k]-lap,cur)){
+          this.release(i)
+          if(crossing)this.drop(i)
+        }
+      }
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&!this.owns(i,cur)){
         if(rest<v*v/3.4+v*.6+7){
           // On a stub shorter than the car the last junction has to be given up first.
