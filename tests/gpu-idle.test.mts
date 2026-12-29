@@ -29,6 +29,7 @@ test('what was built ahead and is not drawn for half a minute leaves the card, a
 
 test('what is in view stays, far from the middle of the map too, where the finished picture is put on the screen',()=>{
   const {card,idle}=setup(),street=new BoxGeometry(),screen=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
   eye.matrixWorld.elements[12]=2000
   card.add(street).add(screen)
   for(let i=0;i<600;i++){
@@ -41,6 +42,7 @@ test('what is in view stays, far from the middle of the map too, where the finis
 
 test('streets far behind leave the card sooner, but not those that a turn of the eye brings back',()=>{
   const {card,idle}=setup(),own=new BoxGeometry(),passed=new BoxGeometry(),beside=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
   for(const shape of [own,passed,beside])card.add(shape)
   let now=0
   // 48 metres a second is four times the speed of a tram.
