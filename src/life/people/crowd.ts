@@ -212,7 +212,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }else if(body)show(person,body,time,distance,unseen)
     const entry=enter(id,away,body)
     entry.grouped=person.routine==='school'||person.routine==='shopping'
-    if(!body){
+    if(!body||sculpt&&!unseen){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
       entry.suit=suit;entry.key=key
     }
@@ -293,6 +293,17 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     air.wet=rain&&outside&&!wet?1-air.umbrella:0
     return air
   }
+  function poseFor(person:StreetPerson,body:Body,time:number,distance:number,advance:boolean){
+    const {pose,y,id}=person,{look}=body
+    let {footing}=person
+    if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
+      const {gait}=body
+      if(advance)gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),chance:(id>>>3)%16/16})
+      footing=stepping(gait,y,body.footing)
+      if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
+    }
+    return strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time),body.slot.fit)
+  }
   function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     now=time
@@ -302,14 +313,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
-    let {footing}=person
-    if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
-      const {gait}=body
-      gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),chance:(id>>>3)%16/16})
-      footing=stepping(gait,y,body.footing)
-      if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
-    }
-    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time),body.slot.fit),size=look.head
+    const at=poseFor(person,body,time,distance,true),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
     if(!person.aboard&&pose!=='sit'&&!person.sill){
@@ -363,7 +367,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       // closest faces detailed without opening another page for the whole group.
       // The middle body of a dog is enough on a phone.
       const level:Detail=within(1)&&(!groups||i<3)&&!(small&&entry.leashed)?2:within(0)&&(!entry.grouped||i<12)?1:0
-      if(person){
+      if(person&&!body){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
           const first=opening&&!(all&&i<COMPLETE)?0:level
@@ -373,10 +377,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
         made=true
       }else if(body&&(body.level!==level||level===2&&body.pending&&sculpt)){
         const change=()=>{
+          const fit=body.slot.fit
           free(body)
           if(sculpt)body.pending=false
           body.level=level
           body.slot=build(body.row,level,body.make)
+          // The old pose has already been written this frame. A change of
+          // mesh changes how the lids close and where the hands must land.
+          if(person&&!!fit!==!!body.slot.fit)poseFor(person,bodies.get(id)!,entry.time,entry.distance,false)
         }
         if(level>=body.level){if(!up&&(level===body.level||available(level)))up=change}
         else down=change

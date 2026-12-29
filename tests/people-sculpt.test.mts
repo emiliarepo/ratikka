@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Ray,Vector3} from 'three'
+import {Mesh,Ray,Vector3,type DataTexture} from 'three'
 import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {lookOf} from '../web/life/people/body/look.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {createLife} from '../web/life/people/index.js'
+import {prepareSculptor} from '../web/life/people/crowd.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
 import {UNIT,boneCount,bones,gazing,limb,sculptRoom,stuffs,type Form,type XYZ} from '../web/life/people/body/clay.js'
 
@@ -148,4 +151,40 @@ test('the jacket hides the fingers in the pocket and releases them for a hand po
   const layers={form,under,body}
   assert.equal(faults(layers,look,{id,pose:'stand'},0).through,0)
   assert.ok(faults(layers,look,{id,pose:'stand',hands:{}},0).through>0)
+})
+
+test('the first frame with a new mesh already uses its own blink and hand pose',async()=>{
+  const previous=levels.indexOf(initialLevel),fetch0=globalThis.fetch
+  startGraphics(5)
+  const life=createLife()
+  const actor={id:184,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit' as const,windowSide:1 as const,look:[0,0] as const}
+  const frame=(distance:number)=>{
+    life.update({time:17.98,season:'winter',people:[actor],eye:{x:0,y:1.25,z:-distance}})
+    const page=life.group.children.find((o):o is Mesh=>o instanceof Mesh&&o.visible&&!!o.userData.pose)
+    assert.ok(page)
+    const texture=(page.userData.pose as {value:DataTexture}).value
+    const pose=texture.image.data
+    assert.ok(pose instanceof Float32Array)
+    return {corners:page.geometry.drawRange.count,bones:pose.slice(8,8+poseSize)}
+  }
+  try{
+    const original=frame(2)
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{}})
+    globalThis.fetch=async()=>new Response(Uint8Array.from(data))
+    await prepareSculptor()
+    Reflect.deleteProperty(globalThis,'document')
+    const close=frame(2)
+    assert.ok(close.corners>original.corners)
+    assert.notDeepEqual(close.bones,original.bones)
+    assert.deepEqual(close,frame(2))
+    const away=frame(8)
+    assert.ok(away.corners<original.corners)
+    assert.deepEqual(away,frame(8))
+    assert.deepEqual(close,frame(2))
+  }finally{
+    Reflect.deleteProperty(globalThis,'document')
+    globalThis.fetch=fetch0
+    life.dispose()
+    startGraphics(previous)
+  }
 })
