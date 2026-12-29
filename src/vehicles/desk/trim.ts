@@ -9,6 +9,7 @@ import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
 import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
+import {screenFilm} from './film.js'
 import {cabPane} from './pane.js'
 import {clearOf,shadeEdition} from './shade.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -106,7 +107,7 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
   const {controls,fitted,resting,loosened,shifted}=kit
   const shape=kit.build(),shell=model&&modelled()?{model,geometry:kit.split(shape)}:undefined
   return new Cab(shape,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
-    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
+    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[]]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
     arm.name='Arms'

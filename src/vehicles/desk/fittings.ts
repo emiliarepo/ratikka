@@ -8,6 +8,7 @@ type Kit=CabKit
 /** The frame of a screen, with the pane a little below its rim. The screen itself is a mesh of its own. */
 export function bezel(kit:Kit,w:number,h:number){
   kit.fit('screen')
+  kit.glazed(w,h)
   kit.use(BLACK,SMOOTH,.2)
   kit.slab(w+.026,h+.026,.011,[[0,-.004,.5],[0,.004],[.0012,.0058],[.0035,.0064],[.0095,.0056],[.0115,.003],[.0125,-.0015,.4]],true)
 }

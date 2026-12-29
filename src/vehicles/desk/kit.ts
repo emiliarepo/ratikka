@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {initialLevel} from '../../render/levels.js'
+import type {Pane} from './film.js'
 import type {Loose,Slack} from './loose.js'
 import type {DeskAction} from './parts.js'
 
@@ -24,7 +25,7 @@ export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],shells:(readonly [from:number,to:number])[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={}
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],shells:(readonly [from:number,to:number])[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={},panes:Pane[]=[]
   let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
@@ -33,6 +34,8 @@ export function cabKit(){
   const count=()=>p.length/3
   /** Counts what a desk is fitted with, so that a test can tell when something goes missing. */
   const fit=(name:string)=>{fitted[name]=(fitted[name]??0)+1}
+  /** The glass of a screen lies here, wide along x and high along y. */
+  const glazed=(w:number,h:number)=>{panes.push({w,h,frame:frames[frames.length-1].clone()})}
   function use(colour:number,finish=kind,worn=0){
     ink.set(colour)
     kind=finish
@@ -195,5 +198,5 @@ export function cabKit(){
     }
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,shell,split,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,glazed,panes,shell,split,build}
 }
