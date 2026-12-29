@@ -1,3 +1,4 @@
+import { initialLevel } from '../../render/levels.js';
 import { panelSteps, spend } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
@@ -179,7 +180,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
 
 /** Recessed door control. The press face and its opposed arrows travel with the leaf. */
 export function doorButton(b: Batch, side: number, x: number, y: number, z: number, low: boolean) {
-  const count = 10;
+  const count = low || initialLevel.compact ? 10 : 24;
   const point = (r: number, depth: number, i: number): THREE.Vector3Tuple => {
     const a = ((i + 0.5) * 2 * Math.PI) / count;
     return [side * (x + depth), y + r * Math.cos(a), z + side * r * Math.sin(a)];
@@ -220,11 +221,13 @@ export function gasket(
   strip: Batch['strip'], side: number, x: number, z: number, width: number, bottom: number, top: number, depth: number, simple = false,
 ) {
   if (width < 0.24 || top - bottom < 0.24) return;
+  // A passenger looks at these corners from half a metre.
+  const turns = simple || initialLevel.compact ? 2 : 8, each = turns + 1;
   const ring = (inset: number, radius: number, out: number): THREE.Vector3Tuple[] =>
-    Array.from({ length: 13 }, (_, j) => {
-      const i = j % 12, a = (Math.floor(i / 3) + (i % 3) / 2) * Math.PI / 2;
-      const along = (i < 3 || i >= 9 ? 1 : -1) * (width / 2 - inset - radius) + radius * Math.cos(a);
-      const y = (i < 6 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
+    Array.from({ length: 4 * each + 1 }, (_, j) => {
+      const corner = Math.floor(j / each) % 4, a = ((corner + (j % each) / turns) * Math.PI) / 2;
+      const along = (corner % 3 ? -1 : 1) * (width / 2 - inset - radius) + radius * Math.cos(a);
+      const y = (corner < 2 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
       return [side * (x + out), y, z - side * along];
     });
   // Passing stock shares one curved return with the detailed rubber lip.

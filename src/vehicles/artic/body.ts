@@ -59,10 +59,14 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
   b.strip(steel, kick(1.217, 0.438), kick(1.209, 0.441));
   if (!low) {
     b.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
-    box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
+    b.surface(4);
+    b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', 12);
+    b.surface(0);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
+/** The panel under a window from its foot over the round edge at the top to the glass. */
+const panel = [[1.073, 0.345], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
 const frontBogie = 4.681;
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
 export function x54Bogies(lengths: readonly number[]) {
@@ -171,7 +175,7 @@ export function* bodySteps(
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) {
         b.surface(5);
-        box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+        b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
         b.surface(0);
       }
       const n = Math.max(1, Math.round(l / 1.53));
