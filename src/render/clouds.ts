@@ -23,8 +23,8 @@ const FADE=.25
 /** A picture that has moved far shows clouds from the wrong side. So the clouds move no more than this many metres while one
  * is drawn. In a hurry each frame draws more of it, up to so many times as much. */
 const HURRY=180,MOST=10
-/** Another place, further than this from where the eye was: the sky is drawn at once. */
-const JUMP=500
+/** Another place, further than this from where the eye was, or clouds that have moved this far unseen: the sky is drawn at once. */
+const JUMP=500,LOST=3000
 /** The earth falls away under far clouds, a little more than the real one, so that they come down to the horizon sooner. */
 const EARTH=2.6e6
 /** Metres from the ground to flat bases in fair weather and to the rags under rain, and from there to the highest top and to
@@ -324,7 +324,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   function update(eye:Vector3,open:number){
     on.value=open>0?1:0
     shading.value=open
-    if(!on.value){was=undefined;return}
+    if(!on.value)return
     if(!carved){carved=true;display.compute(carve);cirrus.paint()}
     // When the wind goes back, what is on show stays where it is. The next picture has other clouds, so it takes its time to fade in.
     const passed=u.cloudPhase.value-now,back=Math.min(0,passed),parts=Math.min(MOST,Math.max(1,Math.ceil(frames*passed*PACE/HURRY)))
@@ -332,7 +332,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     for(let i=0;i<PICTURES;i++)phases[i]+=back
     now=u.cloudPhase.value
     const cloud=u.cloud.value,shown=places[youngAt.value]
-    const leap=was===undefined||Math.abs(cloud-was)>LEAP||Math.hypot(eye.x-shown.x,eye.z-shown.y)>JUMP
+    const leap=was===undefined||Math.abs(cloud-was)>LEAP||Math.hypot(eye.x-shown.x,eye.z-shown.y)>JUMP||(now-phases[youngAt.value])*PACE>LOST
     was=cloud
     if(leap){
       // Another weather, another place or the first picture of all. A sky that turns slowly goes from picture to picture.

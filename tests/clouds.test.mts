@@ -82,6 +82,12 @@ test('a new weather redraws the sky at once, and under the ground it costs nothi
   clouds.update(eye,0)
   assert.deepEqual(work.splice(0),[])
   assert.equal(clouds.shading.value,0)
+  // A short tunnel leaves the sky as it was.
+  clouds.update(eye,1)
+  assert.deepEqual(work.splice(0),['Cloud plan'])
+  clouds.update(eye,0)
+  clouds.update(new Vector3(900,0,0),1)
+  assert.deepEqual(work.splice(0),['Cloud plan','Clouds'])
 })
 
 test('a passing shower turns the sky picture by picture, never all at once',()=>{
