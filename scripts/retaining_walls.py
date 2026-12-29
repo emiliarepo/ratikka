@@ -811,6 +811,11 @@ class Stage:
             if kept:
                 near &= ~burn(kept)
             near &= ~burn(self.rail_landings.geometries[self.rail_landings.query(area)])
+            # Trimming a fin takes two more cells around it. The approach
+            # needs those cells to reach the deck without a step.
+            ends = self.landings.geometries[self.landings.query(area)]
+            if len(ends):
+                near &= ~(maximum_filter(burn(ends), 5) & self.ways.protected(i, k))
             spans = []
             for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]:
                 # Rounded edges can cross. Keep both lobes when clipping the footprint to this window.

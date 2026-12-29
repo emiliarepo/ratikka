@@ -349,6 +349,19 @@ def test_extending_a_measured_ramp_leaves_the_lower_parallel_road_open(monkeypat
     assert land.h[66:71, 90:105] == pytest.approx(8., abs=.01)
 
 
+def test_parallel_cycle_bridge_keeps_its_own_approach():
+    land = Land()
+    land.h[66:71, 90:] = 7.
+    deck = road_decks.Deck('bridge', BRIDGE.g.buffer(4, cap_style='flat'),
+                           dict(axis=[0, 0, 1, 0, 30, 11., 11., 0], members=['bridge']))
+    deck.ends, deck.extra = (False, True), (0., 12.)
+    path = way('path', [(30, 8), (60, 8)], highway='cycleway')
+    cycle = way('cycle', [(0, 8), (30, 8)], highway='cycleway', bridge='yes')
+    road_decks.settle(land, deck, ways=Layer([*APPROACH, BRIDGE, path, cycle]))
+    assert land.h[68, 91:105] == pytest.approx(7., abs=.01)
+    assert land.at(31, 0) == pytest.approx(11., abs=.05)
+
+
 def test_a_bridge_the_client_draws_gets_no_second_slab():
     city = SimpleNamespace(junatie_outline=sh.box(-1, -8, 31, 8))
     assert not build(*APPROACH, BRIDGE, taken=Layer(list(road_decks.drawn(city))))

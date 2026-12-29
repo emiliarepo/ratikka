@@ -1313,14 +1313,30 @@ def settle(land, deck, dry=None, *, ways=None):
                 ramp = np.clip(1-(past-2)/max(6., extension), 0., 1.)
                 ahead = smooth(1.5-(d-past))*smooth((past+1.5)/1.5)
                 w += ahead*(ramp-w)
-                # The ramp fans out past the bank. A lower street that misses
-                # the deck already had its own level before the survey fit.
-                low = np.flatnonzero((w > 0) & (past > 0) & (h < bank-STOREY))
+                # The ramp fans out past the bank. A separate lower way
+                # already had its own level before the survey fit.
+                low = np.flatnonzero((w > 0) & (h < bank-STOREY))
                 if len(low) and ways is not None:
                     points = sh.points(p[low])
-                    for f in ways.near(deck.g, margin):
-                        if is_road(f) and main_surface(f) and f.g.disjoint(deck.g):
-                            w[low[sh.dwithin(points, f.g, walkway_width(f)/2+.5)]] = 0
+                    near = ways.near(deck.g, margin)
+                    for f in near:
+                        path = f.get('highway') in PATHS
+                        if not (path or is_road(f)) or not main_surface(f) or f.g.is_ring or f.get('area') == 'yes':
+                            continue
+                        keep = sh.dwithin(points, f.g, walkway_width(f)/2+(1. if path else .5))
+                        if not keep.any():
+                            continue
+                        if f.g.disjoint(deck.g):
+                            # A parallel path has a bank of its own if it
+                            # leads to a separate bridge beside this one.
+                            if path and not any(b.get('bridge') not in (None, 'no') and b.get('highway') in PATHS
+                                                and b.g.touches(f.g) for b in near):
+                                continue
+                            keep &= past[low] > 0
+                        elif not path or not any(f.g.crosses(ways.by_id[m].g)
+                                                 for m in deck.get('members', ()) if m in ways.by_id):
+                            continue
+                        w[low[keep]] = 0
             out += (top-out)*np.where(wet, 0, w)
     under = smooth((1.5-d)/1.)
     out = np.where(out > top, out+(top-out)*under, out)

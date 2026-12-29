@@ -636,6 +636,25 @@ def test_only_the_low_verge_below_the_railway_gets_a_slope(stage):
     assert ground[56, 60] == 15
 
 
+def test_trimming_a_rail_cut_leaves_the_road_up_to_its_bridge(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:71, 54:57] = h[40:71, 64:67] = 1600
+    tile['ground'] = b64encode(np.full((194, 194), rw.GRASS, 'u1').tobytes()).decode()
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[0, 10, 76], [150, 10, 76]])])
+    paths['crossings'] = [dict(way='d', outline=[[50, 70], [60, 70], [60, 90], [50, 90]],
+                               axis=[55., 70., 0., 1., 20., 16., 16., 0.], faces=[])]
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(55, 40), (55, 70)])], [3.])
+    ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert ground[67:71, 55] == pytest.approx(16)
+    assert ground[70, 65] == 10
+
+
 def test_a_footway_keeps_its_last_step_onto_a_railway_span(stage):
     city = stage/'city'
     tile = tiles(stage)[0]

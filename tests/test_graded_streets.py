@@ -147,6 +147,28 @@ def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
     assert h[R, 5:-5] == pytest.approx(6, abs=.1)
 
 
+def test_a_cycleway_below_the_corner_of_a_wide_approach_keeps_its_floor(lay):
+    z, x = np.mgrid[-R:R+1, -R:R+1]
+    ground = np.where((x <= 0) & (z >= -2), 16., 6.)
+    road = way('road', [(-46, 0), (0, 0)], highway='primary', lanes='4')
+    bridge = way('over', [(0, 0), (46, 0)], highway='primary', lanes='4', bridge='yes', layer='1')
+    path = way('below', [(-31, -36), (41, 36)], highway='cycleway')
+    h, city = lay(ground, road, bridge, path)
+    along = np.arange(-12, 12)
+    assert h[R+along, R+along+5] == pytest.approx(6., abs=.05)
+    assert h[R, R-8:R+1] == pytest.approx(16., abs=.05)
+
+    # Raising the abutment to the measured slab must leave the same opening.
+    deck = road_decks.Deck('over', bridge.g.buffer(7, cap_style='flat'),
+                           dict(axis=[0, 0, 1, 0, 46, 17, 17, 0], members=['over']))
+    deck.original_axis = [0, 0, 1, 0, 46, 16, 16, 0]
+    deck.ends, deck.extra = (True, False), (9., 0.)
+    city.land.x0 = city.land.z0 = -R
+    road_decks.settle(city.land, deck, ways=city.ways)
+    assert h[R+along, R+along+5] == pytest.approx(6., abs=.05)
+    assert at(h, -1, 0) == pytest.approx(17., abs=.05)
+
+
 def test_a_platform_between_two_paths_passes_below_the_bridge(lay, monkeypatch):
     ground = np.where(abs(AXIS) < 16, 11., 6.)
     platform = way('stop', [(-19, 0), (19, 0)], highway='platform', public_transport='platform')
