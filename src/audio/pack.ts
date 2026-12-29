@@ -19,7 +19,7 @@ export function shellOf(view:SoundFrame['view'],doors:number){
 }
 /** What the floor and the walls of a car let in of its own wheels, and of what stands on its roof. */
 export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
-  view==='cab'?{gain:.115,cut:1500}:{gain:.13,cut:1800}
+  view==='cab'?{gain:.115,cut:4500}:{gain:.13,cut:2600}
 
 /** The player's own tram when nobody says what else there is. */
 export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame):Placed[]{
