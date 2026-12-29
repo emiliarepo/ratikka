@@ -37,7 +37,7 @@ Rules place what the city has no data for: fans and rain pipes on walls, birds i
 
 ### Trams
 
-Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest from 600 to 1600 Hz. Joints and points are hit by one wheelset after the other, at the place of its bogie under the car.
+Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest from 600 to 1600 Hz. Joints and points come from the [bed under the route](../src/core/trackbed.ts), which also shakes the car. One wheelset after the other hits them, at the place of its bogie.
 
 Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it.
 
@@ -49,7 +49,21 @@ Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [we
 
 ### Checks and costs
 
-@@MEASURED@@
+Every source has the level that it has in real life. `db(94)` stands for about 94 dB(A) at one metre, less what the filters of a source take away. The engine then lowers loud places and lifts quiet ones, as ears do. Set a new source by its real level, not by how it fits into the mix. A test keeps a passing car above the city behind it, and a tram above the car.
+
+| Source | Level in dB(A) |
+| --- | ---: |
+| Busy street by day, and at night | 53 and 46 |
+| Car at 5 m, 30 km/h | 66 |
+| Bus at 5 m, 30 km/h | 71 |
+| Artic at 7.5 m, 30 and 45 km/h | 73 and 78 |
+| Artic at 6 m, standing with its fans on | 55 |
+| Cab, standing and at 45 km/h | 52 and 68 |
+| Heavy rain in the street | 61 |
+
+[`tests/street-sound.test.mts`](../tests/street-sound.test.mts) runs the engine in Node: every vehicle starts and stops without clipping, a passing car changes sides, and the ears meet the same joints as the springs. `python3 qa/turn.py browser .venv/bin/python -m qa.audio` plays the same through a real browser, for a computer and a phone, at 15 and 60 steps a second. For the sound of a whole ride use [`qa.ride`](../qa/ride.py) with `--sound-only`.
+
+Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 49 kB, or 19 kB compressed.
 
 The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer loads one stereo loop on approach. Treble and volume fall with distance. Leaving the 145 m radius stops playback and releases the buffer. No rave music loads at startup.
 
