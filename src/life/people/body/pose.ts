@@ -5,32 +5,39 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {boneCount,bones,drape,ease,lerp,limb} from './clay.js'
+import {BALL,boneCount,bones,drape,ease,lerp,limb} from './clay.js'
 import {ANKLE,FORE,SHOULDER,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
 
-const HIP=hip[1],KNUCKLE=.08,LEG=.88
+/** Height of the joint of the toes above the ground, and how far it is ahead of the ankle. */
+const HIP=hip[1],KNUCKLE=.08,LEG=.88,TOE=.02
 const sides=[-1,1]
 /** Where the palms go in metres, seen from the person: right, up and back. */
 type Goal=readonly [number,number,number]
 
 /** Matrices of the last person that was posed, for things they wear or hold. */
+/** The weather as one person feels it, each from 0 to 1: cold, rain on the head, and how far an umbrella is open. */
+export interface Air {cold:number;wet:number;umbrella:number}
+const mild:Air={cold:0,wet:0,umbrella:0}
+
 export interface Stance {
   base:Matrix4;pelvis:Matrix4;torso:Matrix4;head:Matrix4;fore:readonly [Matrix4,Matrix4];foot:readonly [Matrix4,Matrix4]
   /** Set when there is a phone in the right hand. */
   phone:Matrix4|null
   /** Tip and handle of a walking stick in metres in the person's frame. */
   stick:readonly [Goal,Goal]|null
+  /** The hand that holds an umbrella, in the person's frame. */
+  umbrella:Goal|null
   /** Pedal angle of a cyclist. */
   gait:number
 }
 
 const pair=()=>[new Matrix4(),new Matrix4()] as const
 const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4()
-const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),tail=pair(),relaxed=pair()
+const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),toe=pair(),tail=pair(),relaxed=pair()
 const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),baseRaw=new Matrix4(),baseScaled=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
 let poseGen=0,baseGen=-1,pelvisGen=-1,torsoGen=-1,headGen=-1,foreGen=-1,footGen=-1
 let poseX=0,poseY=0,poseZ=0,poseYaw=0,rawGen=-1
@@ -76,7 +83,7 @@ const stance:Stance={
     }
     return worldFoot
   },
-  phone:null,stick:null,gait:0,
+  phone:null,stick:null,umbrella:null,gait:0,
 }
 
 /** Write `pose` times a shift by minus the joint, as three rows. */
@@ -114,6 +121,8 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
   }
 }
 
+const limbs=sides.map(s=>({thigh:limb(s,'thigh'),shin:limb(s,'shin'),foot:limb(s,'foot'),hip:limb(s,'hip'),knee:limb(s,'knee'),upper:limb(s,'upper'),
+  fore:limb(s,'fore'),hand:limb(s,'hand'),shoulder:limb(s,'shoulder'),elbow:limb(s,'elbow'),fingers:limb(s,'fingers'),toe:limb(s,'toe')}))
 const L_THIGH=limb(-1,'thigh')*12,R_THIGH=limb(1,'thigh')*12,L_SHIN=limb(-1,'shin')*12,R_SHIN=limb(1,'shin')*12
 /** Copy the thigh or shin that is furthest forward or back at a height below the hips. */
 function hang(out:Float32Array,at:number,to:number,lOff:number,rOff:number,down:number,way:number){
@@ -128,9 +137,9 @@ const bar=new Vector3(),pramAt=new Matrix4()
 export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null,hold?.x??0,hold?.y??0,hold?.z??0,climb,hold?.yaw??0,0,1,1,1,out)
 
 /** Pose one person in their own frame, in metres, facing negative z. */
-export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number):Stance{
-  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
-  const a=seed(id+117),b=seed(id+533),beat=a%71
+export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number,footing=actor.footing,air=mild):Stance{
+  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,officer,checking,robe,hands,reach=1,look:gaze,heed,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
+  const a=seed(id+117),b=seed(id+533),beat=a%71,own=(b>>>9)%16/15,other=(a>>>9)%16/15
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
@@ -142,8 +151,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const sway=Math.sin(time*(1.14+.09*(a%6))+beat),swing=Math.sin(gait)*stride
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise,shoes=footing?.feet
   // Somebody who slows down settles into the way they stand.
-  const idle=rest?1:walking&&!climbing&&!shoes?1-ease(stride*2):0
-  const shift=lerp(.017*stride*Math.cos(gait),bias*(.032+.006*(b%3)+.005*sway),idle)+aside/h
+  const idle=(rest||walking&&!climbing)&&!sitting?1-ease(stride*2):0,moving=cycling||sitting?0:stride
+  // Now and then the weight goes to the other leg, and mostly it is on the same one.
+  const weight=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
+  // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
+  const turned=Math.max(-.05,Math.min(.05,(footing?.side??0)*.006))+aside/h
+  const shift=-.021*moving*Math.sin(gait-1.88)+weight*(.028+.005*(b%3)+.004*sway)+turned
+  const tilt=-lerp(.05,.085,look.form)*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.05
+  const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
   const target=(side:number)=>{
     const lift=stride*Math.max(0,-side*Math.cos(gait))
@@ -155,30 +170,41 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const planted=(shoe:Shoe)=>{
     const dx=(shoe.x-actor.x)/h,dz=(shoe.z-actor.z)/h,c=Math.cos(yaw),s=Math.sin(yaw)
     const x=c*dx-s*dz,z=s*dx+c*dz,y=ANKLE+(shoe.y-actor.y)/h
-    return {x,y,z,yaw:shoe.yaw-yaw,pitch:shoe.pitch}
+    return {x,y,z,yaw:shoe.yaw-yaw,pitch:shoe.pitch,bend:shoe.bend}
   }
   const stands=shoes&&[planted(shoes[0]),planted(shoes[1])],feet=climbing&&!stands?[target(-1),target(1)]:null
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
   const hipY=cycling?.959:sitting?seat/h+.108:
-    stands?.961+up/h:Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
+    stands?.961+(up+(footing?.hips??0))/h:Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
   const hipZ=cycling?.17:0
-  transform(scaleOnly,shift,hipY,hipZ,0,(walking?-.09*swing:0),0,1,1,1,pelvis)
+  transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
   const round=(distance*.85+beat)%1,rolling=aid==='chair'&&Math.abs(speed)>.04,push=rolling?round<.45?ease(round/.45):1-ease((round-.45)/.55):.35
   const stroke=rolling?push:0
-  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.04-.045*stride-.15*run+.017*sway)-.13*old-bow
-  transform(scaleOnly,shift,hipY,hipZ,lean,.135*swing+.11*bias*idle,.014*sway-shift*1.2,1,1,1,torso)
-  const calm=sitting?1:idle
+  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.02-.04*own-.045*stride-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
+    Math.max(-.09,Math.min(.13,(footing?.push??0)*.011))
+  // Whoever stands in the frost shivers for a moment now and then.
+  const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
+  // The shoulders turn against the hips, a moment later, and to what the eyes have found.
+  const wring=(.06+.07*other+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+(heed&&!sitting?.24*heed[0]*heed[2]:0),slant=.01*sway*idle-tilt*.45-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
+  transform(scaleOnly,shift,hipY,hipZ,lean,wring,slant,1,1,1,torso)
+  // Some read their phone on the way.
+  const calm=sitting?1:walking&&!run&&a%11===3?1:idle
   const still=!hands&&!gaze&&!grip&&calm>0
-  const texting=still&&!aid&&(officer?!!checking:!costume&&b%3===1)
+  const texting=still&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&b%3===1)
   const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
-  const free=.05*Math.cos(time+beat)+.1*old,around=lerp(.16,.41,idle)*glance
+  // The head stays level and looks ahead while the body under it turns and leans.
+  const free=.05*Math.cos(time+beat)-.05-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold,around=lerp(.16,.41,idle)*glance
   const window=rider&&still&&b%3===0?-(actor.windowSide??0)*(.74+.12*glance):0
-  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
-  transform(torso,0,headPivot[1]-HIP,headPivot[2],nod,turn,.043*sway,1,1,1,head)
-  transform(torso,0,.505,-.01,nod*.5,turn*.5,.02*sway,1,1,1,neck)
+  let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
+  if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
+  const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
+  // Cold and rain pull the shoulders up to the ears.
+  const hunch=.014*air.cold+.012*air.wet
+  transform(torso,0,headPivot[1]-HIP-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
+  transform(torso,0,.505,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
   put(out,at,bones.torso,torso,0,HIP,0)
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
@@ -186,9 +212,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),outer=look.top!=='tee'&&look.top!=='dress'
-  stance.phone=stance.stick=null
+  // Some keep their hands in their pockets on the way, and more of them in warm clothes.
+  const deep=walking&&!run&&(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?5:3)+(look.gloves===undefined?3*air.cold:0)
+  stance.phone=stance.stick=stance.umbrella=null
   for(const s of sides){
-    const i=s<0?0:1,step=s*swing
+    const i=s<0?0:1,on=limbs[i],step=s*swing
     const lift=stride*Math.max(0,-s*Math.cos(gait))
     // Flatten the planted arc and round off the change of direction at toe-off.
     const travel=(stands??feet)?.[i].z??(Math.asin(.965*step)/4.48*(1+.32*lift))
@@ -208,25 +236,35 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const x=footX-s*.092-shift,y=footY-hipY,z=footZ-hipZ,near=Math.min(1,LEG*.999/Math.hypot(x,y,z))
       footX+=x*(near-1);footY+=y*(near-1);footZ+=z*(near-1)
     }
-    const dy=hipY-footY,dz=hipZ-footZ
-    const off=footX-s*.092-shift,across=stands?Math.atan2(off,Math.hypot(dy,dz)):off/dy
+    // The hips carry both joints with them.
+    const hipX=shift+s*.092*Math.cos(twist),highY=hipY+s*.092*Math.sin(tilt),deepZ=hipZ-s*.092*Math.sin(twist)
+    const dy=highY-footY,dz=deepZ-footZ
+    const off=footX-hipX,across=stands?Math.atan2(off,Math.hypot(dy,dz)):off/dy
     const bend=Math.acos(Math.min(1,Math.hypot(dy,dz,stands?off:0)/LEG)),angle=Math.atan2(dz,dy)
-    transform(scaleOnly,s*.092+shift,hipY,hipZ,angle+bend,0,across,1,1,1,thigh[i])
+    transform(scaleOnly,hipX,highY,deepZ,angle+bend,0,across,1,1,1,thigh[i])
     transform(thigh[i],0,-THIGH,0,-2*bend,0,0,1,1,1,shin[i])
-    if(stands)transform(scaleOnly,footX,footY,footZ,stands[i].pitch,stands[i].yaw-s*.086,0,1,1,1,foot[i])
+    if(stands)transform(scaleOnly,footX,footY,footZ,stands[i].pitch,stands[i].yaw-s*lerp(.1,.13+.07*Number(s*weight<0),idle),0,1,1,1,foot[i])
     else transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,-s*lerp(.086+spread,.14+.064*Number(s===bias),idle),0,1,1,1,foot[i])
-    put(out,at,limb(s,'thigh'),thigh[i],s*hip[0],HIP,0)
-    put(out,at,limb(s,'shin'),shin[i],s*hip[0],HIP-THIGH,0)
-    put(out,at,limb(s,'foot'),foot[i],s*hip[0],ANKLE,0)
-    halve(out,at,limb(s,'hip'),bones.pelvis,limb(s,'thigh'),h,s*hip[0],HIP,0)
-    halve(out,at,limb(s,'knee'),limb(s,'thigh'),limb(s,'shin'),h,s*hip[0],HIP-THIGH,0)
+    put(out,at,on.thigh,thigh[i],s*hip[0],HIP,0)
+    put(out,at,on.shin,shin[i],s*hip[0],HIP-THIGH,0)
+    transform(foot[i],0,TOE-ANKLE,-BALL,stands?.[i].bend??0,0,0,1,1,1,toe[i])
+    put(out,at,on.foot,foot[i],s*hip[0],ANKLE,0)
+    put(out,at,on.toe,toe[i],s*hip[0],TOE,-BALL)
+    halve(out,at,on.hip,bones.pelvis,on.thigh,h,s*hip[0],HIP,0)
+    halve(out,at,on.knee,on.thigh,on.shin,h,s*hip[0],HIP-THIGH,0)
 
     // Arms hang, swing, hold on or reach for a point.
-    const swinging=.27+.15*stride+.72*run+.14*stride*Math.max(0,step)+.045*sway+.056*s*bias
-    transform(torso,s*joint,SHOULDER,0,-.14-lean*.7+(.39+.28*run)*step+.048*sway+.058*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1),1,1,1,upper[i])
+    // They swing against the leg, forward more than back, and the forearm follows the upper arm.
+    const forth=s*moving*Math.sin(gait-.3),after=Math.max(0,s*moving*Math.sin(gait-.75)),wide=(.24+.2*own+.12*run)*(1-.4*old)*(s===bias?1:.82)
+    const swinging=.22+.08*other+.1*stride+1.15*ease(run*1.6)+(.3+.25*own)*after+.045*sway*idle+.056*s*bias
+    transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
     if(goal){curl=.35;share=reach}
+    else if(s===1&&air.umbrella){
+      goal=[.13*h,(hipY+.305)*h,-.2*h];curl=1.3;palm=.1;elbowOut=.2;share=ease(air.umbrella*2)
+      stance.umbrella=goal
+    }
     else if(aid==='pram'){
       bar.set(s*HANDLE[0],HANDLE[1]+.02,HANDLE[2]+.02).applyMatrix4(pramFrame(actor,pramAt))
       goal=[bar.x,bar.y,bar.z]
@@ -258,8 +296,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
       else{goal=[s*(.1+spread*.7)*h,knee+.004*(a%3),-(.285+.02*((a>>3)%4)+(s===bias?.05:0))*h];palm=1.35;curl=.22}
-    }else if(idle&&!robe&&!officer&&!costume){
-      share=idle
+    }else if(!robe&&!officer&&!costume&&!cycling&&(idle||deep)){
+      share=deep?1:idle
       const way=b%7
       if((way===2||way===5&&s===bias)&&outer){goal=[s*.158*look.girth*h,(hipY-.045)*h,-.1*h];palm=.2;curl=.4;elbowOut=.05}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
@@ -275,13 +313,13 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }
     transform(fore[i],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
     transform(hand[i],0,-KNUCKLE,0,0,0,-s*(curl-.2),1,1,1,fingers[i])
-    putArm(out,at,limb(s,'upper'),upper[i],s,joint,0)
-    putArm(out,at,limb(s,'fore'),fore[i],s,joint,UPPER)
-    putArm(out,at,limb(s,'hand'),hand[i],s,joint,UPPER+FORE)
-    putArm(out,at,limb(s,'fingers'),fingers[i],s,joint,UPPER+FORE+KNUCKLE)
+    putArm(out,at,on.upper,upper[i],s,joint,0)
+    putArm(out,at,on.fore,fore[i],s,joint,UPPER)
+    putArm(out,at,on.hand,hand[i],s,joint,UPPER+FORE)
+    putArm(out,at,on.fingers,fingers[i],s,joint,UPPER+FORE+KNUCKLE)
     const c=Math.cos(SPREAD),q=s*Math.sin(SPREAD)
-    halve(out,at,limb(s,'shoulder'),bones.torso,limb(s,'upper'),h,s*joint,HIP+SHOULDER,0)
-    halve(out,at,limb(s,'elbow'),limb(s,'upper'),limb(s,'fore'),h,s*joint+q*UPPER,HIP+SHOULDER-c*UPPER,0)
+    halve(out,at,on.shoulder,bones.torso,on.upper,h,s*joint,HIP+SHOULDER,0)
+    halve(out,at,on.elbow,on.upper,on.fore,h,s*joint+q*UPPER,HIP+SHOULDER-c*UPPER,0)
     if(texting&&s===1&&goal&&share>.6){
       transform(null,goal[0],goal[1]+.034,goal[2]+.004,-.86,.05,0,1,1,1,phoneAt)
       stance.phone=phoneAt

@@ -51,6 +51,10 @@ export interface StreetPerson extends MovingActor {
   hands?:{readonly left?:Spot;readonly right?:Spot}
   /** Head turn to the left and nod up, in radians, in place of idle glances. */
   look?:readonly [turn:number,nod:number]
+  /** The same for something they have noticed, and how much of it shows over idle glances, from 0 to 1. */
+  heed?:readonly [turn:number,nod:number,share:number]
+  /** Where the tram that somebody waits for will come from. */
+  watch?:Position
   /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */
   reach?:number
   /** Forward bend at the hips in radians. */
@@ -153,4 +157,9 @@ export interface Footing {
   rise?:(x:number,z:number)=>number
   /** Where both shoes are in the world, for somebody who plants each step. It replaces the usual gait of the legs. */
   feet?:readonly [Shoe,Shoe]
+  /** The hips up from how the person would stand, in metres. */
+  hips?:number
+  /** Forward and sideways push in m/s². The body leans into a start and a turn, and back at a stop. */
+  push?:number
+  side?:number
 }

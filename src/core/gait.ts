@@ -13,9 +13,15 @@ export interface GaitOptions {
   /** Somebody who stands still turns to where they look, as they do when they see through their own eyes. */
   look?:boolean
   cut?:boolean
+  /** The way the body faces, for somebody who does not turn to where they go by themselves. */
+  face?:number
+  /** How much of a run it is, from 0 to 1. The player's speed says it. */
+  run?:number
 }
 /** A shoe in the world. The height is that of the floor under a flat sole. A negative pitch lifts the heel. */
-export interface Shoe {x:number;y:number;z:number;yaw:number;pitch:number;swinging:boolean}
+export interface Shoe {x:number;y:number;z:number;yaw:number;pitch:number;swinging:boolean
+  /** How far the toes are bent up against the shoe. They stay flat while the heel rises. */
+  bend:number}
 interface Foot extends Shoe {
   /** Where it stands or left the ground, and where it will come down. */
   from:{x:number;y:number;z:number;yaw:number;pitch:number}
@@ -27,14 +33,19 @@ interface Foot extends Shoe {
   clear:number
 }
 
-/** From the ankle to the ball of the foot, forward and down. */
-const BALL=.12,ANKLE=.083
-/** Half the space between the feet of somebody who stands, and the furthest a leg can reach. */
-const HIP=.092,REACH=.66
-/** Length of the leg above the ankle and height of the hips of the player's figure. */
+// Lengths of the player's figure, in metres. Other people are taller or shorter by their size.
+/** From the ankle to the ball of the foot, back to the heel, and down to the sole. */
+const BALL=.12,HEEL=.05,ANKLE=.083
+/** From the middle to a foot of somebody who stands, and of somebody who walks. */
+const HIP=.092,TRACK=.052
+/** The furthest that a foot gets from its place under the hip. */
+const REACH=.66
+/** Length of the leg above the ankle and height of the hips. */
 const LEG=.812,HIPS=.887
-/** How much lower the hips are on the way than when standing. A run carries them a little higher. */
-const DROP=.045,RUN_DROP=-.015
+/** How much lower the hips are at least on the way than when standing. A fast run carries them a little higher. */
+const DROP=.012,RUN_DROP=-.015
+/** The toes point up when the heel lands, and the heel is up when they leave the ground. */
+const STRIKE=.36,PUSH=1.1
 /** Rates of the springs, per second. */
 const TURN=11,CLIMB=22
 const SAMPLES=9
@@ -87,6 +98,7 @@ export class Gait{
   /** Seconds, for breathing. */
   time=0
   readonly feet:readonly [Foot,Foot]=[foot(),foot()]
+  private readonly rests:readonly [Horizontal,Horizontal]=[{x:0,z:0},{x:0,z:0}]
   private vx=0
   private vz=0
   /** Direction of the last movement. */
@@ -99,15 +111,56 @@ export class Gait{
   private readonly climb=new Spring(CLIMB)
   /** The knees bend for a foot far away or on a lower tread. */
   private readonly crouch=new Spring(24)
+  private clock=NaN
+  private way=0
 
+  /** `size` is the height next to the player's, and `long` the length of the steps. Somebody who stands has the feet
+   * so much wider and one so far ahead of the other. */
+  constructor(private readonly size=1,private readonly long=1,private readonly wide=0,private readonly split=0){}
+
+  /** Metres from one footfall to the next. */
+  private get pace(){return stepLength(this.speed)*this.long}
+  /** Share of a stride for which a foot is on the ground. Whoever walks slowly takes longer over it. */
+  private get stance(){return mix(.66-.035*Math.min(this.speed,walkSpeed),.22,this.run)}
+  /** How far ahead of the hips a foot comes down. */
+  private get lead(){
+    const {size,stance,pace,run}=this
+    return mix(Math.min(pace/2+.02,.41*LEG*size),stance*pace-.09,run)
+  }
+  /** How much lower the hips are on the way. They must let the leg reach the ground ahead. */
+  private get drop(){
+    const {size}=this,ahead=this.lead-.03,fast=clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)
+    return mix(Math.max(DROP*size,(HIPS-ANKLE-.034)*size-Math.sqrt((LEG*size*.997)**2-ahead**2)),mix(.035,RUN_DROP,fast)*size,this.run)
+  }
   /** Height of the hips against standing upright. */
-  get rise(){return this.bounce-this.effort*mix(DROP,RUN_DROP,this.run)-this.crouch.value}
+  get rise(){return this.bounce-this.effort*this.drop-this.crouch.value}
   /** How far the steps lift the body. It is lowest when a foot lands in a walk, and in the middle of a step in a run. */
-  get bounce(){return -Math.cos(4*Math.PI*(this.cycle-.15*this.run))*this.effort*mix(.02,.032,this.run)}
+  get bounce(){return -Math.cos(4*Math.PI*(this.cycle-mix(.025,.15,Math.min(1,1.6*this.run))))*this.effort*mix(.0235,.032,this.run)*this.size}
 
   reset(){this.fresh=true;this.landed=0}
 
-  advance(p:Place,dt:number,{ahead,velocity,floor,look,cut}:GaitOptions={}){
+  /** One update of somebody whom others move. `walked` counts the metres they have gone on their own feet. What it
+   * does not explain carries them, such as a tram or an escalator. `chance` is the moment of the stride at which
+   * somebody comes into view. */
+  follow(p:Horizontal&{y:number;yaw:number},{walked,time,speed,run,chance}:{walked:number;time:number;speed:number;run:number;chance:number}){
+    const {x,z,yaw}=p,dt=time-this.clock,own=walked-this.way,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
+    this.clock=time;this.way=walked
+    const to={x,y:p.y,z,bearing:-yaw}
+    if(this.fresh||!(dt>=0&&dt<=.4)||!(own>=0&&own<runSpeed*1.6*dt+.1)){
+      this.place(x,z,to)
+      if(speed<.2)return
+      const n=40+Math.round(chance*36),ahead=speed/30
+      this.carry(-n*fx*ahead,0,-n*fz*ahead)
+      for(let i=n-1;i>=0;i--)this.advance({...to,x:x-i*fx*ahead,z:z-i*fz*ahead},1/30,{face:yaw,run})
+      return
+    }
+    if(!dt)return
+    const mx=x-this.x-fx*own,mz=z-this.z-fz*own
+    if(Math.hypot(mx,mz)>.4*own+.01)this.carry(mx,own?0:p.y-this.y,mz,own?0:wrap(yaw-this.facing))
+    this.advance(to,dt,{face:yaw,run})
+  }
+
+  advance(p:Place,dt:number,{ahead,velocity,floor,look,cut,face,run}:GaitOptions={}){
     const x=p.x+(ahead?.x??0),z=p.z+(ahead?.z??0)
     this.landed=0
     if(this.fresh||cut||!(dt>=0&&dt<=.4)||Math.hypot(x-this.x,z-this.z)>runSpeed*1.6*dt+.15||Math.abs(p.y-this.y)>1.2)return this.place(x,z,p,floor)
@@ -118,7 +171,7 @@ export class Gait{
     else this.y=p.y
     for(let i=0;i<n;i++){
       if(!carried){this.x+=mx;this.z+=mz}
-      this.move(carried?0:mx,carried?0:mz,h,p.y,floor,look?-p.bearing:undefined)
+      this.move(carried?0:mx,carried?0:mz,h,p.y,floor,look?-p.bearing:undefined,face,run)
     }
     this.x=x;this.z=z
     this.climb.step(this.ramp(floor),dt)
@@ -134,22 +187,39 @@ export class Gait{
     this.crouch.set(0)
     for(const [i,f] of this.feet.entries()){
       const rest=this.rest(i)
-      Object.assign(f,rest,{y:floor?.(rest.x,rest.z,p.y)??p.y,yaw:this.facing,pitch:0,swinging:false,shift:0})
+      Object.assign(f,rest,{y:floor?.(rest.x,rest.z,p.y)??p.y,yaw:this.facing,pitch:0,bend:0,swinging:false,shift:0})
       Object.assign(f.from,{x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:0})
     }
   }
-  /** A lift or an escalator takes the whole body along. */
-  private carry(dx:number,dy:number,dz:number){
+  /** A lift or an escalator takes the whole body along, and a tram may turn with it. */
+  private carry(dx:number,dy:number,dz:number,turn=0){
+    const c=Math.cos(turn),s=Math.sin(turn)
+    for(const f of this.feet){
+      for(const q of [f,f.from,f.goal]){
+        const x=q.x-this.x,z=q.z-this.z
+        q.x=this.x+dx+c*x+s*z;q.y+=dy;q.z=this.z+dz+c*z-s*x
+      }
+      f.yaw+=turn;f.from.yaw+=turn
+    }
     this.x+=dx;this.y+=dy;this.z+=dz
     this.climb.value+=dy
-    for(const f of this.feet)for(const q of [f,f.from,f.goal]){q.x+=dx;q.y+=dy;q.z+=dz}
   }
+  /** Where a foot belongs under the body. On the way both come down close to one line. */
   private rest(i:number){
-    const c=Math.cos(this.facing)*sides[i]*HIP,s=Math.sin(this.facing)*sides[i]*HIP
-    return {x:this.x+c,z:this.z-s}
+    const {size,effort,wide,split}=this,c=Math.cos(this.facing),s=Math.sin(this.facing)
+    const x=sides[i]*size*mix(HIP+wide,TRACK,effort),z=sides[i]*size*split*(1-effort),at=this.rests[i]
+    at.x=this.x+c*x+s*z;at.z=this.z-s*x+c*z
+    return at
+  }
+  /** Tips a shoe about its heel or the ball of the foot, from where it is flat on the ground. */
+  private roll(f:Foot,yaw:number){
+    const {size}=this,{pitch}=f,s=Math.sin(Math.abs(pitch)),c=1-Math.cos(pitch)
+    const along=size*(pitch>0?-HEEL*c-ANKLE*s:BALL*c+ANKLE*s)
+    f.x-=Math.sin(yaw)*along;f.z-=Math.cos(yaw)*along
+    f.y+=size*((pitch>0?HEEL:BALL)*s-ANKLE*c)
   }
 
-  private move(mx:number,mz:number,dt:number,y:number,floor:Floor|undefined,gaze:number|undefined){
+  private move(mx:number,mz:number,dt:number,y:number,floor:Floor|undefined,gaze:number|undefined,face?:number,run=clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)){
     const moved=Math.hypot(mx,mz),was=this.speed
     this.time+=dt
     const vx=damp(this.vx,mx/dt,30,dt),vz=damp(this.vz,mz/dt,30,dt)
@@ -159,18 +229,19 @@ export class Gait{
     this.push=damp(this.push,-ax*s-az*c,12,dt)
     this.side=damp(this.side,ax*c-az*s,12,dt)
     this.effort=damp(this.effort,Math.min(1,speed/1.45),12,dt)
-    this.run=damp(this.run,clamp((speed-walkSpeed)/(runSpeed-walkSpeed),0,1),10,dt)
+    this.run=damp(this.run,run,10,dt)
     if(walking){this.dx=vx/speed;this.dz=vz/speed}
     // The body turns the short way to where it goes.
-    const goal=walking?Math.atan2(-vx,-vz):gaze
+    const goal=face??(walking?Math.atan2(-vx,-vz):gaze)
     if(goal!==undefined)this.aim=this.turn.value+wrap(goal-this.turn.value)
-    this.turn.step(this.aim,dt)
+    if(face===undefined)this.turn.step(this.aim,dt)
+    else this.turn.set(this.aim)
     this.facing=this.turn.value
 
     // Shorter steps up and down, so that each shoe finds a tread.
     const grade=clamp(this.climb.speed/Math.max(speed,.5),-.7,.7)
-    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.22,this.run)
-    const swinging=this.feet.some(f=>f.swinging)
+    const stride=2*this.pace/(1+.5*Math.abs(grade)),{stance,lead}=this
+    const [left,right]=this.feet,swinging=left.swinging||right.swinging
     if(!swinging){
       if(walking&&was<=.25)this.begin(this.behind(),stance)
       else if(!walking){
@@ -179,13 +250,13 @@ export class Gait{
       }
     }
     // Nobody stops with a foot in the air.
-    const last=walking?undefined:this.feet.find(f=>f.swinging),least=last?(1-last.start)*dt/.27:0
+    const last=walking?undefined:left.swinging?left:right.swinging?right:undefined,least=last?(1-last.start)*dt/.27:0
     this.cycle+=Math.max(walking?moved/stride:0,least)
-    for(const [i,f] of this.feet.entries()){
-      const at=(this.cycle+i/2)%1
+    for(let i=0;i<2;i++){
+      const f=this.feet[i],at=(this.cycle+i/2)%1
       if(f.swinging&&at<f.start)this.land(i,f,y,floor)
       else if(!f.swinging&&at>=stance&&at<.94&&walking)this.lift(f,at)
-      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+Math.min(.42,stance*stride/2)-mix(.09,.1,this.run)+.15*grade,y,dt,floor)
+      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+lead+.15*grade,y,dt,grade,floor)
       else this.stand(i,f,at/stance,dt)
     }
   }
@@ -197,7 +268,7 @@ export class Gait{
     this.lift(this.feet[i],start)
   }
   private lift(f:Foot,start:number){
-    Object.assign(f.from,{x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:f.pitch})
+    f.from.pitch=f.pitch
     f.swinging=true
     f.start=start
     f.shift=0
@@ -212,22 +283,21 @@ export class Gait{
   /** The foot that stands worst for somebody who has stopped, or -1. */
   private astray(){
     let worst=1,found=-1
-    for(const [i,f] of this.feet.entries()){
-      const rest=this.rest(i),off=Math.hypot(f.x-rest.x,f.z-rest.z)/.1+Math.abs(wrap(f.from.yaw-this.facing))/.55
+    for(let i=0;i<2;i++){
+      const f=this.feet[i],rest=this.rest(i),off=Math.hypot(f.x-rest.x,f.z-rest.z)/.1+Math.abs(wrap(f.from.yaw-this.facing))/.55
       if(off>worst){worst=off;found=i}
     }
     return found
   }
   private land(i:number,f:Foot,y:number,floor?:Floor){
-    f.x=f.goal.x;f.z=f.goal.z
-    f.y=floor?this.under(f,floor(f.x,f.z,y)??y,floor):y
+    const {x,z}=f.goal
     f.yaw=this.facing
-    Object.assign(f.from,{x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:0})
+    Object.assign(f.from,{x,y:floor?this.under(f.goal,floor(x,z,y)??y,floor):f.goal.y,z,yaw:f.yaw,pitch:0})
     f.swinging=false
     this.landed=sides[i]
   }
   /** A shoe rests on the highest tread below its heel or toe. */
-  private under(f:Foot,y:number,floor:Floor,early=0){
+  private under(f:Horizontal,y:number,floor:Floor,early=0){
     let top=y
     for(const k of [BALL+.04+early,-.05]){
       const h=floor(f.x-Math.sin(this.facing)*k,f.z-Math.cos(this.facing)*k,y)
@@ -235,12 +305,12 @@ export class Gait{
     }
     return top
   }
-  private swing(i:number,f:Foot,u:number,far:number,y:number,dt:number,floor?:Floor){
+  private swing(i:number,f:Foot,u:number,far:number,y:number,dt:number,grade:number,floor?:Floor){
     const {goal,from}=f,rest=this.rest(i),way=smooth(this.speed/.8)*far
     const x=rest.x+this.dx*way,z=rest.z+this.dz*way
     // Treads: the whole sole wants one height.
     const fx=-Math.sin(this.facing),fz=-Math.cos(this.facing)
-    let best=y,cost=Infinity,shift=0
+    let best=floor?y:y+grade*way,cost=Infinity,shift=0
     if(floor)for(const s of [0,.06,-.06,.12,-.12]){
       const [a,b]=[BALL+.04,-.05].map(k=>floor(x+fx*(s+k),z+fz*(s+k),y)),c=Math.abs((a??9)-(b??9))+Math.abs(s)*.1
       if(c<cost-1e-9){cost=c;shift=s;best=Math.max(a??y,b??y)}
@@ -250,45 +320,48 @@ export class Gait{
     f.shift=mix(f.shift,shift,h)
     goal.x=x+fx*f.shift;goal.z=z+fz*f.shift
     goal.y=Number.isNaN(goal.y)?best:mix(goal.y,best,.3)
+    // The toes push off, the shin swings through, and the toes come up before the heel lands.
+    f.pitch=from.pitch*(1-smooth((u-.08)/.52))+STRIKE*this.effort*(1-this.run)*smooth((u-.45)/.42)
+    f.bend=Math.max(0,-from.pitch)*(1-smooth(u*3))
     // The foot leaves with the body, or the leg would be too short for it.
-    const e=mix(smooth(u),u,mix(.4,.85,this.run))
+    const e=mix(smooth(u),u,mix(.45,.85,this.run)),lift=mix(.02,mix(.065,.2,this.run),this.effort)*this.size
     f.x=mix(from.x,goal.x,e);f.z=mix(from.z,goal.z,e)
     // Up first and then over, or over and then down.
     const climb=goal.y>from.y?smooth(u*1.7):smooth(u*2.2-1.2)
-    f.y=mix(from.y,goal.y,climb)+mix(.045,mix(.075,.24,this.run),this.effort)*Math.sin(Math.PI*Math.min(1,u)**.75)
+    f.y=mix(from.y,goal.y,climb)+lift*Math.sin(Math.PI*Math.min(1,u)**.85)
+    this.roll(f,this.facing)
     // The edge of a tread between the two is in the way of the heel or the toe, which rise before they reach it.
     if(floor&&Math.abs(goal.y-from.y)>.05)f.clear=damp(f.clear,this.under(f,f.y,floor,.16)-f.y,24,dt)
     else f.clear=damp(f.clear,0,24,dt)
     f.y+=f.clear
     f.yaw=from.yaw+wrap(this.facing-from.yaw)*e
-    f.pitch=from.pitch*(1-smooth(u*2))+.24*this.effort*(1-this.run)*smooth(u*2-1)
   }
   private stand(i:number,f:Foot,u:number,dt:number){
-    const {from}=f,walking=this.speed>.25
+    const {from}=f,{effort,run}=this,walking=this.speed>.25
     // The heel lands first, and it comes up before the foot leaves, about the ball of the foot.
-    const heel=walking?smooth((u-.5)/.5)*mix(.62,.8,this.run)*this.effort:0
-    const toe=walking?.24*this.effort*(1-this.run)*(1-smooth(u/.2)):0
+    const heel=walking?clamp((u-.6)/.4,0,1)**1.5*mix(PUSH,.8,run)*effort:0
+    const toe=walking?STRIKE*effort*(1-run)*(1-smooth(u/.17)):0
     f.pitch=damp(f.pitch,toe-heel,40,dt)
-    const up=Math.max(0,-f.pitch),forward=BALL*(1-Math.cos(up))+ANKLE*Math.sin(up)
-    f.x=from.x-Math.sin(from.yaw)*forward
-    f.z=from.z-Math.cos(from.yaw)*forward
-    f.y=from.y+BALL*Math.sin(up)+ANKLE*(Math.cos(up)-1)
+    f.bend=Math.max(0,-f.pitch)
+    f.x=from.x;f.y=from.y;f.z=from.z
     f.yaw=from.yaw
+    this.roll(f,f.yaw)
     // A leg that cannot reach any further takes its shoe along.
-    const rest=this.rest(i),dx=f.x-rest.x,dz=f.z-rest.z,far=Math.hypot(dx,dz)
-    if(far>REACH){
-      const back=REACH/far-1
+    const rest=this.rest(i),dx=f.x-rest.x,dz=f.z-rest.z,far=Math.hypot(dx,dz),most=REACH*this.size
+    if(far>most){
+      const back=most/far-1
       for(const q of [f,from]){q.x+=dx*back;q.z+=dz*back}
     }
   }
 
   private low(){
-    const hips=this.floor+HIPS+this.bounce-this.effort*mix(DROP,RUN_DROP,this.run)
+    const {size}=this,hips=this.floor+HIPS*size+this.bounce-this.effort*this.drop
     let low=0
-    for(const [i,f] of this.feet.entries()){
+    for(let i=0;i<2;i++){
+      const f=this.feet[i]
       if(f.swinging&&(this.cycle+i/2)%1<.85)continue
       const rest=this.rest(i)
-      low=Math.max(low,hips-f.y-ANKLE-Math.sqrt(Math.max(.1,LEG**2-(f.x-rest.x)**2-(f.z-rest.z)**2)))
+      low=Math.max(low,hips-f.y-ANKLE*size-Math.sqrt(Math.max(.1,(LEG*size)**2-(f.x-rest.x)**2-(f.z-rest.z)**2)))
     }
     return low
   }
@@ -308,5 +381,5 @@ export class Gait{
   }
 }
 function foot():Foot{
-  return {x:0,y:0,z:0,yaw:0,pitch:0,swinging:false,start:0,shift:0,clear:0,from:{x:0,y:0,z:0,yaw:0,pitch:0},goal:{x:0,y:0,z:0}}
+  return {x:0,y:0,z:0,yaw:0,pitch:0,bend:0,swinging:false,start:0,shift:0,clear:0,from:{x:0,y:0,z:0,yaw:0,pitch:0},goal:{x:0,y:0,z:0}}
 }
