@@ -53,7 +53,7 @@ COUNT_BYTES = """()=>{
   const drop=o=>{const was=held.get(o);if(!was)return;held.delete(o);log.total-=was[0];log.kinds[was[1]]-=was[0]}
   const wrap=(proto,name,after)=>{const was=proto?.[name];if(was)proto[name]=function(...a){const r=was.apply(this,a);after(this,a,r);return r}}
   // Bytes of a texel, by the names of WebGPU and the numbers of WebGL.
-  const texel=f=>/rgba32/.test(f)?16:/rgba16/.test(f)?8:/rg16|r32|rgba8|bgra8|depth24|depth32|rgb10|rg11/.test(f)?4:/rg8|r16|depth16/.test(f)?2:/bc|etc|astc/.test(f)?1:1
+  const texel=f=>/^(bc|etc|eac|astc)/.test(f)?1:/rgba32/.test(f)?16:/rgba16/.test(f)?8:/rg16|r32|rgba8|bgra8|depth24|depth32|rgb10|rg11/.test(f)?4:/rg8|r16|depth16/.test(f)?2:1
   const chain=(w,h,d,mips)=>{let n=0;for(let i=0;i<mips;i++)n+=Math.max(1,w>>i)*Math.max(1,h>>i)*d;return n}
   wrap(globalThis.GPUDevice?.prototype,'createTexture',(_,[d],t)=>{
     const [w,h=1,z=1]=d.size.width?[d.size.width,d.size.height,d.size.depthOrArrayLayers]:d.size

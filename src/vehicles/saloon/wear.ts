@@ -92,6 +92,19 @@ export function heater(bottom:number,height:number,pitch:number){
     .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
 }
 
+/** Moulded walls up close: the grain of the plastic, what shoulders and knees leave on it, and on the ends of a car two
+ * joints with a screw cap at each side. `sill` is the lower edge of the windows. */
+export const moulded=(sill:typeof p.x)=>{
+  const at=vec2(p.x.add(p.z),p.y),y=p.y.sub(sill).toVar()
+  const skin=grain(at.mul(640)).sub(.5).mul(.16).mul(one.sub(smoothstep(.0006,.0018,pixel)))
+  const touched=max(one.sub(abs(y.sub(.27)).div(.2)),one.sub(abs(y.add(.33)).div(.17))).clamp(0,1)
+  const marks=smoothstep(.42,.95,grain(at.mul(vec2(5.3,15)))).mul(.12).add(scratches(.09,5.3,.0008,.5).mul(.2).mul(one.sub(smoothstep(.0009,.004,pixel))))
+  const ends=smoothstep(.7,.9,abs(normalLocal.z)),joint=min(abs(y),abs(y.sub(.78))).toVar(),near=one.sub(smoothstep(.003,.012,pixel))
+  const cap=length(vec2(abs(abs(p.x).sub(.965)).sub(.082),joint.sub(.034)))
+  const parts=one.sub(smoothstep(.0014,.003,joint)).mul(.55).add(one.sub(smoothstep(.002,.02,joint)).mul(.08))
+    .add(one.sub(smoothstep(.0008,.002,abs(cap.sub(.0075)))).mul(.4))
+  return one.add(skin).add(rubbed.mul(.05)).sub(touched.mul(marks)).sub(parts.mul(ends).mul(near))
+}
 /** The panels of a ceiling: a joint at every `pitch` along the car with a row of screws on both sides, a perforated
  * loudspeaker in every second panel, and the grey that settles in between. Only on faces that look down from above `height`. */
 export function ceiling(height:typeof p.x,pitch:number){
