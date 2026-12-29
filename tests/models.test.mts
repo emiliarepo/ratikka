@@ -108,21 +108,70 @@ test('without the file the shape in the code stays, and is not asked for again',
   }finally{console.warn=warn}
 })
 
-const meshes=(root:Object3D)=>{
+const shown=(root:Object3D)=>{
   const out:Mesh<BufferGeometry,Material>[]=[]
-  root.traverseVisible(o=>{if(o instanceof Mesh)out.push(o)})
+  root.traverseVisible(o=>{if(o instanceof Mesh&&o.layers.mask)out.push(o)})
   return out
 }
-test('the lamps of the Artic take the place of those in the code, and need no program of their own',async()=>{
+const corners=(list:Mesh<BufferGeometry>[])=>list.reduce((n,{geometry:{index,drawRange:{start,count}}})=>n+Math.min(index!.count-start,count),0)
+test('the Artic from the model comes in place of the outside in the code, and never for who sits inside',async()=>{
   const {createTram}=await import('../web/vehicles/artic/index.js')
   const layout=({geometry:{attributes,index}}:Mesh<BufferGeometry>)=>Object.entries(attributes).map(([name,a])=>[name,a.itemSize,a.normalized,a.array.constructor.name]).sort().join()+!!index
   startGraphics(4)
-  const plain=createTram({detail:'high'}),before=meshes(plain.group).length,paint=meshes(plain.group).find(m=>m.name==='paint')!
+  const plain=createTram({detail:'high'}),paint=shown(plain.group).find(m=>m.name==='paint')!
   startGraphics(5)
-  const tram=createTram({detail:'high'}),fresh=meshes(tram.group).filter(m=>m.parent!.children.length===2&&m.parent!.children.some(o=>o.name==='head'||o.name==='tail'))
-  assert.equal(fresh.length,4,'paint and light at each end')
-  assert.ok(meshes(tram.group).length<=before+4)
-  for(const mesh of fresh.filter(m=>m.name==='paint'))assert.equal(layout(mesh),layout(paint))
+  const tram=createTram({detail:'high'}),beside=new Vector3(3.2,1.65,-16),{group}=tram
+  group.updateMatrixWorld(true)
+  const code=corners(shown(group))
+  const all=(root:Object3D)=>corners(shown(root).filter(m=>m.name!=='Bellows'))
+  assert.ok(Math.abs(all(group)/all(plain.group)-1)<.02,'until then the shape in the code shows all of it')
+  await ride(()=>{
+    tram.look(beside)
+    return shown(group).some(m=>m.geometry.userData.shared)
+  })
+  await ride(()=>works.idle)
+  tram.look(beside)
+  const near=shown(group),fresh=near.filter(m=>m.geometry.userData.shared)
+  for(const mesh of fresh.filter(m=>m.name==='paint'))assert.equal(layout(mesh),layout(paint),'one program draws both')
+  assert.ok(fresh.some(m=>m.name==='glass')&&fresh.some(m=>m.name==='head')&&fresh.some(m=>m.name==='tail'))
+  // Everything of the outside in the code is dark, but still there to throw its shadow.
+  const casting=(root:Object3D)=>{const out:Mesh[]=[];root.traverseVisible(o=>{if(o instanceof Mesh&&o.castShadow)out.push(o)});return out}
+  assert.ok(casting(group).length>=casting(plain.group).length&&casting(group).every(m=>!m.geometry.userData.shared))
+
+  // One tram beside a walker, one in the same street and one in the next.
+  const cost=[beside,new Vector3(18,1.65,0),new Vector3(70,1.65,0)].map(eye=>{
+    tram.look(eye)
+    return corners(shown(group).filter(m=>m.geometry.userData.shared))/3
+  })
+  assert.ok(cost[0]>2*cost[1]&&cost[1]>4*cost[2],cost.join())
+  assert.ok(cost[0]<220_000&&cost[2]<20_000,cost.join())
+
+  // Doors open in the model as they do in the code.
+  tram.look(beside)
+  const reach=()=>{
+    group.updateMatrixWorld(true)
+    let far=0
+    for(const m of shown(group).filter(m=>m.geometry.userData.shared&&m.name==='paint')){
+      m.geometry.computeBoundingBox()
+      far=Math.max(far,m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld).max.x)
+    }
+    return far
+  }
+  const shut=reach()
+  tram.update({doors:1,doorSide:1})
+  tram.look(beside)
+  assert.ok(reach()>shut+.05,'a leaf stands out from the side')
+  tram.update({doors:0})
+
+  tram.look()
+  assert.equal(corners(shown(group)),code,'a rider sees what they saw before')
+  assert.ok(!shown(group).some(m=>m.geometry.userData.shared))
+
+  // The next tram of the fleet has the same shapes.
+  const second=createTram({detail:'high',fleetNumber:640}),count=(root:Object3D)=>{const all=new Set<BufferGeometry>();root.traverse(o=>{if(o instanceof Mesh&&o.geometry.userData.shared)all.add(o.geometry)});return all}
+  await ride(()=>count(second.group).size>0&&works.idle)
+  assert.deepEqual(count(second.group),count(group))
   plain.dispose()
   tram.dispose()
+  second.dispose()
 })

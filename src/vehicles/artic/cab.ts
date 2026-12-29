@@ -36,15 +36,15 @@ export const x54Nose: Nose = { at: face, panes: [0.65, 0.714, 0.991], foot: 1.34
 
 /** The round lamps of the front, from the middle outwards: how far across the face, and their radius. */
 const lamps = [[0.432, 0.047], [0.506, 0.055], [0.598, 0.05]] as const;
-/** Where a model of a lamp goes, which looks towards negative Z and is 10 cm in radius. */
-export const lampPlaces = (tip: number, recess = -0.024) => sides.flatMap((s) => lamps.map(([t, r]) => {
+/** Where a model of a lamp goes, which looks towards negative Z and is 10 cm in radius, so far out of the face. */
+export const lampPlaces = (tip: number, recess: number) => sides.flatMap((s) => lamps.map(([t, r]) => {
   const [x, y, z] = face(t * s, 0.844 + 0.025 * t, recess);
   return new THREE.Matrix4().makeRotationY(-s * Math.atan(0.64 * t)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(r * 10))
     .setPosition(x, y, tip + z);
 }));
 
-/** `shine` takes the round lamps, which a model can replace. */
-export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean, shine = b) {
+/** `inside` takes what still shows when a model stands in for the skin of the cab. */
+export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean, inside = b) {
   const { strip, box, rod } = b;
   const lamp = rear ? 'tail' : 'head';
   const n = low ? 12 : 40;
@@ -74,17 +74,19 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     }
     strip(color, lower, upper, type, uv);
   }
-  function cap(y: number, color: number) {
-    const rim = Array.from({ length: n * 2 + 1 }, (_, i) => point(i / n - 1, y));
-    strip(
+  function cap(y: number, color: number, b = inside, into = 0) {
+    const rim = Array.from({ length: n * 2 + 1 }, (_, i) => point(i / n - 1, y, into));
+    b.strip(
       color,
       rim,
       rim.map(() => [0, y, tip + 1.84]),
     );
   }
-  cap(2.62, dark);
-  cap(0.17, rubber);
-  cap(0.46, 0x3c4650);
+  cap(2.62, dark, b);
+  cap(0.17, rubber, b);
+  cap(0.46, 0x3c4650, b);
+  // The model is a little narrower.
+  if (inside !== b) for (const [y, color] of [[2.62, dark], [0.46, 0x3c4650]]) cap(y, color, inside, -0.08);
   // Raised equipment cover sits inboard of the white roof shoulder.
   function cover(y: number, scale: number, retreat: number): THREE.Vector3Tuple[] {
     return Array.from({ length: 2 * n + 1 }, (_, i) => {
@@ -168,10 +170,10 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
         return p;
       };
       const facets = low ? 8 : 16;
-      shine.rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
-      shine.rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
-      shine.rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
-      shine.rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
+      rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
+      rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
+      rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
+      rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
     }
     if (!low) {
       panel(0x8a99a6, 0.462, 0.51, s * 0.834, s * 0.925, 'paint', 0.006);
@@ -202,15 +204,16 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     }
   }
   if (low) return;
+  const { box: room } = inside;
   if (classic && rear) {
-    box(0x394550, 0, 0.761, tip + 1.24, 1.996, 0.759, 0.651);
-    box(steel, 0, 1.138, tip + 1.24, 2.01, 0.066, 0.671);
+    room(0x394550, 0, 0.761, tip + 1.24, 1.996, 0.759, 0.651);
+    room(steel, 0, 1.138, tip + 1.24, 2.01, 0.066, 0.671);
     return;
   }
-  box(dark, 0, 0.79, tip + 1.69, 2.246, 1.19, 0.079);
-  box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
-  for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
-  box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
+  room(dark, 0, 0.79, tip + 1.69, 2.246, 1.19, 0.079);
+  room(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
+  for (const x of [-1.12, -0.36, 0.36, 1.12]) room(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
+  room(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
 }
 
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at

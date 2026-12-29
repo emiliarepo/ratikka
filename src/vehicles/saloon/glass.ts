@@ -20,7 +20,7 @@ export interface Behind {
   row?:readonly [inner:number,outer:number,weave:Weave]
 }
 /** Surface code of a window pane in the paint of a light model. */
-export const PANE=6,WINDSCREEN=7
+export const PANE=6,WINDSCREEN=7,BLACK=8
 
 type V3=Node<'vec3'>
 type F=Node<'float'>

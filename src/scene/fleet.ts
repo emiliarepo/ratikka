@@ -117,7 +117,9 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     notice=text
     if('repaint' in tram)tram.repaint(text??destination??'')
   }
-  return {...tram,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
+  /** Shapes from a model get finer close to the eye. Whoever sits inside sees none of them. */
+  const look=(eye?:T.Vector3)=>{if('look' in tram)tram.look(eye)}
+  return {...tram,look,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
     get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false){
@@ -337,6 +339,7 @@ export class Fleet{
     if(inCar){
       const {car}=game
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
+      this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position)
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
@@ -379,6 +382,7 @@ export class Fleet{
         train.setRoute(route)
         train.group.visible=true
         train.pose(entry.s,entry,ctx)
+        train.look(here)
         this.addPassengers(train)
         this.visible.push({entry,stock,train,pos,dist})
         continue
@@ -453,7 +457,10 @@ export class Fleet{
         train.springs.hang(dist<STRAPS**2)
         train.posed=true
       }else train.place(entry.s,entry)
-      if(detail==='high')this.addPassengers(train)
+      if(detail==='high'){
+        train.look(here)
+        this.addPassengers(train)
+      }
       this.visible.push({entry,stock,train,pos,dist})
     }
     // Looking away for a moment loses nothing.

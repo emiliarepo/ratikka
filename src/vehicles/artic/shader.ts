@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {BLACK,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
@@ -141,7 +141,7 @@ const saloon=seen((sum,light)=>{
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
       // Behind the windscreen, the top of the desk catches the light.
-      const desk=one.sub(smoothstep(1.48,1.63,p.y))
+      const lit=one.sub(smoothstep(1.48,1.63,p.y)),desk=initialLevel.models?lit.mul(step(surface,BLACK-.5)):lit
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
     a.assign(.7)

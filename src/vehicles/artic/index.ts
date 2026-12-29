@@ -11,6 +11,7 @@ import { articPanel, articCab } from './console.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
+import type { Shell } from './shell.js';
 import type { collector } from './running.js';
 
 export interface Service {
@@ -50,6 +51,8 @@ export interface Vehicle {
   dispose(): void;
 }
 
+/** Is told where the eye is, for shapes that get finer close to it. Without a place it is inside. */
+type Seen = { look(eye?: THREE.Vector3): void };
 type Options = Partial<Service> & { variant?: Variant; livery?: Livery; fleetNumber?: number };
 
 export function createTram(options: Options = {}) {
@@ -64,7 +67,7 @@ export function* tramSteps({
   livery = fleetFor(line, variant),
   fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
-}: Options = {}): Work<Vehicle & { livery: Livery }> {
+}: Options = {}): Work<Vehicle & Seen & { livery: Livery }> {
   const palette = finishesByFleet[livery];
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
@@ -75,7 +78,7 @@ export function* tramSteps({
     doors: DoorMotion[] = [],
     collectors: ReturnType<typeof collector>[] = [],
     joints: ReturnType<typeof joint>[] = [],
-    leaving: (() => void)[] = [];
+    shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
   const { materials, daylight, map, setService, setLamps } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
@@ -87,7 +90,8 @@ export function* tramSteps({
     section.group.position.z = z + length / 2;
     z += length;
     group.add(section.group);
-    yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette, leaving);
+    const shell = yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette, livery);
+    if (shell) shells.push(shell);
     sections.push(section);
   }
   yield;
@@ -130,6 +134,7 @@ export function* tramSteps({
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
     }
     for (const join of settle) join();
+    for (const shell of shells) shell.settle();
     if (state.destination && (state.destination !== destination || state.line !== line)) {
       line = state.line ?? line;
       destination = state.destination;
@@ -146,9 +151,9 @@ export function* tramSteps({
   }
   update();
   function dispose() {
-    for (const leave of leaving) leave();
+    for (const { leave } of shells) leave();
     group.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry) o.geometry.dispose();
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry && !o.geometry.userData.shared) o.geometry.dispose();
     });
     new Set(Object.values(materials)).forEach((m) => m.dispose());
     map.dispose();
@@ -165,6 +170,9 @@ export function* tramSteps({
     livery,
     fleetNumber,
     update,
+    look(eye?: THREE.Vector3) {
+      for (const shell of shells) shell.look(eye);
+    },
     dispose,
     driverEye: { section: 0, position: new THREE.Vector3(0, driverSeat.y, tip + driverSeat.z), yaw: 0, pitch: driverSeat.pitch },
     passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },
