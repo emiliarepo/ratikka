@@ -71,6 +71,7 @@ CHECKS = {
 
 # Quick ones that read both cities at once
 FIRST = {
+    'wall-feet': ('python', '-m', 'qa.wall_feet', '{new}', '{old}'),
     'tile-edges': ('python', 'qa/tile_edges.py', '{new}'),
     'bridge-room': ('python', 'qa/bridge_room.py', '{new}', '{old}'),
     'walls-beside-tracks': ('python', 'qa/walls_beside_tracks.py', '{new}', '{old}'),
@@ -179,7 +180,7 @@ def lost(new, old, jobs=4):
 
 
 def first(new, old, folder, accepted=(), jobs=4, sources=None):
-    """Faults that need no long measurement. False when something is lost, because the rest would then run twice.
+    """Faults that need no long measurement. Stop for losses or new spikes at walls.
     What the scripts find goes into the report."""
     folder.mkdir(parents=True, exist_ok=True)
     missing = {what: [name for name in names if name not in accepted] for what, names in lost(new/'city', old/'city', jobs).items()}
@@ -192,7 +193,7 @@ def first(new, old, folder, accepted=(), jobs=4, sources=None):
         print(f'\n{name}\n{done.stdout}', flush=True)
         found[name] = dict(look=done.returncode != 0, text=done.stdout)
     (folder/'first.json').write_text(json.dumps(found)+'\n')
-    return not any(missing.values())
+    return not any(missing.values()) and not ('wall-feet' in found and found['wall-feet']['look'])
 
 
 # --- Measuring

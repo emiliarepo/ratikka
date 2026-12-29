@@ -1,9 +1,17 @@
 [
   {
+    "name": "a follower gives up only turns over rails",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "to": "crossing && !this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a follower gives back an ordinary turn if the road ahead unloads"
+  },
+  {
     "name": "a follower keeps a turn after the driver ahead loses the way out",
     "file": "life/traffic/flow/index.js",
-    "from": "!this.ready(i, k) || !this.crosses(i, rest,",
-    "to": "!this.crosses(i, rest,",
+    "from": "!this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "to": "crossing && !this.crosses(i, rest,",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a follower returns a turn when the driver ahead loses the way out"
   },

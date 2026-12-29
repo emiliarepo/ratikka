@@ -193,6 +193,43 @@ test('a follower returns a turn when the driver ahead loses the way out',()=>{
   }
 })
 
+// A side street crosses both paths. Neither needs a permit over rails.
+test('a follower gives back an ordinary turn if the road ahead unloads',()=>{
+  for(const side of [-1,1])for(const lane of [0,1])for(const gap of [5,6]){
+    const roads=[main([-900,0,0,0]),main([0,0,900,0]),main([0,0,0,side*900]),main([0,-side*900,0,0])]
+    const junction=build(roads,[-1000,-1000,1000,1000])
+    for(const reverse of [false,true])for(const speed of [0,1,2,3]){
+      const scene=JSON.stringify({side,lane,gap,reverse,speed})
+      const flow=new Flow(junction,flat,undefined,0)
+      flow.advance(at,0,0)
+      const k=flow['lanes'].get(0)!,end=flow.links.length[k]
+      const lanes:number[]=flow['turns'][k].map((t:number)=>flow['owner'][flow['goal'][t]])
+      const starts=[[1,gap,lanes[lane]],[2,gap+6.5,lanes[1-lane]]]
+      for(const [id,d,next] of reverse?starts.reverse():starts){
+        assert.ok(flow.accept(0,id,'car',end-d,speed))
+        flow['pick'][flow['id'].indexOf(id)]=next
+      }
+      const lead=flow['id'].indexOf(1),rear=flow['id'].indexOf(2)
+      let lost=0
+      for(let tick=1;tick<=210;tick++){
+        flow.advance(at+tick/10,0,0)
+        if(!lost&&flow['held'][lead]>=0&&flow['held'][rear]>=0){
+          assert.equal(flow.cars.link[lead],k,scene)
+          assert.ok(!flow['plans'].has(rear),scene)
+          const road=lanes[lane]>>3
+          flow['unload'](road,flow['active'].get(road)!.links)
+          lost=tick
+        }
+        if(lost&&tick>=lost+2){
+          if(flow.cars.link[lead]===k&&flow['held'][lead]<0)assert.equal(flow['held'][rear],-1,scene)
+          break
+        }
+      }
+      assert.ok(lost&&lost<=208,scene)
+    }
+  }
+})
+
 // Two lanes merge before a short block crossed by rails. The drivers need the
 // same exit when the block has no stopping room. Try both processing orders.
 function block(length:number,lanes=2,shift=0){
