@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import {errands,purchase} from './errands.js'
 import {leads,Pet,type Dog} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
@@ -262,7 +263,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // A long skirt would hang into the wheels.
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
-    const row=newRow(),spare=smallCrowd(),make=(level:Detail)=>form(`${id} ${level} ${spare} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s'),spare))
+    const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
+    const make=(level:Detail)=>form(`${id} ${level} ${quality} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s'),quality))
     const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
     bodies.set(id,body)
     show(person,body,time,distance)
