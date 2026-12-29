@@ -42,14 +42,14 @@ export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width,aside=0}:Fi
   const wide=width-cheek-.141,half=[.2,cheek-.139,cheek-.089,cheek-.059,cheek-.034,cheek-.016,cheek-.0055,cheek-.0015,cheek,cheek+.0015,cheek+.003,cheek+.007,cheek+.041,
     cheek+.041+wide/3,cheek+.041+wide*2/3,width-.1,width-.05,width-.02,width],stations=[...half.map(x=>-x).reverse(),0,...half]
   kit.use(desk,GRAINED)
-  kit.sheet(stations.length,hooded.length,(i,j)=>{
+  kit.shell(()=>kit.sheet(stations.length,hooded.length,(i,j)=>{
     const x=stations[i],side=Math.abs(x),t=side<cheek-.003?0:side>cheek+.001?1:side<cheek-.0005?.04:side<cheek+.0005?.5:.97
     const [y0,z0,s0=1,p0=0]=hooded[j],[y1,z1,s1=1,p1=0]=wing[j]
     // The hood is rounded off at its ends, and the wings roll down to the wall.
     const end=Math.max(0,side-width+.1),turn=j>10&&j<20?Math.max(0,side-cheek+.119)/.12:0
     const drop=10.4*end*end+(side>width-.01?.08:0)+(1-t)*.016*turn**3
     return [aside+x,y0+(y1-y0)*t-drop,z0+(z1-z0)*t+sweep(x),(s0+(s1-s0)*t)*(side<cheek?.62:1),p0+(p1-p0)*t]
-  })
+  }))
   // The panels below, down to the floor.
   const xs=[-width-.05,-.5,-.28,.28,.5,width+.05]
   kit.sheet(xs.length,3,(i,j)=>[aside+xs[i],[nose.floor,.9,1.2][j],.893+sweep(xs[i]),[.3,.45,.35][j]])
@@ -58,10 +58,10 @@ export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width,aside=0}:Fi
     kit.sheet(2,2,(i,j)=>(j?[d,c]:[a,b])[i])
   },aside,nose.floor,.895,1.2-nose.floor,.48)
   sill(kit,nose,x=>sweep(Math.min(width,Math.abs(x-aside))))
-  for(const x of [-screens.step,0,screens.step])kit.on([aside+x,screens.y,screens.z],-screens.lean,()=>{
+  for(const x of [-screens.step,0,screens.step])kit.on([aside+x,screens.y,screens.z],-screens.lean,()=>kit.shell(()=>{
     bezel(kit,screens.w,screens.h)
     for(const s of [-1,1])kit.on([s*(screens.w/2+.0065),-screens.h/2-.0065,.0056],0,()=>screw(kit))
-  })
+  }))
   /** A place on the face of a wing: `v` runs from its lower edge up to the upper one. */
   const place=(x:number,v:number):Point=>{
     const [y0,z0]=wing[9],[y1,z1]=wing[10]
@@ -109,21 +109,21 @@ export function pillars(kit:CabKit,{at,panes,foot,side,top}:Nose,ink=GREY){
   const from=Math.min(1.93,top-.38),to=from+.25
   kit.both(()=>{
     kit.use(ink,GRAINED)
-    kit.sheet(round.length,steps.length,(i,j)=>{
+    kit.shell(()=>kit.sheet(round.length,steps.length,(i,j)=>{
       const [y,deep,shade]=steps[j],[u,h]=round[i],[x,,z]=inside(y,h-deep,u)
       return [x,y,z,shade*(y<foot+.1?.55:1)*(u===1&&h<0?.4:1),u>.3&&u<.6&&y<2?.35:0]
-    })
+    }))
     if(fine){
-      for(const y of [seam-.03,seam+.03,top-.06])kit.on(inside(y,.0465),0,()=>screw(kit),facing(inside(y,0),inside(y,1)))
+      kit.shell(()=>{for(const y of [seam-.03,seam+.03,top-.06])kit.on(inside(y,.0465),0,()=>screw(kit),facing(inside(y,0),inside(y,1)))})
       kit.use(BLACK,RUBBER,.7)
       kit.tube([inside(from,.04),inside(from+.004,.068),inside(from+.02,.08),inside(to-.02,.08),inside(to-.004,.068),inside(to,.04)],.0088,10,3)
       for(const y of [from,to])kit.tube([inside(y,.043),inside(y,.056)],.0155,12)
     }
     kit.use(SEAL,RUBBER)
-    for(const [t,lead] of [[edge-.05,-.012],[window+.014,.012]] as const)kit.sheet(6,rows,(i,j)=>{
+    kit.shell(()=>{for(const [t,lead] of [[edge-.05,-.012],[window+.014,.012]] as const)kit.sheet(6,rows,(i,j)=>{
       const y=low+(high-low)*j/(rows-1),a=i*Math.PI/5,[x,,z]=across(t-Math.abs(lead),t+Math.abs(lead),y,.5-.5*Math.cos(a),.013*Math.sin(a))
       return [x,y,z]
-    })
+    })})
   })
   function hang(draw:()=>void,[y,u]:readonly [y:number,u:number]=[from+.022,.5]){
     const turn=facing(inside(y,0,u),inside(y,1,u))

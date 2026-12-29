@@ -24,7 +24,7 @@ export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={}
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],shells:(readonly [from:number,to:number])[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={}
   let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
@@ -162,6 +162,24 @@ export function cabKit(){
     const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
     resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
   }
+  /** What a model may replace: the faces drawn here have nothing that moves. */
+  function shell(draw:()=>void){
+    const from=index.length
+    draw()
+    shells.push([from,index.length])
+  }
+  /** Take the shell out of a finished shape, as a shape of its own with the same points. */
+  function split(g:T.BufferGeometry){
+    const rest:number[]=[],taken:number[]=[]
+    for(let i=0,k=0;i<index.length;i++){
+      while(k<shells.length&&i>=shells[k][1])k++
+      ;(k<shells.length&&i>=shells[k][0]?taken:rest).push(index[i])
+    }
+    g.setIndex(rest)
+    const own=new T.BufferGeometry().setIndex(taken)
+    for(const [name,attribute] of Object.entries(g.attributes))own.setAttribute(name,attribute)
+    return own
+  }
   function build(){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -177,5 +195,5 @@ export function cabKit(){
     }
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,shell,split,build}
 }

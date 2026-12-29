@@ -111,5 +111,5 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.block(.62,.076,.0016,.0005,.004)
     kit.on([-.06,0,.0016],0,()=>runningSheet(kit))
   })
-  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]})
+  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]},undefined,'desk-artic')
 }

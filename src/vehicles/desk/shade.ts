@@ -1,4 +1,4 @@
-import {Matrix4,OrthographicCamera,Quaternion,Scene,Vector3,type Object3D} from 'three'
+import {Material,Matrix4,Mesh,OrthographicCamera,Quaternion,Scene,Vector3,type Object3D} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,float,max,min,mix,modelWorldMatrix,select,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../../render/gpu/display.js'
@@ -52,6 +52,8 @@ export const clearOf=Fn(([from,n]:[V3,V3])=>{
   return vec2(mix(1,clear,bySun),mix(1,clear,byLamp))
 })
 
+/** The glass and the steam let light through. */
+const solid=(o:Object3D)=>!(o instanceof Mesh&&o.material instanceof Material&&!o.material.depthWrite)
 const way=new Vector3(),centre=new Vector3(),turn=new Quaternion()
 /** Draws the map while somebody drives and a light reaches the cab. `shapes` are the cab itself and what stands in its light. */
 export function createDeskShade(display:Display,seated:()=>{cab:Object3D;shapes:readonly Object3D[]}|undefined){
@@ -87,7 +89,7 @@ export function createDeskShade(display:Display,seated:()=>{cab:Object3D;shapes:
     scene.children=[...shapes]
     display.setRenderTarget(target)
     Object.assign(display,{patient:true,casting:true})
-    try{display.render(scene,eye)}
+    try{display.withKeep(solid,()=>display.render(scene,eye))}
     finally{
       Object.assign(display,{patient,casting})
       scene.children=[]

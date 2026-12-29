@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
   step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
+import {modelled} from '../../render/models.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
@@ -13,6 +14,7 @@ import {clearOf,shadeEdition} from './shade.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
+import {SHUT} from './fine.js'
 import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
@@ -61,7 +63,9 @@ function surface(at:V3,facing:V3){
       const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
       base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
     })
-    const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+    // Corners of a model are dark because they see little of the panes.
+    const open=initialLevel.deep?kind.sub(kind.add(.05).floor()).div(SHUT).clamp(0,1).oneMinus():one
+    const got=soft.mul(open).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
     got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
     // On Ultra everything in the cab throws a real shadow. Elsewhere only the hood and the arms do.
@@ -77,7 +81,7 @@ function surface(at:V3,facing:V3){
     // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
     const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
     const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
-    const open=leaves(p,ray,dull),seen=max(open.x,open.y).mul(shaded(p,ray).oneMinus()).toVar()
+    const out=leaves(p,ray,dull),seen=max(out.x,out.y).mul(shaded(p,ray).oneMinus()).mul(open).toVar()
     const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
     // Matt plastic mixes the blue above with the grey around it.
     const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
@@ -95,12 +99,13 @@ function surface(at:V3,facing:V3){
 }
 const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace)
 
-/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. */
-export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
+/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. `model` replaces the shell of the kit on Ultra. */
+export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z],model?:string){
   const material=new CabMaterial(opening)
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
-  return new Cab(kit.build(),steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted},eye,()=>{
+  const shape=kit.build(),shell=model&&modelled()?{model,geometry:kit.split(shape)}:undefined
+  return new Cab(shape,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
