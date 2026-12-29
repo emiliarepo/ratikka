@@ -53,3 +53,18 @@ test('an empty canvas and a loading cover get their picture at once',()=>{
   queue.add(33)
   assert.equal(queue.full(50),true)
 })
+
+test('before the picture changes its size, the card finishes all it was given',async()=>{
+  const {queue,finish}=card(),now=performance.now()
+  queue.add(now)
+  assert.equal(queue.empty,false)
+  queue.drain()
+  queue.add(now+16)
+  await finish()
+  assert.equal(queue.full(now+33),true,'one frame still holds the old picture')
+  await finish()
+  assert.equal(queue.empty,true)
+  assert.equal(queue.full(now+50),false)
+  queue.add(now+50)
+  assert.equal(queue.full(now+66),false,'after that two may wait again')
+})

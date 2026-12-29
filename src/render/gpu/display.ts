@@ -462,7 +462,7 @@ export class Display extends WebGPURenderer {
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
-    this.idle?.drawn(list)
+    this.idle?.drawn(list,pass?undefined:camera)
     this.idlePictures?.drawn(list,pass?undefined:camera)
     this.sheets?.drawn(list)
     const seen=pass||scene.overrideMaterial?list:this.behind?.clear(list,camera)??list
