@@ -46,6 +46,8 @@ export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyT
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
 export const skyAt=(sky:Tones,ray:V3)=>
   rimmed(sky as Record<keyof Tones,V3>,ray,mix(mix(sky.horizon,sky.skyMid,smoothstep(-.05,.32,ray.y)),sky.skyTop,smoothstep(.22,.96,ray.y)) as V3)
+/** The same with the clouds of the moment, for panes and wet ground. */
+export const skySeen=(u:SkyUniforms,ray:V3)=>u.mirrored.value?.(ray)??skyAt(tones,ray)
 const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 
 /** What a probe shows at a point of the world. Its outer edge fades into the
@@ -185,7 +187,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(tones,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
+  const env=seenIn(street,skySeen(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{

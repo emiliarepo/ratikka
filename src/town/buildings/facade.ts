@@ -1,7 +1,7 @@
 import {initialLevel} from '../../render/levels.js'
 import {deck} from './roof.js'
 import {houseView} from '../../render/rainlight/fronts.js'
-import {skyAt,tones} from '../../render/rainlight/shaders.js'
+import {skySeen,tones} from '../../render/rainlight/shaders.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
@@ -193,7 +193,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(mix(wall,vec3(.12),rim),mix(panel,vec3(.07,.09,.10),lights),inner))
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
-          const gloss=twoPanes(facing(v,n)).toVar(),reflected=houseView(surface,refl,skyAt(tones,refl),sunDir).toVar()
+          const gloss=twoPanes(facing(v,n)).toVar(),reflected=houseView(surface,refl,skySeen(u,refl),sunDir).toVar()
           If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
@@ -928,7 +928,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),away))})
               .ElseIf(dist.lessThan(rooms?106:68),()=>{
                 const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
-                reflected.assign(mix(reflected,houseView(surface,away,skyAt(tones,away),sunDir),near))
+                reflected.assign(mix(reflected,houseView(surface,away,skySeen(u,away),sunDir),near))
               })
           })
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))

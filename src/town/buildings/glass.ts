@@ -3,7 +3,7 @@ import type {MeshLambertMaterial} from 'three'
 import {abs,cameraPosition,cos,dot,exp,float,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {houseView} from '../../render/rainlight/fronts.js'
-import {skyAt,tones} from '../../render/rainlight/shaders.js'
+import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -106,5 +106,5 @@ export function opposite(u:SkyUniforms,ray:V3,n:V3,up:F){
   const rise=ray.y.div(max(.2,length(ray.xz))),roof=float(16).sub(up).div(18)
   const sun=max(0,dot(n,u.sunDir).negate()).mul(u.sunBright)
   const houses=tones.skyMid.mul(.34).add(u.sunlight.mul(sun).mul(.8)).mul(vec3(.5,.45,.38))
-  return mix(houses,skyAt(tones,ray),smoothstep(roof.sub(.09),roof.add(.17),rise))
+  return mix(houses,skySeen(u,ray),smoothstep(roof.sub(.09),roof.add(.17),rise))
 }
