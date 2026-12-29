@@ -3,12 +3,14 @@ import * as T from 'three'
 import {ceiling,heater,pile,pixel,scuffs,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {abs,attribute,diffuseColor,dot,float,length,materialEmissive,max,normalLocal,positionGeometry,select,smoothstep,step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {openSky,shelter} from '../../render/gpu/lit.js'
+import {openSky,shelter,type Shape} from '../../render/gpu/lit.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {mirror,place,roomOf,seatInk,sight,wall} from '../saloon/glass.js'
 import {through} from '../saloon/beams.js'
+import {indoors,letIn,sunPatch,type Opening} from '../saloon/sunlight.js'
+import type {TrainType} from './type.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
 import {DASHES,cover,piping,type Weave} from '../saloon/fabric.js'
 import {dress,painted} from '../../render/dress.js'
@@ -16,15 +18,21 @@ import {passengerDisplays} from './passenger-displays.js'
 import {batch,type Batch,type Vertex} from './batch.js'
 import {lampLevel} from '../saloon/layout.js'
 import {rise,sm5Interior,tread,type TrainInterior} from './interior.js'
+import {bulkhead,doorPillar,glassNotes,seatNotes,table,wasteBin,windowBay} from './fittings.js'
 import type {VehicleState} from '../artic/index.js'
 
+type Leaf=Pick<TrainType['leaf'],'glass'|'oval'|'slots'>
 const ivory=0xeeeae0,steel=0xb9c0c2,edging=0x56595d,shadow=0x292d32
+/** A phone goes without the small things on the walls. */
+const fitted=!initialLevel.compact
 
 /** Finish of a lamp cover. */
 const LAMP=9
 /** Colours and fittings of a saloon. */
 export interface Trim {
   cushion:number,cushionSide:number,fabric:number,headrest:number,headrestEdge:number,weave:Weave
+  /** The hard shell on the back of a seat, if it has one. */
+  shell?:number
   floor:number,partition:number,wall:number,frame:number
   /** x of the seats next to the aisle, which carry a handle, and of those on a leg. */
   handles:readonly number[],legs:readonly number[]
@@ -34,9 +42,13 @@ export interface Trim {
   strips:boolean,light:number
   /** Shelves above every window, not only in the low part. */
   shelves:boolean
+  /** Tables between seats that face each other. */
+  tables?:boolean
+  /** The walls across the car, where they differ from the others. */
+  bulkhead?:number
 }
 export const sm5Trim:Trim={cushion:0x8e2436,cushionSide:0x75202e,fabric:0x43424a,headrest:0x8e2436,headrestEdge:0x6a1e2d,weave:DASHES,
-  floor:0x686b72,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
+  shell:0xb7b8ba,bulkhead:0xdccfb6,floor:0x77787a,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
   rails:[-.095,.546],screens:[-.2,.68],passage:[-.344,.783],strips:false,light:0xfff1da,shelves:false}
 
 // Each pad is a closed outline, front face first, swept across the seat and rounded off at both sides. A phone makes do with the points of `few`.
@@ -79,7 +91,7 @@ function chair(b:Batch,x:number,y:number,z:number,f:number,trim:Trim){
   for(const {ink,side,half,front,rows,caps} of swept){
     for(let j=1;j<rows.length;j++)for(let i=1;i<across.length;i++){
       const [k,l,m,o]=[rows[j-1][i-1],rows[j-1][i],rows[j][i],rows[j][i-1]]
-      quad(at(k.p),at(l.p),at(m.p),at(o.p),trim[j<=front||ink!=='fabric'?ink:side],undefined,
+      quad(at(k.p),at(l.p),at(m.p),at(o.p),ink==='fabric'&&j>front?trim.shell??trim.fabric:trim[ink],undefined,
         [k.s*1024,(1-o.t)*512,(l.s-k.s)*1024,(o.t-k.t)*512],[turned(k.n),turned(l.n),turned(m.n),turned(o.n)])
     }
     for(const s of [-1,1])for(const [i,j,k] of caps){
@@ -138,6 +150,7 @@ function vestibule(b:Batch,side:number,z:number,trim:Trim){
   for(const d of [-1,1]){
     const v=z+.738*d
     box(side*1.458,1.79,v,.177,2.39,.135,ivory)
+    if(fitted)doorPillar(b,side,v)
     box(side*1.35,1.75,v,.056,.71,.123,steel)
     box(side*1.31,1.96,v,.039,.096,.078,0xbf3226)
     box(side*1.31,1.55,v,.039,.093,.076,0x208760)
@@ -186,9 +199,9 @@ function accessibleBay(b:Batch,centre:number,trim:Trim){
   }
 }
 
-interface Opening {at:number,left:number,right:number}
+interface Bay {at:number,left:number,right:number}
 /** The windows between two doors or ends: the opening of each. */
-export function openings(room:TrainInterior,centre:number,start:number,end:number):Opening[]{
+export function openings(room:TrainInterior,centre:number,start:number,end:number):Bay[]{
   const {windows}=room
   if(typeof windows!=='number')return windows.map(({at,width})=>({at:at-centre,left:at-centre-width/2+.05,right:at-centre+width/2-.05}))
     .filter(w=>w.at>start&&w.at<end)
@@ -219,7 +232,7 @@ function paneGeometry(panes:readonly Pane[]){
 function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
   const {lengths,centres,doors,seats,floorAt,cabDepth}=plan
   const finishes=new Map([[trim.cushion,2],[trim.cushionSide,2],[trim.fabric,2],[trim.headrest,2],
-    [trim.headrestEdge,2],[trim.partition,3],[steel,4],[trim.floor,5]])
+    [trim.headrestEdge,2],[trim.shell??trim.partition,3],[trim.partition,3],[steel,4],[trim.floor,5]])
   const b=batch(finishes),{box,rod}=b
   const half=lengths[i]/2,centre=centres[i],end=i===0?-1:i===lengths.length-1?1:0
   deck(b,centre,half,plan,trim)
@@ -253,6 +266,12 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
           box(side*1.488,d>0?top:base,z,.106,.066,right-left+.017,trim.frame)
         }
         box(side*1.413,base-.061,centreline,.125,.043,span,steel)
+        if(fitted){
+          windowBay(b,{side,left,right,base,top,from,to},trim,!j)
+          const facing=(d:number)=>seats.some(s=>s.section===i&&s.x*side>.9&&s.facing===d&&Math.abs(s.z-centre-z-d*.6)<.05)
+          if(trim.tables&&high&&facing(-1)&&facing(1))table(b,side,z,base,(j+(side>0?1:0))%3===1)
+          else if(high&&j%3===1)seatNotes(b,side,from+.16,base)
+        }
         if(high&&!trim.shelves)continue
         for(const x of [1.01,1.422])rod([side*x,2.863,from],[side*x,2.863,to],.026,steel,8)
         for(let k=0;k<10;k++)box(side*1.22,2.856,centreline+span*(k/10-.45),.406,.024,.048,steel)
@@ -264,6 +283,10 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
           const x=trim.screens[side<0?0:1],v=stop+.738*d
           glass.quad([x,1.43,v],[side*1.415,1.43,v],[side*1.415,2.39,v],[x+.122*side,2.39,v],0x93bac3)
           rod([x+.122*side,2.39,v],[side*1.415,2.39,v],.014,steel,8)
+          if(fitted){
+            glassNotes(b,(x+side*1.5)/2,v,trim.strips)
+            if(side>0&&d>0)wasteBin(b,x,v,-d,trim)
+          }
         }
       }
       start=stop+.67
@@ -271,8 +294,9 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
     for(const sign of [-1,1]){
       if(sign===end)continue
       const inner=trim.passage[side<0?0:1],w=1.5535-Math.abs(inner),x=inner+side*w/2
-      box(x,2.13,sign*(half-.131),w,2.211,.259,trim.strips?trim.partition:ivory)
-      for(let j=0;j<8;j++)box(x,2.88+j*.024,sign*(half-.265),w*.61,.011,.009,edging)
+      box(x,2.13,sign*(half-.131),w,2.211,.259,trim.bulkhead??(trim.strips?trim.partition:ivory))
+      if(fitted)bulkhead(b,x,sign*(half-.2605),w,-sign,trim)
+      else for(let j=0;j<8;j++)box(x,2.88+j*.024,sign*(half-.265),w*.61,.011,.009,edging)
       for(let j=0;j<6;j++)box(x-side*(w/2-.022),2.14,sign*(half-.024-j*.039),.076,2.143,.029,edging)
     }
   }
@@ -287,7 +311,8 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
   for(const seat of seats)if(seat.section===i)chair(b,seat.x,floorAt(seat.z),seat.z-centre,seat.facing,trim)
   if(end){
     const at=(d:number)=>end*(half-d)
-    box(0,2.25,at(cabDepth-.01),3.12,2.3,.1,trim.strips?trim.partition:ivory)
+    box(0,2.25,at(cabDepth-.01),3.12,2.3,.1,trim.bulkhead??(trim.strips?trim.partition:ivory))
+    if(fitted)for(const s of [-1,1])bulkhead(b,s*1.0,at(cabDepth+.04),1.06,-end,trim)
     box(0,2.157,at(cabDepth+.056),.906,2.083,.05,steel)
     box(0,2.157,at(cabDepth+.086),.835,2.018,.024,0xd2cfc3)
     for(let j=0;j<8;j++)box(0,2.883+j*.021,at(cabDepth+.103),.57,.013,.012,edging)
@@ -346,12 +371,29 @@ function windows(trim:Trim){
     fittings:{glass:1.53,ceiling:3.19,driver:99,strip,rail:[1.01,2.863,99],light:trim.light}})})
 }
 
+/** Roof and walls keep the sun out. The panes let in what is left of it behind tinted glass. */
+const sunny:Shape=light=>{
+  shelter(light)
+  light.directDiffuse.mulAssign(sunPatch.mul(vec3(.86,.88,.84)))
+  // The floor lies open to the windows on both sides.
+  light.indirectDiffuse.assign(indoors(light.indirectDiffuse).mul(select(finish.equal(5),1.5,1)))
+}
+
 /** Lower and upper edge of the windows, which stand lower beside the low floor. */
 const edgesHere=select(place.y.lessThan(1.12),vec3(0,1.5,2.55),vec3(0,1.86,2.79))
 
-export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
+/** The glass in the two leaves of a closed door. */
+function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
+  if(oval)return [{side,left:at-glass*.87,right:at+glass*.87,base:1.6,top:2.52}]
+  return [-1,1].flatMap(d=>(slots?[-1,1]:[0]).map(k=>{
+    const z=at+d*.335+k*(slots?.apart??0)/2
+    return {side,left:z-glass/2,right:z+glass/2,base:slots?.y??1.41,top:slots?slots.y+slots.h:2.715}
+  }))
+}
+
+export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim,leaf:Leaf={glass:.417}){
   const surface=Object.assign(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72}),{weave:trim.weave,strip:trim.strips?.62:0})
-  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},shelter)
+  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},initialLevel.compact?shelter:sunny)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
   const film=windows(trim),films:T.Mesh[]=[]
@@ -362,6 +404,8 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
     const mesh=new T.Mesh(room(i,glass,panes,plan,trim),surface)
     const pane=glass.build(),outer=new T.Mesh(paneGeometry(panes),film)
     panels.push(pane,outer.geometry)
+    letIn(group,1.53,[...panes.map(({side,left,right,base,top})=>({side,left:left+.037,right:right-.037,base:base+.033,top:top-.033})),
+      ...plan.doors.filter(d=>d.section===i).flatMap(({side,z})=>doorPanes(leaf,side,z-plan.centres[i]))])
     films.push(outer)
     mesh.add(new T.Mesh(pane,divider),outer)
     group.add(mesh)

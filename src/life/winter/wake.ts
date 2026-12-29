@@ -9,7 +9,7 @@ import type {Sky,SkyTime} from '../../render/weather.js'
 import {wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {StreetVehicle} from '../people/index.js'
-import {drift} from './banks.js'
+import {drift} from '../../core/random.js'
 import {particles} from './puffs.js'
 
 type F=Node<'float'>
