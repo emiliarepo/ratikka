@@ -13,7 +13,7 @@ import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
 import {FrameQueue} from './queue.js'
-import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {coalesceUniformUploads,keepNarrow,keepPacked,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
@@ -256,22 +256,34 @@ class FilteringPipeline extends StandardDrawingPipeline {
       }
     }
     const {dynamic}=layer
-    for(let i=0;i<dynamic.length;i++)super.project(dynamic[i],camera,layerOrder,renderList,clippingContext)
+    for(let i=0;i<dynamic.length;i++)this.project(dynamic[i],camera,layerOrder,renderList,clippingContext)
   }
   override project(object:Object3D,camera:Camera,groupOrder:number,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4]){
     if(!object.visible)return
     if(this.skipBranch?.(object))return
-    if(this._bundleDepth===0&&!(camera as ArrayCamera).isArrayCamera){
-      const layer=staticLayerOf(object)
-      if(layer&&object.frustumCulled&&!(clippingContext as {cacheKey?:string}|null)?.cacheKey){
-        this.projectLayer(object,layer,camera,groupOrder,renderList,clippingContext)
+    const {children}=object
+    if(children.length){
+      if(this._bundleDepth===0&&!(camera as ArrayCamera).isArrayCamera){
+        const layer=staticLayerOf(object)
+        if(layer&&object.frustumCulled&&!(clippingContext as {cacheKey?:string}|null)?.cacheKey){
+          this.projectLayer(object,layer,camera,groupOrder,renderList,clippingContext)
+          return
+        }
+        if(object.frustumCulled){
+          const sphere=staticBoundsOf(object)
+          if(sphere&&!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius))return
+        }
+      }
+      const any=object as Object3D&{isGroup?:boolean;isClippingGroup?:boolean;isBundleGroup?:boolean}
+      if(any.isGroup&&!any.isClippingGroup&&!any.isBundleGroup){
+        if(object.layers.test(camera.layers))groupOrder=object.renderOrder
+        for(let i=0;i<children.length;i++){
+          const child=children[i]
+          if(child.visible)this.project(child,camera,groupOrder,renderList,clippingContext)
+        }
         return
       }
-      if(object.frustumCulled){
-        const sphere=staticBoundsOf(object)
-        if(sphere&&!this._frustum.intersectsSphere(sphere))return
-      }
-    }
+    }else if((object as Object3D&{isGroup?:boolean;isBundleGroup?:boolean}).isGroup&&!(object as Object3D&{isBundleGroup?:boolean}).isBundleGroup)return
     super.project(object,camera,groupOrder,renderList,clippingContext)
   }
   override isCulled(object:Object3D,camera:Camera){
@@ -643,6 +655,7 @@ export class Display extends WebGPURenderer {
     if(!backend.gl){
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
+      coalesceUniformUploads(backend as unknown as BindingUploader)
     }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which

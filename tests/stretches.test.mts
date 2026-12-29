@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Group,Mesh,MeshStandardMaterial,PerspectiveCamera,type Material} from 'three'
+import {BoxGeometry,Group,Mesh,MeshStandardMaterial,PerspectiveCamera,Scene,type Material} from 'three'
 import {drawInStretches,sortAlong} from '../web/render/stretches.js'
+import {Display} from '../web/render/gpu/display.js'
+import {freezeStaticSubtree,markStaticLayer,updateVisibleOnly} from '../web/render/gpu/still.js'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** A deck of 900 m along x with a railing's worth of triangles. */
 function bridge(material:Material=new MeshStandardMaterial(),lean=false){
@@ -63,4 +66,64 @@ test('a short bridge stays as it is',()=>{
   root.add(deck)
   drawInStretches(root)
   assert.ok(!Object.hasOwn(deck,'onBeforeRender'))
+})
+
+test('Display prepared draws keep changing drawInStretches drawRange for each eye',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  display.adjust(true)
+  display.setSize(320,180,false)
+
+  const scene=new Scene()
+  scene.matrixAutoUpdate=false
+  updateVisibleOnly(scene)
+  const bridges=new Group()
+  const deck=bridge()
+  deck.name='long-bridge'
+  bridges.add(deck)
+  scene.add(bridges)
+  markStaticLayer(bridges)
+  freezeStaticSubtree(deck)
+
+  const ranges:Array<{start:number;count:number}>=[]
+  const backend=display.backend as unknown as {draw(drawn:{object:unknown;drawRange:{start:number;count:number}},info:unknown):void}
+  const origDraw=backend.draw.bind(backend)
+  backend.draw=(drawn,info)=>{
+    if(drawn.object===deck)ranges.push({start:drawn.drawRange.start,count:drawn.drawRange.count})
+    return origDraw(drawn,info)
+  }
+
+  const east=new PerspectiveCamera(60,1,.1,3000)
+  east.position.set(0,4,0)
+  east.rotation.y=-Math.PI/2
+  east.updateMatrixWorld(true)
+
+  const west=new PerspectiveCamera(60,1,.1,3000)
+  west.position.set(0,4,0)
+  west.rotation.y=Math.PI/2
+  west.updateMatrixWorld(true)
+
+  // Render past Recorder's CALM threshold on the east eye, then switch eyes and back.
+  for(let i=0;i<14;i++){
+    display.beginFrame()
+    display.render(scene,east)
+  }
+  const eastRange=ranges.at(-1)!
+  assert.ok(eastRange.count>0&&eastRange.count<deck.geometry.index!.count,'east eye draws a strict subset of the bridge')
+
+  display.beginFrame()
+  display.render(scene,west)
+  const westRange=ranges.at(-1)!
+  assert.ok(westRange.count>0&&westRange.count<deck.geometry.index!.count,'west eye draws a strict subset of the bridge')
+  assert.notEqual(westRange.start,eastRange.start,'switching eyes updates drawRange instead of freezing the earlier range')
+
+  display.beginFrame()
+  display.render(scene,east)
+  assert.deepEqual(ranges.at(-1),eastRange,'returning to the east eye restores its drawRange')
+  assert.deepEqual(deck.geometry.drawRange,{start:0,count:Infinity},'onAfterRender restores the whole drawRange')
+  assert.equal(display.recorder?.repeated??0,0,'stretched bridge with onBeforeRender is never frozen into a render bundle')
 })

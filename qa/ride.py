@@ -53,7 +53,7 @@ START = """async ([v,quality])=>{
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
     g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
-  const heard=window.heard=[]
+  const heard=window.heard=[],track=window.track=[]
   // The frame carries the whole state of the stage. Keep numbers, words and small plain objects.
   const plain=(value,depth=0)=>{
     if(value===null||typeof value!=='object')return typeof value==='function'?undefined:value
@@ -69,23 +69,43 @@ START = """async ([v,quality])=>{
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }
-  // A plain driver: up to the limit, then a steady brake for the stop.
+  // A calm driver: up to the limit, off the power early, one even brake to the mark, doors open for a while, and on.
+  let served=-1,dwell=0
   const input=t=>{
     if(v.day)return {}
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
-    const train=g.train,next=g.route.stops.find(stop=>stop.s>train.s+.4)
-    const left=(next?.s??1e9)-train.s,limit=Math.min(12.5,g.route.limitAt(train.s)/1)
-    const brake=train.speed**2/(2*Math.max(.05,left-.15))
-    if(train.open||train.doors>0)return {}
-    if(left<.5&&train.speed<.3)return {brake:1}
-    if(brake>.85)return {brake:Math.min(1,brake/1.25)}
-    if(train.speed>limit)return {brake:.2}
-    return {power:train.speed<limit-.4?Math.min(1,.35+t*.25):0}
+    const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
+    const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
+    if(speed<.02&&here>=0&&here!==served&&t>1){
+      if(!train.open){train.toggleDoors();dwell=t+(v.dwell??9)}
+      else if(t>dwell){train.toggleDoors();served=here}
+      return {brake:1}
+    }
+    if(train.open||train.doors>0||train.interlock>0)return {brake:.4}
+    const next=stops.find((stop,i)=>i!==served&&stop.s>train.s-.5)
+    // The brake builds up over a moment, so look at where the tram will be by then.
+    const needed=(room,end)=>{
+      const lead=speed*Math.max(0,.8*grip+Math.min(0,train.acceleration))/1.11*.4
+      return (speed**2-end**2)/(2*Math.max(.12,room-lead))
+    }
+    const room=(next?.s??1e9)-train.s
+    if(room<.35)return {brake:1}
+    let slow=needed(room-.1,0)
+    for(let d=8;d<120;d+=8)slow=Math.max(slow,needed(d,g.route.limitAt(train.s+d)))
+    // A hill takes from the brake or adds to it.
+    const hill=9.81*g.route.pose(train.s).grade,best=1.35*grip+hill
+    if(slow>(train.brake>0?.3:.67*best))return {brake:Math.max(.05,Math.min(1,(slow-hill)/(1.35*grip)))}
+    const limit=Math.min(g.route.limitAt(train.s),room<25?.6+room*.12:1e9)
+    if(speed>limit)return room<25?{}:{brake:.15}
+    // The pull fades as slowly as it grows, so let go of the power in time.
+    const later=speed+Math.max(0,train.acceleration)**2/2.22
+    return {power:Math.max(0,Math.min(.8,.3+t*.2,(limit-later)*.9))}
   }
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
     if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
     s.frame(1/hz,input(clock))
+    if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
   }
   for(let i=0;i<20;i++)s.frame(1/60,{})
@@ -100,7 +120,7 @@ START = """async ([v,quality])=>{
 }"""
 
 STATE = """()=>{const g=player.game,p=player.stage.camera.position
-  return {home:window.rideHome?.(),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
+  return {home:window.rideHome?.(),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
 
 HEAR = """async seconds=>{
   const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='day')?(await import('/audio/day.js')).createDaySound:undefined

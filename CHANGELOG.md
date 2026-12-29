@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.8.0 · 2026-12-29
+
+- Grass now runs between the rails on more of line 15, including stretches in Maunula, Vermo and Otaranta.
+- Footpaths along paved quays stay above the water where the shoreline used to cut through the paving.
+- Fewer bushes and tufts of grass grow through asphalt cycleways and cobbled roads.
+- More retaining walls follow the corners of yards, paving meets them more cleanly and low banks have fewer unnecessary railings.
+- Fewer spikes of earth stick out beside railway bridges and Metro tunnel mouths, and steep grass banks look smoother.
+- Cars waiting at a fork leave the way clear if the driver in front loses the turn.
+
 ## 3.7.0 · 2026-12-29
 
 - In summer, phones draw up to two fifths less in grassy places. Every blade you could see is still there.
