@@ -55,7 +55,7 @@ Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [we
 
 On foot the rain swells and eases within seconds, by about 5 LU. About ten drops a second fall close enough to be heard one by one: they splash on stone, ring on a parked car and thud into grass. A roof takes them and most of the hiss away, and drums as [what it is made of](../src/audio/engine/rain.ts): the glass of a stop, the cloth over a shop window, leaves, sheet metal, or stone, which hardly sounds and leaves the drips along its edge. [The ears](../src/scene/ears/overhead.ts) look for floors, bridges, stops and trees in the same place as the map of [dry ground](../src/town/ground/shelter.ts), so it is dry to the ear where it is dry to the eye. Each station draws its platform roof in its own way, and there is no list of them. So [the ears look straight up](../src/scene/ears/drawn.ts) at the shapes that are drawn, one square metre at a time. What light falls through is glass, what is over 0.6 m thick is stone, and the rest is sheet metal. Packed shapes stay packed.
 
-The hiss of heavy rain covers a shoe from 1 kHz on, and the speaker of a phone does not play its thud at 100 Hz. So the slap of a sole on wet ground lies at 430 to 600 Hz. It makes a step up to 3 dB louder than on dry stone and no more.
+The hiss of heavy rain covers a shoe from 1 kHz on, and the speaker of a phone does not play its thud at 100 Hz. So the slap of a sole on wet ground lies at 430 to 600 Hz. With it a step on wet stone is about 4 dB louder than on dry stone, and the loudest reaches 62 dB(A).
 
 ### Checks and costs
 
