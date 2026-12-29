@@ -241,3 +241,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Dark expansion joints cross stone tram beds like sleepers | `tests/roads.test.mts` compares the same rail section on stone, cast paving and grass. |
 | A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |
 | A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |
+| Bins return but all covers, gullies and cabinets disappear | `tests/test_kerbside.py` stops a bake with an incomplete register before terrain work and checks all three counts, including zero. |
