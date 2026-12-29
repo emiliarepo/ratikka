@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {CLOTH,ENAMEL,GLASS,GRAINED,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit,type Point} from './kit.js'
 import {BLACK,GREY,SEAL,bezel,screw} from './fittings.js'
 import {footwell} from './footwell.js'
 
@@ -160,14 +160,20 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   kit.tube([[-w,low,z-.034],[w,low,z-.034]],.0075,8)
   kit.on([0,low-.012,z-.03],0,()=>kit.slab(.07,.02,.005,[[0,-.003],[0,.003],[.002,.005]]))
 }
-/** The screen of the side cameras hangs beside the right pillar. It is off while the tram drives. */
-export function monitor(kit:CabKit,x:number,y:number,z:number,eye:number){
+/** The screen of the side cameras hangs beside the right pillar. It is off while the tram drives. One that is `ready` glows faintly over a row of lamps. */
+export function monitor(kit:CabKit,x:number,y:number,z:number,eye:number,ready=false){
+  kit.fit('monitor')
   kit.use(BLACK,SMOOTH)
   kit.tube([[x+.05,y-.02,z-.08],[x+.03,y-.02,z-.05],[x,y,z-.02]],.011,10)
   kit.on([x,y,z],-.05,()=>{
     kit.slab(.122,.196,.012,[[.006,-.02,.4],[0,-.012,.8],[0,.004],[.0014,.0062],[.006,.0066],[.0085,.0048]],true)
-    kit.use(0x0a0c0e,GLASS)
+    if(ready)kit.use(0x4f6a74,LAMP,.3)
+    else kit.use(0x0a0c0e,GLASS)
     kit.sheet(2,2,(i,j)=>[(i-.5)*.106,(j-.5)*.18,.0049])
+    if(ready)for(let i=0;i<4;i++){
+      kit.use(0x35b562,LAMP,i===3?.25:.9)
+      kit.on([-.036+i*.024,-.079,.0049],0,()=>kit.block(.015,.008,.0014,.0004))
+    }
   },-Math.atan2(x,eye-z))
 }
 export function seat(kit:CabKit,floor:number){

@@ -173,18 +173,18 @@ function sm4(kit:CabKit,desk:Desk){
 function shelf(kit:CabKit,desk:Desk){
   const {flat}=desk
   flat(-.53,.965,()=>handset(kit,[-.05,-.05,-.02]))
-  flat(-.375,.925,()=>keyBlock(kit))
-  pair(kit,desk,-.262,.9,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  flat(-.375,.95,()=>keyBlock(kit))
+  pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
-  rests(kit,desk,[-.36],1.045)
+  rests(kit,desk,[-.37],1.062,.13,.09)
   flat(.19,.9,()=>reverser(kit))
-  flat(.3,.975,()=>{
-    quadrant(kit,.1,.23)
+  flat(.29,1,()=>{
+    quadrant(kit,.1,.2)
     controller(kit)
   })
-  pair(kit,desk,.41,.9,[undefined,WHITE,'I'],[undefined,RED,'I'])
-  flat(.5,.93,()=>emergency(kit))
-  rests(kit,desk,[.47],1.045)
+  pair(kit,desk,.4,.93,[undefined,WHITE,'I'],[undefined,RED,'I'])
+  flat(.485,.97,()=>emergency(kit))
+  rests(kit,desk,[.47],1.066,.13,.08)
 }
 
 /** No photograph from the seat was found. The layout is the one that the game always had. */

@@ -1,4 +1,4 @@
-import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {BLACK,METAL,SEAL,rim} from './fittings.js'
 import {label,legend,markOf,type Mark,type Word} from './legends.js'
 
@@ -179,8 +179,15 @@ export function tablet(kit:Kit,w:number,h:number){
   kit.fit('tablet')
   kit.use(BLACK,SMOOTH)
   kit.block(w,h,.016,.003,.008)
-  kit.use(0x0a0c0e,GLASS)
-  kit.on([0,0,.0162],0,()=>kit.sheet(2,2,(i,j)=>[(i-.5)*(w-.02),(j-.5)*(h-.02),0]))
+  // A dim timetable, with the line of the next stop marked.
+  kit.on([0,0,.0162],0,()=>{
+    kit.use(0x263440,LAMP,.4)
+    kit.sheet(2,2,(i,j)=>[(i-.5)*(w-.02),(j-.5)*(h-.02),0])
+    for(let i=0;i<4;i++)for(const [x,wide] of [[-.3,.2],[.08,[.36,.28,.4,.24][i]]])kit.on([x*w,h*(.27-i*.17),0],0,()=>{
+      kit.use(i===1?0xe0a23c:0x9fb4c0,LAMP,.55)
+      kit.block(wide*w,h*.06,.0012,.0003)
+    })
+  })
   kit.use(0x3a3e40,ENAMEL)
   for(const s of [-1,1])kit.on([s*w*.36,-h/2,.004],0,()=>kit.block(.02,.02,.02,.002))
 }
