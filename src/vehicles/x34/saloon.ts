@@ -13,7 +13,8 @@ const red = 0xd7273c,
 function chair(b: Batch, x: number, y: number, z: number, f: number) {
   const pos = (u: number, h: number, v: number): Vector3Tuple => [x + u, y + h, z + f * v];
   b.surface(5);
-  b.box(trim, ...pos(0, 0.388, 0), 0.419, 0.061, 0.434);
+  // The pan stays inside the drooping corners of the cushion.
+  b.box(trim, ...pos(0, 0.372, 0.012), 0.386, 0.056, 0.376);
   b.box(0x34454e, ...pos(0, 0.721, 0.201), 0.41, 0.701, 0.065, 'paint', f * 0.074);
   b.surface(2);
   // Wrapped cushion and textile insert, with a separate red head bolster.

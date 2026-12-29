@@ -1,4 +1,5 @@
-import { brushing, tread, moulding, paneLight } from "../saloon/wear.js";
+import { brushing, tread, paneLight, pixel } from "../saloon/wear.js";
+import { buttoned } from "../saloon/fabric.js";
 import { dress } from "../../render/dress.js";
 import * as T from "three";
 import { MeshPhongNodeMaterial } from "three/webgpu";
@@ -15,6 +16,7 @@ import {
   positionGeometry,
   sin,
   smoothstep,
+  vec2,
   vec3,
   vec4,
 } from "three/tsl";
@@ -202,7 +204,7 @@ export function finishes(low: boolean) {
     metal.colorNode = vec3(brushing);
     const floor = smoothstep(0.001, 0.008, abs(p.y.sub(.872))).oneMinus();
     const booths = smoothstep(1.19,1.32,p.y).mul(smoothstep(1.97,2.1,p.y).oneMinus());
-    paint.colorNode = vec3(mix(mix(1,moulding,booths),tread,floor));
+    paint.colorNode = vec3(mix(mix(1, buttoned(vec2(positionGeometry.x, positionGeometry.y.add(positionGeometry.z)), pixel), booths),tread,floor));
     const indoor = one
       .sub(smoothstep(1.02, 1.105, p.x))
       .mul(one.sub(smoothstep(5.85, 6.42, p.z)))

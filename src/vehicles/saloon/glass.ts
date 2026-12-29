@@ -3,6 +3,7 @@ import {Fn,If,abs,float,floor,fract,fwidth,int,ivec2,max,min,mix,mod,modelViewMa
 import type {Node} from 'three/webgpu'
 import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE} from './portraits.js'
 import {number,ownNumber,ownTriple} from '../../render/gpu/nodes.js'
+import type {Weave} from './fabric.js'
 import {mirrorOf,type Fittings,type Mirror,type Seats} from './window.js'
 
 /** What shows through the windows of the light model, which has no saloon of its own, and what the windows of the full one mirror. */
@@ -13,15 +14,17 @@ export interface Behind {
    * from the middle of a body its lamps reach, in metres. */
   heights:readonly [seat:number,sill:number,lintel:number,lamps:number]
   fittings:Fittings
+  /** From the middle of the car to the middle of the two seats beside each other, and how they are covered. */
+  row?:readonly [inner:number,outer:number,weave:Weave]
 }
 /** Surface code of a window pane in the paint of a light model. */
 export const PANE=6,WINDSCREEN=7
 
 type V3=Node<'vec3'>
 type F=Node<'float'>
-export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number;fleet:number;mirror:Mirror}
+export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number;fleet:number;mirror:Mirror;row:Vector3}
 const triple=(hex:number)=>new Vector3(...new Color(hex).toArray())
-export const roomOf=({seat,wall,heights:[a,b,c,lamps],fittings}:Behind,fleet=0):Room=>({fleet,seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps,mirror:mirrorOf(fittings)})
+export const roomOf=({seat,wall,heights:[a,b,c,lamps],fittings,row=[0,0,0]}:Behind,fleet=0):Room=>({fleet,seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps,mirror:mirrorOf(fittings),row:new Vector3(...row)})
 /** A material with panes has the room of its vehicle. */
 interface Own {room:Room}
 /** The room as a shader reads it. */
