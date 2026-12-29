@@ -1,8 +1,8 @@
 import type {Behind} from '../behind.js'
-import {initialLevel,limitedMemory} from '../levels.js'
+import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {CanvasTexture,Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -118,6 +118,8 @@ const shadowMasks=new WeakMap<Node,Node>()
 /** Camera translation (m) and rotation (rad) margin for reusing a flat candidate list.
  * Any sphere outside the frustum by more than `M_POS + M_ROT * dist(c, P0)` is guaranteed
  * to stay outside for every pose within this margin. */
+/** On Ultra the lens turns by less than a point from picture to picture. The margin below covers that. */
+const SHAKE=.004
 const M_POS=8,M_POS2=M_POS*M_POS,M_ROT=.06,COS_HALF_ROT=Math.cos(M_ROT/2)
 const camPos=new Vector3(),camScale=new Vector3(),camQuat=new Quaternion()
 
@@ -222,7 +224,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
       const dx=cache?this.cx-cache.px:Infinity,dy=cache?this.cy-cache.py:0,dz=cache?this.cz-cache.pz:0
       const dot=cache?Math.abs(this.qx*cache.qx+this.qy*cache.qy+this.qz*cache.qz+this.qw*cache.qw):0
       if(!cache||cache.version!==layer.version||dx*dx+dy*dy+dz*dz>M_POS2||dot<COS_HALF_ROT
-        ||cache.m0!==this.m0||cache.m5!==this.m5||cache.m8!==this.m8||cache.m9!==this.m9||cache.m10!==this.m10||cache.m14!==this.m14){
+        ||cache.m0!==this.m0||cache.m5!==this.m5||Math.abs(cache.m8-this.m8)>SHAKE||Math.abs(cache.m9-this.m9)>SHAKE||cache.m10!==this.m10||cache.m14!==this.m14){
         const candidates:StaticEntry[]=layer.unbounded.slice()
         const {cells}=layer
         for(let i=0;i<cells.length;i++){
@@ -289,6 +291,21 @@ class FilteringPipeline extends StandardDrawingPipeline {
   override isCulled(object:Object3D,camera:Camera){
     if(this.keep&&!this.keep(object))return true
     return super.isCulled(object,camera)
+  }
+}
+
+interface Sampler {shaderStage:string|null
+  _generateTextureSample(map:Texture,name:string,at:string,layer:string|null,offset:string|null,stage?:string|null):string
+  generateTextureBias(map:Texture,name:string,at:string,by:string,layer:string|null,offset:string|null,stage?:string|null):string}
+/** A picture with fewer points than the screen would also get coarser scans of stone and leaves. Read them as finely as the
+ * screen asks for: the pictures before bring the points in between. */
+function readFiner(backend:{createNodeBuilder(...args:unknown[]):object},share:number){
+  const {createNodeBuilder}=backend,by=Math.log2(share).toFixed(3)
+  backend.createNodeBuilder=(...args)=>{
+    const builder=createNodeBuilder.apply(backend,args) as Sampler,plain=builder._generateTextureSample.bind(builder)
+    builder._generateTextureSample=(map,name,at,layer,offset,stage=builder.shaderStage)=>stage==='fragment'&&!(map instanceof DepthTexture)?
+      builder.generateTextureBias(map,name,at,by,layer,offset,stage):plain(map,name,at,layer,offset,stage)
+    return builder
   }
 }
 
@@ -654,6 +671,7 @@ export class Display extends WebGPURenderer {
       }
     }
     uploadChanges(this as unknown as Uploads)
+    if(!backend.gl&&initialLevel.passes===3)readFiner(backend,ultraShare)
     if(!backend.gl){
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
