@@ -1,85 +1,79 @@
-import {Matrix4} from 'three'
-import {sides,transform,type Instance,type Part} from './kit.js'
+import {Matrix4,Vector3} from 'three'
+import {ease,type Form} from './body/clay.js'
+import {breedOf,breeds,buildDog,strikeDog,type Mood} from './body/dog.js'
+import type {Detail} from './body/figure.js'
 import type {Stance} from './body/pose.js'
+import type {StreetPerson} from './index.js'
+import {transform,type Part} from './kit.js'
 
 export interface Dog {side:number;rise:number;sniff:boolean}
+/** Metres that a dog walks ahead of whoever holds the lead. */
+const AHEAD=.78
+/** Metres from the owner to just before the nose of a dog that sniffs. */
+export const noseOf=(id:number)=>AHEAD+.63*breeds[breedOf(id)].scale
+/** A place that is faster than this many metres a second is a jump. */
+const JUMP=7
+const base=new Matrix4(),hand=new Vector3()
+const turn=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
-const coats=[0xffeed9,0xb87843,0xd59c53,0x443938]
-const ink=0x211c1e,white=0xffffff
-
-export function dogs(part:Part,shade:Instance){
-  // Sections run from brisket to rump. The underline rises behind the rib cage.
-  const trunk=part(8,({loft})=>loft(white,[
-    [-.32,.045,.086],[-.275,.111,.16],[-.19,.146,.195,.015],[-.08,.14,.175,.006],
-    [.055,.11,.122,-.032],[.13,.098,.101,-.045],[.22,.128,.139,-.004],[.285,.099,.12],[.32,.048,.067],
-  ],12,0,0,0,Math.PI/2))
-  const oval=part(96,({ball})=>ball(white,0,0,0,1,1,1))
-  const taper=part(128,({loft})=>loft(white,[[-.05,.48,.48],[.08,.64,.64],[.68,1,1],[.98,.83,.83],[1.06,.37,.37]],8))
-  const ear=part(16,({loft})=>loft(white,[[0,.061,.05],[.075,.047,.034],[.15,.007,.012]],7))
-  const bar=part(40,({box})=>box(white,0,0,0,1,1,1))
-  const body=new Matrix4(),head=new Matrix4(),tail=new Matrix4()
-  function bone(frame:Matrix4,colour:number,x:number,y:number,z:number,u:number,v:number,r:number,w=r){
-    taper(frame,colour,x,y,z,Math.atan2(v-z,u-y),0,0,r,Math.hypot(u-y,v-z),w)
+/** A dog on a lead goes where its owner does, on its own four feet. It turns the way it moves,
+ * so it goes round a corner and crosses to the other side instead of sliding there. */
+export class Pet {
+  x=0;y=0;z=0;yaw=0
+  private readonly mood:Mood={sit:0,sniff:0,effort:0}
+  private readonly collar=new Vector3()
+  private side=0
+  private walked=0
+  private time=-Infinity
+  readonly breed:number
+  /** Shoulder height as a share of that of the dog in `body/dog.ts`. */
+  readonly size:number
+  readonly strap:number
+  constructor(private readonly id:number){
+    this.breed=breedOf(id)
+    const {scale,strap}=breeds[this.breed]
+    this.size=scale
+    this.strap=strap
   }
-  /** `hand` is where the hand with the lead is, in metres in the frame of the person. */
-  return (base:Matrix4,id:number,dog:Dog,distance:number,waiting:boolean,[hx,hy,hz]:Stance['palms'][number],far=false)=>{
-    const breed=id%4,coat=coats[breed],terrier=breed===0,spitz=breed===1,hound=breed===3
-    const scale=terrier?.67:spitz?.91:hound?1.18:1.12
-    const {side,rise,sniff}=dog,sit=waiting&&!sniff
-    const phase=distance*7/scale,stride=waiting?0:Math.sin(phase)
-    const hip=terrier?.29:hound?.5:.404,h=hip+.014*Math.abs(stride)
-    const width=hound?.74:spitz?1.11:1
-    transform(base,side,rise,-.78,0,0,0,scale,scale,scale,body)
-    shade(body,undefined,0,.041,0,0,0,0,.76,1,.94)
-    if(!far)for(const z of [-.21,.19])shade(body,undefined,0,.043,z,0,0,0,.38,1,.34)
-    const drop=sit?hip-.147:0
-    trunk(body,coat,0,h-drop*.5,0,Math.atan2(drop,.42),0,0,width,spitz?1.13:1,sit?1.15:1)
-    for(const s of sides)for(const end of sides){
-      const rear=end>0,fold=rear&&sit,x=s*.083*width
-      const lift=waiting?0:.068*Math.max(0,s*end*Math.cos(phase))
-      const footZ=fold?.024:end*.212+s*end*stride*.127
-      const jointY=fold?.076:h*(rear?.34:.46)+lift
-      const jointZ=fold?.262:footZ*.56+end*.092+(rear?.062:.04)
-      const shoulderY=h-(rear?drop:0),shoulderZ=end*(sit?.168:.19)
-      if(far){
-        bone(body,coat,x,.015,footZ,shoulderY,shoulderZ,.052,.066)
-        continue
-      }
-      const kneeY=fold?.094:shoulderY*.7+lift*.5,kneeZ=rear?(fold?.055:.143+stride*s*.05):jointZ
-      bone(body,coat,x,kneeY,kneeZ,shoulderY+.058,shoulderZ,.069*width,rear?.111:.084)
-      bone(body,coat,x,jointY,jointZ,kneeY+.026,kneeZ,.045*width,rear?.061:.051)
-      bone(body,coat,x,.031+lift,footZ,jointY+.02,jointZ,.032*width,.036)
-      oval(body,terrier?0xe1b383:coat,x,.031+lift,footZ-.024,0,0,0,.04*width,.033,.066)
+  form(level:Detail):Form{return buildDog(this.breed,level)}
+  follow({x,y,z,yaw,speed}:StreetPerson,{side,rise,sniff}:Dog,time:number){
+    const {mood}=this,dt=time-this.time,fresh=!(dt>=0&&dt<1),soon=(rate:number)=>fresh?1:-Math.expm1(-rate*dt)
+    this.side+=(side-this.side)*soon(2.5)
+    const c=Math.cos(yaw),s=Math.sin(yaw),px=x+this.side*c-AHEAD*s,pz=z-this.side*s-AHEAD*c,dx=px-this.x,dz=pz-this.z,way=Math.hypot(dx,dz)
+    const jump=fresh||way>JUMP*dt+.05,pace=jump?Math.abs(speed):dt?way/dt:mood.effort
+    if(jump)this.yaw=yaw
+    else{
+      this.walked+=way
+      if(way>.2*dt)this.yaw+=turn(this.yaw,Math.atan2(-dx,-dz))*soon(9)
     }
-    transform(body,0,h-drop+.044,.26,0,Math.sin(distance*7)*.34,0,1,1,1,tail)
-    const tip=spitz?.055:terrier?.255:.405
-    const curl=spitz?.264:terrier?.25:sit?.016:hound?-.355:-.09
-    const mid=spitz?.17:terrier?.122:sit?-.06:hound?-.14:.014
-    bone(tail,coat,0,mid,.19,0,0,spitz?.083:hound?.029:.056)
-    bone(tail,coat,0,curl,tip,mid,.19,spitz?.087:hound?.021:.045)
-    if(spitz)bone(tail,0xffe6c6,0,.17,-.014,curl,tip,.063)
-    const neckY=sniff?h*.58:h+.149,neckZ=sniff?-.39:-.267
-    const faceY=sniff?.152:neckY+.111,faceZ=sniff?-.515:-.332
-    bone(body,coat,0,faceY,faceZ,h,-.176,.126*width,.132)
-    oval(body,0xb72d20,0,neckY,neckZ,sniff?1.04:-.53,0,0,.118*width,.026,.12)
-    transform(body,0,faceY,faceZ,sniff?-.45:.045,0,0,width,hound?.82:1,1,head)
-    const muzzle=hound?.276:terrier?.173:.208
-    oval(head,coat,0,0,0,0,0,0,.12,.119,.133)
-    oval(head,spitz||terrier?0xffeedc:coat,0,-.041,-muzzle*.62,0,0,0,.075,.057,muzzle*.57)
-    oval(head,ink,0,-.016,-muzzle*1.14,0,0,0,.034,.027,.026)
-    for(const s of sides){
-      if(!far)oval(head,ink,.064*s,.023,-.11,0,0,0,.018,.02,.018)
-      const colour=terrier?0x85451e:spitz?0xab501f:hound?ink:0x9b5729
-      if(spitz||terrier)ear(head,colour,.071*s,.065,.016,terrier?-.55:.14,0,-s*.24,1,spitz?1:.69,1)
-      else oval(head,colour,.114*s,hound?.036:-.039,.016,hound?.89:.19,0,s*.14,.033,hound?.071:.117,.064)
-    }
-    // A slack lead falls below the straight line between the hand and collar.
-    const dx=side-hx,dy=rise+neckY*scale-hy,dz=-.78+neckZ*scale-hz
-    const steps=far?1:5
-    let y=hy
+    this.x=px;this.z=pz
+    this.y=jump?y+rise:this.y+(y+rise-this.y)*soon(14)
+    this.time=time
+    if(!dt)return
+    const walks=ease(pace/.7),still=!speed&&walks<.2
+    mood.effort+=(walks-mood.effort)*soon(9)
+    mood.sniff+=(Number(sniff)-mood.sniff)*soon(5)
+    mood.sit+=(Number(still&&!sniff)-mood.sit)*soon(still?2.6:7)
+  }
+  /** Stand as it does now, or `further` metres on. */
+  strike(out:Float32Array,at:number,further=0){
+    this.collar.copy(strikeDog(this.id,this.mood,this.walked+further,this.time,out,at))
+  }
+  /** Where the lead meets the collar. */
+  held(out:Vector3){return out.copy(this.collar).applyMatrix4(transform(null,this.x,this.y,this.z,0,this.yaw,0,1,1,1,base))}
+}
+
+/** The lead from a hand, in the frame of the person who stands at `owner`, to the collar. */
+export function leads(part:Part){
+  const bar=part(40,({box})=>box(undefined,0,0,0,1,1,1)),level=new Matrix4(),end=new Vector3()
+  return (owner:Matrix4,palm:Stance['palms'][number],pet:Pet,far:boolean)=>{
+    const {x,y:from,z}=hand.set(...palm).applyMatrix4(owner),to=pet.held(end),steps=far?1:7
+    // It hangs in a bow while the dog is near, and is straight when it is not.
+    const dx=(to.x-x)/steps,dz=(to.z-z)/steps,dy=to.y-from,slack=Math.max(.1,1.45-1.25*Math.hypot(to.x-x,dy,to.z-z))
+    let y=from
     for(let i=1;i<=steps;i++){
-      const t=i/steps,next=hy+dy*t-.4*t*(1-t),u=next-y
-      bar(base,0xb62f1d,hx+dx*(t-.5/steps),(y+next)/2,hz+dz*(t-.5/steps),Math.atan2(-u,dz/steps),Math.atan2(dx/steps,Math.hypot(u,dz/steps)),0,.013,.013,Math.hypot(dx/steps,u,dz/steps)+.003)
+      const t=i/steps,next=from+dy*t-slack*t*(1-t),up=next-y
+      bar(level,pet.strap,x+dx*(i-.5),(y+next)/2,z+dz*(i-.5),Math.atan2(-up,dz),Math.atan2(dx,Math.hypot(up,dz)),0,.0085,.0085,Math.hypot(dx,up,dz)+.003)
       y=next
     }
   }

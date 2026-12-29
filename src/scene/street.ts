@@ -81,19 +81,17 @@ function seat(p:LinePose,m:Batch){
   for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood[4-i])
 }
 function rack(p:LinePose,m:Batch){
+  // Steel tube, bent round at the shoulders. `turn` is the way the tube goes, from straight up to straight down.
+  const bends:readonly (readonly [x:number,y:number,turn:number])[]=[[-.31,-.07,0],[-.31,.55,0],[-.272,.672,.25],[-.16,.74,.5],
+    [.16,.74,.5],[.272,.672,.75],[.31,.55,1],[.31,-.07,1]]
   for(const z of [-.8,0,.8]){
-    const bend=(x:number,y:number,dx:number,dy:number)=>{
-      const edge=(side:number,d:number)=>xyz(p,x+side*dx,y+side*dy,z+d*.027)
-      return [edge(-1,-1),edge(1,-1),edge(1,1),edge(-1,1)]
-    }
-    const hoop=[bend(-.319,-.07,-.028,0),bend(-.319,.626,-.028,.012),bend(-.204,.741,-.012,.028),
-      bend(.204,.741,.012,.028),bend(.319,.626,.028,.012),bend(.319,-.07,.028,0)]
-    for(let i=1;i<hoop.length;i++){
-      const a=hoop[i-1],b=hoop[i]
-      for(let j=0;j<4;j++){
-        const k=(j+1)%4
-        m.quad(a[j],b[j],b[k],a[k],j===1&&i===3?0xc2cbca:j===3?dark:steel)
-      }
+    const rings=bends.map(([x,y,turn])=>Array.from({length:6},(_,k)=>{
+      const out=.025*Math.cos(k*Math.PI/3),d=.025*Math.sin(k*Math.PI/3)
+      return xyz(p,x-out*Math.cos(turn*Math.PI),y+out*Math.sin(turn*Math.PI),z+d)
+    }))
+    for(let i=1;i<rings.length;i++)for(let k=0;k<6;k++){
+      const n=(k+1)%6
+      m.quad(rings[i-1][n],rings[i][n],rings[i][k],rings[i-1][k],0x8c9698)
     }
   }
 }

@@ -437,31 +437,79 @@ test('a winter passenger regains close detail after the previous neighbours leav
   }finally{setSmallCrowd(false);life.dispose()}
 })
 
-test('dogs share the ground shade and keep opposite diagonal paws planted',async()=>{
-  const {Group,Matrix4}=await import('three')
-  const {batches}=await import('../web/life/people/kit.js')
-  const {dogs}=await import('../web/life/people/dog.js')
-  const group=new Group(),pool=batches(group),base=new Matrix4()
-  const shade=pool.part(4,({box})=>box(0,0,0,0,1,.001,1),'shade')
-  const draw=dogs(pool.part,shade)
-  for(let breed=0;breed<4;breed++){
-    pool.reset()
-    draw(base,breed,{side:.38,rise:.07,sniff:false},0,false,[.29,1,-.23])
-    pool.flush()
-    const shadow=group.children.find(o=>o.name==='Foot shadows')!.children[0] as InstancedMesh
-    assert.equal(shadow.count,3)
-    const feet:number[]=[]
-    for(const mesh of group.children)if(mesh instanceof InstancedMesh)
-      for(let i=0;i<mesh.count;i++){
-        const m=new Matrix4()
-        mesh.getMatrixAt(i,m)
-        assert.ok(m.elements.every(Number.isFinite))
-        const y=m.elements[13]
-        if(y<.115&&Math.abs(m.elements[12]-.38)>.03)feet.push(m.elements[14])
-      }
-    assert.ok(feet.some(z=>z<-.78)&&feet.some(z=>z>-.78))
+test('a dog walks on planted paws, sits down when its owner stops, and holds the lead',async()=>{
+  const {Pet}=await import('../web/life/people/dog.js')
+  const {breeds,buildDog}=await import('../web/life/people/body/dog.js')
+  const pose=new Float32Array(boneCount*12),point=new Vector3(),place=new Matrix4()
+  const bone=(n:number)=>{
+    const [a,b,c,d,e,f,g,h,i,j,k,l]=pose.subarray(n*12,n*12+12)
+    return new Matrix4().set(a,b,c,d,e,f,g,h,i,j,k,l,0,0,0,1)
   }
-  pool.dispose()
+  for(let id=0;id<breeds.length;id++){
+    const forms=([0,1,2] as const).map(level=>buildDog(id,level))
+    forms.forEach((form,level)=>{
+      assert.ok(form.vertices<=rooms[level].vertices&&form.index.length/3<=rooms[level].faces)
+      assert.ok(form.index.length/3<=[420,1450,5700][level],`breed ${id} takes ${form.index.length/3} triangles at level ${level}`)
+    })
+    const pet=new Pet(id),owner=person(id,{speed:1.3}),dog={side:.38,rise:.05,sniff:false}
+    // The middle of the sole of each paw, and where it is now.
+    const {position,skin}=forms[2],soles=[11,14,17,20].map(n=>{
+      const points=Array.from({length:forms[2].vertices},(_,i)=>i).filter(i=>skin[i*4+1]===n&&skin[i*4+2]===65535&&position[i*4+1]<.004*UNIT)
+      const middle=(k:number)=>points.reduce((sum,i)=>sum+position[i*4+k],0)/points.length/UNIT
+      return {n,at:new Vector3(middle(0),0,middle(2))}
+    })
+    const paws=()=>{
+      place.makeRotationY(pet.yaw).setPosition(pet.x,pet.y,pet.z)
+      return soles.map(({n,at})=>at.clone().applyMatrix4(bone(n)).applyMatrix4(place))
+    }
+    let time=0,least=4
+    const step=(speed:number)=>{
+      time+=1/60
+      owner.speed=speed
+      owner.z-=speed/60
+      pet.follow(owner,dog,time)
+      pet.strike(pose,0)
+    }
+    for(let i=0;i<90;i++)step(1.3)
+    const rests=[0,0,0,0]
+    let before=paws()
+    for(let i=0;i<240;i++){
+      step(1.3)
+      assert.ok(pose.every(Number.isFinite))
+      const now=paws(),still=now.map((p,k)=>Math.hypot(p.x-before[k].x,p.z-before[k].z)<.004&&p.y<.05+.01)
+      still.forEach((on,k)=>{if(on)rests[k]++})
+      const down=still.filter(on=>on).length
+      least=Math.min(least,down)
+      before=now
+    }
+    assert.ok(least>=1,`breed ${id} flies`)
+    for(const n of rests)assert.ok(n>90&&n<150,`breed ${id} rests its paws in ${rests} of 240 steps`)
+    const rump=()=>new Vector3(0,.5,.3).applyMatrix4(bone(0)).y
+    const high=rump()
+    for(let i=0;i<180;i++)step(0)
+    assert.ok(rump()<high*.6,'it sits')
+    assert.ok(pet.held(point).distanceTo(new Vector3(owner.x,1,owner.z))<1.2)
+  }
+})
+
+test('a dog shares the mesh of the people, and only its lead is drawn on its own',()=>{
+  const life=createLife(),owner=person(2),eye={x:0,y:1.6,z:-2}
+  const drawn=()=>{
+    let meshes=0
+    life.group.traverse(o=>{if(o instanceof Mesh&&o.visible&&!(o instanceof InstancedMesh&&!o.count))meshes++})
+    return meshes
+  }
+  const draw=(people:StreetPerson[],from:number)=>{for(let i=0;i<8;i++)life.update({time:from+i/30,people,eye})}
+  try{
+    draw([owner],0)
+    const alone=drawn(),faces=corners(life.group).length
+    draw([{...owner,dog:{side:.38,rise:0,sniff:false}}],1)
+    assert.equal(drawn(),alone+1)
+    assert.ok(corners(life.group).length>faces+3000)
+    draw([owner],2)
+    assert.equal(drawn(),alone)
+    assert.equal(corners(life.group).length,faces)
+  }finally{life.dispose()}
 })
 
 test('shoppers carry their own load in zero, one or both hands',()=>{
