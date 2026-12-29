@@ -14,8 +14,9 @@ import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
+import {HOME,SHOP,drapes,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
-import {burning} from '../../render/lit-windows.js'
+import {burning,occupied} from '../../render/lit-windows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -75,46 +76,14 @@ export function glint(toSun:F,pixel:F){
   const close=one.sub(smoothstep(.05,.36,pixel)).toVar()
   return pow(toSun,mix(18,56,close)).mul(mix(.38,.92,close)).add(pow(toSun,150).mul(.95).mul(close))
 }
-interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F;awake:V2}
-/** What hangs in a window, and the light behind it.
- * Homes and offices draw curtains and blinds. Shops show their goods. */
-export function dressing({shop,office,room,glassID,x,y,halfW,night,trading,awake}:Room){
-  const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
-  const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
-  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).toVar()
-  const open=step(.12,glassID).mul(.24).add(night).mul(trading)
-  const lit=lamp.mul(select(shop,open,burning(glassID,night,select(office,awake.y,awake.x)))).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
-  return {curtain,blind,lamp,lit}
-}
-
-// Trace the view from the sash to the first wall, ceiling or floor.
-// X and Y are fractions of a bay, travel is in metres. A lamp hanging
-// inside the room moves against the far wall as the observer passes.
-function roomSection(at:V2,slope:V2,size:V2,seed:F,width:V2){
-  const direction=slope.negate().div(size).toVar()
-  const edge=step(vec2(0),direction).mul(.96).add(.02)
-  const stop=abs(edge.sub(at)).div(max(abs(direction),vec2(.0001))).toVar()
-  const depth=seed.mul(2.1).add(2.8)
-  const distance=min(depth,min(stop.x,stop.y)).toVar()
-  const hit=at.add(direction.mul(distance)).toVar()
-  const side=smoothstep(.03,.11,depth.sub(distance))
-  const up=smoothstep(.92,.98,hit.y)
-  const ceiling=up.mul(side)
-  const falloff=one.div(distance.mul(.45).add(1))
-  const paint=mix(vec3(.82,.74,.62),vec3(.39,.55,.63),seed).mul(mix(.52,1.36,side))
-  const lining=mix(paint,vec3(1,.95,.81),ceiling)
-  const upright=mix(hit.x,distance.div(depth),side)
-  const panel=abs(vec2(upright.sub(.48),hit.y.sub(.55))).sub(vec2(.18,.115))
-  const picture=one.sub(smoothstep(-.02,width.x.add(.015),max(panel.x,panel.y)))
-  const furniture=one.sub(smoothstep(.26,width.y.add(.31),hit.y)).mul(smoothstep(.19,.26,upright))
-  const room=lining.mul(one.sub(picture.mul(.71))).mul(one.sub(furniture.mul(.86)))
-  const source=vec2(seed.mul(.36).add(.31),.76)
-  const offset=at.add(direction.mul(1.46)).sub(source).mul(size)
-  const lamp=one.sub(smoothstep(.07,width.x.mul(size.x).add(.21),length(offset)))
-    .mul(smoothstep(1.42,1.48,distance))
-  const toLight=hit.sub(source).mul(size)
-  const pool=one.div(dot(toLight,toLight).add(distance.sub(1.46).pow2()).mul(.46).add(1))
-  return {day:room.mul(falloff),lit:room.mul(pool.mul(3.1).add(.29)).add(lamp.mul(4.2))}
+interface Room {shop:Yes;office:Yes;room:F;glassID:F;night:F;trading:F;awake:V2}
+/** Which rooms burn a lamp, and how brightly. `night` is what a lamp counts for beside the street, and `awake` the share of
+ * homes and of offices where somebody is up. */
+export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
+  const on=select(shop,1,select(office,occupied(glassID,awake.y),burning(glassID,night,awake.x))).toVar()
+  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).mul(on).toVar()
+  const lit=lamp.mul(night).mul(select(shop,trading,1)).mul(room.mul(.37).add(.42)).toVar()
+  return {lamp,lit,on}
 }
 
 /** The walls and roofs of ordinary houses. One shader draws them all.
@@ -210,50 +179,43 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(mix(wall,vec3(.12),rim),mix(panel,vec3(.07,.09,.10),lights),inner))
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
-          const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.7).add(.12)
-          const reflected=houseView(surface,refl,skyAt(u,refl),sunDir).toVar()
+          const gloss=twoPanes(facing(v,n)).toVar(),reflected=houseView(surface,refl,skyAt(u,refl),sunDir).toVar()
           If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
           mullion.mulAssign(one.sub(smoothstep(.02,.12,dd.x)))
           const shelf=noise(vec2(floor(uv.x.mul(8)).add(cell.x.mul(8)),floor(uv.y.mul(9))).add(seed))
-          const glass=select(shop,vec3(.13,.12,.10),vec3(.05,.06,.065)).mul(shelf.mul(.8).add(.6))
+          const glass=select(shop,vec3(.05,.047,.04),vec3(.028,.03,.032)).mul(shelf.mul(.8).add(.6))
           const pane=inner.mul(one.sub(mullion)).toVar()
           const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.69,hash(cell.add(seed))).mul(.25))
-          glow.assign(reflected.mul(fresnel).add(vec3(1,.82,.55).mul(night).mul(lit)).mul(pane))
+          glow.assign(reflected.mul(gloss).add(vec3(1,.82,.55).mul(lampShare(u,SHOP)).mul(lit)).mul(pane))
           wall.assign(mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane))
         })
       })
     })
   }
 
-  type Pane={office:Yes;shop:Yes;tint:F;room:F;glassID:F;fullRow:F;fade:F;blind:F;curtain:F;lamp:F;inset:V2;ang:V2;sill:F;lintel:F;halfW:F;refl:V3}
-  // The curtain, blind, bay and parallax are those of the window, so the same
-  // room is visible from the street and in reflections.
-  function windowLight(reflected:V3,warmth:V3,lit:F,w:Pane){
-    If(high.greaterThan(0),()=>{
-      const shine=max(0,dot(w.refl,sunDir))
-      reflected.addAssign(sunlight.mul(lowSun).mul(pow(shine,240)).mul(w.fullRow.mul(.62).add(.44)))
-      const strength=high.mul(night).toVar()
-      If(strength.greaterThan(.001).and(w.lamp.greaterThan(0)),()=>{
-        // Temperature and intensity are fixed to the room. A few cooler
-        // offices and shop interiors break up the warm residential rows.
-        const cool=smoothstep(select(w.office,.43,.70),1,w.tint)
-        const bulb=mix(mix(vec3(1,.27,.055),vec3(1,.62,.27),w.room),vec3(.69,.86,1),cool)
-        warmth.assign(mix(warmth,bulb,strength))
-        const st=w.inset.sub(vec2(.5,w.sill)).div(vec2(w.halfW.mul(2),max(.14,w.lintel.sub(w.sill))))
-        const back=st.sub(clamp(w.ang.mul(vec2(.081,.073)),vec2(-.26),vec2(.26))).toVar()
-        const source=back.sub(vec2(w.tint.sub(.5).mul(.49),mix(.59,.83,w.glassID))).mul(vec2(1,.79)).toVar()
-        const pool=one.div(dot(source,source).mul(23).add(1)).toVar()
-        // Diffuse falloff onto the back wall, softer behind a blind. Keep
-        // the silhouette of the furniture below the illuminated ceiling.
-        const ledge=w.room.mul(.115).add(.13).toVar()
-        const foot=one.sub(smoothstep(ledge.sub(.018),ledge.add(.026),back.y))
-        const shaded=one.sub(foot.mul(.44).mul(one.sub(smoothstep(.26,.46,abs(back.x)))))
-        const shade=mix(pool.mul(1.79).add(.42).mul(shaded),pool.mul(.26).add(.55),w.blind).mul(one.sub(w.curtain.mul(.36)))
-        const radiance=mix(w.room.mul(.44).add(.57),shade,one.sub(w.fade))
-        lit.mulAssign(mix(1,radiance.mul(w.glassID.mul(.64).add(.77)),strength))
-      })
+  type Pane={office:Yes;tint:F;room:F;glassID:F;fade:F;drape:F;lamp:F;inset:V2;ang:V2;sill:F;lintel:F;halfW:F}
+  // The drapes, bay and parallax are those of the window, so the same room is visible from the street and in reflections.
+  function windowLight(warmth:V3,lit:F,w:Pane){
+    If(high.greaterThan(0).and(w.lamp.greaterThan(0)),()=>{
+      // Temperature and intensity are fixed to the room. A few cooler
+      // offices and shop interiors break up the warm residential rows.
+      const cool=smoothstep(select(w.office,.43,.70),1,w.tint)
+      const bulb=mix(mix(vec3(1,.27,.055),vec3(1,.62,.27),w.room),vec3(.69,.86,1),cool)
+      warmth.assign(mix(warmth,bulb,high))
+      const st=w.inset.sub(vec2(.5,w.sill)).div(vec2(w.halfW.mul(2),max(.14,w.lintel.sub(w.sill))))
+      const back=st.sub(clamp(w.ang.mul(vec2(.081,.073)),vec2(-.26),vec2(.26))).toVar()
+      const source=back.sub(vec2(w.tint.sub(.5).mul(.49),mix(.59,.83,w.glassID))).mul(vec2(1,.79)).toVar()
+      const pool=one.div(dot(source,source).mul(23).add(1)).toVar()
+      // Diffuse falloff onto the back wall, softer behind a blind. Keep
+      // the silhouette of the furniture below the illuminated ceiling.
+      const ledge=w.room.mul(.115).add(.13).toVar()
+      const foot=one.sub(smoothstep(ledge.sub(.018),ledge.add(.026),back.y))
+      const shaded=one.sub(foot.mul(.44).mul(one.sub(smoothstep(.26,.46,abs(back.x)))))
+      const shade=mix(pool.mul(1.79).add(.42).mul(shaded),pool.mul(.26).add(.55),w.drape)
+      const radiance=mix(w.room.mul(.44).add(.57),shade,one.sub(w.fade))
+      lit.mulAssign(mix(1,radiance.mul(w.glassID.mul(.64).add(.77)),high))
     })
   }
 
@@ -835,124 +797,70 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.assign(mix(wall,mix(stucco,vec3(.68,.72,.74),.38),lip).mul(one.sub(drip.mul(.49))))
           })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
-          const setback=select(balcony,.84,select(upperBay,select(prefab,.55,.44),select(historic.or(civic),.48,.38)))
-          // Near a normal window the front of the sash sits behind
-          // the render. Deep shopfronts, doors and loggias retain their setbacks.
+          // A frame stands 13 cm behind the face of the wall, and only a loggia is a room of its own.
+          const setback=select(balcony,.84,select(entry,.32,select(shop,.2,.13)))
           const shallow=shop.or(entry).or(balcony).or(surveyed).not()
           const closeFrame=one.sub(smoothstep(34,63,dist)).mul(select(shallow,1,0)).toVar()
-          const depth=mix(mix(.09,setback,nearby),select(plaster,deep?.39:.235,deep?.31:.198),closeFrame).toVar()
-          const shift=ang.mul(vec2(depth).div(size))
+          const depth=mix(.09,setback,nearby).toVar()
           const opening=streetView.mul(select(shop.or(entry).or(balcony),0,1))
-          // Limit the projected recess on narrow bays so the jamb cannot
-          // cover the entire pane when seen down the street.
-          const recess=rooms?shift:mix(shift,shift.clamp(vec2(halfW.mul(-.65),-.14),vec2(halfW.mul(.65),.14)),opening)
-          const inset=vec2(uv.x,y).sub(recess).toVar()
+          const inset=vec2(uv.x,y).sub(ang.mul(depth).div(size)).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
           const room=hash(address.add(27)).toVar(),tint=hash(address.add(53)).toVar()
-          const inside=inset.sub(ang.mul(.094)).toVar()
-          const interior=mix(vec3(.035,.045,.054),vec3(.166,.128,.09),tint.mul(.84)).toVar()
-          if(!deep)If(close.greaterThan(.01),()=>{
-            const back=inset.sub(ang.mul(room.mul(.34).add(.42).mul(.38).add(.11))).toVar()
-            const ceiling=smoothstep(lintel.sub(.06),lintel.add(.02),back.y),floorBand=one.sub(smoothstep(sill.sub(.02),sill.add(.08),back.y))
-            const shelf=smoothstep(.25,.75,sin(back.x.mul(22).add(seed.mul(3.1)))).mul(smoothstep(.3,.7,back.y))
-            const lined=mix(mix(interior.mul(.78),interior.mul(1.28),shelf.mul(.45)),vec3(.58,.54,.47),ceiling.mul(.55))
-            interior.assign(mix(interior,mix(lined,vec3(.11,.09,.08),floorBand.mul(.55)),close.mul(.85)))
+          const postwar=rhythm.greaterThan(.1).and(rhythm.lessThan(.25)).toVar()
+          // Each casement hangs in its own frame, so the picture in the glass breaks at the bar between two.
+          const across=inset.x.sub(.5).toVar()
+          const bar=select(postwar,halfW.mul(.49),select(shop.or(office).or(historic).not().and(glassID.greaterThan(.33)),-.128,0)).toVar()
+          const right=across.greaterThan(bar).toVar(),leaf=max(.02,select(right,halfW.sub(bar),halfW.add(bar)).mul(.5)).toVar()
+          const at=vec2(across.sub(select(right,bar.add(leaf),bar.sub(leaf))).div(leaf),inset.y.sub(sill).div(max(.1,level.sub(sill))).mul(2).sub(1)).clamp(-1,1).toVar()
+          const by=lean({at,own:select(right,vec3(tint,glassID,room),vec3(room,tint,glassID)),old:select(historic.or(civic).or(wood),1,select(old,.7,.1)),metres}).mul(one.sub(fade)).toVar()
+          // A ventilation light that stands ajar sees more of the sky. Its lower edge is hinged to the frame.
+          const tilt=deep?select(shop.or(entry).or(office),0,step(.76,glassID).mul(step(.54,room)).mul(smoothstep(.585,.62,inset.y)).mul(close)):float(0)
+          if(deep)by.y.addAssign(tilt.mul(.3))
+          const away=thrown(v,n,by).toVar(),height=max(0,wp.y).mul(size.y)
+          const reflected=opposite(u,away,n,height).toVar()
+          If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
+            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),away))})
+              .ElseIf(dist.lessThan(rooms?106:68),()=>{
+                const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
+                reflected.assign(mix(reflected,houseView(surface,away,skyAt(u,away),sunDir),near))
+              })
           })
-          // Three neighbouring bays belong to the same distant shop.
-          // Skip its shelves while the street room fills the pane.
-          const roomFade=smoothstep(42,65,dist).toVar()
-          const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)).toVar()
-          if(rooms)If(roomy,()=>{
+          reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
+          const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
+          // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
+          const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(shop.or(office),SHOP,HOME)).toVar()
+          const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
+          const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+          const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
+            own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
+          const drape=hung.share.toVar(),cloth=hung.paint.toVar()
+          const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
+          windowLight(warmth,lit,{office,tint,room,glassID,fade,drape,lamp,inset,ang,sill,lintel,halfW})
+          // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
+          const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
+          if(rooms)If(shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)),()=>{
             const bay=deep?size:baySize(offset).toVar()
             const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
-            stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
-              slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
-          })
-          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(inShop),awake:u.awake})
-          const burns=lit.toVar()
-          const roomLight=held(vec3(1))
-          if(deep)If(shop.or(entry).not().and(pane.mul(inner).greaterThan(.01)).and(dist.lessThan(155)),()=>{
-            const section=roomSection(inset,ang,size,room,dd)
-            const clear=one.sub(max(curtain,blind)).mul(one.sub(smoothstep(110,155,dist)))
-            interior.assign(mix(interior,section.day.mul(1.06),clear))
-            roomLight.assign(mix(roomLight,section.lit.mul(1.78),clear))
-          })
-          interior.assign(mix(interior,vec3(.41,.37,.31),curtain.mul(.74)))
-          interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
-          // A tilted ventilation light sees the sky at a steeper angle.
-          // Its lower edge stays hinged to the frame.
-          const tilt=deep?select(shop.or(entry).or(office),0,step(.76,glassID).mul(step(.54,room)).mul(smoothstep(.585,.62,inset.y)).mul(close)):float(0)
-          if(deep)If(shop.or(entry).or(office).not().and(dist.lessThan(extended?120:80)),()=>{
-            const furnishings=one.sub(smoothstep(extended?52:38,extended?120:80,dist)).toVar()
-            const st=inset.sub(vec2(.5,sill)).mul(size).toVar()
-            const up=st.y.sub(ang.y.mul(.18)),across=st.x.sub(ang.x.mul(.18))
-            const hem=lintel.sub(sill).mul(size.y).mul(room.mul(.71).add(.09))
-            const shade=smoothstep(hem.sub(fine.y),hem.add(fine.y),up).mul(step(.61,tint))
-            const slats=cos(up.mul(89)).mul(one.sub(smoothstep(.013,.05,fine.y))).mul(.16).add(.84)
-            interior.assign(mix(interior,vec3(.85,.76,.58).mul(slats),shade.mul(furnishings)))
-            const pleats=cos(across.mul(36)).mul(.27).add(.73)
-            interior.assign(mix(interior,vec3(.81,.75,.67).mul(pleats),curtain.mul(furnishings)))
-            If(room.lessThan(.22),()=>{
-              const x=across.sub(halfW.mul(size.x).mul(select(tint.lessThan(.5),.44,-.44))).toVar()
-              const pot=line(abs(x),up.mul(.16).add(.08),fine.x).mul(line(abs(up.sub(.12)),.096,fine.y))
-              // A stem rises through two sprays at different heights.
-              const top=glassID.mul(.32).add(.39),stem=x.add(up.mul(tint.sub(.5)).mul(.36))
-              const q=vec2(stem,up.div(top)).toVar()
-              const leaves=min(length(q.sub(vec2(.077,.94)).mul(vec2(7.7,2.4))),
-                length(q.sub(vec2(-.087,.74)).mul(vec2(8.6,3.2))))
-              const edge=leaves.add(noise(q.mul(vec2(19,11))).mul(.63))
-              const plant=one.sub(smoothstep(.88,1.12,edge))
-              interior.assign(mix(interior,mix(vec3(.38,.107,.041),vec3(.62,.54,.48),glassID),pot.mul(furnishings)))
-              interior.assign(mix(interior,vec3(.045,.105,.047).mul(q.y.mul(.73).add(.3)),plant.mul(furnishings)))
-            })
-          })
-          // A slight tilt per pane. Reuse three independent samples from
-          // this opening instead of fetching three more for the reflection.
-          const lean=vec3(tint,glassID,room).sub(.5).mul(.024)
-          const reflectedRay=normalize(refl.add(lean).add(vec3(0,tilt.mul(.59),0))).toVar()
-          const reflected=skyAt(u,reflectedRay).toVar()
-          If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
-            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),reflectedRay))})
-              .Else(()=>{reflected.assign(houseView(surface,reflectedRay,reflected,sunDir))})
-          })
-          reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(refl,sunDir)).toVar(),dd.x.add(dd.y))))
-          const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)
-          const glass=interior.mul(deep?.25:.40).add(vec3(.007,.027,.039)).toVar()
-          If(shop,()=>{glass.assign(mix(glass,vec3(.051,.077,.081),.58))})
-          const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
-          windowLight(reflected,warmth,lit,{office,shop,tint,room,glassID,fullRow,fade,blind,curtain,lamp,inset,ang,sill,lintel,halfW,refl})
-          if(rooms)If(roomy,()=>{
-            // By day the street outshines the lamps. A distant window falls back to the plain one.
+            const goods=shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
+              slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()})
             const share=one.sub(fade)
-            glass.assign(mix(glass,stocked.mul(.30).add(vec3(.007,.02,.027)),share))
-            warmth.assign(mix(warmth,stocked.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))),share))
-            lit.assign(mix(lit,burns.mul(night.mul(1.5).add(1.1)),share))
+            inside.assign(mix(inside,goods.day,share))
+            lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
           })
-          // Replacement glass and coatings differ between adjoining lights.
-          // Blend across the mullion over a pixel to keep them still in motion.
-          const side=smoothstep(dd.x.negate(),dd.x,inset.x.sub(.5))
-          const coating=mix(tint,room,side).toVar()
-          const daylight=one.sub(night).mul(one.sub(fade))
-          reflected.mulAssign(mix(vec3(1),mix(vec3(.74,.91,1.08),vec3(1.09,1,.85),coating),daylight))
-          const reflection=deep?coating.mul(1.35).add(.26):coating.mul(1.87).add(.11)
-          glass.mulAssign(mix(1,reflection,daylight))
-          const sheen=mix(1,reflection.mul(deep?1.26:.74),daylight).toVar()
-          if(deep){
-            // Daylight reflected in the outer pane is strongest where
-            // the room behind it is dark. Preserve the warmth of blinds.
-            // The opposite roof cuts the reflection at a different height on
-            // each floor. Oblique glass catches a longer stretch of sky.
-            const skyline=reflectedRay.y.add(cell.y.mul(.052)).add(fullRow.mul(.09))
-            const visibleSky=smoothstep(.22,.46,skyline).mul(.74).add(.26)
-            const horizon=mix(vec3(.83,.57,.32),skyMid.mul(1.95),visibleSky)
-            const flash=visibleSky.mul(fresnel.add(.16)).mul(glassID.add(.46))
-            reflected.addAssign(horizon.mul(flash).mul(middle).mul(sunBright))
-            const sky=smoothstep(.03,.46,reflectedRay.y)
-            const clear=sunBright.mul(smoothstep(.13,.5,sunDir.y)).mul(daylight)
-            sheen.mulAssign(mix(1,mix(2.26,1.48,sky),clear))
-            glass.mulAssign(mix(vec3(1),vec3(.39,.61,.8),clear))
-          }
+          If(entry.not().and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
+            // The arch masks the room. Keep its blinds and shelves level.
+            const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
+            const pixel=dd.div(span).toVar()
+            const view=streetRoom(vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),ang.mul(select(ground,1,.54)),fullRow,cell.x,
+              office.or(ground.and(historic.or(funz))),max(pixel.x,pixel.y),ground.not(),glassID)
+            inside.assign(mix(view.day,inside,roomFade))
+            lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
+          })
+          lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),drape))
+          const dust=grime(at,noise(metres.mul(vec2(6.1,9.7)).add(seed)),noise(vec2(metres.x.mul(17),metres.y.mul(.8)).add(glassID.mul(31)))).mul(one.sub(fade)).toVar()
+          const glass=mix(inside,cloth.mul(.3),drape).mul(clear).add(vec3(.52,.49,.43).mul(dust)).toVar()
+          const polish=float(1).toVar()
           If(entry,()=>{
             // Two leaves with a light above them. Old houses have panels of dark wood with small panes, new ones tall glass.
             const q=abs(inset.x.sub(.5)).div(halfW).toVar(),t=inset.y.sub(sill).div(max(.1,level.sub(sill))).toVar(),aq=dd.x.div(halfW).toVar(),at=dd.y.mul(1.4).toVar()
@@ -970,24 +878,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             timber.mulAssign(one.sub(line(q,.012,aq).mul(.7)).mul(one.sub(line(abs(t.sub(.805)),.014,at).mul(.45))))
             const pull=select(airy,within(.075,.125,.36,.62),within(.075,.125,.40,.47)),plate=within(.17,.86,-.1,.05).mul(select(airy,0,1))
             timber.assign(mix(timber,vec3(.52,.40,.20),max(pull,plate.mul(.7))))
-            const clear=max(above,panes).mul(one.sub(fade)).toVar()
-            glass.assign(mix(timber,glass,clear))
+            const glazed=max(above,panes).mul(one.sub(fade)).toVar()
+            glass.assign(mix(timber,glass,glazed))
             // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
-            lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1))))))
+            const stairs=vec3(1,.72,.38).mul(lamplit).mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1)))
             // From afar the panes blur into the leaf, and the door keeps the mean of its light.
-            lit.addAssign(night.mul(glassID.mul(.16).add(.16)).mul(fade))
-            warmth.assign(mix(warmth,vec3(1,.72,.38),select(shop,0,1)))
-            sheen.assign(clear.mul(.94).add(.06))
+            lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(night).mul(glassID.mul(.16).add(.16)).mul(fade)))
+            polish.assign(glazed.mul(.94).add(.06))
           })
           // On surveyed houses the sash lies in the masonry plane.
           const fitted=step(1.5,abs(flag)).mul(one.sub(smoothstep(65,125,dist))).toVar()
           const sash=mix(inset,uv,fitted).toVar()
-          const vertical=line(abs(sash.x.sub(.5)),select(historic.or(wood),.013,select(office,.009,.011)),dd.x).toVar()
-          If(shop.or(office).or(historic).not().and(glassID.greaterThan(.33)),()=>{vertical.assign(line(abs(sash.x.sub(.372)),.013,dd.x))})
+          const vertical=line(abs(sash.x.sub(.5).sub(bar)),select(historic.or(wood),.013,select(office,.009,.011)),dd.x).toVar()
           const transom=line(abs(sash.y.sub(select(shop,.727,.61))),.011,dd.y).toVar()
           If(newbuild.and(shop.not()).or(works),()=>{transom.mulAssign(.24)})
           If(office.or(works),()=>{vertical.assign(max(vertical,line(abs(abs(sash.x.sub(.5)).sub(.238)),.009,dd.x)))})
-          const postwar=rhythm.greaterThan(.1).and(rhythm.lessThan(.25)).toVar()
           If(postwar,()=>{
             // A narrow opening light beside the fixed picture window.
             vertical.assign(line(abs(sash.x.sub(.5).sub(halfW.mul(.49))),.017,dd.x))
@@ -1050,9 +955,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             sunShare.mulAssign(mix(1,mix(.1,1,open),inSun.mul(inner).mul(nearby)))
             // Even without sun the head and the sides of the opening keep the sky out.
             const head=lintel.sub(y).mul(size.y),aside=halfW.sub(x).mul(size.x)
-            shaded.assign(one.sub(exp(max(head,0).div(-.45)).mul(.75)).mul(one.sub(exp(max(aside,0).div(-.21)).mul(.51))))
-            // The sky in the glass stays when the sun is shut out, or painted doors would turn orange in the shade.
-            mirrored.assign(mix(1,shaded,nearby.mul(.66)))
+            const deepest=setback.mul(size.y).mul(-.45)
+            shaded.assign(one.sub(exp(max(head,0).div(deepest)).mul(.6)).mul(one.sub(exp(max(aside,0).div(deepest)).mul(.35))))
             shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
           })
           if(!rooms){
@@ -1067,7 +971,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const light=select(uv.x.lessThan(.5),ray.x,ray.x.negate()).clamp(0,1).mul(inSun)
             const face=wall.mul(cheek.mul(.25).add(.11).add(light.mul(.64))).mul(one.sub(head.mul(.75)))
             lining.assign(mix(lining,face,opening))
-            mirrored.mulAssign(one.sub(head.mul(.69).mul(opening)))
           }
           const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
           If(upperBay,()=>{
@@ -1093,37 +996,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const open=line(abs(inset.y.sub(.605)),.014,dd.y).mul(tilt).mul(inner)
             result.assign(mix(result,vec3(.044,.04,.031),open))
           }
-          const mirror=reflected.mul(fresnel).mul(fullRow.mul(.52).add(.67)).mul(sheen)
-          glow.assign(mirror.mul(mirrored).add(warmth.mul(lit).mul(roomLight)).mul(aperture))
+          glow.assign(reflected.mul(gloss).mul(mirrored).add(lamps.mul(clear)).mul(polish).mul(aperture))
           if(deep){
-            // Daylight reaches into a room even when the street wall is
-            // shaded. At night the same opening lights the return and sill.
-            const sky=mix(skyMid,u.horizon,.62).mul(smoothstep(.04,.31,sunDir.y))
-            const transmission=one.sub(smoothstep(.29,.92,abs(dot(n,v)).oneMinus()))
-            glow.addAssign(interior.mul(sky).mul(.13).mul(transmission).mul(shaded).mul(aperture).mul(close))
+            // At night the opening lights the return and the sill.
             const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))
-            const spill=lit.mul(night).mul(nearby).mul(one.sub(aperture)).mul(rim)
-            glow.addAssign(warmth.mul(spill).mul(mix(.09,.42,inner)))
+            glow.addAssign(lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).mul(mix(.09,.42,inner)))
           }
-          if(!rooms){
-            const horizon=smoothstep(.18,.37,reflectedRay.y.add(cell.y.mul(.051)).add(coating.mul(.12)))
-            const sky=mix(vec3(.024,.019,.016),skyMid.mul(.52),horizon)
-            const flash=sky.mul(coating.mul(.92).add(.09)).mul(mirrored)
-            glow.assign(mix(glow,glow.mul(.38).add(flash.mul(aperture)),opening))
-          }
-          // A wide ground-floor bay need not have a business in it.
-          // Named shops have their own glazing in front of this wall.
-          If(entry.not().and(dist.lessThan(65)).and(aperture.greaterThan(.01)),()=>{
-            // The arch masks the room. Keep its blinds and shelves level.
-            const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
-            const at=inset.sub(vec2(one.sub(span.x).mul(.5),sill)).div(span)
-            const pixel=dd.div(span).toVar()
-            const business=office.or(ground.and(historic.or(funz)))
-            const view=streetRoom(at,ang.mul(select(ground,1,.54)),fullRow,cell.x,business,night,max(pixel.x,pixel.y),ground.not(),glassID)
-            const share=one.sub(roomFade)
-            result.assign(mix(result,vec3(.014,.023,.028),share.mul(aperture)))
-            glow.assign(mix(glow,view.mul(shaded).add(mirror.mul(mirrored).mul(.64)).mul(aperture),share))
-          })
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
@@ -1144,7 +1022,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const bars=max(line(x,.008,dd.x),line(abs(x.sub(.125)),.012,dd.x)).mul(one.sub(fade)),panel=hole.mul(one.sub(bars)).toVar()
             const someone=step(.8,hash(cell.add(seed).add(39)))
             result.assign(mix(mix(result,result.mul(.62),round),mix(painted.mul(.8),vec3(.018,.024,.028),panel),hole))
-            glow.assign(mix(glow,reflected.mul(fresnel).mul(.5).add(vec3(1,.66,.34).mul(night).mul(someone).mul(.42)),panel))
+            glow.assign(mix(glow,reflected.mul(gloss).add(vec3(1,.66,.34).mul(lamplit).mul(someone).mul(.42)),panel))
           })
           // A passing tram sees fascia, painted metal mullions and recessed shop glass.
           If(shop,()=>{
@@ -1195,7 +1073,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const hollow=mix(vec3(.026,.034,.045),wall.mul(.34),tint)
             result.assign(mix(result,hollow,inner.mul(narrow).mul(.87)))
           }
-          glassShare.assign(aperture.mul(sunBright))
+          glassShare.assign(aperture)
           rough.assign(mix(rough,.24,aperture))
           wall.assign(mix(result,wall.mul(.79),fade.mul(deep?middle.mul(-.4).add(.75):.75)))
         }

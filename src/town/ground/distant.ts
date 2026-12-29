@@ -9,7 +9,7 @@ import {freezeStaticSubtree} from '../../render/gpu/still.js'
 import {openingAt} from '../buildings/facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
 import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
 import {bytes,renderTriangles,SIZE} from './spatial.js'
@@ -113,7 +113,7 @@ function createSkyline({skyMid,night,snow,awake}:WeatherUniforms['u']){
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
       paint.assign(mix(paint,mix(vec3(.085,.146,.204),skyMid,.32),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(smoothstep(.72,.86,home)).mul(glass)))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(smoothstep(.72,.86,home)).mul(glass)))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
       paint.assign(mix(paint,mix(paint,skyMid,.14),float(1).sub(snow)))
       paint.assign(mix(paint,vec3(.73,.803,.86),snow.mul(.86)))

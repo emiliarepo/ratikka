@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {float,fract,max,smoothstep,step} from 'three/tsl'
+import {float,fract,smoothstep,step} from 'three/tsl'
 import {mod} from '../core/route.js'
 
 type F=Node<'float'>
@@ -13,9 +13,11 @@ const at=(row:readonly number[],hour:number)=>{
 }
 export const awake=(hour:number)=>[at(HOMES,hour),at(OFFICES,hour)] as const
 
-/** The lamp behind a window. It goes on at its own moment of the dusk and out at its own hour, and never fades.
- * `chance` is a number that only this window has, and `share` how many burn at this hour. */
-export function burning(chance:F,night:F,share:F){
-  const dusk=fract(chance.mul(91.7)).mul(.5).add(.02).toVar(),late=fract(chance.mul(57.3))
-  return smoothstep(dusk,dusk.add(.04),night).mul(max(night,.45)).mul(step(late,share.add(float(.001))))
+/** Whether somebody is behind this window at this hour. `chance` is a number that only this window has, and `share` how many are there. */
+export const occupied=(chance:F,share:F)=>step(fract(chance.mul(57.3)),share.add(float(.001)))
+/** Whether the lamp of a home burns. It goes on at its own moment of the dusk and out at its own hour, and never fades.
+ * `dark` goes from 0 by day to 1 at night. */
+export function burning(chance:F,dark:F,share:F){
+  const dusk=fract(chance.mul(91.7)).mul(.5).add(.02).toVar()
+  return smoothstep(dusk,dusk.add(.04),dark).mul(occupied(chance,share))
 }
