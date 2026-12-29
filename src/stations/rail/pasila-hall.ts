@@ -3,6 +3,7 @@ import {stationPrint} from './slabs.js'
 import {initialLevel} from '../../render/levels.js'
 import {Mesh,MeshBasicMaterial,DoubleSide,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
+import {DrawnSolids} from '../../town/ground/drawn-solids.js'
 import type {Berth} from './berths.js'
 import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
@@ -90,12 +91,13 @@ function writing(){
  * `u` runs across the tracks and `v` along them; `top` is the floor.
  */
 export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:Place,top:number,berths:readonly Berth[]):Work<{
+  solid:DrawnSolids
   surface:(x:number,z:number,y:number)=>ReturnType<ReturnType<typeof moving>['surface']>,ride:(p:Walker,dt:number)=>void
   reflected:Group['children']
   show:(on:boolean)=>void,update:(clock:number,departures?:Departures)=>void,dispose:()=>void
 }>{
   const details=group('Pasilan asemahalli'),m=new Batch(),floor=new Batch(),print=new Batch(),uv:number[]=[]
-  const text=writing()
+  const text=writing(),solid=new DrawnSolids(m)
   function box(u:number,v:number,h:number,w:number,d:number,t:number,colour:Ink){
     (colour===glowing?lights.glow:m).axis(frame,u,h,-v,w,t,d,colour)
   }
@@ -164,7 +166,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
     across(way[0],u-1.3,way[3]-.03)
     across(u+1.3,way[1],way[3]-.03)
     box(u,way[3]-.03,(top+2.6+low)/2,2.6,.05,low-top-2.6,pale)
-    for(const side of [-1,1])box(u+side*1.34,(way[3]+PASILA_SOUTH.open)/2,(top+low)/2,.05,PASILA_SOUTH.open-way[3]+.8,low-top,pale)
+    for(const side of [-1,1])solid.axis(frame,u+side*1.34,(top+low)/2,-(way[3]+PASILA_SOUTH.open)/2,.05,low-top,PASILA_SOUTH.open-way[3]+.8,pale)
     box(u,PASILA_SOUTH.open+.4,(top-2+low)/2,2.7,.05,low-top+2,pale)
   }
   for(const room of pasilaCorridor)fill(room,top,low,pale)
@@ -179,7 +181,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   // Each column of lockers has doors of two sizes, with a lock and a small lamp.
   for(const [u,v0,n] of [[-14.88,-113.2,20],[67.6,-112.6,9]])for(let i=0;i<n;i++){
     const v=v0-i*1.02
-    box(u,v,top+1.06,.56,1.02,2.12,0x141618)
+    solid.axis(frame,u,top+1.06,-v,.56,2.12,1.02,0x141618)
     for(const e of [-.255,.255]){
       let low=.1
       for(const t of (i+(e>0?1:0))%3?[.62,.62,.7]:[.98,.48,.48]){
@@ -366,7 +368,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
     // Stone columns with upright ribs stand at both ends.
     for(const e of [v0,v1]){
       const u=front-side*.05
-      box(u,e,(top+under)/2,.5,.6,under-top,pale)
+      solid.axis(frame,u,(top+under)/2,-e,.5,under-top,.6,pale)
       for(const d of [-.18,0,.18])box(u-side*.26,e+d,(top+under)/2,.03,.08,under-top,rib)
     }
     if(v1>ROWS)for(const v of [v0,v1])box((u0+u1)/2,v,(top+under)/2,u1-u0,.08,under-top,pale)
@@ -540,7 +542,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   root.add(details)
   let minute=-1,source:Departures|undefined
   return {
-    reflected:details.children.filter(child=>child!==pavement),
+    solid,reflected:details.children.filter(child=>child!==pavement),
     surface(x,z,y){
       for(const belt of belts){
         const hit=belt.surface(x,z,y)

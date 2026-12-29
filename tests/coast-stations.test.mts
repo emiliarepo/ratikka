@@ -588,6 +588,13 @@ test('the wall of a tunnel opens where a passage of a station joins it, and nowh
   assert.deepEqual(openWalls([near],3,0,9),[])
 })
 
+test('the feet of a lift tower follow the height of its platform',()=>{
+  const kera=station('Kera'),deck=mapped.find(d=>d.ids.includes(kera.decks[0]))!,m=new StationBatch()
+  const points=deck.points.map(([x,,z]):Point=>[x,24,z])
+  complete(coastSteps(coastIslands([{...deck,points}]),m,new Group(),new Batch()))
+  assert(m.solid.meets(-10462.5,-5241.83,24))
+})
+
 test('the walls of a station hold people, and leave every way through open',()=>{
   const stuck:string[]=[],ways=[...built.links.map(l=>({id:l.id,points:l.points})),...wells.map(w=>({id:w.id,points:w.points}))]
   for(const {id,points} of ways)for(let i=1;i<points.length;i++){
