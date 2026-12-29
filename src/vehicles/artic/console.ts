@@ -43,16 +43,16 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.use(BLACK,SMOOTH)
     kit.slab(w,.118,.007,[[0,-.002,.4],[0,.0008],[.0009,.0016]])
   })
-  // The doors of each side have their round buttons, with two knobs above them.
+  // The doors of each side have their round buttons, with two knobs below them.
   for(const [side,near,step] of [[1,.531,.043],[-1,.722,.043]] as const){
-    push('doors',side*near,.27,()=>round(kit,green,.0135,legend.open))
-    desk.on(side*(near+step),.27,()=>{
+    push('doors',side*near,.72,()=>round(kit,green,.0135,legend.open))
+    desk.on(side*(near+step),.72,()=>{
       round(kit,amber,.0135)
       kit.use(BLACK,SMOOTH)
       kit.on([0,0,.0078],0,()=>kit.block(.013,.0028,.0022,.0004))
     })
-    push('doors',side*(near+step*2),.27,()=>round(kit,red,.0135,legend.shut))
-    for(const [i,turn] of [0,.5].entries())desk.on(side*(near+.026+i*.052),.75,()=>{
+    push('doors',side*(near+step*2),.72,()=>round(kit,red,.0135,legend.shut))
+    for(const [i,turn] of [0,.5].entries())desk.on(side*(near+.026+i*.052),.25,()=>{
       if(side>0&&!i)kit.control('wiper',{pivot:[0,0,0],axis:[0,0,1],swing:1},()=>knob(kit,0))
       else knob(kit,side*(turn||-.6))
     })
