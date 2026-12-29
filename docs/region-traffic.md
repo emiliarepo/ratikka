@@ -99,8 +99,10 @@ device. Ship this client together with the city containing the access rules and 
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
   A driver with a grant goes before a stopped queue without one outside the merge.
-  The queue may need the very exit the driver holds. A moving car or one already
-  committed to the merge still counts when judging braking distance.
+  A stopped driver on the approach can have their nose at the merge but no
+  permission to enter. If their exit is blocked and the other driver holds the
+  turn out of the shared lane, the holder goes first. A moving car or one
+  already in the turn still counts when judging braking distance.
   When the grant holder stops at the merge, cross traffic waiting for that
   grant cannot take priority over a driver who can clear the merge.
   A driver also gives up priority when a cyclist blocks the turn while

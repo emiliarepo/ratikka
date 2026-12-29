@@ -1720,8 +1720,10 @@ export class Flow{
         if(granted&&!this.owns(j,u)){
           if(this.clash[u].includes(t))continue
           // A stopped queue outside the merge may itself be waiting
-          // for this grant. Only a driver who can still enter competes.
-          if(c.v[j]<.05&&!bound(j,u,d))break
+          // for this grant. Even at the line a driver denied the exit
+          // cannot enter while we hold the turn out of the shared lane.
+          if(c.v[j]<.05&&(!bound(j,u,d)||this.barred[j]===3&&
+            this.plans.get(i)?.turns.some(q=>this.source[q]===this.goal[u])))break
         }
         see(j,u,d,credit)
       }

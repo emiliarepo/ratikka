@@ -124,11 +124,43 @@ test('a change of turn returns the old exit and reserves only the new one',()=>{
 
 // Two lanes merge before a short block crossed by rails. The drivers need the
 // same exit when the block has no stopping room. Try both processing orders.
-function block(length:number){
+function block(length:number,lanes=2,shift=0){
   const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
-  const roads=[main([-900,0,0,0],2),main([0,0,length,0]),main([length,0,900,0]),{...main([length,-900,length,0]),rank:2}]
+  const roads=[main([-900,0,0,0],lanes),main([0,0,length,shift]),main([length,shift,900,0]),{...main([length,-900,length,shift]),rank:2}]
   return build(roads,[-1000,-1000,1000,1000],true,[platform])
 }
+// The first two cars can come to rest level with each other at the
+// very end of their lanes, inside the usual margin for braking.
+test('a stopped car at the merge leaves the holder of its only exit a way through',()=>{
+  let checked=0
+  for(const length of [23,26,29,32])for(const lanes of [2,3])for(const shift of [0,2,-2,5,-5]){
+    const net=block(length,lanes,shift)
+    for(const offset of [0,3])for(const a of [0,1,2])for(const b of [0,1,2])for(const reverse of [false,true]){
+      const x=length/2+offset,flow=new Flow(net,flat,undefined,0)
+      flow.tracks=new Tracks([{key:'1-0',x:[x,x],z:[-100,100],y:[10,10],s:[0,200]}])
+      flow.advance(at,0,0)
+      const starts=[[lanes-2,2,a],[lanes-1,7,b]]
+      for(const [lane,id,gap] of reverse?starts.reverse():starts){
+        const k=flow['lanes'].get(lane)!
+        assert.ok(flow.accept(2*lane,id,'car',flow.links.length[k]-gap,0))
+      }
+      const scene=JSON.stringify({length,lanes,shift,offset,a,b,reverse})
+      let stopped=0
+      for(let i=1;i<=300;i++){
+        flow.advance(at+i/10,0,0)
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,2,scene)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),scene)
+        if(cars.every(car=>car.x>length+9))break
+        stopped=cars.every(car=>car.speed<.05)?stopped+1:0
+        assert.ok(stopped<200&&i<300,scene)
+      }
+      checked++
+    }
+  }
+  assert.equal(checked,1440)
+})
+
 test('the driver who reserved the exit gets through the merge',()=>{
   let reservedWaits=0
   for(const length of [23,30,36])for(const offset of [0,3]){

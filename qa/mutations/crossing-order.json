@@ -1,5 +1,13 @@
 [
   {
+    "name": "a stopped car denied the exit still blocks its owner at the merge",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.barred[j] === 3",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped car at the merge leaves the holder"
+  },
+  {
     "name": "a driver still turning ignores the queue in the receiving lane",
     "file": "life/traffic/flow/index.js",
     "from": "const u = c.link[i] === a || c.ahead[i] >= 0 ? c.ahead[i] : this.tail[a]",
@@ -50,7 +58,7 @@
   {
     "name": "a driver holding the only exit yields to a stopped queue outside the merge",
     "file": "life/traffic/flow/index.js",
-    "from": "c.v[j] < .05 && !bound(j, u, d)",
+    "from": "!bound(j, u, d)",
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "the driver who reserved the exit gets through the merge"
