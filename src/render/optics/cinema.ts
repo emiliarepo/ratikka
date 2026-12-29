@@ -79,15 +79,15 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass}:Cine
 
   // Drops settle, swell and run into their neighbours. A sum over the cells around a place joins those that touch.
   // XY is the place inside the drop and Z its cover. `eaten` is where a runner has taken them along.
-  const beads=(p:V2,cells:number,share:number,wipe:V3,eaten:F,texel:F)=>{
-    const grid=p.mul(cells).toVar(),first=floor(small?grid.sub(.5):grid).toVar(),sum=float(0).toVar(),lens=vec3(0).toVar(),wet=step(SOAKED-.5,wipe.x)
-    for(const [i,j] of small?[[0,0],[1,0],[0,1],[1,1]]:[[0,0]]){
+  const beads=(p:V2,cells:number,share:number,wipe:V3,eaten:F,texel:F,joined=small)=>{
+    const grid=p.mul(cells).toVar(),first=floor(joined?grid.sub(.5):grid).toVar(),sum=float(0).toVar(),lens=vec3(0).toVar(),wet=step(SOAKED-.5,wipe.x)
+    for(const [i,j] of joined?[[0,0],[1,0],[0,1],[1,1]]:[[0,0]]){
       const id=first.add(vec2(i,j)).toVar(),h=chance(id.add(cells*3).add(vec2(37,11).mul(wipe.y))).toVar(),own=fract(h.w.mul(9.7).add(h.x.mul(3.1))).toVar()
       // Behind a blade every drop has its own moment to land. It splashes wide and draws together.
       const since=wipe.x.sub(h.w.mul(FILL)),land=smoothstep(0,.05,since).mul(exp(since.max(0).mul(-15)).mul(.55).add(1))
       const life=fract(seconds.mul(h.z.mul(.05).add(.025)).add(h.w)).toVar(),grow=smoothstep(0,.6,life).mul(.75).add(.25).mul(one.sub(smoothstep(.96,1,life)))
-      const size=own.mul(own).mul(own).mul(mix(.24,.5,wet)).add(mix(.13,.17,wet)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(small?1:.8).toVar()
-      const d=grid.sub(id).sub(.5).sub(h.xy.sub(.5).mul(small?.7:.45)).toVar()
+      const size=own.mul(own).mul(own).mul(mix(.24,.5,wet)).add(mix(.13,.17,wet)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(joined?1:.8).toVar()
+      const d=grid.sub(id).sub(.5).sub(h.xy.sub(.5).mul(joined?.7:.45)).toVar()
       // Gravity pulls a heavy drop out of the round.
       d.x.addAssign(d.y.mul(h.z.sub(.5)).mul(.7))
       d.y.mulAssign(mix(1,.72,own))
@@ -129,7 +129,8 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass}:Cine
     const a=beads(p,36,.66,wipe,eaten.mul(one.sub(smoothstep(.003,.008,texel))),texel)
     const drop=select(c.z.greaterThan(a.z),c.xyz,a).toVar()
     if(small)If(drop.z.lessThan(.5).and(texel.lessThan(.0030)),()=>{
-      const b=beads(p.add(.37),104,.62,wipe,eaten.mul(one.sub(smoothstep(.0012,.0030,texel))),texel)
+      // The finest are too small for anybody to see them join.
+      const b=beads(p.add(.37),104,.62,wipe,eaten.mul(one.sub(smoothstep(.0012,.0030,texel))),texel,false)
       drop.assign(select(b.z.greaterThan(drop.z),b,drop))
     })
     // A thin film in fine lines, gone within half a second. Where the rubber is worn a line of water stays longer.

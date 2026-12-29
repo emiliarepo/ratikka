@@ -15,6 +15,7 @@ import {cabGlow,overhead,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
+import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'> {
@@ -72,7 +73,7 @@ export interface LightCity {
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3;haze:N
+  high:N;film:N;skyFill:V3;haze:N;water?:Water
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -458,7 +459,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(lamps.end())display.initTexture(lamps.picture)
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,ctx.over)
   }
-  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
+  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=wetness(ctx)
