@@ -22,6 +22,9 @@ import type {Rider,Position} from '../vehicles/saloon/index.js'
 import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
 import {sectionPoint} from '../vehicles/valmet/spec.js'
+import {pathOf,Springs} from '../vehicles/springs.js'
+import type {Trackbed} from '../core/trackbed.js'
+import type {Jolt} from '../core/suspension.js'
 import {createTram as restaurantCar} from '../vehicles/sparakoff/index.js'
 
 type Look={pitch:number,yaw:number}
@@ -33,7 +36,13 @@ interface Frame {
   season?:string
   metroRide?:boolean
   contactHeight?(p:Position):number
+  /** Without it cars stand rigidly on the track. */
+  ride?:Ride
 }
+/** Real seconds since the last picture, and the bed under each route. */
+export interface Ride {dt:number;bed(key:string):Trackbed}
+/** How a car takes the track: on its springs, or with its bodies still while the wheels run over the same places, or not at all. */
+type Sprung='moving'|'still'|'rigid'
 type Car=Finished<typeof carSteps>
 interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 // A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
@@ -68,9 +77,11 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     yield* tramSteps({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
   for(const {group,length} of tram.sections)keepDry(group,length,isTrain(stock)?3.2:2.4)
-  let notice:string|undefined
+  const springs=new Springs(tram.sections,stock)
+  let notice:string|undefined,path=pathOf(route)
   /** The bodies alone, without doors, displays and wipers. */
   function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
+    springs.clear()
     const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
     if(!('place' in tram))for(let i=0;i<sections.length;i++){
       const p=sections[i],o=tram.sections[i].group
@@ -79,9 +90,11 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     }
     return sections
   }
-  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
+  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null,sprung:Sprung='moving'){
     const sections=place(s,state)
     const direction='direction' in state?state.direction:1
+    if(ctx.ride&&sprung!=='rigid')springs.ride(path,ctx.ride.bed(route.key),{s,facing:state.flip?-1:1,speed:state.speed??0,
+      acceleration:'holding' in state?(state.acceleration??0)*(direction??1):undefined},ctx.ride.dt,sprung==='still')
     // The units of a train have the same next stop.
     const {at=s}=state,next=route.stops[route.next(at,direction)]
     const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
@@ -100,7 +113,8 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     notice=text
     if('repaint' in tram)tram.repaint(text??destination??'')
   }
-  return {...tram,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,get route(){return route},setRoute(next:Route){route=next}}
+  return {...tram,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
+    get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
   if('cabView' in tram){
@@ -151,6 +165,8 @@ export class Fleet{
   private makings=new Map<string,Making>()
   /** The loading cover is up, so detailed cars that a turn of the eye would show are finished at once. */
   hurry=false
+  /** Metres from the eye within which the other cars move on their springs. */
+  sprung=0
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them.
    * `pace` is how many milliseconds of a frame may go to the cars that are being made. */
   constructor(routes:Routes,private join:(car:T.Object3D)=>Work<()=>void>=function*(){return ()=>{}},private pace=3){
@@ -259,6 +275,9 @@ export class Fleet{
       this.hadPassengers=this.passengers.length>0
     }
   }
+
+  /** What the wheels of the player's car ran over in this picture: which bogie, how hard, on what and how far along the car. */
+  jolts():readonly Jolt[]{return this.current?.springs.jolts??[]}
 
   warm(route:Route,stock:Stock='x54',count=2){
     if(stock==='valmet'||stock==='sparakoff'||isTrain(stock))return
@@ -417,13 +436,14 @@ export class Fleet{
         shadow={casters,active:true}
         this.shadows.set(train,shadow)
       }
+      if(reassigned)train.springs.rest()
       const wantShadow=dist<(quality===0?95*95:145*145)
       if(shadow.active!==wantShadow){
         shadow.active=wantShadow
         for(const mesh of shadow.casters)mesh.castShadow=wantShadow
       }
       if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
-        train.pose(entry.s,entry,ctx)
+        train.pose(entry.s,entry,ctx,undefined,dist<this.sprung**2?'moving':'rigid')
         train.posed=true
       }else train.place(entry.s,entry)
       if(detail==='high')this.addPassengers(train)

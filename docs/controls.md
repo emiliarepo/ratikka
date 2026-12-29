@@ -39,7 +39,7 @@ In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or 
 
 Boarding, sitting down and taking the controls move the view in at most 0.7 seconds in trams, trains and the Metro. The controls answer at once, and looking around stops the turn. The same length is set for all of them in `src/core/glide.ts`.
 
-**Reduce camera motion** removes the walking bob and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
+**Reduce camera motion** removes the walking bob and the sway of a ride, and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 
 ## X54 driver's desk
 

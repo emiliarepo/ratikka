@@ -3,7 +3,7 @@ import {isTrain,trains} from '../vehicles/train-type.js'
 import * as T from 'three'
 import {cameraInCar, type makeCar} from './fleet.js'
 import type {Car as MetroCar} from './metro-fleet.js'
-import {clamp,mix,smooth} from '../core/route.js'
+import {clamp,mix,smooth,type Pose} from '../core/route.js'
 
 import type {Session,JourneyView,TrainView} from '../travel/session.js'
 import type {MetroJourney} from '../travel/metro/journey.js'
@@ -16,6 +16,9 @@ import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearan
 import {headBob,type BobOffset} from './bob.js'
 import {Gait,type Floor} from '../core/gait.js'
 import {glide} from '../core/glide.js'
+import {driver,seated,standing} from '../core/balance.js'
+import {Head} from './head.js'
+import {Spring} from '../core/spring.js'
 import {box,type Box} from '../ui/photo/roofs.js'
 import {interior,isScenery} from '../vehicles/stock.js'
 import type {FlightInput} from '../ui/photo/flight.js'
@@ -49,7 +52,7 @@ export interface MetroGame extends Subject {journey:MetroJourney;view:MetroView}
 
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
 const target=new T.Vector3(),desired=new T.Vector3(),eyes=new T.Vector3(),before=new T.Vector3()
-const from=new T.Vector3(),probe=new T.Vector3()
+const from=new T.Vector3(),probe=new T.Vector3(),bend={} as Pose
 const shoulders=[0,-.45,.45,-.9,.9],verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],widest=9.5
 const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 /** From the middle of a tram or train to just before its front. */
@@ -62,6 +65,9 @@ export class Lens{
   private passenger=new Passenger()
   /** How the player walks. The figure, its feet and the sound of its steps read it too. */
   readonly gait=new Gait()
+  private readonly head=new Head(seated)
+  /** Metres that the outside camera has fallen behind a car that pulls away. It comes closer to one that brakes. */
+  private readonly drag=new Spring(2.6)
   eye:T.PerspectiveCamera
   ground:ClearGround
   readonly clearance:Clearance
@@ -233,6 +239,9 @@ export class Lens{
         bodyEye(this.eye,sections[0].group,from.position,from.yaw+this.yaw,from.pitch+this.pitch,true)
       }
     }
+    if(own?.springs&&j.train&&view!=='exterior'&&!opts.reduced)
+      this.head.ride(this.eye,own.model.sections,own.springs,view==='cab'?driver:g.standing?standing:seated,true)
+    else this.head.leave()
     // The instruments stay in the picture. The view widens for them as the driver sits down.
     const cab=view==='cab',least=cab?Math.max(2*Math.atan(sight.panel/aspect)*180/Math.PI,sight.least):0
     const left=j.settling?.movement.left??0,field=mix(Math.max(least,wide),wide,left)*zoom
@@ -349,6 +358,11 @@ export class Lens{
         cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch,lift)
         if(mode==='cab')this.passenger.drive(cam,g,fleet.player,turn&&!('cabView' in fleet.player)?fleet.player.sections.length-1:0,dt,opts.reduced)
       }
+      if(opts.reduced)this.head.leave()
+      else{
+        if(mode==='cab')this.head.lead(cam,s=>route.run(s,bend),train.s,train.speed,dt,this.yaw)
+        this.head.ride(cam,fleet.player.sections,fleet.player.springs,mode==='cab'?driver:g.standing?standing:seated)
+      }
       // Give the street the space below the instrument shelf in portrait.
       // The raised touch view already shows the lever and the two switch banks.
       const rise=mode==='cab'&&!lift&&(g.stock==='x54'||g.stock==='valmet'||g.stock==='x34')?
@@ -361,6 +375,7 @@ export class Lens{
       const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
+      if(fleet.player&&!opts.reduced)fleet.player.springs.carry(rev!==!!train.flip?fleet.player.sections.length-1:0,cam,.5)
       this.frame(fov+1,0,0,.4)
     }else{
       const following=mode==='chase'
@@ -369,7 +384,9 @@ export class Lens{
       const distance=isTrain(g.stock)?trains[g.stock].half+16.4:following?30.7:32
       const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
       const c=Math.cos(this.yaw),turn=travel*(distance-10)*Math.sin(this.yaw)*zoom
-      const at=train.s+travel*(10+(distance-10)*c*zoom)
+      if(cut)this.drag.set(0)
+      else this.drag.step((fleet.player?.springs.car.forward??0)*(train.flip?-.5:.5),dt)
+      const at=train.s+travel*(10+(distance-10)*c*zoom)-this.drag.value
       const b=route.pose(train.s+dir*(following?3:7))
       const high=clamp((following?6.56:3.64)+this.pitch*18,1.42,28)
       // The space over the track is always free, so the arm reaches out from there.
@@ -419,10 +436,6 @@ export class Lens{
       cam.position.lerp(desired,cut?1:ease)
       cam.lookAt(target)
       this.frame((following?fov-3:opts.fov-13)+(portrait?11:0),0,0,.5)
-    }
-    if(!opts.reduced){
-      const pulse=Math.sin(g.elapsed*11.713)*.00186*Math.min(1,Math.abs(train.speed)/7)
-      cam.position.y+=pulse
     }
   }
   /** Turning takes the outside eye across the track. It goes over the vehicle there. Below a roof it stays beside it, or before it where there is no room. */
