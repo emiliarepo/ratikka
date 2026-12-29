@@ -78,3 +78,18 @@ test('a street that arrives at once becomes an even stream, faster on a fast tra
     assert.ok(sent>=least&&sent<=most,`${sent} MB in a second at ${speed} m/s`)
   }
 })
+
+test('what is drawn once is asked four times a second to take in what had to wait',()=>{
+  let asked=0
+  const books:Books={_attributes:{has:()=>false,update(){}},_textures:{has:()=>false,get:()=>({}),updateTexture(){}}}
+  const sending=new Sending(books,()=>new Promise(()=>{}),()=>{asked++})
+  const big=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Uint8Array(4*MB),1)),o=new T.Object3D()
+  for(let t=1000;t<2000;t+=20)sending.step(t)
+  assert.equal(asked,0,'nothing waits')
+  books._attributes.update(big.getAttribute('position'),1)
+  for(let t=2000;t<3000;t+=20){
+    assert.equal(sending.shape(o,big),true)
+    sending.step(t)
+  }
+  assert.equal(asked,4)
+})

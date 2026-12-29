@@ -50,7 +50,10 @@ export class Sending {
   /** Metres a second at which the eye moves. */
   speed=0
   private metres=0
-  constructor(private readonly books:Books,private readonly arrived:()=>Promise<void>){
+  /** Something had to wait, and when pictures that are kept were last asked to take it in. */
+  private waited=false
+  private asked=0
+  constructor(private readonly books:Books,private readonly arrived:()=>Promise<void>,private readonly again=()=>{}){
     const {_attributes,_textures}=books,{update}=_attributes,{updateTexture}=_textures
     _attributes.update=(list,kind)=>{
       const fresh=!_attributes.has(list)
@@ -77,7 +80,9 @@ export class Sending {
   /** Must this shape wait? One that is on the card already never does. `more` goes with it. */
   shape(o:Object3D,shape:BufferGeometry,more=0){
     const bytes=this.bytes(o,shape)
-    return bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>TOGETHER)
+    const waits=bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>TOGETHER)
+    this.waited||=waits
+    return waits
   }
   /** The eye went this far since its last picture. */
   travelled(metres:number){this.metres+=metres}
@@ -90,6 +95,12 @@ export class Sending {
     this.metres=0
     this.owed=Math.max(0,Math.min(DEBT,this.owed+frame)-(RATE+FASTER*this.speed)*seconds)
     this.last=now
+    // The shadows of what stands still are drawn once. Four times a second is enough to fill their gaps.
+    if(this.waited&&now-this.asked>250){
+      this.waited=false
+      this.asked=now
+      this.again()
+    }
     if(!frame)return
     this.frame=0
     this.way+=frame

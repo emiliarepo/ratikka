@@ -638,7 +638,7 @@ export class Display extends WebGPURenderer {
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
-    if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn())
+    if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,
     // but three binds them as decimals. The driver then draws nothing.

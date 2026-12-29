@@ -64,12 +64,12 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'|'sending'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
-  let on=false,cut=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
+  let on=false,cut=false,leapt=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
   const standIn=(o:Drawn,material:T.Material)=>phone?.standIn(o,material)
   /** Milliseconds after which a shape is drawn even though its shader has not reported back. */
   const longest=phone?20000:2500
@@ -240,21 +240,25 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   // A phone takes shapes off its graphics card that were out of view. When the player turns round, bring them back
   // a few at a time. Three draws the nearest first, so what waits for the next frame is far away.
   const looks=new WeakMap<T.Camera,{at:T.Vector3;way:T.Vector3}>(),way=new T.Vector3()
-  /** Did the eye jump since its last picture? Then all of it is new, and a gap would show more than a longer frame. */
-  function jumped(view:T.Camera){
+  /** Has this eye jumped since its last picture? */
+  function strayed(view:T.Camera){
     const before=looks.get(view)
     at.setFromMatrixPosition(view.matrixWorld)
     way.setFromMatrixColumn(view.matrixWorld,2)
+    return !before||before.at.distanceTo(at)>JUMP||before.way.dot(way)<TURN
+  }
+  /** The same, for a picture that is drawn now. Then all of it is new, and a gap would show more than a longer frame. */
+  function jumped(view:T.Camera){
+    const before=looks.get(view),far=strayed(view)
     if(!before){looks.set(view,{at:at.clone(),way:way.clone()});return true}
-    const gone=before.at.distanceTo(at),far=gone>JUMP||before.way.dot(way)<TURN
-    if(display.sending&&view===camera&&!far)display.sending.travelled(gone)
+    if(display.sending&&view===camera&&!far)display.sending.travelled(before.at.distanceTo(at))
     before.at.copy(at)
     before.way.copy(way)
     return far
   }
   /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole
    * goes in any case, and so does what the player soon reaches. */
-  const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!cut&&!!display.sending?.shape(o,geometry)
+  const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!leapt&&!!display.sending?.shape(o,geometry)
     &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||close(o)))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
@@ -293,6 +297,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       lacking.clear()
       target=display.getRenderTarget()
       cut=jumped(view)
+      // The sun's camera moves in steps. Shadows need all at once only where the player jumped.
+      leapt=display.casting?strayed(camera):cut
     }
     if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
