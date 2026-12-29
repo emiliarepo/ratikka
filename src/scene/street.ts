@@ -77,20 +77,39 @@ function seat(p:LinePose,m:Batch){
 }
 function rack(p:LinePose,m:Batch){
   for(const z of [-.8,0,.8]){
-    for(const dir of [-1,1])m.post(xyz(p,dir*.319,-.07,z),.028,.821,steel)
-    m.beam(xyz(p,-.342,.741,z),xyz(p,.347,.741,z),.05,.05,steel)
+    const bend=(x:number,y:number,dx:number,dy:number)=>{
+      const edge=(side:number,d:number)=>xyz(p,x+side*dx,y+side*dy,z+d*.027)
+      return [edge(-1,-1),edge(1,-1),edge(1,1),edge(-1,1)]
+    }
+    const hoop=[bend(-.319,-.07,-.028,0),bend(-.319,.626,-.028,.012),bend(-.204,.741,-.012,.028),
+      bend(.204,.741,.012,.028),bend(.319,.626,.028,.012),bend(.319,-.07,.028,0)]
+    for(let i=1;i<hoop.length;i++){
+      const a=hoop[i-1],b=hoop[i]
+      for(let j=0;j<4;j++){
+        const k=(j+1)%4
+        m.quad(a[j],b[j],b[k],a[k],j===1&&i===3?0xc2cbca:j===3?dark:steel)
+      }
+    }
   }
 }
+
+function cap(p:LinePose,m:Batch,y:number,r:number,rise:number,n:number,color:number){
+  const rim=(i:number):Vertex=>[p.x+r*Math.cos(i*2*Math.PI/n),p.y+y,p.z+r*Math.sin(i*2*Math.PI/n)]
+  const centre=xyz(p,0,y+rise)
+  for(let i=0;i<n;i+=2)m.quad(centre,rim(i+2),rim(i+1),rim(i),color)
+}
+
 function bin(p:LinePose,m:Batch){
+  const high=initialLevel.detail===2,n=high?16:12
   m.post(xyz(p,0,-.08),.126,.31,trim)
   m.post(xyz(p,0,.15),.194,.61,0x203330,.207,12)
-  for(let i=0;i<16;i++){
+  for(let i=0;i<n;i++){
     const edge=(a:number,h:number,r:number)=>xyz(p,r*Math.cos(a),h,r*Math.sin(a))
-    const a=i*Math.PI/8,b=a+.33
+    const a=i*2*Math.PI/n,b=a+.82*2*Math.PI/n
     m.quad(edge(a,.169,.205),edge(b,.169,.205),edge(b,.751,.222),edge(a,.751,.222),0x46665d)
   }
-  m.post(xyz(p,0,.134),.208,.037,0x38504c,.208,16)
-  if(initialLevel.detail===2){
+  m.post(xyz(p,0,.134),.208,.037,0x38504c,.208,n)
+  if(high){
     // Roll the rim back into the dark liner. The opening is visible
     // both from the pavement and through a tram's side window.
     m.post(xyz(p,0,.749),.225,.032,0x445850,.225,16)
@@ -98,17 +117,19 @@ function bin(p:LinePose,m:Batch){
     m.post(xyz(p,0,.797),.217,.002,0x6a8077,.172,16)
     m.post(xyz(p,0,.799),.172,-.153,0x16201f,.158,16)
     m.post(xyz(p,0,.646),.158,-.03,trim,0,16)
-  }else{
-    m.post(xyz(p,0,.75),.223,.048,0x889189)
-    m.post(xyz(p,0,.79),.123,.131,trim)
-  }
-  for(const x of [-.187,.187])m.axis(p,x,.852,0,.041,.148,.062,steel)
-  if(initialLevel.detail===2){
+    for(const x of [-.187,.187])m.axis(p,x,.852,0,.041,.148,.062,steel)
     m.post(xyz(p,0,.913),0,.009,trim,.233,16)
     m.post(xyz(p,0,.922),.233,.019,0x5b7469,.233,16)
     m.post(xyz(p,0,.941),.233,.043,0x314b48,.133,16)
     m.post(xyz(p,0,.984),.133,.015,0x486558,0,16)
-  }else m.post(xyz(p,0,.922),.233,.077,0x314b48,.093,16)
+  }else{
+    m.post(xyz(p,0,.749),.225,.046,0xaab7ac,.177,n)
+    cap(p,m,.795,.177,-.16,n,trim)
+    for(const x of [-.187,.187])m.post(xyz(p,x,.759),.031,.163,steel,.031,4)
+    cap(p,m,.921,.233,0,n,trim)
+    m.post(xyz(p,0,.921),.233,.024,0x809589,.233,n)
+    cap(p,m,.945,.233,.054,n,0x314b48)
+  }
 }
 function cabinet(p:LinePose,m:Batch){
   m.axis(p,0,.065,0,.38,.27,.8,0x535857)
@@ -151,9 +172,9 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
 }
 
 function bollard(p:LinePose,m:Batch){
-  m.post(xyz(p,0,-.08),.072,.96,dark,.068,8)
-  m.post(xyz(p,0,.68),.074,.11,0xe9e6dc,.074,8)
-  m.post(xyz(p,0,.88),.075,.04,steel,.05,8)
+  m.post(xyz(p,0,-.08),.089,.797,dark,.073)
+  m.post(xyz(p,0,.717),.073,.148,0xe9e6dc)
+  cap(p,m,.865,.073,.055,8,steel)
 }
 function signal(p:LinePose,m:Batch,l:Batch){
   m.post(xyz(p,0,-.124),.067,3.051,steel)
