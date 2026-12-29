@@ -289,12 +289,6 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
     return select(sea,.15,luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus())
   })
-  /** Whether something here is only a few pixels wide, as a wire or the arm of a signal. It is open to all sides, and the small pictures have a
-   * point on it only now and then, so shade from them would break it into dashes. */
-  const slender=Fn(([at,z]:[V2,F])=>{
-    const beside=(way:V2)=>min(rangeAt(at.add(way)),rangeAt(at.sub(way))),wide=pixel.mul(3)
-    return smoothstep(z.mul(.02).add(.05),z.mul(.05).add(.15),max(beside(vec2(wide.x,0)),beside(vec2(0,wide.y))).sub(z))
-  })
   const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
@@ -329,8 +323,6 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
-    const slim=initialLevel.compact?undefined:slender(place,z).toVar()
-    if(slim)fx.xz.mulAssign(one.sub(slim))
     const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
@@ -359,7 +351,6 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         total.addAssign(w)
       }
       near.divAssign(total)
-      if(slim)near.mulAssign(one.sub(slim))
       // On a clear day the grid of bounced light has most of this already.
       const day=sky.daylit,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
       c.mulAssign(one.sub(min(mix(.72,.5,day),near.a.mul(mix(2.66,1.4,day))).mul(one.sub(max(direct,sunny)))))
