@@ -42,7 +42,8 @@ const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:num
 const INDOORS:ReadonlySet<string>=new Set(['white','cloth','leaf','pot','glow'])
 const COAT:ReadonlySet<string>=new Set(['wood','putty'])
 
-export function joinery(u:SkyUniforms,grains:Texture,materials:readonly string[]){
+/** `camera` is where the parts were chosen for. */
+export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[]){
   const seen=texture(grains),grit:Grains=p=>seen.sample(p.div(256)) as unknown as V4
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
@@ -58,8 +59,8 @@ export function joinery(u:SkyUniforms,grains:Texture,materials:readonly string[]
   const stretch=attribute<'vec2'>('stretch','vec2'),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
   const place=(local:V3)=>Fn(()=>{
     const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.toVar()
-    // The surround of the painted window comes back by the same distance.
-    return select(length(cameraPosition.sub(middle)).lessThan(REACH),matrix.mul(vec4(local,1)).xyz,middle)
+    // What it stands for comes back by the same distance.
+    return select(length(camera.sub(middle)).lessThan(lane('trim').a),matrix.mul(vec4(local,1)).xyz,middle)
   })()
 
   const baked=attribute<'vec4'>('baked','vec4'),kind=int(baked.z.mul(255).add(.5))
@@ -67,7 +68,7 @@ export function joinery(u:SkyUniforms,grains:Texture,materials:readonly string[]
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
-  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(only('plaster'),trim,select(only('cloth'),vec3(lane('coat').a,lane('trim').a,lane('coat').a.mul(.86)),row.rgb)))) as unknown as V3
+  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(only('plaster'),trim,select(only('cloth'),vec3(1,.96,.86).mul(lane('coat').a),row.rgb)))) as unknown as V3
   const flags=varying(vec4(select(is(INDOORS),1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,0))) as unknown as V4
   const finish=varying(vec2(row.a,select(only('sheet'),.55,select(only('brass'),.9,select(only('iron'),.3,0))))) as unknown as V2
   const open=varying(baked.xy) as unknown as V2,n=normalWorldGeometry

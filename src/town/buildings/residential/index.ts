@@ -191,7 +191,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const cast=grains&&carved(grains)
   const flashing=flashingGeometry(),trim=Object.assign(sillMaterial(),cast)
-  const surround=city.mobile?undefined:windowSurround(),casing=units?Object.assign(sillMaterial(units.ready),cast):trim
+  const surround=city.mobile?undefined:windowSurround(),casing=units?Object.assign(sillMaterial(units),cast):trim
   const night=number(),glass=glazing(night),numbers=grains&&!city.mobile?houseNumbers(night):undefined
   // Red over 1 marks a light. On balcony linings the pool of light
   // fades out towards the corners of each box face.
@@ -394,13 +394,13 @@ function windowSurround(){
 }
 
 /** With `modelled`, a casing makes room for the model of its window as soon as there is one. */
-function sillMaterial(modelled?:Node<'float'>){
+function sillMaterial(modelled?:Pick<ReturnType<typeof createUnits>,'ready'|'eye'>){
   const m=new MeshLambertNodeMaterial({vertexColors:true})
   m.positionNode=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     if(modelled){
       const middle=matrix.mul(vec4(0,.5,0,1)).xyz.toVar()
-      If(modelled.greaterThan(0).and(length(cameraPosition.sub(middle)).lessThan(REACH)),()=>{positionLocal.assign(middle)})
+      If(modelled.ready.greaterThan(0).and(length(modelled.eye.sub(middle)).lessThan(REACH)),()=>{positionLocal.assign(middle)})
         .Else(()=>{positionLocal.assign(retreated(matrix))})
       return positionLocal
     }

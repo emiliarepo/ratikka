@@ -107,7 +107,7 @@ def box(shape, low, high, kind, bevel=.003, back=False):
     """A block with a small bevel on the edges that face out. Its back is left out unless asked for."""
     (x0, y0, z0), (x1, y1, z1) = low, high
     b = min(bevel, (x1 - x0) / 3, (y1 - y0) / 3, (z1 - z0) / 2)
-    run(shape, rect(x0, y0, x1, y1), [(0, z0), (0, z1 - b), (-b, z1)], kind)
+    run(shape, rect(x0, y0, x1, y1), [(0, z0), (0, z1 - b), (-b, z1)] if b else [(0, z0), (0, z1)], kind)
     shape.face([(x0 + b, y0 + b, z1), (x1 - b, y0 + b, z1), (x1 - b, y1 - b, z1), (x0 + b, y1 - b, z1)], kind)
     if back:
         shape.face([(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)], kind)
