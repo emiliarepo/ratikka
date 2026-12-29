@@ -253,8 +253,10 @@ export class Engine{
     hall.run(out)
     const echo=w[W.echo]
     for(let i=0;i<BLOCK;i++){
-      openLeft[i]+=weather.left[i]+echo*hall.left[i]
-      openRight[i]+=weather.right[i]+echo*hall.right[i]
+      const l=openLeft[i]+weather.left[i]+echo*hall.left[i],r=openRight[i]+weather.right[i]+echo*hall.right[i]
+      // What comes from everywhere still reaches both ears in part.
+      openLeft[i]=.95*l+.31*r
+      openRight[i]=.95*r+.31*l
     }
     const loud=w[W.shell]
     if(inside>.02)shell.muffle(openLeft,openRight,w[W.muffle])
