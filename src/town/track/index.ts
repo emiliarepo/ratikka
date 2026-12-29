@@ -2,7 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {lying,MEAN,scan,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
+import {lying,MEAN,rutAt,scan,scanEdition,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
 import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
@@ -71,19 +71,22 @@ const metres=positionWorld.xz
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
 const mottling=grain(metres.mul(7)).sub(.5)
+const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
 // A row of darker granite sets off the pale ribbed stone. The long
 // edges wear light where people cross the joints to board.
 const border=smoothstep(-.1,0,pitch).mul(smoothstep(.98,1.02,run.x).oneMinus())
 const tint=mix(vec3(1),vec3(.31,.36,.4),border)
 const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
-// Water closes the pores before it pools in the lower joints.
-const film=smoothstep(0,.52,surfaceWater)
+// Below the roof of the stop the slabs stay dry. Wind and shoes carry some water in, so the edge is uneven.
+const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(metres).b.add(trampled.sub(.5).mul(.16)))
+// Every slab dries in its own time, and its joints after it. Water closes the pores before it pools in the lower joints.
+const late=slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12)
+const film=smoothstep(late.sub(.07),late.add(.07),surfaceWater).mul(roofed.oneMinus())
 const soaking=film.mul(slab.mul(.12).add(.37))
 const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
 // Foot traffic darkens a broken path along the boarding edge, especially
 // in the hollows that hold water. Leave the tactile strip unmarked.
-const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
 const tread=smoothstep(.03,.38,pitch).mul(smoothstep(.44,1.27,pitch).oneMinus())
 const dirt=tread.mul(trampled).mul(film.mul(.21).add(.41))
 const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(dirt.oneMinus())
@@ -113,18 +116,18 @@ function platformFinish(){
       const linear=mix(metres.mul(1.7),run,walk)
       const x=dFdx(linear).mul(.86/6),y=dFdy(linear).mul(.86/6),layer=float(SLAB)
       const grain=scan(layer,at,x,y).rgb.div(MEAN)
-      const use=min(1,scanned).mul(mix(.37,.88,walk))
+      const use=scanned.mul(mix(.37,.88,walk))
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
       concrete=stone.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(1.35))
-      steady(platform,scanned)
+      steady(platform,scanEdition)
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
-    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
+    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   platform.colorNode=finish.mul(ribs.mul(step(pitch,-.5)).add(1))

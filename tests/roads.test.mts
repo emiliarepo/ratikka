@@ -1,4 +1,4 @@
-import {ruts} from '../web/render/ruts.js'
+import {ruts,rutDepth} from '../web/render/ruts.js'
 import {wheelTracks} from '../web/town/ground/ruts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -137,7 +137,7 @@ function finishTracks(tiles:Map<string,Tile>,at:{x:number;z:number}){
 
 test('tyres compress two paths per lane, leaving a ridge and no marks under a deck',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
-  const depth=(x:number)=>ruts.image.data![2*(256*512+Math.floor(256+4*(x-at.x)))]
+  const depth=(x:number)=>ruts.image.data![rutDepth*(256*512+Math.floor(256+4*(x-at.x)))]
   finishTracks(tiles,at)
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
   finishTracks(tiles,at)
@@ -156,7 +156,7 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
 test('brake dust follows both rails and leaves the winter footpath channel clear',()=>{
   const at={x:360,z:70},tiles=new Map<string,Tile>()
   const rails=()=>[{a:{x:360,z:60},b:{x:360,z:80},s:0}]
-  const tread=(offset:number)=>ruts.image.data![2*(256*512+256+offset)+1]
+  const tread=(offset:number)=>ruts.image.data![rutDepth*(256*512+256+offset)+1]
   for(let i=0;i<100&&!wheelTracks(tiles,at,false,rails);i++){}
   for(const side of [-1,1]){
     const sample=(n:number)=>tread(side>0?n:-1-n)
@@ -165,8 +165,8 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
     assert.equal(sample(5),0)
   }
   for(let i=0;i<100&&!wheelTracks(tiles,at,true,rails);i++){}
-  assert.ok(ruts.image.data!.every((v,i)=>i%2===0||v===0))
-  const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  assert.ok(ruts.image.data!.every((v,i)=>i%rutDepth===0||v===0))
+  const pressure=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
   for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
   for(const n of [-5,-1,0,4])assert.ok(pressure(n)<16)
   for(let n=-4;n<4;n++)assert.ok(pressure(n)/255>.021,'no loose powder between the rails')
@@ -176,7 +176,7 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
 test('a siding outside the routes keeps the same winter grooves and no boot prints between them',()=>{
   const at={x:90,z:70},tiles=new Map([['0_0',tile({rails:[['siding',[[90,3.2,68],[90,3.2,70],[90,3.2,72]]]]},11)]])
   for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
-  const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  const pressure=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
   for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
   for(const n of [-1,0])assert.ok(pressure(n)/255>.021&&pressure(n)<16)
   assert.equal(pressure(5),0)
@@ -188,7 +188,7 @@ test('a grass bed keeps two worn shoulders without the joints of a paved track',
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   // A concrete joint falls exactly at the middle texel, 13.5 m along the track.
   const rails=()=>[{a:{x:90,z:60},b:{x:90,z:80},s:3.375}]
-  const tread=(offset:number)=>ruts.image.data![2*(256*512+256+offset)+1]
+  const tread=(offset:number)=>ruts.image.data![rutDepth*(256*512+256+offset)+1]
   function bed(surface:number){
     tiles.set('0_0',tile({},surface))
     for(let i=0;i<100;i++)if(wheelTracks(tiles,at,false,rails))return
@@ -203,23 +203,45 @@ test('a grass bed keeps two worn shoulders without the joints of a paved track',
   assert.ok(tread(-2)>tread(-1)+140&&tread(1)>tread(0)+140)
   assert.ok(tread(0)<20&&tread(-1)<20)
   assert.equal(tread(4),0)
-  const stripe=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  const stripe=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
   assert.ok(stripe(0)>stripe(2)&&stripe(2)===0)
 })
 
-test('winter adds a trodden path beyond each kerb without changing the carriageway',()=>{
+test('winter adds a trodden path beyond each kerb, and only shallower wheel paths between them',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
   finishTracks(tiles,at)
-  const before=ruts.image.data!.filter((_,i)=>i%2===0)
+  const before=ruts.image.data!.filter((_,i)=>i%rutDepth===0)
   for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
-  assert.deepEqual(ruts.image.data!.filter((_,i)=>i%2===0),before)
-  const tread=(x:number)=>ruts.image.data![2*(256*512+Math.floor(256+4*x))+1]
+  // Count instead of comparing both maps. A difference of a quarter of a million rows would drown the report.
+  let fainter=0,astray=0,added=0,deepest=0,main=0
+  ruts.image.data!.filter((_,i)=>i%rutDepth===0).forEach((now,i)=>{
+    const x=(i%512+.5)/4-64
+    if(now<before[i])fainter++
+    if(now&&!before[i]){added++;deepest=Math.max(deepest,now);if(Math.abs(x)>3.2)astray++}
+    main=Math.max(main,before[i])
+  })
+  assert.equal(fainter,0,'the main wheel paths stay')
+  assert.equal(astray,0,'no wheels beyond the kerb')
+  assert.ok(added>0&&deepest<main*.8,`${added} added, ${deepest} of ${main} deep`)
+  const tread=(x:number)=>ruts.image.data![rutDepth*(256*512+Math.floor(256+4*x))+1]
   assert.equal(tread(0),0)
   for(const side of [-1,1]){
     assert.ok(tread(side*4.55)>150)
     assert.ok(tread(side*3.2)<30)
   }
+})
+
+test('snow keeps clear tracks on a street with few cars too',()=>{
+  const at={x:90,z:70}
+  const deepest=(winter:boolean)=>{
+    const tiles=new Map([['0_0',tile({streets:[row(0,0,2,1,50,320,320)]})]])
+    for(let i=0;i<100&&!wheelTracks(tiles,at,winter);i++){}
+    const middle=rutDepth*256*512
+    return Math.max(...ruts.image.data!.slice(middle,middle+rutDepth*512).filter((_,i)=>i%rutDepth===0))
+  }
+  assert.ok(deepest(false)<70)
+  assert.ok(deepest(true)>110)
 })
 
 test('winter paths reach crossings, platform ends and doors that arrive after the street',()=>{
@@ -232,7 +254,7 @@ test('winter paths reach crossings, platform ends and doors that arrive after th
     for(let i=0;i<100;i++)if(wheelTracks(tiles,at,winter,undefined,walks))return
     assert.fail('wear map did not finish')
   }
-  const path=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+256+4*(x-at.x))+1]
+  const path=(x:number,z:number)=>ruts.image.data![rutDepth*((256+4*(z-at.z))*512+256+4*(x-at.x))+1]
   draw(true)
   assert.ok(path(70,65)>125&&path(70,75)>125)
   assert.equal(path(70,70),0)
@@ -254,7 +276,7 @@ test('winter paths reach crossings, platform ends and doors that arrive after th
 
 test('turns fade at a crossing while the main tyre paths pass through',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
-  const depth=(x:number,z:number)=>ruts.image.data![2*((256+4*(z-at.z))*512+Math.floor(256+4*(x-at.x)))]
+  const depth=(x:number,z:number)=>ruts.image.data![rutDepth*((256+4*(z-at.z))*512+Math.floor(256+4*(x-at.x)))]
   const along=row(4,0,2,1,50,320,320)
   const across=[6,0,2,1,50,0,[4000,7000,320,320,10000,0,0,0]]
   const mark=(...streets:unknown[])=>{

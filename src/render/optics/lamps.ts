@@ -11,10 +11,11 @@ import {closedLight,closedShops,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {cabGlow,overhead,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
+import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'> {
@@ -72,7 +73,7 @@ export interface LightCity {
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3;haze:N
+  high:N;film:N;skyFill:V3;haze:N;water?:Water
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -442,11 +443,14 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
-    cabGlow.value.set(0,0,0,0)
+    darkCar(ctx.below)
     const open=sightline(city)
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
-      if(cabin?.front&&ahead===undefined)overhead(camera.position,u,y,w,reach,watt)
+      if(cabin&&ahead===undefined){
+        if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
+        else passBy(camera.position,u,y,w,watt)
+      }
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?1.52:1),r,g,b,mirrored(u,y,w,ahead),ahead)
@@ -458,7 +462,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(lamps.end())display.initTexture(lamps.picture)
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,ctx.over)
   }
-  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
+  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=wetness(ctx)

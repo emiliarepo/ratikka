@@ -9,14 +9,14 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
-// A zero tint marks the two shoulders that collect snow on bridge spans.
+// The two shoulders collect snow on bridge spans. The groove, the head and its bevels wear like those in the street.
 const bridgeSection = [
-  [.325, .468, -.013, -.013, 0],
-  [.468, .500, -.011, -.011, 0x211d1e],
-  [.500, .510, -.008,  .001, 0x7e736d],
-  [.510, .559,  .001,  .001, 0xb7bdbe],
-  [.559, .567,  .001, -.008, 0x8c9393],
-  [.567, .715, -.011, -.011, 0],
+  [.325, .468, -.013, -.013, 'shoulder'],
+  [.468, .500, -.011, -.011, 'steel'],
+  [.500, .510, -.008,  .001, 'steel'],
+  [.510, .559,  .001,  .001, 'steel'],
+  [.559, .567,  .001, -.008, 'steel'],
+  [.567, .715, -.011, -.011, 'shoulder'],
   [.325, .325, -.013, -.086, 0x5e4d44],
   [.715, .715, -.086, -.011, 0x5b4b42]
 ] as const
@@ -32,29 +32,44 @@ const section = [
   [.612, .612, -.086, -.011]
 ] as const
 
+/** The tag that the shader reads: worn steel and its groove. `use` says from 0 to 1 how many trams polish it. */
+const worn=(use:number)=>-1.4+.4*use
+const WALL=-2,SHOULDER=-3
+
 // Batch has one independent vertex per face corner. Reuse its RGB slot for
 // transverse mm, chainage and a negative tag. Leave indices and normals alone.
-// `use` says from 0 to 1 how many trams polish the rail, and hides behind the point of the tag of the top.
+// `at` moves a place across the rail to where the steel really is. The shader keeps to the full profile.
+function face(batch:Batch,a:LinePose,b:LinePose,from:number,to:number,[l,r,y,h]:readonly [number,number,number,number,...unknown[]],tag:number,
+  at:(p:'a'|'b',l:number)=>number){
+  const wall=l===r
+  const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
+  const i=batch.p.length/3
+  batch.vertex(xyz(a,at('a',l),y),{r:u,g:from,b:tag})
+  batch.vertex(xyz(a,at('a',r),h),{r:v,g:from,b:tag})
+  batch.vertex(xyz(b,at('b',r),h),{r:v,g:to,b:tag})
+  batch.vertex(xyz(b,at('b',l),y),{r:u,g:to,b:tag})
+  batch.i.push(i,i+1,i+2,i,i+2,i+3)
+}
+
 export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean, use=1){
   for(const sign of [-1,1]){
-    const phase=sign<0?37:0
-    const face=(l:number,r:number,y:number,h:number,tag:number)=>{
-      const wall=l===r
-      const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
-      const i=batch.p.length/3
-      batch.vertex(xyz(a,sign*l,y),{r:u,g:from+phase,b:tag})
-      batch.vertex(xyz(a,sign*r,h),{r:v,g:from+phase,b:tag})
-      batch.vertex(xyz(b,sign*r,h),{r:v,g:to+phase,b:tag})
-      batch.vertex(xyz(b,sign*l,y),{r:u,g:to+phase,b:tag})
-      batch.i.push(i,i+1,i+2,i,i+2,i+3)
-    }
+    const phase=sign<0?37:0,at=(_:string,l:number)=>sign*l
     if(bridge){
-      for(const [l,r,y,h,ink] of bridgeSection){
-        if(ink)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
-        else face(l,r,y,h,-3)
+      for(const row of bridgeSection){
+        const [l,r,y,h,ink]=row
+        if(typeof ink==='number')batch.stripe(a,b,sign*l,sign*r,y,ink,h)
+        else face(batch,a,b,from+phase,to+phase,row,ink==='steel'?worn(use):SHOULDER,at)
       }
-    }else for(const [l,r,y,h] of section)face(l,r,y,h,l===r?-2:-1.4+.4*use)
+    }else for(const row of section)face(batch,a,b,from+phase,to+phase,row,row[0]===row[1]?WALL:worn(use),at)
   }
+}
+
+/** One rail of a junction. The head of a blade tapers to a share of its width at either end. */
+export function railHead(batch:Batch,a:LinePose&{blade:number},b:LinePose&{blade:number},sign:number,from:number,to:number,use:number,walls:boolean){
+  const lift=a.blade<1||b.blade<1?.0005:0
+  const at=(end:'a'|'b',l:number)=>sign*(l>.51&&l<.6?.51+(l-.51)*(end==='a'?a:b).blade:l)
+  for(const [l,r,y,h] of section)if(walls||l!==r)
+    face(batch,a,b,from,to,[l,r,y>0?y+lift:y,h>0?h+lift:h],l===r?WALL:worn(use),at)
 }
 
 function grain(){
@@ -76,7 +91,12 @@ function grain(){
 type F=Node<'float'>
 const one=float(1)
 
-export function railFinish(){
+type Finish=ReturnType<typeof createFinish>
+let shared:Finish|undefined
+/** All rails share one steel, on the line, in junctions and on bridges. */
+export const railFinish=()=>shared??=createFinish()
+
+function createFinish(){
   const noise=grain(),wet=number(),snowCover=number(),seen=texture(noise)
   const gloss=property('float','railGloss')
   const ribbon=property('float','railRibbon')

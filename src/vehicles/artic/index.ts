@@ -4,10 +4,10 @@ import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.j
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
-import { driverSeat, panel } from '../desk/console.js';
+import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
 import { wipers, x54Nose } from './cab.js';
-import { articCab } from './console.js';
+import { articPanel, articCab } from './console.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -24,6 +24,8 @@ export interface Instruments {
   doorSide: number;
   time: number;
   weather: string;
+  /** Whether the driver has the wipers on. Without a word from the driver they follow the weather. */
+  wipers: boolean;
   clock: number;
   limit: number;
   wireHeight: number;
@@ -91,13 +93,14 @@ export function* tramSteps({
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
-  materials.glass.userData.deskTip = tip;
-  const desk = low ? null : articCab(x54Nose, { rake: 0.345, bow: 0.196, width: 1.02 }, 1.65);
+  const desk = low ? null : articCab(x54Nose, {
+    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: 0.547, y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
+  }, 1.65);
   if (desk) {
     desk.position.z = tip;
     sections[0].group.add(desk);
   }
-  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
+  const screen = low ? null : dashboard(sections[0].group, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
@@ -133,7 +136,8 @@ export function* tramSteps({
     }
     screen?.refresh(speed, f, state, undefined, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
-    blades?.refresh(state.weather, state.time);
+    desk?.wipe(state.wipers);
+    blades?.refresh(state);
     setLamps(reverse, night);
     daylight.value = 1 - 0.91 * night;
     for (const move of collectors) move(wireHeight);

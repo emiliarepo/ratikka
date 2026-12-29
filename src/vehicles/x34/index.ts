@@ -1,3 +1,4 @@
+import { DASHES } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
@@ -7,9 +8,9 @@ import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
-import { driverSeat, panel } from '../desk/console.js';
+import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
-import { articCab } from '../artic/console.js';
+import { articPanel, articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
@@ -27,7 +28,11 @@ export interface X34 extends Vehicle {
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
-const behind: Behind = { seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55] };
+const behind: Behind = {
+  seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55],
+  fittings: { glass: 1.14, ceiling: 2.62, driver: 3.05, strip: [0.479, 0.041, 2.6], rail: [0.445, 2.35, 1.65], light: 0xffecd0 },
+  row: [0.495, 0.926, DASHES],
+};
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -115,10 +120,12 @@ export function* x34Steps({
     return truck(sections[i].group, materials, z - centres[i], low);
   });
   function cab() {
-    const desk = articCab(x34Nose, { rake: 0.107, bow: 0.156, width: 0.95 }, 1.39);
+    const desk = articCab(x34Nose, {
+      rake: 0.107, bow: 0.156, width: 0.95, blade: { x: 0, y: 1.375, radius: 0.96, from: 0.755, to: 1.665, most: 0.688 },
+    }, 1.39);
     desk.position.z = tip;
     a.add(desk);
-    return { desk, screen: dashboard(a, [0, 0, tip], panel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
+    return { desk, screen: dashboard(a, [0, 0, tip], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
   }
   yield;
   const controls = low ? null : cab();
@@ -161,8 +168,9 @@ export function* x34Steps({
     setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     controls?.screen.refresh(state.speed ?? 0, open, { ...state, line, destination }, undefined, reverse);
-    controls?.wipe(state.weather, state.time);
     if (controls) {
+      controls.wipe(state);
+      controls.desk.wipe(state.wipers);
       controls.desk.follow(state.brake ? -state.brake : state.traction ?? 0, !!state.doors, state.time);
     }
     wire(state.wireHeight ?? spec.collector.nominalHeight);

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Cab, Part } from '../desk/parts.js';
 import type { Train } from '../../travel/session.js';
+import { needsWipers } from '../../core/rounds.js';
 
 type State = Partial<Train> & {weather?:string,wipers?:boolean,reverse?:boolean};
 const keys = ['OVET', 'KELLO', 'SUUNTA', 'PYYHIN', 'HÄTÄ'];
@@ -9,7 +10,6 @@ const unit = (value?:number) => typeof value==='number' && Number.isFinite(value
 /** What the lever, the selectors and the keys of the old desk do. */
 export function controller(cab:Cab, group:T.Object3D) {
   const caster = new T.Raycaster();
-  let mode:'auto'|'off'|'on' = 'auto';
   function pick(ray:T.Ray) {
     const part = cab.pick(ray);
     if (!part) return null;
@@ -22,9 +22,6 @@ export function controller(cab:Cab, group:T.Object3D) {
     }
     return part;
   }
-  function press(part:Part) {
-    if (part.action === 'wiper') mode = mode === 'auto' ? 'off' : mode === 'off' ? 'on' : 'auto';
-  }
   function read(state:State) {
     const reverse = state.reverse;
     const locked = !!state.open || (state.doors??0) > 0 || (state.interlock??0) > 0;
@@ -32,12 +29,10 @@ export function controller(cab:Cab, group:T.Object3D) {
     const effort = brake ? -brake : locked ? 0 : unit(state.traction);
     cab.turn('lever', effort);
     cab.turn('reverse', reverse ? -0.58 : 0.58);
-    cab.turn('wiper', { auto: 0, off: 0.7, on: -0.7 }[mode]);
-    const wiping =
-      state.wipers ?? (mode === 'auto' ? ['rain', 'snow'].includes(state.weather??'') : mode === 'on');
-    return { reverse, locked, effort, wiping, mode };
+    cab.wipe(state.wipers);
+    return { reverse, locked, effort, wiping: state.wipers ?? needsWipers(state.weather) };
   }
-  return { parts:cab.parts, pick, press, update:(part:Part, level:number, value:number) => cab.touch(part, level, value), read };
+  return { parts:cab.parts, pick, update:(part:Part, level:number, value:number) => cab.touch(part, level, value), read };
 }
 export function legends(c:CanvasRenderingContext2D, label:(name:string,x:number,y:number,px:number,color:string,max:number)=>void) {
   c.fillStyle = '#19241f';

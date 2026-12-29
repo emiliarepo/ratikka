@@ -7,20 +7,25 @@ type Kit=CabKit
 
 /** The frame of a screen, with the pane a little below its rim. The screen itself is a mesh of its own. */
 export function bezel(kit:Kit,w:number,h:number){
+  kit.fit('screen')
   kit.use(BLACK,SMOOTH,.2)
   kit.slab(w+.026,h+.026,.011,[[0,-.004,.5],[0,.004],[.0012,.0058],[.0035,.0064],[.0095,.0056],[.0115,.003],[.0125,-.0015,.4]],true)
 }
-/** A lit key in its collar. `sign` names its pictogram. */
+/** A lit key in its collar. `sign` names its pictogram. Without one the whole cap has the colour. */
 export function key(kit:Kit,colour:number,sign?:Region,size=.021){
+  kit.fit('key')
   kit.use(SEAL,SMOOTH)
   kit.block(size+.0065,size+.0065,.0035,.0012,.004)
-  kit.use(BLACK,SMOOTH)
+  if(sign)kit.use(BLACK,SMOOTH)
+  else kit.use(colour,LAMP,.35)
   kit.slab(size,size,.003,[[0,.003,.4],[0,.0085],[.0008,.0096],[.0022,.01],[.003,.0082]])
+  if(!sign)return
   kit.use(colour,LAMP,.35)
-  if(sign)kit.print(0,0,size-.0052,size-.0052,.0097,sign)
+  kit.print(0,0,size-.0052,size-.0052,.0097,sign)
 }
 /** A round push button in a metal ring. */
 export function round(kit:Kit,colour:number,r:number,sign?:Region){
+  kit.fit('button')
   kit.use(METAL,STEEL)
   kit.turned([[r+.004,0,.5],[r+.004,.0022],[r+.0032,.0032],[r+.0008,.0034],[r+.0002,.001,.3]])
   kit.use(colour,LAMP,.5)
@@ -29,6 +34,7 @@ export function round(kit:Kit,colour:number,r:number,sign?:Region){
 }
 /** Pushed with the palm, over a yellow plate. */
 export function mushroom(kit:Kit){
+  kit.fit('emergency')
   kit.use(0xc99a1c,ENAMEL)
   kit.turned([[.029,0,.5],[.029,.0014],[.0284,.002],[.014,.002]])
   kit.use(METAL,STEEL)
@@ -37,6 +43,7 @@ export function mushroom(kit:Kit){
   kit.turned([[.0125,.0112,.3],[.0186,.0118,.4],[.0205,.0138],[.0212,.0172],[.0205,.021],[.0176,.0246],[.0126,.0268],[.0062,.0279],[.0003,.0282]])
 }
 export function knob(kit:Kit,turn:number,r=.0145){
+  kit.fit('knob')
   kit.use(BLACK,SMOOTH,.45)
   kit.turned([[r+.004,0,.5],[r+.004,.003],[r+.0028,.0046],[r,.0056],[r-.0012,.0165],[r-.0025,.018],[.0003,.0184]])
   kit.on([0,0,.0183],0,()=>{
@@ -50,6 +57,7 @@ export function knob(kit:Kit,turn:number,r=.0145){
 }
 /** Rubber bellows, a metal stem and a handle that fits the palm. It turns on `pivot`, below the panel. */
 export function lever(kit:Kit,height:number){
+  kit.fit('lever')
   kit.use(SEAL,RUBBER)
   kit.turned([[.034,0,.5],[.034,.004],[.031,.0055],[.029,.0055,.5],[.0275,.011],[.024,.0125,.45],[.0235,.018],[.0195,.0195,.45],[.0185,.025],[.0145,.0265,.45],[.013,.032],[.0088,.034]])
   kit.use(METAL,STEEL,.6)
@@ -70,6 +78,7 @@ export function lever(kit:Kit,height:number){
 }
 /** A radio receiver in its cradle, with its curled lead going down to `end`. */
 export function handset(kit:Kit,end:Point){
+  kit.fit('handset')
   kit.use(BLACK,SMOOTH)
   kit.block(.056,.128,.016,.003,.01)
   kit.use(0x222426,SMOOTH,.6)
@@ -92,6 +101,7 @@ export function handset(kit:Kit,end:Point){
 }
 /** A paper cup from the kiosk, with its lid and a sleeve. It stands on the frame's ground, up along y. */
 export function cup(kit:Kit){
+  kit.fit('cup')
   kit.on([0,0,0],-Math.PI/2,()=>{
     kit.use(0xb9b2a4,CLOTH)
     kit.turned([[.0262,0,.4],[.0268,.002,.7],[.0298,.032]])
@@ -103,8 +113,18 @@ export function cup(kit:Kit){
     kit.turned([[.0362,.0985,.6],[.0378,.1],[.0382,.1025],[.0374,.1045],[.0352,.1055],[.0346,.112],[.0336,.1132],[.0322,.113],[.0312,.1098],[.0003,.1094]])
   })
 }
+/** The sheet with the times of the shift, under a clip. */
+export function runningSheet(kit:Kit,w=.16,h=.07){
+  kit.fit('sheet')
+  kit.use(0xa9a69b,CLOTH)
+  kit.block(w+.002,h+.002,.0012,.0004,.0015)
+  kit.print(0,0,w,h,.0014,legend.card)
+  kit.use(0x3b3f42,STEEL)
+  kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
+}
 /** Two strips of tape hold a slip of paper that will not lie flat. */
 export function slip(kit:Kit,w:number,h:number,region:Region){
+  kit.fit('slip')
   const [left,bottom,right,top]=region
   kit.use(0xc9bd86,CLOTH)
   kit.sheet(5,4,(i,j)=>[(i/4-.5)*w,(j/3-.5)*h,.0012+.004*(1-j/3)**2*(1+Math.sin(i*2.1)*.4)],false,(i,j)=>[left+(right-left)*i/4,bottom+(top-bottom)*j/3])
@@ -117,6 +137,7 @@ export function screw(kit:Kit){
 }
 /** The key in its plate, scratched by many shifts of missing the hole. */
 export function ignition(kit:Kit){
+  kit.fit('lock')
   kit.use(0x878c8e,STEEL,1)
   kit.block(.046,.046,.0034,.0006,.003)
   kit.print(0,0,.044,.044,.0035,legend.lock)

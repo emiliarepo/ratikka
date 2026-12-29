@@ -1,14 +1,32 @@
 import {CanvasTexture,SRGBColorSpace,type Texture} from 'three'
 import type {Region} from './kit.js'
 
-const WIDE=512,HIGH=256
+const WIDE=512,HIGH=512
 /** The first square stays empty, for all that carries no print. */
 const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w-1)/WIDE,1-(y+1)/HIGH]
 export const legend={
   open:cell(64,0),shut:cell(128,0),bell:cell(192,0),turn:cell(256,0),lamp:cell(320,0),wiper:cell(384,0),sand:cell(448,0),
   warn:cell(0,64),heat:cell(64,64),speak:cell(128,64),light:cell(192,64),stop:cell(256,64),
-  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,128,160,128)
+  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,192,288,64),
+  gauge:cell(0,384,128,128),holes:cell(128,384,128,128),sheet:cell(256,384,96,128),keypad:cell(352,384,64,128)
 }
+/** What is engraved beside the switches of the trains. */
+const words=['VETO','JARRU','OVET','VALOT','KUULUTUS','AJOVALOT','SEIS','RADIO','HÄTÄSEIS','KULKU','VIRTA','PYYHIN','PESIN','LÄMMITYS','KELLO','SUUNTA',
+  'AUKI','KIINNI','OHJAAMO','ÄÄNIMERKKI','KISKOJARRU','VIRVE','AVAIN','208','150','309-D','TURVA','HIEKKA','VARA','TESTI','SOS','JKV'] as const
+export type Word=typeof words[number]
+const plate=(word:Word):readonly [x:number,y:number]=>{
+  const i=words.indexOf(word)
+  return [i%6*85,256+Math.floor(i/6)*20]
+}
+export const label=(word:Word)=>{
+  const [x,y]=plate(word)
+  return cell(x+1,y+1,83,18)
+}
+/** What stands on coloured keys, in dark print. */
+const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS','R','I','II','△','OVET','SEIS','AJO','X'] as const
+export type Mark=typeof marks[number]
+const small=(mark:Mark):readonly [x:number,y:number]=>[416+marks.indexOf(mark)%4*24,384+Math.floor(marks.indexOf(mark)/4)*20]
+export const markOf=(mark:Mark)=>cell(...small(mark),24,20)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -130,19 +148,78 @@ export function legends(){
   }
   text('EI SAA',144,164,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
   text('PAINAA.',146,202,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
-  c.fillStyle='#e9e5d6'
-  c.fillRect(224,128,160,128)
-  c.fillStyle='#2a5d57'
-  c.fillRect(224,128,160,20)
-  text('AJOVUORO',232,144,15,'#eef0ea')
-  for(let i=0;i<9;i++){
-    c.fillStyle=i%2?'#dedac9':'#e9e5d6'
-    c.fillRect(224,150+i*12,160,12)
-    const t=332+i*13
-    text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,232,160+i*12,10,'#2b2e30')
-    c.fillStyle='#575b5c'
-    c.fillRect(268,154+i*12,38+i*29%47,3.5)
-    c.fillRect(356,154+i*12,18,3.5)
+  // The running sheet in millimetres: a head, and two columns of times and stops. Its paper is as grey as paper in the shade, or the sun would wash the print out.
+  c.save()
+  c.translate(224,192)
+  c.scale(1.8,64/70)
+  c.fillStyle='#b4b1a5'
+  c.fillRect(0,0,160,70)
+  c.fillStyle='#1f5c60'
+  c.fillRect(0,0,160,13)
+  text('AJOVUORO',5,10.2,10,'#eef0ea')
+  text('12',155,10.2,10,'#eef0ea','right')
+  for(let i=0;i<10;i++){
+    const x=i<5?5:85,y=16+i%5*10.6,t=332+i*13
+    text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,x,y+8,9,'#17191b')
+    c.fillStyle='#26292b'
+    c.fillRect(x+23,y+1.8,24+i*29%16,5.8)
+    c.fillRect(x+63,y+1.8,8,5.8)
+  }
+  c.restore()
+  c.font='14px Arial, sans-serif'
+  c.fillStyle='#c9ccc6'
+  c.textAlign='center'
+  for(const word of words){
+    const [x,y]=plate(word)
+    c.fillText(word,x+42.5,y+15,79)
+  }
+  c.font='bold 15px Arial, sans-serif'
+  c.fillStyle='#14171a'
+  for(const mark of marks){
+    const [x,y]=small(mark)
+    c.fillText(mark,x+12,y+15,21)
+  }
+  // A gauge of its own, up to 10 bar.
+  c.fillStyle='#d9d8d0'
+  c.fillRect(2,386,124,124)
+  sign(32,416,()=>{
+    for(let i=0;i<=50;i++){
+      const a=Math.PI*(.75+1.5*i/50),far=i%10?i%5?52:49:45
+      c.lineWidth=i%5?1.2:2.4
+      line(far*Math.cos(a),far*Math.sin(a),57*Math.cos(a),57*Math.sin(a))
+      if(i%10===0)text(String(i/5),35*Math.cos(a),35*Math.sin(a)+4.5,13,dark,'center')
+    }
+    text('bar',0,34,11,dark,'center')
+    c.lineWidth=3
+    line(-12*Math.cos(3.9),-12*Math.sin(3.9),46*Math.cos(3.9),46*Math.sin(3.9))
+    arc(0,0,5,0,2*Math.PI,true)
+  },dark)
+  // The holes over a loudspeaker.
+  c.fillStyle='#050606'
+  for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+    const x=(i+(j&1)/2)*9.4,y=j*8.2
+    if(Math.hypot(x,y)>55)continue
+    c.beginPath()
+    c.arc(192+x,448+y,2.6,0,2*Math.PI)
+    c.fill()
+  }
+  // A sheet of the timetable on the same grey paper, and the keys of a telephone.
+  c.fillStyle='#b4b1a5'
+  c.fillRect(256,384,96,128)
+  c.fillStyle='#1f3c52'
+  c.fillRect(262,390,50,7)
+  for(let i=0;i<12;i++){
+    const y=402+i*8.8
+    c.fillStyle=i%4===3?'#7a2a20':'#26292b'
+    c.fillRect(262,y,22+i*17%24,4.4)
+    c.fillRect(314,y,13,4.4)
+    c.fillRect(333,y,13,4.4)
+  }
+  c.fillStyle='#8fa7a0'
+  c.fillRect(358,390,52,40)
+  for(let i=0;i<15;i++){
+    c.fillStyle=i===12?'#a33a2c':i===14?'#3f8a55':'#9ba19f'
+    c.fillRect(359+i%3*18,437+Math.floor(i/3)*14,13,9)
   }
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace

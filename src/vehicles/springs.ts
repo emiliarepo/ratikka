@@ -2,6 +2,7 @@ import {Quaternion,Euler,Vector3,type Object3D} from 'three'
 import {clamp,type Pose} from '../core/route.js'
 import {PIVOT,Suspension,type CarSpec,type Jolt,type Offset,type Path,type Travel} from '../core/suspension.js'
 import {Aboard} from '../core/balance.js'
+import {Straps} from './straps.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
 import {x34Spec} from './x34/spec.js'
@@ -49,15 +50,17 @@ export class Springs{
   readonly car:Suspension
   readonly aboard:Aboard
   private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
-  private readonly straps:readonly (Object3D|undefined)[]
+  private readonly straps:readonly (Straps|undefined)[]
   private moved=false
   constructor(private readonly sections:readonly {group:Object3D;length?:number}[],spec:CarSpec|Stock){
     this.car=new Suspension(typeof spec==='string'?springsOf(spec,sections.map(s=>s.length??0)):spec)
     this.aboard=new Aboard(this.car)
     // Bogies that are made on their own stay on the rails. The others are part of a body, and out of sight below it.
     this.frames=sections.map(({group})=>group.children.filter(o=>o.name==='Bogie').map(object=>({object,rest:object.position.clone()})))
-    this.straps=sections.map(({group})=>group.getObjectByName('Straps'))
-    for(const hanging of this.straps)if(hanging)hanging.matrixAutoUpdate=false
+    this.straps=sections.map(({group})=>{
+      const hanging=group.getObjectByName('Straps')
+      return hanging instanceof Straps?hanging:undefined
+    })
   }
   /** What the wheels ran over in the last step, for whoever makes the sound of it. */
   get jolts():readonly Jolt[]{return this.car.jolts}
@@ -68,7 +71,7 @@ export class Springs{
     for(const frames of this.frames)for(const {object,rest} of frames)object.position.copy(rest)
   }
   /** Show the hand straps to whoever can see them. */
-  hang(shown:boolean){for(const hanging of this.straps)if(hanging)hanging.visible=shown}
+  hang(shown:boolean){for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)}
   rest(){
     this.clear()
     this.car.rest()
@@ -88,11 +91,7 @@ export class Springs{
         object.quaternion.premultiply(turn)
       }
       const hanging=this.straps[i]
-      if(!hanging?.visible)continue
-      // They hang from rails along the car, so one slant holds for all of them. The rear end is built the other way round.
-      const way=Math.cos(hanging.parent?.rotation.y??0),height:number=hanging.userData.height,swing=this.aboard.swing(i),x=way*swing.right,z=way*swing.forward
-      hanging.matrix.set(1,-x,0,x*height, 0,1,0,0, 0,z,1,-z*height, 0,0,0,1)
-      hanging.matrixWorldNeedsUpdate=true
+      if(hanging?.visible)hanging.sway()
     }
   }
   /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */
