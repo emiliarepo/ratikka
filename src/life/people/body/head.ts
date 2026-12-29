@@ -64,7 +64,7 @@ const earless=({hair}:Look)=>hair==='fringe'||hair==='long'||hair==='waves'||hai
 /** The middle of the lips, from the pivot of the head. */
 export const mouthOf=(look:Look):XYZ=>{const [x,y,z]=surface(look,0,.0545,false,true);return [x,y,z-.002]}
 
-export function buildHead(clay:Clay,look:Look,detail:number){
+export function buildHead(clay:Clay,look:Look,detail:number,spare=false){
   const {head:size,face}=look,skin=ink(look.skin),grey=ink(look.hairInk),locksInk=blend(grey,ink(look.hairBase),look.hairLeft)
   const put=([x,y,z]:XYZ):XYZ=>[x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
@@ -360,7 +360,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const x0=divided?Math.sin(part)*.052:0,edge=(a:number)=>hem(Math.atan2(Math.sin(a),Math.cos(a)),Math.round(a/2/Math.PI*many+many)%many)
       if(covered){
         // What comes out from under a hat.
-        if(long||medium)for(let i=0;i<10;i++){
+        if((long||medium)&&!spare)for(let i=0;i<10;i++){
           const a=(1.05+.24*i)*(i%2?1:-1)*1,[x,z]=[Math.sin(a)*.08,-Math.cos(a)*.09]
           add([x,.12,z],[x*2,-1,z*2],.12-edge(a)+.02*chance(i),.019,[.008,.014,.012],i,{free:true})
         }
