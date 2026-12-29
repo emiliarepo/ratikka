@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,PerspectiveCamera,Scene,Vector3,WebGLRenderTarget,OrthographicCamera,type Object3D} from 'three'
 import {createCasters} from '../web/render/optics/distance.js'
+import {createCover} from '../web/render/optics/cover.js'
 import {dryRooms,keepDry,MOST_BODIES} from '../web/render/dry.js'
 import {createStock} from '../web/vehicles/long-distance/models.js'
 import {vehiclesOf} from '../web/vehicles/long-distance/spec.js'
@@ -85,13 +86,33 @@ test('the roof map holds the canopies and bridges of a railway, once',()=>{
   bridges.add(station,fence,deck)
   let paint:((...drawing:unknown[])=>void)|null=null,kept=(_:Object3D)=>true
   const drawn:unknown[]=[]
-  const display={getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
+  const display={adopt(){},getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
     withKeep(keep:typeof kept,draw:()=>void){kept=keep;draw();kept=()=>true},
     renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh&&kept(o))paint?.(o)})}}
-  const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map(),palette:[]})
+  const city={layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map(),palette:[],changed:0}
+  const card=display as unknown as Parameters<typeof createCasters>[0],casters=createCasters(card,city)
   casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[...casters.all(),station,hall],[station,hall])
   assert.deepEqual(drawn,[canopy,deck,hall],'what casts no shadow and is no roof stays out')
   drawn.length=0
   casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),casters.all())
   assert.deepEqual(drawn,[],'the sun map stays as it was')
+
+  const rooms:Group[]=[],eye=new PerspectiveCamera(),cover=createCover(card,casters,layer(),()=>rooms.slice())
+  const frame=()=>{
+    drawn.length=0
+    cover.update(eye,true,true)
+    return drawn
+  }
+  assert.deepEqual(frame(),[deck])
+  assert.deepEqual(frame(),[],'keep the same map while waiting')
+  const roof=new Mesh()
+  roof.castShadow=true
+  city.layers.buildings.add(roof)
+  city.changed++
+  assert.deepEqual(frame(),[roof,deck],'a street loaded while the camera stood still')
+  rooms.push(station)
+  assert.deepEqual(frame(),[roof,canopy,deck],'a station opened without moving the camera')
+  assert.deepEqual(frame(),[])
+  cover.dispose()
+  casters.dispose()
 })
