@@ -171,6 +171,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   daylit:number(),
   /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
   bounced:number(),unaided:number(),
+  /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
+  held:colour(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
@@ -338,7 +340,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.bounced.value=lighting?.eye?clearDay:0
       u.unaided.value=lighting?.eye?0:clearDay*strength
       // An eye closes before a bright sky. Without one hold the sky back from the street, as a graduated filter does.
-      for(const part of [air.top,air.mid])part.multiply(color(0xffffff).lerp(HELD,u.unaided.value))
+      u.held.value.setHex(0xffffff).lerp(HELD,u.unaided.value)
+      for(const part of [air.top,air.mid])part.multiply(u.held.value)
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)

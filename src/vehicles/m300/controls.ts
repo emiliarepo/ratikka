@@ -1,5 +1,5 @@
 import type {MetroStock} from '../metro-stock.js'
-import {BLACK,bezel,handset,key,mushroom,screw} from '../desk/fittings.js'
+import {BLACK,bezel,handset,key,mushroom,runningSheet,screw} from '../desk/fittings.js'
 import {CLOTH,ENAMEL,GRAINED,SMOOTH,type CabKit} from '../desk/kit.js'
 import {legend,type Word} from '../desk/legends.js'
 import type {DeskAction} from '../desk/parts.js'
@@ -98,10 +98,7 @@ function m200(kit:CabKit,desk:Desk){
     desk.flat(1.06*Math.sin(a),.905+j*.058+.55*(1-Math.cos(a)),()=>button(kit,work[i+' '+j],()=>ringed(kit,colours[(j*2+i)%5],.0145)))
   }
   desk.flat(.1,1.035,()=>emergency(kit))
-  desk.flat(-.1,1.03,()=>{
-    kit.use(0xe9e5d6,CLOTH)
-    kit.print(0,0,.09,.066,.0015,legend.card)
-  })
+  desk.flat(-.1,1.03,()=>runningSheet(kit,.14,.062))
   desk.flat(.36,1.03,()=>{
     quadrant(kit,.112,.2)
     controller(kit,0x9ebdce)

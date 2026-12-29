@@ -165,6 +165,9 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     streetSun.clip.value=shadow.matrix
     streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
+    // The filter sits before the lens. What a window mirrors never went through it.
+    const {r,g,b}=sky.u.held.value
+    for(const {value} of [tones.skyMid,tones.skyTop])value.setRGB(value.r/r,value.g/g,value.b/b)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
     let distance=75**2,inside=false

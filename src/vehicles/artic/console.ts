@@ -1,6 +1,7 @@
-import {cabKit,CLOTH,GRAINED,LAMP,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
+import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
-import {BLACK,GREY,METAL,cup,handset,ignition,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
+import {BLACK,GREY,cup,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip} from '../desk/fittings.js'
+import {consoles} from '../desk/knees.js'
 import {legend} from '../desk/legends.js'
 import {tile} from '../desk/switches.js'
 import {cabMesh} from '../desk/trim.js'
@@ -65,19 +66,39 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   push('reverse',-.537,.7,()=>key(kit,0x26292b,legend.turn,.027))
   push('bell',-.537,.26,()=>key(kit,0x26292b,legend.bell,.027))
   desk.on(-.88,.55,()=>slip(kit,.062,.037,legend.slip))
-  // The scale beside the slot of the lever.
-  desk.on(-.585,.5,()=>{
-    kit.use(BLACK,GRAINED)
-    kit.print(0,0,.032,.1,.0006,legend.scale)
+  const knees=consoles(kit,desk,GREY,nose.floor)
+  kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125],tall:knees.frame(-.345,1.06,.1,.06)},()=>lever(kit,.125),
+    // The scale beside the slot of the lever.
+    ()=>kit.on([.062,.017,.0014],-.067,()=>{
+      kit.use(BLACK,GRAINED)
+      kit.print(0,0,.032,.1,.0006,legend.scale)
+    },.237)),.1)
+  // The arm lies on a pad on the left, behind a row of keys. On the right the keys for the stops are within reach of the hand.
+  knees.on(-.34,1.165,()=>{
+    kit.use(BLACK,RUBBER,.5)
+    kit.block(.17,.28,.0035,.0012,.012)
   })
-  kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125]},()=>lever(kit,.125)),.1)
+  for(const [i,sign] of [legend.warn,legend.heat,legend.speak].entries())knees.on(-.395+i*.055,.985,()=>key(kit,0x26292b,sign,.036))
+  knees.on(.342,1.085,()=>{
+    kit.use(BLACK,SMOOTH)
+    kit.block(.178,.235,.003,.0008,.007)
+    const reach=(i:number,j:number,draw:()=>void,action?:'doors'|'bell'|'reverse')=>kit.on([(i-1)*.055,(1.5-j)*.055,.003],0,()=>action?kit.control(action,{travel:[0,0,-.0022]},draw):draw())
+    reach(0,0,()=>round(kit,green,.017,legend.open),'doors')
+    reach(1,0,()=>round(kit,amber,.017))
+    reach(2,0,()=>round(kit,red,.017,legend.shut),'doors')
+    reach(0,1,()=>key(kit,0x26292b,legend.bell,.036),'bell')
+    reach(1,1,()=>key(kit,0x26292b,legend.turn,.036),'reverse')
+    reach(2,1,()=>key(kit,0x26292b,legend.sand,.036))
+    for(const [i,turn] of [-.6,.4].entries())reach(i,2,()=>knob(kit,turn,.0175))
+    reach(2,2,()=>key(kit,0x26292b,legend.light,.036))
+    for(const [i,colour] of [white,amber,white].entries())reach(i,3,()=>key(kit,colour,undefined,.034))
+  })
   kit.on([-.9,1.36,.6],0,()=>cup(kit),.7)
-  // The shift card lies on the ledge below the screens.
-  kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{
-    kit.use(0xe9e5d6,CLOTH)
-    kit.print(0,0,.09,.066,.001,legend.card)
-    kit.use(METAL,STEEL)
-    kit.on([0,.03,.0015],0,()=>kit.block(.026,.007,.0022,.0007))
+  // The running sheet lies on a mat on the ledge below the screens.
+  kit.on([0,1.3422,.907],-Math.PI/2+.1,()=>{
+    kit.use(BLACK,RUBBER)
+    kit.block(.62,.076,.0016,.0005,.004)
+    kit.on([-.06,0,.0016],0,()=>runningSheet(kit))
   })
   return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]})
 }

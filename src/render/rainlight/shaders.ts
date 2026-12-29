@@ -179,7 +179,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
+  const env=seenIn(street,skyAt(tones,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
@@ -210,7 +210,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   if(!initialLevel.compact)If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
     // Broken water throws the light of the place back in all directions.
     const burst=crowns(grains,p,view,u.t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint)))
-    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(u,vec3(0,1,0)).mul(.18)),burst.mul(.72)))
+    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.72)))
   })
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
