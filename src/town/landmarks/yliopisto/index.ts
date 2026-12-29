@@ -237,7 +237,8 @@ export function createYliopisto(parts:StationParts=new Set()){
   }
   const length=faces.reduce((n,f)=>n+f.w,0)
   const arch=(x: number,r: number,h: number)=>h*Math.max(0,1-(x/r)**2)
-  const sill=(s: number)=>Math.max(4+arch(s-47.6,9.8,13.3),7.4+arch(s-25,7.4,11.4),s<35?7.4:4)
+  // Beside its arches the brick goes down into the pavement, which is lower on Kaisaniemenkatu.
+  const sill=(s: number)=>s<35?7.4+arch(s-25,7.4,11.4):4+arch(s-47.6,9.8,13.3)
   const crown=(s: number)=>31.69-arch(s-35,15.4,17.2)
   function patch(a: number,b: number,y: number,h: number,o: number,c: number){
     quad(facade(a,y,o),facade(b,y,o),facade(b,h,o),facade(a,h,o),c)
