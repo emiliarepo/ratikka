@@ -9,7 +9,7 @@ import {INSIDE} from '../fleet.js'
 import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
 import {button} from '../../ui/art.js'
 import {createDaySound,type DaySound} from '../../audio/day.js'
-import {limitedMemory} from '../../render/levels.js'
+import {overlooked} from '../../render/levels.js'
 import {fairSky} from '../../render/passing.js'
 import {Film,films} from './film.js'
 import {DAY,LENGTH,Pace,TURN} from './pace.js'
@@ -36,9 +36,9 @@ const smooth=(x:number)=>{const t=clamp(x,0,1);return t*t*(3-2*t)}
 const between=(rate:number,from:number,to:number)=>smooth(Math.log(Math.max(rate,1e-3)/from)/Math.log(to/from))
 const chance=(id:string)=>{let h=7;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296}
 
-// A phone has no memory to spare for a film of a minute.
-const filmed=()=>!limitedMemory&&films()
-const controls=()=>`<nav aria-label="Time-lapse">${button('day','Return to journey','back','text')}${filmed()?button('film','Save the film','share'):''}</nav>`
+/** A film of a minute waits in memory until it is saved, so only the larger steps have one. */
+const filmed=({level}:Stage)=>!level.compact&&films()
+const controls=(stage:Stage)=>`<nav aria-label="Time-lapse">${button('day','Return to journey','back','text')}${filmed(stage)?button('film','Save the film','share'):''}</nav>`
 
 /** A whole day of the city in a minute, from the seat of the player and back into it. The journey stands still meanwhile. */
 export class Day extends Bird {
@@ -79,7 +79,7 @@ export class Day extends Bird {
     const {stage,game}=player,eye=stage.camera,{position}=eye,q=eye.quaternion.clone(),gaze=eye.getWorldDirection(position.clone())
     const yaw=Math.atan2(gaze.x,-gaze.z),pitch=Math.asin(clamp(gaze.y,-1,1)),view=eye.view?.enabled?eye.view:undefined
     const inside=!before&&!game.walking&&INSIDE.includes(game.view)
-    super(player,controls())
+    super(player,controls(stage))
     this.node.classList.add('day')
     if(before)before.node.hidden=true
     this.wake()
@@ -101,18 +101,18 @@ export class Day extends Bird {
       const runs=stage.table.runs[key][mod(Math.floor(game.clock/DAY),7)].length
       if(runs)for(let s=0;s<route.length;s+=250){const p=route.pose(s);lines.push(p.x,p.z,runs)}
     }
-    const {fleet}=stage,room=roomFor(stage.level.tiles.coarse)
+    const {fleet}=stage,room=roomFor(overlooked(stage.level.tiles).coarse)
     this.way=new Way({eye:start,clearance:stage.lens.clearance,...inside&&fleet.player?{walls:around(fleet.player.group,start),people:fleet.passengers}:{}},
       compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05},room.back,Math.atan(WIDTH*eye.aspect)),room,start.y-(relief(start.x,start.z)??start.y))
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,this.exposure)
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
     // The streets around the player stay as they are, so that nothing has to be built again for the way home.
-    stage.city.heart={x:position.x,z:position.z}
+    stage.city.overlook(position,gaze)
     const shown:Session=Object.create(game)
     this.hours={shown,aboard:inside,street:1,drawn:()=>this.reel?.take(this.t)}
     void this.listen().then(sound=>{
-      if(filmed()&&stage.lens.bird===this)this.reel=new Film(stage.display.domElement,this.title(),sound)
+      if(filmed(stage)&&stage.lens.bird===this)this.reel=new Film(stage.display.domElement,this.title(),sound)
     })
   }
   /** The light of all lines and roads, bit by bit while the camera leaves. */
@@ -125,7 +125,7 @@ export class Day extends Bird {
     yield
     const net=stage.life.traffic?.flow.net
     if(!net)return
-    this.roads=createRoadLight(lanes(net,x,z,limitedMemory?3600:6500,stage.relief),stage.sky.u)
+    this.roads=createRoadLight(lanes(net,x,z,stage.level.compact?3600:6500,stage.relief),stage.sky.u)
     stage.scene.add(this.roads.mesh)
     this.roads.mesh.visible=false
   }
@@ -194,6 +194,7 @@ export class Day extends Bird {
       const until=performance.now()+5
       while(!this.made&&(rate>1||performance.now()<until))this.made=!!this.making.next().done
     }
+    this.player.stage.city.raiseSkyline(4)
     this.film(dt,before,gone,rate)
     this.traffic(gone,rate)
     this.hear(rate)
@@ -256,7 +257,7 @@ export class Day extends Bird {
     ;[this.x,this.y,this.z]=[x,y,z]
     stage.sky.u.cloudPhase.value=this.clouds
     stage.life.blur=undefined
-    stage.city.heart=undefined
+    stage.city.overlook()
     this.over.abort()
     clearTimeout(this.rest)
     void this.reel?.end()

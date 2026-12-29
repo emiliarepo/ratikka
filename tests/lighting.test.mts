@@ -571,3 +571,9 @@ test('a look over the city sees farther by day and takes in more light of its la
   assert.equal(at(1,over)[2]>2,true)
   assert.deepEqual(at(16.5),[haze,air,1])
 })
+
+test('the light on open ground follows the sun, and snow at night still has some',()=>{
+  const lit=(time:SkyTime)=>{sample(time,post);const {r,g,b}=u.open.value;return r*.3+g*.55+b*.15}
+  const noon=lit(day),evening=lit({...day,hour:21}),night=lit({season:'winter',weather:'clear',hour:21,time:10})
+  assert.ok(noon>3*evening&&evening>2*night&&night>.05,`${noon} ${evening} ${night}`)
+})

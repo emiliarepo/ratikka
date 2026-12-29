@@ -1,4 +1,4 @@
-import type {Level} from '../render/levels.js'
+import {overlooked,type Level} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -580,9 +580,17 @@ export class CityView {
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
-  /** The place that stays in detail while the eye is far above. */
-  heart?:Position
-  private lod(){return this.recording??this.level.tiles}
+  /** The place that stays in detail while the eye is far above, and how far the city stands around it. */
+  private heart?:Position&{readonly tiles:Level['tiles']}
+  private lod(){return this.recording??this.heart?.tiles??this.level.tiles}
+  /** Shows the whole city around a place to an eye far above, or follows the eye again. */
+  overlook(at?:Position,towards:Position={x:0,z:0}){
+    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles)}
+    const {x,z}=at??this.origin
+    this.select(x,z,towards.x,towards.z,1.5)
+  }
+  /** Builds more of the skyline for some milliseconds. */
+  raiseSkyline(budget:number){this.horizon.pump(budget,1)}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
     this.origin={x,z}

@@ -1,15 +1,18 @@
 import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,RGFormat} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {Discard,Fn,abs,attribute,cameraPosition,float,floor,fract,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {burning} from '../../render/lit-windows.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
 import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
+type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'>
+
 /** One grid beyond the individual ground patches. Snap it to the survey,
  * so the distant banks stay still as the eye moves. */
-export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:ReturnType<typeof terrainKit>){
+export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>){
   const step=land.step*4,half=84,n=half*2+1
   // Sample the nearby islands every 32 metres, the middle distance
   // every 64 and the outer districts every 128.
@@ -91,7 +94,7 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
       select(id.equal(4),vec3(.26,.23,.20),vec3(.31,.30,.264)))
     const tint=mix(cover,mix(vec3(.18,.205,.175),vec3(.052,.109,.09),wood),smoothstep(1450,1900,d))
     const bank=smoothstep(.15,4,positionWorld.y)
-    return mix(tint,vec3(.65,.72,.76),u.snow.mul(.74)).mul(bank.mul(.62).add(.38)).mul(float(1).sub(u.night.mul(.97)))
+    return mix(tint,vec3(.65,.72,.76),u.snow.mul(.74)).mul(bank.mul(.62).add(.38)).mul(u.open)
   })()
   const paint=steady(m,relief,coverage,horizonMap),group=new Group()
   const pieces=sizes.map((size,i)=>{
@@ -124,30 +127,33 @@ const MOST=40000
 
 /** One roof per occupied cell, using its tallest building. The survey
  * takes over again before the eye can distinguish individual windows. */
-function districts(land:FarGround,width:number,height:number,radius:ReturnType<typeof number>,u:Pick<SkyUniforms,'night'|'snow'>){
+function districts(land:FarGround,width:number,height:number,radius:ReturnType<typeof number>,u:Sky){
   const step=land.step*4,data=land.hills,[west,north]=land.bounds
   // Each strip has a solid foot and a broken top. Adjacent strips overlap
-  // across a wood. A roof uses the same vertices with a straight top.
+  // across a wood. A roof uses the same vertices with a straight top, and two more behind it.
   function room(count:number){
     const g=new InstancedBufferGeometry()
     // Not shared. The graphics card lets go of all that a shape has when it grows.
-    g.setIndex([0,2,1,1,2,3])
-    g.setAttribute('position',new BufferAttribute(new Float32Array([-.5,0,0,-.5,1,0,.5,0,0,.5,1,0]),3))
+    g.setIndex([0,2,1,1,2,3,1,3,4,4,3,5])
+    g.setAttribute('position',new BufferAttribute(new Float32Array([-.5,0,0,-.5,1,0,.5,0,0,.5,1,0,-.5,1,1,.5,1,1]),3))
     g.setAttribute('block',new InstancedBufferAttribute(new Float32Array(count*4),4))
     return everywhere(g)
   }
   const m=new MeshBasicNodeMaterial({side:DoubleSide}),block=attribute<'vec4'>('block','vec4')
-  const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette')
+  const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette'),size=varyingProperty('vec2','blockSize')
   m.positionNode=Fn(()=>{
     const ray=cameraPosition.xz.sub(block.xz),d=length(ray)
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
     const tree=block.w.lessThan(0)
     const nearTree=block.w.lessThan(-64)
     const show=smoothstep(radius.sub(75),radius.add(90),d).mul(smoothstep(select(nearTree,1740,4300),select(nearTree,2040,5000),d).oneMinus())
-    local.assign(vec4(positionLocal.xy,seed,block.w))
-    const y=block.y.sub(3).add(positionLocal.y.mul(abs(block.w).sub(select(nearTree,64,0)).add(3)).mul(show))
+    // The roof goes on above the front, from one to two.
+    local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
+    size.assign(vec2(select(tree,seed.mul(11).add(20),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))
+    const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show))
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
-    const xz=block.xz.add(side.mul(positionLocal.x).mul(seed.mul(11).add(select(tree,20,14))))
+    // A house is as deep as it is wide, and always turns its front to the eye.
+    const xz=block.xz.add(side.mul(positionLocal.x).mul(size.x)).add(vec2(side.y,side.x.negate()).mul(positionLocal.z.sub(.5)).mul(select(tree,0,size.x)))
     const sky=positionLocal.y.mul(.72).add(.31)
     const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
     const wall=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
@@ -163,13 +169,20 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     const edge=random.mul(.27).add(.73).sub(crown.mul(crown).mul(.31))
     Discard(tree.and(local.y.greaterThan(edge)))
     const roof=select(local.y.greaterThan(.85),vec3(.105,.114,.118),shade)
-    const paint=select(tree,shade.mul(random.mul(.4).add(.82)),roof)
-    return mix(paint,vec3(.54,.57,.60),u.snow.mul(.68)).mul(float(1).sub(u.night.mul(.97)))
+    const paint=select(tree,shade.mul(random.mul(.4).add(.82)),roof).toVar()
+    // Rows of windows, which melt into an even tone before they are finer than a pixel.
+    const at=vec2(local.x.add(.5),local.y).mul(size).div(vec2(3.4,3.2)).toVar(),span=fwidth(at).toVar()
+    const wall=select(tree.or(local.y.greaterThan(.85)).or(at.y.lessThan(1)),0,1).toVar(),fine=smoothstep(.5,1.1,max(span.x,span.y)).oneMinus()
+    const sill=vec2(.23,.28).sub(abs(fract(at).sub(.5))).div(max(span,.001)).add(.5).clamp(0,1),glass=mix(float(.26),sill.x.mul(sill.y),fine).mul(wall).toVar()
+    paint.assign(mix(paint,vec3(.085,.12,.15),glass.mul(.6)))
+    paint.assign(mix(paint,vec3(.7,.74,.78),u.snow.mul(select(tree.or(local.y.greaterThan(1)),.74,.2))))
+    const home=fract(dot(floor(at),vec2(.27123,.318716)).add(seed.mul(7.3))),lamp=mix(u.awake.x.mul(.2),burning(home,u.night,u.awake.x).mul(smoothstep(.72,.86,home)),fine)
+    return paint.mul(u.open).add(vec3(.69,.406,.19).mul(lamp.mul(glass).mul(u.night).mul(u.shutter)))
   })()
   const paint=steady(m)
   const pieces=Array.from({length:WEDGES},(_,i)=>{
-    // A block is up to 31 m wide.
-    const piece=new Wedge(room(0),paint,i,20)
+    // A block is up to 31 m wide, and its roof as deep.
+    const piece=new Wedge(room(0),paint,i,24)
     piece.renderOrder=12
     piece.name='Kaupunkikuva'
     return piece
