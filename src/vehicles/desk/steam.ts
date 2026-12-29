@@ -8,7 +8,7 @@ import {tones,windowSun} from '../../render/rainlight/shaders.js'
 import {eye,lampLight} from './light.js'
 
 /** Half the width of the picture of the steam and its height, in metres. */
-const WIDE=.045,HIGH=.2
+const WIDE=.045,HIGH=.24
 /** How much of it there is, and how long it has risen, in seconds. */
 const heat=number(0),risen=number(0)
 const wisps=Fn(()=>{
@@ -17,8 +17,8 @@ const wisps=Fn(()=>{
   const bend=grain(vec2(up.mul(2.6).sub(risen.mul(.55)),3.5)).sub(.5).mul(up).mul(.05).add(grain(vec2(up.mul(7).sub(risen.mul(1.3)),8.5)).sub(.5).mul(up.sqrt()).mul(.016))
   const off=at.x.sub(bend).toVar(),wide=mix(.015,.026,up)
   const threads=grain(vec2(off.mul(150).add(up.mul(3)),up.mul(5).sub(risen.mul(1.5)))).mul(.65).add(grain(vec2(off.mul(330).add(40),up.mul(9).sub(risen.mul(2.1)))).mul(.35))
-  const much=exp(off.div(wide).pow(2).negate()).mul(smoothstep(.32,.85,threads)).mul(smoothstep(0,.12,up)).mul(float(1).sub(up).pow(1.3)).mul(smoothstep(WIDE,WIDE*.7,abs(at.x)))
-  const light=vec3(tones.horizon).mul(.11).add(vec3(.13,.1,.07).mul(windowSun)).mul(mix(.04,1,openSky)).add(lampLight().mul(.008)).add(.0016)
+  const much=exp(off.div(wide).pow(2).negate()).mul(smoothstep(.28,.76,threads)).mul(smoothstep(0,.12,up)).mul(float(1).sub(up).pow(1.3)).mul(smoothstep(WIDE,WIDE*.7,abs(at.x)))
+  const light=mix(vec3(tones.horizon),vec3(tones.horizon.y),.6).mul(.21).add(vec3(.22,.18,.13).mul(windowSun)).mul(mix(.04,1,openSky)).add(lampLight().mul(.014)).add(.003)
   return light.mul(much).mul(heat)
 })
 

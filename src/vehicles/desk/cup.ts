@@ -32,15 +32,15 @@ export const mug:Vessel={foot:.0352,full:.063,wide:.033,draw(kit){
 /** What lies beside a cup that was spilt: to which side and from how much of a cup on, where, in metres to the right and ahead, and how wide.
  * The cup hides what is ahead of it, so those drops lie more to the sides. */
 const drops:readonly (readonly [side:number,after:number,x:number,y:number,r:number])[]=[
-  [0,0,-.056,.03,.0095],[0,.018,.061,.036,.0075],[0,.06,.079,.054,.0115],[0,.12,-.082,.05,.006],[0,.2,-.066,.068,.012],[0,.3,.1,.03,.0065],
-  [1,0,.066,.002,.01],[1,.04,.088,-.014,.006],[1,.12,.106,.012,.012],[2,0,.014,-.063,.012],[2,.04,-.02,-.078,.0065],[2,.12,.036,-.09,.009],
-  [3,0,-.067,-.006,.0105],[3,.04,-.092,.01,.006],[3,.12,-.11,-.018,.012]
+  [0,0,-.055,.031,.0125],[0,.018,.06,.034,.0055],[0,.06,.086,.05,.0042],[0,.06,-.085,.046,.0048],[0,.12,.068,.058,.0135],[0,.2,-.1,.026,.003],[0,.3,.104,.03,.0034],
+  [1,0,.066,.002,.011],[1,.04,.09,-.014,.0045],[1,.12,.108,.01,.0075],[2,0,.014,-.063,.012],[2,.04,-.02,-.08,.005],[2,.12,.036,-.09,.0075],
+  [3,0,-.067,-.006,.011],[3,.04,-.093,.008,.0045],[3,.12,-.11,-.018,.0075]
 ]
 /** Coffee lies over the running sheet too, which is this thick. */
 const OVER=.0028
 function spills(kit:Kit,wide:number,room:number){
-  const n=initialLevel.compact?7:11
-  kit.use(0x4e2d13,SMOOTH,.35)
+  const n=initialLevel.compact?9:14
+  kit.use(0x2c1a0e,SMOOTH,.35)
   const at=(x:number,y:number,draw:()=>void,side?:number,after=0)=>kit.on([x,y*room,OVER],0,()=>kit.stain(draw,side,after))
   // It runs down the holder and round its foot, but not all the way.
   at(0,0,()=>kit.sheet(n*2+3,3,(i,j)=>{
@@ -49,8 +49,8 @@ function spills(kit:Kit,wide:number,room:number){
   }))
   // Its edge is where most of the coffee dries.
   for(const [side,after,x,y,r] of drops)at(x,y,()=>kit.sheet(n,3,(i,j)=>{
-    const a=i*2*Math.PI/n,far=r*[1,.8,.02][j]*(1+.16*Math.sin(a*2+x*90)+.1*Math.sin(a*3+y*70))
-    return [far*Math.cos(a),far*Math.sin(a),0,[1.3,.85,.95][j]]
+    const a=i*2*Math.PI/n,far=r*[1,.8,.02][j]*(1+.11*Math.sin(a*2+x*90)+.05*Math.sin(a*3+y*70))
+    return [far*Math.cos(a),far*Math.sin(a),0,[1.35,.85,.95][j]]
   },true),side,after)
 }
 /** The driver's cup in its holder, full of coffee that tilts, spills and stains the desk around it. It stands at `tall` in a picture taller than wide.
