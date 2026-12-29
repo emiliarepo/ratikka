@@ -207,13 +207,23 @@ test('a grass bed keeps two worn shoulders without the joints of a paved track',
   assert.ok(stripe(0)>stripe(2)&&stripe(2)===0)
 })
 
-test('winter adds a trodden path beyond each kerb without changing the carriageway',()=>{
+test('winter adds a trodden path beyond each kerb, and only shallower wheel paths between them',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
   finishTracks(tiles,at)
   const before=ruts.image.data!.filter((_,i)=>i%2===0)
   for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
-  assert.deepEqual(ruts.image.data!.filter((_,i)=>i%2===0),before)
+  // Count instead of comparing both maps. A difference of a quarter of a million rows would drown the report.
+  let fainter=0,astray=0,added=0,deepest=0,main=0
+  ruts.image.data!.filter((_,i)=>i%2===0).forEach((now,i)=>{
+    const x=(i%512+.5)/4-64
+    if(now<before[i])fainter++
+    if(now>before[i]){added++;deepest=Math.max(deepest,now);if(Math.abs(x)>3.2)astray++}
+    main=Math.max(main,before[i])
+  })
+  assert.equal(fainter,0,'the main wheel paths stay')
+  assert.equal(astray,0,'no wheels beyond the kerb')
+  assert.ok(added>0&&deepest<main*.8,`${added} added, ${deepest} of ${main} deep`)
   const tread=(x:number)=>ruts.image.data![2*(256*512+Math.floor(256+4*x))+1]
   assert.equal(tread(0),0)
   for(const side of [-1,1]){
