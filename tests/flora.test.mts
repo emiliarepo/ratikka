@@ -41,7 +41,7 @@ async function snapshot(plants:readonly Plant[]){
   try {
     await upload()
     let count=0
-    for(const level of [0,1,2]){
+    for(const level of [0,2] as const){
       const group=flora.makeTile(plants,level)
       for(const mesh of group.children){
         assert.ok(mesh instanceof InstancedMesh)
@@ -63,7 +63,7 @@ async function snapshot(plants:readonly Plant[]){
       group.userData.dispose()
       assert.equal(group.children.length,0)
     }
-    assert.ok(count>=21)
+    assert.ok(count>=14)
     for(const season of ['winter','spring','autumn','summer'] as const){
       const {version}=map
       flora.update({season,time:31.3,wind:.59})
@@ -105,7 +105,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'3a0c64751f499f5fa9aa8da4ec2d417df072de382ed160f55f335c6fa2847782')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'f130c3a4d9daa3b8fa37474da9fa6cec69da64d1fd187c7e7a4f12d160629929')
 })
 
 test('a sunlit broadleaf tip stays green and wood keeps its colour',()=>{
@@ -150,24 +150,11 @@ test('bare crowns switch once and evergreens keep the continuous fade',()=>{
   assert.equal(previous,1)
 })
 
-test('crown layers have distinct depth and the background stays a single quad',()=>{
-  const mid=distant(true),far=distant(false)
-  assert.equal(mid.attributes.position.count,12)
-  assert.equal(far.attributes.position.count,4)
-  const cells=new Set<number>()
-  for(const g of [mid,far]){
-    const {position,uv}=g.attributes
-    for(let i=0;i<position.count;i+=4){
-      const cell=(j:number)=>Math.floor(uv.getX(j)*2)+2*Math.floor(uv.getY(j)*2)
-      cells.add(cell(i))
-      for(let j=i;j<i+4;j++){
-        assert.equal(position.getZ(j),position.getZ(i))
-        assert.equal(cell(j),cell(i))
-      }
-    }
-  }
-  assert.equal(cells.size,4)
-  assert.deepEqual([0,4,8].map(i=>Math.sign(mid.attributes.position.getZ(i))),[1,0,-1])
+test('a far tree is a single quad with an upright picture',()=>{
+  const {position,uv}=distant().attributes
+  assert.equal(position.count,4)
+  assert.deepEqual([0,2].map(i=>position.getY(i)),[0,1])
+  assert.ok(uv.getY(2)>uv.getY(0)&&uv.getX(1)>uv.getX(0))
 })
 
 test('woody plants keep their root and valid tapered branch indices',()=>{
