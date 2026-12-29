@@ -1,4 +1,6 @@
+import {initialLevel} from '../../render/levels.js'
 import type {TrainStock} from '../train-type.js'
+import {coffee,mug,paperCup,type Vessel} from '../desk/cup.js'
 import {BLACK,METAL,SEAL,bezel,handset,knob,mushroom,rim,screw,slip} from '../desk/fittings.js'
 import {CLOTH,ENAMEL,GRAINED,LAMP,RUBBER,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
 import {legend,type Mark} from '../desk/legends.js'
@@ -235,7 +237,7 @@ function sm5(kit:CabKit,desk:Desk){
       kit.on([0,-.02,0],0,()=>controller(kit))
     })
   })
-  flat(.15,.895,()=>reverser(kit))
+  flat(.125,1.052,()=>reverser(kit))
   flat(.215,.9,()=>paddles(kit,[-.3]))
   flat(.275,.9,()=>{
     lock(kit)
@@ -272,7 +274,7 @@ function sm7(kit:CabKit,desk:Desk){
     word(kit,0,-.027,'VIRVE',.032)
   })
   flat(.045,1,()=>sheet(kit,.12,.14))
-  flat(.19,.9,()=>reverser(kit))
+  flat(.172,1.045,()=>reverser(kit))
   flat(.29,1,()=>{
     quadrant(kit,.1,.2)
     controller(kit)
@@ -281,6 +283,9 @@ function sm7(kit:CabKit,desk:Desk){
   flat(.485,.97,()=>emergency(kit))
   rests(kit,desk,[.47],1.066,.13,.08)
 }
+type Place=readonly [x:number,z:number]
+/** Where there is room for a cup between the switches. */
+const cups:Record<TrainStock,readonly [vessel:Vessel,wide:Place,tall?:Place]>={sm2:[mug,[.44,.915],[.235,1.055]],sm4:[paperCup,[-.15,.98]],sm5:[paperCup,[.125,.955]],sm7:[paperCup,[.172,.95]]}
 const layouts:Record<TrainStock,(kit:CabKit,desk:Desk)=>void>={sm2,sm4,sm5,sm7}
 /** The instruments of a train in their frames, and all the switches of its desk. */
 export function trainControls(stock:TrainStock,kit:CabKit,desk:Desk){
@@ -300,4 +305,8 @@ export function trainControls(stock:TrainStock,kit:CabKit,desk:Desk){
     })
   }
   layouts[stock](kit,desk)
+  // Of the trains, a phone has a cup only in the Sm2.
+  if(initialLevel.compact&&stock!=='sm2')return
+  const [vessel,wide,tall]=cups[stock]
+  coffee(kit,vessel,desk.spot(...wide),tall&&desk.spot(...tall),.8)
 }

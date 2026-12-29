@@ -2,6 +2,7 @@ import {Matrix4,Quaternion,Euler,Vector3,type Object3D} from 'three'
 import {clamp,type Pose} from '../core/route.js'
 import {PIVOT,Suspension,type CarSpec,type Jolt,type Offset,type Path,type Travel} from '../core/suspension.js'
 import {Aboard} from '../core/balance.js'
+import type {Coffee} from '../core/coffee.js'
 import type {LooseThings} from './desk/loose.js'
 import {Straps} from './straps.js'
 import type {Trackbed} from '../core/trackbed.js'
@@ -53,6 +54,7 @@ export class Springs{
   private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
   private readonly straps:readonly (Straps|undefined)[]
   private moved=false
+  private coffee?:Coffee
   constructor(private readonly sections:readonly {group:Object3D;length?:number}[],spec:CarSpec|Stock){
     this.car=new Suspension(typeof spec==='string'?springsOf(spec,sections.map(s=>s.length??0)):spec)
     this.aboard=new Aboard(this.car)
@@ -86,6 +88,17 @@ export class Springs{
     loose.way=Math.sign(elements[10])
     loose.along=-elements[14]
     this.car.loads.add(loose)
+  }
+  /** Stand the cup of whoever drives at the end of the car that they look out of. */
+  serve(coffee:Coffee|undefined,last=false){
+    if(coffee!==this.coffee){
+      if(this.coffee)this.car.loads.delete(this.coffee)
+      if(coffee)this.car.loads.add(coffee)
+      this.coffee=coffee
+    }
+    if(!coffee)return
+    coffee.body=last?this.car.bodies.length-1:0
+    coffee.along=(last?-1:1)*(this.car.bodies[coffee.body].length/2-.8)
   }
   rest(){
     this.clear()

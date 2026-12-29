@@ -3,6 +3,7 @@ import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
 import {heldUpright} from './sight.js'
 import {Limb,grasps,tipOf,type Grasp} from './reach.js'
+import type {Coffee} from '../../core/coffee.js'
 import type {Springs} from '../springs.js'
 
 const {clamp,lerp}=MathUtils
@@ -39,6 +40,9 @@ function topOf({rest:{position},travel,axis:out=[0,0,1]}:Part){
   return {top:top.divideScalar(count),into}
 }
 
+/** How a vehicle goes, the springs that shake what is loose in its cab, and the coffee of whoever drives the trip. Coffee steams while it is `cold` outside. */
+export interface Trip {speed?:number;springs?:Springs;coffee?:Coffee;cold?:boolean}
+
 /** Whoever sits in the cab that the player looks out of. There is never more than one. */
 class Driver{
   private cab?:Cab
@@ -55,7 +59,7 @@ class Driver{
   /** The switch that the player pointed at. */
   wanted?:Part
 
-  sit(cab?:Cab,camera?:PerspectiveCamera,springs?:Springs){
+  sit(cab?:Cab,camera?:PerspectiveCamera,{springs,coffee,cold=false}:Trip={}){
     const tall=heldUpright(camera?.aspect??1)
     this.camera=camera
     if(cab!==this.cab||springs!==this.springs){
@@ -67,6 +71,10 @@ class Driver{
       }
       this.springs=springs
       if(cab)springs?.shake(cab.loose,cab)
+    }
+    if(cab){
+      cab.loose.poured=coffee
+      cab.loose.cold=cold
     }
     if(cab===this.cab&&tall===this.tall)return
     for(const {errands} of this.hands)for(const {part} of errands.splice(0))this.leave(part)
@@ -239,8 +247,8 @@ export const driver=new Driver()
 
 const local=new Vector3()
 let car:Object3D|null=null,cabs:Cab[]=[]
-/** Say which vehicle has the camera in one of its cabs, how fast it goes, how long the last picture was ago, and the springs that shake what is loose in the cab. */
-export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0,springs?:Springs){
+/** Say which vehicle has the camera in one of its cabs, how long the last picture was ago and how the trip goes. */
+export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,trip:Trip={}){
   if(next!==car){
     car=next
     cabs=[]
@@ -251,6 +259,6 @@ export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,sp
   // A vehicle has a cab at each end. The eye is in the one where it is behind the desk.
   const far=(cab:Cab)=>cab.worldToLocal(local.copy(eye)).distanceToSquared(side.fromArray(cab.seat))
   for(const cab of cabs)cab.updateWorldMatrix(true,false)
-  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera,springs)
-  driver.live(eye,dt,speed)
+  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera,trip)
+  driver.live(eye,dt,trip.speed??0)
 }
