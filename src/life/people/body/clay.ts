@@ -20,7 +20,7 @@ export const BALL=.12
 /** What lies ahead of the ball bends with the toes. */
 export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
 /** What a point is made of. The shader gives each its own surface. */
-export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,stubble:5} as const
+export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6} as const
 export type Stuff=keyof typeof stuffs
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
@@ -74,8 +74,9 @@ export function curve(rows:readonly (readonly number[])[]){
 export const UNIT=8192
 
 export interface Form {
-  /** Shares of `UNIT` metres, and one unused value. */
+  /** Shares of `UNIT` metres. The fourth value counts tenths of a millimetre across the strands of hair. */
   position:Int16Array
+  /** The fourth value says how much of the hair is missing here, or how thin the skin is. */
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */
   color:Uint8Array
@@ -88,6 +89,7 @@ export interface Form {
 // Room to work in. One body is made at a time, and `form` copies it out.
 const MOST=9100
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
+const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
 
 export class Clay {
@@ -99,13 +101,20 @@ export class Clay {
   /** Points with a direction of their own for the light. */
   private readonly combed:[number,XYZ][]=[]
 
-  vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin){
+  /** `across` counts metres over the strands of hair. `thin` is the share of hair that is missing, or how much light skin lets through. */
+  vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin,across=0,thin=0){
     const o=this.points*3
     at[o]=x;at[o+1]=y;at[o+2]=z
     paint[o]=r;paint[o+1]=g;paint[o+2]=b
     hold[o]=a;hold[o+1]=c;hold[o+2]=w
+    grain[this.points*2]=across;grain[this.points*2+1]=thin
     kinds[this.points]=this.kind
     return this.points++
+  }
+  /** Light a point as if the surface faced this way. */
+  comb(i:number,way:XYZ){
+    this.combed.push([i,way])
+    return i
   }
   /** Make something of a stuff. */
   of(stuff:Stuff,make:()=>void){
@@ -128,7 +137,7 @@ export class Clay {
   place(i:number):XYZ{return [at[i*3],at[i*3+1],at[i*3+2]]}
   /** The same place again with another colour, for a sharp edge. */
   copy(i:number,colour:Ink){
-    const twin=this.vertex(this.place(i),colour,[hold[i*3],hold[i*3+1],hold[i*3+2]])
+    const twin=this.vertex(this.place(i),colour,[hold[i*3],hold[i*3+1],hold[i*3+2]],grain[i*2],grain[i*2+1])
     kinds[twin]=kinds[i]
     return twin
   }
@@ -187,6 +196,8 @@ export class Clay {
         color[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,paint[i*3+j])))*255)
       }
       color[i*4+3]=kinds[i]
+      position[i*4+3]=Math.round(grain[i*2]*10000)
+      normal[i*4+3]=Math.round(grain[i*2+1]*127)
       skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
     }
     return {position,normal,color,skin,index:faces.slice(0,corners),vertices:n}

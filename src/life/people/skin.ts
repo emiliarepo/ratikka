@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,fract,int,ivec2,length,materialEmissive,max,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -8,9 +8,10 @@ import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
+import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,UNIT,type Form} from './body/clay.js'
+import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -36,6 +37,9 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
+    const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=max(attribute<'vec4'>('normal','vec4').w,0).toVar()
+    // On a phone thin hair is made of dots, like somebody who fades in.
+    if(!detailed)fade.mulAssign(gone.mul(step(stuffs.hair-.5,stuff)).mul(step(stuff,stuffs.hair+.5).add(step(stuffs.curls-.5,stuff))).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
     // A raised foot loses the shade at the sole as it leaves the ground.
     shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
@@ -45,13 +49,16 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // Skirts and long coats hang between two legs, and that is no bend.
       rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(skin.x,drape.front-.5))))
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
-      kind.assign(vec2(attribute<'vec4'>('color','vec4').w.mul(255),fract(at.w.mul(991)).mul(29)))
+      kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
+      strands.assign(vec2(attribute<'vec4'>('position','vec4').w.div(10000),gone))
     }
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
-  return Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  // A strand that covers part of a pixel fills as many of its samples.
+  return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:vec4(output.rgb,cloth.cover)}):made
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
