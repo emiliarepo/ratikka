@@ -1,4 +1,6 @@
-export const walkSpeed=2.2,runSpeed=5.6
+export const walkSpeed=1.45,runSpeed=5.6
+/** The fastest walk. Whoever is faster runs. */
+export const briskSpeed=2.2
 
 export interface Horizontal {
   x: number

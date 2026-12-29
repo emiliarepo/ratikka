@@ -48,9 +48,9 @@ for(const hz of [30,60,120]){
     }
   })
   test(`${hz} Hz: steps come at the pace of a person, one foot after the other`,()=>{
-    for(const [input,least,most] of [[forward,2.4,3],[run,2.8,3.4]] as const){
-      const steps=walk(hz,[[1,input],[4,input]]).seen.slice(hz).map(s=>s.landed).filter(Boolean)
-      assert.ok(steps.length/4>=least&&steps.length/4<=most,`${steps.length/4} steps a second`)
+    for(const [input,least,most] of [[forward,112,118],[run,168,204]] as const){
+      const steps=walk(hz,[[1,input],[60,input]]).seen.slice(hz).map(s=>s.landed).filter(Boolean)
+      assert.ok(steps.length>=least&&steps.length<=most,`${steps.length} steps a minute`)
       for(let i=1;i<steps.length;i++)assert.equal(steps[i],-steps[i-1])
     }
   })
