@@ -40,9 +40,9 @@ RIDES = {
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
-    'night-saloon': drive('12-0', 1500, 12.3, 'clear', 'winter', 'saloon', 19.5, night=True),
-    'night-cab': drive('12-1', 1400, 9, view='cab', seconds=19.5, night=True),
-    'night-walk': walk([94, -210], [202, -315], 13, seconds=19.5, night=True),
+    'night-saloon': drive('12-0', 1500, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
+    'night-cab': drive('12-1', 1400, 9, view='cab', seconds=24, night=True),
+    'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
 START = """async ([v,quality])=>{
@@ -107,6 +107,7 @@ START = """async ([v,quality])=>{
     clock=i/hz
     if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
     s.frame(1/hz,input(clock))
+    if(window.rideOver?.())return false
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return (window.rideFilm?.()??s.display.domElement).toDataURL('image/jpeg',.93).split(',')[1]
   }
@@ -126,6 +127,14 @@ START = """async ([v,quality])=>{
       dial.paint(pen,width,height,s.lens.bird===night?night.dialled:0)
       return film
     }
+    // The seconds of this ride between which the game would keep the film, and an end soon after the camera is home.
+    const span=window.rideKept=[]
+    window.rideOver=()=>{
+      if(night.t>=.25)span[0]??=clock
+      if(night.homeward)span[1]??=clock
+      if(s.lens.bird!==night)span[2]??=clock
+      return clock>span[2]+.4
+    }
     // How far the eye is from where it left, in metres and in the parts of its bearing.
     window.rideHome=()=>s.camera.matrixWorld.toArray().map((x,i)=>Math.abs(x-from[i])).reduce((a,b)=>Math.max(a,b))
   }
@@ -133,7 +142,7 @@ START = """async ([v,quality])=>{
 }"""
 
 STATE = """()=>{const g=player.game,p=player.stage.camera.position
-  return {home:window.rideHome?.(),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
+  return {home:window.rideHome?.(),film:window.rideKept?.slice(0,2),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
 
 HEAR = """async seconds=>{
   const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='night')?(await import('/audio/night.js')).createNightSound:undefined
@@ -166,6 +175,9 @@ def film(page, out, name, ride, quality, hz, pictures, errors):
                                     '-c:v', 'h264_videotoolbox', '-b:v', '16M', '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
+        if frame is False:
+            ride = ride | dict(seconds=i/hz)
+            break
         if pictures:
             encoder.stdin.write(base64.b64decode(frame))
     if pictures:
