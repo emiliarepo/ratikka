@@ -1067,7 +1067,8 @@ export function createGround(u:GroundUniforms){
     // At a shallow angle the wheel tracks catch a narrow patch of sky.
     // Snow between the wheels stays matt.
     const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))
-    const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
+    // Stone by stone, and only a little by the metre: wide patches read as waves at a shallow angle.
+    const broken=smoothstep(.2,.8,look.speck.mul(.72).add(look.scatter.mul(.28)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     // The polish of a dry stone is visible at grazing angles even in open shade.
