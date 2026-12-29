@@ -124,6 +124,7 @@ test('a rider reads that the trip ends here, also when the tram goes on as anoth
   assert.deepEqual([turned.last,turned.status],[true,'Last stop'])
   const saved:unknown=JSON.parse(JSON.stringify(g.save()))
   assert.ok(isSessionSave(saved,g.routes))
+  assert.equal(isSessionSave({...saved,arrived:'yes'},g.routes),false)
   const resumed=new Session(g.routes,g.table,g.ground)
   resumed.start(saved)
   assert.equal(surfaceTrip(resumed).status,'Last stop')
