@@ -9,16 +9,16 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
-// The legacy linear colours are still used on bridge spans.
+// A zero tint marks the two shoulders that collect snow on bridge spans.
 const bridgeSection = [
-  [.413, .468, -.013, -.013, 0x64564c],
+  [.325, .468, -.013, -.013, 0],
   [.468, .500, -.011, -.011, 0x211d1e],
   [.500, .510, -.008,  .001, 0x7e736d],
   [.510, .559,  .001,  .001, 0xb7bdbe],
   [.559, .567,  .001, -.008, 0x8c9393],
-  [.567, .612, -.011, -.011, 0x473e38],
-  [.413, .413, -.014, -.086, 0x5e4d44],
-  [.612, .612, -.086, -.011, 0x5b4b42]
+  [.567, .715, -.011, -.011, 0],
+  [.325, .325, -.013, -.086, 0x5e4d44],
+  [.715, .715, -.086, -.011, 0x5b4b42]
 ] as const
 
 // Filter the groove and bevels in the shader on a continuous surface.
@@ -36,13 +36,9 @@ const section = [
 // transverse mm, chainage and a negative tag. Leave indices and normals alone.
 export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean){
   for(const sign of [-1,1]){
-    if(bridge){
-      for(const [l,r,y,h,ink] of bridgeSection)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
-      continue
-    }
     const phase=sign<0?37:0
-    for(const [l,r,y,h] of section){
-      const wall=l===r, tag=wall?-2:-1
+    const face=(l:number,r:number,y:number,h:number,tag:number)=>{
+      const wall=l===r
       const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
       const i=batch.p.length/3
       batch.vertex(xyz(a,sign*l,y),{r:u,g:from+phase,b:tag})
@@ -51,6 +47,12 @@ export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:nu
       batch.vertex(xyz(b,sign*l,y),{r:u,g:to+phase,b:tag})
       batch.i.push(i,i+1,i+2,i,i+2,i+3)
     }
+    if(bridge){
+      for(const [l,r,y,h,ink] of bridgeSection){
+        if(ink)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
+        else face(l,r,y,h,-3)
+      }
+    }else for(const [l,r,y,h] of section)face(l,r,y,h,l===r?-2:-1)
   }
 }
 
@@ -86,7 +88,20 @@ export function railFinish(){
     const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
     gloss.assign(1)
     if(!initialLevel.compact)ribbon.assign(0)
-    If(ink.b.lessThan(-1.5),()=>{
+    If(ink.b.lessThan(-2.5),()=>{
+      // The ground wear map stops at the abutment. Use the existing
+      // shoulder faces for the furrow and the ridge at its outer edge.
+      const distance=abs(x.sub(517)).add(grit.sub(.5).mul(15)).toVar()
+      const bank=smoothstep(78,182,distance)
+      const dry=mix(vec3(.047,.031,.023),vec3(.143,.108,.085),bank)
+      // Resolve the compressed lip in millimetres. Light catches its
+      // outward face while the wheel side is sheltered.
+      const lip=smoothstep(99,112,distance).sub(smoothstep(132,151,distance))
+      const packed=smoothstep(62,78,distance).mul(.24).add(.073)
+      const ice=vec3(mix(packed,.68,smoothstep(111,129,distance)).add(lip.mul(.28)))
+      colour.assign(mix(dry,ice,snowCover).mul(grit.mul(.22).add(.89)))
+      gloss.assign(.03)
+    }).ElseIf(ink.b.lessThan(-1.5),()=>{
       // Bitumen seam below the shoulder, darkening into the pavement.
       colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
       gloss.assign(.02)
