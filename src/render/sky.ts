@@ -73,7 +73,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus()))
     // Far clouds take the colour of the air in front of them.
     const near=exp(clouds.away(d).div(-26000)),shown=share.mul(smoothstep(.001,.05,h)).toVar()
-    out.assign(vec4(mix(out.rgb,mix(out.rgb,tint,near),shown),out.a.mul(shown.oneMinus())))
+    out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
   })
   return out
 }

@@ -225,15 +225,21 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     })
     // The deck lies behind the heaps and closes the sky. Its heavy parts hang down, and light comes through the thin ones.
     If(deck.greaterThan(.001).and(left.greaterThan(.015)),()=>{
-      const floorAt=low.add(mix(260,560,fall)).toVar(),s=float(0).toVar(),depth=float(0).toVar(),q=vec3(0).toVar()
-      for(let i=0;i<7;i++){
-        const hang=float(1).sub(noise.add(i).div(7)).toVar()
-        If(depth.lessThan(hang),()=>{
-          s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(340))),FAR))
-          q.assign(vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)))
-          depth.assign(layer(q))
-        })
+      const floorAt=low.add(mix(260,560,fall)).toVar(),s=float(0).toVar(),q=vec3(0).toVar(),depth=float(0).toVar()
+      const meet=(hang:F)=>{
+        s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(340))),FAR))
+        q.assign(vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)))
+        depth.assign(layer(q))
       }
+      // From the lowest shred up, until the view is inside. The way back to the surface lies between the last two.
+      const inside=float(-1).toVar(),before=float(-1).toVar(),at=float(1).toVar()
+      for(let i=0;i<7;i++)If(inside.lessThan(0),()=>{
+        at.assign(1-i/6)
+        before.assign(inside)
+        meet(at)
+        inside.assign(depth.sub(at))
+      })
+      meet(at.add(max(0,inside).div(max(inside.sub(before),.001)).div(6)))
       depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
       const part=smoothstep(0,.25,depth.add(deck.mul(2.1)).sub(1.35)).mul(left).toVar()
       sunny.addAssign(part.mul(exp(depth.mul(-2.2)).mul(1.65).mul(twice.mul(.35).add(.65))))

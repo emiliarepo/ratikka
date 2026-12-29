@@ -36,7 +36,7 @@ export type Level=Readonly<{
   sky:Readonly<{across:number;frames:number;cells:number}>
 }>
 
-const phoneSky={across:640,frames:80,cells:64} as const
+const phoneSky={across:512,frames:64,cells:48} as const
 const presets=[
   {description:'Fewer pixels and no sun shadows.',
     detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,sharpen:false,
