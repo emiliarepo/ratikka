@@ -511,7 +511,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     yield
     const walls=walled(tile,nearStep),index=g.index!.array
     yield
-    const faces=yield* levelled({position:g.attributes.position.array,normal:g.attributes.normal.array,side:span+1},walls)
+    const faces=yield* levelled({position:g.attributes.position.array as Float32Array,normal:g.attributes.normal.array,side:span+1},walls)
     // The skirts stay as they are.
     for(let i=6*span*span;i<index.length;i++)faces.push(index[i])
     const all=refine(tile,nearStep,walls,g,faces)

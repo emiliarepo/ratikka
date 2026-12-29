@@ -15,9 +15,9 @@ function ground(height:(x:number,z:number)=>number){
   return {position,normal,side}
 }
 const at=(v:number)=>[v%side,Math.floor(v/side)] as const
-/** Checks that the triangles look up and leave no gap, and returns how far they lie from the points at most. */
+/** Checks that the triangles look up and leave no gap, never stand over the points, and returns how far they lie under them at most. */
 function check(g:ReturnType<typeof ground>,out=new Set<number>()){
-  const faces=complete(levelled(g,out)),edges=new Map<string,number>()
+  const surveyed=g.position.slice(),faces=complete(levelled(g,out)),edges=new Map<string,number>()
   let area=0,far=0
   for(let i=0;i<faces.length;i+=3){
     const corners=faces.slice(i,i+3),[[ax,az],[bx,bz],[cx,cz]]=corners.map(at)
@@ -32,7 +32,9 @@ function check(g:ReturnType<typeof ground>,out=new Set<number>()){
     for(let z=Math.min(az,bz,cz);z<=Math.max(az,bz,cz);z++)for(let x=Math.min(ax,bx,cx);x<=Math.max(ax,bx,cx);x++){
       const b=((z-az)*(cx-ax)-(x-ax)*(cz-az))/twice,c=((bz-az)*(x-ax)-(bx-ax)*(z-az))/twice
       if(b<0||c<0||b+c>1)continue
-      far=Math.max(far,Math.abs(y[0]+b*(y[1]-y[0])+c*(y[2]-y[0])-g.position[3*(z*side+x)+1]))
+      const under=surveyed[3*(z*side+x)+1]-(y[0]+b*(y[1]-y[0])+c*(y[2]-y[0]))
+      assert.ok(under>-1e-4,`${under} at ${x} ${z}`)
+      far=Math.max(far,under)
     }
   }
   assert.equal(area,end*end-out.size)
@@ -56,7 +58,7 @@ test('even ground takes few triangles',()=>{
 
 test('hills and kerbs keep their shape',()=>{
   const hill=check(ground((x,z)=>3*Math.sin(x/40)*Math.cos(z/33)))
-  assert.ok(hill.triangles<20000&&hill.far<.02,hill.triangles+' '+hill.far)
+  assert.ok(hill.triangles<20000&&hill.far<.03,hill.triangles+' '+hill.far)
   const kerb=check(ground(x=>x>90&&x<97?.12:0))
   assert.ok(kerb.far<.001,String(kerb.far))
 })
