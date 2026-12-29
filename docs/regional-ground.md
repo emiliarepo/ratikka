@@ -64,6 +64,34 @@ The reviewed candidate predates the road rules in `compiler/roads.py` and the
 building register fields. Running the script from a newer checkout paints
 its rebuilt tiles with the newer rules, so its digest differs.
 
+## Check the assembly before packing
+
+Compare the new regional assembly with the previous assembly as soon as
+`stage_region.py` finishes. Compare the same processing step on both sides.
+A later repair in a published pack can hide a fault in its assembly. Recheck
+each such repair against the corrected pack as well.
+
+1. Match the tile names in the two release manifests. Stop on a missing or
+   extra tile. Skip a pair only when its digests agree.
+2. Read both grids with `scripts.compact_tiles.heights` and convert each to
+   signed 32-bit centimetres before subtracting. A changed file can have
+   identical ground. Count samples more than 100 cm higher and lower
+   separately. Record both extremes, the old and new heights and the position
+   in city coordinates, including tiles far from the lines.
+3. Stop before packing for any unexplained change over one metre. Check the
+   source survey, the owner of the height and the route through the spot.
+   A deep cut through a forest path can sit well outside every route check.
+   Verify the correction in the next assembly before dropping a repair.
+
+A replay across 19,262 tiles found seven tiles with changes over ten metres.
+The largest drop was from 101.30 m to 1.04 m. A comparison of the finished
+city with its own packed copy would have preserved that drop exactly.
+
+For a new bridge, count added slabs separately from moved slabs. Walk both
+directions on the bridge, the pavement at its end and the path below.
+Include the fitted ground and the railings. At a door the building supports
+the bridge. Raising the bank there can bury the lower path.
+
 ## Known gaps
 
 - Too steep bridges keep their gap. Compare `road_decks.LEFT` after `road_decks.missing`.
