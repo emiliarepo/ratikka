@@ -2,12 +2,45 @@ import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
 import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {phoneSun} from './levels.js'
+import {limitedMemory,phoneSun} from './levels.js'
 import {isNoShadowSubtree} from './gpu/still.js'
 
+/** A point of a phone's sun map is 15 cm wide. The body of a tram may differ by half of that. */
+const GRAIN=.075
+
+/** The corners of a part whose places lie within the same cube of `grain` metres become one, and triangles without a surface go.
+ * A rounded edge has many that no map can show. */
+function plain(place:readonly number[],order:Uint32Array,grain:number){
+  const cells=new Map<string,number>(),to=new Uint32Array(place.length/3),sums:number[]=[],counts:number[]=[]
+  for(let i=0;i<to.length;i++){
+    const key=[0,1,2].map(a=>Math.round(place[i*3+a]/grain)).join()
+    let cell=cells.get(key)
+    if(cell===undefined){
+      cells.set(key,cell=counts.length)
+      sums.push(0,0,0)
+      counts.push(0)
+    }
+    to[i]=cell
+    counts[cell]++
+    for(let a=0;a<3;a++)sums[cell*3+a]+=place[i*3+a]
+  }
+  const kept:number[]=[],seen=new Set<string>()
+  for(let i=0;i<order.length;i+=3){
+    const corners=[to[order[i]],to[order[i+1]],to[order[i+2]]]
+    if(new Set(corners).size<3)continue
+    // Both sides cast, so the way around does not matter.
+    const key=[...corners].sort((a,b)=>a-b).join()
+    if(seen.has(key))continue
+    seen.add(key)
+    kept.push(...corners)
+  }
+  return {place:sums.map((v,i)=>v/counts[Math.floor(i/3)]),order:new Uint32Array(kept)}
+}
+
 /** One draw for the many small casters of a vehicle. The parts keep their own
- * places, so doors still open. Skips whatever cannot share a depth material. */
-export function joinCasters(group:T.Object3D){
+ * places, so doors still open. Skips whatever cannot share a depth material.
+ * With a `grain` in metres, details smaller than that are left out. */
+export function joinCasters(group:T.Object3D,grain=0){
   const parts:T.Mesh[]=[],wholes:T.Mesh[]=[]
   group.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.castShadow||o instanceof T.InstancedMesh||o instanceof T.SkinnedMesh||!(o.material instanceof T.Material))return
@@ -34,7 +67,8 @@ export function joinCasters(group:T.Object3D){
       }
       order[i-start]=to
     }
-    return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(place,3)).setIndex(new T.BufferAttribute(order,1))
+    const less=grain?plain(place,order,grain):undefined,shape=less?.order.length?less:{place,order}
+    return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(shape.place,3)).setIndex(new T.BufferAttribute(shape.order,1))
   })
   const sum=(size:(g:T.BufferGeometry)=>number)=>shapes.reduce((n,g)=>n+size(g),0)
   const mesh=new T.BatchedMesh(parts.length,sum(g=>g.attributes.position.count),sum(g=>g.index!.count),new T.MeshBasicMaterial({side:T.DoubleSide}))
@@ -326,7 +360,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
     join(group:T.Object3D){
-      const cast=joinCasters(group)
+      const cast=joinCasters(group,limitedMemory?GRAIN:0)
       if(cast)joined.set(group,cast)
       return ()=>{
         joined.delete(group)
