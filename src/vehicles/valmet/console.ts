@@ -90,7 +90,7 @@ function lever(kit:CabKit){
     for(let i=-4;i<=4;i++)kit.on([-.052,-i*.023,.0055],0,()=>kit.block(i%2?.008:.016,.0024,.0004,.0001))
     kit.turned([[.052,.005,.5],[.052,.01],[.048,.0125,.5],[.045,.019],[.0405,.021,.5],[.0375,.028],[.032,.03,.5],[.029,.037],[.022,.039,.5],[.019,.045]])
   })
-  kit.control('lever',{pivot:LEVER,swing:-.49},()=>{
+  kit.control('lever',{pivot:LEVER,swing:-.49,grip:[LEVER[0],LEVER[1]+.174,LEVER[2]+.004]},()=>{
     kit.use(METAL,STEEL,.9)
     kit.on([x,y,z],-Math.PI/2,()=>kit.turned([[.0125,.03,.6],[.0125,.15]]))
     kit.on([x,y+.168,z],0,()=>{
@@ -142,7 +142,8 @@ export function valmetCab(){
   for(const [x,y] of lamps)kit.on(onBoard(x+64,y+36.5,0),-fascia.lean,()=>
     kit.slab(.0735,.0445,.005,[[0,0,.5],[0,.0066],[.0008,.0078],[.0034,.008],[.004,.0066]],true))
   for(const side of [1,-1])lining(kit,side)
-  const cab=cabMesh(kit,{rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[fascia.half+.02,1.8,.44]})
+  const cab=cabMesh(kit,{rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[fascia.half+.02,1.8,.44],
+    blade:{x:-.087,y:1.68,radius:0,from:.314,to:1.064,most:.85}})
   cab.position.z=tip
   return cab
 }

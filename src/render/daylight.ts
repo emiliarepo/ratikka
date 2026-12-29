@@ -113,17 +113,17 @@ function toward(out:Air,to:Air,share:number){
 
 /* A clear day, from the scattering of air, haze and ozone in twelve colours of light, white balanced for a high sun:
  * `scripts/clear_sky.py` prints the rows. The light of the sun and of the whole sky on a surface that faces them, then
- * the dome as `Air` names it. The proportions are the real ones: at noon open ground in the sun gets 4.4 times the light of
+ * the dome as `Air` names it. The proportions are the real ones: at noon open ground in the sun gets 6.4 times the light of
  * open ground in the shade, and shade is as blue as the sky. Only the level is ours. It follows the height of the sun, so
  * that one exposure fits the sunlit street all day. */
 type Three=readonly [number,number,number]
 type Clear=readonly [degrees:number,sun:Three,sky:Three,top:Three,mid:Three,away:Three,near:Three,wide:Three,close:Three,reach:number,climb:number]
 const DAY:readonly Clear[]=[
-  [14,[15.1,11.3,5.93],[2.26,2.81,3.71],[.199,.336,.664],[.746,1.23,1.85],[.866,.796,.616],[5.59,3.74,1.17],[.43,.629,.859],[4.33,4.49,3.55],15.4,5.3],
-  [20,[14.3,11.7,7.58],[2.13,2.72,3.73],[.174,.295,.604],[.625,1.05,1.7],[.818,.801,.696],[4.8,3.72,1.84],[.373,.544,.779],[3.93,4.35,4.1],13.9,4.6],
-  [30,[14.1,12.4,9.38],[2.17,2.84,4.09],[.168,.282,.589],[.571,.978,1.69],[.846,.864,.825],[4.43,3.99,2.81],[.367,.531,.806],[3.92,4.55,4.92],11.7,3.4],
-  [40,[14.7,13.4,10.9],[2.35,3.12,4.61],[.179,.294,.604],[.57,.987,1.77],[.937,.971,.964],[2.58,2.54,2.12],[.408,.602,.998],[4.29,4.99,5.55],9.3,2.3],
-  [52,[16.5,15.4,13.2],[2.73,3.66,5.54],[.223,.352,.692],[.592,1.04,1.94],[1.15,1.2,1.22],[1.61,1.75,1.75],[.443,.683,1.25],[5.07,5.85,6.51],6.7,1.1],
+  [14,[15.2,12.1,6.98],[1.26,1.77,2.68],[.124,.228,.486],[.445,.865,1.57],[.943,.953,.755],[3.08,2.44,1.11],[.243,.355,.502],[2.42,2.84,2.88],20.2,6.4],
+  [20,[14.5,12.4,8.54],[1.23,1.75,2.76],[.116,.214,.469],[.393,.777,1.5],[.894,.956,.86],[2.78,2.45,1.5],[.203,.308,.481],[2.35,2.8,3.08],16.3,5.4],
+  [30,[14.5,13.1,10.3],[1.28,1.86,3.05],[.12,.217,.48],[.368,.742,1.53],[.919,1.02,1.01],[2.64,2.64,2.14],[.187,.294,.513],[2.49,2.97,3.42],12.0,4.0],
+  [40,[15.3,14.2,11.9],[1.41,2.05,3.46],[.136,.239,.516],[.366,.753,1.62],[1.02,1.14,1.17],[2.17,2.38,2.26],[.195,.315,.612],[2.81,3.28,3.7],8.7,3.0],
+  [52,[17.4,16.4,14.4],[1.66,2.44,4.19],[.171,.292,.618],[.381,.8,1.8],[1.24,1.4,1.48],[1.47,1.77,1.98],[.239,.386,.77],[2.68,3.05,3.33],6.3,2.3],
 ]
 /** What the film makes of that level. */
 const DAY_FILM=1

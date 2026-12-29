@@ -150,7 +150,7 @@ function m300(kit:CabKit,desk:Desk){
     kit.block(.2,.205,.003,.001,.005)
     kit.on([-.012,0,.003],0,()=>{
       quadrant(kit,.112,.2)
-      controller(kit)
+      kit.on([0,-.04,0],0,()=>controller(kit))
     })
     for(const [y,name] of [[.07,'VETO'],[-.07,'JARRU']] as const)word(kit,.074,y,name,.032)
   })

@@ -30,8 +30,8 @@ from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 
-def fly(eye, aim, fov, hour, weather='clear', season='summer', key='12-0', at=245, speed=0):
-    return dict(eye=eye, aim=aim, fov=fov, hour=hour, weather=weather, season=season, key=key, at=at, speed=speed)
+def fly(eye, aim, fov, hour, weather='clear', season='summer', key='12-0', at=245, speed=0, **more):
+    return dict(eye=eye, aim=aim, fov=fov, hour=hour, weather=weather, season=season, key=key, at=at, speed=speed) | more
 
 
 def ride(view, key, at, hour, weather='clear', season='summer', speed=8):
@@ -98,6 +98,11 @@ SCENES = {
     'setts-low': fly(*SETTS, 18, 'clear', 'autumn'),
     'setts-dusk': fly(*SETTS, 19.1, 'clear', 'autumn'),
     'setts-rain': fly(*SETTS, 14, 'rain', 'autumn'),
+    # `wet` is how wet the last rain left the street, from 0 to 1.
+    'corner-drying': fly(*STREET, 13, 'clear', 'autumn', wet=.5),
+    'corner-wet-night': fly(*STREET, 22.8, 'clear', 'autumn', wet=.75),
+    'setts-drying': fly(*SETTS, 14, 'overcast', 'summer', wet=.5),
+    'square-drying': fly(*SQUARE, 13, 'overcast', 'summer', wet=.5),
     'sea-above': fly([3280, 300, -580], [3120, 0, -410], 60, 13, at=4000),
     'sea-evening': fly([2400, 28, -1560], [3080, 0, -1490], 62, 19, at=2900),
     'above-dusk': fly(*ABOVE, 19.1, 'clear', 'autumn'),
@@ -116,6 +121,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
   s.resize()
+  s.damp.before=()=>v.wet??0
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.eye){
@@ -128,7 +134,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(v.speed)g.train.speed=v.speed
   // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows, over many pictures. Without a pause between
   // them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<4||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.sky.sun.shadow.intensity);i++){
+  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.sky.sun.shadow.intensity);i++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }

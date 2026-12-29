@@ -3,7 +3,8 @@ import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose
 import {BLACK,GREY,METAL,cup,handset,ignition,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
 import {legend} from '../desk/legends.js'
 import {tile} from '../desk/switches.js'
-import {cabMesh,type Opening} from '../desk/trim.js'
+import {cabMesh} from '../desk/trim.js'
+import type {Opening} from '../desk/light.js'
 
 /** Between the screens there is room for a column of keys. */
 export const articPanel:Panel={...panel,step:.332}
@@ -69,7 +70,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.use(BLACK,GRAINED)
     kit.print(0,0,.032,.1,.0006,legend.scale)
   })
-  kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.125)),.1)
+  kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125]},()=>lever(kit,.125)),.1)
   kit.on([-.9,1.36,.6],0,()=>cup(kit),.7)
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{

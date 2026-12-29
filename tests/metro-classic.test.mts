@@ -112,7 +112,9 @@ test('the route and speed stay in view at the physical seat in portrait and land
       eyes.frame(own,1/60,false)
       camera.updateMatrixWorld()
       const seat=own.model.cab()
-      assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)
+      // The driver sits up and leans to see the desk, but stays in the seat.
+      const lean=camera.position.clone().sub(seat)
+      assert.ok(Math.hypot(lean.x,lean.z)<.2&&lean.y>-.06&&lean.y<.32,`${stock} at aspect ${aspect}: ${lean.toArray().map(v=>v.toFixed(2))}`)
       for(let i=0;i<12;i++){
         const point=new Vector3().fromBufferAttribute(vertices,i).applyMatrix4(panel.matrixWorld).project(camera)
         assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<1,stock+' at aspect '+aspect)

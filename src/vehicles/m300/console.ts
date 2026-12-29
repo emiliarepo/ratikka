@@ -50,5 +50,5 @@ export function metroCab(stock:MetroStock){
   if(stock==='M100')kit.on([cab.cabX,0,0],0,()=>chrome(kit,metroPanel))
   metroControls(stock,kit,desk,metroPanel)
   if(stock==='M300')for(const s of [-1,1])monitor(kit,s*.93,1.8,.62,driverSeat.z,true)
-  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:desk.hood})
+  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:desk.hood,aside:desk.aside})
 }
