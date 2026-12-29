@@ -39,7 +39,7 @@ test('walker identity, yielding, density and clock resets give the same people e
       }
     }
     assert.ok(count>400&&dogs>0)
-    assert.equal(hash.digest('hex'),'5f44950b89e888d1d87fa647c4e97653f1b6e6d4cc39f2f642d2c1df5a76ee5a')
+    assert.equal(hash.digest('hex'),'b5095f4135a6d752c9b15e545b86e6a2259f3f1228f2c1fac4abe684ad200cba')
   } finally {walkers.dispose()}
 })
 
@@ -291,5 +291,32 @@ test('the shopping trip uses mapped pavements in the afternoon and leaves evenin
   assert.ok(afternoon.some(p=>p.routine==='shopping'))
   assert.ok(afternoon.length>sample([]).length)
   assert.deepEqual(at(22,shops).map(p=>p.id),at(22,[]).map(p=>p.id))
+  sim.dispose()
+})
+
+test('people walk in company, change their pace, slow down before a kerb and stop now and then',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=Array.from({length:14},(_,i)=>({points:[[-60,i*7,i,0,0],[-4,i*7,i+40,0,1],[4,i*7,i+60,0,0],[60,i*7,i+80,0,0],[60,i*7+3,i+120,0,0],[-60,i*7+3,i+160,0,0]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),focus={x:0,y:0,z:45},hz=15
+  const paces=new Map<number,number[]>(),company=new Set<number>(),alone=new Set<number>(),kerb:number[]=[],free:number[]=[]
+  let stood=0,all=0
+  for(let i=0;i<90*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus,season:'summer',weather:'clear',limit:200})){
+    if(p.id<0||Math.hypot(p.x,p.z-45)>44)continue
+    ;(p.mate?company:alone).add(p.id)
+    all++
+    if(p.speed<.1)stood++
+    else if(p.kerb)kerb.push(p.speed)
+    else free.push(p.speed)
+    const own=paces.get(p.id)
+    if(own)own.push(p.speed)
+    else paces.set(p.id,[p.speed])
+  }
+  const mean=(list:readonly number[])=>list.reduce((a,b)=>a+b,0)/list.length
+  assert.ok(company.size>.25*(company.size+alone.size),`${company.size} with somebody, ${alone.size} alone`)
+  assert.ok(stood>.01*all&&stood<.12*all,`${stood/all} of the time standing`)
+  assert.ok(mean(kerb)<.85*mean(free),`${mean(kerb)} m/s before a kerb, ${mean(free)} elsewhere`)
+  const steady=[...paces.values()].filter(v=>v.length>300&&Math.max(...v)-Math.min(...v)<.05)
+  assert.equal(steady.length,0,'nobody walks like a clock')
   sim.dispose()
 })
