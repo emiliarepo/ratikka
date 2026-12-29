@@ -27,10 +27,12 @@ const AHEAD=3.6,ASIDE=1.45
 const SHOULDERS=.74,PLAYER=1.02
 /** How fast somebody steps aside, and in how short a time they stop for others and for a tram. */
 const DRIFT=.62,EASE=1.1,BRAKE=2.4,HALT=6,HURRY=1.7
+/** How much trouble with others it takes before somebody brushes along a wall. */
+const TIGHT=.8
 const met:Meeting[]=[]
 
-/** One step of `m`. `free` says whether there is ground to walk on so far to the right, and `stop` holds the person back. */
-export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefined,free:(side:number)=>boolean,stop:boolean,dt:number){
+/** One step of `m`. `free` says whether there is room to walk so far to the right, or a `tight` way past a wall, and `stop` holds the person back. */
+export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefined,free:(side:number,tight?:boolean)=>boolean,stop:boolean,dt:number){
   const {dx,dz,speed,lane=0,pace:wish=1}=way
   met.length=0
   const meet=(q:Other,room:number,shy=5)=>{
@@ -53,7 +55,9 @@ export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefi
       (q.ahead<.7&&(q.across-side)*(q.across-m.side)<0?20:0),0)
     const cost=(side:number)=>press(side)+.3*Math.abs(side-lane)+.7*Math.abs(side-m.aim)+(side<m.side-.05?.14:0)
     const sides=[0,lane,m.aim,...met.flatMap(q=>[q.across-q.room-.02,q.across+q.room+.02])].filter(s=>Math.abs(s)<=ASIDE).map(s=>[cost(s),s] as const).sort((a,b)=>a[0]-b[0])
-    aim=sides.find(([,s])=>Math.abs(s)<.05||free(s))?.[1]??0
+    const first=(tight:boolean)=>sides.find(([,s])=>Math.abs(s)<.05||free(s,tight))
+    const wide=first(false),narrow=wide&&wide[0]<TIGHT?undefined:first(true)
+    aim=(narrow&&!(wide&&wide[0]<narrow[0]+TIGHT)?narrow:wide)?.[1]??0
     crowded=press(aim)
   }
   m.aim=aim

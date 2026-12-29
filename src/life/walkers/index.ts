@@ -81,6 +81,10 @@ const NEAR=88,FAR=126
 const LOOKS=3,HOLDS=1.2
 /** So many set out on their own feet that there are as many people as if nobody had company. */
 const COMPANY=.7
+/** Where the first and the second companion walk, metres ahead of the other and to the right: side by side, a little behind,
+ * or in single file where a wall or somebody else leaves no room. Many children walk behind, and a sled is pulled. */
+type Slots=readonly (readonly [ahead:number,right:number])[]
+const RIGHT:Slots=[[-.16,.87],[-.95,.22],[-1.9,0]],LEFT:Slots=[[-.12,-.84],[-1.02,-.31],[-1.1,0]],FLOCK:Slots=[[-.97,-.29],[-1.7,.1]],SLED:Slots=[[-1.14,0]]
 /** Metres from the middle of a body to a wall that it does not touch. */
 const SHOULDER=.42
 /** Within this many metres people mind each other. */
@@ -591,7 +595,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     let take=chosen.length
     // Nearby companions share their leader's route. Stop probing distant paths once
     // there are enough leaders to fill the existing draw budget.
-    const probes=schoolRun||shopping?Math.min(limit,36):2*limit
+    const probes=schoolRun||shopping?Math.min(limit,36):season?Math.ceil(2*COMPANY*limit):2*limit
     if(take>probes){
       chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
       take=probes
@@ -633,27 +637,27 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // The path without its corners, on which people cut them.
       const middle={x:(ahead.x+2*origin.x+behind.x)/4,z:(ahead.z+2*origin.z+behind.z)/4}
       const beside=(side:number)=>ground.surface(middle.x-dz*side+dx*.6,middle.z+dx*side+dz*.6)
-      const open=(side:number)=>{
+      // Shoulders need room too, and shop fronts stand out from the wall. `tight` is for whoever has no other way.
+      const open=(side:number,tight=false)=>{
         const p=beside(side)
-        return !p.blocked&&!p.missing&&Math.abs(p.y-base.y)<.11&&(p.kind===base.kind||companionPath.has(p.kind)||!!origin.cross)
+        return !p.blocked&&!p.missing&&Math.abs(p.y-base.y)<.11&&(p.kind===base.kind||companionPath.has(p.kind)||!!origin.cross)&&
+          (tight||!beside(side-SHOULDER).blocked&&!beside(side+SHOULDER).blocked)
       }
-      // Shoulders need room too, and shop fronts stand out from the wall.
-      const roomy=(side:number)=>open(side)&&!beside(side-SHOULDER).blocked&&!beside(side+SHOULDER).blocked
       // A few steps on: they slow down before a kerb, look both ways, and do not cut the corner of a wall.
       const on=sampleInto(loop,s+sign*2.4,sign,nearSample),far=Math.hypot(on.x-origin.x,on.z-origin.z)||1
       const kerb=!origin.cross&&!!on.cross,straight=((on.x-origin.x)*dx+(on.z-origin.z)*dz)/far>.97
       const still=quick>1||a.aid==='chair'||origin.cross||on.cross?0:pause(id,clock)
       const usual=tempo(id,clock)*(kerb?.66:1)*(1-still)
-      if(!(clock<(a.settled??0))){
-        a.settled=clock+.7+id%8*.05
+      if(cut||!(clock<(a.settled??0))){
+        a.settled=clock+.9+id%8*.05
         const wish=straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
         // Away from the wall, and further where somebody walks beside them.
         const mates=a.errand?.routine==='pulkka'?0:a.errand?.friends??0,near=[wish,wish/2,0,.4,-.4,.8,-.8]
-        const abreast=(side:number)=>roomy(side)&&roomy(side-.84)&&(mates<2||roomy(side+.87))
-        a.lane=(mates?near.find(abreast):undefined)??near.find(roomy)??0
+        const abreast=(side:number)=>open(side)&&open(side+.87)&&(mates<2||open(side-.84))
+        a.lane=(mates?near.find(abreast):undefined)??near.find(side=>open(side))??0
         if(!known)a.side=a.lane
       }
-      if(away<MINDFUL**2)step(a,{id,x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side,dx,dz,speed:pace,room:a.aid==='pram'||a.aid==='chair'||a.errand?.friends?.2:0,hurry:caught&&quick===1&&!a.aid,
+      if(away<MINDFUL**2)step(a,{id,x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side,dx,dz,speed:pace,room:a.aid==='pram'||a.aid==='chair'?.2:0,hurry:caught&&quick===1&&!a.aid,
         lane:a.lane,pace:usual},last.values(),stranger,open,!!halt,dt)
       else{a.pace=halt?0:usual;a.side+=((a.lane??0)-a.side)*-Math.expm1(-dt)}
       a.lag+=dt*(1-a.pace*quick)
@@ -709,9 +713,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const {errand}=a
       act(person,errand)
       for(let n=0;n<errand.friends;n++){
-        // Side by side, a little behind, or in single file where a wall or somebody else leaves no room.
         const sled=errand.routine==='pulkka'
-        const slots=sled?[[-1.14,0]] as const:n?errand.stage?[[-.97,-.29],[-1.7,.1]] as const:[[-.12,-.84],[-1.02,-.31],[-1.1,0]] as const:[[-.16,.87],[-.95,.22],[-1.9,0]] as const
+        const slots=sled?SLED:n?errand.stage?FLOCK:LEFT:RIGHT
         const place=(along:number,side:number)=>ground.surface(person.x+dx*along-dz*side,person.z+dz*along+dx*side)
         const fits=([along,side]:readonly [number,number],reach=0)=>{
           const foot=place(along+reach,side)
@@ -721,10 +724,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const taken=(a.places??=[])[n]??={at:0,until:0,look:0,fits:false}
         const friend=-2*id-n,fellow=people.length,was=last.get(friend)
         // The ground beside somebody changes slowly, so companions look for room a few times a second.
-        if(!was||!(clock<taken.look)){
+        if(cut||!(clock<taken.look)){
           taken.look=clock+.24
           taken.fits=fits(slots[taken.at])
-          if(clock>taken.until||!taken.fits){
+          if(!taken.fits||taken.at&&clock>taken.until){
             const free=slots.findIndex(slot=>fits(slot)&&(sled||fits(slot,1.4))),at=free<0&&was?slots.length-1:free
             if(at>=0&&at!==taken.at)Object.assign(taken,{at,until:clock+3,fits:true})
           }
