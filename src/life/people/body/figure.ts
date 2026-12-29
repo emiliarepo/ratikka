@@ -112,8 +112,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const dip=.021+.046*Math.max(0,Math.cos(a))
       p[1]-=dip*ease((y-.385)/.122)
     }
-    // What is tucked in lies flat under the waistband.
-    const flat=tucked?ease((y-.05)/.1):1
+    // What is tucked in lies flat under the waistband, and a jacket lies flat under a vest.
+    const flat=tucked?ease((y-.05)/.1):look.vest||look.top==='uniform'?.35:1
     if(!furry&&y>-.09&&y<.39){
       const fold=flat*((near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y))
       p[0]+=Math.sin(a)*fold
@@ -370,7 +370,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     if(near&&look.top==='hoodie'){
       for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,[.12,.02],.004,()=>shade(main,.9))
-    }else if(near&&['jacket','puffer','parka','raincoat','coat'].includes(look.top)){
+    }else if(near&&!look.vest&&['jacket','puffer','parka','raincoat','coat'].includes(look.top)){
       // Slant the welt from the ribs to the hip. The lip rolls over
       // the dark pocket mouth and lies flat at both bartacks.
       for(const side of [-1,1]){
@@ -404,13 +404,13 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     for(const [from,to] of [[.09,1.12],[2.02,4.263],[5.163,6.193]]){
       const k=near?7:4
       clay.sheet(ys.map(y=>spread(from,to,k).map(a=>{
-        const p=surface(a,y,near?.012:.024)
+        const p=surface(a,y,near?.019:.024)
         return clay.vertex(p,lit(y)?band:yellow,skinAt(p[0],y))
       })),false)
     }
     // Under the arms and over the shoulders.
     for(const [from,to] of [[1.12,2.02],[4.263,5.163]])clay.sheet(ys.filter(y=>y<.28).map(y=>spread(from,to,3).map(a=>{
-      const p=surface(a,y,.012)
+      const p=surface(a,y,near?.019:.024)
       return clay.vertex(p,lit(y)?band:yellow,skinAt(p[0],y))
     })),false)
   }
@@ -678,7 +678,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         const o=path[i-1],before=path[Math.max(0,i-2)],after=path[Math.min(path.length-1,i+1)],t=(k+1)/steps
         return [round(before[0],o[0],p[0],after[0],t),round(before[1],o[1],p[1],after[1],t)] as const
       }):[p])
-      const lift=(near?.009:.016)+(furry?.009:0),cloth=fine.map(([a,y])=>surface(a,y,lift)),even=(list:readonly XYZ[])=>list.map((p,i):XYZ=>{
+      const lift=(near?.009:.016)+(furry?.009:look.vest?.014:0),cloth=fine.map(([a,y])=>surface(a,y,lift)),even=(list:readonly XYZ[])=>list.map((p,i):XYZ=>{
         const a=list[Math.max(0,i-1)],b=list[Math.min(list.length-1,i+1)]
         return [(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4,(a[2]+2*p[2]+b[2])/4]
       })
