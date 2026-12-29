@@ -22,7 +22,7 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;through?:(end:number)=>Box[]}
 interface Cyclist extends Foreign {
   cycle:true
   stopsAt(p:Box,end:number):boolean
@@ -1872,7 +1872,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
   for(const b of others){
-    if((b.x-p.x)**2+(b.z-p.z)**2>(reach+p.h+b.h+2)**2)continue
+    if((b.x-p.x)**2+(b.z-p.z)**2>(reach+p.h+b.h+2+brakingRange(b.speed))**2)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz
     const oncoming=a.actor.kind==='cycle'&&dot<=-.7
@@ -1881,16 +1881,19 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
+    const through=across&&b.through&&
+      inWay(a.actor,courseOf(a.actor,lookahead),{d:0,p,end:lookahead},{...body,v:0},.35)?
+      b.through(lookahead):undefined
     for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
       const q=a.path[d]??sample(a.actor,d)
-      if(!overlaps(q,body,margin))continue
+      if(!overlaps(q,body,margin)&&!through?.some(c=>overlaps(q,c,.2)))continue
       // A gradual turn can move the rider a full bicycle width into the
       // lane while the two headings are still nearly opposite.
       // Even on a straight cycle path a turning car can point across it.
       // Project the nose onto the rider's lateral axis. A small difference
       // in headings stays within the width of the two vehicles.
-      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w+p.w)continue
+      if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w)continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -2291,6 +2294,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
         const bike=a.bike??={...p,id,speed,cycle:true,stopsAt(b,end){
+          if(!a.speed&&a.reason)return false
           return inWay(a,courseOf(a,end),{d:0,p:a.p,end},{...b,v:0},.2)
         },ahead(time,accelerate){
           const {speed}=a
