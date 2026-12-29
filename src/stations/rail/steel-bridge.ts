@@ -50,7 +50,7 @@ export function latticeTower({line,width,levels,doors,open,bay=3}:Tower,m:Statio
   corners.forEach(([r,s],i)=>{
     const [u,v]=corners[(i+1)%4],l=Math.hypot(u-r,v-s),n=Math.max(1,Math.round(l/bay))
     const spot=(k:number,y:number)=>at(r+(u-r)*k/n,y,s+(v-s)*k/n)
-    for(let k=0;k<n;k++)m.beam(spot(k,levels[0]-.3),spot(k,levels[last]),k?.14:.26,k?.14:.26,steel)
+    for(let k=0;k<n;k++)m.solid.beam(spot(k,levels[0]-.3),spot(k,levels[last]),k?.14:.26,k?.14:.26,steel)
     // A beam under a door lies below its floor.
     const [a,,b]=spot(0,0),[c,,d]=spot(n,0)
     const here=doors.filter(([x,,z])=>Math.abs((x-a)*(d-b)-(z-b)*(c-a))/l<.7)

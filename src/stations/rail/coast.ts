@@ -315,8 +315,8 @@ export function* coastSteps(islands:readonly Deck[],m:StationBatch,root:Group,gl
     for(const {from,to,width,arch} of station.vaults??[])clocks.push(...stairVault({axis:[spot(from),spot(to)],width,arch},m,glass))
     for(const [i,side] of (station.edges??[]).entries())edgeBands(decks[i].points,side,(x,z)=>paving(decks[i],x,z),m)
     for(const {line:[a,b],width} of station.trusses??[])truss([spot(a),spot(b)],width,m,glass)
-    for(const {line:[a,b],doors,...tower} of station.towers??[])
-      latticeTower({...tower,line:[[a[0],0,a[1]],[b[0],0,b[1]]],doors:doors.map(([x,z,y]):Point=>[x,y,z])},m,glass)
+    for(const {line:[a,b],levels:[base,...rings],doors,...tower} of station.towers??[])
+      latticeTower({...tower,line:[[a[0],0,a[1]],[b[0],0,b[1]]],levels:[base??level(decks,a),...rings],doors:doors.map(spot)},m,glass)
     for(const line of station.fences??[])for(const piece of onFloor(decks,line))trackFence(piece,m,glass,station.fenceColour)
     for(const {line:[a,b],low,high,tiles,top} of station.tiled??[]){
       const length=Math.hypot(b[0]-a[0],b[1]-a[1])

@@ -152,7 +152,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     yield
     for(const side of [-1,1]){
       const r=north+side*1.68
-      m.beam(point(r,-330,23.36),point(r,-368.6,16.71),.14,4.9,stone)
+      m.solid.beam(point(r,-330,23.36),point(r,-368.6,16.71),.14,4.9,stone)
       m.beam(point(r-side*.1,-330,25.61),point(r-side*.1,-368.6,18.96),.07,.07,steel)
     }
     m.beam(point(north,-330,27.87),point(north,-368.6,21.22),3.62,.24,steel)
@@ -167,7 +167,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   yield
   for(const right of [...banks.map(b=>b.north-1.65),82]){
     const x=(left+right)/2,w=right-left
-    box(x,-368.57,19.5,w,.2,3.3,stone)
+    m.solid.axis(frame,x,19.5,368.57,w,3.3,.2,stone)
     box(x,-368.69,19.3,w,.08,.28,0x356184)
     left=right+3.3
   }
@@ -191,7 +191,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
       const way=stairs.leads(u,v)||banks.some(b=>Math.abs(u-b.car)<.8&&Math.abs(v-b.head)<.38)
       const at=way?'free':pasilaFloor(u,v)
       if(at&&v>-62.9)return floor(top,!inDoorway(u))
-      if(at&&!way)return floor(top,at==='wall')
+      if(at&&!way)return floor(top,at==='wall'||hall.solid.meets(x,z,top))
       if(way&&v>=ARMS-.02&&pasilaFloor(u,v))return floor(top)
     }
     if(v>=-375&&v<=-368.6&&u>=-43&&u<=82&&Math.abs(y-18)<.56)return floor(18,v< -374.7)

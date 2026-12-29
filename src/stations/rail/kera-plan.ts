@@ -66,7 +66,7 @@ export const kera:CoastStation={name:'Kera',sv:'Kera',decks:['w36842337'],tracks
     {line:[at(.1,-37.7),at(.1,-29.4)],width:9.5,bay:4.5,levels:[SOUTH,30.6,TOP,40.9],
       doors:[spot(2.8,-37.7,SOUTH),spot(2.35,-29.4,TOP)]},
     // The lift in the middle, and the landing above it where the stairs meet the bridge.
-    {line:[at(-4.7,-.1),at(-1.8,-.1)],width:3.2,levels:[DECK,31.4,TOP-.2],doors:[spot(-4.7,-.1,DECK)],open:true},
+    {line:[at(-4.7,-.1),at(-1.8,-.1)],width:3.2,levels:[undefined,31.4,TOP-.2],doors:[at(-4.7,-.1)],open:true},
     {line:[at(-4.9,0),at(1.8,0)],width:3.7,levels:[TOP-.1,39.3],doors:[spot(-.1,1.85,TOP),spot(.1,-1.85,TOP),spot(1.8,0,TOP)]}],
   walls:[
     // The floors of the towers.

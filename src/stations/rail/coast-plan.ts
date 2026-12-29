@@ -116,8 +116,8 @@ export interface CoastStation {
   edges?:readonly Side[]
   /** Footbridges and stairs between steel trusses, with a roof. */
   trusses?:readonly {line:readonly [from:Spot,to:Spot],width:number}[]
-  /** Steel towers around stairs and a lift. */
-  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]
+  /** Steel towers around stairs and a lift. An omitted first height stands on the platform. */
+  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly [number|undefined,...number[]],doors:readonly Spot[]
     /** Metres between two posts, about 3 if not given. */
     bay?:number
     /** Another tower stands on it, or people do. */

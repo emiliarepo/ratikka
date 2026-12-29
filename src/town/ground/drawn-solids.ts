@@ -72,7 +72,16 @@ export class DrawnSolids {
   meets(x:number,z:number,y:number){
     return this.blocks.some(b=>{
       const dx=x-b.x,dz=z-b.z,s=dx*b.tx+dz*b.tz
-      if(Math.abs(s)>=b.half+BODY||Math.abs(dz*b.tx-dx*b.tz)>=b.side+BODY)return false
+      if(Math.abs(dz*b.tx-dx*b.tz)>=b.side+BODY)return false
+      const past=Math.abs(s)-BODY-b.half
+      if(past>=0){
+        if(b.from===b.to)return false
+        // A sloping beam ends square to its length. Beyond the centre of its end,
+        // only the wedge between the end face and the long face can stop a walker.
+        const slope=(b.to-b.from)*Math.sign(s)/(2*b.half),end=s>0?b.to:b.from
+        const cap=end-past/slope,edge=end+past*slope-Math.sign(slope)*b.up
+        return slope>0?Math.max(y+KNEE,edge)<Math.min(y+HEAD,cap):Math.max(y+KNEE,cap)<Math.min(y+HEAD,edge)
+      }
       const t=Math.max(0,Math.min(1,.5+s/(2*b.half||1))),h=b.from+t*(b.to-b.from)
       return h+b.up>y+KNEE&&h-b.up<y+HEAD
     })
