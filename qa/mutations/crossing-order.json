@@ -34,9 +34,17 @@
   {
     "name": "a merging bus yields to a stopped car denied the crossing",
     "file": "life/traffic/flow/index.js",
-    "from": "this.merge[t] && c.v[j] < .05 && this.crossingDriver(u) >= 0",
+    "from": "driver >= 0 && this.entries[b].some(entry => this.owns(driver, entry))",
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped car without a clear crossing cannot take priority at a merge"
+  },
+  {
+    "name": "a car blocked by a waiting cyclist still takes priority",
+    "file": "life/traffic/flow/index.js",
+    "from": "o.waitingFor !== undefined && !this.owns(i, t)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
   }
 ]

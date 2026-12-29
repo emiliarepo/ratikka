@@ -147,3 +147,30 @@ test('a stopped car without a clear crossing cannot take priority at a merge',()
     }
   }
 })
+
+// A rider waiting for the side road blocks a turn from the main road.
+// The driver on the side road must be free to cross before the rider.
+test('a stopped driver waiting for a blocked cyclist leaves the crossing free',()=>{
+  for(const x of [3,4,5])for(const arrival of [20,30,40])for(const side of [856,861,866]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{})
+    const rider={id:89,x,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:7 as number|undefined}
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',868,6))
+    let stopped=0
+    for(let i=1;i<=360;i++){
+      if(i===arrival)assert.ok(flow.accept(32,7,'car',side,5))
+      rider.z+=rider.speed/10
+      streets.others=[rider]
+      streets.advance(.1,[],focus,at+i/10)
+      const cars=flow.visible(at+i/10,0,0)
+      assert.equal(cars.length,i>=arrival?2:1)
+      for(const car of cars)assert.ok(!overlaps(covers(car)[0],rider))
+      if(i<arrival)continue
+      assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      if(cars.some(a=>a.id===7&&a.z>6)){rider.waitingFor=undefined;rider.speed=4}
+      if(rider.speed&&cars.some(a=>a.id===2&&a.x>12))break
+      stopped=cars.every(a=>a.speed<.05)?stopped+1:0
+      assert.ok(stopped<200&&i<360,JSON.stringify({x,arrival,side,stopped}))
+    }
+  }
+})
