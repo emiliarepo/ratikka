@@ -12,8 +12,8 @@
     "file": "life/traffic/index.js",
     "from": "crossesBody(a.actor, body, margin)",
     "to": "crossesBody(a.actor, b, margin)",
-    "check": "tests/crossing-order-protocol.test.mjs",
-    "fails": "a rider leaves a way through a lane"
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a rider brakes before the first crossing if the car cannot stop before the second"
   },
   {
     "name": "a rider enters the first crossing while the car blocks the second",
