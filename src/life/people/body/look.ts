@@ -103,7 +103,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.86,1.13)*(woman?.95:1.04),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
     cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.14*child),chin:n(0,1)*(1-.7*child),
     round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child),
-    smile:lerp(-.35,1,m()),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
+    smile:lerp(-.9,.8,m()),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
   const iris=tone<3.4?pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f]):pick(d,[0x4a3220,0x3a2619,0x5b3d24])
   const aged=d()<(age-38)/34,colour=d()
   const natural=tone<4?pick(d,tone<2.5?lightHair:lightHair.slice(2)):pick(d,darkHair)
