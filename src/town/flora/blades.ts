@@ -15,6 +15,8 @@ export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
 // Paving is looked up at points this far apart. Grass keeps at least as far away from it.
 const PAVED=.5
+/** Patches along a side of a cell where the blades reach only a few metres, as on a phone. */
+const PATCHES=3
 // Milliseconds a frame to look where stations have taken the ground.
 const SURVEY=2
 /** Metres of bare gravel on each side of the middle of a train track. */
@@ -23,7 +25,8 @@ const GRAVEL=2
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
-interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
+interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
+interface Cell {patches:Patch[];x:number;z:number}
 
 // Blade height in metres and share of the full density for each ground identity.
 const growth:Record<number,readonly [height:number,share:number]>={
@@ -259,6 +262,24 @@ export function aboveReach(tile:Tile,i:number,k:number,eyeY:number,reach:number)
   return true
 }
 
+/** Metres that a blade can stand out from its root, bent by the wind. */
+const LEAN=1.2
+/** Share the tufts of a cell out between squares, `side` along each side. They keep their random order. The box holds the roots and
+ * the height of the blades. */
+export function patchesOf(root:Float32Array,kind:Float32Array,n:number,x:number,z:number,side:number){
+  const place=new Uint8Array(n),counts=new Array<number>(side*side).fill(0),at=(v:number)=>Math.min(side-1,Math.max(0,Math.floor(v/CELL*side)))
+  for(let i=0;i<n;i++)counts[place[i]=at(root[i*4]-x)*side+at(root[i*4+2]-z)]++
+  const patches=counts.map(count=>({count:0,root:new Float32Array(count*4),kind:new Float32Array(count*2),box:new T.Box3()}))
+  for(let i=0;i<n;i++){
+    const patch=patches[place[i]],k=patch.count++,{min,max}=patch.box,u=root[i*4],y=root[i*4+1],w=root[i*4+2]
+    for(let j=0;j<4;j++)patch.root[k*4+j]=root[i*4+j]
+    patch.kind[k*2]=kind[i*2];patch.kind[k*2+1]=kind[i*2+1]
+    min.set(Math.min(min.x,u),Math.min(min.y,y),Math.min(min.z,w))
+    max.set(Math.max(max.x,u),Math.max(max.y,y+kind[i*2]),Math.max(max.z,w))
+  }
+  return patches.filter(({count})=>count)
+}
+
 // Short grass around the eye. Every blade stands on the compiled
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
@@ -292,7 +313,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   let planting:ReturnType<typeof fill>|undefined
 
   function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
-    const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
+    const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
     // Skip paved cells before placing anything.
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
@@ -304,28 +325,33 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       else yield
     }
     laying=undefined
-    const {n,root,kind,low,high}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
+    const {n,root,kind}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
     if(!n)return cell
-    const g=new T.InstancedBufferGeometry()
-    g.setAttribute('position',new T.BufferAttribute(shape,3))
-    // The shader makes its own normals. Three still asks for this attribute.
-    g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
-    g.setIndex(index)
-    g.setAttribute('root',new T.InstancedBufferAttribute(root.slice(0,n*4),4))
-    g.setAttribute('kind',new T.InstancedBufferAttribute(kind.slice(0,n*2),2))
-    g.instanceCount=n
-    g.boundingSphere=new T.Sphere(new T.Vector3(cell.x,(low+high)/2,cell.z),CELL*.75+(high-low)/2)
-    const mesh=new T.Mesh(g,material)
-    mesh.receiveShadow=true
-    mesh.matrixAutoUpdate=false
-    cell.mesh=mesh
-    cell.count=n
-    group.add(mesh)
+    for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES)){
+      const g=new T.InstancedBufferGeometry()
+      g.setAttribute('position',new T.BufferAttribute(shape,3))
+      // The shader makes its own normals. Three still asks for this attribute.
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
+      g.setIndex(index)
+      g.setAttribute('root',new T.InstancedBufferAttribute(roots,4))
+      g.setAttribute('kind',new T.InstancedBufferAttribute(kinds,2))
+      g.instanceCount=count
+      // Blades lean out of their patch, up to about their own height.
+      g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+      g.boundingSphere.radius+=LEAN
+      const mesh=new T.Mesh(g,material)
+      mesh.receiveShadow=true
+      mesh.matrixAutoUpdate=false
+      cell.patches.push({mesh,box,count})
+      group.add(mesh)
+    }
     return cell
   }
   function drop(key:string,cell:Cell){
-    cell.mesh?.removeFromParent()
-    cell.mesh?.geometry.dispose()
+    for(const {mesh} of cell.patches){
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+    }
     cells.delete(key)
   }
   function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
@@ -365,17 +391,18 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       const cell=step.value
       planting=undefined
       cells.set(key,cell)
-      if(cell.mesh)budget--
+      if(cell.patches.length)budget--
     }
     for(const [key,cell] of cells){
       const d=Math.hypot(cell.x-eye.x,cell.z-eye.z)
       if(d>radius+CELL*1.6){drop(key,cell);continue}
-      if(cell.mesh){
-        cell.mesh.visible=d<radius+CELL*.75
+      for(const {mesh,box,count} of cell.patches){
+        // The shader takes a blade down to nothing at the end of its reach.
+        mesh.visible=radius<REACH?box.distanceToPoint(eye)<radius:d<radius+CELL*.75
         // Blades are in random order, so a prefix is an even thinning.
         const edge=d-CELL*.75
-        cell.mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
-        cell.mesh.geometry.instanceCount=radius<REACH?cell.count:Math.ceil(cell.count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
+        mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
+        mesh.geometry.instanceCount=radius<REACH?count:Math.ceil(count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
       }
     }
   }
