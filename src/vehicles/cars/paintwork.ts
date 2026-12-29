@@ -7,6 +7,7 @@ import {streetLight} from '../../render/lamplight.js'
 import {alloy,chrome,driverShirts,driverSkin,glazing,lens,tailLamp} from './coachwork.js'
 import {glass} from './hull.js'
 import {number,steady} from '../../render/gpu/nodes.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 
 export const roofSnow=number()
 
@@ -18,7 +19,7 @@ function lacquer(parked:boolean){
   paint.side=T.DoubleSide
   paint.roughnessNode=finish.y
   paint.metalnessNode=finish.z
-  paint.positionNode=Fn(()=>{
+  paint.positionNode=Fn(builder=>{
     const base=attribute<'vec3'>('color','vec3')
     // Resolve the builder's swatches before the body takes its individual
     // colour. Dark blue paint and a rubber tyre can be equally dark.
@@ -41,7 +42,7 @@ function lacquer(parked:boolean){
       coat.assign(mix(coat,vec3(.78,.83,.88),dust))
       finish.y.assign(mix(finish.y,.94,dust))
     }
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   paint.colorNode=coat
