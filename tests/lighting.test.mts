@@ -577,17 +577,19 @@ test('low summer sun still rakes the street when the evening exposure takes over
 })
 
 test('no light jumps while the sun crosses a clear day',()=>{
-  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
-    own.update({season:'autumn',weather:'clear',hour,time:0},{position:driver},forward,post)
-    return [own.sun.intensity,own.fill.intensity,...own.sun.color.toArray(),...own.fill.color.toArray(),...own.fill.groundColor.toArray()]
-  }
-  let last=at(5),before=last
-  for(let hour=5;hour<21;hour+=1/300){
-    const now=at(hour)
-    // It may go fast, as at sunrise, but not start all at once.
-    now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
-    before=last
-    last=now
+  for(const season of ['autumn','summer'] as const){
+    const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
+      own.update({season,weather:'clear',hour,time:0},{position:driver},forward,post)
+      return [own.sun.intensity,own.fill.intensity,...[own.sun.color,own.fill.color,own.fill.groundColor,own.u.sunlight.value].flatMap(c=>c.toArray())]
+    }
+    let last=at(5),before=last
+    for(let hour=5;hour<21;hour+=1/300){
+      const now=at(hour)
+      // It may go fast, as at sunrise, but not start all at once.
+      now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${season}: ${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
+      before=last
+      last=now
+    }
   }
 })
 

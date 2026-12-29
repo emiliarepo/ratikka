@@ -363,7 +363,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
         u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing*(1-clearDay))
         // Glints and beams keep pace with the sun of a clear day.
-        u.sunlight.value.multiplyScalar(1+.35*clearDay)
+        u.sunlight.value.multiplyScalar(1+.35*clearDay*strength)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
         fill.color.lerp(light.sky,strength)
         fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
