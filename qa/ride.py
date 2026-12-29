@@ -40,7 +40,7 @@ RIDES = {
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
-    'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 19.5, night=True),
+    'night-saloon': drive('12-0', 1500, 12.3, 'clear', 'winter', 'saloon', 19.5, night=True),
     'night-cab': drive('12-1', 1400, 9, view='cab', seconds=19.5, night=True),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=19.5, night=True),
 }
