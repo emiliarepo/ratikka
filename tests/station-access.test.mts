@@ -76,6 +76,15 @@ test('walkers keep clear of the stair frames and can pass between the legs under
   assert.ok(walk([-4869.48,21.28,-5990.47],[-4870.61,21.32,-5990.76]))
 })
 
+test('a walker can turn past the end of a glass railing but cannot cut across it',{skip},()=>{
+  assert.ok(!walk([-8963.55,20.36,-5400.63],[-8963.79,20.36,-5401.7]),'Kilo path')
+  assert.ok(walk([-8966.57,20.36,-5401.08],[-8966.33,20.36,-5400]),'Kilo platform opening')
+  assert.ok(!walk([5526.36,31.02,-13703.55],[5527.44,31.02,-13703.3]),'Tikkurila railing')
+  assert.ok(walk([5448.78,31.02,-13728.73],[5449.01,31.02,-13729.8]),'Tikkurila landing')
+  assert.ok(walk([5440.259,25.65,-13712.699],[5439.497,25.65,-13711.905]),'Tikkurila turn')
+  assert.ok(walk([-10457.933,35.2,-5213.255],[-10456.909,35.2,-5213.657]),'Kera turn')
+})
+
 /** The lifts as they are drawn: the two leaves of every landing door show its floor and its side. */
 function drawnLifts(root:Group){
   const lifts:{name:string,doors:{y:number,at:Vector3,out:Vector3}[]}[]=[]
