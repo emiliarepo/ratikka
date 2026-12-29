@@ -365,7 +365,9 @@ function slowly(phone:boolean){
     },
   }
   const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,()=>false,phone?undefined:(_,easy)=>easy,()=>picture*16,phone?{standIn:()=>undefined}:undefined)
-  return {scene,hold,picture(){
+  return {scene,hold,async picture(){
+    // The card confirms what it was sent.
+    await new Promise(setImmediate)
     drawn=[]
     picture++
     sending?.step(picture*16)
@@ -375,12 +377,12 @@ function slowly(phone:boolean){
     return drawn
   }}
 }
-for(const phone of [true,false])test(`cars come into a ${phone?'phone':'computer'}'s first pictures whole or not at all`,()=>{
+for(const phone of [true,false])test(`cars come into a ${phone?'phone':'computer'}'s first pictures whole or not at all`,async()=>{
   const {scene,hold,picture}=slowly(phone),fleet=createFleet(undefined,parts=>hold.able(parts)),cars=traffic(100)
   scene.add(fleet.group)
   // A van further down the street is there from the start, and its light shape has as many places as there are wheels.
   show(fleet,0,car({type:'van',d:4900}))
-  picture()
+  await picture()
   hold.begin(phone?0:undefined)
   let whole=0
   for(let i=0;i<240;i++){
@@ -388,7 +390,7 @@ for(const phone of [true,false])test(`cars come into a ${phone?'phone':'computer
     fleet.reset(i/60)
     for(const a of cars)fleet.add({...a,z:-metres,d:metres**2},eye,0)
     fleet.flush()
-    const drawn=picture(),wanted=fleet.group.children.filter(m=>m.visible&&/ close$|^windows$| wheels$|^(car \d|van|bus|lorry|artic|tractor)$/.test(m.name))
+    const drawn=await picture(),wanted=fleet.group.children.filter(m=>m.visible&&/ close$|^windows$| wheels$|^(car \d|van|bus|lorry|artic|tractor)$/.test(m.name))
     assert.deepEqual(wanted.filter(m=>!drawn.some(o=>o===m)).map(m=>m.name),[],`left out of picture ${i}`)
     if(wanted.some(m=>/ close$/.test(m.name)))whole++
   }
