@@ -2,7 +2,7 @@ import {BufferGeometry,Color,Float32BufferAttribute,TorusGeometry,type Matrix4} 
 import type {StreetPerson} from './index.js'
 import type {Part} from './kit.js'
 
-const bags=[0xe9e6dc,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
+const bags=[0xc9c3b4,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
 
 export function shopping(p:StreetPerson){

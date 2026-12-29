@@ -9,7 +9,7 @@ export const EYES=.1135
 
 // Height above the chin, half width, front and back, all in metres of an adult.
 const skull=curve([[.241,.004,.004,.004],[.236,.026,.026,.036],[.222,.049,.053,.069],[.198,.066,.074,.093],[.168,.0735,.086,.1],[.135,.0745,.0895,.1],
-  [.114,.073,.0885,.096],[.086,.072,.0895,.086],[.058,.067,.088,.072],[.034,.06,.085,.059],[.012,.045,.081,.042],[.002,.031,.072,.034],[-.007,.026,.067,.028],[-.014,.014,.049,.022]])
+  [.114,.073,.0885,.096],[.086,.071,.0895,.086],[.058,.0645,.088,.072],[.034,.055,.085,.059],[.012,.0405,.081,.042],[.002,.029,.072,.034],[-.007,.026,.067,.028],[-.014,.014,.049,.022]])
 const ridge=curve([[.15,0,.012],[.13,.003,.0095],[.114,.0068,.0082],[.099,.0145,.0092],[.0885,.0215,.0112],[.0835,.021,.0125],[.0775,.0105,.0125],[.0725,.002,.0125],[.06,0,.01]])
 
 /** A direction round the head: how far to the side, and whether it is behind. */
@@ -57,7 +57,7 @@ const outward=([x,y,z]:XYZ,t:number):XYZ=>{
 const earless=(look:Look)=>{
   const {hair,face}=look
   // The same dice as the locks: behind the ears or over them.
-  return hair==='fringe'||(hair==='long'||hair==='waves'||hair==='bob')&&(look.hairBase%13+Math.round(face.nose*50))%3!==0
+  return hair==='fringe'||(hair==='long'||hair==='waves'||hair==='bob')&&(look.hairBase%13+Math.round(face.nose*50))%5!==0
 }
 
 /** The middle of the lips, from the pivot of the head. */
@@ -272,7 +272,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const free=h==='curls'||h==='afro',cropped=h==='buzz'||h==='undercut'
     const line=.181+.012*face.brow-(woman?0:ease((look.age-25)/40)*.006)
     // Where the hair divides, and whether it goes behind the ears.
-    const part=long||medium||h==='side'||tight?[.34,-.34,.02,.5,-.5][salt%5]:9,tucked=(long||h==='bob')&&salt%3===0
+    const part=long||medium||h==='side'||tight?[.34,-.34,.02,.5,-.5][salt%5]:9,tucked=(long||h==='bob')&&salt%5===0
     const parting=(a:number)=>bump(a,part,.17)
     const strand=(i:number,v:number):Ink=>{
       // Grey comes in locks, first at the temples.
@@ -434,21 +434,23 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const kind=look.glasses
     if(kind==='none'||!detail)return
     const dark=kind==='sun',frame=ink(dark||look.hairBase%3?0x1d1b1d:look.hairBase%2?0x6a4630:0xa58d5c)
-    const w=.0215,h=kind==='square'?.0155:.0185,cy=.1105,front=surface(look,.013,.118,false,true)[2]-.0105,n=near?14:6
+    // Broad above and narrower below. Sunglasses are larger and squarer, or drop like a pilot's.
+    const pilot=dark&&look.hairBase%4===1,taper=pilot?.2:dark?.1:kind==='square'?.05:.12
+    const w=dark?.0245:.0225,h=dark?pilot?.021:.0185:kind==='square'?.0148:.018,cy=dark?.1085:.1105,front=surface(look,.013,.118,false,true)[2]-.0105,n=near?14:6
     const p=(x:number,y:number,z:number)=>put([x,y,z])
     const at=(x:number)=>front+Math.abs(x)*.16
     const shape=(i:number,k:number)=>{
-      const a=i*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a),e=kind==='square'?.62:1
-      return [Math.sign(q)*Math.abs(q)**e*w*k,Math.sign(c)*Math.abs(c)**e*h*k] as const
+      const a=i*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a),e=pilot?.86:dark?.72:kind==='square'?.6:.9
+      return [Math.sign(q)*Math.abs(q)**e*w*k*(1+taper*c),Math.sign(c)*Math.abs(c)**e*h*k] as const
     }
     for(const side of [-1,1]){
       const cx=side*.0335,ring=(k:number,z:number,c=frame)=>Array.from({length:n},(_,i)=>{
         const [x,y]=shape(n-i,k)
         return clay.vertex(p(cx+x,cy+y,at(cx+x)+z),c,onHead)
       })
-      const a=ring(.9,0),b=ring(1.09,-.0012),c=ring(1.09,.0025),d=ring(.9,.0028)
+      const a=ring(.93,0),b=ring(1.07,-.0012),c=ring(1.07,.0025),d=ring(.93,.0028)
       clay.sheet([a,b,c,d,a],true)
-      if(dark)clay.lid(ring(.93,.0004,ink(0x20262c)),p(cx,cy,at(cx)-.003),ink(0x39444e),onHead,true)
+      if(dark)clay.lid(ring(.95,.0004,ink(0x1b1d1f)),p(cx,cy,at(cx)-.003),ink(0x34383a),onHead,true)
       const bar=(from:XYZ,to:XYZ,t:number)=>{
         const side=(q:XYZ)=>[[t,t],[-t,t],[-t,-t],[t,-t]].map(([u,v])=>clay.vertex(p(q[0]+(Math.abs(from[2]-to[2])>.02?u:0),q[1]+v,q[2]+(Math.abs(from[2]-to[2])>.02?0:u)),frame,onHead))
         const a=side(from),b=side(to)

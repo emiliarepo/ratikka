@@ -62,17 +62,18 @@ export interface Role {rain?:boolean;officer?:boolean;robe?:boolean;towel?:boole
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xdca583,0xd09b78,0xc4916f,0xb18263,0x9d7257,0x89654f,0x765646,0x65493c,0x553e34]
-const lightHair=[0xd9bd85,0xc2a068,0xa98352,0x8d6844,0x6f4e35,0x553b2b,0x3d2b22,0x96502e,0xb8683a]
+const lightHair=[0xcdb384,0xb99a68,0xc2a878,0xa98455,0x94724c,0x9d8560,0x7b5c40,0x6a4c36,0x594030,0x4b362a,0x3d2b22,0x7f6248,0x8a5236]
 const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
-const grey=[0xcfcac2,0xb0aca6,0xe4e0d8,0x928e89,0xc0b7a8]
-const dyed=[0xb8475a,0x3f6f8f,0xd98fa8,0x6b4a86,0xc9b26b]
+const grey=[0xcfcac2,0xb0aca6,0xd3cec5,0x928e89,0xc0b7a8]
+const dyed=[0x8a3f4a,0x3d596e,0xb58795,0x54445f,0xb6a366]
 const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26282b,0x2c3b4a,0x584048,0x565c48,0x1d2530]
-const bright=[0x9c443b,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
-const pale=[0xd9d4c9,0xc6ccd1,0xd6c4b0,0xbbc6bc,0xd2bfc8,0xdcdad4]
+const bright=[0x853d37,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
+// Washed cotton and wool. In the sun, anything lighter burns out to plain white.
+const pale=[0xc4beb1,0xaeb5bb,0xb9a88f,0x9eaaa0,0xb5a2aa,0xcac7bf]
 const denims=[0x34465e,0x23303f,0x59718c,0x2a2c31,0x7e94aa,0x1f2125]
 const cloths=[0x33353a,0x59524a,0x8b7c66,0x27303c,0x4f5a48,0x6a6a6c,0xb6a78c]
 const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
-const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
+const trainers=[0xc2beb4,0x26282b,0xc3c3be,0x7f8a93,0x3c4c63,0x2f3133]
 
 type Stage='child'|'teen'|'young'|'middle'|'old'
 const stageOf=(d:()=>number):[Stage,number]=>[draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const),d()]
@@ -99,7 +100,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const m=dice(id,3)
   const n=(from:number,to:number)=>lerp(from,to,d())
   const child=age<13?1:ease((19-age)/6)
-  const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.8,1.2)*(woman?.94:1.05),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
+  const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.86,1.13)*(woman?.95:1.04),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
     cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.14*child),chin:n(0,1)*(1-.7*child),
     round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child),
     smile:lerp(-.35,1,m()),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
@@ -127,8 +128,8 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     warm?[[35,'tee'],[14,'shirt'],[6,'sweater'],[10,'hoodie'],[woman?22:0,'dress'],[12,'jacket'],[age>20&&age<64?4:0,'work']]:
     [[20,'jacket'],[age<16?2:16,'coat'],[14,'hoodie'],[13,'sweater'],[11,'raincoat'],[10,'puffer'],[7,'shirt'],[woman?6:0,'dress'],[age>20&&age<64?4:0,'work']])
   const outer=top!=='tee'&&top!=='shirt'&&top!=='dress'
-  const topInk=top==='work'?pick(w,[0xe8772a,0xd9dc35]):top==='raincoat'?pick(w,[0xc9a23a,0x2f5a66,0x3f6b4c,0x9a463e,0x27313f,0x4a5347,0x39434f]):
-    pick(w,w()<(outer&&mild?.08:.24)&&!cold?pale:taste)
+  const topInk=top==='work'?pick(w,[0xe8772a,0xd9dc35]):top==='raincoat'?pick(w,[0xc9a23a,0x2f5a66,0x3f6b4c,0x7a3a36,0x27313f,0x4a5347,0x39434f]):
+    pick(w,w()<(outer?.07:.17)&&!cold?pale:taste)
   const second=pick(w,w()<.6?pale:bright)
   const pattern=top==='tee'||top==='sweater'||top==='dress'?draw(w,[[6,'plain'],[3,'stripes'],[2,'block']] as const):
     top==='jacket'||top==='puffer'?draw(w,[[6,'plain'],[2,'block']] as const):'plain'
@@ -170,10 +171,10 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   if(role.dress){
     const {top:coat,bottom:legs,scarf,cap,kind}=role.dress
     if(kind==='work')Object.assign(look,{top:'work',bottom:'work',bare:false})
-    if(kind==='jersey')Object.assign(look,{top:'sweater',pattern:'stripes',second:0xece6da,scarf:undefined,bare:false})
+    if(kind==='jersey')Object.assign(look,{top:'sweater',pattern:'stripes',second:0xcfc9bc,scarf:undefined,bare:false})
     if(kind==='backpack')look.bag='backpack'
     if(kind==='gown')Object.assign(look,{top:'sweater',bottom:'gown',pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes',beard:'none'})
-    if(kind==='formal')Object.assign(look,{top:'blazer',bottom:'slim',second:0xf3f1ea,pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes'})
+    if(kind==='formal')Object.assign(look,{top:'blazer',bottom:'slim',second:0xdcdad2,pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes'})
     if(kind==='overall')Object.assign(look,{top:'jacket',bottom:'jeans',pattern:'plain',bare:false,scarf:undefined})
     // Runners wear a jacket and tights in the cold, and keep their hat and gloves.
     if(kind==='kit')Object.assign(look,{pattern:'plain',scarf:undefined,glasses:'none',shoes:'sneakers'},
