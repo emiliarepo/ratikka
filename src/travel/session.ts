@@ -624,10 +624,11 @@ export class Session{
     this.signals?.update(this.clock,this,this.roadUsers)
     if(!this.roads)return
     const trams:RoadTram[]=[]
-    for(const t of this.traffic){
+    for(let i=0;i<this.traffic.length;i++){
+      const t=this.traffic[i]
       if(t.uid===this.controlled||t.uid===this.displaced)continue
-      if(t.parked||t.run.through||t.run.layover){trams.push(t);continue}
-      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:t.stock??'x54',stop:t.stop,service:t})
+      if(t.parked||t.run.through||t.run.layover||t.stock!==undefined){trams.push(t);continue}
+      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54',stop:t.stop,service:t})
     }
     if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
@@ -698,22 +699,39 @@ export class Session{
     return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
+  private readonly dressed=new WeakMap<DutyRun,{key:string;flip:boolean|undefined;rawNumber:number;runStock:string|undefined;restaurant:boolean|undefined;workStock:Stock|SceneryStock|undefined;stock:Stock|SceneryStock;number:number;unchanged:boolean}>()
+  private baseDress(t:TrafficEntry){
+    const run=t.run,rawNumber=numberFor(t)
+    let cached=this.dressed.get(run)
+    if(cached&&cached.key===t.key&&cached.flip===t.flip&&cached.rawNumber===rawNumber
+      &&cached.runStock===run.stock&&cached.restaurant===run.restaurant&&cached.workStock===run.work?.stock)return cached
+    const route=this.routes[t.key]
+    let stock:Stock|SceneryStock='x54',number=rawNumber,unchanged=false
+    if(run.work){stock=run.work.stock}
+    else if(route.far){stock='kauko'}
+    else if(route.vehicle==='sm5'){
+      const type=stockOf(route,run)
+      stock=type;number=trains[type].unit(number)
+    }else if(run.restaurant&&shortPlatforms(route.line)&&!t.flip){stock='sparakoff';number=175}
+    else if(shortPlatforms(route.line)){
+      const serial=number-638
+      if(mod(serial,5)===0&&supportsX54(t.key,this.routes)){stock='x54';number=638+mod(Math.floor(serial/5),10)}
+      else if(mod(serial,3)!==0){stock='x34';number=403+mod(serial,70)}
+      else{stock='valmet';number=71+mod(Math.floor(serial/3),42)}
+    }else unchanged=true
+    cached={key:t.key,flip:t.flip,rawNumber,runStock:run.stock,restaurant:run.restaurant,workStock:run.work?.stock,stock,number,unchanged}
+    this.dressed.set(run,cached)
+    return cached
+  }
   private scheduledStock(t:TrafficEntry):Stock|SceneryStock{
     if(t.run.work)return t.run.work.stock
     if(this.mode==='ride'&&t.uid===this.controlled)return this.stock
-    const route=this.routes[t.key]
-    if(route.far)return 'kauko'
-    if(route.vehicle==='sm5')return stockOf(route,t.run)
-    const assignment=this.assignment,line=route.line
-    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
-      return this.stock
-    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return 'sparakoff'
-    if(shortPlatforms(line)){
-      const serial=numberFor(t)-638
-      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))return 'x54'
-      return mod(serial,3)!==0?'x34':'valmet'
+    const assignment=this.assignment
+    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&!t.flip){
+      const route=this.routes[t.key]
+      if(!route.far&&route.vehicle!=='sm5'&&valmetLine(route.line))return this.stock
     }
-    return 'x54'
+    return this.baseDress(t).stock
   }
   /** A run of the timetable with the vehicle that makes it. */
   dress(t:TrafficEntry):SessionTraffic{
@@ -724,24 +742,18 @@ export class Session{
       return {...t,stock:this.stock,number:this.firstNumber}
     // Keep the selected car's paint and number while its driver or rider
     // walks on the platform. Other duties keep their own model and identity.
-    const route=this.routes[t.key]
-    if(route.far)return {...t,stock:'kauko',number:numberFor(t)}
-    if(route.vehicle==='sm5'){
-      const type=stockOf(route,t.run)
-      return {...t,stock:type,number:trains[type].unit(numberFor(t))}
+    const assignment=this.assignment
+    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&!t.flip){
+      const route=this.routes[t.key]
+      if(!route.far&&route.vehicle!=='sm5'&&valmetLine(route.line))return {...t,stock:this.stock,number:this.number}
     }
-    const assignment=this.assignment,line=route.line
-    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
-      return {...t,stock:this.stock,number:this.number}
-    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {...t,stock:'sparakoff',number:175}
-    if(shortPlatforms(line)){
-      const serial=numberFor(t)-638
-      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))
-        return {...t,stock:'x54',number:638+mod(Math.floor(serial/5),10)}
-      if(mod(serial,3)!==0)return {...t,stock:'x34',number:403+mod(serial,70)}
-      return {...t,stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
+    const base=this.baseDress(t)
+    if(base.unchanged)return t
+    if(t.local===undefined)return {
+      s:t.s,speed:t.speed,acceleration:t.acceleration,doors:t.doors,doorSide:t.doorSide,stop:t.stop,until:t.until,
+      active:t.active,key:t.key,run:t.run,offset:t.offset,uid:t.uid,number:base.number,flip:t.flip,stock:base.stock,
     }
-    return t
+    return {...t,stock:base.stock,number:base.number}
   }
   private stockFor=(t:TrafficEntry)=>this.scheduledStock(t)
   /** Runs before trains are placed, so that the timetable can follow the real ones. */
