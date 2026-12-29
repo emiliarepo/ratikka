@@ -220,7 +220,7 @@ function streamingCity(mobile:boolean){
     layers:{terrain:new Group()},buildings:{*steps(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
     hills:{update(_reach:number,x:number){skyline.push(x)}},horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
-    terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},create(tile:Tile){
+    terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},*shape(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field

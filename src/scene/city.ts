@@ -750,9 +750,10 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
-    const retained=row?.field.material,field=this.terrain.create(tile,level,retained)
+    const retained=row?.field.material,field=this.terrain.create(tile,level,retained,ground)
     if(!row)for(const group of extra){
       this.layers.buildings.add(group)
       freezeTree(group)
