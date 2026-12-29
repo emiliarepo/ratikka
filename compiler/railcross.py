@@ -11,6 +11,9 @@ from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, GRASS, ROAD, ROAD_WIDTH
                      main_surface, width)
 
 
+BED_RADIUS = 1.47  # From the track centre to the outer edge of the tram bed.
+
+
 def at_grade(f):
     return main_surface(f) and all(f.get(k,'0')=='0' for k in ('layer','level'))
 
@@ -98,6 +101,45 @@ def photographed_beds(tracks):
             yield Feature(row['id'], shape, dict(material=GRASS, priority=5))
 
 
+def measured_beds(city, stretches):
+    """Fill only the reviewed parts of both tracks, in metres along the source ways."""
+    from shapely.ops import substring
+    for row in stretches:
+        if row['bed'] != 'grass':
+            continue
+        pair = []
+        for name, start, end in row['tracks']:
+            track = city.tracks.by_id.get(name)
+            if (track is None or not at_grade(track) or track.get('service') or
+                    track.get('railway') != 'light_rail' or not 0 <= start < end <= track.g.length):
+                break
+            pair.append(substring(track.g, start, end))
+        if len(pair) != 2:
+            continue
+        # The two ways run in opposite directions. A changed alignment or
+        # reversed way must never draw a strip diagonally across a street.
+        a, b = pair
+        if a.hausdorff_distance(b) > 4.5 or a.distance(b) < 2.7:
+            continue
+        middle = sh.Polygon([*a.coords, *b.coords])
+        if not middle.is_valid:
+            continue
+        # Include the last half texel of the three-sample grid. The ballast
+        # follows a simplified line and can otherwise leave a dotted fringe.
+        bed = middle.union(sh.MultiLineString(pair).buffer(BED_RADIUS+1/6, cap_style='flat'))
+        cuts = [f.g for layer in (city.streets, city.platforms, city.bridges, city.crossings)
+                for f in layer.near(bed)]
+        for w in city.ways.near(bed, 12):
+            if w.get('highway') and at_grade(w):
+                # An area already includes its width, especially at platforms.
+                cuts.append(sh.Polygon(w.g) if w.get('area') == 'yes' and w.g.is_ring
+                            else w.g.buffer(width(w, w.get('highway'))/2))
+        shape = area_only(bed.difference(sh.union_all(cuts)))
+        if not shape.is_empty:
+            name, start, _ = row['tracks'][0]
+            yield Feature(f'bed-{name}-{start}', shape, dict(material=GRASS, priority=5))
+
+
 def resolve(city):
     """YLRE records both beds and independent crossings as Ajorata, muu."""
     from .tram_strip import resolve_reservations
@@ -139,7 +181,8 @@ def resolve(city):
                     continue
             mat=cycle_finish(city,w,f) if kind=='cycleway' else ASPHALT_WALK
             paths.append(Feature(f'{f.id}-{w.id}',g,dict(material=mat,priority=15,path=True)))
-    for bed in photographed_beds(city.tracks):
+    source = Path(__file__).with_name('overrides')/'track_beds.json'
+    for bed in (*photographed_beds(city.tracks), *measured_beds(city, json.loads(source.read_text()))):
         green.append(bed)
         paths.append(bed)
     city.grass_beds=Layer(green)

@@ -365,8 +365,8 @@ class Space:
         self.traffic()
 
     def make_beds(self):
-        from .railcross import surveyed_bed
-        radius=1.47
+        from .railcross import BED_RADIUS, surveyed_bed
+        radius=BED_RADIUS
         beds = []
         for f in self.city.tracks:
             if f.get('bridge') or f.get('tunnel') or f.get('operating'):
