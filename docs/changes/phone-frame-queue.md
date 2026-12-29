@@ -1,1 +1,1 @@
-On an iPhone the game now uses less graphics memory in busy streets, and the picture hesitates less.
+On an iPhone the game uses less graphics memory in busy streets, and the picture answers sooner to what you do.
