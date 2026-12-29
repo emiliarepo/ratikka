@@ -62,8 +62,10 @@ export interface Place {x:number;localZ:number;facing:number;floor:number}
 /** What shades of a seat, a little inside of its cover, in metres above its floor and behind its middle: half its width, the box
  * from `base` to `pan` that is `deep` to each side, and a back up to `top`. Some stand on a box, `foot` to each side of their middle. */
 export interface Bench {half:number;base:number;pan:number;deep:number;top:number;back:readonly [front:number,rear:number];foot?:readonly [across:number,along:number]}
-const LANE=.66,SITS=1,STANDS=2
-const laneOf=(x:number)=>Math.max(0,Math.min(LANES-1,Math.floor(x/LANE+LANES/2)))
+const SITS=1,STANDS=2
+/** Two on each side of the aisle. No car has seats this far from its middle. */
+const between=.57
+export const laneOf=(x:number)=>x<-between?0:x<0?1:x<between?2:3
 function places(line:number,all:readonly (Place & {kind:number})[]){
   for(let lane=0;lane<LANES;lane++){
     const own=all.filter(({x})=>laneOf(x)===lane)
@@ -157,7 +159,7 @@ const placeAt=(line:F,z:F)=>{
   return vec4(x.add(middleOf(cell)),y,floor,w).toVar()
 }
 /** How much of the sun a box hides from `from`. The edge is `soft` metres wide to each side. */
-const boxed=(from:V3,way:V3,centre:V3,half:V3,soft:F)=>{
+export const boxed=(from:V3,way:V3,centre:V3,half:V3,soft:F)=>{
   const o=from.sub(centre).toVar(),reach=half.add(soft).mul(sign(way)).toVar()
   const near=o.add(reach).div(way).negate().toVar(),far=reach.sub(o).div(way).toVar()
   const first=max(max(near.x,near.y),max(near.z,.02)).toVar(),last=min(far.x,min(far.y,far.z)).toVar()
@@ -166,7 +168,7 @@ const boxed=(from:V3,way:V3,centre:V3,half:V3,soft:F)=>{
   return smoothstep(soft.negate(),soft,max(q.x,max(q.y,q.z))).oneMinus().mul(step(first,last))
 }
 /** The same for something round. */
-const rounded=(from:V3,way:V3,centre:V3,size:V3)=>{
+export const rounded=(from:V3,way:V3,centre:V3,size:V3)=>{
   const o=from.sub(centre).div(size).toVar(),w=way.div(size).toVar()
   return smoothstep(.84,1.14,length(o.add(w.mul(dot(o,w).negate().div(dot(w,w)).max(0))))).oneMinus()
 }

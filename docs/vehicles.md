@@ -109,6 +109,8 @@ The side windows mirror the lit room without a second picture of it. `src/vehicl
 
 Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 
+On High and Ultra, the seats and the passengers of a tram stand in the way of that sun. `letIn` in `sunlight.ts` stores the windows of a car body in a small table and `furnish` its seats, with a `Bench` that gives their size in metres. Call both for a new tram, and keep the bench a little inside of the cover, or the seat shades itself. The Metro and the commuter trains have no `furnish` yet.
+
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
 
 ## HSL logo

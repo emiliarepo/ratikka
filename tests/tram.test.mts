@@ -122,7 +122,7 @@ for (const detail of ['high', 'low'] as const) {
         }
       });
       const high = detail === 'high';
-      assert.deepEqual([draws, triangles, car.seats.length], high ? [85, 239808, 68] : [14, 16492, 0]);
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [85, 239196, 68] : [14, 16492, 0]);
       // Saloon and cab panes share the paint draw, with different views through the glass.
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, PANE, WINDSCREEN]));
       if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
