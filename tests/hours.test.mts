@@ -7,7 +7,7 @@ import {createRoadLight,createTrails} from '../web/render/trails.js'
 import {Exposure} from '../web/core/exposure.js'
 import {DAY,LENGTH,Pace} from '../web/scene/hours/pace.js'
 import {lanes} from '../web/scene/hours/roads.js'
-import {compose,exit,Way} from '../web/scene/hours/way.js'
+import {compose,exit,roomFor,Way,WIDTH} from '../web/scene/hours/way.js'
 import {around,blocked} from '../web/scene/hours/window.js'
 import {Clearance,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
 
@@ -66,8 +66,8 @@ const eye={x:.6,y:2.1,z:0,yaw:0,pitch:-.05,fov:66}
 
 test('the camera leaves the street without a wall, a tree or a jolt in its way, and returns to the same seat',()=>{
   const clearance=new Clearance(street())
-  for(const yaw of [0,1.4,3,-2.2]){
-    const way=new Way({eye,clearance},yaw)
+  for(const [yaw,whole] of [[0,2600],[1.4,1350],[3,1850],[-2.2,720]]){
+    const way=new Way({eye,clearance},yaw,roomFor(whole))
     for(const t of [0,LENGTH])for(const [k,v] of Object.entries(way.at(t)))assert.ok(Math.abs(v-eye[k as keyof typeof eye])<1e-9,`${k} at ${t}: ${v}`)
     let last=way.at(0),before:number[]|undefined
     for(let t=1/60;t<=LENGTH;t+=1/60){
@@ -96,12 +96,24 @@ test('the eye goes out through the window and not through the pillar beside it',
 
 test('the high view turns to the busy lines before the sea',()=>{
   const lines=new Float32Array(Array.from({length:60},(_,i)=>[(i-30)*30,1200,400]).flat())
-  const yaw=compose({x:0,z:0},{lines,sea:(_,z)=>z>2400})
+  const yaw=compose({x:0,z:0},{lines,sea:(_,z)=>z>2400},1200)
   assert.ok(Math.cos(yaw-Math.PI)>.8,String(yaw))
 })
 
+test('houses that are drawn whole fill the middle of the picture on every graphics step',()=>{
+  for(const whole of [720,1050,1350,1850,2600]){
+    const way=new Way({eye,clearance:new Clearance(street())},.6,roomFor(whole))
+    for(const t of [20,LENGTH/2,48]){
+      const {x,y,z,yaw,pitch}=way.at(t),ahead=-x*Math.sin(yaw)+z*Math.cos(yaw)
+      // Places on the ground at the lower edge and a third of the way up, as metres from the start.
+      const [edge,third]=[-1,-.33].map(v=>y/Math.tan(-pitch-Math.atan(v*WIDTH))-ahead)
+      assert.ok(Math.abs(edge)<whole&&third<whole*1.15,`${whole}: ${edge} to ${third}`)
+    }
+  }
+})
+
 test('a player who has chosen a view from above keeps it',()=>{
-  const high={x:10,y:180,z:40,yaw:1.1,pitch:-.3,fov:40},way=new Way({eye:high,clearance:new Clearance(street())},-2,175)
+  const high={x:10,y:180,z:40,yaw:1.1,pitch:-.3,fov:40},way=new Way({eye:high,clearance:new Clearance(street())},-2,roomFor(1850),175)
   for(let t=0;t<=LENGTH;t+=.5){
     const now=way.at(t)
     assert.ok(Math.hypot(now.x-high.x,now.z-high.z)<40&&Math.abs(now.y-high.y)<16&&Math.abs(now.yaw-high.yaw)<.07&&now.fov===40&&Math.abs(now.pitch-high.pitch)<1e-9)

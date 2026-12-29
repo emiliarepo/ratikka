@@ -6,13 +6,19 @@ import {blocked,weight} from './window.js'
 export interface View extends Place {yaw:number;pitch:number;fov:number}
 /** How long the camera takes to get out of the window, to the top and back from there, in seconds. */
 const OUT=2.1,UP=12.4,DOWN=11
-/** Metres from the street to the highest view. */
-const HIGH=380,ROOFS=70
-/** Metres that the camera draws back from the place it left, and the seconds in which it does. */
-const BACK=1200,DRAWN=[5,20] as const
+const ROOFS=70
+/** The seconds in which the camera draws back from the place it left. */
+const DRAWN=[5,20] as const
+/** How many metres the camera rises and draws back. Where houses are drawn whole only for so many metres around the start, it
+ * stays nearer, so that they still fill the picture. */
+export interface Room {high:number;back:number}
+export const roomFor=(whole:number):Room=>{const k=clamp((whole-500)/1300,.1,1);return {high:mix(225,380,k),back:1200*k}}
 /** Every second of the climb multiplies the height, so that the street falls away as fast as the city opens. */
 const STEEP=3.7
 const TAU=2*Math.PI
+/** Degrees from the bottom to the top of the view from high above, and half the width of a square picture of it, a metre away. */
+const LENS=49
+export const WIDTH=Math.tan(LENS*Math.PI/360)
 const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const hill=(x:number,low:number,high:number)=>{const t=clamp((x-low)/(high-low),0,1);return Math.sin(Math.PI*t)**2}
@@ -25,7 +31,7 @@ export interface Sights {
 }
 /** Where to look from high above, when the camera is `back` metres behind its start: along the busiest lines, with the sea
  * behind them, and rather towards the sun. The start itself is always in the middle. */
-export function compose({x,z}:Pick<Place,'x'|'z'>,{lines,sea}:Sights,back=BACK,half=.62){
+export function compose({x,z}:Pick<Place,'x'|'z'>,{lines,sea}:Sights,back:number,half=.62){
   const slots=36,busy=new Float64Array(slots),open=new Float64Array(slots)
   let most=1e-9
   for(let i=0;i<slots;i++){
@@ -91,16 +97,16 @@ export class Way {
   private readonly high:number
   private readonly back:number
   /** `above` is how far the eye is above the ground. */
-  constructor(private readonly start:Start,yaw:number,above=0){
+  constructor(private readonly start:Start,yaw:number,{high,back}:Room,above=0){
     const {eye}=start
     this.own=above>ROOFS
-    this.high=this.own?0:HIGH-above
+    this.high=this.own?0:high-above
     this.yaw=this.own?eye.yaw:eye.yaw+wrap(yaw-eye.yaw)
     this.out=exit(start)
     this.aside=this.free()
     this.back=0
     // Something as tall as a tower may stand there. Then the camera stays nearer.
-    this.back=[BACK,800,450,190].find(back=>this.open(back))??0
+    this.back=[1,.67,.37,.16].map(share=>back*share).find(far=>this.open(far))??0
   }
   /** Where the street is open above. Straight up is best, and else a little to a side. */
   private free(){
@@ -157,7 +163,7 @@ export class Way {
       z:eye.z+(out?.dz??0)*step+aside.z*beside**.625+sz*drawn+sx*over,
       yaw:mix(before,yaw,turned),
       pitch:mix(eye.pitch*(1-leave*.6),level,smoother(lift*1.15))+down,
-      fov:mix(eye.fov,this.own?eye.fov:49,smoother(lift*1.3)),
+      fov:mix(eye.fov,this.own?eye.fov:LENS,smoother(lift*1.3)),
     }
   }
 }

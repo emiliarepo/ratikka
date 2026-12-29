@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,Group,PerspectiveCamera,Scene,Vector2} from 'three'
 import {uniform} from 'three/tsl'
+import {levels} from '../web/render/levels.js'
 import {Clearance} from '../web/scene/clearance.js'
 import type {DayPlayer} from '../web/scene/hours/index.js'
 
@@ -39,7 +40,7 @@ function journey(){
   const u={cloudPhase:uniform(12.5),night:uniform(0),sunBright:uniform(1),haze:uniform(0),sunlight:uniform(new Color()),skyMid:uniform(new Color())}
   const stage={camera,lens,scene:new Scene(),sky:{u},relief:()=>4,routes:{'12-0':route},life:{blur:undefined},
     table:{routes:{'12-0':route},runs:{'12-0':[[],[],[],[],[],[],[]]},charts:{},at:()=>[]},
-    ctx:{season:'autumn',weather:'clear',time:33,hour:16.5},city:{ground,prepare:async()=>{}},
+    level:levels[levels.length-1],ctx:{season:'autumn',weather:'clear',time:33,hour:16.5},city:{ground,prepare:async()=>{}},
     display:{domElement:new Canvas(),getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},
     sound:{suspend:noop,resume:noop,context:noop},fleet:{player:{group:new Group(),pose:noop},passengers:[]}}
   const settings={touch:false,fov:62,season:'autumn',weather:'clear',volume:0,muted:true,reduced:false} as const

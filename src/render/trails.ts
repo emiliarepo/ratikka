@@ -44,7 +44,8 @@ function strips(count:number,u:Light){
         real:varying(float(half).div(width)),
         /** 1 where it runs towards the eye, and -1 away from it. */
         facing:varying(along.dot(eye.div(away)) as unknown as F),
-        clear:varying(exp(thick.mul(thick).negate())),
+        /** What the air leaves of it. A streak right before the eye would only be a bar across the picture. */
+        clear:varying(exp(thick.mul(thick).negate()).mul(smoothstep(30,150,away))),
       }
     },
     /** `lit` is added to the picture, and `cover` hides what is behind. `over` is what rises out of a street. */

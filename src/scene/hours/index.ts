@@ -15,7 +15,7 @@ import {Film,films} from './film.js'
 import {DAY,LENGTH,Pace,TURN} from './pace.js'
 import {lanes} from './roads.js'
 import {Runs} from './runs.js'
-import {compose,Way,type View} from './way.js'
+import {compose,roomFor,Way,WIDTH,type View} from './way.js'
 import {around} from './window.js'
 
 import type {SkyTime} from '../../render/weather.js'
@@ -99,9 +99,9 @@ export class Day extends Bird {
       const runs=stage.table.runs[key][mod(Math.floor(game.clock/DAY),7)].length
       if(runs)for(let s=0;s<route.length;s+=250){const p=route.pose(s);lines.push(p.x,p.z,runs)}
     }
-    const {fleet}=stage
+    const {fleet}=stage,room=roomFor(stage.level.tiles.coarse)
     this.way=new Way({eye:start,clearance:stage.lens.clearance,...inside&&fleet.player?{walls:around(fleet.player.group,start),people:fleet.passengers}:{}},
-      compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05}),start.y-(relief(start.x,start.z)??start.y))
+      compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05},room.back,Math.atan(WIDTH*eye.aspect)),room,start.y-(relief(start.x,start.z)??start.y))
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,this.exposure)
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
