@@ -1072,6 +1072,9 @@ export class Flow{
             if(driver>=0)return this.deny(i,'conflicting crossing before turn',u,driver)
             return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
           }
+          // A rider can block the way off the tracks even with an empty
+          // lane beyond. Measure the approach from the car to that turn.
+          if(this.blocked(i,u,false,begin+rest+h+(lane?0:setback)))return false
           turns.push(u)
         }
         pass(u,true)
@@ -1400,7 +1403,7 @@ export class Flow{
     return !this.blocked(i,t)
   }
   // Whether a pedestrian or cyclist is in the way of a turn. The permit over the tracks looks after trams.
-  private blocked(i:number,t:number,recheck=false){
+  private blocked(i:number,t:number,recheck=false,approach=this.links.length[this.source[t]]-this.cars.s[i]){
     if(this.inTunnel(t))return false
     const l=this.links,p=l.first[t],n=l.count[t]
     if(recheck){
@@ -1420,7 +1423,7 @@ export class Flow{
       // A bicycle beside the car can turn into its lane. Include riders
       // travelling in either direction, even if they have stopped to yield.
       if(recheck&&!o.cycle)continue
-      const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
+      const distance=approach+l.length[t]+this.cars.half[i]
       const horizon=o.cycle?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
       // cycle path. Check the planned curve as well as the tangent.
@@ -1453,7 +1456,7 @@ export class Flow{
               const j=this.head[this.source[u]]
               return this.id[j]===o.waitingFor&&this.goalOf(j)===u
             })){
-              if(this.held[i]===t&&!this.cars.v[i]){
+              if(this.held[i]===t&&!this.cars.v[i]&&this.cars.link[i]===this.source[t]){
                 this.release(i)
                 if(this.plans.get(i)?.start===t)this.drop(i)
                 this.until[t]=0

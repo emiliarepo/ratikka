@@ -91,12 +91,15 @@ test('a clear approach keeps moving across both tracks',()=>{
 
 // Two lanes merge before a short block crossed by rails. The drivers need the
 // same exit when the block has no stopping room. Try both processing orders.
+function block(length:number){
+  const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
+  const roads=[main([-900,0,0,0],2),main([0,0,length,0]),main([length,0,900,0]),{...main([length,-900,length,0]),rank:2}]
+  return build(roads,[-1000,-1000,1000,1000],true,[platform])
+}
 test('the driver who reserved the exit gets through the merge',()=>{
   let reservedWaits=0
-  const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
   for(const length of [23,30,36])for(const offset of [0,3]){
-    const roads=[main([-900,0,0,0],2),main([0,0,length,0]),main([length,0,900,0]),{...main([length,-900,length,0]),rank:2}]
-    const net=build(roads,[-1000,-1000,1000,1000],true,[platform])
+    const net=block(length)
     const x=length/2+offset
     for(const a of [865,875,880])for(const b of [869,877,881])for(const v of [3,7,10])for(const w of [3,7])for(const reverse of [false,true]){
       const flow=new Flow(net,flat,undefined,0)
@@ -121,6 +124,31 @@ test('the driver who reserved the exit gets through the merge',()=>{
     }
   }
   assert.ok(reservedWaits>0,'the ride check sees drivers stopped by an exit reservation')
+})
+
+// The next turn is free of cars, but a cyclist is waiting there for the other
+// fork. A car that reserves both turns must see the rider before the first one.
+test('a cyclist in the exit turn keeps a driver off the tracks',()=>{
+  for(const length of [20,23,26])for(const offset of [0,3]){
+    const net=block(length),rail=length/2+offset
+    for(const gap of [1,4])for(const speed of [3,6,9])for(const y of [10,15]){
+      const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail)})
+      const rider={id:89,x:length-gap,z:2.55,y,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:7 as number|undefined}
+      streets.advance(0,[],focus,at)
+      assert.ok(flow.accept(0,2,'car',858,speed))
+      for(let i=1;i<=360;i++){
+        if(i===180){rider.waitingFor=undefined;rider.speed=4}
+        rider.z+=rider.speed/10
+        streets.others=[rider]
+        streets.advance(.1,[],focus,at+i/10)
+        const [car]=flow.visible(at+i/10,0,0),box=covers(car)[0]
+        assert.ok(!overlaps(box,rider))
+        if(y===10&&i<180)assert.ok(car.x+box.h<rail-1.35,JSON.stringify({length,offset,gap,speed,i}))
+        if(car.x>length+12)break
+        assert.ok(i<(y===10?360:180),'a clear exit stays open')
+      }
+    }
+  }
 })
 
 // A bus starts with its nose inside a merge. The other lane has a grant,

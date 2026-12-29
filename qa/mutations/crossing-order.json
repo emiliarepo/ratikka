@@ -32,6 +32,14 @@
     "fails": "the driver who reserved the exit gets through the merge"
   },
   {
+    "name": "a driver checks for riders only at the first turn before crossing the tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.blocked(i, u, false, begin + rest + h + (lane ? 0 : setback))",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a cyclist in the exit turn keeps a driver off the tracks"
+  },
+  {
     "name": "a merging bus yields to a stopped car denied the crossing",
     "file": "life/traffic/flow/index.js",
     "from": "driver >= 0 && c.v[driver] < .05 && this.entries[b].some(entry => this.owns(driver, entry))",

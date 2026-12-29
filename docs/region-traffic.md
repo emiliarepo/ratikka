@@ -137,6 +137,10 @@ device. Ship this client together with the city containing the access rules and 
   unused grant and its onward reservations together. The crossing driver
   still needs a clear exit and a gap between trams. The first driver
   checks the whole route again once the cyclist clears.
+- Every turn needed to clear the rails must also be clear of cyclists
+  and pedestrians. Check their paths from the original approach, including
+  the distance to the later turn. A driver may wait before the first
+  crossing even when the receiving lane beyond the last turn is empty.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.

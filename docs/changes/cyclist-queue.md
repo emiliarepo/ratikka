@@ -1,1 +1,1 @@
-Drivers waiting for a cyclist let other cars through when that clears the cyclist’s path.
+Drivers leave the tracks clear when a cyclist blocks the exit and let other cars through when that clears the cyclist’s path.
