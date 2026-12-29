@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {initialLevel} from '../../render/levels.js'
 
 // The body of a car as one mesh: pressed sides with open wheel arches, a cabin of glass and alloy wheels.
 // White surfaces take the paint of the car. The front faces -z.
@@ -118,8 +119,9 @@ export class Press {
     this.sheet(rows,color,keep,alone,across)
     this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)),alone,across)
   }
-  /** The gap between two panels, along the middle of a strip of paint. */
+  /** The gap between two panels, along the middle of a strip of paint. The paint of phones has none. */
   gap(rows:readonly [readonly P[],readonly P[]],both=true){
+    if(initialLevel.compact)return
     if(both)this.pair(rows,white,undefined,false,[-1,1])
     else this.sheet(rows,white,undefined,false,[-1,1])
   }
