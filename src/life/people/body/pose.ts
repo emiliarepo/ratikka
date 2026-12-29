@@ -348,8 +348,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const way=deep?s===bias||(a>>>9)%3?2:6:b%7
       if((way===2||way===5&&s===bias)&&pockets){
         // Behind the slanted mouth of a jacket pocket, or down beside the thigh and along with it.
-        goal=jacket?[s*.118*look.girth*h,(hipY-.045)*h,-.05*h]:[s*.14*look.girth*h,(hipY-.115)*h,(.05*step*moving-.022)*h]
-        palm=.2;curl=jacket?.95:.7;elbowOut=.75;elbowBack=.75
+        goal=jacket?[s*.125*look.girth*h,(hipY-.06)*h,-.05*h]:[s*.11*look.girth*h,(hipY-.145)*h,(.065*step*moving-.02)*h]
+        palm=.2;curl=jacket?.95:.7;elbowOut=.4;elbowBack=1
       }
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
