@@ -4,6 +4,7 @@ import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
 import {Noise} from '../web/audio/engine/dsp.js'
+import {Hall,cabin} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -174,4 +175,45 @@ test('rain on a car is a wash with soft drops in it, not the crackle of a loose 
     for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
     assert.ok(fourth*(x.length-2)/second**2<6,view)
   }
+})
+/** How far each pitch from `LOWEST` on, `PITCH` Hz apart, stands above the ones around it, in dB. */
+const LOWEST=240,PITCH=4
+function tones(x:Float32Array){
+  const n=8192,power=Array.from({length:560},(_,k)=>{
+    const c=2*Math.cos(2*Math.PI*(LOWEST+k*PITCH)/RATE)
+    let sum=0
+    for(let from=0;from+n<=x.length;from+=n){
+      let a=0,b=0
+      for(let i=0;i<n;i++){const y=x[from+i]*Math.sin(Math.PI*i/n)**2+c*a-b;b=a;a=y}
+      sum+=a*a+b*b-c*a*b
+    }
+    return 10*Math.log10(sum+1e-20)
+  })
+  return power.map((v,k)=>{
+    const around=power.slice(Math.max(0,k-25),k+26).sort((a,b)=>a-b)
+    return v-around[around.length>>1]
+  })
+}
+test('motors and gears climb with the wheels, and fall with them',()=>{
+  const at=(stock:typeof machines[number],speed:number)=>tones(hear(2.2,()=>({stock,view:'cab',speed,traction:.6})).left.subarray(.8*RATE))
+  for(const stock of ['x54','x34','valmet','sm5'] as const){
+    const slow=at(stock,7),fast=at(stock,10.5)
+    // What stands out at one speed is looked for at the other, moved by each ratio in turn.
+    let best=0,most=0
+    for(let ratio=.8;ratio<1.8;ratio+=.01){
+      let sum=0
+      for(const [k,v] of slow.entries())sum+=Math.max(0,v-8)*Math.max(0,(fast[Math.round(((LOWEST+k*PITCH)*ratio-LOWEST)/PITCH)]??0)-8)
+      if(sum>most){most=sum;best=ratio}
+    }
+    assert.ok(Math.abs(best-1.5)<.03,`${stock} ${best}`)
+  }
+})
+test('a cabin has no pitch of its own',()=>{
+  const hall=new Hall(RATE,cabin),x=new Float32Array(128),out=new Float32Array(8192)
+  hall.to(.07,3200)
+  x[0]=1
+  // It begins in the middle of the window, where nothing of it is lost.
+  for(let b=32;b<64;b++){hall.run(x);out.set(hall.left,b*128);x[0]=0}
+  const loudest=Math.max(...tones(out))
+  assert.ok(loudest<8,`${loudest}`)
 })

@@ -47,8 +47,9 @@ export class Hall{
     }
   }
 }
-/** Out in the city, and inside a car. */
-export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.0031,.0037,.0043,.0053,.0061,.0073,.0089,.0107]
+/** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
+ * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
+export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
 
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
