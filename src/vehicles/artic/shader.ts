@@ -8,7 +8,8 @@ import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,saloonBehind,saloonReflection,type Room} from '../saloon/glass.js'
+import {PANE,WINDSCREEN,lintel,mirror,place,riders,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {windowFrom} from '../saloon/window.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -24,7 +25,7 @@ const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
-const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
+const one=float(1),surface=varying(attribute<'float'>('surfaceId','float'))
 
 // A small fixed pitch error per pane, independent of the camera.
 const paneRay=()=>{
@@ -56,14 +57,11 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
 }
 const glass=(stable:boolean)=>seen(sum=>{
   outer(sum,stable)
-  // Only side windows seen from inside can mirror the seats and ceiling.
-  const dark=one.sub(smoothstep(.04,.58,daylight))
-  If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(dark.greaterThan(0)),()=>{
-    const reflected=saloonBehind(vec3(.015,.021,.036),vec3(.69,.57,.45),true)
-    const grazing=one.sub(abs(dot(normalView,positionViewDirection)))
-    const share=dark.mul(grazing.pow2().mul(.13).add(.05))
-    sum.assign(mix(sum,reflected.mul(.34),dark))
-    diffuseColor.a.assign(share.add(.14))
+  If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
+    const dark=one.sub(smoothstep(.04,.58,daylight))
+    const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:riders}).toVar()
+    sum.assign(film.xyz)
+    diffuseColor.a.assign(film.w)
   })
 })
 const liveGlass=glass(false),stableGlass=glass(true)

@@ -4,6 +4,7 @@ import * as T from "three";
 import { MeshPhongNodeMaterial } from "three/webgpu";
 import {
   Fn,
+  If,
   abs,
   cos,
   diffuseColor,
@@ -15,10 +16,12 @@ import {
   sin,
   smoothstep,
   vec3,
+  vec4,
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
 import { GlossMaterial, seen } from "../../render/gpu/lit.js";
-import { roomOf, saloonBehind, type Behind } from "../saloon/glass.js";
+import { mirror, place, riders, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
+import { windowFrom } from "../saloon/window.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -43,6 +46,14 @@ const pub: Behind = {
   seat: 0x8a2a35,
   wall: 0x7a4322,
   heights: [2.05, 1.64, 2.72, 5.85],
+  fittings: {
+    glass: 1.1,
+    ceiling: 2.85,
+    driver: 5.39,
+    strip: [0.82, 0.031, 1.2],
+    rail: [0.38, 2.804, 1.77],
+    light: 0xffd08a,
+  },
 };
 
 export function finishes(low: boolean) {
@@ -215,9 +226,16 @@ export function finishes(low: boolean) {
     const lamp = vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12));
     sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
   });
-  const pane = low
-    ? Object.assign(new GlossMaterial(inside), { room: roomOf(pub) })
-    : dress(new T.MeshPhongMaterial(), { emissiveNode: paneLight });
+  // The glasses on the counter share the material of the windows.
+  const looking = seen((sum) => {
+    If(abs(place.x).greaterThan(1).and(abs(place.x.sub(sight.x)).lessThan(1.08)), () => {
+      const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
+      const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: riders }).toVar();
+      sum.assign(film.xyz);
+      diffuseColor.a.assign(film.w);
+    });
+  });
+  const pane = Object.assign(low ? new GlossMaterial(inside) : dress(new T.MeshPhongMaterial(), { emissiveNode: paneLight }, looking), { room: roomOf(pub) });
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
