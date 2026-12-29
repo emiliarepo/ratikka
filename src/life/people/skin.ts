@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -8,15 +8,20 @@ import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
+import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,UNIT,type Form} from './body/clay.js'
+import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
 
 /** Texels of one person: place, turn with lamps and fade, and three rows for each bone. */
 const ROW=2+3*boneCount
+/** Three gives only three values of a place or a normal. So the numbers of the two bones, which are less than `BONE`,
+ * share their sixteen bits with what `across`, in steps of `FINE`, and `thin` say about the point. */
+export const BONE=64
+const MOST=1023,FINE=.0003
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
@@ -27,7 +32,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
     const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
-    const i=int(skin.x).mul(3).add(2).toVar(),j=int(skin.y).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
+    const [first,second]=[skin.x,skin.y].map(v=>int(v).toVar()),bone=first.bitAnd(int(BONE-1)).toVar()
+    const i=bone.mul(3).add(2).toVar(),j=second.bitAnd(int(BONE-1)).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
     const own=[0,1,2].map(k=>[texel(i.add(k)).toVar(),texel(j.add(k)).toVar()] as const)
     const [a,b,c]=own.map(([from,to])=>mix(from,to,t).toVar())
     const at=texel(int(0)).toVar(),way=texel(int(1)).toVar()
@@ -36,6 +42,9 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
+    const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=float(second.div(int(BONE))).div(MOST).toVar()
+    // On a phone thin hair is made of dots, like somebody who fades in.
+    if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
     // A raised foot loses the shade at the sole as it leaves the ground.
     shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
@@ -43,21 +52,24 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
       // Skirts and long coats hang between two legs, and that is no bend.
-      rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(skin.x,drape.front-.5))))
+      rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(float(bone),drape.front-.5))))
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
-      kind.assign(vec2(attribute<'vec4'>('color','vec4').w.mul(255),fract(at.w.mul(991)).mul(29)))
+      kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
+      strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
     }
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
-  return Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  // A strand that covers part of a pixel fills as many of its samples.
+  return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:vec4(output.rgb,cloth.cover)}):made
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9250,faces:13600,pages:[4,7],few:[2,1]}]
 
 /** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
 const SHARE=5
@@ -137,7 +149,12 @@ class Page {
       a.addUpdateRange(from*4,values.length)
       a.needsUpdate=true
     }
-    for(let i=0;i<form.vertices;i++)skin.array[(from+i)*4+3]=row
+    const held=skin.array,spare=(share:number)=>Math.round(Math.min(1,Math.max(0,share))*MOST)*BONE
+    for(let i=0,o=from*4;i<form.vertices;i++,o+=4){
+      held[o]+=spare(form.grain[i*2]/FINE/MOST)
+      held[o+1]+=spare(form.grain[i*2+1])
+      held[o+3]=row
+    }
     let shade=shades.get(form)
     if(this.shade&&!shade)shades.set(form,shade=shadeOf(form,shadowGrain,this.shade))
     this.list(slot,form.index,shade??[])
