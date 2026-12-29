@@ -23,10 +23,11 @@
  #touch:not([hidden])~#bird footer{bottom:var(--safe-b)}
 }
 }
-#bird aside form{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4) var(--space-5);text-align:left;width:min(300px,84vw)}
-#bird form label{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between}
-#bird form input{width:100%;margin:var(--space-2) 0 0;accent-color:var(--amber)}
-#bird form select{min-height:var(--tap);padding:0 var(--space-4);border-radius:var(--round-1);border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
+#bird aside form{display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-5);text-align:left;width:min(300px,84vw);max-width:100%}
+#bird form label{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}
+#bird form input{position:relative;width:100%;height:var(--tap);margin:-13px 0 -14px;accent-color:var(--amber)}
+#bird form label:last-of-type input{margin-bottom:calc(-1*var(--space-4))}
+#bird form select{flex:1;min-height:var(--tap);padding:0 var(--space-4);border-radius:var(--round-1);border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
 #bird.photo aside{pointer-events:auto;max-height:calc(100% - var(--roof) - var(--floor) - 116px);overflow:auto}
 #bird.photo footer{gap:var(--space-1);align-items:center}
 #bird.photo footer button{min-width:52px;font-size:var(--text-5)}
