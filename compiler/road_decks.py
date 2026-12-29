@@ -69,7 +69,7 @@ def missing(city):
     """Decks for every bridge that no other module built."""
     from .corridor import entrances as stations
     taken = Layer([*city.crossings, *(b for b in city.bridges if b.id not in city.crossings.by_id), *drawn(city)])
-    return build(getattr(city, 'bridge_ways', city.ways), city.streets, city.land, taken, list(stations().values()))
+    return build(getattr(city, 'bridge_ways', city.ways), city.streets, city.land, taken, list(stations().values()), buildings=city.buildings)
 
 
 def prepare(city):
@@ -155,7 +155,32 @@ def bank(land, line, node):
     return float(np.median(land.height(p)))
 
 
-def levels(ways, chosen, taken, land):
+def door_level(ways, bridge, door, land, bank_height, previous):
+    """Keep the other walks through a courtyard open, including stairs to the bridge."""
+    rise = 0.
+    for way in ways.near(bridge.g, .02):
+        if way.id == bridge.id or not way.get('highway'):
+            continue
+        if way.g.dwithin(sh.Point(door), .02) or way.get('highway') == 'steps':
+            return previous
+        if not way.g.crosses(bridge.g):
+            continue
+        if way.get('highway') not in PATHS or level(way) >= level(bridge):
+            return previous
+        for p in sh.get_parts(way.g.intersection(bridge.g)):
+            # A footway needs 2.10 m under the slab. Allow two centimetres
+            # for rounding the axis and ground samples in the packed city.
+            if p.geom_type != 'Point':
+                return previous
+            distance = abs(bridge.g.project(p)-bridge.g.project(sh.Point(door)))
+            run = bridge.g.length-distance
+            if run < .5:
+                return previous
+            rise = max(rise, (land.at(p.x, p.y)+2.12+slab_depth(bridge.g.length)-bank_height)*bridge.g.length/run)
+    return bank_height+rise if rise <= STEEP[False]*bridge.g.length else previous
+
+
+def levels(ways, chosen, taken, land, *, buildings=None, openings=None):
     """Height of every bridge end and junction. Returns {node: metres}."""
     # Links often join a bridge at one of its middle vertices.
     seen = defaultdict(set)
@@ -218,6 +243,25 @@ def levels(ways, chosen, taken, land):
         if pairs:
             fixed[node] = max(pairs, key=lambda q: (q[1], q[0]))[0]
     fixed.update({stops[f.id][-1][1]: SURVEYED[f.id] for f in chosen if f.id in SURVEYED})
+    # A street can continue past a door bridge without ending at the junction.
+    # In that case both ends look weak, but the pavement is a measured bank.
+    if buildings is not None:
+        for f in chosen:
+            if f.id in SURVEYED or f.get('highway') != 'footway' or f.get('bridge') != 'yes' or len(stops[f.id]) != 2:
+                continue
+            ends = stops[f.id][0][1], stops[f.id][-1][1]
+            if not all(n in weak and n in fixed and len(edges[n]) == 1 for n in ends):
+                continue
+            for door, bank_end in (ends, ends[::-1]):
+                if fixed[bank_end]-fixed[door] <= STEEP[False]*f.g.length or not buildings.touches(sh.Point(door), .3):
+                    continue
+                walks = [w for w in passing(ways, bank_end) if w.get('footway') == 'sidewalk']
+                if not walks:
+                    continue
+                height = door_level(ways, f, door, land, fixed[bank_end], fixed[door])
+                if openings is not None and height != fixed[door]:
+                    openings[f.id] = sh.union_all([w.g.buffer(walkway_width(w)/2+.18) for w in walks])
+                fixed[door] = height
     # A bridge to a door or to the top of a stair is level when the ground there is too far below or above.
     for f in chosen:
         ends = stops[f.id][0][1], stops[f.id][-1][1]
@@ -783,7 +827,7 @@ class Deck(Feature):
     __slots__ = ('ends', 'extra', 'original_axis')
 
 
-def build(ways, streets, land, taken, entrances_at=()):
+def build(ways, streets, land, taken, entrances_at=(), *, buildings=None):
     """Every missing deck, as crossing records in the format the client reads."""
     built = sh.union_all([f.g for f in taken]).buffer(.5)
     sh.prepare(built)
@@ -795,7 +839,8 @@ def build(ways, streets, land, taken, entrances_at=()):
                       carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)
     if not chosen:
         return []
-    stops = levels(ways, chosen, taken, land)
+    openings = {}
+    stops = levels(ways, chosen, taken, land, buildings=buildings, openings=openings)
     # A pavement on a wide bridge lies on the ground where the survey shows the bridge from above. A slab of its own
     # would stand in the way of people who cross it.
     ground = {f.id for f in chosen if not is_road(f) and carried(f, streets_over) and shown(land, f, stops[f.id])}
@@ -858,7 +903,7 @@ def build(ways, streets, land, taken, entrances_at=()):
                 pieces = [g for g in pieces if g is main or not beside_built(taken, line, g, s, y)]
             slabs += [(members, line, whole(g), s, y, sh.MultiPolygon(pieces)) for g in pieces]
     LEFT.extend(left_out)
-    return unfenced(continued(list(models(apart(slabs), ways, streets, land, ground)), chosen), chosen, ways, land)
+    return unfenced(continued(list(models(apart(slabs), ways, streets, land, ground, openings)), chosen), chosen, ways, land)
 
 
 def level_crossings(ways, shape, land, ground=()):
@@ -912,7 +957,11 @@ def above_rails(land, shape, height):
     return out
 
 
-def profiles(slabs, ways, land):
+def slab_depth(length):
+    return round(float(np.clip(.03*length, .55, 1.1)), 2)
+
+
+def profiles(slabs, ways, land, openings=None):
     spans, records = [], []
     for members, line, shape, s, y, both in slabs:
         layer = max(map(level, members))
@@ -927,7 +976,12 @@ def profiles(slabs, ways, land):
 
         at = cuts(line, s[1:-1], crest)
         banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
-        depth = round(float(np.clip(.03*line.length, .55, 1.1)), 2)
+        # A door is supported by its building. Raising the courtyard to
+        # support it would close the path underneath.
+        if len(members) == 1 and openings and members[0].id in openings:
+            pavement = openings[members[0].id]
+            banked = [pavement.covers(sh.Point(line.coords[end])) for end in (0, -1)]
+        depth = slab_depth(line.length)
         t = at/line.length
         baseline = np.interp(at, s, y)+4*t*(1-t)*crest
         limit = STEEP[any(map(is_road, members))]
@@ -945,10 +999,10 @@ def profiles(slabs, ways, land):
         yield s, y, crest, depth, span.at, span.banks, extra, span.original
 
 
-def models(slabs, ways, streets, land, ground=()):
+def models(slabs, ways, streets, land, ground=(), openings=None):
     whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
     names = set()
-    for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land))):
+    for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land, openings))):
         members, line, shape, *_ = slab
         layer = max(map(level, members))
         s, y, crest, depth, at, banked, extra, original = profile
@@ -959,6 +1013,9 @@ def models(slabs, ways, streets, land, ground=()):
 
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
+        pavements = [openings[f.id] for f in members if openings and f.id in openings]
+        if pavements:
+            open_ends = sh.union_all([open_ends, *pavements])
         # A long side can be a single edge all the way from one bank to the other.
         # Cut it at the entrances so that an opening never erases the entire guard.
         split_ends = not any(map(is_road, members)) or not all(map(traversable, members))
@@ -988,9 +1045,11 @@ def models(slabs, ways, streets, land, ground=()):
             for k, piece in enumerate(split):
                 first, last = i == 0, i == len(at)-2
                 slab = [piece]
-                if first:
+                # A continuous pavement already carries the landing. Extending
+                # the deck past its centre would put paving into the street.
+                if first and not any(g.covers(sh.Point(a)) for g in pavements):
                     slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
-                if last:
+                if last and not any(g.covers(sh.Point(b)) for g in pavements):
                     slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
                 piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
                 if piece.geom_type != 'Polygon' or piece.area < 2:
