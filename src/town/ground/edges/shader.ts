@@ -70,7 +70,7 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
   const g=float(1).sub(f.x),h=float(1).sub(f.y)
   const weights=vec4(g,f.x,f.x,g).mul(vec4(h,h,f.y,f.y)).toVar()
   const occlusion=dot(weights,vec4(a.b,b.b,c.b,d.b)).mul(255/64).toVar()
-  const drainage=float(0).toVar(),curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
+  const turf=float(0).toVar(),drainage=float(0).toVar(),curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
   const code=floor(vec4(a.r,b.g,d.r,a.g).mul(255).add(.5)).toVar()
   const t=clamp(code.sub(.5).div(33),0,1).toVar()
   const count=sum(step(vec4(.001),t)).toVar(),proximity=vec4(a.a,b.a,c.a,d.a).toVar()
@@ -93,6 +93,10 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       result.assign(select(first,ids.x,other))
       second.assign(select(first,other,ids.x))
       If(second.notEqual(result),()=>{
+        // Follow the surveyed chord, never the staircase of raster cells.
+        // Leave kerbs and both edges of narrow masonry strips alone.
+        const verge=(a:F,b:F)=>a.lessThan(1.5).and(among(b,6,7,11,13))
+        turf.assign(select(verge(result,second).or(verge(second,result)),float(.5).sub(abs(away).mul(1.65)),0))
         const across=(d:Node<'vec2'>)=>abs(chord(t,f.add(d)).sub(away))
         // The last course of carriageway setts is bedded in bitumen.
         // Keep a shoulder even when the pixel is narrower than the seal.
@@ -123,5 +127,5 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       curb.addAssign(drainage.mul(lip.mul(.24).sub(gutter.mul(.58)).sub(joint.mul(.50))))
     })
   })
-  return {id:result,occlusion,curb,second,blend,drainage}
+  return {turf,id:result,occlusion,curb,second,blend,drainage}
 }

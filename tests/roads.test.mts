@@ -181,8 +181,11 @@ test('a grass bed keeps two worn shoulders without the joints of a paved track',
     for(let i=0;i<100;i++)if(wheelTracks(tiles,at,false,rails))return
     assert.fail('track bed did not finish')
   }
+  bed(13)
+  const stone=tread(0)
+  assert.ok(tread(1)>stone+45)
   bed(7)
-  assert.equal(tread(0),255)
+  assert.ok(tread(0)>stone&&tread(0)<tread(1)-45)
   bed(1)
   assert.ok(tread(-2)>tread(-1)+140&&tread(1)>tread(0)+140)
   assert.ok(tread(0)<20&&tread(-1)<20)
