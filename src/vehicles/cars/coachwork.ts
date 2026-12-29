@@ -21,15 +21,15 @@ export interface Coachwork {
 // Four colours, five whites and seven shades from silver to charcoal.
 export const carColours=[0x18202b,0xe3e4df,0x454954,0x620e12,0x235786,0xf5f4ec,0x184637,0xf0f0ec,
   0xb9935e,0x686f76,0xb7babe,0xe3e2da,0x20344a,0x767d82,0x222428,0xe3e4df]
-const estate:Coachwork={l:2.33,w:.89,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
+const estate:Coachwork={l:2.33,w:.89,belt:.97,roof:1.49,foot:-1.26,front:-.4,back:1.84,tail:2.24,nose:.75,deck:1,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
 export const coachworks:readonly Coachwork[]=[
-  {l:1.93,w:.84,belt:.87,roof:1.49,foot:-1.13,front:-.49,back:1.37,tail:1.77,nose:.66,deck:.89,axles:[-1.22,1.21],r:.31,clear:.19},
-  {l:2.28,w:.9,belt:1.06,roof:1.74,foot:-1.36,front:-.5,back:1.72,tail:2.22,nose:.86,deck:1.01,axles:[-1.47,1.41],r:.37,clear:.25,rails:true,clad:true},
-  {l:2.31,w:.89,belt:.91,roof:1.39,foot:-1.24,front:-.36,back:.69,tail:1.62,nose:.67,deck:.98,axles:[-1.46,1.42],r:.34,clear:.18,bar:true},
+  {l:1.93,w:.84,belt:.93,roof:1.49,foot:-1.13,front:-.46,back:1.37,tail:1.77,nose:.73,deck:.95,axles:[-1.22,1.21],r:.31,clear:.19},
+  {l:2.28,w:.9,belt:1.12,roof:1.74,foot:-1.36,front:-.47,back:1.72,tail:2.22,nose:.92,deck:1.07,axles:[-1.47,1.41],r:.37,clear:.25,rails:true,clad:true},
+  {l:2.31,w:.89,belt:.95,roof:1.4,foot:-1.24,front:-.36,back:.69,tail:1.62,nose:.73,deck:1.01,axles:[-1.46,1.42],r:.34,clear:.18,bar:true},
   estate,
-  {l:2.29,w:.89,belt:1.02,roof:1.96,foot:-1.51,front:-.91,back:2.02,tail:2.17,nose:.85,deck:1.05,axles:[-1.46,1.43],r:.34,clear:.21,van:true},
+  {l:2.29,w:.89,belt:1.1,roof:1.96,foot:-1.51,front:-.86,back:2.02,tail:2.17,nose:.92,deck:1.1,axles:[-1.46,1.43],r:.34,clear:.21,van:true},
   {...estate,taxi:true},
-  {l:2.16,w:.86,belt:.86,roof:1.455,foot:-1.09,front:-.71,back:.93,tail:1.24,nose:.78,deck:.91,axles:[-1.36,1.31],r:.31,clear:.2},
+  {l:2.16,w:.86,belt:.89,roof:1.455,foot:-1.09,front:-.69,back:.93,tail:1.24,nose:.79,deck:.93,axles:[-1.36,1.31],r:.31,clear:.2},
 ]
 
 /** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
@@ -57,6 +57,8 @@ export class Press {
   private readonly p:number[]=[]
   private readonly n:number[]=[]
   private readonly c:number[]=[]
+  /** Where a point lies on a number plate. Everything else has -1. */
+  private readonly u:number[]=[]
   private readonly i:number[]=[]
   private readonly ink=new T.Color()
   /** A sheet through rows of points, smooth all over. A square may be left out, or have a colour of its own by its column. */
@@ -76,7 +78,7 @@ export class Press {
     this.ink.set(color)
     points.forEach((q,j)=>{
       const m=normals[j].normalize()
-      this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b)
+      this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b);this.u.push(-1,-1)
     })
     this.i.push(...index)
   }
@@ -86,10 +88,12 @@ export class Press {
     this.sheet(rows.map(row=>row.map(([x,y,z]):P=>[-x,y,z])).reverse(),color,keep&&((k,r)=>keep(k,rows.length-2-r)))
   }
   /** A flat outline, seen from the side of its normal when it runs anticlockwise. */
-  face(points:readonly P[],color:number){
+  face(points:readonly P[],color:number,plate?:readonly (readonly [number,number])[]){
     const [a,b,c]=points.map(q=>new T.Vector3(...q)),m=b.sub(a).cross(c.sub(a)).normalize(),base=this.p.length/3
     this.ink.set(color)
-    for(const q of points){this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b)}
+    points.forEach((q,j)=>{
+      this.p.push(...q);this.n.push(m.x,m.y,m.z);this.c.push(this.ink.r,this.ink.g,this.ink.b);this.u.push(...plate?.[j]??[-1,-1])
+    })
     for(let j=2;j<points.length;j++)this.i.push(base,base+j-1,base+j)
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,color:number,yaw=0){
@@ -130,6 +134,7 @@ export class Press {
   geometry(){
     const g=new T.BufferGeometry()
     for(const [name,row] of [['position',this.p],['normal',this.n],['color',this.c]] as const)g.setAttribute(name,new T.Float32BufferAttribute(row,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2))
     g.setIndex(this.i)
     return g
   }
@@ -156,7 +161,7 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
   const up=(u:number)=>mix(low,high,u)
   // Roll the shoulder in one direction so the panel gaps follow a smooth arc.
   const waist=clamp((high-low)/.49),ridge=high-.135*waist
-  return [[half-.055+.04*roll,low],[half-.011+.017*roll,up(.19)],[half,ridge-.085*waist],[half-.007*waist,ridge],
+  return [[half-.07+.055*roll,low],[half-.024+.03*roll,up(.19)],[half,ridge-.085*waist],[half-.007*waist,ridge],
     [half-.033,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
     .map(([x,y]):P=>[x,y,z-Math.sign(z)*.095*(x/w)**2*(1-near)**2])
 }
@@ -179,7 +184,7 @@ const cabinRows=(car:Coachwork)=>[1,.75,.5,.25,0].map(u=>cabin(car,u))
 // Both the steel and its complementary glass use this grid. The van's
 // two rear lights occupy the middle half of each cargo door.
 const pillars=(car:Coachwork)=>(k:number,row:number)=>car.van?
-  k===2||k>=5&&!(k===8&&(row===1||row===2)):k===2||k===7||k===6&&!car.rails
+  row===0||k===2||k>=5&&!(k===8&&(row===1||row===2)):k===2||k===7||k===6&&!car.rails
 /** The narrow strip between the side windows. */
 const DOOR=4
 /** The windows of a car, to see through. */
@@ -276,7 +281,10 @@ export function coachwork(car:Coachwork,driven=false){
       return [[0,y,end*(l-inset)],[row[6][0],y,end*(l-.038-inset)],[x,y,z]]
     })
     corners.push([row[7],row[6],row[5]])
-    m.pair(end<0?corners.reverse():corners,white)
+    // The lowest part takes the stones of the road and has no paint.
+    const lip=corners.slice(0,2),upper=corners.slice(1)
+    m.pair(end<0?lip.reverse():lip,dark)
+    m.pair(end<0?upper.reverse():upper,white)
   }
   // Floor and wheel houses.
   m.box(0,clear+.1,0,2*w-.36,.12,2*l-.5,rubber)
@@ -321,6 +329,11 @@ export function coachwork(car:Coachwork,driven=false){
     m.box(0,roof+.017,.16,.41,.026,.16,rubber)
     m.box(0,roof+.049,.16,.36,.056,.125,0xffbd30)
   }
+  if(!car.van){
+    // An aerial like a fin.
+    const from=back-.16
+    for(const s of [-1,1])m.face([[0,roof+.05,from+.03],[s*.018,roof-.004,from-.1],[s*.022,roof-.004,from+.05]],rubber)
+  }
   // Door seams, handles and mirrors.
   const hinge=Math.max(foot+.34,axles[0]+footing+.02)
   const base=rows[rows.length-1],post=(base[DOOR][2]+base[DOOR+1][2])/2
@@ -338,6 +351,19 @@ export function coachwork(car:Coachwork,driven=false){
       return [x+.006,y,along]
     })
     m.pair([line(-.007),line(.007)],dark)
+  }
+  // The gaps round the bonnet, and where the bumpers meet the body.
+  const shut=[-l+.13,-l+.3,(foot-l)/2,foot-.16,foot-.03]
+  m.pair([-.0055,.0055].map(d=>shut.map((z):P=>{
+    const [x,y,along]=panel(z,5)
+    return [x+d-.012,y+.0065,along]
+  })),dark)
+  for(const [row,end] of [[sections[0],-1],[sections[sections.length-1],1]] as const){
+    const line=(d:number)=>{
+      const [x0,y0,z0]=row[1],[x1,y1,z1]=row[2],t=.45,y=mix(y0,y1,t)+d
+      return [[0,y,end*(l+.001)],[row[6][0],y,end*(l-.037)],[mix(x0,x1,t)+.004,y,mix(z0,z1,t)+end*.004]] as P[]
+    }
+    m.pair(end<0?[line(.0045),line(-.0045)]:[line(-.0045),line(.0045)],dark)
   }
   for(const s of [-1,1]){
     for(const z of doors.slice(1)){
@@ -370,12 +396,12 @@ export function coachwork(car:Coachwork,driven=false){
     const light=(u:number,v:number,depth:number):P=>[s*(w-.33+u),lamp+v+.09*u,-l-.006+depth+.093*u+.49*u*u]
     // A swept housing, a thin upper strip and two recessed lamps.
     const edge=(v:number,depth:number)=>[-.18,-.075,.045,.145,.225].map(u=>light(u,v*(1-2*u*u),depth))
-    m.sheet([edge(.063,0),edge(-.064,0)],dark)
-    m.sheet([edge(.054,-.005),edge(.034,-.005)],lens)
+    m.sheet([edge(.066,0),edge(-.07,0)],glazing)
+    m.sheet([edge(.056,-.005),edge(.043,-.005)],lens)
     for(const centre of [-.091,.028]){
       const ring=(r:number,d:number)=>Array.from({length:9},(_,i)=>light(centre+r*Math.sin(i*Math.PI/4),-.012+r*Math.cos(i*Math.PI/4),d))
-      m.sheet([ring(.044,-.009),ring(.033,-.006)],chrome)
-      m.face(ring(.033,-.006).slice(0,8),lens)
+      m.sheet([ring(.036,-.007),ring(.029,-.005)],chrome)
+      m.face(ring(.029,-.005).slice(0,8),lens)
     }
   }
   const intake=(y:number,width:number,h:number,colour:number)=>{
@@ -391,19 +417,9 @@ export function coachwork(car:Coachwork,driven=false){
   const plate=(s:number,y:number)=>{
     const z=s*(l+.024)
     m.box(0,y,z,.49,.119,.016,rubber)
-    const panel=(x:number,w:number,h:number,depth:number,colour:number,offset=0)=>{
-      const point=(u:number,v:number):P=>[x+s*u*w,y+offset+v*h,z+s*depth]
-      m.face([point(-.5,-.5),point(.5,-.5),point(.5,.5),point(-.5,.5)],colour)
-    }
-    panel(0,.468,.102,.009,0xe9ebe5)
-    panel(-s*.212,.042,.102,.01,0x294881)
-    // Block lettering remains legible without a texture or an extra draw.
-    for(const [x,letter] of [[-.144,'L'],[-.09,'T'],[-.036,'L'],[.058,'7'],[.112,'1'],[.166,'7']] as const){
-      const stem=letter==='L'?-.014:letter==='7'?.013:0
-      panel(s*(x+stem),.012,.063,.011,dark)
-      if(letter!=='1')panel(s*x,.04,.011,.011,dark,letter==='L'?-.027:.027)
-    }
-    panel(s*.011,.022,.009,.011,dark)
+    // The paint writes the number of each car on it.
+    const at=[[0,0],[1,0],[1,1],[0,1]] as const
+    m.face(at.map(([u,v]):P=>[s*(u-.5)*.468,y+(v-.5)*.102,z+s*.009]),0xe9ebe5,at)
   }
   plate(-1,clear+.33)
   // The tail.

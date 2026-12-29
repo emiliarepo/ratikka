@@ -3,6 +3,7 @@ import {footprint,type Batch} from '../../render/mesh.js'
 
 import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
+import {register} from '../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../vehicles/cars/paintwork.js'
 import {localSurface,type Tile} from '../ground/spatial.js'
 
@@ -22,7 +23,7 @@ const CLOSE=60,KEEP=66
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
 
-interface Car {at:T.Matrix4;color:number;x:number;z:number;near:boolean}
+interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 
 /** The parked cars of a tile, with one mesh for each body, or nothing where nobody parks. */
 export function parkedCars(tile:Tile,shade?:Batch){
@@ -43,8 +44,9 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const contact=(side:number,axle:number)=>localSurface(tile,x-tx*axle-tz*side,z-tz*axle+tx*side).y
     const a=contact(-half,front),b=contact(half,front),c=contact(-half,rear),d=contact(half,rear)
     const level=Math.max(Math.abs(a-y),Math.abs(b-y),Math.abs(c-y),Math.abs(d-y))>.45
-    const grade=level?0:(a+b-c-d)/(2*(rear-front))
-    const roll=level?0:Math.atan2(b+d-a-c,4*half)
+    // Old springs and full boots: no two stand quite level.
+    const grade=(level?0:(a+b-c-d)/(2*(rear-front)))+(((h>>>5)&31)/31-.5)*.005
+    const roll=(level?0:Math.atan2(b+d-a-c,4*half))+(((h>>>11)&31)/31-.5)*.009
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
       .setPosition(x,level?y:(a+b)/2+grade*front,z)
     if(shade){
@@ -55,7 +57,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:carColours[(h>>>4)%carColours.length],x,z,near:false}
+    const row=rows.get(shape),car={at,color:register(new T.Color(carColours[(h>>>4)%carColours.length]),h),x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
@@ -66,7 +68,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const crowd=(geometry:T.BufferGeometry,name:string)=>{
       const mesh=new T.InstancedMesh(geometry,paint,cars.length)
       mesh.name=name
-      cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,ink.set(color))})
+      cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
       // It holds every car, whichever of them the mesh draws.
       mesh.computeBoundingSphere()
       mesh.castShadow=mesh.receiveShadow=true
@@ -85,7 +87,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
   })
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
-    cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,ink.set(color))})
+    cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
     mesh.count=cars.length
     mesh.visible=mesh.count>0
     mesh.instanceMatrix.needsUpdate=true

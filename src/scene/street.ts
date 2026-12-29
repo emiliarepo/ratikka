@@ -20,14 +20,14 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
-import {roofSnow} from '../vehicles/cars/paintwork.js'
+import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
@@ -579,6 +579,7 @@ export class Neighbours{
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
     roofSnow.value=ctx.season==='winter'?1:0
+    carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
