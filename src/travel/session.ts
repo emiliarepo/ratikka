@@ -16,6 +16,7 @@ import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,playerId,type Bystander,type SolidGround,type VehicleBox} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {isSavedScore,handling,type ShiftSummary} from './shift.js'
+import {isCoffeeLeft} from '../core/coffee.js'
 import type {DriverShift,DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod,helsinkiTime} from '../core/route.js'
@@ -161,12 +162,12 @@ function isQueue(value:unknown):value is SavedCar[] {
 
 // Cab copies initial values onto itself. Reject extra keys, including method
 // names and __proto__, before either a parked or a driven cab reaches it.
-const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','approach','flip','s','speed','direction','acceleration',
+const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','coffee','approach','flip','s','speed','direction','acceleration',
   'doors','open','stop','doorSide','interlock','holding','units','mirrored'])
 const isUnit=(n:unknown,from:number)=>n===undefined||typeof n==='number'&&Number.isInteger(n)&&n>=from&&n<from+MOST_UNITS
 function isSavedCab(c:unknown,route:Route):c is CabSave {
   return record(c)&&Object.keys(c).every(k=>cabFields.has(k))&&
-    (c.score===undefined||isSavedScore(c.score,route))&&
+    (c.score===undefined||isSavedScore(c.score,route))&&(c.coffee===undefined||isCoffeeLeft(c.coffee))&&
     finite(c.approach)&&finite(c.s)&&finite(c.speed)&&finite(c.acceleration)&&
     (c.flip===undefined||typeof c.flip==='boolean')&&(c.direction===1||c.direction===-1)&&
     finite(c.doors)&&c.doors>=0&&c.doors<=1&&typeof c.open==='boolean'&&
@@ -806,7 +807,7 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,rough:t.scorecard.rough,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,rough:t.scorecard.rough,coffee:t.coffee.left,...handling(t,this.route)}
   }
   /** What keeps the tram from going on between stops, for the people on it to read. */
   get waiting():Wait|undefined{
