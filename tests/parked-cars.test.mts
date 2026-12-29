@@ -304,3 +304,29 @@ test('a plate and its dirt travel with the colour and belong to nobody',()=>{
   }
   assert.ok(plates.size>390)
 })
+
+test('a parked car keeps its light shape until its body and its glass can be drawn, and all streets share the shaders',()=>{
+  const tile=(cars:number)=>({x:0,z:0,h:new Float32Array(193**2),dim:194,factor:1,ground:new Uint8Array(194**2),blocked:new Uint8Array(8000),
+    props:Array.from({length:cars},(_,i)=>['parked_car',50,0,50,0,1,'bay:'+i])}) as unknown as Tile
+  const names=(group:NonNullable<ReturnType<typeof parkedCars>>)=>[...new Set(group.children.filter(c=>c.visible).map(c=>c.name))]
+  const group=parkedCars(tile(9))!
+  for(const missing of ['parked cars','parked windows']){
+    group.approach(50,50,parts=>!parts.some(part=>part.name===missing))
+    assert.deepEqual(names(group),['parked cars far'],'without '+missing)
+  }
+  // The viewer stands still, and the shader is there.
+  group.approach(50,50,()=>true)
+  assert.deepEqual(names(group),['parked cars'])
+  group.approach(200,50,parts=>!parts.some(part=>part.name==='parked cars far'))
+  assert.deepEqual(names(group),['parked cars'])
+  group.approach(200,50)
+  assert.deepEqual(names(group),['parked cars far'])
+  const full=parkedCars(tile(300))!,places=new Set<number>()
+  let cars=0
+  for(const g of [group,full])g.traverse(o=>{if(o instanceof InstancedMesh)places.add(o.instanceMatrix.count)})
+  for(const mesh of full.children)if(mesh instanceof InstancedMesh&&mesh.visible)cars+=mesh.count
+  assert.equal(places.size,1)
+  assert.equal(cars,300)
+  group.dispose()
+  full.dispose()
+})

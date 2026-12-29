@@ -335,7 +335,7 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
-  hold?:Pick<Hold,'ready'>
+  hold?:Pick<Hold,'ready'|'able'>
   /** Metres a second of the eye, with a train at its chosen speed, and where the eye was when. */
   private readonly travel={x:0,z:0}
   private seen?:{x:number;z:number;at:number}
@@ -1097,7 +1097,7 @@ export class CityView {
     // Parked cars take their round bodies as one comes close.
     for(const {props} of this.active.values()){
       const approach:unknown=props?.userData.approach
-      if(typeof approach==='function')approach.call(props,p.x,p.z)
+      if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
