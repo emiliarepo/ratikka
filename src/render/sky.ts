@@ -102,15 +102,18 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     If(cloud.lessThan(.36).and(sunDir.y.greaterThan(.08)),()=>{
       const p=d.xz.div(max(h,.045)).add(vec2(.00091,.00036).mul(u.cloudPhase)).add(vec2(.73,.41).mul(u.cloudField))
       const q=vec2(p.x.add(p.y.mul(.4)),p.y.sub(p.x.mul(.4))).toVar()
-      // Ice crystals fall out of thin air and the wind combs them into long
-      // fibres. Broad curls bend the fibres, and most of the sky stays open.
-      const curl=vec2(soft(q.mul(vec2(.83,1.24))),soft(q.mul(vec2(.71,1.4)).add(vec2(17.2,5.7)))).sub(.5).toVar()
-      const where=soft(q.mul(vec2(.52,1.07)).add(curl.mul(.7)).add(vec2(3.4,8.1)))
-      const comb=q.add(curl.mul(vec2(.3,.62))).toVar()
-      const fibre=soft(comb.mul(vec2(1.3,8.3))).mul(.58).add(noise(comb.mul(vec2(3.6,29))).mul(.28)).add(noise(comb.mul(vec2(7.9,71))).mul(.14))
-      const body=smoothstep(.43,.83,where)
-      const veil=body.mul(smoothstep(.2,.82,fibre.add(body.mul(.22)))).mul(smoothstep(.05,.27,h)).mul(smoothstep(.04,.21,sunDir.y))
-      col.assign(mix(col,u.cloudLight,veil.mul(.53).mul(smoothstep(.23,.36,cloud).oneMinus())))
+      // Short wisps gather in loose banks. Break their outlines across
+      // the wind as well as along it, so they taper into patches of blue.
+      const bank=soft(q.mul(vec2(.83,1.24)).add(vec2(3.4,8.1)))
+      const curl=soft(q.mul(vec2(2.7,4.1)).add(vec2(17.2,5.7))).sub(.5)
+      const comb=q.add(vec2(.11,.18).mul(curl)).toVar()
+      const patch=soft(comb.mul(vec2(3.4,6.8))).mul(.46).add(soft(comb.mul(vec2(8.7,13.2))).mul(.27))
+      const width=fwidth(q).toVar()
+      const detail=smoothstep(.009,.049,max(width.x,width.y)).oneMinus()
+      const tips=noise(comb.mul(vec2(13,37))).mul(.17).add(noise(comb.mul(vec2(27,71))).mul(.10))
+      const wisps=patch.add(mix(.135,tips,detail)).add(bank.sub(.5).mul(.48))
+      const veil=smoothstep(.45,.84,wisps).mul(smoothstep(.08,.3,h)).mul(smoothstep(.04,.21,sunDir.y))
+      col.assign(mix(col,u.cloudLight,veil.mul(.34).mul(smoothstep(.23,.36,cloud).oneMinus())))
     })
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
