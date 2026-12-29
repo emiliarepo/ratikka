@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from '../../../render/mesh.js'
-import {bicycle} from '../../places/leonkatu/index.js'
+import {bicycle} from '../../streets/clutter/bicycle.js'
 import type {Piece} from './pavement.js'
 import type {Draw} from '../../streets/clutter/draw.js'
 import {boards,plants} from '../../streets/clutter/greens.js'
@@ -81,7 +81,7 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial,
     case 'board':boards(false).chalk(m);break
     case 'bike':
       // Each one gets its colour from the pool.
-      bicycle({...origin,z:.25},m,9,0xf4f4f0)
+      bicycle(m,(x,y,d=0)=>[x,y,d],48,0xf4f4f0)
       leans=true
       break
     case 'grit':

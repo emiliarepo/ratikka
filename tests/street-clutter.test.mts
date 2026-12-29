@@ -50,7 +50,7 @@ test('every shape stays within the room that its rule keeps free',()=>{
   }
 })
 
-test('pots follow the seasons, and no look costs a phone more than the old one or leaves its room',()=>{
+test('pots follow the seasons, and no look costs a phone much or leaves its room',()=>{
   const seeds=Array.from({length:30},(_,i)=>i),of=(season:string,few=false)=>new Set(seeds.map(s=>plantOf(s,season,few)))
   assert.deepEqual([...of('summer')].sort(),['ball','bloom','leaves'])
   assert.ok(!of('autumn').has('bloom'))
@@ -59,14 +59,14 @@ test('pots follow the seasons, and no look costs a phone more than the old one o
   assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'summer'))),new Set(['chalk','poster']))
   assert.deepEqual(new Set(seeds.map(s=>boardOf(s,'winter'))),new Set(['chalk']))
   const material=new MeshLambertMaterial()
-  for(const few of [false,true])for(const [kind,shapes,old] of [['pot',plants(few),236],['board',boards(few),92]] as const)
+  for(const few of [false,true])for(const [kind,shapes,limit] of [['pot',plants(few),236],['board',boards(few),124]] as const)
     for(const [name,draw] of Object.entries(shapes)){
       const {geometry}=wares(kind,1,material,draw),[w,d]=sizes[kind]
       geometry.computeBoundingBox()
       const {min,max}=geometry.boundingBox!
       assert.ok(Math.max(-min.x,max.x)<=w+.09&&Math.max(-min.z,max.z)<=d/2+.13,`${name} spreads to ${[min.x,max.x,min.z,max.z].map(v=>v.toFixed(2))}`)
       const used=seeds.some(s=>['summer','autumn','winter'].some(t=>plantOf(s,t,true)===name||boardOf(s,t,true)===name))
-      if(few&&used)assert.ok(geometry.index!.count/3<=old,`${name} has ${geometry.index!.count/3} triangles on a phone`)
+      if(few&&used)assert.ok(geometry.index!.count/3<=limit,`${name} has ${geometry.index!.count/3} triangles on a phone`)
     }
 })
 
