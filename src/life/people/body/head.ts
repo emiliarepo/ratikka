@@ -235,7 +235,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const many=near?32:detail?16:8,turns=Array.from({length:many},(_,i)=>{const a=i*2*Math.PI/many;return a>Math.PI+1e-6?a-2*Math.PI:a})
   const rim=turns.map(a=>towards(a,face.width))
   clay.of(look.hair==='curls'||look.hair==='afro'?'curls':'hair',hair)
-  clay.of('cloth',hats)
+  clay.of(['beanie','pompom','earflaps','beret','towel'].includes(look.hat)?'knit':look.hat==='hood'?look.top==='raincoat'?'shell':'knit':look.hat==='helmet'||look.hat==='hardhat'?'hard':'cloth',hats)
   clay.of('hard',glasses)
 
   /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free, and `gather` draws the front together under the chin. */

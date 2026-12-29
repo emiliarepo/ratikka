@@ -20,7 +20,7 @@ export const BALL=.12
 /** What lies ahead of the ball bends with the toes. */
 export const inShoe=(side:number,z:number):Skin=>[limb(side,'foot'),limb(side,'toe'),Math.min(1,Math.max(0,(-z-BALL)/.05+.5))]
 /** What a point is made of. The shader gives each its own surface. */
-export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6} as const
+export const stuffs={skin:0,cloth:1,shell:2,hair:3,hard:4,wet:5,curls:6,denim:7,knit:8,wool:9} as const
 export type Stuff=keyof typeof stuffs
 /** Linear red, green and blue. */
 export type Ink=readonly [r:number,g:number,b:number]
@@ -74,9 +74,9 @@ export function curve(rows:readonly (readonly number[])[]){
 export const UNIT=8192
 
 export interface Form {
-  /** Shares of `UNIT` metres. The fourth value counts tenths of a millimetre across the strands of hair. */
+  /** Shares of `UNIT` metres. The fourth value is ten thousand times `across` in `Clay.vertex`. */
   position:Int16Array
-  /** The fourth value says how much of the hair is missing here, or how thin the skin is. */
+  /** The fourth value is `thin` in `Clay.vertex`. */
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */
   color:Uint8Array
@@ -101,7 +101,8 @@ export class Clay {
   /** Points with a direction of their own for the light. */
   private readonly combed:[number,XYZ][]=[]
 
-  /** `across` counts metres over the strands of hair. `thin` is the share of hair that is missing, or how much light skin lets through. */
+  /** `across` counts metres over the strands of hair, and says how much cloth is crumpled here.
+   * `thin` is the share of hair that is missing, how much light skin lets through, or how freely cloth hangs. */
   vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin,across=0,thin=0){
     const o=this.points*3
     at[o]=x;at[o+1]=y;at[o+2]=z
