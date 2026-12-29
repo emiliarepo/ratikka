@@ -23,6 +23,7 @@ from scripts.compact_tiles import heights, put_heights, unpack_heights
 from . import raised_streets
 from .anchors import FURNITURE, clear_walls, seat_anchors
 from .bake import filter_paved_plants
+from .paving import keep_tree
 from .crossings import reconcile
 from .road_decks import Deck, settle
 from .edges import compile_edges, flood
@@ -232,7 +233,7 @@ class PackedSpace(Space):
         self.trackbeds = self.make_beds()
         self.keep_out = city.corridor.approaches()
         self.plants = Lazy(lambda key: self._entries(
-            key, 'plants', lambda p: len(p) > 6 and not city.corridor.blocks_way((p[0], p[2]))))
+            key, 'plants', lambda p: keep_tree(city, p) and not city.corridor.blocks_way((p[0], p[2]))))
         self.props = Lazy(lambda key: self._entries(key, 'props', lambda p: True))
 
     def _entries(self, key, name, use):
@@ -362,7 +363,7 @@ def rebuild(space, key, before, after, decks, inland):
     if finer:
         surface = space.textures(i, k, factor)
         plants = space.planting(i, k, bounds, space.city.corridor.planting(bounds, distance))
-        tile['plants'] = filter_paved_plants(plants, surface, i, k, factor, space.city.streets)
+        tile['plants'] = filter_paved_plants(plants, surface, i, k, factor)
         tile['props'] = [p for p in tile['props'] if not str(p[6]).startswith('offroute-')
                          or not space.keep_out.contains(sh.Point(p[1], p[3]))]
         tile.update(factor=factor, ground=encode(surface))

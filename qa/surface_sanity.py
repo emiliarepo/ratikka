@@ -167,7 +167,7 @@ def plant_findings(tile):
         if terrain_at(h, i, k, x, z) < WATER_Y-.05:
             reasons.append('water')
         c, r = (int(np.clip(a*factor, 0, T*factor-1)) for a in (u, v))
-        if blocks_plant(ground[r, c], plant, streets=None):
+        if blocks_plant(ground[r, c], plant):
             reasons.append('paved')
         if blocked is not None and blocked[int(np.clip(round(v), 0, T)), int(np.clip(round(u), 0, T))]:
             reasons.append('building')

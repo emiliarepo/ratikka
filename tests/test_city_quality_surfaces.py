@@ -1,4 +1,5 @@
 from base64 import b64encode
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -154,7 +155,7 @@ def test_filter_paved_plants_drops_road_tram_cycle_and_keeps_pave_and_grass():
         [40.2, 2.0, 10.2, 8.0, 'linden', 4],   # on PAVE grating -> keep
         [50.2, 2.0, 10.2, 1.0, 'grass', 5],    # on GRASS -> keep
     ]
-    kept = filter_paved_plants(plants, surface, 0, 0, factor, Layer([]))
+    kept = filter_paved_plants(plants, surface, 0, 0, factor)
     assert [p[4] for p in kept] == ['linden', 'grass']
 
 
@@ -191,28 +192,107 @@ def test_plants_on_cycle_asphalt_and_road_setts():
         surface = np.full((T*factor+2, T*factor+2), GRASS, np.uint8)
         surface[1, 1:4] = ASPHALT_CYCLE, ROADSETTS, SETT
         plants = [[-T+(i+.5)/factor, 2., .1, 1., 'bush', i] for i in range(4)]
-        assert filter_paved_plants(plants, surface, -1, 0, factor, Layer([])) == plants[2:]
+        assert filter_paved_plants(plants, surface, -1, 0, factor) == plants[2:]
 
 
 def test_packed_plant_check_flags_generated_plants_on_both_finishes():
     from compiler.layout import ASPHALT_CYCLE, ROADSETTS
 
-    for material in (ASPHALT_CYCLE, ROADSETTS):
+    for material in (ASPHALT_CYCLE, ROADSETTS, ROAD):
         plants = [[1., 2., 3., 1., 'bush', 1], [4., 2., 3., 9., 'maple', 2, 't2']]
         assert plant_findings(tile(flat(), material, plants=plants)) == [
             dict(x=1., z=3., reasons=['paved'])]
 
 
-def test_surveyed_tree_needs_a_grate_or_a_bed_at_the_trunk():
+def test_tree_on_sett_separator_survives_a_cell_centred_on_the_cycleway():
+    from shapely import Point, box
+    from compiler.bake import filter_paved_plants
+    from compiler.layout import ASPHALT_CYCLE
+
+    street = Feature('s1', box(0, 0, 4, 4), dict(alatyyppi='Erotettu pyörätie', materiaali='Asfalttibetoni'))
+    separator = Feature('s2', box(4, 0, 6, 4), dict(alatyyppi='Erotusalue'))
+    positions = [4.09, 3.99, 3.70, 3.699, 2.]
+    trees = [Feature(f't{i}', Point(x, 2), {}) for i, x in enumerate(positions)]
+    city = SimpleNamespace(streets=Layer([street, separator]), trees=Layer(trees), nodes=Layer([]), surfaces=Layer([]))
+    plants = [[round(x, 2), 2., 2., 9., 'maple', i, f't{i}'] for i, x in enumerate(positions)]
+    generated = [plants[0][:6], [*plants[0][:6], 'outer-row-w1-0']]
+    for factor in (1, 3):
+        surface = np.full((T*factor+2,)*2, ASPHALT_CYCLE, np.uint8)
+        assert filter_paved_plants(plants + generated, surface, 0, 0, factor, city) == plants[:3]
+        surface.fill(GRASS)
+        assert filter_paved_plants(plants + generated, surface, 0, 0, factor, city) == plants[:3]+generated
+
+
+def test_surveyed_bed_and_grate_override_a_road_and_a_measured_gap_stays_open():
     from shapely import box
     from compiler.bake import filter_paved_plants
-    from compiler.layout import ASPHALT_CYCLE, ROADSETTS
+    from compiler.layout import ROADSETTS
     from compiler.paving import GRATE
 
-    streets = Layer([Feature('s1', box(2, 0, 3, 1), dict(alatyyppi=GRATE)),
+    streets = Layer([Feature('s0', box(0, 0, 10, 3), dict(paatyyppi='Ajorata', alatyyppi='Ajorata', materiaali='Nupukivi')),
+                     Feature('s1', box(2, 0, 3, 1), dict(alatyyppi=GRATE)),
                      Feature('s2', box(8, 0, 8.3, 1), dict(alatyyppi='Nurmikko'))])
-    surface = np.full((T+2, T+2), ASPHALT_CYCLE, np.uint8)
-    surface[1, 1:6] = ROADSETTS
-    trees = [[x, 2., .5, 9., 'maple', i, f't{i}'] for i, x in enumerate((1.7, 4.6, 8.2, 8.4))]
+    city = SimpleNamespace(streets=streets, trees=Layer([]), nodes=Layer([]), surfaces=Layer([]))
+    surface = np.full((T+2, T+2), ROADSETTS, np.uint8)
+    trees = [[x, 2., .5, 9., 'maple', i, f't{i}'] for i, x in enumerate((1.7, 4.6, 8.2, 8.4, 10.1))]
     plants = trees + [trees[0][:6], trees[2][:6]]
-    assert filter_paved_plants(plants, surface, 0, 0, 1, streets) == [trees[0], trees[2]]
+    assert filter_paved_plants(plants, surface, 0, 0, 1, city) == [trees[0], trees[2], trees[4]]
+
+
+def test_mapped_node_outside_survey_uses_the_visible_vector_surface():
+    from shapely import Point, box
+    from compiler.bake import filter_paved_plants
+    from compiler.layout import CAST_ROAD
+    nodes = Layer([Feature('n1', Point(2, 2), {}), Feature('n2', Point(6, 2), {})])
+    surfaces = Layer([Feature('w1', box(0, 0, 10, 4), dict(material=CAST_ROAD, priority=8)),
+                      Feature('bed', box(5, 1, 7, 3), dict(material=GRASS, priority=12))])
+    city = SimpleNamespace(streets=Layer([]), nodes=nodes, trees=Layer([]), surfaces=surfaces)
+    plants = [[2., 0., 2., 8., 'birch', 1, 'n1'], [6., 0., 2., 8., 'birch', 2, 'n2']]
+    surface = np.full((T+2, T+2), GRASS, np.uint8)
+    assert filter_paved_plants(plants, surface, 0, 0, 1, city) == plants[1:]
+
+
+def test_placement_grid_only_excludes_the_generated_row_at_a_verge(monkeypatch):
+    from collections import Counter, defaultdict
+    from shapely import Point, box
+    from compiler import space
+    from compiler.layout import ASPHALT_CYCLE
+
+    monkeypatch.setattr(space, 'X0', 0)
+    monkeypatch.setattr(space, 'Z0', 0)
+    empty = Layer([])
+    trees = Layer([Feature('t1', Point(4.09, 2), {}), Feature('t2', Point(3.699, 2), {}),
+                   Feature('outer-row-w1-0', Point(4.09, 5), {}), Feature('t3', Point(6, 6), {})])
+    street = Feature('s1', box(0, 0, 4, 7), dict(alatyyppi='Erotettu pyörätie'))
+    land = SimpleNamespace(sea=empty, height=lambda coords: np.full(len(coords), 2.))
+    site = object.__new__(space.Space)
+    site.plants = defaultdict(list)
+    site.ground = np.full((8, 8), ASPHALT_CYCLE, np.uint8)
+    site.forbid = np.zeros_like(site.ground, bool)
+    site.forbid[6, 6] = True
+    site.city = SimpleNamespace(land=land, ways=empty, nodes=empty, buildings=empty, tracks=empty,
+                                platforms=empty, trees=trees, streets=Layer([street]), surfaces=empty,
+                                counts=Counter(), corridor=SimpleNamespace(blocks_way=lambda p: False))
+    assert [f.id for f in site.generate_trees()] == ['t1']
+    assert [p[6] for p in site.plants[0, 0]] == ['t1']
+    assert site.city.counts['removed_tree'] == 3
+
+
+def test_repainting_drops_the_contact_shadow_of_a_removed_tree(monkeypatch):
+    from shapely import Point, box
+    from compiler import edges
+    from compiler.regional_ground import PackedSpace
+
+    empty = Layer([])
+    corridor = SimpleNamespace(approaches=lambda: [], blocks_way=lambda p: False)
+    trees = Layer([Feature('t1', Point(12, 12), {}), Feature('t2', Point(16, 12), {})])
+    road = Feature('s1', box(10, 10, 14, 14), dict(alatyyppi='Ajorata', paatyyppi='Ajorata'))
+    city = SimpleNamespace(nodes=empty, trees=trees, buildings=empty, surfaces=empty,
+                           corridor=corridor, streets=Layer([road]))
+    plants = [[x, 2., 12., 10., 'maple', i, f't{i}'] for i, x in enumerate((12, 16), 1)]
+    packed = SimpleNamespace(cells={(0, 0)}, tile=lambda i, k: dict(plants=plants, props=[]))
+    monkeypatch.setattr(PackedSpace, 'make_beds', lambda self: empty)
+    space = PackedSpace(city, packed)
+    contact = edges._contact(space, 0, 0, 3, 3*T+2)
+    assert not contact[37, 37] and contact[37, 49]
+    assert space.plants[0, 0] == plants[1:]

@@ -29,6 +29,7 @@ from compiler.corridor import Corridor, entrances
 from compiler.edges import compile_edges
 from compiler.geo import T, Feature, Layer, compact
 from compiler.objects import encode
+from compiler.paving import keep_tree
 from compiler.space import Space
 from compiler.terrain import completed_water
 from scripts.compact_tiles import unpack_heights
@@ -167,7 +168,7 @@ def repaint(space, key, output, tile):
     surface = space.textures(i, k, f)
     old = np.frombuffer(before, 'u1').reshape(surface.shape)
     size = len(gzip.compress(compact(tile), 7, mtime=0))
-    tile['plants'] = filter_paved_plants(tile['plants'], surface, i, k, f, space.city.streets)
+    tile['plants'] = filter_paved_plants(tile['plants'], surface, i, k, f, space.city)
     tile['ground'] = encode(surface)
     tile['props'] = space.props[key]
     tile.pop('crosswalks', None)
@@ -215,7 +216,7 @@ def main():
     tiles = {key: tile_of(folder, *key) for key in keys}
     ring = {(i+a, k+b) for i, k in keys for a in (-1, 0, 1) for b in (-1, 0, 1)} & city.land.keys
     held = {key: tiles.get(key) or tile_of(folder, *key) for key in ring}
-    space.plants = Lazy(lambda key: [p for p in held[key]['plants'] if len(p) > 6] if key in held else [])
+    space.plants = Lazy(lambda key: [p for p in held[key]['plants'] if keep_tree(city, p)] if key in held else [])
     space.props = defaultdict(list, {key: [p for p in held[key]['props'] if p[0] != 'zebra'] for key in ring})
     space.crosswalks = suojatie.resolve(city, space.props)
     space.streets = city.roads.tiles(city, space.props)

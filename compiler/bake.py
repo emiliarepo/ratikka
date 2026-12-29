@@ -124,8 +124,8 @@ def horizon(space,buildings,crowns):
     Image.fromarray(rgb).save(OUT/'map.webp',quality=84)
 
 
-def filter_paved_plants(plants, surface, i, k, factor, streets):
-    """Drop plants whose final packed ground cell is carriageway, tramway or cycleway."""
+def filter_paved_plants(plants, surface, i, k, factor, city=None):
+    """Use the final cell for generated plants. Recheck mapped trees on a partial bake."""
     inner = surface[1:-1, 1:-1]
     span = T * factor
     kept = []
@@ -133,7 +133,7 @@ def filter_paved_plants(plants, surface, i, k, factor, streets):
         x, _, z = plant[0], plant[1], plant[2]
         c = int(np.clip((x - i * T) * factor, 0, span - 1))
         r = int(np.clip((z - k * T) * factor, 0, span - 1))
-        if not blocks_plant(int(inner[r, c]), plant, streets):
+        if not blocks_plant(int(inner[r, c]), plant, city):
             kept.append(plant)
     return kept
 
@@ -152,7 +152,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     plants=space.understory(i,k,bounds,space.city.corridor.planting(bounds,distance))
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
-    plants=filter_paved_plants(plants,surface,i,k,factor,space.city.streets)
+    plants=filter_paved_plants(plants,surface,i,k,factor)
     obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],

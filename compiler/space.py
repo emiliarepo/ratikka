@@ -14,7 +14,7 @@ from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, 
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
                      CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
                      DECKING,main_surface,width)
-from .paving import fill_grates
+from .paving import PAVED_PLANT_EXCLUDED, blocks_trunk, fill_grates, mapped_tree
 from .terrain import VERTICES, stencil
 
 
@@ -123,7 +123,7 @@ def on_track(ways, bounds, points, margin):
     return out
 
 
-NO_PLANTS = (ROAD, CAST_ROAD, CYCLE, ASPHALT_CYCLE, ROADSETTS, STOP, TRAM)
+NO_PLANTS = (*PAVED_PLANT_EXCLUDED, STOP)
 _SLIVER_BARE = (GROUND, GRASS)
 _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
                 CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
@@ -323,7 +323,6 @@ class Space:
             self.forbid |= binary_dilation(stencil([city.metrosilta_outline]),iterations=1)
         if hasattr(city,'junatie_outline'):
             self.forbid |= stencil([city.junatie_outline]).astype(bool)
-        self.forbid |= np.isin(self.ground,NO_PLANTS)
         # Grass pavers remain transport infrastructure, including the margins.
         if len(city.grass_beds):
             self.forbid |= stencil([f.g for f in city.grass_beds]).astype(bool)
@@ -336,6 +335,7 @@ class Space:
         from .yard import exclude
         exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
+        self.forbid |= np.isin(self.ground, NO_PLANTS)
         city.counts['empty_grates'] = fill_grates(city.surfaces, self.greens)
         self.place_furniture(workers)
         self.traffic()
@@ -393,6 +393,10 @@ class Space:
         zz = np.rint(coords[:,1]).astype(int)-Z0
         xx = np.rint(coords[:,0]).astype(int)-X0
         ok = ~self.forbid[zz,xx]
+        for i, f in enumerate(candidates):
+            if ok[i]:
+                ok[i] = (not blocks_trunk(self.city, f.g) if mapped_tree(f.id) else
+                         self.ground[zz[i], xx[i]] not in NO_PLANTS)
         heights = self.city.land.height(coords)
         wet = sh.contains_xy(sh.union_all([f.g for f in self.city.land.sea]),*coords.T)
         keep = []
