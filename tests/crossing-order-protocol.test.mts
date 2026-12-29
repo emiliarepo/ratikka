@@ -122,6 +122,39 @@ test('a change of turn returns the old exit and reserves only the new one',()=>{
   }
 })
 
+function fork(length:number,side:number){
+  const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
+  const roads=[main([-900,0,0,0]),main([0,0,length,0],2),main([length,0,900,0]),main([length,0,length,side*900])]
+  const flow=new Flow(build(roads,[-1000,-1000,1000,1000],true,[platform]),flat,undefined,0),x=length/2
+  flow.tracks=new Tracks([{key:'1-0',x:[x,x],z:[-100,100],y:[10,10],s:[0,200]}])
+  flow.advance(at,0,0)
+  return flow
+}
+
+test('the wait report names the driver leaving the fork on the other turn',()=>{
+  for(const length of [16,20,24,28])for(const side of [-1,1])for(const lane of [0,1])for(const reverse of [false,true]){
+    const flow=fork(length,side),k=flow['lanes'].get(0)!
+    const starts=[[1,5,lane],[2,11.5,1-lane]]
+    for(const [id,gap,next] of reverse?starts.reverse():starts){
+      assert.ok(flow.accept(0,id,'car',flow.links.length[k]-gap,0))
+      const turn=flow['turns'][k][next]
+      flow['pick'][flow['id'].indexOf(id)]=flow['owner'][flow['goal'][turn]]
+    }
+    const delays:NonNullable<Flow['delays']>=new Map()
+    flow.delays=delays
+    let reported=false
+    for(let i=1;i<=80;i++){
+      flow.advance(at+i/10,0,0)
+      const wait=delays.get(2)
+      if(!wait?.why.startsWith('departing driver'))continue
+      assert.equal(wait.by,1)
+      assert.equal(wait.why,'departing driver at link '+k)
+      reported=true
+    }
+    assert.ok(reported,JSON.stringify({length,side,lane,reverse}))
+  }
+})
+
 // Two lanes merge before a short block crossed by rails. The drivers need the
 // same exit when the block has no stopping room. Try both processing orders.
 function block(length:number,lanes=2,shift=0){

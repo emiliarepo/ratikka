@@ -1,5 +1,13 @@
 [
   {
+    "name": "the recorder takes the blocker from the next lane at a fork",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.deny(i, 'departing driver', blockedLane, this.left[blockedLane])",
+    "to": "this.deny(i, 'departing driver', b, this.left[b])",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "the wait report names the driver leaving the fork"
+  },
+  {
     "name": "a stopped car denied the exit still blocks its owner at the merge",
     "file": "life/traffic/flow/index.js",
     "from": "this.barred[j] === 3",
