@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.10.0',
+    date:'2026-12-30',
+    notes:[
+      'The outside view on phones runs far smoother and no longer loses its graphics on a fast ride. Street lamps stay lit when you look down on them, and shop fronts no longer blink.',
+      'Close your eyes: every tram, car, bicycle, footstep and bird is heard from where it is, and the walls answer with an echo. Trams click over joints, their motors climb with the speed, and in the cab rain hisses on the windscreen.',
+      'People up close have faces, hair, clothes that fold and fingers that hold things, and everybody walks in their own way. Dogs wag, sniff and sit down when their owner waits.',
+      'Bridges wear the same snow as the streets beside them, and snowy streets show worn lanes that wander and fade instead of even stripes.',
+      'Cars have doors with real gaps, number plates and paint that mirrors the street. Parked bicycles, scooters and road signs are properly round.',
+      'Sunlight slides over the seats and the passengers as a tram turns, commuter trains have new walls and fold-down tables, and on computers every driver has a cup of coffee. Brake gently.'
+    ]
+  },
+  {
     version:'3.9.0',
     date:'2026-12-29',
     notes:[

@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.10.0 · 2026-12-30
+
+- The outside view on phones runs far smoother and no longer loses its graphics on a fast ride. Street lamps stay lit when you look down on them, and shop fronts no longer blink.
+- Close your eyes: every tram, car, bicycle, footstep and bird is heard from where it is, and the walls answer with an echo. Trams click over joints, their motors climb with the speed, and in the cab rain hisses on the windscreen.
+- People up close have faces, hair, clothes that fold and fingers that hold things, and everybody walks in their own way. Dogs wag, sniff and sit down when their owner waits.
+- Bridges wear the same snow as the streets beside them, and snowy streets show worn lanes that wander and fade instead of even stripes.
+- Cars have doors with real gaps, number plates and paint that mirrors the street. Parked bicycles, scooters and road signs are properly round.
+- Sunlight slides over the seats and the passengers as a tram turns, commuter trains have new walls and fold-down tables, and on computers every driver has a cup of coffee. Brake gently.
+
 ## 3.9.0 · 2026-12-29
 
 - Watch a whole day of Helsinki in a minute. From the pause menu or photo mode the camera rises over the roofs, every tram, train and Metro of the timetable draws a trail of light, and you land back in your seat. You can save it as a film.
