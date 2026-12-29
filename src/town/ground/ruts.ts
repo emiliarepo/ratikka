@@ -33,14 +33,15 @@ function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2){
 
 // One map serves a deck and what runs below it, so it holds what the eye can see: a deck counts only for an eye above it. For every
 // sample, the low byte names the highest such deck and the high byte the lowest one overhead.
-let layers:Uint16Array|undefined,decks:{top:DeckTop;above:boolean}[]=[]
+let cells:Uint16Array|undefined,layers:Uint16Array|undefined,decks:{top:DeckTop;above:boolean}[]=[]
 /** Metres between a deck and what counts as below it. */
 const BELOW=1.5
 const isAbove=(top:DeckTop,{x,y=Infinity,z}:Eye)=>y>top.level(x,z)+.3
 function* layDecks(tops:readonly DeckTop[],eye:Eye,west:number,north:number){
   decks=tops.map(top=>({top,above:isAbove(top,eye)}))
   if(!tops.length){layers=undefined;return}
-  const map=layers=new Uint16Array(SIDE*SIDE),height=({top}:typeof decks[number])=>top.level(eye.x,eye.z)
+  cells??=new Uint16Array(SIDE*SIDE)
+  const map=layers=cells.fill(0),height=({top}:typeof decks[number])=>top.level(eye.x,eye.z)
   const order=decks.map((deck,i)=>({deck,i,y:height(deck)})).filter(({i})=>i<255).sort((a,b)=>a.y-b.y)
   const fill=(i:number,shift:0|8)=>{
     const {outline}=decks[i].top,keep=shift?255:0xff00
