@@ -27,7 +27,8 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     const inside=wanted?rooms(p):[]
     if(!wanted||!everywhere&&!inside.length){ready.value=0;return}
     const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-top.value)
-    if(ready.value&&far<STEP&&level<15&&++age<240&&changed===casters.changed&&
+    // Let streets arrive together, but cover a new station room at once.
+    if(ready.value&&far<STEP&&level<15&&++age<240&&(age<30||changed===casters.changed)&&
        inside.length===covered.length&&inside.every((room,i)=>room.id===covered[i])&&!casters.due(map))return
     age=0
     middle.value.set(Math.round(p.x*4)/4,Math.round(p.z*4)/4)

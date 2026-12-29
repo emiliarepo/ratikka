@@ -109,10 +109,13 @@ test('the roof map holds the canopies and bridges of a railway, once',()=>{
   roof.castShadow=true
   city.layers.buildings.add(roof)
   city.changed++
+  for(let age=2;age<30;age++)assert.deepEqual(frame(),[],'let streets arrive together')
   assert.deepEqual(frame(),[roof,deck],'a street loaded while the camera stood still')
   rooms.push(station)
   assert.deepEqual(frame(),[roof,canopy,deck],'a station opened without moving the camera')
   assert.deepEqual(frame(),[])
+  rooms.pop()
+  assert.deepEqual(frame(),[roof,deck],'do not wait after leaving the room')
   cover.dispose()
   casters.dispose()
 })
