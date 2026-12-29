@@ -124,7 +124,7 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
 const limbs=sides.map(s=>({thigh:limb(s,'thigh'),shin:limb(s,'shin'),foot:limb(s,'foot'),hip:limb(s,'hip'),knee:limb(s,'knee'),upper:limb(s,'upper'),
   fore:limb(s,'fore'),hand:limb(s,'hand'),shoulder:limb(s,'shoulder'),elbow:limb(s,'elbow'),fingers:limb(s,'fingers'),toe:limb(s,'toe')}))
 const L_THIGH=limb(-1,'thigh')*12,R_THIGH=limb(1,'thigh')*12,L_SHIN=limb(-1,'shin')*12,R_SHIN=limb(1,'shin')*12
-/** Copy the thigh or shin that is furthest forward or back at a height below the hips. */
+/** Copy the thigh or shin that is furthest forward or back at a height below the hips. Shins are compared just below the knee, where a bent leg comes out furthest. */
 function hang(out:Float32Array,at:number,to:number,lOff:number,rOff:number,down:number,way:number){
   const y=HIP-down,l=at+lOff,r=at+rOff
   const from=((out[l+9]*y+out[l+11])-(out[r+9]*y+out[r+11]))*way>0?l:r
@@ -326,9 +326,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }
   }
   hang(out,at,drape.front,L_THIGH,R_THIGH,.4,-1)
-  hang(out,at,drape.frontLow,L_SHIN,R_SHIN,.7,-1)
+  hang(out,at,drape.frontLow,L_SHIN,R_SHIN,.5,-1)
   hang(out,at,drape.back,L_THIGH,R_THIGH,.4,1)
-  hang(out,at,drape.backLow,L_SHIN,R_SHIN,.7,1)
+  hang(out,at,drape.backLow,L_SHIN,R_SHIN,.5,1)
   if(look.suit){
     // A tail swings against the hips. Of somebody who sits it lies beside them on the seat.
     const half=tailHalf(look.suit),long=half>.1,tight=actor.aboard||sill||grip,[x,y,z]=tailRoot

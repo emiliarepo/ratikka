@@ -47,7 +47,7 @@ function skinAt(x:number,y:number,z=0):Skin{
   if(y>-.03)return joint(y,.11,bones.pelvis,bones.waist,bones.torso)
   if(z&&y<=-.13){
     // It hangs from the leg that is out furthest, so that no leg comes through between the two.
-    const low=y<-.43
+    const low=y<-.46
     return [z<0?low?drape.frontLow:drape.front:low?drape.backLow:drape.back,limb(Math.sign(x)||1,low?'shin':'thigh'),ease((Math.abs(x)-.06)/.09)]
   }
   // The sides go with their own leg, and the cloth between them with both.
@@ -488,9 +488,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       if(inside<end-.02)for(const side of [-1,1])leg(side,[inside,...ts,end],wide,paint)
     }else if(!skirted){
       // Trousers start just inside the hem of the top. Higher up they would come through it when the waist bends.
-      const rows=(furry?[.06,0,...near?[-.03]:[],-.055]:[cut.hem+.035,-.055]).map(y=>cols.map(a=>{
+      const rows=(furry?[.06,0,...near?[-.03]:[],-.055]:[cut.hem+.035,Math.min(-.055,cut.hem+.025)]).map(y=>cols.map(a=>{
         const p=trunk(look,a,y,furry?lerp(.022,-.004,ease((y+.02)/.07)):y>-.05?-.012:-.002)
-        return clay.vertex(p,shade(colour,.9),y>-.02?[bones.pelvis,bones.waist,0]:skinAt(p[0],-.05))
+        return clay.vertex(p,shade(colour,.9),y>-.02?[bones.pelvis,bones.waist,0]:skinAt(p[0],y))
       }))
       clay.sheet(rows,true)
       const belt=rows[rows.length-1],between=ringSize-half-1,front=belt[0],back=belt[half],mid:number[]=[]
