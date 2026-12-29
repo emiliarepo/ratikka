@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DataUtils} from 'three'
+import {DataUtils,type InstancedBufferGeometry} from 'three'
 import {float} from 'three/tsl'
 import {FarLamps,LampMap,over} from '../web/render/gpu/far-lamps.js'
 import {createDistantLamps} from '../web/render/optics/distant-lamps.js'
+import type {Lamp} from '../web/render/optics/lamps.js'
 import {lampPlaces} from '../web/render/optics/lamp-places.js'
 import {shine,streetLights} from '../web/scene/street.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -39,6 +40,22 @@ test('both maps light the first night view, even near the centre of the city',()
     assert.ok(data.subarray(half).some(Boolean),`wide light at ${x}`)
     lights.dispose()
   }
+})
+
+test('a look over the city shows a dot for every lamp, also for those that stand on a post',()=>{
+  const layer={visible:true},lights:Lamp[]=[lamp,[90,8,40,15,120,1,.5,.25]]
+  const city={layers:{objects:layer,buildings:layer,landmarks:layer},active:new Map([['0_0',{tile:{x:0,z:0},lights,level:0}]]),square:[]}
+  const far=new FarLamps(over(2.8,30,1.4)),distant=createDistantLamps({initTexture(){}},city,far,float(0),2500)
+  const dots=()=>(distant.dots.geometry as InstancedBufferGeometry).instanceCount
+  distant.update({x:0,z:0},1)
+  assert.equal(dots(),0)
+  distant.update({x:0,z:-1200},1,{x:0,z:0,sight:2,shutter:3,iris:.7})
+  assert.equal(dots(),2)
+  assert.equal(far.level.value,3)
+  distant.update({x:0,z:0},1)
+  assert.equal(dots(),0,'and none in the street again')
+  assert.equal(far.level.value,1)
+  distant.dispose()
 })
 
 test('a far pool is brightest under its lamp and ends at its reach',()=>{

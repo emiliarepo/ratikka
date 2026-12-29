@@ -45,6 +45,20 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 - **Tunnels.** A crossing above the eye fades rain and lets the eye adapt to the dark. The bright exit keeps its exposure. A covered stretch of track that lies too shallow to count as underground takes `CoveredMaterial` for its inside. No map of the sun or the sky holds its roof, so on a clear day any other lit material shines there like a wall in the street.
 - **Clouds.** With WebGPU on High and Ultra, `src/render/clouds.ts` walks through a layer of cloud from 950 m up, 96 steps to a view, with five more towards the sun. It draws a picture of the whole sky, 1280 texels square, an eightieth in each frame. Finished pictures fade into each other, and each moves with the wind until it is replaced, so the drift stays steady in time-lapse. A new weather draws the sky in one go. The pictures hold how much sun and sky each cloud gets, not its colour, so `sky.ts` colours old and new pictures by the same light. A map of 9 km shows where clouds hide the sun, and the last pass takes that sun from whatever no house shades already. Bounced light does not know of it. Elsewhere the sky has the older clouds of six layers, and cover dims the sun everywhere at once.
 
+## A day in a minute
+
+`src/scene/hours` flies the camera out of the player's window, lets 24 hours pass and brings it back. `Day` is a camera like that of photo mode, so the journey stands still.
+
+- Nothing in it may change the session. Vehicles near the street follow a copy, `hours.shown`, which inherits from the session. `python3 qa/turn.py browser .venv/bin/python -m qa.ride STAGE day-saloon` films it at a fixed step and prints `home`, how far the last picture is from the seat. It has to be zero.
+- `pace.ts` owns time. Whatever moves with the day (sun, clouds, sea, timetable) reads it and is back where it was at the end. The clouds and the timetable go back a day at 03:42, when hardly anything runs.
+- `core/exposure.ts` keeps the light of vehicles in places 12 m apart along the tracks. Each place holds the share of the time for which a vehicle covered it, so the light is the same at 15 and 60 Hz, a tram that waits is bright, and one that runs is a thin streak. Lines on the same track share places.
+- `render/trails.ts` draws them as ribbons that are never thinner than a pixel and pay for that with their strength. Houses hide most streets from above, so a second, softer layer without a depth test lets the glow of a street rise over the roofs. Cars are a stream of light on every busy road, by the hourly traffic of `life/traffic/flow/day.ts`. `roads.ts` leads each stream straight on across the crossings.
+- `way.ts` chooses the view by rule from any seat: out of the nearest free window, up where the street is open, then up to 1.2 km back so that the busiest lines run towards the sea with the player's own place in the middle. `city.overlook` keeps the streets around the seat loaded meanwhile, and has the skyline stand at least 1300 m out (`overlooked` in `levels.ts`, about 15 MB on a phone until the camera is home). The way home is ready. On steps that draw fewer houses the camera stays lower and nearer (`roomFor`).
+- Land and houses beyond the skyline (`town/ground/hills.ts`) have no lighting of their own. They multiply their colour by `u.open`, the light that falls on open ground. Never give them a fixed brightness or dim them by `u.night`: next to ground that is lit they turn black at noon and in snow at night.
+- `SkyTime.over` is a look over the whole city. It thins the air, takes in more light of windows and street lamps at night, and shows a dot for every lamp, because the posts are too thin from up there.
+- A clear day gets the clouds of fair weather from `fairSky`, which grow in the forenoon and thin out at night. Every other weather stays as it is.
+- Every window lights and goes dark at a time of its own, from the tables in `render/lit-windows.ts`. The street uses the same times, so what is lit from above is lit from the pavement.
+
 ## Lens effects on High
 
 `src/render/optics/cinema.ts` owns glare, rain beads and motion blur.

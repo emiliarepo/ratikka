@@ -1,4 +1,4 @@
-import type {Level} from '../render/levels.js'
+import {overlooked,type Level} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -65,7 +65,7 @@ import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
-import type {Pose,RouteData} from '../core/route.js'
+import {clamp,type Pose,type RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -587,7 +587,24 @@ export class CityView {
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
-  private lod(){return this.recording??this.level.tiles}
+  /** The place that stays in detail while the eye is far above, and how far the city stands around it. */
+  private heart?:Position&{readonly tiles:Level['tiles']}
+  private lod(){return this.recording??this.heart?.tiles??this.level.tiles}
+  /** Shows the whole city around a place to an eye far above, or follows the eye again. */
+  overlook(at?:Position,towards:Position={x:0,z:0}){
+    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles)}
+    const {x,z}=at??this.origin
+    this.select(x,z,towards.x,towards.z,1.5)
+  }
+  /** Builds more of the skyline for some milliseconds. */
+  raiseSkyline(budget:number){
+    if(this.horizon.pump(budget,1))this.layHills()
+  }
+  /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
+  private layHills(){
+    const {coarse,radius}=this.lod()
+    this.hills.update(this.heart?clamp(Math.floor(this.horizon.reach/100)*100,radius,coarse):coarse,this.origin.x,this.origin.z)
+  }
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
     this.origin={x,z}
@@ -640,7 +657,7 @@ export class CityView {
   private layLand(hurry:boolean|'ahead'){
     // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
     // on the first open selection, even if the camera barely moved.
-    if(!this.underCover)this.hills.update(this.lod().coarse,this.origin.x,this.origin.z)
+    if(!this.underCover)this.layHills()
     this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
@@ -1001,8 +1018,8 @@ export class CityView {
     this.terrain.prepare(this.mobile?.9:1.5)
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'|'warm'=false){
-    const p=camera.position,sealed=!!cover&&cover!=='warm'
-    this.follow(p,now)
+    const p=camera.position,at=this.heart??p,sealed=!!cover&&cover!=='warm'
+    this.follow(at,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
     this.east?.updateStreet(p,ctx.time)
@@ -1011,9 +1028,9 @@ export class CityView {
     if(this.unready.size)this.settle()
     let selected=false
     // The first open view must finish the street even if the camera has not moved.
-    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-at.x,this.origin.z-at.z)>34){
       selected=!this.force
-      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
+      this.select(at.x,at.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
       this.force=false
     }
     if(this.landmarks.length||this.zooJob)this.landmarkWork.run(3,1)
@@ -1037,7 +1054,7 @@ export class CityView {
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
-    this.hills.follow(p.x,p.z)
+    this.hills.follow(p.x,p.z,at)
     this.skyline.update(ctx)
     if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)

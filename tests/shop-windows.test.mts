@@ -5,18 +5,20 @@ import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
 import {number,triple} from '../web/render/gpu/nodes.js'
+import {awake} from '../web/render/lit-windows.js'
 import {HOME,SHOP,drapes,lampShare,twoPanes} from '../web/town/buildings/glass.js'
 import {backWall,roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
-const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),night:at('night'),trading:at('trading')})
+const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),night:at('night'),trading:at('trading'),
+  awake:vec2(at('homes'),at('offices'))})
 const hung=drapes({at:vec2(at('x'),at('y')),half:float(.6),high:float(1.7),own:vec3(at('room'),at('glassID'),float(.3)),
   shop:yes('shop'),office:yes('office'),pixel:vec2(.002)})
-function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1){
+function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1,share=1){
   const all:{share:number;lit:number}[]=[]
   for(let room=.025;room<1;room+=.05)for(let glassID=.025;glassID<1;glassID+=.05)for(const x of [-.55,0,.3])for(const y of [.2,.9,1.6]){
-    const given={office:false,...kind,room,glassID,x,y,night,trading}
+    const given={office:false,...kind,room,glassID,x,y,night,trading,homes:share,offices:share}
     all.push({share:valueOf(hung.share,given)[0],lit:valueOf(dressed.lit,given)[0]})
   }
   return all
@@ -53,6 +55,16 @@ test('two panes mirror a seventh of the light straight on and all of it along th
   assert.ok(mirror(1)>.13&&mirror(1)<.17)
   assert.ok(mirror(.5)>.2&&mirror(.5)<.32)
   assert.ok(mirror(0)>.99)
+})
+
+test('lamps go on one by one at dusk and out one by one after midnight',()=>{
+  const lit=(night:number,share:number,office=false)=>cells({shop:false,office},night,1,share).filter(c=>c.lit>0).length
+  const row=[.03,.15,.3,.45,1].map(night=>lit(night,1))
+  assert.ok(row.every((n,i)=>!i||n>=row[i-1])&&row[0]<row[2]&&row[2]<row[4],String(row))
+  assert.ok(lit(1,.1)<lit(1,.5)&&lit(1,.5)<lit(1,1))
+  assert.equal(lit(.1,1,true),lit(1,1,true),'the lamps of an office burn all day')
+  const [evening,small]=[awake(20),awake(3)]
+  assert.ok(evening[0]>.9&&small[0]<.15&&small[1]>0,'somebody is always up')
 })
 
 test('a closed shop is dim at night but never black',()=>{

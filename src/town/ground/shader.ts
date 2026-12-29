@@ -1106,6 +1106,7 @@ export function createGround(u:GroundUniforms){
     })()
     // Fade into the sky beyond the last ground.
     const light=(l:Light)=>{
+      addLamplight(l,world,vec3(0,1,0))
       const away=smoothstep(0,fadeDistance,outside).toVar()
       l.directDiffuse.mulAssign(one.sub(away))
       l.indirectDiffuse.mulAssign(one.sub(away))

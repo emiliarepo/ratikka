@@ -547,3 +547,37 @@ test('low summer sun still rakes the street when the evening exposure takes over
   assert.equal(outside.u.lowSun.value,0)
   assert.ok(rake(20.3,'overcast')<.15)
 })
+
+test('no light jumps while the sun crosses a clear day',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
+    own.update({season:'autumn',weather:'clear',hour,time:0},{position:driver},forward,post)
+    return [own.sun.intensity,own.fill.intensity,...own.sun.color.toArray(),...own.fill.color.toArray(),...own.fill.groundColor.toArray()]
+  }
+  let last=at(5),before=last
+  for(let hour=5;hour<21;hour+=1/300){
+    const now=at(hour)
+    // It may go fast, as at sunrise, but not start all at once.
+    now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
+    before=last
+    last=now
+  }
+})
+
+test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
+  const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7}
+  const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
+  assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
+  assert.equal(at(1,over)[2]>2,true)
+  assert.deepEqual(at(16.5),[haze,air,1])
+  // The eye closes over sunlit roofs, and not at night.
+  const film=(hour:number,over?:SkyTime['over'])=>{at(hour,over);return u.film.value}
+  assert.ok(Math.abs(film(13,over)/film(13)-.7)<.01)
+  assert.ok(Math.abs(film(1,over)/film(1)-1)<.01)
+})
+
+test('the light on open ground follows the sun, and snow at night still has some',()=>{
+  const lit=(time:SkyTime)=>{sample(time,post);const {r,g,b}=u.open.value;return r*.3+g*.55+b*.15}
+  const noon=lit(day),evening=lit({...day,hour:21}),night=lit({season:'winter',weather:'clear',hour:21,time:10})
+  assert.ok(noon>3*evening&&evening>2*night&&night>.05,`${noon} ${evening} ${night}`)
+})
