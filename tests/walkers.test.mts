@@ -338,3 +338,16 @@ test('people walk in company, change their pace, slow down before a kerb and sto
   assert.equal(steady.length,0,'nobody walks like a clock')
   sim.dispose()
 })
+test('rain and snow make people walk faster',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=Array.from({length:14},(_,i)=>({points:[[-60,i*7,i,0,0],[60,i*7,i+80,0,0],[60,i*7+3,i+120,0,0],[-60,i*7+3,i+160,0,0]] as const}))
+  const pace=(weather:string)=>{
+    const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),speeds:number[]=[]
+    for(let i=0;i<20*15;i++)for(const p of sim.update({clock:46800+i/15,focus:{x:0,y:0,z:45},season:'autumn',weather,limit:200}))if(p.id>=0&&p.speed>.3)speeds.push(p.speed)
+    sim.dispose()
+    return speeds.reduce((a,b)=>a+b,0)/speeds.length
+  }
+  const clear=pace('clear')
+  for(const weather of ['rain','snow'])assert.ok(pace(weather)>1.04*clear&&pace(weather)<1.2*clear,`${pace(weather)} m/s in ${weather}, ${clear} otherwise`)
+})

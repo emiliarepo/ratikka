@@ -1,6 +1,7 @@
 import {angle,clamp,mix} from '../../core/route.js'
 import {seed} from './kit.js'
 import type {StreetPerson} from './index.js'
+import {isTrain,trains} from '../../vehicles/train-type.js'
 
 interface Place {x:number;y:number;z:number}
 /** Something that people nearby may turn their heads to. */
@@ -15,9 +16,15 @@ interface Notice extends Place {
   waiting?:boolean
   /** Whoever walks beside them. */
   mate?:boolean
+  /** Metres a second at which it moves, for what counts only when it comes close. */
+  pace?:{x:number;z:number}
+  /** Its own dice, so that one tram turns other heads than the next. */
+  lot?:number
 }
+/** A vehicle by its middle, and the way it goes. */
+interface Vehicle extends Place {tx?:number;tz?:number;stock?:string}
 /** What goes on in the street. `rung` is the clock when a bell last rang there. */
-export interface Scene {trams:readonly (Place&{uid:string;speed:number})[];walker?:Place|null;bell?:Place&{rung:number}}
+export interface Scene {trams:readonly (Vehicle&{uid:string;speed:number})[];walker?:Place|null;bell?:Vehicle&{rung:number}}
 interface Mind {
   /** Head turn to the left and nod up now, how fast they change, and how much they count next to idle glances. */
   turn:number;nod:number;spin:number;tip:number;share:number
@@ -41,6 +48,19 @@ const AHEAD=.16,ROLL=.5
 const DULL=.2
 /** Metres to such things. */
 const NEAR=9
+/** Somebody gets a glance who will be this many metres away within so many seconds. */
+const CLOSE=2,SOON=1.8
+/** People look at the front of a tram, which is where it comes from. */
+function front({x,y,z,tx=0,tz=0,stock}:Vehicle,way=1):Place{
+  const half=way*(isTrain(stock)?trains[stock].half:13)
+  return {x:x+tx*half,y:y+2,z:z+tz*half}
+}
+/** Whether something that moves is about to pass right by a person. */
+function meets({x,z,yaw,speed}:StreetPerson,n:Notice,{x:u,z:w}:{x:number;z:number}){
+  const dx=n.x-x,dz=n.z-z,vx=u+Math.sin(yaw)*speed,vz=w+Math.cos(yaw)*speed
+  const t=clamp(-(dx*vx+dz*vz)/(vx*vx+vz*vz||1),0,SOON)
+  return Math.hypot(dx+vx*t,dz+vz*t)<CLOSE
+}
 /** When nothing happens people still look about: at whoever walks with them, both ways before a kerb, and at this and that. */
 function wander(p:StreetPerson,m:Mind,lot:number,clock:number):Notice{
   const n=m.turns++,dice=seed(lot+n*7919),a=dice%256/255,b=(dice>>>8)%256/255,left=(dice>>>16)%2?1:-1
@@ -58,30 +78,36 @@ function wander(p:StreetPerson,m:Mind,lot:number,clock:number):Notice{
 export function createAttention(){
   const minds=new Map<number,Mind>()
   // Things keep their object, so that a head follows a tram that drives past.
-  const known=new Map<string,Notice>(),notices:Notice[]=[]
+  const known=new Map<string,Notice>(),notices:Notice[]=[],pace={x:0,z:0}
+  let met=0,before:Place|undefined
   function notice(key:string,{x,y,z}:Place,what:Omit<Notice,keyof Place>){
     let n=known.get(key)
-    if(!n)known.set(key,n={x,y,z,...what})
+    if(!n)known.set(key,n={x,y,z,...what,lot:seed(++met)})
     n.x=x;n.y=y;n.z=z
     notices.push(n)
   }
-  function look({trams,walker,bell}:Scene,eye:{x:number;z:number},clock:number){
+  function look({trams,walker,bell}:Scene,eye:{x:number;z:number},clock:number,dt:number){
     notices.length=0
     for(const t of trams){
       if(Math.abs(t.speed)<1||(t.x-eye.x)**2+(t.z-eye.z)**2>190**2)continue
-      const at={x:t.x,y:t.y+2,z:t.z}
+      const at=front(t,Math.sign(t.speed))
       notice(t.uid+' comes',at,{pull:1,within:150,waiting:true})
-      notice(t.uid+' passes',at,{pull:.5,within:22,share:.4,lasts:2.3})
+      notice(t.uid+' passes',at,{pull:.8,within:32,share:.75,lasts:2.3})
     }
-    if(bell&&clock-bell.rung<1.1&&clock>=bell.rung)notice('bell '+bell.rung,bell,{pull:4,within:60,share:.9,lasts:1.7})
-    // A short look at whoever comes close, and away again.
-    if(walker)notice('walker',{...walker,y:walker.y+1.5},{pull:1.4,within:2.7,share:.75,lasts:.7})
+    if(bell&&clock-bell.rung<1.1&&clock>=bell.rung)notice('bell '+bell.rung,front(bell),{pull:4,within:60,share:.9,lasts:1.7})
+    // A short look at whoever comes close, and away again before they are there.
+    if(walker&&before&&dt>0&&dt<=1){
+      const share=-Math.expm1(-9*dt)
+      pace.x=mix(pace.x,(walker.x-before.x)/dt,share);pace.z=mix(pace.z,(walker.z-before.z)/dt,share)
+    }else if(!(dt===0&&walker))pace.x=pace.z=0
+    before=walker?{x:walker.x,y:walker.y,z:walker.z}:undefined
+    if(walker)notice('walker',{x:walker.x,y:walker.y+1.5,z:walker.z},{pull:1.4,within:9,share:.85,lasts:1.1,pace})
     if(known.size>200)known.clear()
   }
   let last=NaN,round=0
   return (people:readonly StreetPerson[],scene:Scene,eye:{x:number;z:number},clock:number)=>{
-    look(scene,eye,clock)
     const dt=clock-last
+    look(scene,eye,clock,dt)
     last=clock;round++
     if(!(dt>=0&&dt<=1))minds.clear()
     for(const p of people){
@@ -97,7 +123,7 @@ export function createAttention(){
         let best=m.what&&clock<m.until?m.what.pull*1.3:0,found:Notice|undefined
         for(const n of notices){
           const d=Math.hypot(n.x-p.x,n.z-p.z)
-          if(n===m.what||n===m.past&&clock<m.bored||n.waiting&&!waits||d>n.within||(lot>>>4)%100>=100*(n.share??1)||Math.abs(to(n))>(n.pull>2?2.6:1.9))continue
+          if(n===m.what||n===m.past&&clock<m.bored||n.waiting&&!waits||d>n.within||(seed(lot+(n.lot??0))>>>4)%100>=100*(n.share??1)||Math.abs(to(n))>(n.pull>2?2.6:1.9)||n.pace&&!meets(p,n,n.pace))continue
           const pull=n.pull*(1-.5*d/n.within)
           if(pull>best){best=pull;found=n}
         }

@@ -6,7 +6,7 @@ import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
-import {boneCount,limb,stuffs,UNIT} from '../web/life/people/body/clay.js'
+import {boneCount,bones,limb,stuffs,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
 import {umbrellaOf} from '../web/life/people/umbrella.js'
@@ -422,6 +422,25 @@ test('people open an umbrella when it starts to rain, in the hand that holds it,
   const hand=wet.hand.low.clone().add(wet.hand.high).multiplyScalar(.5)
   assert.ok(Math.hypot(hand.x-wet.cloth.x,hand.z-wet.cloth.z)<.16,'the shaft stands in the hand')
   life.dispose()
+})
+
+test('rain and snow bow the heads of those with nothing over them, and lift their shoulders',()=>{
+  const ids=Array.from({length:60},(_,i)=>i*3+1).filter(id=>lookOf(id,'autumn').age>15&&!umbrellaOf(id,lookOf(id,'autumn'))).slice(0,12)
+  const pose=(weather:{rain?:boolean;snow?:boolean})=>ids.map(id=>{
+    const life=createLife()
+    // It starts after a second, so that everybody keeps the clothes of a dry day.
+    for(let i=0;i<=6*30;i++)life.update({time:i/30,season:'autumn',...i>30?weather:{},people:[person(id,{pose:'walk',speed:1.3,z:-1.3*i/30})],eye:{x:0,y:1.6,z:2-1.3*i/30}})
+    const mesh=bodies(life.group)[0],{data}=(mesh.userData.pose as {value:DataTexture}).value.image as {data:Float32Array}
+    const from=8+bones.head*12,upper=8+limb(1,'upper')*12
+    life.dispose()
+    // The way the face looks up, and the height of the shoulder.
+    return [Math.atan2(-data[from+6],data[from+10]),data[upper+4]*.14+data[upper+5]*1.36+data[upper+7]]
+  })
+  const dry=pose({})
+  for(const weather of [{rain:true},{snow:true}])for(const [n,[nod,shoulder]] of pose(weather).entries()){
+    assert.ok(Math.abs(nod-dry[n][0])>.12&&Math.abs(nod-dry[n][0])<.4,`${ids[n]}: ${nod} and ${dry[n][0]} when dry`)
+    assert.ok(shoulder>dry[n][1]+.008,`${ids[n]}: ${shoulder} and ${dry[n][1]} when dry`)
+  }
 })
 
 test('a winter passenger regains close detail after the previous neighbours leave',()=>{

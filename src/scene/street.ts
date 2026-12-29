@@ -619,13 +619,13 @@ export class Neighbours{
     game.bystanders=this.people
     if(game.lastBellTime!==this.rang){
       this.rang=game.lastBellTime
-      if(game.mode==='drive'&&this.rang!==undefined)this.bell={...this.routes[game.key].pose(game.train.s),rung:clock}
+      if(game.mode==='drive'&&this.rang!==undefined)this.bell={...this.routes[game.key].pose(game.train.s),stock:game.stock,rung:clock}
     }
     this.attend(this.people,{trams:corridors,walker:game.mode==='walk'?game.walker:null,bell:this.bell},focus,clock)
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
-    this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
+    this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',snow:ctx.weather==='snow',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.light(game,ctx.night,eye.position,trams)
     this.threats.length=0

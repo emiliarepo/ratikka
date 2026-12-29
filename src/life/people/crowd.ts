@@ -92,6 +92,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   let hasLast=false
   /** Since when it rains, or since when it is dry. Before the first look at the street it was already so. */
   let turned=-Infinity,now=0
+  /** The same for anything that falls. */
+  let fell=-Infinity,falls=false
   const air:Air={cold:0,wet:0,umbrella:0}
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let props:ReturnType<typeof errands>|undefined
@@ -272,7 +274,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
     air.cold=outside&&key.includes('winter')?1:0
     air.umbrella=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look)?rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0:0
-    air.wet=rain&&outside&&!wet?1-air.umbrella:0
+    // Rain and snow in the face bow every head that has nothing over it, a little less under a hood.
+    const bowed=ease((time-fell-late*.4)/1.4)
+    air.wet=outside?(1-air.umbrella)*(wet?.8:1)*(falls?bowed:1-bowed):0
     return air
   }
   function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
@@ -377,8 +381,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(here.size)skins.send()
   }
   return {
-    begin(dark=0,wet=false){
+    begin(dark=0,wet=false,snow=false){
       if(wet!==rain)turned=round?now:-Infinity
+      if((wet||snow)!==falls)fell=round?now:-Infinity
+      falls=wet||snow
       round++;night=dark;rain=wet
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}

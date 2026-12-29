@@ -192,7 +192,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // One push on the rims for each metre or so, and the hands come back in the air.
   const round=(distance*.85+beat)%1,rolling=aid==='chair'&&Math.abs(speed)>.04,push=rolling?round<.45?ease(round/.45):1-ease((round-.45)/.55):.35
   const stroke=rolling?push:0
-  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.03-stoop*(.45+.55*stride)-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
+  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.03-stoop*(.45+.55*stride)-.045*stride-.05*hurry-.05*air.wet*stride-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
@@ -211,13 +211,13 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
-  const free=.05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold,around=lerp(.16,.41,idle)*glance
+  const free=.05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.24*air.wet-.05*air.cold,around=lerp(.16,.41,idle)*glance
   const window=rider&&still&&b%3===0?-(actor.windowSide??0)*(.74+.12*glance):0
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
   const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
   // The shoulders of an adult hang and leave the neck free. Cold and rain pull them up to the ears.
-  const grown=ease((look.age-7)/9),hunch=.014*air.cold+.012*air.wet-.014*grown
+  const grown=ease((look.age-7)/9),hunch=.018*air.cold+.026*air.wet-.014*grown
   transform(torso,0,headPivot[1]-HIP+.014*grown-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
   transform(torso,0,.505,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)

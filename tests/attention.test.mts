@@ -63,3 +63,42 @@ test('when nothing happens, people look about, and most of all at whoever walks 
   assert.equal(sides.size,2,'both ways before the kerb')
   assert.ok(fastest<9,`${fastest} rad/s`)
 })
+/** How far the head is from pointing at a place, as far as a neck turns, or nothing when it only looks about. */
+const off=(p:StreetPerson,at:{x:number;z:number})=>{
+  const [turn=0,,share=0]=p.heed??[],to=Math.atan2(p.x-at.x,p.z-at.z)-p.yaw,goal=Math.max(-1.2,Math.min(1.2,Math.atan2(Math.sin(to),Math.cos(to))))
+  return share>.5?Math.abs(turn*share-goal):Infinity
+}
+for(const [name,yaw,speed] of [['against it',Math.PI/2,1.3],['still',0,0]] as const)test(`heads of those who go ${name} turn to the front of a passing tram before it is there`,()=>{
+  let near=0,looking=0
+  for(let round=0;round<6;round++){
+    const attend=createAttention(),people:StreetPerson[]=Array.from({length:20},(_,i)=>({id:9000+round*997+i*31,x:i*3-30,y:0,z:4,yaw,speed,pose:speed?'walk':'stand'}))
+    for(let i=0;i<60*20;i++){
+      const x=-90+7*i/60,front={x:x+13,z:0}
+      for(const p of people){p.heed=undefined;p.x-=Math.sin(yaw)*speed/60}
+      attend(people,{trams:[{uid:`${round}`,x,y:0,z:0,tx:1,tz:0,speed:7}]},eye,500+i/60)
+      for(const p of people)if(p.x-front.x>12&&p.x-front.x<18){near++;if(off(p,front)<.35)looking++}
+    }
+  }
+  assert.ok(looking/near>.6&&looking/near<.9,`${looking/near} of them`)
+})
+test('whoever the player is about to pass glances over and away, and nobody else does',()=>{
+  const glances=(aside:number)=>{
+    let some=0,longest=0
+    for(let n=0;n<150;n++){
+      const attend=createAttention(),p:StreetPerson={id:100+n*37,x:aside,y:0,z:-14,yaw:Math.PI,speed:1.3,pose:'walk'}
+      let looks=0
+      for(let i=0;i<60*5;i++){
+        const walker={x:0,y:0,z:-1.6*i/60},d=Math.hypot(p.x,p.z-walker.z)
+        p.heed=undefined;p.z+=1.3/60
+        attend([p],{trams:[],walker},walker,900+i/60)
+        if(d>1.2&&d<6&&p.z<walker.z&&off(p,walker)<.2)looks++
+      }
+      if(looks>24)some++
+      longest=Math.max(longest,looks/60)
+    }
+    return [some/150,longest]
+  }
+  const [close,longest]=glances(.9),[far]=glances(4.5)
+  assert.ok(close>.65&&longest<2.5,`${close} of them, for at most ${longest} s`)
+  assert.ok(far<.25,`${far} at 4.5 m`)
+})

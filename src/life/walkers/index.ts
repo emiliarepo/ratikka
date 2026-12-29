@@ -656,7 +656,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const on=sampleInto(loop,s+sign*2.4,sign,nearSample),far=Math.hypot(on.x-origin.x,on.z-origin.z)||1
       const kerb=!origin.cross&&!!on.cross,straight=((on.x-origin.x)*dx+(on.z-origin.z)*dz)/far>.97
       const still=quick>1||a.aid==='chair'||origin.cross||on.cross?0:pause(id,clock)
-      const usual=tempo(id,clock)*(kerb?.66:1)*(1-still)
+      const usual=tempo(id,clock)*(a.aid?1:weather==='rain'?1.12:weather==='snow'?1.08:1)*(kerb?.66:1)*(1-still)
       if(cut||!(clock<(a.settled??0))){
         a.settled=clock+.9+id%8*.05
         const wish=straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
