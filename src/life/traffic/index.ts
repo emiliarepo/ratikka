@@ -2308,7 +2308,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
-        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant})=>({
+        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant,s,seed,remaining,stop})=>({
+          s,seed,remaining,stop,route:path.map(q=>[q.dest?0:q.w,q.length]),
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
           blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),

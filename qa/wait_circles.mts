@@ -124,6 +124,19 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
+    const [event,cycle,...driving]=key==='3-0'?[27269,12000015,1477230217]:key==='2-0'?[29713,12000204,1565027863,1521883608]:[62781,12000296,2016300739]
+    if(game.clock>event+3)break
+    if(game.clock>event-22){
+      const f=traffic.flow,c=f.cars,drivers:Int32Array=f['id']
+      const us=driving.map(id=>{
+        const j=drivers.findIndex((a,k)=>a===id&&c.link[k]>=0)
+        if(j<0)return null
+        const k=c.link[j],pos=f['placed'](j)
+        return [id,k,f['owner'][k],f['source'][k]>=0?f['owner'][f['source'][k]]:-1,c.s[j],c.v[j],...pos,f['pick'][j],f.riderAhead(id),f.delays?.get(id)?.why]
+      })
+      const r=traffic.cycles?.inspect(focus,500).find((a:{id:number})=>a.id===cycle)
+      console.log('  STEP',key,JSON.stringify([game.clock,us,r]))
+    }
     for(const rider of rows){
       if(rider.kind!=='cycle')continue
       const bike=roadSample(rider).boxes[0]
