@@ -22,8 +22,10 @@ const fits:StreetFit[]=[
   {entrance:'n9610710880',point:[-16195.54,12.27,2123.469],outward:.826,halfWidth:1.5,clearApron:3},
 ]
 
-for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west?'C–D':'A–B')+' '+hz+' Hz',()=>{
-  const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light',fits)
+const terminalFit:StreetFit={entrance:'n10595932733',point:[-16218.897,12.86,2095.749],outward:.826,halfWidth:1.5,clearApron:3}
+
+for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west?'C–E':'A–B')+' '+hz+' Hz',()=>{
+  const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light',[...fits,terminalFit])
   const {walk:{contact}}=room,group=new Group(),frame=stationFrame(station)
   const solid=new Batch(frame.world),tiles=new Batch(frame.world),dots=new Batch(frame.world)
   complete(alaHall('espoonlahti',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
@@ -137,6 +139,21 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     walk(...door.at(-1))
     walk(...door.at(-3.5))
   }
+  function terminal(){
+    const portal=room.portals('fixture').find(p=>p.label==='E')
+    assert.ok(portal,'Espoonlahti E on Espoonlahdenkatu')
+    assert.equal(portal.entrance,terminalFit.entrance)
+    // From D's junction, follow the mapped mall corridor, then the return through both walls.
+    const turns=[[-16217,2142],[-16226.179,2121.214],[-16233.308,2108.82],[-16229.958,2105.674],
+      [-16225.722,2101.874],[-16218.897,2095.749],[-16217.753,2094.719]] as const
+    for(const [x,z] of turns)walk(...room.west.plan(x,z))
+    const [x,y,z]=portal.streetStart!
+    walk(...room.west.plan(x,z))
+    assert.ok(Math.abs(y-p.y)<.001)
+    assert.ok(portal.streetSurface!(x,z,y))
+    for(const [x,z] of [...turns].reverse())walk(...room.west.plan(x,z))
+    walk(47.5,36)
+  }
   function change(up:boolean){
     const route=west?[[56,-4],[68,-25]]:[[56,6],[66,10],[80,10]]
     const top=west?[[68,-33],[75,-43],[79,-44]]:[[89,10],[95,6]]
@@ -158,6 +175,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     walk(56,w)
     const low=west?[[56,6],[47.5,36]]:[[56,8],[35.6,36]]
     for(const [u,v] of low)walk(u,v)
+    if(west)terminal()
     doorWalk(false)
     for(const [u,v] of low.reverse())walk(u,v)
     walk(56,w)
@@ -168,6 +186,15 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     walk(2,w)
     walk(-.4,w)
     walk(2,w)
+  }
+  if(west){
+    ride(0)
+    walk(56,6)
+    walk(47.5,36)
+    terminal()
+    walk(56,6)
+    walk(56,centre)
+    ride(-1.8)
   }
   ride(0)
   walk(56,west?0:6)
