@@ -97,6 +97,8 @@ async function start(){
   const born=performance.now(),clock=()=>(performance.now()-born)/1000
   let u=wanted(),before=0,moving=false,trip=0,intro=calm.matches||u>.1?1:0
 
+  let follow:{to:number,id:number}|undefined
+
   /** A picture is fetched one stop ahead of its place in the trip. */
   function fetchShots(){
     shots.forEach((shot,i)=>{
@@ -122,6 +124,10 @@ async function start(){
       const amount=i===step?leaving:i===step+1?arriving:0
       text.style.opacity=String(amount)
       text.style.visibility=amount>.01?'visible':'hidden'
+      if(amount>.01&&follow?.to===i&&follow.id===trip){
+        follow=undefined
+        text.querySelector<HTMLElement>('.next,a')?.focus({preventScroll:true})
+      }
       text.style.setProperty('--rise',(i===step?amount-1:1-amount)*18+'px')
     })
     document.body.classList.toggle('dark',light>.4||night>.5)
@@ -130,7 +136,10 @@ async function start(){
     line.style.opacity=String(along)
     line.style.visibility=along>0?'visible':'hidden'
     marker.style.transform=`translateY(calc(var(--step)*${u}))`
-    dots.forEach(({button},i)=>button.toggleAttribute('aria-current',Math.round(u)===i))
+    dots.forEach(({button},i)=>{
+      if(Math.round(u)===i)button.setAttribute('aria-current','step')
+      else button.removeAttribute('aria-current')
+    })
 
     const words=sign(map.tracks,now)
     board.classList.toggle('on',!!words)
@@ -182,7 +191,7 @@ async function start(){
       const e=t<.2?t*t/.32:t>.8?1-(1-t)*(1-t)/.32:(t-.1)/.8
       scrollTo({top:a+(b-a)*e,behavior:'instant'})
       if(t<1)requestAnimationFrame(go)
-      else if(focus)setTimeout(()=>texts[to].querySelector<HTMLElement>('.next,a')?.focus({preventScroll:true}),400)
+      else if(focus){follow={to,id};wake()}
     }
     requestAnimationFrame(go)
   }
@@ -194,8 +203,8 @@ async function start(){
   addEventListener('keydown',event=>{
     if(film.open||event.altKey||event.ctrlKey||event.metaKey)return
     const by=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0
-    if(by)ride(Math.round(wanted())+by)
-    else if(event.key!=='Tab'&&event.key!=='Enter')trip++
+    if(by)ride(Math.round(wanted())+by,true)
+    else trip++
   })
   texts.forEach((text,i)=>{
     // A click made with the keyboard has no detail, and its focus goes along.
