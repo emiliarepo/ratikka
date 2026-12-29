@@ -44,6 +44,8 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
       mesh=new T.InstancedMesh(shape.geometry,material,MOST)
       mesh.name=kind
       mesh.receiveShadow=true
+      // Three starts with a full pool.
+      mesh.count=0
       made.set(kind,mesh)
       group.add(mesh)
     }
@@ -81,6 +83,8 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
   })
   const matrix=new T.Matrix4(),scale=new T.Vector3(),bounds=new T.Sphere(),tint=new T.Color()
   let near:{stall:Stall;d:number}[]=[],arrived=false
+  /** Where the eye was, and whether it has only just come here. Then the stalls are not to be waited for. */
+  let x=Infinity,z=Infinity,fresh=true
 
   /** Returns whether there is more to do in the next frame. */
   function update(eye:{x:number;y:number;z:number},clip:T.Frustum,season:string,hour:number,rain:boolean,bodies:Solid[],compact:boolean){
@@ -88,7 +92,9 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
       const key=Math.floor((eye.x+i)/FILE)+'-'+Math.floor((eye.z+k)/FILE)
       if(!asked.has(key))void ask(key)
     }
-    const until=performance.now()+.8,reach=compact?95:170,detail=compact?34:70
+    if((eye.x-x)**2+(eye.z-z)**2>80**2)fresh=true
+    x=eye.x;z=eye.z
+    const until=performance.now()+(fresh?25:.8),reach=compact?95:170,detail=compact?34:70
     let more=coming>0||arrived
     arrived=false
     near=[]
@@ -126,6 +132,7 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
         if(d<reach&&square.open.has(stall))near.push({stall,d})
       }
     }
+    if(!more)fresh=false
     near.sort((a,b)=>a.d-b.d)
     near.length=Math.min(near.length,MOST)
     for(const mesh of made.values())mesh.count=0

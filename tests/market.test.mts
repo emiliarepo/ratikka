@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MeshLambertMaterial} from 'three'
+import {Frustum,InstancedMesh,MeshLambertMaterial,Plane,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
+import {markets} from '../web/scene/market.js'
 import {browsers,counterOf,goods,LANE,layMarket,sellerOf,TENT,trading,type Name,type Plaza,type Stall} from '../web/town/streets/market/index.js'
 import {shapeOf,tent,wares} from '../web/town/streets/market/shapes.js'
 
@@ -74,4 +75,25 @@ test('goods lie on the counter and under the roof',()=>{
     const {min,max}=box(wares[kind])
     assert.ok(min.x>roof.min.x&&max.x<roof.max.x&&max.z<roof.max.z&&max.y<2.1,kind)
   }
+})
+
+test('the pool draws each open stall once, from the first picture on',async()=>{
+  const {fetch}=globalThis
+  globalThis.fetch=(async(url:URL|string)=>String(url).includes('map-0-0')?
+    new Response(JSON.stringify({names:[['Koetori',500,500,0,120]]})):new Response('',{status:404})) as typeof fetch
+  try{
+    const tiles=new Map<string,unknown>()
+    for(let i=0;i<6;i++)for(let k=0;k<6;k++)tiles.set(`${i}_${k}`,{props:[],plants:[]})
+    const surface=(x:number,z:number)=>Math.hypot(x-500,z-500)<60?{y:2,kind:'setts'}:{y:0,kind:'water'}
+    const city={changed:0,banks:{clearOfTracks:()=>true},ground:{surface,tiles}} as unknown as Parameters<typeof markets>[0]
+    const pool=markets(city,[],()=>undefined),clip=new Frustum(...Array.from({length:6},()=>new Plane(new Vector3(0,1,0),1e4)))
+    const draw=()=>pool.update({x:500,y:3.6,z:500},clip,'summer',12,false,[],false)
+    for(let i=0;i<400&&(draw()||pool.busy);i++)await new Promise(done=>setTimeout(done,1))
+    const count=(name:string)=>{const m=pool.group.getObjectByName(name);return m instanceof InstancedMesh&&m.visible?m.count:0}
+    const tents=count('tent')
+    assert.ok(tents>12&&tents<=44,`${tents} tents`)
+    assert.equal(goods.reduce((sum,kind)=>sum+count(kind),0),tents)
+    draw()
+    assert.equal(count('tent'),tents)
+  }finally{globalThis.fetch=fetch}
 })
