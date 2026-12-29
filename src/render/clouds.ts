@@ -39,6 +39,8 @@ const FAR=42000
 const WIDE=9000
 /** The moon always stands in the south-west. */
 export const MOON=[-.681,.564,-.468] as const
+/** How far the sun has left the clouds, for the height of a unit vector to it: from the moment it touches the horizon until it is a degree below. */
+export const afterglow=(y:number)=>smooth((.002-y)/.02)
 /** The brightest edge against the sun, in shares of a plain lit side. */
 const GLARE=4
 
@@ -125,7 +127,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   carve.setName('Cloud shapes')
 
   // As they were when the picture that is being drawn was begun.
-  const heaps=number(),deck=number(),fall=number(),low=number(),drift=pair(),clock=number(),sun=triple(),picture=number(),row=number()
+  const heaps=number(),deck=number(),fall=number(),low=number(),drift=pair(),clock=number(),sun=triple(),spent=number(),picture=number(),row=number()
   const thick=float(TOP)
 
   /** The plan of the heaps, seen from above. Each is a handful of balls, and it swells and shrinks in its own time. Kept are
@@ -266,7 +268,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       clear.assign(exp(deep.mul(1500/14).div(down).mul(-.02)))
     })
     const grey=noise.sub(.5).div(255)
-    textureStore(sky,uvec3(uint(cell.x),uint(cell.y),uint(picture)),vec4(sqrt(sunny.div(GLARE)).add(grey),sqrt(airy).add(grey),clear,left.oneMinus().add(grey))).toStack()
+    textureStore(sky,uvec3(uint(cell.x),uint(cell.y),uint(picture)),vec4(sqrt(sunny.div(sunny.mul(spent).add(1)).div(GLARE)).add(grey),sqrt(airy).add(grey),clear,left.oneMinus().add(grey))).toStack()
   })().computeKernel([GROUP,GROUP,1])
   draw.setName('Clouds')
 
@@ -307,6 +309,8 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     // From up there the sun is seen a little longer. It then lights the clouds from below. The moon takes over at night.
     if(y<-.13)sun.value.set(...MOON)
     else sun.value.set(x,Math.max(-.02,y+.02),z).normalize()
+    // Within minutes of sunset no edge shines any more. The glow in the west still gives the clouds a dim side and a dark one.
+    spent.value=y<-.13?0:afterglow(y)
     fall.value=u.deck.value
     deck.value=deckOf(cloud)
     // Heaps of fair weather grow over warm ground, and few are left at night. Under rain hang rags.

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
-import {createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
+import {afterglow,createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
 import {initialLevel,levels as presets,startGraphics} from '../web/render/levels.js'
-import {createSky,skyUniforms} from '../web/render/weather.js'
+import {createSky,skyUniforms,sunPosition} from '../web/render/weather.js'
 import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
 import type {Display} from '../web/render/gpu/display.js'
 
@@ -55,6 +55,14 @@ test('clouds drift by the clock alone, also where one picture takes over from an
     before=place
   }
   assert.ok(turns>3)
+})
+
+test('clouds shine at their edges until sunset, and not a quarter of an hour after it',()=>{
+  const height=(hour:number)=>sunPosition(hour,'winter').y
+  let sunset=12
+  while(height(sunset)>0)sunset+=1/60
+  assert.equal(afterglow(height(sunset-1/6)),0)
+  assert.equal(afterglow(height(sunset+1/4)),1)
 })
 
 test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
