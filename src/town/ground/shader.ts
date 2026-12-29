@@ -5,8 +5,8 @@ import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
-import {resolveEdges,verge} from './edges/shader.js'
+  length,log2,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
+import {kerbLine,resolveEdges,verge} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
@@ -16,15 +16,17 @@ import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {standing} from './standing.js'
+import {SETTS as STONE_DEPTH,carve,sightline,stepUp} from './relief.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,tyrePaths} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,SETT,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,settHeight,tyrePaths} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
 export type GroundUniforms=SkyUniforms&{grains:{value:Texture};autumn:F;rcHigh:Node<'bool'>;rcRockTier:F}
+const KERBSTONE=vec2(1.1,.3)
 /** The kinds of ground. Each is one shader that all its tiles share. */
 export type GroundKind='edges'|'coarse'|'facets'|'far'
 
@@ -59,7 +61,9 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
-  contact:hold('groundContact')}
+  contact:hold('groundContact'),
+  /** 1 on the front of a kerb stone, and the share of the sun that a kerb leaves to the street. */
+  face:hold('groundFace'),sunlit:hold('groundSunlit')}
 
 export function createGround(u:GroundUniforms){
   const {rain,snow,sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
@@ -198,10 +202,27 @@ export function createGround(u:GroundUniforms){
     const {rough,spec,moisture,wet,patina,near,snow:lies}=look
     const world=positionLocal.toVar(),p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar()
     const painter=rockPainter(u.grains.value,rock,kind==='facets'?facetSurface:{pattern:positionLocal,face:normalLocal,loose:float(0)})
-    const rawUV=p.sub(origin.xy).mul(origin.z).toVar(),dim=span(land).toVar()
+    const dim=span(land).toVar(),deep=initialLevel.deep
+    // Ultra moves the place to where the eye meets the relief. What a pixel covers still follows the plain ground.
+    const still=deep?p.toVar():p,foot=deep?length(fwidth(still)).toVar():null,run=deep?sightline(world):vec2(0),stone=deep&&kind==='edges'?(()=>{
+      const chip=noise(p.mul(17)).sub(.5).mul(.022).add(noise(p.mul(61)).sub(.5).mul(.012)).toVar()
+      const edge=(at:V2)=>kerbLine(land,edges,clamp(at.sub(origin.xy).mul(origin.z),vec2(0),dim.sub(2)))
+      const step=stepUp(p,run,reach,chip,edge)
+      return {...step,...edge(p)}
+    })():null
+    const rawUV=p.sub(origin.xy).mul(origin.z).toVar()
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
     const {id,second,blend,occlusion,curb,drainage,turf}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    if(stone)If(stone.face.greaterThan(0),()=>{
+      id.assign(12)
+      second.assign(12)
+      blend.assign(0)
+    })
+    if(foot)If(reach.lessThan(15).and(among(id,11,13,17,22)),()=>{
+      const lod=log2(foot.mul(1024/METRES[SETT]*.7).max(1)).toVar(),share=settHeight(askew(p),lod)
+      p.addAssign(carve(run,smoothstep(9,15,reach).oneMinus().mul(STONE_DEPTH).mul(snow.mul(.85).oneMinus()),shift=>share(askew(shift)),10))
+    })
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
     If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
@@ -232,9 +253,9 @@ export function createGround(u:GroundUniforms){
     look.tone.assign(.5)
     look.recess.assign(0)
     painter.resolve(id,second,blend)
-    const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
-    across.assign(dFdx(p))
-    down.assign(dFdy(p))
+    const q=askew(p).toVar(),pixel=fwidth(deep?askew(still):q).toVar(),metre=fwidth(still).toVar()
+    across.assign(dFdx(still))
+    down.assign(dFdy(still))
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,initialLevel.deep?230:155,reach)))
@@ -246,7 +267,7 @@ export function createGround(u:GroundUniforms){
     // continuous across material boundaries, including grass alongside roads.
     const fineUV=p.mul(83/256).toVar()
     If(high,()=>{fineUV.addAssign(mineral.gb.sub(.5).mul(12/256))})
-    const dx=dFdx(fineUV).toVar(),dy=dFdy(fineUV).toVar()
+    const dx=(deep?across.mul(83/256):dFdx(fineUV)).toVar(),dy=(deep?down.mul(83/256):dFdy(fineUV)).toVar()
     const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
     const loose=among(id,5,9,15,20).toVar()
     look.loose.assign(select(loose,1,0))
@@ -256,6 +277,9 @@ export function createGround(u:GroundUniforms){
     const fines=as4((grains.sample(fineUV.mul(scale)) as unknown as TextureNode).grad(dx.mul(scale),dy.mul(scale))).rgb.toVar()
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
+    // Long blocks of granite, joint after joint along the kerb.
+    const kerbstone=stone&&{here:id.equal(12).and(stone.close).toVar(),
+      cell:vec2(select(abs(stone.towards.x).greaterThan(abs(stone.towards.y)),p.y,p.x).div(KERBSTONE.x),stone.off.mul(1.8).add(.35)).toVar()}
     const albedo=base.toVar(),recess=float(0).toVar()
     const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     If(high,()=>{
@@ -330,6 +354,10 @@ export function createGround(u:GroundUniforms){
           select(id.equal(13),vec2(.206,.115),vec2(.163,.129))))
         const straight=q.div(size).toVar(),cell=vec2(straight.x.add(fract(floor(straight.y).mul(.5))),straight.y).toVar()
         const width=select(slab,.012,.008).toVar()
+        if(kerbstone)If(kerbstone.here,()=>{
+          size.assign(KERBSTONE)
+          cell.assign(kerbstone.cell)
+        })
         If(high,()=>{
           const stone=paving(cell,size,pixel,width,g,select(slab,.20,.36),near,select(slab,1,0))
           recess.assign(stone.recess)
@@ -478,7 +506,9 @@ export function createGround(u:GroundUniforms){
           })
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
-          const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
+          const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar()
+          if(kerbstone)If(kerbstone.here,()=>{cell.assign(kerbstone.cell)})
+          const own=floor(cell).toVar(),inner=.86/6
           const pick=floor(vec2(chance(own.add(3)),chance(own.add(51))).mul(6)),uv=pick.add(fract(cell).mul(.86).add(.07)).div(6)
           const x=across.div(size).mul(inner).toVar(),y=down.div(size).mul(inner).toVar(),layer=float(SLAB)
           seen.assign(scan(layer,uv,x,y))
@@ -993,6 +1023,25 @@ export function createGround(u:GroundUniforms){
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
     // The foot of a wall sees less sky, but no less sun.
     look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
+    if(deep){
+      look.face.assign(0)
+      look.sunlit.assign(1)
+    }
+    if(stone)If(stone.high.greaterThan(.001),()=>{
+      const {face,rise,off,towards,high}=stone,full=high.div(.11).toVar(),street=off.lessThan(0).toVar()
+      look.face.assign(face)
+      // The foot of the stone and the channel beside it see half of the sky.
+      look.contact.mulAssign(select(face.greaterThan(0),mix(.42,.9,rise),select(street,mix(1,smoothstep(-.02,.2,off.negate()).mul(.5).add(.5),full),1)))
+      // Going towards the sun, the pavement stands in the way if its edge is nearer than its shadow is long.
+      const sun=u.sunDir.xz,facing=dot(sun,towards).toVar()
+      look.sunlit.assign(select(face.equal(0).and(street).and(facing.greaterThan(.02)),
+        smoothstep(-.012,.02,off.negate().div(facing.max(.02)).sub(high.div(u.sunDir.y.max(.05)))),1))
+      // The rim is rounded and chipped, and the front looks across the street.
+      const rim=smoothstep(0,.022,off).oneMinus().mul(select(street,0,1)).mul(face.oneMinus()).mul(full).mul(.9)
+      look.lean.subAssign(towards.mul(face.mul(3).add(rim)))
+      look.flood.mulAssign(face.oneMinus())
+      look.soaked.mulAssign(face.oneMinus())
+    })
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
@@ -1003,6 +1052,10 @@ export function createGround(u:GroundUniforms){
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
     light.directSpecular.mulAssign(beam)
+    if(initialLevel.deep){
+      light.directDiffuse.mulAssign(look.sunlit)
+      light.directSpecular.mulAssign(look.sunlit)
+    }
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
     const above=varying(Fn(()=>{

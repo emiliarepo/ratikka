@@ -181,6 +181,17 @@ async function fetchScans(display:Unpacks,set:Bank){
   return {colour,slope}
 }
 
+/** How high the stones of `setts` stand around `p`, from 0 in a joint to 1 on a crown, for the relief that the eye follows. `lod` is the size of the picture to read. */
+export function settHeight(p:V2,lod:F){
+  const at=p.div(METRES[SETT]).toVar(),other=at.add(vec2(.37,.5)).toVar()
+  const read=(uv:V2,layer:number,size:F)=>(colours as unknown as {sample(at:V2):{depth(layer:F):{level(size:F):V4}}}).sample(uv).depth(float(layer)).level(size).w
+  // The slow pattern that picks a piece hardly changes along the way.
+  const large=read(p.div(9.7),PLASTER,float(2)).mul(.55).add(read(p.div(4.3),PLASTER,float(2)).mul(.45)).toVar()
+  return (shift:V2)=>{
+    const way=shift.div(METRES[SETT]).toVar(),one=read(at.add(way),SETT,lod).toVar(),two=read(other.add(way),SETT,lod).toVar()
+    return mix(one,two,smoothstep(.5,.6,large.add(two.sub(one).mul(.2))))
+  }
+}
 /** The stones of a street at `p`, in metres. Two shifted pieces of the scan meet along the stones that stand higher, so that no stone comes back every few metres. */
 export function setts(p:V2,x:V2,y:V2){
   const size=METRES[SETT],layer=float(SETT),at=p.div(size).toVar(),ux=x.div(size).toVar(),uy=y.div(size).toVar(),other=at.add(vec2(.37,.5)).toVar()

@@ -1,6 +1,6 @@
 import {initialLevel} from '../../../render/levels.js'
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,max,min,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
+import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,length,max,min,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
 
 type F=Node<'float'>
@@ -64,6 +64,22 @@ export function diagonal(ids:Four,t:Four,f:Node<'vec2'>){
 const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.lessThan(code.sub(.5).div(33)),left,right),
   select(u.lessThan(firstOf(pairOf(code))),left,select(u.greaterThan(lastOf(pairOf(code))),right,
     select(code.greaterThanEqual(134),float(13),float(12)))))
+
+/** Metres to the kerb line around a place, more than 0 on the side of the pavement, and the way there. The compiler writes the distance only within half a metre. */
+export function kerbLine(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>){
+  const grid=groundUV.add(.5).toVar(),ij=ivec2(floor(grid)).toVar(),f=fract(grid).toVar()
+  const at=(map:TextureNode,x:number,y:number)=>map.load(ij.add(ivec2(int(x),int(y)))) as unknown as Four
+  const corners=[[0,0],[1,0],[1,1],[0,1]] as const
+  const ids=vec4(...corners.map(([x,y])=>at(land,x,y).r.mul(255).add(.5).floor()) as [F,F,F,F]).toVar()
+  const near=vec4(...corners.map(([x,y])=>at(edges,x,y).a) as [F,F,F,F]).toVar()
+  const street=holds(ids,7).add(holds(ids,22)).add(holds(ids,25)).toVar()
+  const v=vec4(1).sub(street.mul(2)).mul(vec4(1).sub(near.mul(255/128))).toVar()
+  const [nw,ne,se,sw]=parts(v),flat=[mix(ne.sub(nw),se.sub(sw),f.y),mix(sw.sub(nw),se.sub(ne),f.x)] as const
+  const way=vec2(...flat).toVar(),nearest=select(f.x.lessThan(.5),select(f.y.lessThan(.5),street.x,street.w),select(f.y.lessThan(.5),street.y,street.z))
+  return {off:mix(mix(nw,ne,f.x),mix(sw,se,f.x),f.y).mul(.48).toVar(),towards:way.div(max(length(way),.0001)).toVar(),
+    // Both sides have to be there. A lawn that meets a pavement has no kerb.
+    close:sum(near).greaterThan(0).and(sum(street).greaterThan(0)).and(sum(street).lessThan(4)).toVar(),raised:nearest.lessThan(.5).toVar()}
+}
 
 /** What lies at a point of the ground: the sharp outline in the edge map settles
  * which of the four materials around it that is. Order around a centre-to-centre
