@@ -109,9 +109,10 @@ test('cars keep to the right, and bridges carry their light over the water',()=>
   const net={points:new Float32Array([0,0,100,0, 100,0,300,0]),first:new Uint32Array([0,2,4]),from:new Int32Array([0,1]),to:new Int32Array([1,2]),
     rank:new Uint8Array([4,2]),flags:new Uint8Array([1,4]),daily:new Float32Array([20000,9000])} as unknown as Parameters<typeof lanes>[0]
   const {count,from,to,flow}=lanes(net,0,0,5000,x=>x<50?8:0)
-  assert.equal(count,3,'both ways over the bridge and one way after it')
+  assert.equal(count,4,'both ways over the bridge, one way after it, and the way across the crossing between them')
+  for(const i of [1,2])assert.deepEqual([...from.subarray(4*i,4*i+4)],[...to.subarray(4*i-4,4*i)],'the stream goes on')
   assert.ok(from[1]>8&&to[1]>8,'above the deck')
   // East is to the right on the map, and whoever drives there keeps to the south side.
-  assert.ok(from[2]>0&&to[0]>from[0]&&from[6]<0&&to[4]<from[4])
+  assert.ok(from[2]>0&&to[0]>from[0]&&from[14]<0&&to[12]<from[12])
   assert.ok(flow[0]>flow[4])
 })

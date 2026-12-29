@@ -12,6 +12,8 @@ type Light=Pick<SkyUniforms,'night'|'sunBright'|'sunlight'|'skyMid'|'haze'>
 const ROW=256
 /** How far the glow of a streak reaches, in half widths. */
 const REACH=6
+/** The lit windows and the paint of a tram, the light rail, a train and the Metro. */
+const SALOONS=[[1,.52,.13],[.16,.95,.62],[.55,.45,1],[1,.34,.06]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.55,.26,.72],[1,.30,.04]] as const
 
 /** A strip of light along a road or a track, seen from afar. It is never thinner than a point of the picture, and pays for that with its strength. */
 function strips(count:number,u:Light){
@@ -58,7 +60,7 @@ export function createTrails(exposure:Exposure,u:Light){
   for(let i=0;i<n;i++)link.set([exposure.links[2*i],exposure.links[2*i+1],exposure.kinds[i]],3*i)
   strip.g.setAttribute('link',new T.InstancedBufferAttribute(link,3))
   /** How quickly light fills the film. */
-  const gain=number(26)
+  const gain=number(10)
   const ends=attribute<'vec3'>('link','vec3'),end=positionGeometry.x
   const at=(map:T.Texture,i:F)=>{const k=int(i.add(.5));return texture(map).load(ivec2(k.mod(int(ROW)),k.div(int(ROW)))) as unknown as V4}
   const a=at(places,ends.x).toVar(),b=at(places,ends.y).toVar()
@@ -67,15 +69,15 @@ export function createTrails(exposure:Exposure,u:Light){
   const along=vec3(sin(bearing),0,cos(bearing).negate()).toVar()
   const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,1.25)
   const kept=varying(mix(at(lights,ends.x).xy,at(lights,ends.y).xy,end)),kind=varying(ends.z)
-  // A place that is often lit gets bright, but never without end.
-  const filled=(x:F)=>float(1).sub(exp(x.mul(gain).negate())),streak=filled(kept.x),glow=filled(kept.y.mul(.8))
-  const tints=[vec3(1,.80,.50),vec3(.80,.95,.86),vec3(.86,.84,1),vec3(1,.60,.30)]
-  const saloon=tints.reduce((c,tint,i)=>i?mix(c,tint,kind.sub(i).abs().lessThan(.5).select(float(1),float(0))) as unknown as typeof c:c,tints[0]) as unknown as V3
+  // A place that is often lit gets bright, but never without end. Only the brightest ones burn out to white.
+  const filled=(x:F,share=1)=>float(1).sub(exp(x.mul(gain).mul(share).negate())),streak=filled(kept.x).mul(.9).add(filled(kept.y).mul(.6)),hot=filled(max(kept.x,kept.y),.12)
+  const pick=(row:readonly (readonly [number,number,number])[])=>row.slice(1).reduce((c,tint,i)=>
+    mix(c,vec3(...tint),kind.sub(i+1).abs().lessThan(.5).select(float(1),float(0))) as unknown as V3,vec3(...row[0]) as unknown as V3)
   const ahead=smoothstep(.05,.8,facing),behind=smoothstep(.05,.8,facing.negate())
-  const lamps=saloon.mul(.75).add(vec3(1,.9,.72).mul(ahead).mul(1.5)).add(vec3(1,.07,.03).mul(behind).mul(1.3))
-  const lit=lamps.mul(streak.add(glow.mul(.42))).mul(core.add(halo.mul(.3))).mul(u.night.mul(2.6).add(.05)).mul(mix(float(1),real,.55))
-  const body=saloon.mul(.5).add(.1).mul(u.sunlight.mul(u.sunBright).mul(.8).add(u.skyMid.mul(.5)))
-  const cover=streak.mul(core).mul(.55).mul(real).mul(float(1).sub(u.night)).mul(strip.amount).mul(clear)
+  const lamps=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
+  const lit=lamps.mul(streak).mul(core.add(halo.mul(.5))).mul(u.night.mul(1.7).add(.04)).mul(mix(float(1),real,.55)).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(3.2))
+  const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(1.1).add(u.skyMid.mul(.7)))
+  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.85).mul(real).mul(float(1).sub(u.night)).mul(strip.amount).mul(clear)
   strip.material.colorNode=vec4(lit.mul(strip.amount).mul(clear).add(body.mul(cover)),cover) as unknown as Node<'vec4'>
   strip.mesh.name='Trails'
   return {mesh:strip.mesh,gain,least:strip.least,
@@ -113,7 +115,7 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   const waves=wave(170,1).mul(.62).add(wave(61,1.35).mul(.38)),stream=mix(waves.mul(.9).add(.55),smoothstep(.52,.86,waves).mul(2.1),lone)
   const strength=float(1).sub(exp(many.mul(-2.4))).mul(stream)
   const ahead=smoothstep(-.12,.3,facing),lamps=mix(vec3(1,.075,.03).mul(.95),vec3(1,.86,.62).mul(1.25),ahead)
-  const lit=lamps.mul(strength).mul(core.add(halo.mul(.26))).mul(u.night.mul(1.9).add(.02)).mul(mix(float(1),real,.6))
+  const lit=lamps.mul(strength).mul(core.add(halo.mul(.26))).mul(u.night.mul(2.8).add(.02)).mul(mix(float(1),real,.6))
   strip.material.colorNode=vec4(lit.mul(strip.amount).mul(clear),0) as unknown as Node<'vec4'>
   strip.mesh.name='Road light'
   return {mesh:strip.mesh,least:strip.least,share,

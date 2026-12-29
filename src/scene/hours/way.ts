@@ -7,7 +7,9 @@ export interface View extends Place {yaw:number;pitch:number;fov:number}
 /** How long the camera takes to get out of the window, to the top and back from there, in seconds. */
 const OUT=2.1,UP=12.4,DOWN=11
 /** Metres from the street to the highest view. */
-const HIGH=330,ROOFS=70
+const HIGH=380,ROOFS=70
+/** Metres that the camera draws back from the place it left, and the seconds in which it does. */
+const BACK=1200,DRAWN=[5,20] as const
 /** Every second of the climb multiplies the height, so that the street falls away as fast as the city opens. */
 const STEEP=3.7
 const TAU=2*Math.PI
@@ -21,32 +23,35 @@ export interface Sights {
   lines:Float32Array
   sea(x:number,z:number):boolean
 }
-/** Where to look from high above: over the busiest lines, with the sea behind them, and rather towards the sun. */
-export function compose({x,z}:Pick<Place,'x'|'z'>,{lines,sea}:Sights,half=.62){
-  const slots=48,busy=new Float64Array(slots),open=new Float64Array(slots)
-  const add=(to:Float64Array,dx:number,dz:number,value:number)=>{
-    const yaw=Math.atan2(dx,-dz)
-    for(let i=0;i<slots;i++){
-      const off=Math.abs(wrap(i*TAU/slots-yaw))
-      if(off<half)to[i]+=value*(1-.6*off/half)
+/** Where to look from high above, when the camera is `back` metres behind its start: along the busiest lines, with the sea
+ * behind them, and rather towards the sun. The start itself is always in the middle. */
+export function compose({x,z}:Pick<Place,'x'|'z'>,{lines,sea}:Sights,back=BACK,half=.62){
+  const slots=36,busy=new Float64Array(slots),open=new Float64Array(slots)
+  let most=1e-9
+  for(let i=0;i<slots;i++){
+    const yaw=i*TAU/slots,sx=Math.sin(yaw),sz=-Math.cos(yaw),u=x-sx*back,v=z-sz*back
+    // How far a place is from the middle of the picture, from 0 to 1, and undefined outside of it.
+    const seen=(dx:number,dz:number)=>{
+      const along=dx*sx+dz*sz,off=Math.abs(dx*sz-dz*sx)/Math.max(along,1)/Math.tan(half)
+      return along>0&&off<1?off:undefined
     }
+    for(let k=0;k<lines.length;k+=3){
+      const dx=lines[k]-u,dz=lines[k+1]-v,far=Math.hypot(dx,dz),off=far>300&&far<5200?seen(dx,dz):undefined
+      if(off!==undefined)busy[i]+=lines[k+2]/(far+500)*(1-.6*off)
+    }
+    let all=0
+    for(let r=700;r<6000;r+=380)for(let a=-6;a<=6;a++){
+      const way=yaw+a*half/6,share=1-.6*Math.abs(a)/6
+      all+=share
+      if(sea(u+Math.sin(way)*r,v-Math.cos(way)*r))open[i]+=share
+    }
+    open[i]/=all
+    most=Math.max(most,busy[i])
   }
-  for(let i=0;i<lines.length;i+=3){
-    const dx=lines[i]-x,dz=lines[i+1]-z,far=Math.hypot(dx,dz)
-    if(far>350&&far<4200)add(busy,dx,dz,lines[i+2]/(far+500))
-  }
-  let rays=0
-  for(let r=600;r<5200;r+=350)for(let a=0;a<48;a++){
-    const dx=Math.sin(a*TAU/48)*r,dz=-Math.cos(a*TAU/48)*r
-    if(sea(x+dx,z+dz))add(open,dx,dz,1)
-    if(!a)rays++
-  }
-  const most=Math.max(...busy,1e-9),full=rays*48*half/Math.PI*.7
   let best=0,top=-Infinity
   for(let i=0;i<slots;i++){
-    const water=open[i]/full
     // A third of the picture is enough sea. More of it leaves the city out.
-    const score=busy[i]/most+.75*(1-Math.min(1,Math.abs(water-.33)/.33))-.6*Math.max(0,water-.6)-.22*Math.cos(i*TAU/slots)
+    const score=busy[i]/most+.75*(1-Math.min(1,Math.abs(open[i]-.33)/.33))-.6*Math.max(0,open[i]-.6)-.22*Math.cos(i*TAU/slots)
     if(score>top){top=score;best=i}
   }
   return wrap(best*TAU/slots)
@@ -84,6 +89,7 @@ export class Way {
   /** An eye that is above the roofs already stays there, with the picture that the player has chosen. */
   private readonly own:boolean
   private readonly high:number
+  private readonly back:number
   /** `above` is how far the eye is above the ground. */
   constructor(private readonly start:Start,yaw:number,above=0){
     const {eye}=start
@@ -92,6 +98,9 @@ export class Way {
     this.yaw=this.own?eye.yaw:eye.yaw+wrap(yaw-eye.yaw)
     this.out=exit(start)
     this.aside=this.free()
+    this.back=0
+    // Something as tall as a tower may stand there. Then the camera stays nearer.
+    this.back=[BACK,800,450,190].find(back=>this.open(back))??0
   }
   /** Where the street is open above. Straight up is best, and else a little to a side. */
   private free(){
@@ -110,6 +119,16 @@ export class Way {
     }
     return best
   }
+  /** Whether nothing stands in the way of a camera that draws back so far. */
+  private open(back:number){
+    let from=this.at(DRAWN[0],back)
+    for(let t=DRAWN[0]+.5;t<DRAWN[1];t+=.5){
+      const to=this.at(t,back)
+      if(this.start.clearance.reach(from,to)<Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z)-.02)return false
+      from=to
+    }
+    return true
+  }
   /** Outside of the vehicle, so that it is drawn as others see it. */
   outside(t:number){return !this.out||this.gone(t)>.55}
   /** Seconds since the camera left, whether it leaves or comes home. */
@@ -120,22 +139,22 @@ export class Way {
     return x*x*(2-x)
   }
   /** Whether time may pass: never while the camera is still near the window. */
-  at(t:number):View{
+  at(t:number,back=this.back):View{
     const {eye}=this.start,{out,aside}=this,since=this.since(t),lift=smoother((since-(out?OUT*.55:.2))/(UP-(out?OUT*.55:.2)))
     const climb=(Math.exp(STEEP*lift)-1)/(Math.exp(STEEP)-1),height=climb*this.high,far=this.own?0:1,sway=this.own?.35:1
     // The whole minute through the camera moves a little, or the city would look like a model.
     const drift=smoother((t-UP*.6)/(LENGTH-(UP+DOWN)*.6))
     const yaw=this.yaw+mix(-.17,.17,drift)*sway,sx=Math.sin(yaw),sz=-Math.cos(yaw)
-    const beside=clamp(height/32,0,1),wide=climb**1.7,back=-190*wide*far,over=mix(-95,95,drift)*wide*sway
+    const beside=clamp(height/32,0,1),wide=climb**1.7,drawn=-back*far*smoother((since-DRAWN[0])/(DRAWN[1]-DRAWN[0])),over=mix(-95,95,drift)*wide*sway
     const step=out?this.gone(t)*out.long:0
     // The gaze goes out first, then down into the street, and comes up again with the horizon.
     const turned=smoother((since-OUT*.6)/(UP*.86-OUT*.6)),leave=out?smoother(since/(OUT*1.2)):0
     const before=eye.yaw+wrap((out?.yaw??eye.yaw)-eye.yaw)*leave
     const level=this.own?eye.pitch:mix(-.285,-.255,drift),down=-.62*far*hill(lift,.05,.93)
     return {
-      x:eye.x+(out?.dx??0)*step+aside.x*beside**.625+sx*back-sz*over,
+      x:eye.x+(out?.dx??0)*step+aside.x*beside**.625+sx*drawn-sz*over,
       y:eye.y+height+14*Math.sin(Math.PI*drift)*wide,
-      z:eye.z+(out?.dz??0)*step+aside.z*beside**.625+sz*back+sx*over,
+      z:eye.z+(out?.dz??0)*step+aside.z*beside**.625+sz*drawn+sx*over,
       yaw:mix(before,yaw,turned),
       pitch:mix(eye.pitch*(1-leave*.6),level,smoother(lift*1.15))+down,
       fov:mix(eye.fov,this.own?eye.fov:49,smoother(lift*1.3)),

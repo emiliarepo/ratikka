@@ -580,6 +580,8 @@ export class CityView {
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
+  /** The place that stays in detail while the eye is far above. */
+  heart?:Position
   private lod(){return this.recording??this.level.tiles}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
@@ -994,8 +996,8 @@ export class CityView {
     this.terrain.prepare(this.mobile?.9:1.5)
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'|'warm'=false){
-    const p=camera.position,sealed=!!cover&&cover!=='warm'
-    this.follow(p,now)
+    const p=camera.position,at=this.heart??p,sealed=!!cover&&cover!=='warm'
+    this.follow(at,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
     this.east?.updateStreet(p,ctx.time)
@@ -1004,9 +1006,9 @@ export class CityView {
     if(this.unready.size)this.settle()
     let selected=false
     // The first open view must finish the street even if the camera has not moved.
-    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-at.x,this.origin.z-at.z)>34){
       selected=!this.force
-      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
+      this.select(at.x,at.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
       this.force=false
     }
     if(this.landmarks.length||this.zooJob)this.landmarkWork.run(3,1)

@@ -94,7 +94,7 @@ export class Day extends Bird {
     const lines:number[]=[]
     for(const [key,route] of Object.entries(stage.table.routes)){
       const runs=stage.table.runs[key][mod(Math.floor(game.clock/DAY),7)].length
-      if(runs)for(let s=0;s<route.length;s+=150){const p=route.pose(s);lines.push(p.x,p.z,runs)}
+      if(runs)for(let s=0;s<route.length;s+=250){const p=route.pose(s);lines.push(p.x,p.z,runs)}
     }
     const {fleet}=stage
     this.way=new Way({eye:start,clearance:stage.lens.clearance,...inside&&fleet.player?{walls:around(fleet.player.group,start),people:fleet.passengers}:{}},
@@ -102,6 +102,8 @@ export class Day extends Bird {
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,this.exposure)
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
+    // The streets around the player stay as they are, so that nothing has to be built again for the way home.
+    stage.city.heart={x:position.x,z:position.z}
     const shown:Session=Object.create(game)
     this.hours={shown,aboard:inside,street:1,drawn:()=>this.reel?.take(this.t)}
     void this.listen().then(sound=>{
@@ -118,7 +120,7 @@ export class Day extends Bird {
     yield
     const net=stage.life.traffic?.flow.net
     if(!net)return
-    this.roads=createRoadLight(lanes(net,x,z,6500,stage.relief),stage.sky.u)
+    this.roads=createRoadLight(lanes(net,x,z,limitedMemory?3600:6500,stage.relief),stage.sky.u)
     stage.scene.add(this.roads.mesh)
     this.roads.mesh.visible=false
   }
@@ -234,6 +236,7 @@ export class Day extends Bird {
     ;[this.x,this.y,this.z]=[x,y,z]
     stage.sky.u.cloudPhase.value=this.clouds
     stage.life.blur=undefined
+    stage.city.heart=undefined
     this.over.abort()
     clearTimeout(this.rest)
     void this.reel?.end()
