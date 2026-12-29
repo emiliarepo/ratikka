@@ -593,12 +593,28 @@ export interface Shop {
   pixel:F
   /** Whether it is open now, and so has people in it. */
   open:Node<'bool'>
+  /** Seconds, for whoever moves in there. */
+  time:F
+}
+/** The drawings of people follow three rows of goods. */
+const TABLE=12,COATS=14
+/** How far people have moved at a place in their drawing, as a share of it. Their feet, the table and the goods stay.
+ * Each of the two leans one way for a while and then the other, and moves the head more often. */
+export function stir(cell:V2,who:F,own:F,time:F):V2{
+  const right=smoothstep(.5,.6,cell.x).toVar(),sits=who.lessThan(TABLE+.5)
+  const held=(rate:F,late:F)=>smoothstep(-.4,.4,sin(time.mul(rate).add(late))).mul(2).sub(1)
+  const lean=held(own.mul(.13).add(right.mul(.09)).add(.37),own.mul(29).add(right.mul(2.3)))
+  const turn=held(own.mul(.2).add(right.mul(-.17)).add(.93),own.mul(47).add(right.mul(4)))
+  // They bend above the table or the counter. Coats, and whoever has a haircut, stay where they are.
+  const waist=smoothstep(select(sits,.24,.44),select(sits,.5,.62),cell.y),head=smoothstep(select(sits,.45,.57),select(sits,.49,.61),cell.y)
+  const moves=max(right,step(who,COATS-.5))
+  return vec2(lean.mul(waist).mul(.034).add(turn.mul(head).mul(.011)),turn.mul(head).mul(.006)).mul(moves)
 }
 /**
  * The room behind a shop window, without any geometry. The look meets a floor, a
  * ceiling or one of three walls, and passes two rows of goods on its way.
  */
-export function shopRoom({at,width,height,slope,trade,seed,pixel,open}:Shop):Seen{
+export function shopRoom({at,width,height,slope,trade,seed,pixel,open,time}:Shop):Seen{
   const {x,y}=slope,go=(s:F)=>select(abs(s).lessThan(.0001),float(.0001),s)
   const deep=seed.mul(1.7).add(2.7).toVar()
   const side=max(0,select(x.greaterThan(0),width,0).sub(at.x).div(go(x))).toVar()
@@ -675,7 +691,9 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel,open}:Shop):See
         kind.assign(select(open.and(fract(index.mul(.618034).add(seed.mul(7.3))).lessThan(.55)),who,kind))
       }
       const flip=fract(index.mul(.381966).add(seed)).lessThan(.5).and(is(8).not())
-      const cell=vec2(select(flip,float(1).sub(fract(bay)),fract(bay)),p.y.div(DRAWN)).clamp(.006,.994)
+      const cell=vec2(select(flip,float(1).sub(fract(bay)),fract(bay)),p.y.div(DRAWN)).toVar()
+      if(PEOPLED&&light===1)If(kind.greaterThan(TABLE-.5),()=>{cell.subAssign(stir(cell,kind,fract(index.mul(.7549).add(seed.mul(3.1))),time))})
+      cell.assign(cell.clamp(.006,.994))
       const uv=vec2(mod(kind,4).add(cell.x).mul(.25),float(ROWS-1).sub(floor(kind.div(4))).add(cell.y).div(ROWS))
       const lod=pixel.mul((far*.35+1)/DRAWN)
       const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.div(ROWS))) as unknown as Node<'vec4'>
