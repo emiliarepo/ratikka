@@ -96,10 +96,10 @@ test('bare hands keep four separate fingertips in both street views',()=>{
   for(const level of [1,2] as const){
     const {index,skin}=buildFigure(look,level)
     for(const side of [-1,1]){
-      const fingers=limb(side,'fingers'),parts=new Map<number,Set<number>>()
+      const last=[limb(side,'fingers'),limb(side,'tips')],parts=new Map<number,Set<number>>()
       for(let i=0;i<index.length;i+=3){
         const face=index.subarray(i,i+3)
-        if(!face.every(v=>skin[4*v+1]===fingers&&skin[4*v+2]===65535))continue
+        if(!face.every(v=>last.includes(skin[4*v+1])&&skin[4*v+2]>=65535*(level-1)*.5&&(level===2||skin[4*v+2]===65535)))continue
         const part=new Set<number>()
         for(const v of face)for(const point of parts.get(v)??[v])part.add(point)
         for(const point of part)parts.set(point,part)

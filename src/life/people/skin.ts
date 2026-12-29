@@ -69,7 +69,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13500,pages:[4,7],few:[2,1]}]
 
 /** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
 const SHARE=5

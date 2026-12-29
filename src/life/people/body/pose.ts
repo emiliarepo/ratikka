@@ -6,15 +6,17 @@ import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
 import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb} from './clay.js'
-import {ANKLE,FORE,SHOULDER,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
+import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {EYES,headPivot} from './head.js'
 import type {Look} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
 
 /** Height of the joint of the toes above the ground, and how far it is ahead of the ankle. */
-const HIP=hip[1],KNUCKLE=.08,LEG=.88,TOE=.02
+const HIP=hip[1],LEG=.88,TOE=.02
 const sides=[-1,1]
+/** What a closed hand holds, out of the palm and down from the wrist, and where `reachArm` brings to a goal. */
+const FIST=[.025,.083] as const,REACHED=.051
 /** Where the palms go in metres, seen from the person: right, up and back. */
 type Goal=readonly [number,number,number]
 
@@ -40,7 +42,7 @@ export interface Stance {
 
 const pair=()=>[new Matrix4(),new Matrix4()] as const
 const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4(),eyes=new Matrix4()
-const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),toe=pair(),tail=pair(),relaxed=pair()
+const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),tips=pair(),thumb=pair(),toe=pair(),tail=pair(),relaxed=pair()
 const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),baseRaw=new Matrix4(),baseScaled=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
 let poseGen=0,baseGen=-1,pelvisGen=-1,torsoGen=-1,headGen=-1,foreGen=-1,footGen=-1
 let poseX=0,poseY=0,poseZ=0,poseYaw=0,rawGen=-1
@@ -125,7 +127,7 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
 }
 
 const limbs=sides.map(s=>({thigh:limb(s,'thigh'),shin:limb(s,'shin'),foot:limb(s,'foot'),hip:limb(s,'hip'),knee:limb(s,'knee'),upper:limb(s,'upper'),
-  fore:limb(s,'fore'),hand:limb(s,'hand'),shoulder:limb(s,'shoulder'),elbow:limb(s,'elbow'),fingers:limb(s,'fingers'),toe:limb(s,'toe')}))
+  fore:limb(s,'fore'),hand:limb(s,'hand'),shoulder:limb(s,'shoulder'),elbow:limb(s,'elbow'),fingers:limb(s,'fingers'),toe:limb(s,'toe'),tips:limb(s,'tips'),thumb:limb(s,'thumb')}))
 const L_THIGH=limb(-1,'thigh')*12,R_THIGH=limb(1,'thigh')*12,L_SHIN=limb(-1,'shin')*12,R_SHIN=limb(1,'shin')*12
 /** Copy the thigh or shin that is furthest forward or back at a height below the hips. Shins are compared just below the knee, where a bent leg comes out furthest. */
 function hang(out:Float32Array,at:number,to:number,lOff:number,rOff:number,down:number,way:number){
@@ -135,7 +137,7 @@ function hang(out:Float32Array,at:number,to:number,lOff:number,rOff:number,down:
 }
 
 export const poseSize=boneCount*12
-const bar=new Vector3(),pramAt=new Matrix4()
+const bar=new Vector3(),face=new Vector3(),high=new Vector3(),level3=new Vector3(),pramAt=new Matrix4()
 /** The pram of somebody in their own frame, in metres. */
 export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null,hold?.x??0,hold?.y??0,hold?.z??0,climb,hold?.yaw??0,0,1,1,1,out)
 
@@ -225,7 +227,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
-  const joint=shoulderOf(look),outer=look.top!=='tee'&&look.top!=='dress'
+  const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'
   // Some keep their hands in their pockets on the way, and more of them in warm clothes.
   const deep=walking&&!run&&(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?5:3)+(look.gloves===undefined?3*air.cold:0)
   stance.phone=stance.stick=stance.umbrella=null
@@ -279,14 +281,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45
     if(goal){
-      curl=.35;share=reach
+      // Things of an errand and a lead have a handle.
+      curl=actor.routine||actor.dog?1.35:.5;share=reach
     }
     else if(s===1&&air.umbrella){
       goal=[.13*h,(hipY+.305)*h,-.2*h];curl=1.3;palm=.1;elbowOut=.2;share=ease(air.umbrella*2)
       stance.umbrella=goal
     }
     else if(aid==='pram'){
-      bar.set(s*HANDLE[0],HANDLE[1]+.02,HANDLE[2]+.02).applyMatrix4(pramFrame(actor,pramAt))
+      bar.set(s*HANDLE[0],HANDLE[1],HANDLE[2]).applyMatrix4(pramFrame(actor,pramAt))
       goal=[bar.x,bar.y,bar.z]
       // Beside the pram only the nearer hand stays on the handle.
       const turned=Math.abs(actor.hold?.yaw??0)
@@ -295,7 +298,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }
     else if(aid==='chair'){
       const turn=lerp(-.35,.75,push),r=RIM[3]+(rolling&&round>.45?.05*Math.sin((round-.45)/.55*Math.PI):0)
-      goal=[s*(RIM[0]+.01),RIM[1]+r*Math.cos(turn)+.02,RIM[2]-r*Math.sin(turn)];curl=1.1;palm=.1;elbowOut=.35
+      goal=[s*RIM[0],RIM[1]+r*Math.cos(turn),RIM[2]-r*Math.sin(turn)];curl=1.1;palm=.1;elbowOut=.35
     }else if(aid==='stick'&&s===1&&!grip){
       // The stick goes with the other foot.
       const other=Math.asin(.965*-swing)/4.48,up=stride*Math.max(0,Math.cos(gait)),z=lerp(other*(1+.32*up),-.02,idle)*h
@@ -307,7 +310,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){goal=[.075*h,(hipY+(lap?.31:sitting?.27:.31))*h,-(rider?.34:sitting?.27:.25)*h];palm=-1.05;curl=.74;share=calm}
+    }else if(texting&&s===1){goal=[.075*h,(hipY+(lap?.31:sitting?.27:.31))*h,-(rider?.34:sitting?.27:.25)*h];curl=.62;share=calm}
     else if(lap){
       const top=look.bag==='crossbody'?.173:.215
       goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
@@ -317,7 +320,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
       else{goal=[s*(.1+spread*.7)*h,knee+.004*(a%3),-(.285+.02*((a>>3)%4)+(s===bias?.05:0))*h];palm=1.35;curl=.22}
     }else if(calls&&s===-bias){
-      goal=[s*.1*look.head,(headPivot[1]+.02)*h-(HIP-hipY)*h,-.05*h];palm=.35;curl=1.05;elbowOut=.16
+      goal=[s*.118*look.head,(headPivot[1]+.03)*h-(HIP-hipY)*h,-.045*h];curl=.62;elbowOut=.16
     }else if(talks&&s===bias&&!load){
       // Whoever talks shows it with a hand, in bursts.
       share=talks*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
@@ -336,26 +339,49 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
       reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut)
+      if(curl>1){
+        // The palm goes beside what it holds, so that the fingers can close around it.
+        const {elements:e}=transform(relaxed[1],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
+        const clear=(k:0|1|2)=>goal![k]+share*(e[k]*s*FIST[0]+e[4+k]*(FIST[1]*palmed-REACHED))
+        reachArm(scaleOnly,torso,s,[clear(0),clear(1),clear(2)],h,.189/joint,relaxed[0],relaxed[1],elbowOut)
+      }
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }
-    if(load){
-      const {elements:e}=fore[i],palm=stance.palms[i]
-      for(let k=0;k<3;k++)palm[k]=e[12+k]-e[4+k]*.33
+    const phoning=goal&&share>.6&&(texting&&s===1||calls&&s===-bias)
+    if(phoning){
+      // The palm turns to the eyes, or to the ear.
+      const e=head.elements,f=fore[i].elements,ahead=texting?.1:.01,to=(k:0|1|2)=>e[12+k]+e[4+k]*(texting?.1:.09)-e[8+k]*ahead-f[12+k]+f[4+k]*FORE
+      const over=(o:0|8)=>f[o]*to(0)+f[o+1]*to(1)+f[o+2]*to(2)
+      palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
-    transform(hand[i],0,-KNUCKLE,0,0,0,-s*(curl-.2),1,1,1,fingers[i])
+    if(load||actor.dog){
+      const {elements:e}=hand[i],held=stance.palms[i]
+      for(let k=0;k<3;k++)held[k]=e[12+k]-e[k]*s*FIST[0]-e[4+k]*FIST[1]*palmed
+    }
+    // The knuckles bend a little less than the next joints, and the thumb closes over them.
+    const close=phoning?.55:ease((curl-.45)/.8),down=THUMB[1]*palmed,ox=s*THUMB[0]*palmed,oz=THUMB[2]*palmed-.006
+    transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*(phoning?.16:.74*curl),1,1,1,fingers[i])
+    transform(fingers[i],0,(KNUCKLE-TIPS)*palmed,0,0,0,-s*(phoning?.75:1.05*curl),1,1,1,tips[i])
+    transform(hand[i],ox,-down,oz,0,s*(.12+1.05*close),-s*.42*close,1,1,1,thumb[i])
     putArm(out,at,on.upper,upper[i],s,joint,0)
     putArm(out,at,on.fore,fore[i],s,joint,UPPER)
     putArm(out,at,on.hand,hand[i],s,joint,UPPER+FORE)
-    putArm(out,at,on.fingers,fingers[i],s,joint,UPPER+FORE+KNUCKLE)
+    putArm(out,at,on.fingers,fingers[i],s,joint,UPPER+FORE+KNUCKLE*palmed)
+    putArm(out,at,on.tips,tips[i],s,joint,UPPER+FORE+TIPS*palmed)
+    putArm(out,at,on.thumb,thumb[i],s,joint,UPPER+FORE+down)
+    // The root of the thumb lies beside the middle of the arm.
+    for(let r=0;r<3;r++)out[at+on.thumb*12+r*4+3]-=thumb[i].elements[r]*ox+thumb[i].elements[8+r]*oz
     const c=Math.cos(SPREAD),q=s*Math.sin(SPREAD)
     halve(out,at,on.shoulder,bones.torso,on.upper,h,s*joint,HIP+SHOULDER,0)
     halve(out,at,on.elbow,on.upper,on.fore,h,s*joint+q*UPPER,HIP+SHOULDER-c*UPPER,0)
-    if(texting&&s===1&&goal&&share>.6){
-      transform(null,goal[0],goal[1]+.034,goal[2]+.004,-.86,.05,0,1,1,1,phoneAt)
-      stance.phone=phoneAt
-    }else if(calls&&goal&&s===-bias){
-      transform(null,goal[0]-s*.014,goal[1]+.004,goal[2]-.004,.5,-s*Math.PI/2,0,1,1,1,phoneAt)
+    if(phoning){
+      // It lies on the fingers with its top up, and its face is where the palm looks.
+      const e=hand[i].elements,under=.096*palmed
+      face.set(-s*e[0],-s*e[1],-s*e[2]).normalize()
+      high.set(0,1,texting?-.75:-.45).addScaledVector(face,-high.dot(face)).normalize()
+      phoneAt.makeBasis(level3.crossVectors(high,face),high,face)
+      phoneAt.setPosition(e[12]-e[4]*under+face.x*.0235*h,e[13]-e[5]*under+face.y*.0235*h,e[14]-e[6]*under+face.z*.0235*h)
       stance.phone=phoneAt
     }
   }

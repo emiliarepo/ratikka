@@ -271,7 +271,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
     if(person.routine)(props??=errands(part))(standing(person),person,time,at.palms)
-    if(person.dog)(dog??=dogs(part,shade??=footShade()))(standing(person),id,person.dog,distance,!person.speed,body.level===0)
+    if(person.dog)(dog??=dogs(part,shade??=footShade()))(standing(person),id,person.dog,distance,!person.speed,at.palms[1],body.level===0)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
