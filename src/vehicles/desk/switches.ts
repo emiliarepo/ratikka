@@ -8,14 +8,14 @@ type Kit=CabKit
 /** Engraved letters, on the colour in use. */
 export function word(kit:Kit,x:number,y:number,name:Word,w=.034){
   kit.fit(name)
-  kit.print(x,y,w,w*20/85,.0007,label(name))
+  kit.print(x,y,w,w*18/83,.0012,label(name))
 }
 /** A thin white line around a group of switches. */
 export function outline(kit:Kit,w:number,h:number){
   kit.use(0x8f938e,SMOOTH)
   for(const s of [-1,1]){
-    kit.on([0,s*h/2,0],0,()=>kit.block(w,.0016,.0005,.0001))
-    kit.on([s*w/2,0,0],0,()=>kit.block(.0016,h,.0005,.0001))
+    kit.on([0,s*h/2,0],0,()=>kit.block(w,.0016,.0013,.0003))
+    kit.on([s*w/2,0,0],0,()=>kit.block(.0016,h,.0013,.0003))
   }
 }
 /** A lit button in a broad pale ring. A `glow` near 1 is one whose lamp is on. */
@@ -75,7 +75,7 @@ export function gauge(kit:Kit,r:number){
   kit.use(BLACK,SMOOTH)
   kit.turned([[r*1.12,0,.4],[r*1.12,.006],[r*1.06,.0095],[r,.007],[r*.97,.002],[.0003,.002]])
   kit.use(WHITE,SMOOTH)
-  kit.print(0,0,r*1.9,r*1.9,.0028,legend.gauge)
+  kit.print(0,0,r*1.9,r*1.9,.0034,legend.gauge)
   rim(kit,r)
 }
 /** Small signal lamps in a row, each of its own colour. */
@@ -180,7 +180,7 @@ export function tablet(kit:Kit,w:number,h:number){
   kit.use(BLACK,SMOOTH)
   kit.block(w,h,.016,.003,.008)
   // A dim timetable, with the line of the next stop marked.
-  kit.on([0,0,.0162],0,()=>{
+  kit.on([0,0,.0174],0,()=>{
     kit.use(0x263440,LAMP,.4)
     kit.sheet(2,2,(i,j)=>[(i-.5)*(w-.02),(j-.5)*(h-.02),0])
     for(let i=0;i<4;i++)for(const [x,wide] of [[-.3,.2],[.08,[.36,.28,.4,.24][i]]])kit.on([x*w,h*(.27-i*.17),0],0,()=>{

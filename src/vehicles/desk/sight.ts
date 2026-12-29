@@ -7,7 +7,7 @@ import {driverSeat,panel} from './console.js'
  * the eye looks down to the desk by `look` more, and leans to a small window by `lean`. All in metres and radians. */
 export type Sight=readonly [half:number,up:number,glass:number,look?:number,lean?:number]
 export const sights:Record<Stock|MetroStock,Sight>={
-  x54:[.45,.67,.98],x34:[.45,.74,1.02,.075,.1],valmet:[.35,.47,.8],sparakoff:[.41,.54,1.4,.15,.2],
+  x54:[.482,.67,.98],x34:[.482,.74,1.02,.075,.1],valmet:[.35,.47,.8],sparakoff:[.41,.54,1.4,.15,.2],
   sm2:[.41,.47,1.37,.26,.16],sm4:[.54,.66,.52,.27],sm5:[.5,.74,.84,.27],sm7:[.5,.76,.84,.27],
   M100:[.49,.5,.93,.16,.1],M200:[.49,.29,1.14,.27],M300:[.49,.67,.87,.27]
 }

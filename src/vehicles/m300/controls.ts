@@ -15,20 +15,27 @@ function button(kit:CabKit,action:DeskAction|undefined,draw:()=>void){
   else draw()
 }
 const emergency=(kit:CabKit)=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit))
-/** Buttons above each other on the panel, by the height of the highest. */
-function bank(kit:CabKit,desk:Desk,u:number,colours:Colours,names:readonly Word[],work:Work={}){
-  for(const [i,colour] of colours.entries())desk.on(u,.15-i*.052,()=>{
-    button(kit,work[i],()=>ringed(kit,colour,.0115))
-    kit.use(BLACK,SMOOTH)
-    if(names[i])word(kit,0,-.0245,names[i],.03)
+const PLATE=0x181a1c,THICK=.0026
+/** A plate of its own on the panel, with a screw in every corner. */
+function plate(kit:CabKit,desk:Desk,u:number,w:number){
+  desk.on(u,desk.middle,()=>{
+    kit.use(PLATE,SMOOTH,.25)
+    kit.block(w,.17,THICK,.0008,.004)
+    for(const s of [-1,1])for(const t of [-1,1])kit.on([s*(w/2-.007),t*.078,THICK],0,()=>screw(kit))
   })
 }
-/** A plate of its own on the panel, with a screw in every corner. */
-function plate(kit:CabKit,desk:Desk,u:number,w:number,colour=0x181a1c){
-  desk.on(u,desk.middle,()=>{
-    kit.use(colour,SMOOTH,.25)
-    kit.block(w,.17,.0026,.0008,.004)
-    for(const s of [-1,1])for(const t of [-1,1])kit.on([s*(w/2-.007),t*.078,.0026],0,()=>screw(kit))
+/** A place on such a plate. */
+const onPlate=(kit:CabKit,desk:Desk,u:number,h:number,draw:()=>void)=>desk.on(u,h,()=>kit.on([0,0,THICK],0,draw))
+/** A name in the plate below a switch. */
+function named(kit:CabKit,name:Word,w=.032){
+  kit.use(PLATE,SMOOTH,.25)
+  word(kit,0,-.0245,name,w)
+}
+/** Buttons above each other on a plate, by the height of the highest. */
+function bank(kit:CabKit,desk:Desk,u:number,colours:Colours,names:readonly Word[],work:Work={}){
+  for(const [i,colour] of colours.entries())onPlate(kit,desk,u,.15-i*.052,()=>{
+    button(kit,work[i],()=>ringed(kit,colour,.0115))
+    named(kit,names[i])
   })
 }
 
@@ -40,9 +47,9 @@ function m100(kit:CabKit,desk:Desk){
   bank(kit,desk,.53,[WHITE,DARK,GREEN],['AJOVALOT','OVET','KELLO'],{1:'doors',2:'bell'})
   bank(kit,desk,.58,[GREEN,RED,RED],['VALOT','SEIS','JARRU'])
   plate(kit,desk,.7,.15)
-  for(let i=0;i<4;i++)desk.on(.7,.16-i*.024,()=>lamps(kit,[AMBER,AMBER,AMBER,AMBER],.028,i===1?.9:.12))
-  desk.on(.675,.035,()=>selector(kit,.5))
-  desk.on(.73,.035,()=>lock(kit))
+  for(let i=0;i<4;i++)onPlate(kit,desk,.7,.16-i*.024,()=>lamps(kit,[AMBER,AMBER,AMBER,AMBER],.028,i===1?.9:.12))
+  onPlate(kit,desk,.675,.035,()=>selector(kit,.5))
+  onPlate(kit,desk,.73,.035,()=>lock(kit))
   plate(kit,desk,-.555,.115)
   bank(kit,desk,-.53,[AMBER,IVORY,RED],['VETO','VIRTA','TURVA'])
   bank(kit,desk,-.58,[AMBER,DARK,GREEN],['HIEKKA','PYYHIN','RADIO'])
@@ -93,7 +100,7 @@ function m200(kit:CabKit,desk:Desk){
   desk.flat(.1,1.035,()=>emergency(kit))
   desk.flat(-.1,1.03,()=>{
     kit.use(0xe9e5d6,CLOTH)
-    kit.print(0,0,.09,.066,.001,legend.card)
+    kit.print(0,0,.09,.066,.0015,legend.card)
   })
   desk.flat(.36,1.03,()=>{
     quadrant(kit,.112,.2)
@@ -113,16 +120,15 @@ function m300(kit:CabKit,desk:Desk){
   desk.on(-.685,desk.middle,()=>handset(kit,[-.05,-.05,-.02]))
   plate(kit,desk,.562,.17)
   const nine=[RED,YELLOW,YELLOW,RED,YELLOW,YELLOW,0,YELLOW,0],names:readonly Word[]=['HÄTÄSEIS','OVET','VALOT','SEIS','KULKU','VIRTA','VARA','TESTI','PESIN']
-  for(const [i,colour] of nine.entries())desk.on(.51+i%3*.052,.15-Math.floor(i/3)*.052,()=>{
+  for(const [i,colour] of nine.entries())onPlate(kit,desk,.51+i%3*.052,.15-Math.floor(i/3)*.052,()=>{
     if(!colour)selector(kit,.4-i*.1,.0115)
     else button(kit,i===1?'doors':undefined,()=>ringed(kit,colour,i?.0115:.0145))
-    kit.use(BLACK,SMOOTH)
-    word(kit,0,-.0245,names[i],.032)
+    named(kit,names[i])
   })
   plate(kit,desk,.735,.16)
-  desk.on(.735,.155,()=>lamps(kit,[0xe8ecdb,0x68b145,RED,YELLOW],.032))
-  desk.on(.7,.08,()=>selector(kit,-.6,.014))
-  desk.on(.775,.08,()=>emergency(kit))
+  onPlate(kit,desk,.735,.155,()=>lamps(kit,[0xe8ecdb,0x68b145,RED,YELLOW],.032))
+  onPlate(kit,desk,.7,.08,()=>selector(kit,-.6,.014))
+  onPlate(kit,desk,.775,.08,()=>emergency(kit))
   // The field on the shelf.
   const work:Work={'2 0':'bell','5 1':'reverse','4 2':'doors'}
   const field=[[GREEN,YELLOW,YELLOW,DARK,YELLOW,YELLOW,YELLOW,DARK],[YELLOW,YELLOW,YELLOW,0,YELLOW,0,0,BLUE],[RED,0,-1,-1,RED,-1,0]] as const

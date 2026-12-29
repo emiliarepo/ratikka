@@ -96,7 +96,7 @@ test('cab, seats and doors follow separate rigid car chords on a rising curve', 
   const a = train.seat('left'),
     b = train.seat('right');
   close(Math.hypot(a.x - b.x, a.z - b.z), 2.34);
-  close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.16));
+  close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.41));
   train.dispose();
 });
 const driving = {

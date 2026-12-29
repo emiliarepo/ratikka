@@ -26,8 +26,8 @@ const desks:Record<string,{cab:()=>InstanceType<typeof Cab>;has:Record<string,nu
   Sm4:{cab:()=>train('sm4'),has:{screen:2,dial:3,gauge:1,button:8,key:11,knob:5,switch:3,slide:3,lock:1,tablet:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1}},
   Sm5:{cab:()=>train('sm5'),has:{screen:6,dial:3,key:44,switch:3,knob:2,lock:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1,timetable:1}},
   Sm7:{cab:()=>train('sm7'),has:{screen:4,key:23,button:9,lamp:4,knob:1,lever:1,emergency:1,handset:1,microphone:1,timetable:1}},
-  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:10,button:2,knob:3,lock:1,lever:1,emergency:1,handset:1}},
-  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:10,button:2,knob:3,lock:1,lever:1,emergency:1,handset:1}},
+  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
+  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
   Valmet:{cab:()=>cabOf(createValmet().group),has:{button:2,knob:2,emergency:1}}
 }
 /** The controls that move with the vehicle, on every desk. */

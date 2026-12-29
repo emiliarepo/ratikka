@@ -1,12 +1,34 @@
-import {cabKit,CLOTH,GRAINED,SMOOTH,STEEL} from '../desk/kit.js'
-import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose} from '../desk/console.js'
+import {cabKit,CLOTH,GRAINED,LAMP,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
+import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
 import {BLACK,GREY,METAL,cup,handset,ignition,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
 import {legend} from '../desk/legends.js'
+import {tile} from '../desk/switches.js'
 import {cabMesh,type Opening} from '../desk/trim.js'
+
+/** Between the screens there is room for a column of keys. */
+export const articPanel:Panel={...panel,step:.332}
+const white=0xb9bdb6,green=0x2f9a5e,amber=0xc98a22,red=0xa5281c
+/** The five keys beside a screen: more, less, pause, and the doors shut and open. */
+function column(kit:CabKit){
+  const bar=(w:number,h:number,x=0)=>kit.on([x,0,.0082],0,()=>{
+    kit.use(BLACK,SMOOTH)
+    kit.block(w,h,.0013,.0003)
+  })
+  for(const [i,colour] of [white,0x646b6d,amber,0x646b6d,green].entries())kit.on([0,.0525-i*.02625,0],0,()=>{
+    tile(kit,colour,undefined,.02,.019,i%2?.25:.55)
+    if(i<2)bar(.01,.0022)
+    if(i===0)bar(.0022,.01)
+    if(i===2)for(const s of [-1,1])bar(.0024,.01,s*.003)
+    if(i>2){
+      kit.use(colour,LAMP,.5)
+      kit.print(0,0,.0165,.0165,.0094,i===3?legend.shut:legend.open)
+    }
+  })
+}
 
 /** The cab of an Artic. It ends at `back`, in metres from the tip. */
 export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hood'>,back:number){
-  const kit=cabKit(),desk=bench(kit,nose,panel,{desk:GREY,lining:GREY,width:1.05})
+  const kit=cabKit(),desk=bench(kit,nose,articPanel,{desk:GREY,lining:GREY,width:1.05})
   pillars(kit,nose)
   flanks(kit,nose,back)
   header(kit,nose,back)
@@ -14,36 +36,41 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   monitor(kit,x0-.085,1.72,z0+.1,driverSeat.z)
   seat(kit,nose.floor)
   const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>desk.on(x,v,()=>kit.control(action,{travel:[0,0,-.0022]},draw))
-  const white=0xb9bdb6,green=0x2f9a5e,amber=0xc98a22
+  for(const x of [-1,1])kit.on([x*articPanel.step/2,panel.y,panel.z],-panel.lean,()=>column(kit))
   const plate=(x:number,w:number)=>desk.on(x,.48,()=>{
     kit.use(BLACK,SMOOTH)
     kit.slab(w,.118,.007,[[0,-.002,.4],[0,.0008],[.0009,.0016]])
   })
-  plate(.578,.196)
-  plate(-.505,.043)
-  push('doors',.505,.7,()=>key(kit,green,legend.open,.027))
-  push('doors',.543,.7,()=>key(kit,white,legend.shut,.027))
-  push('bell',.505,.26,()=>key(kit,0x26292b,legend.bell,.027))
-  for(const [x,v,colour,sign] of [[.543,.26,0x26292b,legend.warn],[.581,.7,0x26292b,legend.speak],[.581,.26,0x26292b,legend.light],[.619,.7,0x26292b,legend.heat],[.619,.26,0x26292b,legend.sand]] as const)
-    desk.on(x,v,()=>key(kit,colour,sign,.027))
-  desk.on(.668,.68,()=>knob(kit,-.6))
-  desk.on(.668,.22,()=>ignition(kit))
-  desk.on(.735,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
-  desk.on(.79,.24,()=>round(kit,amber,.0105))
-  desk.on(.79,.55,()=>slip(kit,.062,.037,legend.slip))
-  desk.on(.88,.5,()=>handset(kit,[.045,-.05,-.02]))
-  push('reverse',-.505,.7,()=>key(kit,0x26292b,legend.turn,.027))
-  push('bell',-.505,.26,()=>key(kit,0x26292b,legend.bell,.027))
-  desk.on(-.7,.72,()=>knob(kit,.4))
-  desk.on(-.7,.24,()=>round(kit,green,.0105))
-  desk.on(-.75,.72,()=>knob(kit,-.9))
+  // The doors of each side have their round buttons, with two knobs above them.
+  for(const [side,near,step] of [[1,.531,.043],[-1,.722,.043]] as const){
+    push('doors',side*near,.27,()=>round(kit,green,.0135,legend.open))
+    desk.on(side*(near+step),.27,()=>{
+      round(kit,amber,.0135)
+      kit.use(BLACK,SMOOTH)
+      kit.on([0,0,.0078],0,()=>kit.block(.013,.0028,.0022,.0004))
+    })
+    push('doors',side*(near+step*2),.27,()=>round(kit,red,.0135,legend.shut))
+    for(const [i,turn] of [-.6,.5].entries())desk.on(side*(near+.026+i*.052),.75,()=>knob(kit,side*turn))
+  }
+  desk.on(.688,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
+  plate(.785,.12)
+  push('bell',.747,.26,()=>key(kit,0x26292b,legend.bell,.027))
+  for(const [x,v,sign] of [[.747,.7,legend.speak],[.785,.26,legend.warn],[.785,.7,legend.heat],[.823,.26,legend.light],[.823,.7,legend.sand]] as const)
+    desk.on(x,v,()=>key(kit,0x26292b,sign,.027))
+  desk.on(.872,.22,()=>ignition(kit))
+  desk.on(.872,.74,()=>round(kit,amber,.0105))
+  desk.on(.94,.5,()=>handset(kit,[.045,-.05,-.02]))
+  plate(-.537,.043)
+  push('reverse',-.537,.7,()=>key(kit,0x26292b,legend.turn,.027))
+  push('bell',-.537,.26,()=>key(kit,0x26292b,legend.bell,.027))
+  desk.on(-.88,.55,()=>slip(kit,.062,.037,legend.slip))
   // The scale beside the slot of the lever.
-  desk.on(-.553,.5,()=>{
+  desk.on(-.585,.5,()=>{
     kit.use(BLACK,GRAINED)
     kit.print(0,0,.032,.1,.0006,legend.scale)
   })
-  kit.on(desk.place(-.612,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.125)),.1)
-  kit.on([-.88,1.36,.6],0,()=>cup(kit),.7)
+  kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.125)),.1)
+  kit.on([-.9,1.36,.6],0,()=>cup(kit),.7)
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{
     kit.use(0xe9e5d6,CLOTH)

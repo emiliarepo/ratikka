@@ -18,7 +18,10 @@ const plate=(word:Word):readonly [x:number,y:number]=>{
   const i=words.indexOf(word)
   return [i%6*85,256+Math.floor(i/6)*20]
 }
-export const label=(word:Word)=>cell(...plate(word),85,20)
+export const label=(word:Word)=>{
+  const [x,y]=plate(word)
+  return cell(x+1,y+1,83,18)
+}
 /** What stands on coloured keys, in dark print. */
 const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS','R','I','II','△','OVET','SEIS','AJO','X'] as const
 export type Mark=typeof marks[number]
@@ -159,12 +162,14 @@ export function legends(){
     c.fillRect(268,154+i*12,38+i*29%47,3.5)
     c.fillRect(356,154+i*12,18,3.5)
   }
+  c.font='14px Arial, sans-serif'
+  c.fillStyle='#c9ccc6'
+  c.textAlign='center'
   for(const word of words){
     const [x,y]=plate(word)
-    text(word,x+42.5,y+15,14,'#c9ccc6','center')
+    c.fillText(word,x+42.5,y+15,79)
   }
   c.font='bold 15px Arial, sans-serif'
-  c.textAlign='center'
   c.fillStyle='#14171a'
   for(const mark of marks){
     const [x,y]=small(mark)

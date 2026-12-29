@@ -26,9 +26,8 @@ const LOOKS=12,GROW=10
 const ADAPT=1.6
 /** Places of the picture that it measures on a clear day. */
 const METER=[12,8] as const
-/** What is nearer than this many metres belongs to the own car. A dark desk counts for no more than this share of the
- * street in front of it, else a cab with a large desk would wash the street out. */
-const ABOARD=2.4,DESK=.42
+/** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
+const ABOARD=2.4
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
@@ -199,15 +198,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
-      // How bright the city is in x and how much of it there is in y, and the same for the own car in z and w.
-      const sum=vec4(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      // The stops of the city in x and the number of its places in y.
+      const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
-        const stop=vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)),1).toVar(),own=step(pick(maps.range,at,size).r,ABOARD)
-        sum.addAssign(vec4(stop.mul(own.oneMinus()),stop.mul(own)))
+        sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
       })
-      const own=min(1,sum.y.mul(DESK).div(max(sum.w,1))).toVar(),stops=sum.x.add(sum.z.mul(own)).div(max(sum.y.add(sum.w.mul(own)),1))
-      wanted.assign(mix(wanted,pow(exp2(stops).div(.28),-.6).clamp(.42,1.25),sky.u.daylit.mul(step(1,sum.y))))
+      wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.28),-.6).clamp(.42,1.25),sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
