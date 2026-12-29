@@ -27,6 +27,7 @@ test('what is new waits while half a megabyte is owed',()=>{
   send(a)
   assert.equal(sending.shape(o,b),true)
   assert.equal(held.has(b.getAttribute('position')),false,'a question leaves nothing behind')
+  assert.equal(sending.shape(o,shape(.01)),false,'a small one never waits')
   assert.equal(sending.shape(o,a),false,'it is on the card already')
   step()
   assert.equal(sending.shape(o,b),false)

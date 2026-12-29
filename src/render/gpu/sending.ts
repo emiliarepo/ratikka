@@ -10,6 +10,8 @@ import {canvasOf,drawnSize} from '../drawn.js'
 const WAY=3*2**20
 /** Bytes of a few shapes that may go together. One larger shape goes alone. */
 const TOGETHER=2**20
+/** A lamp or a sign is not worth a wait. */
+const SMALL=2**15
 /** Bytes a second that a standing player gets, and more for each metre a second. A ride through the centre needs 6 MB a
  * second at 40 km/h and 9 at 80. */
 const RATE=8*2**20
@@ -64,7 +66,7 @@ export class Sending {
   /** Must these bytes wait for a later frame? What is large goes when little else is on its way. */
   private waits(bytes:number){
     const all=this.way+this.frame,owed=this.owed+this.frame
-    return bytes>0&&(owed>TOGETHER/2||all>WAY/4&&all+bytes>WAY)
+    return bytes>SMALL&&(owed>TOGETHER/2||all>WAY/4&&all+bytes>WAY)
   }
   /** Bytes of this shape that are not on the card yet. */
   bytes(o:Object3D,shape:BufferGeometry){
