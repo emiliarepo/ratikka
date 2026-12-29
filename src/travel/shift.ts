@@ -1,3 +1,4 @@
+import {finite,numbers,record} from '../core/rc.js'
 import type {Cab} from './drive.js'
 import {clamp,kmh,type Route} from '../core/route.js'
 
@@ -23,30 +24,43 @@ export function handling(cab: Handled, route: Pick<Route, 'pose'>) {
   }
 }
 
-/**
- * Silent, zero-clutter Drive-mode shift tracker.
- * Accumulates stop discipline, braking smoothness, speed-limit adherence, and
- * low-adhesion wheel slip, surfacing a concise summary only at the terminus.
- */
-export class ShiftTracker {
-  private readonly served = new Set<number>()
-  private totalStops: number
-  private hardBrakes = 0
-  private inHardBrake = false
-  private overspeedSeconds = 0
-  private slipSeconds = 0
+export interface SavedScore {
+  served:number[]
+  hardBrakes:number
+  inHardBrake:boolean
+  overspeedSeconds:number
+  slipSeconds:number
+}
 
-  constructor(route: Pick<Route, 'serviceCount'>) {
-    this.totalStops = Math.max(1, route.serviceCount)
+export function isSavedScore(value:unknown,route:Route):value is SavedScore {
+  return record(value)&&numbers(value.served)&&value.served.length<=route.serviceCount&&
+    value.served.every(i=>Number.isInteger(i)&&i>=0&&i<route.serviceCount)&&
+    finite(value.hardBrakes)&&Number.isSafeInteger(value.hardBrakes)&&value.hardBrakes>=0&&
+    typeof value.inHardBrake==='boolean'&&finite(value.overspeedSeconds)&&value.overspeedSeconds>=0&&
+    finite(value.slipSeconds)&&value.slipSeconds>=0
+}
+
+/** One trip in this cab, including time spent parked. */
+export class ShiftTracker {
+  private readonly served: Set<number>
+  private readonly totalStops: number
+  private hardBrakes: number
+  private inHardBrake: boolean
+  private overspeedSeconds: number
+  private slipSeconds: number
+
+  constructor(route: Pick<Route, 'serviceCount'>, score?: SavedScore) {
+    this.totalStops = route.serviceCount
+    this.served = new Set(score?.served)
+    this.hardBrakes = score?.hardBrakes ?? 0
+    this.inHardBrake = score?.inHardBrake ?? false
+    this.overspeedSeconds = score?.overspeedSeconds ?? 0
+    this.slipSeconds = score?.slipSeconds ?? 0
   }
 
-  reset(route: Pick<Route, 'serviceCount'>) {
-    this.served.clear()
-    this.totalStops = Math.max(1, route.serviceCount)
-    this.hardBrakes = 0
-    this.inHardBrake = false
-    this.overspeedSeconds = 0
-    this.slipSeconds = 0
+  save():SavedScore {
+    const {served,hardBrakes,inHardBrake,overspeedSeconds,slipSeconds}=this
+    return {served:[...served],hardBrakes,inHardBrake,overspeedSeconds,slipSeconds}
   }
 
   sample(dt: number, cab: Handled & Pick<Cab, 'doors' | 'stop'>, route: Pick<Route, 'pose' | 'serviceCount'>) {
