@@ -135,7 +135,7 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
     !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
     !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
-  const rows:StreetRow[]=[]
+  const rows:StreetRow[]=[],taken=new Set<string>()
   for(const [ring] of b.rings){
     let signed=0
     for(let i=0;i<ring.length;i++){
@@ -184,7 +184,11 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
           const p=at(1.16,f*width)
           return p.blocked||Math.abs(p.y-kerb.y)>.33
         }))continue
-        const [kind,name]=traders[key%traders.length]
+        // No house has the same shop twice while another one is free.
+        let n=key%traders.length
+        if(taken.size<traders.length)while(taken.has(traders[n][1]))n=(n+1)%traders.length
+        const [kind,name]=traders[n]
+        taken.add(name)
         shops.push({x:u,y:kerb.y,width,kind,name,id:'v'+key})
       }
       // Do not leave an isolated pane or a second entrance across a gap.

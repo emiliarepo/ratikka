@@ -138,6 +138,8 @@ test('the brick house has a shop on every wall along the street and one door wit
   assert.equal(rows.length,3)
   assert.ok(rows.every(r=>r.shops.length))
   assert.deepEqual(rows.flatMap(r=>r.doors.map(d=>d.label)),['3'])
+  const names=rows.flatMap(r=>r.shops.map(s=>s.name))
+  assert.equal(new Set(names).size,names.length,'two shops with one name: '+names.join())
   for(const {shops,doors} of rows)for(const s of shops){
     assert.ok(s.y+3.3<oldHouse.top)
     for(const d of doors)assert.ok(Math.abs(d.x-s.x)>s.width/2+.9,'the door stands clear of the shop')
