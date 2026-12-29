@@ -244,6 +244,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     stations.add(knots[0][1])
     stations.add(knots[knots.length-1][1])
   }
+  const trams=Object.keys(routes).filter(key=>/^\d/.test(key))
   const block:Emit=(mesh,layer,p,range)=>{
     if(!mesh)return
     layer.add(mesh)
@@ -259,7 +260,17 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     // A block can span the end of a bridge. Retain the deck finish for
     // every chord touching it, including fragments at shared route cuts.
     const pair=(a:Pose,b:Pose,from:number,to:number)=>railPair(steel,a,b,from,to,
-      route.bridgeRanges.some(span=>from<=span.b&&to>=span.a))
+      route.bridgeRanges.some(span=>from<=span.b&&to>=span.a),use(from))
+    // One line leaves the steel dull, and three or four keep it bright. Every eight metres is enough to find where they part.
+    let looked=-1,polish=1
+    const use=(s:number)=>{
+      if(Math.floor(s/8)!==looked){
+        looked=Math.floor(s/8)
+        const lines=trams.filter(key=>key===route.key||sharing.map(route.key,key,s)!==null).length
+        polish=Math.min(1,.05+.3*lines)
+      }
+      return polish
+    }
     let cut=0
     let a=route.pose(start*route.step)
     for(let j=start+1;j<=end;++j){
