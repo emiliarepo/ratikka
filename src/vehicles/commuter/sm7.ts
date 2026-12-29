@@ -100,7 +100,7 @@ export const sm7Type: TrainType = {
   print: { button, paint: printSm7 },
   trim: {
     cushion: 0x23493f, cushionSide: 0x1b3a33, fabric: 0x2f6266, headrest: 0xc7a67c, headrestEdge: 0x24433c, weave: TWILL,
-    floor: 0xa6a5a0, partition: 0x23443c, wall: 0xd4d5d1, frame: 0xcdd0ce, handles: [-0.7, 0.7], legs: [-0.7, 0.7],
+    floor: 0xb8b7b2, partition: 0x23443c, wall: 0xd4d5d1, frame: 0xcdd0ce, handles: [-0.7, 0.7], legs: [-0.7, 0.7],
     rails: [-0.46, 0.46], screens: [-0.47, 0.47], passage: [-0.46, 0.46], strips: true, light: 0xfffaee, shelves: true,
   },
   roof({ box, rod, quad }, s, high) {
