@@ -31,7 +31,7 @@ export function lanyard(kit:CabKit){
     const ring=Array.from({length:13},(_,i):Point=>[.0135*Math.sin(i*Math.PI/6),-.2265+.0135*Math.cos(i*Math.PI/6),0])
     kit.tube(ring,.0011,5,2)
     // Two flat keys and a square one for the doors.
-    for(const [turn,long,colour] of [[-.42,.036,0xa8a294],[-.12,.041,0x8f8a70]] as const)kit.on([.0135*Math.sin(turn),-.24+.004*Math.abs(turn),.001],0,()=>{
+    for(const [turn,long,colour,z] of [[-.42,.036,0xa8a294,.001],[-.12,.041,0x8f8a70,.0048]] as const)kit.on([.0135*Math.sin(turn),-.24+.004*Math.abs(turn),z],0,()=>{
       kit.use(colour,STEEL,.6)
       const at=(down:number):Point=>[Math.sin(turn)*down,-Math.cos(turn)*down,0]
       kit.on(at(.007),0,()=>kit.turned([[.0115,0,.6],[.0115,.0022],[.0105,.0027],[.0003,.0027]],14))
@@ -43,13 +43,13 @@ export function lanyard(kit:CabKit){
     kit.on([.021,-.283,.004],.05,()=>{
       kit.use(0xb4b8b4,SMOOTH,.2)
       kit.slab(.054,.086,.004,[[0,-.001,.5],[0,.0006],[.0008,.0011]])
-      const patch=(colour:number,x:number,y:number,w:number,h:number)=>{
+      const patch=(colour:number,x:number,y:number,w:number,h:number,z=.0024)=>{
         kit.use(colour,SMOOTH,.2)
-        kit.sheet(2,2,(i,j)=>[x+(i-.5)*w,y+(j-.5)*h,.0014])
+        kit.sheet(2,2,(i,j)=>[x+(i-.5)*w,y+(j-.5)*h,z])
       }
       patch(0x0f7a4d,0,.031,.05,.014)
       patch(0x5b6b78,-.011,.004,.022,.028)
-      patch(0x8d6a52,-.011,.006,.009,.013)
+      patch(0x8d6a52,-.011,.006,.009,.013,.0037)
       for(let i=0;i<4;i++)patch(0x4a4f52,i<2?.013:0,[.012,.004,-.022,-.03][i],[.018,.013,.044,.031][i],.0028)
     },-.2)
   })
@@ -110,14 +110,14 @@ export function extinguisher(kit:CabKit){
   })
   kit.on([0,-.19,r+.014],0,()=>{
     // The label round its belly, with three pictures of how it is used.
-    const wrap=(colour:number,from:number,to:number,low:number,high:number)=>{
+    const wrap=(colour:number,from:number,to:number,low:number,high:number,far=r+.0022)=>{
       kit.use(colour,SMOOTH,.2)
       kit.sheet(7,2,(i,j)=>{
         const a=from+(to-from)*i/6
-        return [(r+.0008+.0001*(high-low))*Math.sin(a),j?high:low,(r+.0008)*Math.cos(a)]
+        return [far*Math.sin(a),j?high:low,far*Math.cos(a)]
       })
     }
-    wrap(0xb5b8b2,-.95,.95,.105,.22)
+    wrap(0xb5b8b2,-.95,.95,.105,.22,r+.0008)
     for(const a of [-.6,0,.6])wrap(0x7a1210,a-.22,a+.22,.166,.206)
     for(let i=0;i<4;i++)wrap(0x55595b,-.8,.8-.25*(i%2),.114+i*.0115,.1185+i*.0115)
     kit.use(BLACK,SMOOTH,.4)
