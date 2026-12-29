@@ -160,15 +160,19 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
         Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4,
         a:v(d-sign*.02,-.02),lip:v(d,.086),b:v(d+sign*.024,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
     }
+    // Phone lamplight reads the mesh normal, even on a double-sided
+    // material. On the left reverse the winding around the same diagonal.
+    const face=(u:Vertex,v:Vertex,w:Vertex,t:Vertex,colour:number)=>
+      sign<0?batch.quad(u,t,w,v,colour):batch.quad(u,v,w,t,colour)
     let p=profile(a)
     for(let i=1;i<=n;i++){
       const q=profile(a+(b-a)*i/n)
       if(p.on&&q.on){
         const stone=[kerb,0xb0aca3,0xbcbab1,0xb6b0a7][i%4]
-        batch.quad(p.a,p.lip,q.lip,q.a,stone)
-        batch.quad(p.lip,p.b,q.b,q.lip,0xd1cdc4)
-        batch.quad(p.b,p.c,q.c,q.b,stone)
-        batch.quad(p.c,p.d,q.d,q.c,kerb)
+        face(p.a,p.lip,q.lip,q.a,stone)
+        face(p.lip,p.b,q.b,q.lip,0xd1cdc4)
+        face(p.b,p.c,q.c,q.b,stone)
+        face(p.c,p.d,q.d,q.c,kerb)
       }
       p=q
     }

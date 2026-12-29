@@ -294,7 +294,7 @@ export function createGround(u:GroundUniforms){
       // Lit autumn turf loses the bright straw tips visible in sunlight.
       const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
       albedo.assign(mix(albedo,albedo.mul(straw),autumn))
-      albedo.assign(mix(albedo,vec3(.59,.65,.73).mul(patina.mul(.23).add(.87)),snow))
+      albedo.assign(mix(albedo,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),snow))
     }).Else(()=>{
       albedo.mulAssign(mix(.83,1.16,stain).mul(wear))
       const a=float(1).toVar()
