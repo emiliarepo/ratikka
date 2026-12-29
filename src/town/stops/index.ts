@@ -123,7 +123,7 @@ type Shelter='post'|'standard'|'korkeasaari'
 function build(width:number,shelter:Shelter,side:number):Parts {
   const full=shelter!=='post', island=shelter==='korkeasaari'
   const shade=new Batch(),at=new Matrix4()
-  const shadow=(x:number,z:number,w=.42,l=w,centre=.14)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
+  const shadow=(x:number,z:number,w=.59,l=w,centre=.17)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
   function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2

@@ -267,7 +267,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     if(type==='light'){
       light(p,props,lanterns,isClassic(size),size)
       lamps.push(poleLight(p,size))
-      if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.73,.73,.12)
+      if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.88,.88,.18)
     }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)

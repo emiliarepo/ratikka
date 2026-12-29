@@ -48,7 +48,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
       .setPosition(x,level?y:(a+b)/2+grade*front,z)
     if(shade){
-      footprint(shade,at,w+.43,l+.51,.78)
+      footprint(shade,at,w+.59,l+.66,.74)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
         wheel.makeTranslation(side*half,0,axle).premultiply(at)

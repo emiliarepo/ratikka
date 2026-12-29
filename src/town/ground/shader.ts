@@ -895,7 +895,14 @@ export function createGround(u:GroundUniforms){
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
     const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
-    albedo.mulAssign(contact.mul(mix(1,contact,sunBright.mul(near))))
+    // Under a bright cloud ceiling the street absorbs more light than
+    // the kerb. Keep the cool skylight out of the dry asphalt binder.
+    const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
+    const binder=among(id,7,13,22,24,25)
+    const stone=select(among(id,6,10,11,12),.76,1)
+    const tone=select(binder,vec3(.493,.461,.429),vec3(stone))
+    albedo.mulAssign(mix(vec3(1),tone,diffuse))
+    albedo.mulAssign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
