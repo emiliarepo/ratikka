@@ -8,7 +8,7 @@ const contacts:Record<Floor,Contact>={
   stone:{heel:.8,knock:1,ring:1750,sole:.5,rub:3100,grains:3,grain:[2600,6200],spread:.05},
   asphalt:{heel:1,knock:.5,ring:980,sole:.55,rub:1900,grains:4,grain:[2200,5200],spread:.06},
   grit:{heel:.8,knock:.45,ring:1050,sole:.5,rub:2600,grains:20,grain:[2400,7800],spread:.13},
-  snow:{heel:.6,knock:0,ring:500,sole:.8,rub:900,grains:46,grain:[520,3400],spread:.2},
+  snow:{heel:.6,knock:0,ring:500,sole:.8,rub:900,grains:70,grain:[480,2600],spread:.2},
   grass:{heel:.55,knock:.05,ring:420,sole:.8,rub:2100,grains:6,grain:[1200,3600],spread:.12},
   hall:{heel:.7,knock:1.25,ring:2050,sole:.4,rub:2700,grains:1,grain:[3000,5000],spread:.04},
   wood:{heel:1.3,knock:.7,ring:620,sole:.4,rub:1500,grains:2,grain:[1800,4000],spread:.05},
@@ -57,7 +57,7 @@ export class Steps{
       const at=(i%3===0?roll:0)+early*c.spread
       this.grains[o]=-at*this.rate
       this.grains[o+1]=noise.between(...c.grain)/this.rate
-      this.grains[o+2]=(c.grains>30?3.6:.6)*f*noise.share()**2*(1-u*.6)
+      this.grains[o+2]=(c.grains>30?2.6*(.25+.75*noise.share()):.75*noise.share()**2)*f*(1-u*.6)
       this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,c.grains>30?.006:.0024)))
       this.grains[o+4]=0
       this.grains[o+5]=noise.share()
@@ -93,10 +93,11 @@ export class Steps{
     for(let j=0;j<this.n;){
       const o=j*GRAIN
       let t=grains[o],e=grains[o+4],p=grains[o+5]
-      const step=grains[o+1],level=grains[o+2]*loud*.7,fall=grains[o+3]
+      const rise=1/(this.rate*.0008),step=grains[o+1],level=grains[o+2]*loud*.7,fall=grains[o+3]
       for(let i=Math.max(0,Math.ceil(-t));i<BLOCK;i++){
         if(e===0)e=1
-        out[i]+=level*e*wave(p+=step)
+        // A grain gives way within a millisecond, not at once, or it would crackle.
+        out[i]+=level*e*Math.min(1,(t+i)*rise)*wave(p+=step)
         e*=fall
       }
       grains[o]=t+=BLOCK
