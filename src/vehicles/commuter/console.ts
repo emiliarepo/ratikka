@@ -11,7 +11,7 @@ export const RAISED=.64,BACK=.2
 /** The floor of the cab, over the rail, and the back wall, from the nose. */
 export const FLOOR=1.12
 export const trainPanel:Panel={...panel,w:.3,h:.144,step:.335}
-export type ModernStock=Exclude<TrainStock,'sm2'>
+type ModernStock=Exclude<TrainStock,'sm2'>
 interface Cabin extends Finish {panes:Nose['panes'];foot:number;side:number;top:number}
 // Heights over the rail. The panes follow the glass of each front.
 const cabins:Record<ModernStock,Cabin>={

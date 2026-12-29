@@ -15,7 +15,7 @@ interface DeskCar {
   desk?:ValmetDesk
 }
 export interface DeskSurfaceStage {
-  game:Pick<Session,'mode'|'view'|'paused'> & {train:Pick<Session['train'],'direction'>}
+  game:Pick<Session,'mode'|'view'|'paused'|'lastBellTime'> & {train:Pick<Session['train'],'direction'>}
   lens:Pick<Lens,'free'>
   camera:Camera
   display:{domElement:Pick<HTMLCanvasElement,'title'|'clientHeight'|'removeAttribute'|'setPointerCapture'>
@@ -37,7 +37,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
   const cache=new WeakMap<DeskSection,Model>(),caster=new Raycaster(),cursor=new Vector2()
   const held=new Map<number,{part:Part,y:number,value:number}>()
   const lit=new Map<Part,number>()
-  let model:Model|null=null,hover:Part|null=null,lastPress=-Infinity
+  let model:Model|null=null,hover:Part|null=null,lastPress=-Infinity,rang=game.lastBellTime
 
   // Keep the part and its updater paired. The X54 moves batched vertices
   // while the Valmet has separate meshes and an on-press wiper selector.
@@ -48,6 +48,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     press?:(part:P)=>void
   }){
     return {
+      bell:desk.parts.find(part=>part.action==='bell'),
       pick(ray:Ray,press:boolean){
         const part=desk.pick(ray)??null
         if(part&&press)desk.press?.(part)
@@ -143,6 +144,11 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     if(!model)return
     const now=performance.now()
     for(const [part,until] of lit)if(until<=now)lit.delete(part)
+    // The key goes down for the keyboard too.
+    if(rang!==game.lastBellTime){
+      rang=game.lastBellTime
+      if(rang!==undefined&&model.bell&&![...lit.keys()].some(part=>part.action==='bell'))lit.set(model.bell,now+160)
+    }
     for(const {part,value} of held.values()){
       if(!lit.has(part))lit.set(part,now)
       if(part.action==='lever'){
