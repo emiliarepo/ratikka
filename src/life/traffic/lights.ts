@@ -118,9 +118,9 @@ export class Lights {
           if(left>70||left< -2*half-2*signals.width-2||Math.abs((at.z-car.z)*at.dx-(at.x-car.x)*at.dz)>at.half+.7)continue
           d.idle=0
           if(left<0){
-            // Somebody who stopped with the bumper over the line still waits.
-            if(car.speed>.5||left< -1.5)d.passing=true
-            else if(car.right!==1)d.waits=true
+            // Somebody who stopped over the line for people on the crossing still waits.
+            if(car.speed>.5||left< -2*signals.width-1.4)d.passing=true
+            else d.waits=true
           }else if(car.right===1?car.speed>.3||left<4:car.speed>2.5&&(car.right===0||!d.foes.length)&&left<car.speed*4)d.may=true
           else if(car.speed<2.5&&left<14)d.waits=true
         }
@@ -159,10 +159,12 @@ export class Lights {
     const {row}=d,busy=(o:Drive)=>o.passing||o.may
     // With nobody about, the main road rests on green.
     const rests=d.main?d.foes.every(o=>o.idle>3)||d.look==='go'&&!d.foes.some(o=>o.waits):d.look==='go'&&d.idle<3
-    const go=d.passing||!row.walked&&(d.may||!d.waits&&!row.asked&&rests&&!d.foes.some(busy))
+    const go=!row.walked&&(d.passing||d.may||!d.waits&&!row.asked&&rests&&!d.foes.some(busy))
     const spent=clock-d.since
     let next=d.look
     if(fresh)next=go?'go':'stop'
+    // The last car clears the junction while people already walk behind or beside it.
+    else if(d.passing&&row.walked)next='slow'
     else if(go){
       if(d.look==='stop'){
         if(d.passing)next='go'
