@@ -1238,9 +1238,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,4.7,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
-    const fill=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(mix(vec3(.66),vec3(1.05),skyView),mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView),u.unaided)
+    const clear=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView)
+    const fill=mix(mix(vec3(.66),vec3(1.05),skyView),clear,u.unaided)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
-    wall.mulAssign(mix(deep?.54:.6,deep?1.54:1,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
+    wall.mulAssign(mix(.6,1,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
     wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
@@ -1254,11 +1255,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       wall.mulAssign(one.sub(crown.mul(.3).add(pipe.mul(.34)).mul(mid)))
       // Secondary light climbs the wall across from a sunlit block. Recessed
       // panes have their own reflected scene, so only masonry receives it.
-      const returned=max(shade,u.raking.mul(.63)).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
-      const gold=mix(vec3(.085,.084,.103),vec3(.97,.41,.094),u.raking)
+      const returned=vec3(.085,.084,.103).mul(shade).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
       const warm=vec3(.85,.435,.16).mul(one.sub(exposure.mul(.8))).mul(one.sub(smoothstep(.05,.81,dot(n,sunDir))))
       const sky=vec3(.09,.17,.24).mul(exposure)
-      glow.addAssign(wall.mul(gold.mul(returned).add(warm.add(sky).mul(mid))).mul(guessed))
+      glow.addAssign(wall.mul(returned.add(warm.add(sky).mul(mid))).mul(guessed))
       // Paving and the opposite sunlit wall return light from below.
       // Rise is in storeys. The plinth sees the pavement and the first
       // two floors see the opposite house before the blue sky takes over.
