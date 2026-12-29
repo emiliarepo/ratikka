@@ -8,7 +8,7 @@ export const tip=-4.93
 /** The board of the instruments: its middle, half its width, its lower and upper edge, and how it leans. */
 export const fascia={x:-.049,half:.295,y:1.733,z:.48,h:.198,lean:.36}
 /** The bank of keys to the right. */
-export const bank={x:.536,y:1.7,z:.352,lean:.78,w:.45,h:.19}
+export const bank={x:.554,y:1.7,z:.352,lean:.78,w:.45,h:.19}
 const PAINT=0x5f665c,WRINKLE=0x1b1d1c
 const SILL=1.762,LINTEL=2.798,WIDTH=.795
 const front:Skin=(u,y,inward)=>[u,y,.069+.075*(y-1.72)+inward]
