@@ -1,3 +1,4 @@
+import { footwell, panels } from '../desk/footwell.js';
 import {screenCase} from '../metro-screens/index.js'
 import {bicycle,printSide,signUV,type Materials} from './finishes.js'
 import type {MetroStock,StockGeometry} from '../metro-stock.js';
@@ -219,6 +220,7 @@ function cab(kit: Batch, d: number, near: boolean) {
   box(0x525965, 0, 1.089, d * 9.39, 3, 0.03, 2.55, 'glow');
   const cowl=0x9ca5a6,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
   cabLining(kit,d,8.15,10.643,3.221,0xb5b7b7);
+  footwell(panels(strip,'glow'),0,1.104,d*10.023,.652,.66,-d);
   box(cowl,0,1.881,d*10.216,2.24,.249,.855,'glow');
   box(deck,0,2.007,d*10.074,1.62,.028,.496,'glow');
   box(hood,0,2.138,d*10.428,1.56,.258,.09,'glow',d*.32);
@@ -276,8 +278,8 @@ function cab(kit: Batch, d: number, near: boolean) {
   for(const [row,colors] of panel.entries())for(const [col,tint] of colors.entries()){
     if(!tint)continue;
     const x=d*(.604-col*.092),z=d*(10.155-row*.096);
-    rod(rail,[x,2.028,z],[x,2.033,z],.024,'glow',14);
-    rod(tint<0?hood:tint,[x,2.033,z],[x,2.039,z],.018,'glow',14);
+    rod(rail,[x,2.028,z],[x,2.033,z],.024,'glow',12);
+    rod(tint<0?hood:tint,[x,2.033,z],[x,2.039,z],.018,'glow',12);
     if(tint<0)rod(0x101214,[x,2.036,z],[x,2.087,z+d*.004],.007,'glow',10);
     box(trim,x,2.029,z+d*.032,.038,.002,.002,'glow');
   }

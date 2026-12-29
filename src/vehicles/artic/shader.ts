@@ -107,6 +107,11 @@ const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 function valmetCab(sum:Sum){
   const p=place,sky=daylight.mul(.86).add(.14).toVar()
   const front=one.sub(smoothstep(1.38,2.14,length(positionView)))
+  // The desk and bulkhead screen the floor from both the sky and the saloon.
+  If(p.z.lessThan(-3.42).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)),()=>{
+    const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
+    sum.assign(diffuseColor.rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
+  })
   If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(-4)).and(p.y.greaterThan(1.5)),()=>{
     const hood=max(abs(p.x.add(.049)).sub(.31),p.z.add(4.427))
     const socket=length(vec2(p.x.add(.457),p.z.add(4.306).mul(.61))).sub(.074)

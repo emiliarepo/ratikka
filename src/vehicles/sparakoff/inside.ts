@@ -1,3 +1,4 @@
+import { footwell } from "../desk/footwell.js";
 import { booths } from "./spec.js";
 import { type Kit, black, steel, wood, brass, cream, wine } from "./kit.js";
 const sides = [-1, 1],
@@ -71,7 +72,7 @@ export function saloon({ box, rod, panel, quad }: Kit) {
       const x = s === 1 ? 0.535 : -0.038;
       rod(brass, [x, 0.878, z], [x, 2.962, z], 0.019, "metal", 12);
       for (const y of [0.903, 1.719, 2.858])
-        rod(brass, [x, y, z], [x, y + 0.055, z], 0.032, "metal", 12);
+        rod(brass, [x, y, z], [x, y + 0.055, z], 0.032, "metal", 9);
     }
   }
   box(wood, 0, 2.934, 0, 0.409, 0.081, 11.69, "timber");
@@ -226,7 +227,8 @@ export function saloon({ box, rod, panel, quad }: Kit) {
   box(0xffdba6, -0.557, 2.53, 4.716, 0.465, 0.025, 1.928, "glow");
   return seats;
 }
-export function cab({ box, rod, panel }: Kit, needle: Kit) {
+export function cab({ box, rod, panel, quad }: Kit, needle: Kit) {
+  footwell((a, b, c, d, ink) => quad(ink, a, b, c, d), -.06, .86, -6.1535, .61, .58);
   box(black, -0.089, 1.137, -5.299, 0.48, 0.474, 0.486);
   box(0x46444a, -0.089, 1.343, -5.299, 0.517, 0.111, 0.475);
   box(0x46444a, -0.089, 1.602, -5.061, 0.511, 0.677, 0.092);
