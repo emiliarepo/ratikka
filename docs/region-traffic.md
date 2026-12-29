@@ -158,6 +158,10 @@ device. Ship this client together with the city containing the access rules and 
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
 - Nobody enters a road without space for themselves and everyone already on the way there, behind the
   first car that stands on it.
+- A request to cross several short blocks can run back to its starting lane.
+  Count that lane from the beginning. If a queue blocks the far end of
+  the requested path, follow the last driver there until the next check,
+  even when the first block is empty.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
 

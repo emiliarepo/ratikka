@@ -3,6 +3,7 @@ import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,m
 import type {Node} from 'three/webgpu'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
+import {initialLevel} from '../../render/levels.js'
 import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {pixel} from './wear.js'
 
@@ -22,8 +23,10 @@ const lines=new Map<string,number>()
 const middle=(i:number)=>(i+.5-WIDE/2)*CELL
 
 /** The sun comes into this body through these windows and nowhere else. Their glass is `half` metres from the middle.
- * A cab, which begins at `cab` and lies further out, has more windows than those and keeps the shadows of the street. */
+ * A cab, which begins at `cab` and lies further out, has more windows than those and keeps the shadows of the street.
+ * Phones have no room for this and keep simpler light. */
 export function letIn(body:Object3D,half:number,openings:readonly Opening[],cab=0){
+  if(initialLevel.compact)return
   const key=JSON.stringify(openings)
   let line=lines.get(key)
   if(line===undefined){

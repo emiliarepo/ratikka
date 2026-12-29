@@ -18,6 +18,7 @@ import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/s
 import type {Pose,Route,Routes} from '../core/route.js'
 import {complete,works,type Finished,type Work} from '../core/works.js'
 import {part} from '../core/part.js'
+import {initialLevel} from '../render/levels.js'
 import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
 import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
@@ -177,7 +178,7 @@ export class Fleet{
     this.group.name='vaunut'
     this.carriages=createLife(undefined,light=>{
       const side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun)
-      light.directDiffuse.mulAssign(sunOnPeople)
+      light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
@@ -272,7 +273,7 @@ export class Fleet{
       }
       this.carriages.group.visible=true
       this.carriages.setLamps(lampLevel(ctx.night))
-      if(this.current)passengersIn(this.current.sections)
+      if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.
         unseen:ahead&&(({x,y,z})=>(x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z< -2.5)})

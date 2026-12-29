@@ -99,7 +99,14 @@ export function handset(kit:Kit,end:Point){
   kit.use(SEAL,RUBBER)
   kit.tube(path,.0017,5,1)
 }
-/** A paper cup from the kiosk, with its lid and a sleeve. It stands on the frame's ground, up along y. */
+/** The surface of what is in a cup, `r` wide, over the ground of the frame. It is paler at the edge. */
+function coffee(kit:Kit,r:number){
+  kit.loose('coffee',()=>{
+    kit.use(0x1d0d05,GLASS)
+    kit.turned([[r*1.04,0,2.6],[r,0,2.1],...[.9,.78,.64,.5,.36,.23,.11,.006].map((part):[number,number]=>[r*part,0])],initialLevel.compact?14:24)
+  })
+}
+/** Coffee from the kiosk, in a paper cup with a sleeve. It stands on the frame's ground, up along y. */
 export function cup(kit:Kit){
   kit.fit('cup')
   kit.on([0,0,0],-Math.PI/2,()=>{
@@ -108,17 +115,36 @@ export function cup(kit:Kit){
     kit.use(0x6d4a30,CLOTH)
     kit.turned([[.0306,.031,.6],[.0308,.033],[.0341,.071],[.0338,.073]])
     kit.use(0xb9b2a4,CLOTH)
-    kit.turned([[.0332,.072,.7],[.0356,.1]])
-    kit.use(0x202123,SMOOTH)
-    kit.turned([[.0362,.0985,.6],[.0378,.1],[.0382,.1025],[.0374,.1045],[.0352,.1055],[.0346,.112],[.0336,.1132],[.0322,.113],[.0312,.1098],[.0003,.1094]])
+    kit.turned([[.0332,.072,.7],[.0356,.1],[.0368,.1008],[.0374,.1028],[.0366,.1046],[.0352,.1042],[.0344,.1,.75],[.0334,.086,.4]])
+    kit.on([0,0,.0885],0,()=>coffee(kit,.0328))
   })
+}
+/** The enamel mug of somebody who has driven for a long time. It stands on the ground of the frame, up along y, with its handle to the right. */
+export function mug(kit:Kit){
+  kit.fit('cup')
+  kit.on([0,0,0],-Math.PI/2,()=>{
+    kit.use(0xa9a99c,ENAMEL,.14)
+    kit.turned([[.0355,0,.5],[.0385,.003,.8],[.0388,.074]])
+    kit.use(0x1c2f55,ENAMEL,.3)
+    kit.turned([[.0388,.0735],[.0402,.0755],[.0404,.0775],[.0394,.079],[.0378,.0785],[.0372,.076,.8]])
+    kit.use(0xa9a99c,ENAMEL)
+    kit.turned([[.0372,.0762,.8],[.037,.05,.4]])
+    kit.tube([[.036,0,.066],[.052,0,.067],[.063,0,.055],[.063,0,.036],[.054,0,.02],[.036,0,.015]],.0042,9)
+    kit.on([0,0,.063],0,()=>coffee(kit,.0366))
+  })
+}
+/** Paper that is held at its upper edge, over the middle of the frame. */
+export function paper(kit:Kit,w:number,h:number,[left,bottom,right,top]:Region){
+  const n=initialLevel.compact?2:7
+  kit.use(0xa9a69b,CLOTH)
+  kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
 }
 /** The sheet with the times of the shift, under a clip. */
 export function runningSheet(kit:Kit,w=.16,h=.07){
   kit.fit('sheet')
   kit.use(0xa9a69b,CLOTH)
   kit.block(w+.002,h+.002,.0012,.0004,.0015)
-  kit.print(0,0,w,h,.0014,legend.card)
+  kit.on([0,h/2,.0014],0,()=>paper(kit,w,h,legend.card))
   kit.use(0x3b3f42,STEEL)
   kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
 }

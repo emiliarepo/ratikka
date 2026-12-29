@@ -1,12 +1,16 @@
 import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,type Material,type MeshLambertMaterial,type MeshStandardMaterial,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,clamp,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionLocal,pow,property,
-  select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,normalize,positionLocal,pow,property,
+  select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
-import {SNOW} from '../../render/materials.js'
+import {SNOW,scanEdition,scanned} from '../../render/materials.js'
+import {ruts} from '../../render/ruts.js'
+import {snowFill,streetSnow} from '../../render/street-snow.js'
+import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
+import {streetFill} from '../../render/street-sky.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
@@ -48,7 +52,8 @@ export function studyWeather(){
 const one=float(1),hold=(name:string)=>property('float',name)
 // What the paint tells the light, as in the ground shader.
 const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),tone:hold('deckTone'),
-  recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain')}
+  recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain'),
+  snow:hold('deckSnow'),ice:hold('deckIce'),drift:hold('deckDrift'),lean:property('vec2','deckLean')}
 
 function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
   const q=p.div(size).toVar(),footprint=pixel.div(size).toVar()
@@ -66,8 +71,9 @@ function brokenLine(s:F,pixel:F){
   const d=abs(mod(s,6).sub(1.5)).toVar()
   return mix(stripeCoverage(min(d,float(6).sub(d)),3,pixel),.5,smoothstep(1,4,pixel))
 }
-/** Snow lies thinner where people drive and cycle. */
-const thinSnow=(id:F)=>among(id,7,8,24,25,31)
+
+/** Kinds of ground that wheels roll on, with the tags of raised/index.ts. */
+const WHEELS=[7,8,13,22,24,25,31] as const
 
 const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const {rain,snow,skyMid}=u,grains=texture(u.grains.value)
@@ -83,12 +89,18 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   tone.assign(.5)
   recess.assign(0)
   moisture.assign(0)
+  look.snow.assign(0)
+  look.ice.assign(0)
+  look.drift.assign(1)
+  look.lean.assign(vec2(0))
+  const across=dFdx(p).toVar(),down=dFdy(p).toVar()
   const deck=kind==='GRAIN'||kind==='PAVERS'
   const strip=deck?floor(uv(1).y.add(.5)):float(0)
   const metres=deck?uv().mul(kind==='PAVERS'?3.2:3):p
   const footprint=fwidth(metres).toVar()
   const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
   const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
+  const buried=float(0).toVar()
   If(id.greaterThan(0),()=>{
     // Match the grain and broad changes of binder age on the banks.
     const stain=scatter.add(patina).mul(.5).toVar()
@@ -115,9 +127,6 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
     else if(kind==='SECONDARY')If(among(id,6,10,11,12,13,19),paved).Else(rolled)
     else rolled()
     if(deck){
-      // A scoured patch can reveal a joint. Deep snow buries it.
-      const drift=patina.mul(.55).add(scatter.mul(.26)).add(speck.mul(.19))
-      const powder=snow.mul(smoothstep(.15,.43,drift)).toVar()
       // Long concrete pours follow the rails through bends. Filter both
       // the transverse seals and the finer brushed finish in the distance.
       const track=strip.equal(1),cycle=strip.equal(2)
@@ -127,7 +136,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       If(track,()=>{
         const pour=(grains.sample(vec2(floor(metres.x.div(5)),step(0,metres.y)).add(.5).div(256)) as unknown as TextureNode).level(float(0)).r
         const age=pour.sub(.5).mul(.17).add(brush.mul(.29)).add(patina.sub(.5).mul(.13))
-        recess.assign(max(seams,middle).mul(near).mul(one.sub(powder)))
+        recess.assign(max(seams,middle).mul(near))
         albedo.mulAssign(vec3(.58,.62,.65).mul(age.mul(near).add(1)).mul(one.sub(recess.mul(.76))))
         moisture.assign(.41)
       }).ElseIf(cycle,()=>{
@@ -135,27 +144,21 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       })
       if(kind==='PAVERS'){
         const joints=stoneJoint(metres,footprint,vec2(.6,.4),float(.017))
-        albedo.mulAssign(one.sub(joints.mul(.71).mul(one.sub(powder))).mul(patina.sub(.5).mul(.23).add(.86)))
-        recess.assign(joints.mul(one.sub(powder)))
+        albedo.mulAssign(one.sub(joints.mul(.71)).mul(patina.sub(.5).mul(.23).add(.86)))
+        recess.assign(joints)
       }
-      const lie=select(cycle,.68,select(track,powder.mul(.41).add(.54),.92))
-      albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.64).add(.66)),snow.mul(lie)))
-    }else{
-      const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      const lie=cover.mul(select(thinSnow(id),.12,.66)).toVar()
-      if(kind==='SECONDARY')If(among(id,13,32).and(snow.greaterThan(0)),()=>{
-        // Wind scours patches of the stone and leaves a deeper bank
-        // where the railing slows it. A thinner crust covers the verge.
-        const away=lane.x.add(speck.sub(.5).mul(.35)).add(patina.sub(.5).mul(.85)).toVar()
-        const drift=one.sub(smoothstep(.16,1.1,away))
-        const crust=patina.mul(.48).add(scatter.mul(.22)).add(speck.mul(.2)).add(g.mul(.1))
-        const sheet=smoothstep(.24,.53,crust).mul(.68).add(.24)
-        // The wind sweeps one continuous path across the material seam.
-        const depth=smoothstep(.84,1.94,away).mul(.39).add(.61)
-        lie.assign(mix(sheet.mul(depth),.98,drift))
-      })
-      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(lie)))
     }
+    const walk=kind==='PAVERS'?float(1):kind==='GRAIN'?step(2.5,strip):kind==='PITKA'?step(9.01,abs(lane.x)):select(among(id,...WHEELS),0,1)
+    If(scanned.greaterThan(0).and(snow.greaterThan(0)),()=>{
+      const lain=streetSnow(albedo,{p,across,down,reach,detail:near,high:float(initialLevel.compact?0:1).greaterThan(0),snow,falling:u.falling,pavement:walk,
+        own:kind==='GRAIN'?strip.equal(1):kind==='SECONDARY'?id.equal(25):float(0).greaterThan(0),joint:kind==='SECONDARY'?select(among(id,11,13),recess,0):undefined,speck,grain:g,grit:g})
+      look.ice.assign(lain.ice)
+      look.drift.assign(lain.shade)
+      look.lean.assign(lain.slope)
+      look.snow.assign(lain.packed)
+      recess.mulAssign(lain.cover.oneMinus())
+      buried.assign(lain.cover)
+    }).Else(()=>{albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(smoothstep(.16,.71,stain)).mul(mix(.12,.66,walk))))})
     const line=float(0).toVar()
     if(kind==='PITKA'){
       const x=abs(lane.x).toVar(),s=lane.y
@@ -182,7 +185,8 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       const wheel=abs(abs(x.sub(4.32)).sub(1.9)).sub(.79).toVar()
       albedo.mulAssign(one.add(exp(wheel.mul(wheel).mul(-9)).mul(.09)))
     })
-    albedo.assign(mix(albedo,vec3(.76,.74,.66).mul(speck.mul(.26).add(.76)),clamp(line,0,1)))
+    // Paint shows where the wheels wore through, as in streets/paint.ts.
+    albedo.assign(mix(albedo,vec3(.76,.74,.66).mul(speck.mul(.26).add(.76)),clamp(line,0,1).mul(smoothstep(.4,.6,buried).oneMinus())))
   })
   // Dries as the ground beside it does, in ground/shader.ts.
   const water=smoothstep(0,.35,rain),dried=one.sub(rain).mul(.45)
@@ -215,7 +219,14 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
   const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
   const world=positionLocal
+  // The deck sees as much of the sky as the street before it.
+  indirectDiffuse.mulAssign(streetFill(u,world))
+  If(look.snow.greaterThan(.01),()=>{snowFill(light,look.snow,u)})
   addLamplight(light,world,vec3(0,1,0),undefined,.95)
+  If(look.snow.greaterThan(.3),()=>{
+    light.indirectDiffuse.mulAssign(look.drift)
+    light.directDiffuse.mulAssign(look.drift)
+  })
   const view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf(u)
   If(moisture.greaterThan(.15),()=>{
     const damp=smoothstep(0,.35,rain).mul(smoothstep(.28,.64,patina.sub(one.sub(rain).mul(.45)))).mul(one.sub(snow)).toVar()
@@ -237,9 +248,11 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
 }
 
 export function deckFinish<M extends MeshLambertMaterial|MeshStandardMaterial>(material:M,kind:Finish,uniforms:DeckUniforms){
-  dress(material,{colorNode:paintOf(kind,uniforms)},sheenOf(uniforms))
+  // Beads of slush and the sides of the tracks lean, as on the ground.
+  const normalNode=initialLevel.compact?undefined:normalize(normalView.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)) as Node<'vec3'>
+  dress(material,{colorNode:paintOf(kind,uniforms),...normalNode&&{normalNode}},sheenOf(uniforms))
   material.userData.deckFinish=uniforms
   // Only the glow of the handrails changes, after dark.
-  steady<Material>(material,{get value(){return material.lightMapIntensity}})
+  steady<Material>(material,{get value(){return material.lightMapIntensity}},scanEdition,ruts)
   return material
 }

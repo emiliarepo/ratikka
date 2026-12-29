@@ -371,7 +371,7 @@ function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim,leaf:Leaf={glass:.417}){
   const surface=Object.assign(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72}),{weave:trim.weave,strip:trim.strips?.62:0})
-  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},sunny)
+  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},initialLevel.compact?shelter:sunny)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
   const film=windows(trim),films:T.Mesh[]=[]

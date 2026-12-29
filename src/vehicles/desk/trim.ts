@@ -11,12 +11,14 @@ import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
-import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
+import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SKIN,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
 
 const print=ownTexture<CabMaterial>(blankDrawing(),legends)
 const one=float(1)
+/** How dark a cab is by its panes alone, at night or under a roof, and the grey that they mirror in the plastic on a phone. */
+const dark=one.sub(skyLight.mul(openSky)),sheen=mix(vec3(tones.horizon),vec3(dot(vec3(tones.horizon),vec3(.3,.5,.2))),skyLight.oneMinus().mul(.5))
 const trim=varying(attribute<'vec2'>('trim','vec2')),kind=trim.x,worn=trim.y
 const isKind=(which:number)=>abs(kind.sub(which)).lessThan(.5)
 
@@ -27,9 +29,10 @@ function surface(at:V3,facing:V3){
   const soft=varying(Fn(()=>daylight(at,facing).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
   const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
   // A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
+  // Its picture does not get used to the dark either, so at night the screens light the desk, its switches and the hands enough to tell them apart.
   const plain=varying(Fn(()=>{
-    const day=skyLight.mul(openSky).toVar(),grey=vec3(dot(soft,vec3(.3,.5,.2)))
-    return vec4(soft.add(mix(grey,soft,.4).mul(day).mul(6.5)).add(simple),day.mul(.06).mul(smoothstep(-.3,.8,facing.y)))
+    const grey=vec3(dot(soft,vec3(.3,.5,.2))),up=smoothstep(-.3,.8,facing.y).toVar(),screens=vec3(.19,.22,.24).mul(up.mul(.5).add(.5)).mul(dark)
+    return vec4(soft.add(mix(grey,soft,.4).mul(one.sub(dark)).mul(6.5)).add(simple).add(screens),mix(.06,openSky.mul(.25),dark).mul(up))
   })())
   return Fn(()=>{
     const sign=print.sample(uv()) as unknown as Node<'vec4'>
@@ -39,7 +42,7 @@ function surface(at:V3,facing:V3){
     if(initialLevel.compact){
       // That much light would wash out paper, skin and white keys. Above a middle grey it has less and less of an effect.
       const got=base.mul(plain.xyz).toVar(),bright=dot(got,vec3(.3,.5,.2)).sub(.3).max(0).toVar()
-      return got.mul(bright.div(bright.mul(2).add(1)).add(.3).div(bright.add(.3))).add(vec3(tones.horizon).mul(plain.w)).add(glow)
+      return got.mul(bright.div(bright.mul(2).add(1)).add(.3).div(bright.add(.3))).add(sheen.mul(plain.w)).add(glow).add(sign.rgb.mul(sign.a).mul(dark).mul(.2))
     }
     const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
     // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
@@ -50,6 +53,11 @@ function surface(at:V3,facing:V3){
       const a=grain(laid),b=grain(laid.yx.add(17.3))
       n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
       base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
+    })
+    // Old paint has gone where hands and boots rub, down to the primer and then to the steel.
+    If(isKind(ENAMEL).and(worn.greaterThan(.02)),()=>{
+      const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
+      base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
     })
     const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
@@ -84,7 +92,7 @@ const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=su
 export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
   const material=new CabMaterial(opening)
   material.colorNode=desk
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,eye,kit.resting,()=>{
+  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,eye,kit.resting,kit.loosened,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),pane=initialLevel.compact?undefined:cabPane(opening)
     skin.colorNode=limbs
     skin.positionNode=carriedPlace

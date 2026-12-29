@@ -50,7 +50,10 @@ interface Plane extends WallExtent,BayPlane {
   nx:number;ny:number;nz:number;distance:number
   /** The passage that this wall lines. It has no windows. */
   lane?:Gateway
+  /** The triangles of a warped front that do not lie on its broadest plane. */
+  bends?:Bend[]
 }
+interface Bend {tri:Triangle;nx:number;ny:number;nz:number;distance:number}
 interface Face {q:number;nx:number;ny:number;nz:number;plane:Plane|undefined}
 interface Attributes {
   pos:Float32Array;rgb:Float32Array;norm:Float32Array
@@ -443,6 +446,41 @@ function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,numb
   return [a,b]
 }
 
+/** The survey bends or twists a wall along the diagonal of a triangle. Both sides are one front with one row of windows,
+ * so every plane that meets a broader one along such a seam joins it. A front that turns does so at an upright edge. */
+function wholeFronts(a:ArrayLike<number>,walls:readonly Face[],planes:readonly Plane[]){
+  const joined=new Map<Plane,Plane>()
+  const alike=(p:Plane,o:Plane,least=TWIST)=>p.nx*o.nx+p.ny*o.ny+p.nz*o.nz>=least
+  const bent=new Set(planes.filter(p=>planes.some(o=>o!==p&&alike(p,o))))
+  if(!bent.size)return joined
+  const edges=new Map<number,Plane>(),beside=new Map<Plane,Set<Plane>>()
+  for(const {q,plane} of walls){
+    if(!plane||!bent.has(plane))continue
+    for(let e=0;e<9;e+=3){
+      const i=q+e,j=q+(e+3)%9
+      if(Math.hypot(a[i]-a[j],a[i+2]-a[j+2])<100)continue
+      // Along a level seam a wall may also lean back above, so there both sides have to be nearly one plane.
+      const slanted=Math.abs(a[i+1]-a[j+1])>100
+      // Both sides see the same middle of the seam, in whole centimetres.
+      const key=((a[i+1]+a[j+1])*2**18+a[i]+a[j])*2**18+a[i+2]+a[j+2]
+      const other=edges.get(key)
+      if(!other)edges.set(key,plane)
+      else if(other!==plane&&alike(plane,other,slanted?TWIST:WARP))for(const [p,o] of [[plane,other],[other,plane]])beside.set(p,(beside.get(p)??new Set()).add(o))
+    }
+  }
+  // The planes come in the order of their broadest triangles.
+  const main=new Set<Plane>()
+  for(const p of planes){
+    if(joined.has(p)||!beside.has(p))continue
+    main.add(p)
+    const front=[p]
+    for(const at of front)for(const o of beside.get(at)??[])if(!main.has(o)&&!joined.has(o)&&alike(p,o)){joined.set(o,p);front.push(o)}
+  }
+  return joined
+}
+/** The cosines of 12 and of 3 degrees. A front whose eaves do not run along its foot is twisted by this much over its length. */
+const TWIST=.978,WARP=.9986
+
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false){
   const a=b.tri
   const fitted=sashFlag(b)===2
@@ -497,8 +535,14 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       planes.push(p)
     }
     f.plane=p
+  }
+  const joined=wholeFronts(a,walls,planes)
+  for(const {q,plane:own} of walls){
+    if(!own)continue
+    const p=joined.get(own)??own
     const point=(j:number):[number,number]=>[(a[j]*p.dx+a[j+2]*p.dz)*.01,a[j+1]*.01]
     const tri:Triangle=[point(q),point(q+3),point(q+6)]
+    if(p!==own)(p.bends??=[]).push({tri,nx:own.nx,ny:own.ny,nz:own.nz,distance:own.distance})
     if(!b.renderTri)p.triangles.push(tri)
     const [u,v,w]=tri
     p.area+=.5*Math.abs((v[0]-u[0])*(w[1]-u[1])-(w[0]-u[0])*(v[1]-u[1]))
@@ -506,6 +550,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       p.lo=Math.min(p.lo,x);p.hi=Math.max(p.hi,x)
       p.bottom=Math.min(p.bottom,y);p.top=Math.max(p.top,y)
     }
+  }
+  if(joined.size){
+    for(const f of walls)f.plane=f.plane&&(joined.get(f.plane)??f.plane)
+    planes.splice(0,planes.length,...planes.filter(p=>!joined.has(p)))
   }
   // Keep the original survey for floor heights and bay numbers. Only the
   // visible part of each wall can hold a window after a party-wall cut.
@@ -838,6 +886,12 @@ export interface PaintedWall {
   at:(u:number,y:number)=>{x:number;z:number}
 }
 
+const within=([a,b,c]:Triangle,u:number,y:number)=>{
+  const side=(p:readonly number[],q:readonly number[])=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(u-p[0])
+  const x=side(a,b),v=side(b,c),w=side(c,a)
+  return x>=0&&v>=0&&w>=0||x<=0&&v<=0&&w<=0
+}
+
 // The shell of a tile is built just before its trim. Keep the layout of that one tile.
 const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[]}>()
 
@@ -864,12 +918,13 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       // The plinth of the house and the pipes keep off the window of the cellar too.
       if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
-    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
+    const run=Math.hypot(p.nx,p.nz)
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
       upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
       at:(u,y)=>{
-        const d=p.distance*.01-y*p.ny
-        return {x:cx+(u*p.nz-d*p.dz)/det,z:cz+(d*p.dx-u*p.nx)/det}
+        const on=p.bends?.find(({tri})=>within(tri,u,y))??p
+        const d=on.distance*.01-y*on.ny,turn=p.dx*on.nz-p.dz*on.nx
+        return {x:cx+(u*on.nz-d*p.dz)/turn,z:cz+(d*p.dx-u*on.nx)/turn}
       }})
   }
   return {walls,storey,levels}

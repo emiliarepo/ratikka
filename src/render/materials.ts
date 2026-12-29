@@ -1,7 +1,7 @@
 import {rutCentre,rutSpan,wheelMarks} from './ruts.js'
 import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {cameraPosition,clamp,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,clamp,float,max,min,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {number} from './gpu/nodes.js'
 import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
@@ -93,7 +93,9 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F},paths=tyrePaths
   const white=vec3(...SNOW).mul(lump.mul(.16).add(.97))
   const tone=mix(mix(white,slush(lump,float(.45)),clod.mul(.7)),PRESSED.mul(lump.mul(.4).add(1)),pressed)
   const road=bare.mul(.45).oneMinus().mul(.97)
-  return {cover:mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement),tone:mix(vec3(...MINGLED),tone,close),
+  // Wheels and feet never press as hard as this at once, so it marks what lies below a roof. See ground/ruts.ts.
+  const open=smoothstep(.985,.999,min(mark,tread)).mul(close).oneMinus()
+  return {open,cover:mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement).mul(open),tone:mix(vec3(...MINGLED),tone,close),
     dirt:max(pressed,clod).mul(close),clod,lump,shine:pressed.mul(.3).add(bare.mul(.7)).mul(close)}
 }
 /** Snow under the tyres of a few cars: flat, grey and a little glassy. */

@@ -1,7 +1,8 @@
-import {Quaternion,Euler,Vector3,type Object3D} from 'three'
+import {Matrix4,Quaternion,Euler,Vector3,type Object3D} from 'three'
 import {clamp,type Pose} from '../core/route.js'
 import {PIVOT,Suspension,type CarSpec,type Jolt,type Offset,type Path,type Travel} from '../core/suspension.js'
 import {Aboard} from '../core/balance.js'
+import type {LooseThings} from './desk/loose.js'
 import {Straps} from './straps.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
@@ -37,7 +38,7 @@ function springsOf(stock:Stock,lengths:readonly number[]):CarSpec{
   return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2})
 }
 
-const turn=new Quaternion(),before=new Quaternion(),none=new Quaternion(),euler=new Euler(),shift=new Vector3(),low=new Vector3()
+const turn=new Quaternion(),before=new Quaternion(),none=new Quaternion(),euler=new Euler(),shift=new Vector3(),low=new Vector3(),place=new Matrix4()
 /** How a body has moved in its own frame, as a turn and the way that its floor went. */
 function displace({up,right,pitch,yaw,roll,hop,rock}:Offset){
   turn.setFromEuler(euler.set(pitch,yaw,roll+rock,'YXZ'))
@@ -72,6 +73,20 @@ export class Springs{
   }
   /** Show the hand straps to whoever can see them. */
   hang(shown:boolean){for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)}
+  /** Let what is loose in a cab feel the body that the cab is a part of. */
+  shake(loose:LooseThings,cab:Object3D){
+    loose.body=this.sections.findIndex(({group})=>{
+      let o:Object3D|null=cab
+      while(o&&o!==group)o=o.parent
+      return o
+    })
+    const group=this.sections[loose.body]?.group
+    if(!group)return
+    const {elements}=place.copy(group.matrixWorld).invert().multiply(cab.matrixWorld)
+    loose.way=Math.sign(elements[10])
+    loose.along=-elements[14]
+    this.car.loads.add(loose)
+  }
   rest(){
     this.clear()
     this.car.rest()
