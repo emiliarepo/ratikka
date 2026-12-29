@@ -7,6 +7,16 @@ export function seeded(seed: number) {
 }
 export const unit = (x: number) => Math.max(0, Math.min(1, x));
 
+/** Moves parameters towards a goal. The same goal twice asks for nothing, so it can be told in every frame. */
+export function glider(c: BaseAudioContext) {
+  const targets = new WeakMap<AudioParam, number>();
+  return (param: AudioParam, value: number, tau = .045) => {
+    if (targets.get(param) === value) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, c.currentTime, tau);
+  };
+}
+
 interface Tuning {
   /** Length of the noise loop. */
   seconds: number;
@@ -24,13 +34,7 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
 
-  // Avoid re-queuing identical automation every frame.
-  const targets = new WeakMap<AudioParam, number>();
-  function glide(param: AudioParam, value: number, tau = .045) {
-    if (targets.get(param) === value) return;
-    targets.set(param, value);
-    param.setTargetAtTime(value, c.currentTime, tau);
-  }
+  const glide = glider(c);
   function bus(target: AudioNode, pan = 0, cutoff = 9000, q = -.5) {
     const input = c.createGain(), filter = c.createBiquadFilter(), output = c.createStereoPanner();
     filter.frequency.value = cutoff;

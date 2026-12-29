@@ -1,7 +1,5 @@
 import type {Bicycle} from '../core/cycling.js'
 import type {Rave} from '../life/encounters/popups.js'
-import type {PassingSound} from '../vehicles/long-distance/index.js'
-import type {WorkSound} from '../vehicles/workcars/index.js'
 import type {Call} from './engine/nature.js'
 import type {Kind} from './engine/packet.js'
 import type {Floor} from './engine/people.js'
@@ -67,15 +65,11 @@ export interface SoundFrame {
   footfall?:-1|0|1
   running?:number
   distance?:number
-  bridge?:boolean
   hour?:number
   wind?:number
   volume?:number
   muted?:boolean
-  watery?:number
   city?:number
-  work?:WorkSound
-  passing?:PassingSound
   rave?:{set:Rave['set'];distance:number;pan:number}
   /** Everything around the ears. Without it only the tram sounds, straight ahead. */
   placed?:readonly Placed[]

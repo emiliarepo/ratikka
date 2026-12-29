@@ -89,7 +89,7 @@ export class Packer{
     const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
     packet.fill(0)
     this.count=0
-    packet[W.level]=muted?0:unit(volume)
+    packet[W.level]=muted||volume<=0?0:1
     packet[W.inside]=inside
     packet[W.shell]=shell.gain
     packet[W.muffle]=shell.cut
