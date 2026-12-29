@@ -2,6 +2,8 @@ import {Fn,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,normalWorl
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number} from '../../../render/gpu/nodes.js'
 import {shopGlazing,skyAt,tones} from '../../../render/rainlight/shaders.js'
+import {houseView} from '../../../render/rainlight/fronts.js'
+import {twoPanes} from '../../buildings/glass.js'
 import {closedShops,closedLight} from '../../../render/weather.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 import {complete} from '../../../core/works.js'
@@ -73,7 +75,7 @@ function glazing(mall:boolean,night:ReturnType<typeof number>){
     const eye=normalize(cameraPosition.sub(positionWorld)),n=normalWorldGeometry
     const facing=max(.22,dot(n,eye)).toVar()
     const ray=reflect(eye.negate(),n)
-    const sky=mall?shopGlazing(ray,positionWorld,n):skyAt(tones,ray)
+    const sky=mall?shopGlazing(ray,positionWorld,n):houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
     const back=positionWorld.sub(eye.mul(float(mall?1.65:2.1).div(facing))).toVar()
     const along=back.x.mul(n.z).sub(back.z.mul(n.x)).toVar()
     const shelf=fract(along.mul(.74)).toVar()
@@ -92,7 +94,7 @@ function glazing(mall:boolean,night:ReturnType<typeof number>){
     const cool=step(tint.r,tint.b),on=step(.19,tint.r)
     const light=mix(vec3(1,.54,.24),vec3(.8,.92,1),cool)
     const strength=night.mul(mall?2.45:1.04).add(mall?.055:.009)
-    const reflection=sky.mul(facing.oneMinus().mul(.19).add(mall?.11:.17)).mul(night.mul(-.68).add(1))
+    const reflection=sky.mul(twoPanes(max(0,dot(n,eye))))
     return reflection.add(light.mul(strength).mul(on).mul(room.add(lamp.mul(1.65))))
   })()
   return material

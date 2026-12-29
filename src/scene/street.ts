@@ -18,7 +18,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {hire?:Session['hire'];bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
@@ -43,7 +43,8 @@ import {createWalkers,createWalkersSteps} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
-import {playerPose} from '../life/people/player.js'
+import {createAttention,type Scene as Goings} from '../life/people/attention.js'
+import {playerPose} from '../life/people/steps.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
@@ -468,6 +469,9 @@ export class Neighbours{
   freeWindow?:(spot:{x:number;y:number;z:number})=>boolean
   private windows?:ReturnType<typeof createWindows>
   private glide=new Glide()
+  private readonly attend=createAttention()
+  private bell:Goings['bell']
+  private rang:number|undefined
   private previous=NaN
   private stepTick=0
   private lastClock=NaN
@@ -524,7 +528,7 @@ export class Neighbours{
     this.previous=this.lastClock=clock
     this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
-    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
+    const corridors:({uid:string;key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
       const t=game.traffic[i]
       if(t.uid===game.controlled||t.uid===game.displaced)continue
@@ -532,7 +536,7 @@ export class Neighbours{
       if(route.beyond(t.s,focus.x,focus.z,340))continue
       const pose=route.pose(t.s)
       const dx=pose.x-focus.x,dz=pose.z-focus.z
-      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,uid:t.uid,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
     }
     for(const t of game.others)trams.push(t.unit?{...t,uid:unitId(t.uid,t.unit)}:t)
     if(game.mode!=='walk'){
@@ -540,7 +544,7 @@ export class Neighbours{
       const until='until' in game.train?game.train.until:undefined
       if(!game.work)trams.push({uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
       const {s}=game.train
-      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
+      corridors.push({...this.routes[game.key].pose(s),uid:'own',key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
     }
     const {traffic,extra}=this
     if(traffic){
@@ -609,6 +613,11 @@ export class Neighbours{
     const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa
     game.bystanders=this.people
+    if(game.lastBellTime!==this.rang){
+      this.rang=game.lastBellTime
+      if(game.mode==='drive'&&this.rang!==undefined)this.bell={...this.routes[game.key].pose(game.train.s),rung:clock}
+    }
+    this.attend(this.people,{trams:corridors,walker:game.mode==='walk'?game.walker:null,bell:this.bell},focus,clock)
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])

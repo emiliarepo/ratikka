@@ -86,10 +86,9 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
         return walker
       }
       if(person.id!==98231)return person
-      const {id,x,y,z,yaw,pose,speed,d,footing,look,bow,lean,rise}=person
+      const {id,x,y,z,yaw,pose,speed,d,footing,look}=person
       assert.ok(footing?.feet&&look)
-      assert.equal(footing.effort,0)
-      assert.deepEqual([speed,bow,lean,rise].map(v=>Math.abs(v??1)),[0,0,0,0])
+      assert.deepEqual([speed,footing.effort,footing.bow,footing.lean,footing.hips].map(v=>Math.abs(v??1)),[0,0,0,0,0])
       return {id,x,y,z,yaw,pose,speed:1.6,d}
     }))
   }
