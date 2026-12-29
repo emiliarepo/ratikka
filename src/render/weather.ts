@@ -461,8 +461,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
         // Clouds with a body have light and heavy parts of their own. Flat ones are only a white sheet.
-        if(clouds)u.cloudShade.value.multiplyScalar(1-.35*shade)
-        else{
+        // The air in front of them is no brighter than they are, or far houses would shine before them.
+        if(clouds){
+          u.cloudShade.value.multiplyScalar(1-.35*shade)
+          for(const {value} of [u.horizon,u.sunside])value.multiplyScalar(1-.24*shade)
+        }else{
           u.horizon.value.multiplyScalar(1+.98*shade)
           u.sunside.value.multiplyScalar(1+.98*shade)
           u.skyMid.value.multiplyScalar(1+.69*shade)

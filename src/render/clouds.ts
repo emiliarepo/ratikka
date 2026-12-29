@@ -15,7 +15,7 @@ type V4=Node<'vec4'>
 
 /** One picture on show and one to draw. */
 const PICTURES=2
-const GROUP=8,STEPS=96
+const GROUP=8,STEPS=96,RAYS=4
 /** Each heap is made of so many balls. */
 const BALLS=9
 /** The share of a turn of the pictures in which the new one fades in. */
@@ -227,26 +227,33 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     })
     // The deck lies behind the heaps and closes the sky. Its heavy parts hang down, and light comes through the thin ones.
     If(deck.greaterThan(.001).and(left.greaterThan(.015)),()=>{
-      const floorAt=low.add(mix(260,560,fall)).toVar(),s=float(0).toVar(),q=vec3(0).toVar(),depth=float(0).toVar()
-      const meet=(hang:F)=>{
-        s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(340))),FAR))
-        q.assign(vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)))
-        depth.assign(layer(q))
-      }
-      // From the lowest shred up, until the view is inside. The way back to the surface lies between the last two.
-      const inside=float(-1).toVar(),before=float(-1).toVar(),at=float(1).toVar()
-      for(let i=0;i<7;i++)If(inside.lessThan(0),()=>{
-        at.assign(1-i/6)
-        before.assign(inside)
-        meet(at)
-        inside.assign(depth.sub(at))
+      const floorAt=low.add(mix(260,560,fall)).toVar(),glow=twice.mul(.35).add(.65).toVar(),sum=vec3(0).toVar()
+      // A far shred hides the next one with a hard edge, so take a few rays across the texel.
+      Loop(RAYS,({i}:{i:Node<'int'>})=>{
+        const k=float(i),d=unfold(cell.add(vec2(k.add(.5).div(RAYS),fract(k.mul(.5).add(floor(k.div(2)).mul(.25)).add(.625)))).div(across)).toVar()
+        const s=float(0).toVar(),q=vec3(0).toVar(),depth=float(0).toVar()
+        const meet=(hang:F)=>{
+          s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(340))),FAR))
+          q.assign(vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)))
+          depth.assign(layer(q))
+        }
+        // From the lowest shred up, until the view is inside. The way back to the surface lies between the last two.
+        const inside=float(-1).toVar(),before=float(-1).toVar(),at=float(1).toVar()
+        for(let i=0;i<7;i++)If(inside.lessThan(0),()=>{
+          at.assign(1-i/6)
+          before.assign(inside)
+          meet(at)
+          inside.assign(depth.sub(at))
+        })
+        meet(at.add(max(0,inside).div(max(inside.sub(before),.001)).div(6)))
+        depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
+        const part=smoothstep(0,.25,depth.add(deck.mul(2.1)).sub(1.35)).toVar()
+        sum.addAssign(vec3(exp(depth.mul(-2.2)).mul(1.65),lift(float(1.1).sub(depth)),1).mul(part))
       })
-      meet(at.add(max(0,inside).div(max(inside.sub(before),.001)).div(6)))
-      depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
-      const part=smoothstep(0,.25,depth.add(deck.mul(2.1)).sub(1.35)).mul(left).toVar()
-      sunny.addAssign(part.mul(exp(depth.mul(-2.2)).mul(1.65).mul(twice.mul(.35).add(.65))))
-      airy.addAssign(part.mul(lift(float(1.1).sub(depth))))
-      left.subAssign(part)
+      sum.mulAssign(left.div(RAYS))
+      sunny.addAssign(sum.x.mul(glow))
+      airy.addAssign(sum.y)
+      left.subAssign(sum.z)
     })
     // One corner also holds the sun that gets through to the ground, seen from above. Walls on a phone have no room for another texture.
     const clear=float(1).toVar()
