@@ -266,13 +266,15 @@ function tramHeads(rows:readonly Signals[],tracks:ArrayLike<number>,
       const x=a.railX-b.railX,z=a.railZ-b.railZ,on=x*a.dx+z*a.dz
       return a.dx*b.dx+a.dz*b.dz>.8&&Math.abs(z*a.dx-x*a.dz)<2&&(on>3&&on<34||Math.abs(on)<=3&&j<i)
     }))return
-    const {c,railX,railZ,...way}=a,own=post(railX-way.dz*1.65,railZ+way.dx*1.65,-way.dz,way.dx,way,1.5)
-    if(own){c.trams.push({...own,railX,railZ});return}
-    const beside=rows.flatMap(r=>[...r.approaches.flatMap(q=>q.heads),...r.walks]).find(h=>{
+    const {c,railX,railZ,...way}=a
+    // Share the post of others where one stands close by, and sooner one farther away than none.
+    const beside=(far:number)=>rows.flatMap(r=>[...r.approaches.flatMap(q=>q.heads),...r.walks]).find(h=>{
       const right=(h.z-railZ)*way.dx-(h.x-railX)*way.dz
-      return right>1.9&&right<7&&Math.abs((h.x-railX)*way.dx+(h.z-railZ)*way.dz)<2.5
+      return right>1.9&&right<far&&Math.abs((h.x-railX)*way.dx+(h.z-railZ)*way.dz)<2.5
     })
-    if(beside)c.trams.push({x:beside.x,y:beside.y,z:beside.z,...way,railX,railZ,shared:true})
+    const close=beside(3.6),own=close?undefined:post(railX-way.dz*1.65,railZ+way.dx*1.65,-way.dz,way.dx,way,1.5),other=close??beside(7)
+    if(own)c.trams.push({...own,railX,railZ})
+    else if(other)c.trams.push({x:other.x,y:other.y,z:other.z,...way,railX,railZ,shared:true})
   })
 }
 
