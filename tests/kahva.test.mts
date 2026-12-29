@@ -42,15 +42,18 @@ function fixture() {
   );
   const cabDesk=car.desk;
   assert.ok(cabDesk);
+  const shape = car.group.getObjectByName('Cab interior');
+  assert.ok(shape);
   const part = (key:typeof cabDesk.parts[number]['action']) => {
     assert.ok(cabDesk);
     const hit=cabDesk.parts.find(p=>p.action===key);
     assert.ok(hit);
     return hit;
   };
-  function event(key:Parameters<typeof part>[0], pointerId = 1) {
-    const v = key === 'lever' ? new T.Vector3(0, 0.168, 0) : new T.Vector3(0, 0, 0.018);
-    part(key).mesh.localToWorld(v).project(camera);
+  const event = (key:Parameters<typeof part>[0], pointerId = 1) => {
+    const { bounds } = part(key), v = bounds.getCenter(new T.Vector3());
+    if (key === 'lever') v.y = bounds.max.y - 0.02;
+    shape.localToWorld(v).project(camera);
     assert.ok(Math.abs(v.x) < 1 && Math.abs(v.y) < 1);
     return {
       pointerId,
@@ -74,10 +77,11 @@ function fixture() {
 test('single cab on a turned and graded A section, held axes and release on pause', () => {
   const { game, car, desk, part, event, sample, actions, sounds } = fixture();
   for (const name of ['doors', 'bell', 'reverse', 'wiper'] as const) {
-    const e = event(name, 2);
+    const e = event(name, 2), rest = part(name).bounds.max.y;
     assert.equal(desk.down(e), true);
     sample();
-    assert.ok(part(name).mesh.position.distanceTo(part(name).position) > 0.008);
+    assert.equal(part(name).level, 1);
+    if (name === 'doors' || name === 'bell') assert.ok(part(name).bounds.max.y < rest - 0.003);
     desk.up(e);
   }
   assert.deepEqual(actions, ['doors', 'bell', 'reverse']);
@@ -89,11 +93,14 @@ test('single cab on a turned and graded A section, held axes and release on paus
   assert.ok(desk.down(e));
   desk.move({ ...e, clientY: e.clientY - 150 });
   assert.equal(sample().power, 1);
-  assert.ok(part('lever').mesh.rotation.x < 0);
+  assert.ok(sample().power === 1);
+  car.update({ traction: 1 });
+  assert.equal(part('lever').value, 1);
   const panic = event('emergency', 2);
   assert.ok(desk.down(panic));
   assert.equal(sample().emergency, true);
-  assert.ok(part('lever').mesh.rotation.x > 0);
+  car.update({ emergency: true });
+  assert.equal(part('lever').value, -1);
   desk.up(panic);
   desk.move({ ...e, clientY: e.clientY + 150 });
   assert.equal(sample().brake, 1);
@@ -101,6 +108,7 @@ test('single cab on a turned and graded A section, held axes and release on paus
   sample();
   game.paused = false;
   assert.equal(sample().brake, 0);
+  car.update();
   assert.equal(part('lever').value, 0);
   car.dispose();
 });
@@ -148,7 +156,7 @@ test('effective effort, displayed side, interlock, reverse, sound edges and cach
   car.update(state);
   assert.equal(part('lever').value, 0.5);
   assert.ok(ink.has('Hakaniemi') && ink.has('05:14') && ink.has('PER'));
-  assert.ok(part('reverse').mesh.rotation.z < 0);
+  assert.ok(part('reverse').value < 0);
   car.cabView(camera);
   assert.ok(before.equals(camera.position));
   const version = map.version;
@@ -182,7 +190,7 @@ test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
       const time = i / hz;
       if ([1, 2, 3].includes(time)) cabDesk.press(part('wiper'));
       car.update({ time, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
-      if (i % (hz / 15) === 0) trace.push([arm.rotation.z, part('lever').mesh.rotation.x]);
+      if (i % (hz / 15) === 0) trace.push([arm.rotation.z, part('lever').value]);
     }
     car.dispose();
     return trace;

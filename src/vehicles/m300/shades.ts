@@ -1,12 +1,10 @@
-import {skyLight,throughCab} from '../desk/light.js'
 import {heater,moulding,brushing,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
 import {seen,type Shape} from '../../render/gpu/lit.js'
-import {initialLevel} from '../../render/levels.js'
 import {ink,painted} from '../../render/dress.js'
 
 type Paint=Node<'vec3'>
@@ -74,47 +72,6 @@ const lining=(vertex:Paint)=>Fn(()=>{
       select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
   If(x.sub(1.454).abs().lessThan(.002).and(y.lessThan(1.79)),()=>{
     colour.mulAssign(heater(1.105,.679,1.4))
-  })
-  // The leading cab shares the lining material with the saloon.
-  If(spot.z.lessThan(-9.66).and(y.greaterThan(1.75)).and(y.lessThan(2.92)).and(localEye.z.lessThan(-8.1)).and(localEye.z.greaterThan(-10.8)),()=>{
-    const incoming=throughCab(at,skyLight,at.z.add(11.1),float(.15),float(1.32),float(3.16))
-    const panel=smoothstep(1.997,2.025,y).mul(smoothstep(2.07,2.16,y).oneMinus())
-    const pools=spot.x.mul(15).cos().mul(.36).add(.64)
-    const spill=spot.z.add(10.36).abs().mul(2.8).oneMinus().max(0)
-    colour.addAssign(vec3(.067,.12,.15).mul(panel).mul(pools).mul(spill).mul(skyLight.oneMinus()))
-    if(!initialLevel.compact){
-      colour.addAssign(base.mul(incoming).mul(.48))
-      return
-    }
-    const across=spot.x.sub(localEye.x)
-    const shelf=smoothstep(1.97,2.025,y).mul(smoothstep(2.025,2.04,y).oneMinus())
-    // The instrument hood shades the back of the shelf. Satin plastic
-    // picks up the window and three pools of light below the displays.
-    const depth=spot.z.add(10.36)
-    const shade=smoothstep(.03,.46,depth).mul(.46).add(.54)
-    const screens=smoothstep(.08,.33,depth.abs()).oneMinus().mul(across.mul(18).cos().mul(.36).add(.64))
-    const pane=smoothstep(.02,.42,reflected.z.add(.72).abs()).oneMinus()
-    const resin=base.mul(shade).mul(vec3(.71,.81,.9))
-    const sheen=vec3(.035,.056,.073).mul(pane).mul(skyLight).add(vec3(.022,.055,.079).mul(screens))
-    // The rounded edge catches a narrow highlight above the shaded knee well.
-    const edge=smoothstep(.002,.016,y.sub(2.002).abs()).oneMinus()
-    const apron=smoothstep(1.86,2.012,y).mul(.61).add(.18)
-    const bevel=wall.mul(apron).add(edge.mul(.12))
-    colour.assign(mix(mix(bevel,colour,smoothstep(2.01,2.02,y)),resin.add(sheen),shelf)
-      .add(base.mul(incoming).mul(.37).mul(apron)))
-  })
-  if(initialLevel.compact)If(localEye.z.lessThan(-8.1).and(localEye.z.greaterThan(-10.8)).and(y.greaterThan(3.1)).and(spot.z.lessThan(-9.2)),()=>{
-    // Recessed centre panel with a rolled lip. Light falls in from the
-    // windscreen and the two reading lights above the driver's shoulders.
-    const joint=x.sub(.42).abs()
-    const seam=smoothstep(.002,.009,joint)
-    const lip=smoothstep(0,.012,joint.sub(.012).abs()).oneMinus()
-    const wash=smoothstep(9.7,10.64,spot.z.negate()).mul(skyLight)
-    const pool=smoothstep(.12,1.05,spot.xz.abs().sub(vec2(1.14,9.42)).length()).oneMinus()
-    const panel=base.mul(vec3(.55,.63,.72)).mul(seam.mul(.65).add(.35))
-    const roof=panel.mul(.48).add(panel.mul(wash)).add(vec3(.25,.22,.17).mul(pool)).add(lip.mul(.073))
-    const trim=base.mul(smoothstep(3.1,3.34,y).mul(.44).add(.31))
-    colour.assign(select(y.sub(3.3).abs().lessThan(.002),roof,trim))
   })
   return colour
 })() as Paint
