@@ -373,3 +373,33 @@ def test_street_drop_stops_before_writing(lay, monkeypatch):
     monkeypatch.setattr(terrain, 'surveys', lambda shape, transform: (np.full(shape, 101.), np.ones(shape)))
     h, _ = lay(101.3, STREET)
     assert at(h, 0, 0) == pytest.approx(1.04)
+
+
+def test_a_road_mapped_down_a_cliff_keeps_the_survey_but_a_steep_street_is_graded(lay):
+    ramp = np.clip((AXIS+8)/16, 0, 1)
+    hill = 33+38*ramp
+    # Rough shoulders make the fit trust the flat ground on either side.
+    shape = np.where(abs(AXIS) < 20, AXIS[:, None]*.65, 0)
+    road = way('haul', [(-46, 0), (46, 0)], highway='unclassified', surface='compacted')
+    h, _ = lay(hill+shape, road)
+    np.testing.assert_allclose(h[R, R-8:R+9], hill[R-8:R+9], atol=.01)
+    ordinary = 33+3*ramp+.6*np.maximum(0, 1-abs(AXIS)/3)
+    h, _ = lay(ordinary, road)
+    assert abs(at(h, 0, 0)-34.5) < .3
+
+
+def test_height_check_lists_all_bad_samples_before_writing(lay, monkeypatch):
+    fit = graded_streets.fit
+
+    def displaced(*args):
+        cells, h, *rest = fit(*args)
+        h[cells == R*len(AXIS)+R] = 50
+        h[cells == R*len(AXIS)+R+2] = 1
+        return cells, h, *rest
+
+    monkeypatch.setattr(graded_streets, 'fit', displaced)
+    monkeypatch.setattr(terrain, 'surveys', lambda shape, transform: (np.full(shape, 30.), np.full(shape, 30.)))
+    with pytest.raises(ValueError) as error:
+        lay(30., STREET)
+    assert 'street at 0, 0' in str(error.value)
+    assert 'street at 2, 0' in str(error.value)
