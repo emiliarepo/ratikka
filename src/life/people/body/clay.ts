@@ -88,7 +88,7 @@ export interface Form {
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9100
+const MOST=9250
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
 const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
