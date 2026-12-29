@@ -1,30 +1,8 @@
 import type {Batch,Point} from '../../../render/mesh.js'
+import {box,dice,disc,patch,type Draw} from './draw.js'
 
 const iron=0x283336,zinc=0x858d87,rubber=0x1b2022,paper=0xe9e6da,card=0xa98459
 const inks=[0xc8452f,0x2c5f86,0xe3b23a,0x3f7d58,0x24292b,0xb9578a,0xe07a35]
-/** Shapes stand with their back to -z and their length along x. */
-type Draw=(m:Batch)=>void
-/** Numbers that look thrown, the same for every build. */
-const dice=(i:number)=>{const s=Math.sin(i*127.1+11.7)*43758.5453;return s-Math.floor(s)}
-
-function box(m:Batch,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
-  m.axis({x:0,y:0,z:0,tx:0,tz:-1},x,y,-z,w,h,d,c)
-}
-/** A patch on a face that looks along +z, turned by `tilt`. */
-function patch(m:Batch,x:number,y:number,z:number,w:number,h:number,c:number,tilt=0){
-  const s=Math.sin(tilt),k=Math.cos(tilt)
-  const at=(u:number,v:number):Point=>[x+u*k-v*s,y+u*s+v*k,z]
-  m.quad(at(-w/2,-h/2),at(w/2,-h/2),at(w/2,h/2),at(-w/2,h/2),c)
-}
-function disc(m:Batch,x:number,y:number,z:number,r:number,c:number,squash=1,turn=0){
-  const at=(i:number):Point=>{
-    const a=i*Math.PI/3,u=r*Math.cos(a),v=r*squash*Math.sin(a)
-    return [x+u*Math.cos(turn)-v*Math.sin(turn),y,z+u*Math.sin(turn)+v*Math.cos(turn)]
-  }
-  m.quad(at(3),at(2),at(1),at(0),c)
-  m.quad(at(0),at(5),at(4),at(3),c)
-}
-
 /** A sticker has a border, a field and a mark on it. Some have lost a corner. */
 function sticker(m:Batch,i:number,x:number,y:number,z:number,size:number){
   const tilt=(dice(i)-.5)*.7,ink=inks[Math.floor(dice(i+40)*inks.length)],tall=dice(i+9)<.4?1.45:.72

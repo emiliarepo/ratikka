@@ -1,4 +1,5 @@
 import {movers} from '../life/winter/movers.js'
+import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
@@ -455,6 +456,8 @@ export class Neighbours{
   guests:readonly StreetPerson[]=[]
   /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
   shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
+  /** Stalls on the squares, with their sellers and the places in front of them. */
+  market?:Pick<Markets,'spots'|'sellers'>
   freeWindow?:(spot:{x:number;y:number;z:number})=>boolean
   /** While time runs for the camera alone: the share of all who are too fast to be seen, and the seconds that the others are ahead of where they are. */
   blur?:{gone:number;seconds:number}
@@ -586,8 +589,8 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    const windows=this.windows?.near(focus)
-    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    const windows=[...this.windows?.near(focus)??[],...this.market?.spots()??[]]
+    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
@@ -609,6 +612,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
+    for(const p of this.market?.sellers(clock,this.detail)??[])this.people.push({...p,d:0})
     if(this.blur)this.people=this.people.filter(this.stays)
     const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa

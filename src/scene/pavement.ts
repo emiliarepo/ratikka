@@ -11,6 +11,7 @@ import {wares} from '../town/buildings/shopfronts/wares.js'
 import type {Solid,Solids} from '../town/ground/solids.js'
 import type {Tile} from '../town/ground/spatial.js'
 import type {CityView} from './city.js'
+import type {Markets} from './market.js'
 
 // Under snow nobody sees what lies on the ground, and the tables are packed away.
 const buried=new Set<Piece>(['table','fallen','gum','stain','sand','scraps'])
@@ -18,17 +19,18 @@ const buried=new Set<Piece>(['table','fallen','gum','stain','sand','scraps'])
 const faint=new Set<Piece>(['gum','stain','sand','scraps'])
 const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4}
 const looks:Partial<Record<Piece,readonly number[]>>={
-  scooter:[0xffffff,0x9fd6cf,0xf0a878,0xb9c4e8],bike:[0x9c4a34,0x4a7274,0x4a5d7a,0x3a4346,0xd8d4c4,0x5f7a4c,0xc9a24a],
+  scooter:[0xffffff,0x9fd6cf,0xf0a878,0xb9c4e8],bike:[0x9c4a34,0x4a7274,0x4a5d7a,0x3a4346,0xd8d4c4,0x43573a,0xb8923f],
   board:[0xffffff,0xe0b4a4,0xb9b3ad],rail:[0xffffff,0xd9d3cb],crate:[0xffffff,0xddd2c4]}
 const plain=[0xffffff,0xe9e6df,0xd5d6d3] as const
 const looksOf=(kind:Piece)=>looks[kind==='fallen'?'scooter':kind]??plain
 
 /** One pool around the eye, shared by every tile and both sides of the street. */
-export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids){
+export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,market?:Markets){
   const group=new T.Group(),material=paint(),batches=new Map<Piece,ReturnType<typeof wares>>()
   const racks=createRacks(group,material,city.ground)
   const wear=paint({transparent:true,opacity:.18,depthWrite:false})
   group.name='Jalkakäytävä'
+  if(market)group.add(market.group)
   city.layers.objects.add(group)
   const cache=new WeakMap<Tile,Site[]>(),matrix=new T.Matrix4(),scale=new T.Vector3(),tint=new T.Color()
   // Everything that stands touches the ground somewhere, and one draw shows where.
@@ -47,11 +49,12 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids){
   const jobs=new WeakMap<Tile,ReturnType<typeof things>>()
   const last=new T.Vector3(),clip=new T.Frustum(),bounds=new T.Sphere()
   let stock=-1,pending=false,field=0,driving=false,compact=city.mobile
-  let x=Infinity,z=Infinity,change=-1,winter=false,time=''
-  return (camera:T.Camera,forward:T.Vector3,season:string,snow:boolean,cab:boolean)=>{
+  let x=Infinity,z=Infinity,change=-1,winter=false,time='',quarter=-1
+  return (camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
-    if(stock===inventoryRevision&&!pending&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow&&time===season)return
+    if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow&&time===season)return
     stock=inventoryRevision
+    quarter=Math.floor(hour*4)
     x=eye.x;z=eye.z;change=city.changed;winter=snow;time=season
     field=width;driving=cab;compact=city.mobile
     last.copy(forward)
@@ -143,6 +146,7 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids){
       mesh.computeBoundingSphere()
     }
     racks(eye,reach,bodies,compact)
+    if(market?.update(eye,clip,season,hour,rain,bodies,compact))pending=true
     solids?.furnish(bodies)
   }
 }
