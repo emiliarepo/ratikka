@@ -1,6 +1,7 @@
 import {complete,type Work} from '../../core/works.js'
 import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
+import {trodden} from '../ground/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
@@ -9,6 +10,7 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
+import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
 
 export const CELL=12
@@ -59,16 +61,19 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     const short=one.sub(smoothstep(6,11,reach)).toVar()
     const kept=one.sub(smoothstep(reach.mul(mix(.42,.73,short)),reach.mul(mix(.93,.99,short)),away.add(pick.mul(reach).mul(mix(.19,.07,short))))).mul(spare).toVar()
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
-    const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
+    // In autumn some blades lie down as fallen leaves, in drifts. On the ground itself the grass would hide them.
+    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar()
+    const fallen=step(mix(1.01,.72,autumn.mul(smoothstep(.34,.66,stain))),fract(own.mul(29.3))).toVar()
+    const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
-    const breadth=max(pick.mul(.0055).add(.0065),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept))
     const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
     const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
     const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
     const base=groundTint(kind.y).toVar()
-    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar(),m=grain(p.mul(.71)).toVar()
+    const m=grain(p.mul(.71)).toVar()
     base.assign(select(kind.y.lessThan(.5),base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)),
       mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain).mul(mix(.80,1.17,m))))
     const beyond=smoothstep(6,20,away).toVar()
@@ -76,20 +81,23 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
-    // Mown lawns stay green between the worn strips beside the rails.
-    base.assign(mix(base,base.mul(vec3(.58,.93,.89)),step(.5,kind.y).mul(step(kind.y,1.5))))
-    base.mulAssign(mix(vec3(1),vec3(.52,.81,.94),step(2.5,kind.y)))
-    base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
+    // The swatches are pale and bluish. Grass that grows in the sun is a warm green, and a little darker in the woods.
+    base.mulAssign(mix(vec3(.62,.67,.48),vec3(1.1,.86,.5),step(1.5,kind.y).mul(step(kind.y,2.5))))
+    base.assign(mix(base,base.mul(vec3(1.3,.95,.74)),autumn))
     const reed=mix(vec3(.026,.089,.023),vec3(.32,.208,.069),autumn)
     const head=smoothstep(.72,1,up).mul(pick)
     base.assign(mix(base,mix(reed,vec3(.31,.245,.097),head),step(.31,kind.x)))
+    base.assign(mix(base,mix(mix(vec3(.47,.31,.045),vec3(.36,.135,.03),step(.55,turn.fract())),vec3(.17,.092,.044),step(.72,pick)),fallen))
     const top=smoothstep(0,1,up).toVar()
     // Far blades are finer than a pixel. Bring them to one shade so
     // they do not sparkle as the tram moves.
     const shade=mix(mix(.42,1.45,top).mul(fract(own.mul(17.7)).mul(.42).add(.80)),1.02,calm.mul(.85))
     colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
     tip.assign(top)
-    return vec3(p.x.add(out.x),root.y.add(up.mul(tall).mul(one.sub(bend.mul(.22)))).sub(.012),p.y.add(out.y))
+    // A leaf rests on the grass, so it stands at the height of the mown tips and hardly rises.
+    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(.22))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
+    out.addAssign(vec2(across.y.negate(),across.x).mul(fallen).mul(up).mul(.055))
+    return vec3(p.x.add(out.x),root.y.add(rise).sub(.012),p.y.add(out.y))
   })()
 }
 
@@ -163,7 +171,7 @@ function railSquares(x:number,z:number,near:readonly number[]){
 }
 
 /** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY){
+export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY,fine=false){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
@@ -193,6 +201,10 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
     return false
   }
   const rails=near.length?railSquares(x,z,near):undefined
+  // The mower leaves the grass at the foot of trees and posts. Feet wear it down inside the corners of paths.
+  const worn=fine?Float32Array.from({length:side*side},(_,n)=>trodden((x,z)=>surfaceId(tile,x,z),x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)):undefined
+  const feet=fine?[...tile.plants.filter(([,,,h,kind])=>h>3&&kind!=='bush').map(([x,,z,h])=>[x,z,.16+h*.022]),
+    ...tile.props.map(([,x,,z])=>[x,z,.2])].filter(([a,b])=>a>x-1&&a<x+CELL+1&&b>z-1&&b<z+CELL+1):[]
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -220,6 +232,15 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
+    if(worn&&at.id!==3){
+      const share=(worn[(Math.round((pz-z)/PAVED)+1)*side+Math.round((px-x)/PAVED)+1]-.47)/.2
+      if(share>pick*1.1)continue
+      if(share>0)tall*=1-.55*share
+    }
+    for(const [a,b,r] of feet){
+      const off=Math.hypot(px-a,pz-b)-r
+      if(off<.22+.16*chance){tall=Math.max(tall,(.15+.13*pick)*(1-Math.max(0,off)*1.4));break}
+    }
     // Wetlands share the meadow code. Only raise clusters on the
     // low fringe touching open water, using the blades already here.
     let rx=px,rz=pz,y=at.y
@@ -325,7 +346,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       else yield
     }
     laying=undefined
-    const {n,root,kind}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
+    const {n,root,kind}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68,!initialLevel.compact)
     if(!n)return cell
     for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES)){
       const g=new T.InstancedBufferGeometry()
