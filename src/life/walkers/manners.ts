@@ -32,7 +32,9 @@ export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefi
   const {dx,dz,speed}=way
   met.length=0
   const meet=(q:Other,room:number)=>{
-    const x=q.x-way.x,z=q.z-way.z,ahead=x*dx+z*dz,right=z*dx-x*dz
+    const x=q.x-way.x,z=q.z-way.z
+    if(x>12||x<-12||z>12||z<-12)return
+    const ahead=x*dx+z*dz,right=z*dx-x*dz
     if(ahead<-.5||ahead>11||Math.abs(right)>4||Math.abs(q.y-way.y)>2)return
     const u=-Math.sin(q.yaw)*q.speed,v=-Math.cos(q.yaw)*q.speed,along=u*dx+v*dz,closing=speed-along
     const time=ahead<.5?0:closing>.05?(ahead-.5)/closing:Infinity
