@@ -1,28 +1,19 @@
-import {abs,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
-  reflect,sin,smoothstep,varying,vec2,vec3} from 'three/tsl'
-import {lying} from '../../render/materials.js'
-import {grain,speck,speckAt} from '../../render/gpu/grain.js'
+import {abs,cos,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
+  reflect,sin,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {lying,surfaceWater} from '../../render/materials.js'
+import {grain,speck} from '../../render/gpu/grain.js'
 
 // Coordinates stay with the car, including when a section swings on a curve.
 const p=varying(positionGeometry),one=float(1)
-const pixel=length(fwidth(p))
+/** How much of the car a pixel spans, in metres. */
+export const pixel=length(fwidth(p))
 const visible=one.sub(smoothstep(3,8,length(positionView)))
 const finely=one.sub(smoothstep(.002,.009,pixel))
 const cloth=vec2(p.x,p.y.add(p.z))
 const fleck=speck(floor(cloth.mul(185))).sub(.5).mul(finely)
-// Two shades of short pile. Sample in three dimensions so a rolled
-// edge cannot flatten the pattern. Fade the tufts before the larger
-// diagonal flecks, and leave only a soft sheen beyond the next row.
-const tuft=speckAt(floor(p.mul(vec3(560,740,630)))).sub(.5)
-const repeat=sin(p.mul(vec3(1040,638,810)).add(p.yzx.mul(vec3(474,306,538)))).toVar()
-const dye=smoothstep(-.42,.51,repeat.x.mul(repeat.y).add(repeat.z.mul(.37)))
-const close=one.sub(smoothstep(.72,1.52,length(positionView)))
-const pattern=close.mul(one.sub(smoothstep(.0016,.0048,pixel)))
-const fibre=close.mul(one.sub(smoothstep(.0008,.0021,pixel)))
-export const upholstery=one.add(dye.sub(.5).mul(.22).mul(pattern)).add(tuft.mul(.23).mul(fibre))
 const worn=one.sub(abs(dot(normalView,positionViewDirection)))
+/** The sheen of the pile at its edges. */
 export const pile=vec3(.87,.86,.72).mul(worn.pow2().mul(.058).mul(visible))
-  .add(vec3(.012,.017,.021).mul(dye).mul(pattern))
 
 // Chips in the rubber survive the first metre. The softer polish along
 // the aisle stays visible after individual grains have merged.
@@ -35,9 +26,9 @@ const shine=one.sub(abs(dot(normalView,positionViewDirection))).pow2().mul(.48)
 // Two staggered rows of salt-stained soles lead across each vestibule.
 // Break up both the wet centres and their pale rims with the same grit.
 const across=abs(p.x),stride=across.mul(1.86)
-const step=vec2(stride,p.z.mul(1.76).add(floor(stride).mul(.5)))
-const seed=speck(floor(step)).toVar()
-const sole=fract(step).sub(.5)
+const pace=vec2(stride,p.z.mul(1.76).add(floor(stride).mul(.5)))
+const seed=speck(floor(pace)).toVar()
+const sole=fract(pace).sub(.5)
 const toe=sole.x.add(seed.sub(.5).mul(.23))
 const width=sole.y.add(toe.mul(seed.sub(.5))).add(seed.sub(.5).mul(.32))
 const heel=length(vec2(toe.sub(.179).mul(13),width.mul(11)))
@@ -46,7 +37,10 @@ const edge=min(heel,ball).add(grit.mul(.46))
 const salt=smoothstep(.78,1.18,edge).sub(smoothstep(1.18,1.48,edge))
 const print=salt.mul(1.28).sub(one.sub(smoothstep(.8,1.15,edge)).mul(.34))
 const wet=lying.mul(smoothstep(.05,1.05,across)).mul(smoothstep(.29,.81,seed))
-const dirt=wet.mul(print.add(chips.mul(.46)).add(wash.mul(.55)))
+// On a rainy day the same soles leave dark water, which shines against the light.
+const water=surfaceWater.mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
+const sand=step(.982,speck(floor(p.xz.mul(265)))).mul(lying).mul(.62).mul(finely)
+const dirt=wet.mul(print.add(chips.mul(.46)).add(wash.mul(.55))).add(sand)
 
 // The old tram has transverse stairs at the doors and longitudinal
 // stairs to the raised saloon. Train steps run across the full aisle.
@@ -55,12 +49,18 @@ export const trainRibs=ribs(p.z).mul(smoothstep(.62,.73,p.y)).mul(one.sub(smooth
 export const tramRibs=ribs(mix(p.z,p.x,smoothstep(2.05,2.08,abs(p.z))))
   .mul(smoothstep(.52,.545,p.y)).mul(one.sub(smoothstep(.74,.87,p.y)))
 export const tread=max(.18,one.add(lane.mul(.36).sub(.19).add(wash.mul(.34)).add(chips)
-  .add(shine).add(dirt).mul(visible)))
+  .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.43))).mul(visible)))
 
-const at=vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).mul(vec2(7,28))
-const scratch=abs(fract(at.y.add(sin(at.x).mul(.24))).sub(.5))
-const broken=smoothstep(.61,.86,grain(at.mul(vec2(.74,1))))
-export const moulding=one.add(one.sub(smoothstep(.005,.066,scratch)).mul(broken).mul(.43).add(fleck.mul(.19)).mul(visible))
+// Keys, zips and buckles leave short scratches, each its own way. Between them the shell is dull or rubbed smooth.
+const scratches=(size:number,offset:number)=>{
+  const at=vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).div(size).add(offset),cell=floor(at),own=speck(cell.add(offset)).toVar()
+  const turn=own.mul(37),way=vec2(cos(turn),sin(turn)),from=fract(at).sub(.5)
+  const across=abs(dot(from,vec2(way.y.negate(),way.x))).mul(size),along=abs(dot(from,way).add(sin(own.mul(91)).mul(.1)))
+  return one.sub(smoothstep(.0002,max(.0007,pixel.mul(.9)),across)).mul(one.sub(smoothstep(.18,.38,along))).mul(step(.56,fract(own.mul(17.3))))
+}
+const rubbed=grain(vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).mul(vec2(4.1,6.7))).sub(.5)
+export const moulding=one.add(scratches(.061,.3).add(scratches(.034,7.7).mul(.7)).mul(one.sub(smoothstep(.0009,.004,pixel))).mul(.3)
+  .add(rubbed.mul(.13)).add(fleck.mul(.15)).mul(visible))
 const lines=p.y.add(p.x.mul(.17)).add(p.z.mul(.19))
 // Satin steel. The grain is 3 mm long and fades before it could read as ribs.
 export const brushing=one.add(sin(lines.mul(2100)).mul(.04).mul(one.sub(smoothstep(.0005,.0013,pixel))))
@@ -86,4 +86,24 @@ export function heater(bottom:number,height:number,pitch:number){
   const resolved=one.sub(smoothstep(.004,.016,pixel))
   return one.sub(joint.mul(.54).add(screw.mul(.78)).mul(resolved)
     .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
+}
+
+/** The panels of a ceiling: a joint at every `pitch` along the car with a row of screws on both sides, a perforated
+ * loudspeaker in every second panel, and the grey that settles in between. Only on faces that look down from above `height`. */
+export function ceiling(height:typeof p.x,pitch:number){
+  const along=p.z.div(pitch),z=abs(fract(along).sub(.5)).mul(pitch),near=one.sub(smoothstep(.003,.012,pixel)).toVar()
+  const joint=one.sub(smoothstep(.0018,.005,z)).mul(.6).add(one.sub(smoothstep(.004,.03,z)).mul(.13))
+  const cap=length(vec2(z.sub(.024),abs(fract(p.x.div(.31)).sub(.5)).mul(.31)))
+  const screw=one.sub(smoothstep(.0045,.0068,cap)).mul(.5)
+  const at=vec2(abs(p.x).sub(.27),fract(along.mul(.5)).sub(.5).mul(pitch*2)).toVar(),out=length(at)
+  const holes=one.sub(smoothstep(.0019,.0031,length(fract(at.div(.0098)).sub(.5).mul(.0098)))).mul(one.sub(smoothstep(.0014,.004,pixel)))
+  const speaker=one.sub(smoothstep(.064,.066,out)).mul(holes.mul(.55).add(.13)).add(one.sub(smoothstep(.001,.004,abs(out.sub(.071)))).mul(.34))
+  const dust=grain(p.xz.mul(vec2(5,1.7))).sub(.5).mul(.11)
+  return one.sub(joint.add(screw).add(speaker).mul(near).sub(dust).mul(smoothstep(-.7,-.95,normalLocal.y)).mul(smoothstep(height.sub(.02),height,p.y)))
+}
+/** Kicks and bags leave grey streaks on what stands `height` or less above the floor. */
+export function scuffs(floor:typeof p.x,height:number){
+  const low=one.sub(smoothstep(height*.35,height,p.y.sub(floor))),run=p.z.add(p.x)
+  const smudge=smoothstep(.52,.86,grain(vec2(run.mul(3.1),p.y.mul(17)))),streak=smoothstep(.7,.93,grain(vec2(run.mul(19).add(p.y.mul(31)),p.y.mul(90))))
+  return one.sub(low.mul(smudge.mul(.2).add(streak.mul(finely).mul(.24)).add(.05)).mul(one.sub(abs(normalLocal.y))))
 }

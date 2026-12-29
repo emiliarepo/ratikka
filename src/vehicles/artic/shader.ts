@@ -1,6 +1,6 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {heater,upholstery,pile,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
+import {ceiling,heater,pile,pixel,scuffs,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -10,6 +10,8 @@ import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {PANE,WINDSCREEN,lintel,mirror,place,riders,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {windowFrom} from '../saloon/window.js'
+import {cover,leather,piping} from '../saloon/fabric.js'
+import {sidePane,through} from '../saloon/beams.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -21,7 +23,7 @@ class TramMaterial extends SheenMaterial {
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const nose=ownNumber<TramMaterial>(m=>m.userData.deskTip??-100)
-const windows=ownTriple<TramMaterial>(m=>m.room.heights)
+const windows=ownTriple<TramMaterial>(m=>m.room.heights),row=ownTriple<TramMaterial>(m=>m.room.row)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
@@ -100,12 +102,6 @@ const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 // Project the sun into the rotating section. Each vehicle supplies its own
 // sill and lintel heights. The repeated mullions use a common pitch.
 const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
-export function sidePane(at:Node<'vec2'>,heights:Node<'vec3'>){
-  const lower=smoothstep(heights.y.sub(.09),heights.y.add(.09),at.x)
-  const upper=smoothstep(heights.z.sub(.1),heights.z.add(.1),at.x).oneMinus()
-  const frame=smoothstep(.018,.11,abs(fract(at.y.div(1.54)).sub(.5)))
-  return lower.mul(upper).mul(frame)
-}
 const windowLight=Fn(()=>{
   const side=abs(localSun.x).max(.06)
   const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
@@ -172,8 +168,13 @@ const saloon=seen((sum,light)=>{
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
-        sum.mulAssign(upholstery)
-        sum.addAssign(pile)
+        const aside=abs(p.x),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y))
+        const sewn=vec2(near,p.y.add(p.z)).toVar()
+        // The red parts of the X34 are smooth.
+        const smooth=calm.mul(step(rgb.g.mul(3),rgb.r)).toVar(),hem=calm.add(valmet).min(1)
+        sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel),smooth))
+        sum.mulAssign(mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem))
+        sum.addAssign(pile.mul(one.sub(smooth)))
         // Double-stitched side panels, measured from the nearest seat centre.
         const x=abs(p.x),old=valmet.greaterThan(.5)
         const u=min(abs(x.sub(select(old,.427,.495))),abs(x.sub(select(old,.857,.926)))).toVar()
@@ -197,12 +198,15 @@ const saloon=seen((sum,light)=>{
       // Compress the sun glint before adding the window and strip so their contours survive.
       const glint=sum.div(sum.add(.45)).mul(.21)
       const reflection=vec3(.055,.065,.078).add(vec3(.21,.24,.27).mul(window)).add(vec3(.32,.30,.25).mul(strip))
-      sum.assign(glint.add(reflection.mul(brushing)))
+      // Many hands have polished the rail and the middle of the poles.
+      const held=max(one.sub(smoothstep(.1,.42,abs(p.y.sub(windows.y.add(.16))))),one.sub(smoothstep(.02,.06,abs(p.y.sub(mirror.rail.y)))))
+      sum.assign(glint.add(reflection.mul(mix(brushing.mul(.93),1,held)).mul(held.mul(strip.add(.35)).mul(.55).add(1))))
     }).Else(()=>{
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
       If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.76)).and(abs(up).lessThan(.1)),()=>{
         sum.mulAssign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
       })
+      sum.mulAssign(ceiling(windows.z,1.5).mul(scuffs(windows.y.sub(.81),.55)))
       // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
@@ -220,7 +224,9 @@ const saloon=seen((sum,light)=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
       const under=below.mul(smoothstep(.32,.68,abs(p.x)))
       sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      sum.addAssign(rgb.mul(vec3(2.9,2.38,1.64)).mul(windowLight()).mul(under.oneMinus()))
+      const beams=rgb.mul(vec3(2.9,2.38,1.64).mul(windowLight()).add(vec3(1.5,1.16,.79).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
+      // White panels keep their joints in the sun.
+      sum.addAssign(beams.div(beams.mul(.3).add(1)))
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
       sum.addAssign(rgb.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })

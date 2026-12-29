@@ -58,6 +58,28 @@ export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:n
   v.z+=dz*w
   v.w+=w
 }
+/** The lamp that shines into a saloon. XYZ is the way there from the eye, and W is how much more it gives than the next
+ * one, so that its light has faded wherever another takes over. */
+export const passing=four()
+let second=0
+export function passBy(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number){
+  const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
+  if(dy<1||d>=reach*reach||power<=0)return
+  const w=power*(1-d/(reach*reach))**2/(d+30),v=passing.value,best=v.w+second
+  if(w>best){
+    second=best
+    v.set(dx,dy,dz,w-best)
+  }else if(w>second){
+    second=w
+    v.w=best-w
+  }
+}
+/** Before the lamps around the eye are counted. */
+export function darkCar(){
+  cabGlow.value.set(0,0,0,0)
+  passing.value.set(0,0,0,0)
+  second=0
+}
 
 /** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
 export function mirrors(dx:number,dz:number,ahead?:number){

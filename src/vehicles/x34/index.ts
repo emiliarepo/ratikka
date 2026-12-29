@@ -1,3 +1,4 @@
+import { DASHES } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
@@ -30,6 +31,7 @@ export interface X34 extends Vehicle {
 const behind: Behind = {
   seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55],
   fittings: { glass: 1.14, ceiling: 2.62, driver: 3.05, strip: [0.479, 0.041, 2.6], rail: [0.445, 2.35, 1.65], light: 0xffecd0 },
+  row: [0.495, 0.926, DASHES],
 };
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {

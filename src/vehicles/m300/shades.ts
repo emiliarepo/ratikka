@@ -1,6 +1,7 @@
 import {mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
+import {lampCover} from '../saloon/beams.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
-import {heater,moulding,brushing,tread,paneLight} from '../saloon/wear.js'
+import {ceiling as panels,heater,moulding,brushing,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
@@ -71,9 +72,9 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const open=smoothstep(.26,.8,x).oneMinus()
   const highlight=smoothstep(.01,.59,mirroredStrip.abs().sub(1.01).abs()).oneMinus()
   const floor=base.mul(tread).mul(open.mul(.51).add(.33)).add(vec3(.092,.083,.066).mul(open).mul(highlight).mul(lamp))
-  const ceiling=base.mul(x.mul(.26).add(.48))
+  const ceiling=base.mul(x.mul(.26).add(.48)).mul(panels(float(3.2),1.46))
     .add(vec3(.36,.34,.3).mul(lamp).mul(smoothstep(0,.076,x.sub(.46).abs()).oneMinus()))
-  const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7)))
+  const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7))).mul(scuffs(float(1.1),.6)).mul(panels(float(3.2),1.46))
   const seat=smoothstep(.34,.52,wall.r.sub(wall.g)),steel=smoothstep(.18,.36,wall.g).mul(step(wall.r,wall.b))
   const stripX=spot.x.add(reflected.x.mul(y.sub(3.19).negate()).div(reflected.y.max(.035)))
   const light=smoothstep(.02,.23,stripX.abs().sub(1.01).abs()).oneMinus()
@@ -82,7 +83,7 @@ const lining=(vertex:Paint)=>Fn(()=>{
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
   const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
-      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
+      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base.mul(select(y.greaterThan(3.177).and(y.lessThan(3.212)),lampCover(vec3(1.01,.125,99)),1))))).toVar()
   If(x.sub(1.454).abs().lessThan(.002).and(y.lessThan(1.79)),()=>{
     colour.mulAssign(heater(1.105,.679,1.4))
   })
