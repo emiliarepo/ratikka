@@ -1,5 +1,5 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
-import {Fn,If,abs,diffuseColor,dot,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
@@ -77,7 +77,9 @@ export const roofed=step(0,plan.x).mul(inCab(place.z,plan.z).oneMinus())
 /** The share of the sun that falls in here through the windows of the car, past whatever stands in the street. */
 export const sunPatch=Fn(()=>{
   const share=float(0).toVar(),blur=pixel.mul(.7).toVar()
-  If(windowSun.mul(openSky).mul(roofed).greaterThan(.01),()=>{
+  // Half of the faces look away from the sun and need no search.
+  const facing=dot(normalWorldGeometry,tones.sunDir).mul(faceDirection).greaterThan(-.05)
+  If(windowSun.mul(openSky).mul(roofed).greaterThan(.01).and(facing),()=>{
     const way=toSun.toVar(),at=leaving(place,way,plan.y).toVar()
     share.assign(patch(at,windows(at,way,plan.x),blur))
     // Outside of the car its own roof is out of the way.
