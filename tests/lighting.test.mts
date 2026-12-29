@@ -9,6 +9,7 @@ import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {streetSky} from '../web/render/street-sky.js'
+import {inHall} from '../web/stations/parts/access/street-portal.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -459,6 +460,13 @@ test('a hall just under the street keeps the light of its lamps by day, as a dee
   }
   const street=shown(phone,{})
   assert.ok(street.exposure<.6*shown(phone,{roof:1}).exposure&&street.daylit>.9,'outdoors the day decides')
+})
+
+test('a hall with the street in sight is still a hall, and a platform above the ground is not',()=>{
+  const contains=([x]:readonly number[])=>x<10,sunk={contains},raised={contains,aboveGround:true}
+  assert.equal(inHall([raised,sunk],[5,13,0]),true)
+  assert.equal(inHall([sunk],[12,13,0]),false,'on the pavement')
+  assert.equal(inHall([raised],[5,13,0]),false)
 })
 
 test('without the grid the exposure follows how much of the street lies in the sun, and never in one step',()=>{
