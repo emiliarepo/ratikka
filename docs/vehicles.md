@@ -58,13 +58,17 @@ The track places every body of a car, as it does for doors, boarding, collision 
 | Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
 | Share of a knock that shakes the body | 55% | 26% |
 
-A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them. Check a change with `tests/springs.test.mts`.
+A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
+
+`Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
+
+Check a change with `tests/springs.test.mts`.
 
 ## Cab and seat views
 
 The X54 driver's eye is at (0, 1.816, −2.962) with the view tilted down 0.087 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest.
 
-Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
 

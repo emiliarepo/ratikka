@@ -1,5 +1,6 @@
 import {clamp,mix,smooth} from './route.js'
 import {Spring} from './spring.js'
+import {waves} from './trackbed.js'
 import {runSpeed,walkSpeed,type Horizontal} from './stride.js'
 
 interface Place extends Horizontal {y:number;bearing:number}
@@ -38,6 +39,10 @@ const LEG=.812,HIPS=.887
 const DROP=.045,RUN_DROP=-.015
 /** Rates of the springs, per second. */
 const TURN=11,CLIMB=22
+/** How the upper body swings over the hips: its natural speed in rad/s, its damping, and the share of a start or stop that it is late for. */
+const TRUNK=7.4,HOLD=.42,LATE=.16
+/** Seconds of running until somebody is out of breath, and until they have it back. */
+const PUFF=16,REST=11
 const SAMPLES=9
 const sides=[-1,1] as const
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -72,8 +77,17 @@ export class Gait{
   side=0
   /** The foot that came down in the last frame, -1 for left and 1 for right. */
   landed:-1|0|1=0
-  /** Seconds, for breathing. */
+  /** Seconds since the walk began. */
   time=0
+  /** Metres that the upper body is off its place over the hips, on the map. It stays back at a start and goes on at a stop. */
+  readonly trunk={x:0,z:0}
+  /** From 0 to 1 over eight seconds of standing. */
+  idle=0
+  /** From rested to out of breath, and where the breathing is, as an angle. */
+  tired=0
+  breath=0
+  /** How much a kerb or stair ahead draws the eyes down, from 0 to 1. */
+  get wary(){return this.edge.value}
   readonly feet:readonly [Foot,Foot]=[foot(),foot()]
   private vx=0
   private vz=0
@@ -85,13 +99,21 @@ export class Gait{
   private aim=0
   private readonly turn=new Spring(TURN)
   private readonly climb=new Spring(CLIMB)
+  private tx=0
+  private tz=0
+  /** The knees take the weight of every step. */
+  private readonly knees=new Spring(20)
+  private readonly edge=new Spring(7)
+  private seen=0
   /** The knees bend for a foot far away or on a lower tread. */
   private readonly crouch=new Spring(24)
 
   /** Height of the hips against standing upright. */
   get rise(){return this.bounce-this.effort*mix(DROP,RUN_DROP,this.run)-this.crouch.value}
   /** How far the steps lift the body. It is lowest when a foot lands in a walk, and in the middle of a step in a run. */
-  get bounce(){return -Math.cos(4*Math.PI*(this.cycle-.15*this.run))*this.effort*mix(.02,.032,this.run)}
+  get bounce(){return -Math.cos(4*Math.PI*(this.cycle-.15*this.run))*this.effort*mix(.02,.032,this.run)*this.uneven(3)+this.knees.value}
+  /** No step is quite like the last one. */
+  uneven(of:number){return 1+.2*waves(of,2*this.cycle)}
 
   reset(){this.fresh=true;this.landed=0}
 
@@ -112,6 +134,14 @@ export class Gait{
     this.climb.step(this.ramp(floor),dt)
     this.floor=this.climb.value
     this.crouch.step(this.low(),dt)
+    this.knees.step(0,dt)
+    this.watch(p.y,dt,floor)
+  }
+  /** Look where the feet will be when the floor changes there. */
+  private watch(y:number,dt:number,floor?:Floor){
+    const far=.5+this.speed*.4,next=this.speed>.5?floor?.(this.x+this.dx*far,this.z+this.dz*far,y):undefined,step=next===undefined?0:Math.abs(next-y)
+    this.seen=step>.07&&step<.42?.3:Math.max(0,this.seen-dt)
+    this.edge.step(this.seen?1:0,dt)
   }
 
   private place(x:number,z:number,p:Place,floor?:Floor){
@@ -120,6 +150,9 @@ export class Gait{
     this.climb.set(this.ramp(floor))
     this.floor=this.climb.value
     this.crouch.set(0)
+    this.knees.set(0)
+    this.edge.set(0)
+    this.trunk.x=this.trunk.z=this.tx=this.tz=this.tired=this.breath=this.idle=this.seen=0
     for(const [i,f] of this.feet.entries()){
       const rest=this.rest(i)
       Object.assign(f,rest,{y:floor?.(rest.x,rest.z,p.y)??p.y,yaw:this.facing,pitch:0,swinging:false,shift:0})
@@ -143,11 +176,19 @@ export class Gait{
     const vx=damp(this.vx,mx/dt,30,dt),vz=damp(this.vz,mz/dt,30,dt)
     const ax=(vx-this.vx)/dt,az=(vz-this.vz)/dt,c=Math.cos(this.facing),s=Math.sin(this.facing)
     this.vx=vx;this.vz=vz
+    const {trunk}=this
+    this.tx-=(ax*LATE+TRUNK*(TRUNK*trunk.x+2*HOLD*this.tx))*dt
+    this.tz-=(az*LATE+TRUNK*(TRUNK*trunk.z+2*HOLD*this.tz))*dt
+    trunk.x+=this.tx*dt
+    trunk.z+=this.tz*dt
     const speed=this.speed=Math.hypot(vx,vz),walking=speed>.25
     this.push=damp(this.push,-ax*s-az*c,12,dt)
     this.side=damp(this.side,ax*c-az*s,12,dt)
     this.effort=damp(this.effort,Math.min(1,speed/1.45),12,dt)
     this.run=damp(this.run,clamp((speed-walkSpeed)/(runSpeed-walkSpeed),0,1),10,dt)
+    this.tired=this.run>.4?damp(this.tired,1,1/PUFF,dt):damp(this.tired,0,1/REST,dt)
+    this.breath+=mix(1.45,4.3,this.tired)*dt
+    this.idle=speed>.05?damp(this.idle,0,8,dt):Math.min(1,this.idle+dt/8)
     if(walking){this.dx=vx/speed;this.dz=vz/speed}
     // The body turns the short way to where it goes.
     const goal=walking?Math.atan2(-vx,-vz):gaze
@@ -207,6 +248,8 @@ export class Gait{
     return found
   }
   private land(i:number,f:Foot,y:number,floor?:Floor){
+    // A step down comes harder.
+    this.knees.speed-=mix(.2,.34,this.run)*this.effort*this.uneven(5)+1.6*clamp(f.from.y-f.goal.y,0,.2)
     f.x=f.goal.x;f.z=f.goal.z
     f.y=floor?this.under(f,floor(f.x,f.z,y)??y,floor):y
     f.yaw=this.facing

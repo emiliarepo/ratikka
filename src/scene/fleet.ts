@@ -48,6 +48,8 @@ interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 // A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
 // has needed for FORGET seconds is dropped.
 const DETAIL=100,LEAD=45,FORGET=5
+/** Metres from the middle of another car within which its hand straps show. */
+const STRAPS=22
 // So many at most are made ahead behind the eye. At a terminus a whole row can stand there.
 const UNSEEN=3
 const detailKey=(route:Route,stock:Stock,entry:SessionTraffic)=>'high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
@@ -159,7 +161,7 @@ export class Fleet{
   passengers:StreetPerson[]=[]
   /** Everybody in this car wears a towel. */
   heated?:Car
-  private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
+  private riders:{person:StreetPerson;section:number;spot:T.Vector3;turn:number}[]=[]
   private approaching?:Making & {key:string}
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
@@ -222,7 +224,7 @@ export class Fleet{
       tmp.copy(tram.driverEye.position)
       tmp.y-=1.18
       body.localToWorld(tmp)
-      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel})
+      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
@@ -232,16 +234,17 @@ export class Fleet{
       // Grade adds a tiny world-space vertical correction through localToWorld.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel})
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,
+        ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }
 
   /** Take over the people who stand in the player's tram, where they are now. */
   board(people:readonly StreetPerson[]){
     this.riders=people.map(p=>{
-      const spot=new T.Vector3(p.x,p.y,p.z),far=({group}:{group:T.Object3D})=>group.position.distanceToSquared(spot)
-      const body=this.player.sections.reduce((a,b)=>far(b)<far(a)?b:a).group
-      return {person:p,body,spot:body.worldToLocal(spot),turn:p.yaw-body.rotation.y}
+      const spot=new T.Vector3(p.x,p.y,p.z),far=this.player.sections.map(({group})=>group.position.distanceToSquared(spot))
+      const section=far.indexOf(Math.min(...far)),{group}=this.player.sections[section]
+      return {person:p,section,spot:group.worldToLocal(spot),turn:p.yaw-group.rotation.y}
     })
   }
 
@@ -250,9 +253,9 @@ export class Fleet{
    * picture of this frame looks. Whoever is behind that keeps the last pose.
    * Leave it out when a reflection can show them. */
   drawRiders(ctx:Frame,eye:Position,ahead?:Position){
-    for(const {person,body,spot,turn} of this.riders){
-      const {x,y,z}=body.localToWorld(tmp.copy(spot))
-      this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
+    for(const {person,section,spot,turn} of this.riders){
+      const {sections,springs}=this.player,{group}=sections[section],{x,y,z}=group.localToWorld(tmp.copy(spot))
+      this.passengers.push({...person,x,y,z,yaw:group.rotation.y+turn,towel:this.current===this.heated,...springs.aboard.sway(section,person.id,turn,true)})
     }
     if(this.passengers.length||this.hadPassengers){
       if(ahead&&this.passengers.length){
@@ -326,6 +329,7 @@ export class Fleet{
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false,freeEye?:T.Vector3){
     const inCar=game.mode==='drive'&&!game.work||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
+    this.player.springs.hang(game.view==='saloon'||game.view==='aisle')
     if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view),inCar?freeEye:undefined)
     this.passengers.length=0
     if(inCar){
@@ -444,6 +448,7 @@ export class Fleet{
       }
       if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
         train.pose(entry.s,entry,ctx,undefined,dist<this.sprung**2?'moving':'rigid')
+        train.springs.hang(dist<STRAPS**2)
         train.posed=true
       }else train.place(entry.s,entry)
       if(detail==='high')this.addPassengers(train)
