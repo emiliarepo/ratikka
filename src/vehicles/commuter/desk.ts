@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {dress} from '../../render/dress.js'
-import {diffuseColor,float,positionGeometry as p} from 'three/tsl'
+import {abs,diffuseColor,float,positionGeometry as p,smoothstep,varying,vec3} from 'three/tsl'
 import {skyLight,throughCab} from '../desk/light.js'
 import {type Shape,shelter} from '../../render/gpu/lit.js'
 import type {DeskAction} from '../desk/parts.js'
@@ -12,7 +12,14 @@ import {instruments} from './instruments.js'
 const deskLighting:Shape=light=>{
   shelter(light)
   const incoming=throughCab(p,skyLight,p.z.sub(.48),float(.30),float(1.31),float(3.02))
-  light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(incoming).mul(.61))
+  // The wings turn towards the driver. Light on the shelf follows their rake.
+  const at=varying(p)
+  const depth=at.z.sub(abs(at.x).mul(.29)).sub(1.29)
+  const spill=smoothstep(1.72,1.83,at.y).mul(smoothstep(.015,.39,abs(depth)).oneMinus())
+  const switches=smoothstep(.02,.068,at.y).mul(smoothstep(.22,.38,at.y).oneMinus())
+  const shelf=smoothstep(.008,.066,diffuseColor.g).mul(smoothstep(1.84,1.88,at.y).oneMinus())
+  const lamps=vec3(.035,.076,.109).mul(spill).mul(shelf).add(diffuseColor.rgb.mul(switches).mul(1.25))
+  light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(incoming).mul(.61).add(lamps.mul(skyLight.oneMinus())))
 }
 
 function consoleBody(){
