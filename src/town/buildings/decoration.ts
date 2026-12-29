@@ -9,6 +9,8 @@ import {group} from '../../render/mesh.js'
 import {streetSteps} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
 import {createResidential} from './residential/index.js'
+import {createUnits} from './residential/units.js'
+import {modelled} from '../../render/models.js'
 import {createRoofs} from './roofs/index.js'
 import {createQuays} from '../water/quays/index.js'
 import {createNiemi} from '../places/koirasaaret/index.js'
@@ -42,8 +44,8 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<typeof createKivitalo>[3]){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const quays=createQuays()
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky),createResidential(fronts,city,sky?.grains.value),createRoofs(city),quays,
+  const quays=createQuays(),units=sky&&modelled()?createUnits(sky):undefined
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky),createResidential(fronts,city,sky?.grains.value,units),createRoofs(city),quays,
     createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
@@ -70,8 +72,8 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<type
       if(!ready)base?.userData.dispose()
     }
   }
-  return {
+  return {units,
     update(ctx:Appearance){for(const kit of kits)kit.update(ctx)},
-    dispose(){for(const kit of kits)kit.dispose?.()}
+    dispose(){for(const kit of kits)kit.dispose?.();units?.dispose()}
   }
 }

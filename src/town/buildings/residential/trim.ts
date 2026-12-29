@@ -1,7 +1,7 @@
 import {streetRows} from '../shopfronts/model.js'
 import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
-import {paintedWalls,type PaintedWall} from '../index.js'
+import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
 import type {FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 
@@ -108,7 +108,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
 
 // Cut the casing back to a zinc sill where the wall cannot take a full surround.
 // The doors and shopfronts have their own thresholds and glazing.
-export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[]){
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number})=>void){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -119,8 +119,8 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
   }
   for(const wall of painted.walls){
     if(!wall.upright)continue
-    for(const {left,right,top,bottom,door,balcony,cellar} of wall.openings){
-      const w=right-left,h=top-bottom
+    for(const opening of wall.openings){
+      const {left,right,top,bottom,door,balcony,cellar}=opening,w=right-left,h=top-bottom
       // The ground floor of a furnished frontage belongs to its shop kit.
       // Keep thresholds, balcony doors and the mouths of loggias open.
       if(door||balcony||cellar||w<.65||h<.75||w>3.9||h>4.5||
@@ -130,6 +130,7 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
       if(surrounds&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
         wall.covers(left-w*.09,right+w*.09,bottom-h*.065,top+h*.061)){
         frame(surrounds,x,z,wall.dx,wall.dz)(0,bottom,0,w,h,.235,0xbfb8ab)
+        modelled?.(wall,opening,painted)
       }else frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
     }
   }
