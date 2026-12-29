@@ -7,6 +7,7 @@ import {parting,Trackbed} from '../web/core/trackbed.js'
 import {Balance,driver} from '../web/core/balance.js'
 import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
 import {carSpec,pathOf,Springs} from '../web/vehicles/springs.js'
+import {strap,Straps} from '../web/vehicles/straps.js'
 
 /** A straight street, a quarter of a circle of `radius` metres to the right or left, and another street. */
 function street(key:string,turn:1|-1=1,radius=25){
@@ -130,4 +131,41 @@ test('the bodies move and their own bogies stay on the rails',()=>{
   assert.ok(lean>.015)
   place()
   assert.deepEqual(wheels(),still)
+})
+
+test('no two hand straps swing alike, all of them answer the car, and hidden ones cost nothing',()=>{
+  const straps=new Straps(Array.from({length:9},(_,n)=>strap(n%2?.41:-.41,-2+n*.5,n)),2.38),points:number[]=[]
+  straps.draw((a,b)=>{points.push(...a,...b)})
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  straps.add(new T.Mesh(geometry))
+  straps.settle()
+  const body=new T.Group(),route=street('straps'),bed=new Trackbed('straps'),path=pathOf(route),cab=new Cab(route,60,{speed:9,holding:false})
+  body.add(straps)
+  const springs=new Springs([{group:body,length:8.8}],x54)
+  springs.hang(true)
+  const rest=points.slice(),at=geometry.getAttribute('position'),each=at.count/9,ends:number[][]=[],lengths=new Set<string>()
+  for(let i=0;i<60*8;i++){
+    cab.step(1/60,full(i/60,cab))
+    body.position.set(0,0,0);body.quaternion.identity()
+    springs.ride(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/60)
+    // The last point of each is the end of its handle.
+    ends.push(Array.from({length:9},(_,n)=>at.getZ((n+1)*each-1)-rest[((n+1)*each-1)*3+2]))
+  }
+  for(let n=0;n<9;n++){
+    lengths.add((2.38-rest[((n+1)*each-1)*3+1]).toFixed(3))
+    assert.ok(Math.abs(at.getZ(n*each)-rest[n*each*3+2])<1e-6,'the rail holds the upper end')
+    const own=ends.map(e=>e[n])
+    assert.ok(most(own)>.02&&most(own)<.2,`strap ${n} swings ${most(own)} m`)
+  }
+  assert.ok(lengths.size>6)
+  // At the start all of them swing forward, and some seconds later each goes its own way.
+  const going=(i:number)=>ends[i].map((z,n)=>Math.sign(z-ends[i-1][n]))
+  assert.equal(new Set(going(12)).size,1)
+  const apart=Array.from({length:180},(_,i)=>new Set(going(i+180)).size>1).filter(Boolean).length
+  assert.ok(apart>60,`${apart} of 180 pictures`)
+  const loads=springs.car.loads.size
+  springs.hang(false)
+  assert.equal(springs.car.loads.size,loads-9)
+  assert.equal(straps.visible,false)
 })

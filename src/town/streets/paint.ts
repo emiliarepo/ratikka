@@ -49,11 +49,11 @@ const worn=Fn(()=>{
     }).Else(()=>{kept.assign(smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5).oneMinus())})
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
-      const cover=max(snowCover(place,px,py,{pavement:float(0)}),joint.mul(.7)).mul(lying).toVar()
+      const lie=snowCover(place,px,py,{pavement:float(0)}),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
       // Expose worn paint in the wheel tracks. Under deeper powder
       // let the ground itself carry the snow, its ridges and its light.
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))
-      paint.assign(mix(paint,vec3(...SNOW).mul(grit.w.mul(.12).add(.86)),cover))
+      paint.assign(mix(paint,mix(vec3(...SNOW),lie.tone,.85).mul(grit.w.mul(.12).add(.86)),cover))
       leans.mulAssign(cover.mul(.9).oneMinus())
     })
   })

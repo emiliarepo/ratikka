@@ -1,13 +1,14 @@
 import type { Object3D, Vector3Tuple } from 'three';
 import type { VehicleState } from '../artic/index.js';
 import type { Panel } from './console.js';
-import { HIGH, WIDE, screens } from './screens.js';
+import { HIGH, WIDE, row, screens } from './screens.js';
 
 const white = '#e9ece8', grey = '#8b9391', green = '#6fd08c', amber = '#f0a62e', ink = '#08090a';
 
-/** The three screens of a modern cab: the service, the speed and the doors. The speed goes up to `top`, and `cars` has the doors on one side of each car. */
-export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, service: { line?: string; destination?: string }, title: string, cars: readonly number[], top = 80) {
-  const { rect, text, ring, c, show, copy, dispose } = screens(parent, tip, panel), tick = top / 8;
+/** The three screens of a modern cab: the service, the speed and the doors. The speed goes up to `top`, and `cars` has the doors on one side of each car.
+ * A `train` shows its name, the voltage of its line and the brakes of each car as well. */
+export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, service: { line?: string; destination?: string }, title: string, cars: readonly number[], top = 80, train?: { name: string; volts: string }) {
+  const { rect, text, ring, c, show, copy, dispose } = screens(parent, row(tip, panel)), tick = top > 100 ? 20 : 10;
   function refresh(speed: number, open: number, state: VehicleState, status = title, reverse = false) {
     const { clock, limit, nextStop, distance, traction = 0, brake = 0, doorSide = 1, night = 0 } = state;
     const kph = Math.round(Math.abs(speed) * 3.6);
@@ -36,6 +37,7 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       const over = limit !== undefined && limit > 0 && kph > limit;
       ring(x, y, 96, angle(0), angle(top), 3, '#4d5553');
       if (kph) ring(x, y, 89, angle(0), angle(kph), 11, over ? amber : white);
+      for (let i = 0; i <= (top / tick) * 5; i++) ring(x, y, 94, angle((i * tick) / 5) - 0.006, angle((i * tick) / 5) + 0.006, 4, grey);
       for (let i = 0; i * tick <= top; i++) {
         const n = i * tick, a = angle(n);
         ring(x, y, i % 2 ? 91 : 88, a - 0.012, a + 0.012, i % 2 ? 10 : 16, white);
@@ -57,7 +59,8 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       text(reverse ? 'TAAKSE' : 'ETEEN', 726, 176, 25, white, 120, 'center', 600);
 
       // Doors, on the vehicle seen from above.
-      text('OVET', 812, 37, 25, grey);
+      text(train?.volts ?? 'OVET', 812, 37, 25, train ? white : grey);
+      if (train) text(train.name, 912, 37, 25, grey, 90);
       text(status, 1188, 37, 25, grey, 236, 'right');
       const active = gap ? amber : green;
       c.beginPath();
@@ -74,6 +77,10 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       const long = 376 / cars.length;
       for (const [i, doors] of cars.entries()) {
         if (i) rect(811 + i * long, 64, 2, 68, '#4d5553');
+        if (train) {
+          rect(826 + i * long, 89, long - 28, 18, '#2a2f2e');
+          rect(826 + i * long, 89, ((long - 28) * Math.max(0, -effort)) / 20, 18, amber);
+        }
         for (let j = 0; j < doors; j++) {
           const middle = 812 + (i + (j + 0.5) / doors) * long;
           for (const side of [-1, 1]) {
@@ -85,8 +92,9 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       }
       text(
         gap ? (doorSide === 1 ? 'OIKEA' : 'VASEN') + '  ·  ' + (open === 1 ? 'AUKI' : 'LIIKE') : 'OVET KIINNI',
-        1000, 176, 34, active, 368, 'center', 600,
+        train ? 812 : 1000, 176, 34, active, train ? 270 : 368, train ? 'left' : 'center', 600,
       );
+      if (train) text('JARRUT', 1188, 174, 22, effort < 0 ? amber : grey, 100, 'right');
     });
   }
   return { copy, refresh, dispose };

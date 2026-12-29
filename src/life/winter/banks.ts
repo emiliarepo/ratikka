@@ -364,7 +364,10 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
-    return mix(vec3(.48,.43,.38),tone,smoothstep(-.036,.19,rise))
+    // The wheels throw grit and slush against the foot of a bank, and the plough turns some of it into the crest.
+    const spatter=coarse.mul(.13).add(fine.mul(.05)).sub(.09),old=sample(at.xz.mul(.37/256*8)).z.toVar()
+    const dirt=smoothstep(.02,.34,rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
+    return mix(tone,vec3(.21,.172,.135).mul(coarse.mul(.7).add(.62)),dirt)
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
