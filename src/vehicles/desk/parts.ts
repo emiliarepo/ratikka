@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {initialLevel} from '../../render/levels.js'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
 import {LooseThings} from './loose.js'
@@ -39,6 +40,8 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     super(geometry,material)
     this.name='Cab interior'
     this.renderOrder=-3
+    // A phone leaves it out until somebody comes in.
+    this.visible=!initialLevel.compact
     this.rest=resting
     this.loose=new LooseThings(loosened,(name,of)=>this.copyOf(name,of))
     this.parts=controls.map(control=>{

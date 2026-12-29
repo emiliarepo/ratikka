@@ -30,7 +30,7 @@ import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
 import {tunnel} from '../vehicles/m300/shades.js'
 import {M300_WIDTH} from '../vehicles/m300/geometry.js'
-import {lookThrough} from '../vehicles/desk/driver.js'
+import {enter,lookThrough} from '../vehicles/desk/driver.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
 import {MetroJourney} from '../travel/metro/journey.js'
@@ -405,6 +405,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed,shade):1
+    enter(own&&(view==='cab'||view==='saloon')?own.model.group:null)
     lookThrough(own&&view==='cab'?own.model.group:null,camera,step,own?.frame.speed,settings.reduced?undefined:own?.springs)
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)

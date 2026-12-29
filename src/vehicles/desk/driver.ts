@@ -1,4 +1,5 @@
 import {Euler,MathUtils,Matrix4,Quaternion,Vector3,type Object3D,type PerspectiveCamera} from 'three'
+import {initialLevel} from '../../render/levels.js'
 import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
 import {heldUpright} from './sight.js'
@@ -236,6 +237,17 @@ class Driver{
   }
 }
 export const driver=new Driver()
+
+let entered:Object3D|null=null,rooms:Cab[]=[]
+/** Say which vehicle has the camera inside. From outside, a phone draws no cab and never loads one. */
+export function enter(vehicle:Object3D|null){
+  if(!initialLevel.compact||vehicle===entered)return
+  for(const cab of rooms)cab.visible=false
+  entered=vehicle
+  rooms=[]
+  vehicle?.traverse(o=>{if(o instanceof Cab)rooms.push(o)})
+  for(const cab of rooms)cab.visible=true
+}
 
 const local=new Vector3()
 let car:Object3D|null=null,cabs:Cab[]=[]
