@@ -24,16 +24,18 @@ from graphics import kit  # noqa: E402
 
 PAINTED = Path(__file__).with_suffix('.json')
 SEASONS = 'spring', 'summer', 'autumn', 'winter'
-TRACE = 7
+# The empty space between bare twigs has a trace of brown, of which a canvas keeps red. Blocks that hold both came out redder than
+# the painting. With this one the twigs have the same colour as in the painting, close by and in its smaller copies.
+RED, BROWN = (109, 73, 73, 7), (106, 77, 75, 7)
 OPTIONS = '--encode', 'basis-lz', '--clevel', '2', '--qlevel', '255'
 # The photograph of the bark comes after the first painting, which then starts again.
 PAINT = """async season=>{
-  const {atlas,emptySpace}=await import('/town/flora/atlas.js'),{species,model}=await import('/town/flora/trees.js')
+  const {atlas}=await import('/town/flora/atlas.js'),{species,model}=await import('/town/flora/trees.js')
   const map=atlas(species.map((_,i)=>model(i)),()=>season),first=map.version
   while(map.version===first)await new Promise(requestAnimationFrame)
   const picture=map.image.toDataURL('image/png')
   map.dispose()
-  return [picture.slice(picture.indexOf(',')+1),Array.from({length:16},(_,cell)=>emptySpace(cell,season))]
+  return picture.slice(picture.indexOf(',')+1)
 }"""
 
 
@@ -42,18 +44,9 @@ def paintings(seasons):
         page = browser.new_page(viewport={'width': 430, 'height': 932}, has_touch=True, is_mobile=True)
         kit(page, url)
         for season in seasons:
-            picture, empty = page.evaluate(PAINT, season)
-            yield season, true(np.array(Image.open(io.BytesIO(base64.b64decode(picture))).convert('RGBA')), empty)
-
-
-def true(pixels, empty):
-    """At so low an alpha a canvas keeps three bits of a colour. The packer would mix the red that this makes of brown into every twig."""
-    side = len(pixels)//4
-    for cell, colour in enumerate(empty):
-        y, x = cell//4*side, cell % 4*side
-        part = pixels[y:y+side, x:x+side]
-        part[part[..., 3] <= TRACE, :3] = [int(colour[i:i+2], 16) for i in (1, 3, 5)]
-    return pixels
+            pixels = np.array(Image.open(io.BytesIO(base64.b64decode(page.evaluate(PAINT, season)))).convert('RGBA'))
+            pixels[(pixels == RED).all(-1)] = BROWN
+            yield season, pixels
 
 
 def smaller(pixels):
