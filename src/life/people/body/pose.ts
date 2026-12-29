@@ -271,7 +271,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const swinging=.19+.08*other+.07*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
     transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
-    let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.3,curl=.62+.12*other+.55*run,share=1,elbowOut=sitting?.22:.45
+    let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.3,curl=.36+.12*other+.8*run,share=1,elbowOut=sitting?.22:.45
     if(goal){
       curl=.35;share=reach
       // Bags swing a little with the arms.

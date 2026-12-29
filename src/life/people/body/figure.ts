@@ -235,7 +235,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       // Bare arms need the bend of the elbow but no rows for fabric folds.
       const contour=near?[.075,.12,.17,.22,.265,.302,.317,.355,.41,.46,.518]:armRows[detail]
       const list=contour.filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
-      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,0),skin,armSkin(side,t)))),true))
+      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t)))),true))
     }
   }
 
@@ -466,7 +466,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     // Trousers stay well inside a coat.
     const under=cut.hem<-.12?.012:0
     const clear=(t:number)=>under?ease((t+cut.hem-.01)/.13):1
-    const wide=(t:number)=>(under||t<.1-cut.hem?loose*(.3+.7*clear(t))-under*(1-clear(t)):furry?loose*(1-ease((t-.8)/.07)):loose)+(bottom==='wide'?.022*ease((t-.35)/.4):bottom==='jeans'||bottom==='work'?.012*ease((t-.5)/.3):bottom==='slim'?.004*ease((t-.7)/.1):0)
+    const wide=(t:number)=>(under||t<.1-cut.hem?loose*(.3+.7*clear(t))-under*(1-clear(t)):furry?loose*(1-ease((t-.8)/.07)):loose*(.2+.8*ease((t-.1)/.22)))+(bottom==='wide'?.022*ease((t-.35)/.4):bottom==='jeans'||bottom==='work'?.012*ease((t-.5)/.3):bottom==='slim'?.004*ease((t-.7)/.1):0)
     const at=(side:number,a:number,t:number,extra:number):XYZ=>{
       const s=legWidth(-t)
       const g=lerp(1,girth,.75)*lean,c=Math.cos(a)
@@ -563,7 +563,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     })
     const snug=(tall?1.14:.9)*lerp(1,girth,.75)*lean
     // The tongue sits in shade below the ankle, the toe catches the sky.
-    const body=rows.map(([y,w,f,b])=>ring([y,w,f,b],shade(colour,.56+.74*bump(y,-.039,.021))))
+    const body=rows.map(([y,w,f,b])=>ring([y,w,f,b],shade(colour,.6+.52*bump(y,-.039,.021))))
     if(boots){
       const shaft:Skin=[limb(side,'shin'),limb(side,'foot'),0]
       body.unshift(...[[.15,.049,.05,.06],[.09,.047,.049,.057],[.045,.045,.049,.054]].map(([y,w,f,b],i)=>ring([y,w*snug,f*snug,b*snug],colour,[shaft[0],shaft[1],i*.3])))
@@ -616,7 +616,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       }
       return
     }
-    const rows=[ring(-.05,0,.022,0,.027,10,[limb(side,'fore'),limb(side,'hand'),0]),ring(-.005,0,.019,0,.025,10,wrist),ring(.025,.001,.0185,-.003,.034,10,palm),
+    const rows=[ring(-.05,0,.022,0,.027,10,[limb(side,'fore'),limb(side,'hand'),0]),ring(-.005,0,.0205,0,.0275,10,wrist),ring(.025,.001,.0185,-.003,.034,10,palm),
       ring(.055,0,.0165,0,.04,10,palm),ring(.082,-.001,.0125,.001,.0385,10,[limb(side,'hand'),limb(side,'fingers'),.3],.96)]
     clay.sheet(rows,true)
     clay.lid(rows[4],put(-.002,.088,0),shade(colour,.8),palm)
@@ -626,15 +626,15 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       for(let j=0;j<4;j++){
         const thin=r*[1,1.03,.9,.78][j]
         list.push(ring(t,x,thin,zz,thin,5,skin,j===0?.86:1))
-        const bend=curl*[.32,1,1.65,1.8][j]
+        const bend=curl*[.1,.9,1.8,2.1][j]
         x-=Math.sin(bend)*length/3.4;t+=Math.cos(bend)*length/3.4;zz+=fan*length/3.4
       }
       clay.sheet(list,true)
       clay.lid(list[3],put(x+Math.sin(curl)*.006,t-length/3.4+r*.5,zz-fan*length/3.4),shade(blend(colour,ink(0xe7a79a),look.gloves===undefined?.25:0),1.03),skin)
     }
-    const long=[.064,.073,.068,.053]
-    for(let i=0;i<4;i++)finger(-.029+i*.0193,long[i],i===3?.0078:.0089,-.001,.078-.007*(i/3)**2,(i-1.4)*.05,.3+i*.035,bent)
-    finger(-.03,.062,.0105,-.006,.022,-.62,.42,palm)
+    const long=[.073,.081,.076,.061]
+    for(let i=0;i<4;i++)finger(-.029+i*.0193,long[i],i===3?.0082:.0094,-.001,.078-.007*(i/3)**2,(i-1.4)*.03,.3+i*.05,bent)
+    finger(-.031,.061,.0114,-.007,.018,-.4,.34,palm)
   }
 
   function bag(){
