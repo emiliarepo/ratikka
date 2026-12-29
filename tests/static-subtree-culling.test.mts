@@ -571,3 +571,72 @@ test('marked static layer flat margin-cached visibility matches stock Three acro
     draws.restore()
   }
 })
+
+test('nested marked static layers keep spatial culling and no-shadow skipping inside a parent static layer',async()=>{
+  const display=await makeDisplay()
+  const mat=new MeshLambertMaterial(),box=new BoxGeometry(2,2,2)
+
+  function build(indexed:boolean){
+    const scene=new Scene(),outer=new Group(),inner=new Group()
+    outer.name='bridges';inner.name='crossings'
+    scene.matrixAutoUpdate=false
+    updateVisibleOnly(scene)
+    outer.add(inner)
+    scene.add(outer)
+    if(indexed){
+      markStaticLayer(outer)
+      markStaticLayer(inner)
+      markNoShadowSubtree(inner)
+    }
+    const meshes:Mesh[]=[]
+    for(const [label,z] of [['front',-40],['back',40]] as const){
+      const m=new Mesh(box,mat)
+      m.name='nested-'+label
+      m.position.set(0,1,z)
+      m.castShadow=false
+      inner.add(m)
+      if(indexed)freezeStaticSubtree(m)
+      meshes.push(m)
+    }
+    return {scene,outer,inner,meshes}
+  }
+
+  const fast=build(true),stock=build(false)
+  const cam=new PerspectiveCamera(55,16/9,.5,200)
+  cam.position.set(0,2,0)
+  cam.lookAt(0,0,-40)
+  cam.updateMatrixWorld(true)
+
+  let backTests=0
+  const backMesh=fast.meshes[1]
+  const origIntersects=backMesh.intersectsFrustum.bind(backMesh)
+  backMesh.intersectsFrustum=f=>{backTests++;return origIntersects(f)}
+
+  const draws=recordDraws(display)
+  try{
+    draws.clear()
+    display.beginFrame()
+    display.render(fast.scene,cam)
+    const got=[...draws.main]
+
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(got,draws.main,'nested static layer draw list matches stock')
+    assert.deepEqual(got,['nested-front'])
+    assert.equal(backTests,0,'nested static layer culls off-screen child via its own spatial index instead of super.project')
+
+    // Nested markNoShadowSubtree is honoured under withKeep + skipBranch.
+    let frontTests=0
+    const frontMesh=fast.meshes[0]
+    const origFront=frontMesh.intersectsFrustum.bind(frontMesh)
+    frontMesh.intersectsFrustum=f=>{frontTests++;return origFront(f)}
+    draws.clear()
+    display.beginFrame()
+    display.withKeep(o=>o.castShadow,()=>display.render(fast.scene,cam),isNoShadowSubtree)
+    assert.deepEqual(draws.main,[])
+    assert.equal(frontTests,0,'nested no-shadow static layer is skipped before testing children')
+  }finally{
+    draws.restore()
+  }
+})
