@@ -53,7 +53,7 @@ function open(network:{routes:Record<string,{line:string;headsign:string;stops:S
   const host=new Canvas()
   host.clientWidth=w;host.clientHeight=h
   frames.length=0
-  set('document',{createElement:()=>new Canvas(),fonts:{ready:Promise.resolve()},documentElement:{dataset:{}},baseURI:'http://localhost/'})
+  set('document',{createElement:()=>new Canvas(),fonts:{ready:Promise.resolve()},documentElement:{dataset:{},classList:{contains:()=>false}},baseURI:'http://localhost/'})
   set('devicePixelRatio',1)
   set('matchMedia',()=>({matches:false}))
   set('ResizeObserver',class {observe(){} disconnect(){}})

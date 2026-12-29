@@ -3,6 +3,7 @@ import {clamp} from '../../core/route.js'
 
 export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?:boolean)=>void,pick:(x:number,y:number)=>void,fit:()=>void,middle:()=>XY){
   const down=new Map<number,XY>(),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const still=()=>reduce.matches||document.documentElement.classList.contains('reduce')
   let start:XY,dragged:boolean,vx=0,vy=0,last:number,frame=0,wheelTimer=0
   function stop(){
     cancelAnimationFrame(frame);clearTimeout(wheelTimer)
@@ -53,7 +54,7 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     if(!down.delete(e.pointerId)||down.size)return
     canvas.style.cursor='grab'
     if(!dragged){pick(...position(e));return}
-    if(e.timeStamp-last>65||reduce.matches){changed();return}
+    if(e.timeStamp-last>65||still()){changed();return}
     let t=performance.now()
     function glide(now:number){
       const dt=clamp(now-t,1,60),decay=Math.exp(-dt/130)
@@ -84,7 +85,7 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     else return
     e.preventDefault();e.stopPropagation();changed()
   }
-  return {stop,step(f:number,u=middle()[0]/2,v=middle()[1]/2){stop();zoom(f,u,v);changed()}}
+  return {stop,still,step(f:number,u=middle()[0]/2,v=middle()[1]/2){stop();zoom(f,u,v);changed()}}
 }
 
 export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void,locate:()=>void){
