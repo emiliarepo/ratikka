@@ -65,17 +65,34 @@ START = """async ([v,quality])=>{
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }
-  // A plain driver: up to the limit, then a steady brake for the stop.
+  // A calm driver: up to the limit, off the power early, one even brake to the mark, doors open for a while, and on.
+  let served=-1,dwell=0
   const input=t=>{
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
-    const train=g.train,next=g.route.stops.find(stop=>stop.s>train.s+.4)
-    const left=(next?.s??1e9)-train.s,limit=Math.min(12.5,g.route.limitAt(train.s)/1)
-    const brake=train.speed**2/(2*Math.max(.05,left-.15))
-    if(train.open||train.doors>0)return {}
-    if(left<.5&&train.speed<.3)return {brake:1}
-    if(brake>.85)return {brake:Math.min(1,brake/1.25)}
-    if(train.speed>limit)return {brake:.2}
-    return {power:train.speed<limit-.4?Math.min(1,.35+t*.25):0}
+    const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
+    const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
+    if(speed<.02&&here>=0&&here!==served&&t>1){
+      if(!train.open){train.toggleDoors();dwell=t+(v.dwell??9)}
+      else if(t>dwell){train.toggleDoors();served=here}
+      return {brake:1}
+    }
+    if(train.open||train.doors>0||train.interlock>0)return {brake:.4}
+    const next=stops.find((stop,i)=>i!==served&&stop.s>train.s-.5)
+    // The brake builds up over a moment, so look at where the tram will be by then.
+    const needed=(room,end)=>{
+      const lead=speed*Math.max(0,.8*grip+Math.min(0,train.acceleration))/1.11*.4
+      return (speed**2-end**2)/(2*Math.max(.12,room-lead))
+    }
+    const room=(next?.s??1e9)-train.s
+    if(room<.35)return {brake:1}
+    let slow=needed(room-.1,0)
+    for(let d=8;d<120;d+=8)slow=Math.max(slow,needed(d,g.route.limitAt(train.s+d)))
+    if(slow>(train.brake>0?.3:.9*grip))return {brake:Math.min(1,slow/(1.35*grip))}
+    const limit=Math.min(g.route.limitAt(train.s),room<25?.6+room*.12:1e9)
+    if(speed>limit)return room<25?{}:{brake:.15}
+    // The pull fades as slowly as it grows, so let go of the power in time.
+    const later=speed+Math.max(0,train.acceleration)**2/2.22
+    return {power:Math.max(0,Math.min(.8,.3+t*.2,(limit-later)*.9))}
   }
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
