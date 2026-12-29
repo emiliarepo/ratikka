@@ -1,0 +1,50 @@
+[
+  {
+    "name": "a driver takes the junction before securing the approach crossing",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (!earlier && this.held[i] < 0 && ready",
+    "to": "if (this.held[i] < 0 && ready",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver waiting before the first crossing"
+  },
+  {
+    "name": "a delayed driver keeps the turn when replacing the crossing permit",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (on === k && this.held[i] >= 0 && this.source[this.held[i]] === k)",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "after a delay a driver still checks the moving tram"
+  },
+  {
+    "name": "the turn loses the earlier crossing inside braking distance",
+    "file": "life/traffic/flow/index.js",
+    "from": "z.from < at - 1 && z.from > c.s[i] + h - .5 && had.zones.has(z.id)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a clear approach keeps moving"
+  },
+  {
+    "name": "a driver holding the only exit yields to a stopped queue outside the merge",
+    "file": "life/traffic/flow/index.js",
+    "from": "c.v[j] < .05 && !bound(j, u, d)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "the driver who reserved the exit gets through the merge"
+  },
+  {
+    "name": "a merging bus yields to a stopped car denied the crossing",
+    "file": "life/traffic/flow/index.js",
+    "from": "driver >= 0 && c.v[driver] < .05 && this.entries[b].some(entry => this.owns(driver, entry))",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped car without a clear crossing cannot take priority at a merge"
+  },
+  {
+    "name": "a car blocked by a waiting cyclist still takes priority",
+    "file": "life/traffic/flow/index.js",
+    "from": "o.waitingFor !== undefined && !this.owns(i, t)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
+  }
+]
