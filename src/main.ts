@@ -4,6 +4,7 @@ import {liveTitle} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import type {MetroStart} from './travel/metro/journey.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
+import {answerLongPress} from './ui/long-press.js'
 import {requireNode} from './ui/art.js'
 import {MenuControls,conditions,failure,loading,skyNames,tell} from './ui/title.js'
 import {clock,helsinkiTime} from './core/clock.js'
@@ -171,6 +172,7 @@ function mountShell():BootShell{
     root.hidden=false
     root.querySelector<HTMLElement>('[data-do="'+type+'"]')?.focus({preventScroll:true})
   }
+  const back=()=>{if(!pages?.dialogs.back())close()}
   const unavailable=()=>tell('Helsinki could not load. Reload the game to try again.',5500,true)
   if(live)void today.refresh().then(()=>{if(active)update()})
   const start=(action:string)=>{
@@ -192,7 +194,7 @@ function mountShell():BootShell{
       else if(b?.dataset.do==='sample')pages.preview(b.dataset.track)
       else if(b?.dataset.do==='close')close()
       else if(e.target===pages.dialogs.screen||b?.dataset.do==='back'){
-        if(!pages.dialogs.back())close()
+        back()
       }else if(b)pages.dialogs.act(b.dataset.do??'',b)
       return
     }
@@ -219,9 +221,11 @@ function mountShell():BootShell{
   }
   const onKey=(e:KeyboardEvent)=>{
     if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
+    if(e.repeat&&(e.key==='Enter'||e.code==='Escape')){e.preventDefault();return}
     if(pages?.dialogs.type){
       if(e.code==='Escape'||e.code==='KeyM'&&pages.dialogs.type==='trip'&&!(e.target instanceof Element&&e.target.matches('select,input'))){
-        if(e.code==='KeyM'||!pages.dialogs.back())close()
+        if(e.code==='KeyM')close()
+        else back()
         e.preventDefault()
       }else pages.pageKey(e)
     }else if(e.code==='Escape')cancel()
@@ -260,7 +264,7 @@ function mountShell():BootShell{
     preload(){
       void part(import('./ui/early.js')).then(({earlyPages})=>{
         if(!active)return
-        pages=earlyPages(today,(s,key)=>{
+        pages=earlyPages(today,menu,back,(s,key)=>{
           if(key==='graphics')graphicsChanged=true
           muted=s.muted
           reduced=s.reduced
@@ -352,6 +356,7 @@ document.addEventListener('visibilitychange',()=>trace.end(document.hidden?'back
 window.addEventListener('pagehide',()=>trace.end('closed'))
 window.addEventListener('pageshow',()=>trace.end(document.hidden?'background':'open'))
 
+answerLongPress(document)
 if(shouldBypass())void boot()
 else{
   const shell=mountShell()

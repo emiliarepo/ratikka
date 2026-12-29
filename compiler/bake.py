@@ -327,7 +327,9 @@ def write_audit(meta, report, edits):
     return total
 
 
-def build(limit=None,workers=3):
+def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
+    if hsy_cache and Path(hsy_cache).resolve().is_relative_to(OUT.resolve()):
+        raise ValueError('Keep the HSY cache outside the compiled city')
     start=time.monotonic()
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
@@ -363,7 +365,9 @@ def build(limit=None,workers=3):
         paths['metrosilta'] = metro
     info('Service',service)
     from .landcover import complete
-    complete(city,workers)
+    from .hsy_cache import FitCache
+    cache = FitCache(hsy_cache, refresh_hsy) if hsy_cache else None
+    complete(city, workers, cache)
     info('Land cover')
     from .path_gaps import complete as complete_paths
     complete_paths(city,workers)
@@ -446,4 +450,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit',type=float,help='only include tiles within this distance of a running track')
     parser.add_argument('--workers',type=int,default=3,help='processes that share the loaded city. The result is the same')
+    parser.add_argument('--hsy-cache', type=Path, help='reuse fitted HSY patches in this folder')
+    parser.add_argument('--refresh-hsy', action='store_true', help='refit every HSY patch and refresh the cache')
     build(**vars(parser.parse_args()))

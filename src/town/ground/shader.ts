@@ -171,9 +171,9 @@ export function createGround(u:GroundUniforms){
       If(second.notEqual(id),()=>{
         blend.assign(one.sub(smoothstep(0,select(natural,.18,.06),best.sub(runner))).mul(.5))
         // Synthesize subtle kerb gutter AO and raised sidewalk lip on off-route streets.
-        const road=(i:F)=>among(i,7,8,24),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
-        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.28))})
-          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.08).add(1))})
+        const road=(i:F)=>among(i,7,8,22,24,25),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
+        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.61))})
+          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.45).add(1))})
       })
     })
     return {id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
@@ -530,14 +530,14 @@ export function createGround(u:GroundUniforms){
         const cover=mix(mix(...COVERED,pavement),mix(lain,1,bank),detail).mul(snow).toVar()
         // Compacted snow still veils the warm pavement beneath it.
         albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
-        albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.26).add(g.mul(.12)).add(.76)),cover))
         // Snow fills the joints and lies nearly flat.
-        look.lean.mulAssign(cover.mul(.9).oneMinus())
+        look.lean.mulAssign(cover.mul(.77).oneMinus())
         recess.mulAssign(cover.oneMinus())
         packed.assign(cover)
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
     // A paved path can share a material cell with the bank between
     // tracks. Dress only the slopes next to ballast and the narrow
@@ -691,7 +691,7 @@ export function createGround(u:GroundUniforms){
           const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
           spill.mulAssign(min(1,along))
         })
-        albedo.assign(mix(albedo,vec3(.80,.835,.89).mul(patina.mul(.2).add(.86)),spill))
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
@@ -757,7 +757,7 @@ export function createGround(u:GroundUniforms){
       const ridge=grown(wind,2.1,.19).sub(grown(wind,2.1,-.19))
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
-      const form=face.mul(.19).add(ridge.mul(.11)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
+      const form=face.mul(.26).add(ridge.mul(.17)).add(speck.sub(.5).mul(.055)).sub(bank.mul(.27)).sub(pressed.mul(.31))
       // Long wind ridges stand out on the undisturbed grassy banks.
       const relief=select(vegetation,face.mul(.14).add(ridge.mul(.09)),0)
       look.drift.mulAssign(form.add(relief).mul(1.39).clamp(-.62,.65).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
@@ -921,9 +921,6 @@ export function createGround(u:GroundUniforms){
       const sky=light.indirectDiffuse
       const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
       sky.addAssign(deficit.mul(skyMid).div(max(.04,luminance(skyMid))))
-      const relief=mix(1,look.drift,smoothstep(.01,.39,lies))
-      sky.mulAssign(relief)
-      light.directDiffuse.mulAssign(relief)
     })
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
@@ -963,6 +960,12 @@ export function createGround(u:GroundUniforms){
       light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
     })
     addLamplight(light,world,vec3(0,1,0))
+    // The phone adds lamp pools here. Let the same ridges and wheel
+    // tracks catch light from them as from the low sun.
+    If(lies.greaterThan(.3),()=>{
+      light.indirectDiffuse.mulAssign(look.drift)
+      light.directDiffuse.mulAssign(look.drift)
+    })
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.

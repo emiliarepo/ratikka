@@ -13,6 +13,9 @@ export function joinCasters(group:T.Object3D){
     if(!(o instanceof T.Mesh)||!o.castShadow||o instanceof T.InstancedMesh||o instanceof T.SkinnedMesh||!(o.material instanceof T.Material))return
     const {side,transparent,alphaTest}=o.material
     if(side!==T.DoubleSide||transparent||alphaTest)return
+    // The batch follows transforms, but copies vertex positions only once.
+    const position=o.geometry.attributes.position
+    if((position instanceof T.InterleavedBufferAttribute?position.data:position).usage!==T.StaticDrawUsage)return
     // Its parts cast for it, and can move.
     if(o.userData.joined)wholes.push(o)
     else parts.push(o)
@@ -39,6 +42,7 @@ export function joinCasters(group:T.Object3D){
   mesh.castShadow=true
   mesh.frustumCulled=mesh.perObjectFrustumCulled=mesh.sortObjects=false
   const ids=shapes.map(g=>mesh.addInstance(mesh.addGeometry(g)))
+  shapes.length=0
   for(const part of [...parts,...wholes])part.castShadow=false
   const home=new T.Matrix4(),at=new T.Matrix4()
   const within=(o:T.Object3D|null):boolean=>!o||o===group||o.visible&&within(o.parent)

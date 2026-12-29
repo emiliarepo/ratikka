@@ -5,6 +5,7 @@ import {Fn,If,abs,attribute,cameraPosition,clamp,distance,dot,exp,float,floor,fr
 import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
+import {SNOW} from '../../render/materials.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
@@ -135,10 +136,10 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
         recess.assign(joints)
       }
       const lie=select(cycle,.68,select(track,.81,.92))
-      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(lie.add(patina.sub(.5).mul(.08)))))
+      albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.64).add(.66)),snow.mul(lie)))
     }else{
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
     }
     const line=float(0).toVar()
     if(kind==='PITKA'){

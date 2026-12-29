@@ -758,3 +758,26 @@ def test_a_bridge_drawn_by_the_station_keeps_its_landing(stage):
     after = rw.layers(tile)
     np.testing.assert_array_equal(after[47:54], before[47:54])
     assert -50 < after[54, 101, 1] < -20
+
+
+def test_quay_paving_carries_a_path_across_the_tile_edge(stage, ways):
+    from compiler.layout import QUAY
+
+    ways(('w1', {'highway': 'footway'}, [(100.8, 184), (100.8, 200)]),
+         ('w2', {'highway': 'steps'}, [(100.8, 155), (100.8, 165)]),
+         ('w3', {'highway': 'footway', 'layer': '1'}, [(100.8, 210), (100.8, 220)]))
+    for tile in tiles(stage):
+        h = unpack_heights(tile['hPlanes'])
+        h[:, :101] = 125
+        h[:, 101:] = rw.WET
+        tile['hPlanes'] = fold(h)
+        paint = np.zeros((194, 194), 'u1')
+        paint[:, 100:102] = QUAY
+        tile['ground'] = b64encode(paint.tobytes()).decode()
+        (stage/f"city/tiles/0_{tile['k']}.rc").write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    a, b = [unpack_heights(tile['hPlanes']) for tile in tiles(stage)]
+    assert np.array_equal(a[-1], b[0])
+    assert np.all(a[184:, 101] == 125) and np.all(b[:9, 101] == 125)
+    assert a[160, 101] == b[23, 101] == rw.WET
+    assert np.all(a[:, 102:] == rw.WET) and np.all(b[:, 102:] == rw.WET)

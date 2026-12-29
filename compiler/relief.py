@@ -157,6 +157,30 @@ def banks(h, wet, signed, soft):
     return out
 
 
+def quay_walks(h, paint, paths, on_ground, x0, z0):
+    """Carry the last row of paving under a mapped walk at the water's edge."""
+    from .layout import ASPHALT_WALK, GRAVEL, PAVE, QUAY, SETT, STONE
+    quay = paint == QUAY
+    if not quay.any() or not (h <= SEA).any():
+        return h
+    paved = maximum_filter(quay, 3) & np.isin(paint, (QUAY, PAVE, GRAVEL, STONE, SETT, ASPHALT_WALK))
+    dry = paved & (h >= SEA+.14)
+    if not dry.any():
+        return h
+    distance, (j, i) = distance_transform_edt(~dry, return_indices=True)
+    z, x = np.nonzero((h <= SEA) & (distance <= np.sqrt(2)))
+    # Six triangles share this corner. Their NE-SW diagonals leave the
+    # opposite two corners of the surrounding square outside its reach.
+    corners = np.array([[-1, 0], [0, -1], [1, -1], [1, 0], [0, 1], [-1, 1]])
+    faces = sh.polygons(np.column_stack((x+x0, z+z0))[:, None, :]+corners)
+    at, way = paths.query(faces, predicate='intersects')
+    inside = on_ground[way] & sh.relate_pattern(faces[at], paths.geometries[way], 'T********')
+    cells = z[at[inside]], x[at[inside]]
+    out = h.copy()
+    out[cells] = h[j[cells], i[cells]]
+    return out
+
+
 def batters(h, free, solid=None, rising=None, paved=None):
     """Relax one-cell cliffs in soft ground into even slopes between fixed edges.
 

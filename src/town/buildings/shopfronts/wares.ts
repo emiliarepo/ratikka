@@ -40,16 +40,16 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       break
     case 'board':
       for(const s of sides){
-        for(const t of sides)m.beam([s*.27,.02,t*.29],[0,1.05,t*.29],.043,.044,wood)
+        box(s*.264,-.018,0,.088,.18,.646,iron)
+        for(const t of sides)m.beam([s*.27,.046,t*.29],[0,1.05,t*.29],.051,.045,wood)
         const at=(y:number,z:number):[number,number,number]=>[s*(.279-y*.24),y,z]
         m.quad(at(.19,-.27),at(.19,.27),at(.99,.27),at(.99,-.27),green)
-        for(let j=0;j<7;j++){
-          const y=.86-j*.085,w=j%3?.18:.127
+        for(let j=0;j<4;j++){
+          const y=.84-j*.15,w=j%3?.18:.127
           const ink=(h:number,z:number):[number,number,number]=>[s*(.285-h*.24),h,z]
           m.quad(ink(y,-w),ink(y,w),ink(y+.025,w),ink(y+.025,-w),j%3?linen:0xf9bd54)
         }
       }
-      box(0,1.05,0,.092,.06,.62,pine)
       break
     case 'flowers':case 'crate':
       for(const i of [-1,0,1]){

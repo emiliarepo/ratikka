@@ -29,6 +29,7 @@ export function createCasters(display:Display,city:CasterCity|undefined){
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {
+    get changed(){return city?.changed??0},
     /** What stands in the city, for `draw`. */
     all:()=>city?[city.layers.buildings,city.layers.bridges,city.layers.landmarks]:[],
     /** Whether this map had all of its shapes when it was last drawn. */

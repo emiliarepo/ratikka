@@ -161,3 +161,19 @@ test('bike triggers allow full steering, brake first and leave walking alone',()
   ride()
   close(c.axes.forward,0)
 })
+
+test('the shoulders step through menu controls once and keep their driving actions',()=>{
+  const {pad,poll}=fixture('ui')
+  for(const [button,focus,drive] of [[4,'previous','reverse'],[5,'next','bell']] as const){
+    pad.buttons[button].pressed=true
+    assert.equal(poll(),focus)
+    assert.equal(poll('ui',1000),'')
+    assert.equal(poll('drive'),'')
+    pad.buttons[button].pressed=false
+    poll('drive')
+    pad.buttons[button].pressed=true
+    assert.equal(poll('drive'),drive)
+    pad.buttons[button].pressed=false
+    poll()
+  }
+})

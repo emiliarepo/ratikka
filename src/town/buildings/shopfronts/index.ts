@@ -174,7 +174,14 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const own=frontLights(row,shop),shuts=own[0][1]
     lights.push(...own)
     panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
-    box(x,y+.12,.14,w,.42,.12,plinthColor)
+    // A darker stone foot continues into the paving on a sloping street.
+    if(near){
+      const right=left+w
+      panel(x,y-.11,.17,w,.42,stone)
+      panel(x,y+.195,.17,w,.19,plinthColor)
+      solid.quad(pt(left,y+.29,.17),pt(right,y+.29,.17),pt(right,y+.33,.11),pt(left,y+.33,.11),plinthColor)
+      for(const u of [left,right])solid.quad(pt(u,y-.32,.08),pt(u,y-.32,.17),pt(u,y+.29,.17),pt(u,y+.29,.08),stone)
+    }else panel(x,y+.005,.14,w,.65,plinthColor)
     for(let i=0;i<count;i++){
       const u=left+bay*(i+.5)
       const pane=display(goods,i,shop.store?seed+section:seed)

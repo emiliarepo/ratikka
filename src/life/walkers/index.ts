@@ -153,8 +153,11 @@ function sampleInto(loop:Loop,s:number,dir:number,out:Sample){
   out.cross=flags[lo]&crossing
   return out
 }
+interface WalkBatch {coords:Float64Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>;first:number}
+type PackedBatch=WalkBatch|{coords:Int16Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>;first:number;starts:Int32Array<ArrayBuffer>}
+
 export interface PackedWalkers {
-  batches: readonly {coords: Float64Array<ArrayBuffer>; bits: Uint8Array<ArrayBuffer>}[]
+  batches: readonly PackedBatch[]
   spanBatch: Int32Array<ArrayBuffer>
   spanStart: Int32Array<ArrayBuffer>
   spanEnd: Int32Array<ArrayBuffer>
@@ -166,56 +169,50 @@ export interface PackedWalkers {
   cellSpans: Int32Array<ArrayBuffer>
 }
 
-/** The corners in whole centimetres, as steps from one to the next. That takes a quarter of the memory. */
-class Short {
-  private readonly starts:Int32Array
-  private readonly steps:readonly (Int16Array|undefined)[]
-  private readonly wide:readonly (Float64Array|undefined)[]
-  constructor(private readonly packed:Pick<PackedWalkers,'spanBatch'|'spanStart'|'spanEnd'>,batches:PackedWalkers['batches']){
-    const {spanBatch,spanStart,spanEnd}=packed,steps:(Int16Array|undefined)[]=batches.map(({coords})=>new Int16Array(coords.length))
-    this.starts=new Int32Array(spanBatch.length*2)
-    for(let n=0;n<spanBatch.length;n++){
-      const batch=spanBatch[n],{coords}=batches[batch],out=steps[batch]
-      if(out)for(let i=2*spanStart[n];i<2*spanEnd[n];i++){
-        const whole=Math.round(coords[i]*100),k=i-2*spanStart[n]
-        if(k<2)this.starts[2*n+k]=whole
-        out[i]=k<2?0:whole-Math.round(coords[i-2]*100)
-        // What does not come out the same stays as it was.
-        if(whole/100!==coords[i]||(k<2?this.starts[2*n+k]!==whole:out[i]!==whole-Math.round(coords[i-2]*100))){
-          steps[batch]=undefined
-          break
-        }
+export function packWalkBatch(batch:WalkBatch,spans:readonly {start:number;end:number}[],end=spans.length):PackedBatch{
+  const {coords,bits,first}=batch
+  const buffer=new ArrayBuffer(8*(end-first)+2*coords.length)
+  const starts=new Int32Array(buffer,0,2*(end-first)),steps=new Int16Array(buffer,starts.byteLength)
+  for(let n=first;n<end;n++){
+    const from=2*spans[n].start,to=2*spans[n].end
+    for(let i=from;i<to;i++){
+      const whole=Math.round(coords[i]*100)
+      if(whole/100!==coords[i])return batch
+      if(i<from+2){
+        const at=2*(n-first)+i-from
+        starts[at]=whole
+        if(starts[at]!==whole)return batch
+      }else{
+        const step=whole-Math.round(coords[i-2]*100)
+        steps[i]=step
+        if(steps[i]!==step)return batch
       }
     }
-    this.steps=steps
-    this.wide=batches.map(({coords},n)=>steps[n]?undefined:coords)
   }
-  read(n:number){
-    const {spanBatch,spanStart,spanEnd}=this.packed,from=2*spanStart[n],to=2*spanEnd[n]
-    const steps=this.steps[spanBatch[n]],out=new Float64Array(to-from)
-    if(!steps){
-      out.set(this.wide[spanBatch[n]]!.subarray(from,to))
-      return out
-    }
-    let x=this.starts[2*n],z=this.starts[2*n+1]
-    for(let i=0;i<out.length;i+=2){
-      out[i]=(x+=steps[from+i])/100
-      out[i+1]=(z+=steps[from+i+1])/100
-    }
-    return out
+  return {coords:steps,bits,first,starts}
+}
+
+function corners(batch:PackedBatch,n:number,from:number,to:number){
+  if(!('starts' in batch))return batch.coords.slice(from,to)
+  const {coords,first,starts}=batch,at=2*(n-first),out=new Float64Array(to-from)
+  let x=starts[at],z=starts[at+1]
+  for(let i=0;i<out.length;i+=2){
+    out[i]=(x+=coords[from+i])/100
+    out[i+1]=(z+=coords[from+i+1])/100
   }
+  return out
 }
 
 export function pedestrianIndex(){
   interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean;busy?:number}
   const cells=new Map<number,Span[]>()
-  const batches:{coords:Float64Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>}[]=[]
+  const batches:WalkBatch[]=[]
   const spans:(Span&{batch:number})[]=[]
   function append(loops:readonly LoopSource[]){
     const size=loops.reduce((n,l)=>n+l.points.length,0)
     const coords=new Float64Array(size*2),bits=new Uint8Array(size)
     const batch=batches.length
-    batches.push({coords,bits})
+    batches.push({coords,bits,first:spans.length})
     let end=0
     for(const {points,hot,busy} of loops){
       const start=end,keys=new Set<number>()
@@ -261,20 +258,21 @@ export function pedestrianIndex(){
       for(let i=0;i<group.length;i++)cellSpans[at++]=ids.get(group[i])!
     }
     cellOffsets[c]=at
-    const packed:PackedWalkers={batches,spanBatch,spanStart,spanEnd,spanSeed,spanHot,spanBusy,cellKeys,cellOffsets,cellSpans}
+    const packed:PackedWalkers={batches:batches.map((b,i)=>packWalkBatch(b,spans,batches[i+1]?.first)),
+      spanBatch,spanStart,spanEnd,spanSeed,spanHot,spanBusy,cellKeys,cellOffsets,cellSpans}
     const transfer:ArrayBuffer[]=[spanBatch.buffer,spanStart.buffer,spanEnd.buffer,spanSeed.buffer,spanHot.buffer,
       spanBusy.buffer,cellKeys.buffer,cellOffsets.buffer,cellSpans.buffer]
-    for(const b of batches)transfer.push(b.coords.buffer,b.bits.buffer)
+    for(const b of packed.batches)transfer.push(b.coords.buffer,b.bits.buffer)
     return {packed,transfer}
   }
   // A whole city has a hundred thousand loops, so they stay in the lists they came in until somebody is near.
-  let whole:Omit<PackedWalkers,'batches'>&{short:Short;bits:readonly Uint8Array[]}|undefined
-  const spanOf=(i:number,{short,bits,spanBatch,spanHot,spanBusy,spanStart,spanEnd,spanSeed}:NonNullable<typeof whole>):Span=>{
-    const h=spanHot[i],b=spanBusy[i]
-    return {coords:short.read(i),bits:bits[spanBatch[i]].subarray(spanStart[i],spanEnd[i]),start:0,end:spanEnd[i]-spanStart[i],seed:spanSeed[i],
+  let whole:PackedWalkers|undefined
+  const spanOf=(i:number,{batches,spanBatch,spanHot,spanBusy,spanStart,spanEnd,spanSeed}:PackedWalkers):Span=>{
+    const h=spanHot[i],b=spanBusy[i],batch=batches[spanBatch[i]],from=spanStart[i],to=spanEnd[i]
+    return {coords:corners(batch,i,2*from,2*to),bits:batch.bits.subarray(from,to),start:0,end:to-from,seed:spanSeed[i],
       ...h?{hot:h===2}:{},...Number.isNaN(b)?{}:{busy:b}}
   }
-  function restore({batches,...rest}:PackedWalkers){whole={...rest,short:new Short(rest,batches),bits:batches.map(b=>b.bits)}}
+  function restore(packed:PackedWalkers){whole=packed}
   /** The loops of the nine cells around one, each once, by a name that stays the same. */
   function around(key:number){
     const found=new Map<Span|number,()=>Span>()

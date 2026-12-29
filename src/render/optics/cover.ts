@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {float,ivec2,select,step,vec2} from 'three/tsl'
+import {float,ivec2,select,step} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import {number,pair} from '../gpu/nodes.js'
@@ -21,14 +21,15 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
   const eye=new T.OrthographicCamera(-HALF,HALF,HALF,-HALF,0,UP+DOWN)
   eye.up.set(0,0,-1)
   const middle=pair(),top=number(),ready=number(),reversed=!!display.reversedDepthBuffer
-  let age=0
+  let age=0,changed=-1,covered:number[]=[]
   /** Without `everywhere` the map is only drawn near a station, where rain and mist would get into its halls and lifts. */
   function update({position:p}:T.Camera,wanted:boolean,everywhere:boolean){
     const inside=wanted?rooms(p):[]
     if(!wanted||!everywhere&&!inside.length){ready.value=0;return}
     const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-top.value)
-    // Tiles and stops still arrive, so look again now and then.
-    if(ready.value&&far<STEP&&level<15&&++age<240&&!casters.due(map))return
+    // Let streets arrive together, but cover a new station room at once.
+    if(ready.value&&far<STEP&&level<15&&++age<240&&(age<30||changed===casters.changed)&&
+       inside.length===covered.length&&inside.every((room,i)=>room.id===covered[i])&&!casters.due(map))return
     age=0
     middle.value.set(Math.round(p.x*4)/4,Math.round(p.z*4)/4)
     top.value=p.y+UP
@@ -38,14 +39,14 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     display.adopt(eye)
     map.setSize(SIZE,SIZE)
     casters.draw(map,eye,[...casters.all(),shelters,...inside],inside)
+    changed=casters.changed
+    covered=inside.map(room=>room.id)
     ready.value=1
   }
   /** 1 under the open sky and 0 below a roof. Places beyond the map count as open. */
   function open(p:Node<'vec3'>){
     const at=p.xz.sub(middle).div(2*HALF).add(.5).toVar()
-    // Rows of a picture count from the top with WebGPU and from the bottom with WebGL 2.
-    const row=display.api==='WebGPU'?at.y:float(1).sub(at.y)
-    const d=(pictureNode(depth).load(ivec2(vec2(at.x,row).mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar()
+    const d=(pictureNode(depth).load(ivec2(at.mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar()
     const down=reversed?float(1).sub(d):d,roof=top.sub(down.mul(UP+DOWN))
     const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
     return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)).and(p.y.lessThan(roof)),0,1) as unknown as Node<'float'>

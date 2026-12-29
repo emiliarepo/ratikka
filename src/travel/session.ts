@@ -1,5 +1,5 @@
 import type {Grooves} from './bike-surface.js'
-import {BikeHire} from './bike-hire.js'
+import {BikeHire,isBikeSave,type BikeSave} from './bike-hire.js'
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
 import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
@@ -15,8 +15,8 @@ import type {Priority,RoadUser} from './signals.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,playerId,type Bystander,type SolidGround,type VehicleBox} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
-import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
-import type {DrivenCar,Wait} from './driver-shift.js'
+import {isSavedScore,handling,type ShiftSummary} from './shift.js'
+import type {DriverShift,DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod,helsinkiTime} from '../core/route.js'
 
@@ -26,7 +26,7 @@ import type {CabSave,CabState,DriveInput} from './drive.js'
 import type {DutyRun} from './duties.js'
 import type {Route,Routes,Stop} from '../core/route.js'
 import type {Car,RoadRoom,RoadTram,SavedCar,TrafficEntry,TrafficTable} from './separation.js'
-import type {Sample,Timetable} from './service.js'
+import {boardingTime,type Sample,type Timetable} from './service.js'
 import type {Horizontal,WalkGround,WalkInput} from '../core/stride.js'
 
 export interface Continuation {
@@ -57,6 +57,8 @@ interface Parked<T> {
   cab:T
 }
 interface Ride {
+  /** The rider came to this starting platform on the previous trip. */
+  arrived?:boolean
   key:string
   uid:string
   run:DutyRun
@@ -102,8 +104,10 @@ export interface StartOptions {
   number?:number
   s?:number
   rideId?:string
+  arrived?:boolean
   offset?:number
   manual?:Partial<CabState>|null
+  bike?:BikeSave
   parked?:Parked<CabSave>|null
   displaced?:string|null
   meters?:number
@@ -137,9 +141,9 @@ interface OffService {
   offset?:undefined
 }
 export type SessionSave=SaveBase & (
-  | OffService & {mode:'walk',view:'walk'|'follow',point:Pedestrian,manual:null,parked:Parked<CabSave>|null}
+  | OffService & {mode:'walk',view:'walk'|'follow',point:Pedestrian,bike?:BikeSave,manual:null,parked:Parked<CabSave>|null}
   | OffService & {mode:'drive',view:TrainView,point:null,manual:CabSave,parked:null}
-  | {mode:'ride',view:TrainView,point:null,manual:null,parked:null,rider:Rider,rideId:string,offset:number}
+  | {mode:'ride',view:TrainView,point:null,manual:null,parked:null,rider:Rider,rideId:string,offset:number,arrived?:boolean}
 )
 
 export function isTrainView(view:unknown):view is TrainView {
@@ -157,11 +161,12 @@ function isQueue(value:unknown):value is SavedCar[] {
 
 // Cab copies initial values onto itself. Reject extra keys, including method
 // names and __proto__, before either a parked or a driven cab reaches it.
-const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['approach','flip','s','speed','direction','acceleration',
+const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','approach','flip','s','speed','direction','acceleration',
   'doors','open','stop','doorSide','interlock','holding','units','mirrored'])
 const isUnit=(n:unknown,from:number)=>n===undefined||typeof n==='number'&&Number.isInteger(n)&&n>=from&&n<from+MOST_UNITS
 function isSavedCab(c:unknown,route:Route):c is CabSave {
   return record(c)&&Object.keys(c).every(k=>cabFields.has(k))&&
+    (c.score===undefined||isSavedScore(c.score,route))&&
     finite(c.approach)&&finite(c.s)&&finite(c.speed)&&finite(c.acceleration)&&
     (c.flip===undefined||typeof c.flip==='boolean')&&(c.direction===1||c.direction===-1)&&
     finite(c.doors)&&c.doors>=0&&c.doors<=1&&typeof c.open==='boolean'&&
@@ -179,6 +184,7 @@ function knownRoute(key:unknown,routes:Routes):key is string {
 export function isSessionSave(value:unknown,routes:Routes):value is SessionSave {
   // Keep the fixed clock precise enough for an individual simulation tick.
   if(!record(value)||value.v!==1||!knownRoute(value.key,routes)||
+    (value.bike!==undefined&&(value.mode!=='walk'||!isBikeSave(value.bike)))||
     !finite(value.time)||!Number.isSafeInteger(Math.trunc(value.time/STEP))||
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
     (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&!isTrain(value.stock))||
@@ -207,7 +213,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
     }else if(forward&&!value.assignment)return false
   }else if(!isTrainView(value.view)||value.point!==null||value.parked!==null)return false
   if(value.mode==='ride')return value.manual===null&&typeof value.rideId==='string'&&
-    finite(value.offset)&&isRider(value.rider)
+    (value.arrived===undefined||typeof value.arrived==='boolean')&&finite(value.offset)&&isRider(value.rider)
   return value.rider===null&&value.rideId===undefined&&value.offset===undefined&&
     (value.mode==='walk'?value.manual===null:value.mode==='drive'&&isSavedCab(value.manual,routes[value.key])&&
       (!forward||(!value.manual.flip&&value.manual.doorSide===1)))
@@ -284,7 +290,6 @@ export class Session{
   lastEvent:string
   record:null
   finished:boolean
-  private shift:ShiftTracker
   paused:boolean
   meters:number
   halt:number
@@ -320,13 +325,11 @@ export class Session{
   displaced:string|null
   ride:Ride|null
   parked:Parked<Cab>|null
-  /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
-  onward?:string
+  /** A shared loop can lead to several lines. The duty chooses the next one. */
+  duty:DriverShift|null=null
   /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
   powerless=false
   /** Other traffic keeps the driven vehicle from going faster. */
-  /** Whether the rider came to the first stop of this run on the run before. */
-  private arrived=false
   private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
@@ -355,7 +358,6 @@ export class Session{
     this.lastEvent=''
     this.record=null
     this.finished=false
-    this.shift=new ShiftTracker(this.route??{serviceCount:1})
     this.paused=false
     this.meters=0
     this.halt=0
@@ -446,23 +448,27 @@ export class Session{
   get lastStop(){
     const {ride,route,stop}=this
     if(this.mode!=='ride'||!ride||stop<0||route.stops[stop].edge)return false
-    return this.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
+    return ride.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
   }
   get atEnd(){
     const s=this.train.s
     return !this.walking&&(!this.ride?.run.next||!!this.ride.run.ends)&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
   start(options:StartOptions){
+    if(options.mode==='walk'&&'v' in options&&options.v===1&&isPedestrian(options.point)){
+      const p=options.point,floor=this.ground?.surface(p.x,p.z,p.y)
+      if(floor&&!floor.blocked&&floor.y===p.y)return this.begin(options,{...p})
+    }
     this.begin(options)
   }
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
     this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
   }
-  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
+  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,arrived,manual,parked,bike,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     this.aside.reset()
-    this.hire.reset()
+    this.hire.reset(mode==='walk'?bike:undefined)
     const loop=work&&mode==='drive'?nightLoop(route):undefined
     this.work=work&&loop?new NightWork(work,loop.from,loop.to):undefined
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
@@ -548,7 +554,7 @@ export class Session{
       // Pre-network saves used date/trip instead of date/route/trip.
       const run:DutyRun|undefined=rideId?(this.table.byId.get(rideId)??this.table.byId.get(rideId.replace('/', '/'+key+'/'))):undefined
       const entry=run&&run.key===key&&finite(offset)?
-        {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
+        {key,run,offset,arrived,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isTrainView(view)?view:'saloon',unit)
       if(isRider(rider)){
@@ -645,9 +651,8 @@ export class Session{
     this.mode='ride'
     this.view=view
     this.key=entry.key
-    this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
+    this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run,arrived:entry.arrived}
     this.controlled=entry.uid
-    this.arrived=false
     this.displaced=null
     if(this.route.vehicle==='sm5'){
       const type=stockOf(this.route,entry)
@@ -663,7 +668,6 @@ export class Session{
     this.rider=this.interior.aisle(this.interior.seats[this.seat].z,entry.run.flip?Math.PI:0)
     this.train=this.sample()
     this.finished=false
-    this.shift.reset(this.route)
     this.velocity=zero()
     this.walker=null
   }
@@ -675,9 +679,9 @@ export class Session{
     const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
       // A tram that turned round without passengers had its last stop before.
-      this.arrived=this.route.serviceCount===this.route.stops.length
+      const arrived=this.route.serviceCount===this.route.stops.length
       this.key=run.key
-      this.ride={key:run.key,uid:run.uid,run,offset}
+      this.ride={key:run.key,uid:run.uid,run,offset,arrived}
     }
     const state=this.table.charts[run.key].sample(run,local)
     if(held){state.speed=held.speed;state.acceleration=held.acceleration}
@@ -688,7 +692,6 @@ export class Session{
       state.until=0
       this.finished=true
     }
-    if(state.stop!==0)this.arrived=false
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
     this.lookAhead(run)
@@ -758,7 +761,7 @@ export class Session{
   turnBack(){
     const t=this.train,link=this.table.turns?.[this.key]
     if(this.work||this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
-    const next=this.routes[this.onward??link.to]
+    const next=this.routes[this.duty?.onward??link.to]
     if(!next)return false
     // Keep an early stop exactly where the driver braked, including a partial
     // door cycle. A loop carries the cab forward. A stub terminal changes ends.
@@ -771,13 +774,13 @@ export class Session{
       approach:Math.min(at,next.first)},this.stock))
     this.takeCab()
     this.finished=false
-    this.shift.reset(next)
+    this.duty?.turn()
     this.refresh()
     return true
   }
   /** What the next duty at this terminus is: a loop, a line change or a cab swap. */
   continuation():Continuation|null{
-    const link=this.table.turns?.[this.key],next=link&&this.routes[this.onward??link.to]
+    const link=this.table.turns?.[this.key],next=link&&this.routes[this.duty?.onward??link.to]
     if(!link||!next)return null
     const line=next.line??next.key,lineChange=line!==this.route.line
     return {key:next.key,line,destination:next.destination??line,lineChange,reverse:link.reverse,
@@ -827,7 +830,7 @@ export class Session{
     return true
   }
   shiftSummary():ShiftSummary|null{
-    return this.mode==='drive'?this.shift.summary():null
+    return this.mode==='drive'&&this.train instanceof Cab?this.train.scorecard.summary():null
   }
   takeOver(){
     if(this.mode!=='ride')return false
@@ -919,8 +922,7 @@ export class Session{
     const when=this.clock+10
     const first=this.table.nextAt(berth(this.routes[p.key],p.stop),when,1,this.key)[0]
     if(!first)return false
-    const trip=this.table.ride(first.key,first.index,when)
-    const time=Math.max(this.clock,trip.time)
+    const time=Math.max(this.clock,boardingTime(first))
     if(time>this.clock)this.roads?.begin?.()
     this.clock=time
     this.refresh()
@@ -1119,7 +1121,7 @@ export class Session{
             if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.work?.advance(s,speed,step)
-          if(!this.work)this.shift.sample(step,this.train,this.route)
+          if(!this.work)this.train.scorecard.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)
           this.parked?.cab.step(step)
@@ -1153,7 +1155,16 @@ export class Session{
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous){
-      if(this.pace>.05&&!this.aside.active)for(const t of this.others)if(!isScenery(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
+      if(this.pace>.05&&!this.aside.active&&this.ground){
+        const target={...this.walker}
+        for(const t of this.others)if(!isScenery(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,target,previous)
+        const dx=target.x-this.walker.x,dz=target.z-this.walker.z
+        if((dx||dz)&&!this.ground.move(this.walker,dx,dz)){
+          this.walker.x=previous.x
+          this.walker.y=previous.y
+          this.walker.z=previous.z
+        }
+      }
       this.stepAside(this.walker,previous,dt)
       const entry=this.pace>.05&&!this.aside.active?this.boardable():null
       if(entry&&!entry.parked&&!isScenery(entry.stock)){
@@ -1174,7 +1185,7 @@ export class Session{
     const off:OffService={rider:null,rideId:undefined,offset:undefined}
     if(mode==='walk'&&walker&&!isTrainView(view)){
       if(this.ground?.passageSurface?.canSave?.(walker)===false||this.ground?.rata?.canSave?.(walker)===false)return null
-      return {...base,...off,mode,view,point:{...walker},manual:null,
+      return {...base,...off,mode,view,point:{...walker},manual:null,...this.hire.active&&{bike:this.hire.save()},
         parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null}
     }
     if(mode==='drive'&&train instanceof Cab&&isTrainView(view)){
@@ -1182,7 +1193,7 @@ export class Session{
     }
     if(mode==='ride'&&ride&&this.rider&&isTrainView(view)){
       return {...base,mode,view,point:null,manual:null,parked:null,
-        rider:{...this.rider},rideId:ride.uid,offset:ride.offset}
+        rider:{...this.rider},rideId:ride.uid,offset:ride.offset,...ride.arrived&&train.stop===0&&{arrived:true}}
     }
     throw Error('Incomplete journey')
   }

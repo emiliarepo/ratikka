@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
-import {readSceneData,decodeWalkers,decodeWalkersOffThread,decodeTrafficOffThread,walkersWorkerMain,trafficWorkerMain} from '../web/scene/scene-data.js'
+import {readSceneData,decodeWalkers,decodeWalkersOffThread,decodeTrafficOffThread,walkersWorkerSource,trafficWorkerMain} from '../web/scene/scene-data.js'
 import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers} from '../web/life/walkers/index.js'
 
 function bundle(){
@@ -74,18 +74,33 @@ test('packed pedestrian index round-trip and off-thread fallbacks match direct d
   const trafficBuf=rawTraffic.buffer.slice(rawTraffic.byteOffset,rawTraffic.byteOffset+rawTraffic.byteLength)
   assert.deepEqual(await decodeTrafficOffThread(trafficBuf),roads)
   // Execute the serialized self-contained worker bodies directly in isolation.
-  async function execWorker<R>(fn:()=>void,bytes:ArrayBuffer):Promise<R>{
+  async function execWorker<R>(source:string,bytes:ArrayBuffer):Promise<R>{
     const selfBox:{onmessage?:(e:{data:ArrayBuffer})=>Promise<void>}={}
     let reply:{ok:true;value:R}|{ok:false;error:string}|undefined
-    const runner=new Function('self','postMessage',`(${fn.toString()})()`) as (s:typeof selfBox,pm:(m:typeof reply)=>void)=>void
-    runner(selfBox,msg=>{reply=msg})
+    const runner=new Function('self','postMessage',`(${source})()`) as (s:typeof selfBox,pm:(m:typeof reply,options?:StructuredSerializeOptions)=>void)=>void
+    runner(selfBox,(msg,options)=>{reply=structuredClone(msg,options)})
     assert.ok(selfBox.onmessage)
     await selfBox.onmessage({data:bytes})
     assert.ok(reply&&reply.ok,reply&&!reply.ok?reply.error:'no reply')
     return reply.value
   }
-  const wPacked=await execWorker<PackedWalkers>(walkersWorkerMain,rawBuf)
+  const wPacked=await execWorker<PackedWalkers>(walkersWorkerSource(),rawBuf)
+  assert.ok(wPacked.batches[0].coords instanceof Int16Array)
   assert.deepEqual(wPacked,direct.pack().packed)
-  const tDecoded=await execWorker<typeof roads>(trafficWorkerMain,trafficBuf)
+  const tDecoded=await execWorker<typeof roads>(trafficWorkerMain.toString(),trafficBuf)
   assert.deepEqual(tDecoded,roads)
+})
+
+test('a long step keeps its batch wide without changing later pedestrian loops',()=>{
+  const index=pedestrianIndex()
+  for(const x of [1,800,3.25,4.125,5]){
+    index.append([{points:[[0,0,1],[x,2,2],[5,6,3]]},{points:[[10,10,4],[12,11,5],[11,14,6]]}])
+  }
+  const {packed,transfer}=index.pack()
+  assert.deepEqual(packed.batches.map(b=>b.coords.BYTES_PER_ELEMENT),[2,8,2,8,2])
+  for(const batch of packed.batches)if('starts' in batch)assert.equal(batch.starts.buffer,batch.coords.buffer)
+  const nearby=(source:typeof index)=>[...source.nearby({x:1,z:1})].map(loop=>[...loop.xy])
+  const expected=nearby(index)
+  const copy=pedestrianIndexFromPacked(structuredClone(packed,{transfer}))
+  assert.deepEqual(nearby(copy),expected)
 })

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {Ray,Vector3} from 'three'
+import {Group,Ray,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {stationStep} from '../web/stations/parts/access/walk-surface.js'
 import {StreetPortals,crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
 import {universityA,universityBank as bank,universityB,universityEntranceEvidence as entries} from '../web/stations/metro/university/public-fit.js'
 import {createUniversityPublicGeometry,universityAWalk,universityBWalk,universityDWalk,universityEWalk,universityFWalk} from '../web/stations/metro/university/public-geometry.js'
 import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
-import {fitUniversityEastThreshold,universityEast as e,universityEastTerrainCut,universityEastCutsTerrain} from '../web/stations/metro/university/east.js'
+import {appendUniversityEast,fitUniversityEastThreshold,universityEast as e,universityEastTerrainCut,universityEastCutsTerrain} from '../web/stations/metro/university/east.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 import {geometryDir} from './fixtures/metro-geometry.mjs'
 const station:Station={
@@ -110,6 +110,21 @@ test('the exact E fit cuts only b740978 at the recess and negotiates the origina
     assert.ok(after.every((v,i)=>Math.abs(v-before[i])<1e-8))
   }
   const ground=new Ground(json('city.json'),rc('paths.rc'))
+  // The station probe needs floor outside the doorway. Only the
+  // pavement should be visible there, all the way across the slope.
+  ground.tiles.set(tile.key,tile)
+  const group=new Group(),east=appendUniversityEast(group,'light')
+  const front=Math.hypot(e.outerPlane[0]-e.door[0],e.outerPlane[2]-e.door[2])
+  try{
+    for(const w of [-1,0,1])for(const offset of [-.08,.14,.75]){
+      const d=front+offset,u=e.door[0]+x*d+cx*w,v=e.door[2]+z*d+cz*w
+      const ray=new Raycaster(new Vector3(u,e.door[1]+.5,v),new Vector3(0,-1,0),0,.7)
+      const [hit]=ray.intersectObject(group)
+      assert.ok(hit)
+      if(offset>0)assert.ok(hit.point.y<ground.surface(u,v).y,`station floor above pavement at ${u}, ${v}`)
+      else assert.ok(hit.point.y>e.door[1]-.025)
+    }
+  }finally{east.dispose()}
   const doors=createUniversityPublicPortals('light',station,true,true,true,true),d=doors.at(-1)!
   const r=new StreetPortals(doors,new Set([station.id]),new Set(['3-0']))
   ground.tiles.set(tile.key,await d.fitTile!(tile));ground.passageContact=(from,x,z)=>r.pavement(from,x,z)

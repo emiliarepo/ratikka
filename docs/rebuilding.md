@@ -131,6 +131,12 @@ Fourteen tiles keep the ground and buildings of the published stage, because the
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 
+### Reuse fitted land cover
+
+Pass `--hsy-cache .local/hsy-fits` to `scripts/regional_bake.py` or `python -m compiler.bake` to save fitted HSY patches outside the city. Use the same folder on the next bake. Both runs check the source files and rebuild the spatial indexes. A change to a patch, nearby cover, a building, a street or a slope can cause a whole group to be fitted again. A road crossing several tiles stays in one piece. The log gives the number of patches reused and the time spent reading and writing the cache.
+
+Add `--refresh-hsy` to refit every patch and replace the saved results. Omit both options to run without the cache. To compare the outputs, use the same revision, inputs and line profile in two new output folders, one with reuse and one without. `diff -qr FRESH REUSED` should print nothing. The focused check in `tests/test_hsy_cache.py` compares packed ground bytes across a tile edge, including after a neighbouring tree changes.
+
 ## Where the time goes
 
 Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, with three workers. Times from the clock are longer on a busy computer, so compare CPU time.

@@ -209,6 +209,9 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     root.append(el);return el
   }
   const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
+  base.setAttribute('aria-hidden','true')
+  live.setAttribute('role','button')
+  live.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight Home Enter')
   live.tabIndex=0;live.setAttribute('aria-label','Route map')
   const credit=document.createElement('a')
   credit.href='../data.html'
@@ -235,7 +238,6 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   const lines=networkLayer(network,coveredAt)
   const anchors=new WeakMap<object,XY|null>()
   const labelled=new LineLabels(),signSides=new WeakMap<MetroEntrance,XY>()
-  const still=matchMedia('(prefers-reduced-motion: reduce)')
   const nowhere:readonly Place[]=[]
   const plainly=(p:Place):XY=>screen(p.x,p.z)
   let places=nowhere,placeAt=plainly
@@ -298,6 +300,8 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     if(!w||!h||!changed&&base.width)return
     Object.assign(view,{w,h,dpr})
     left=cover.left;low=cover.bottom
+    root.style.setProperty('--map-x',(w+left)/2+'px')
+    root.style.setProperty('--map-y',(h-low)/2+'px')
     credit.style.left=left+13+'px';credit.style.bottom=low+5+'px';panel.style.bottom=low+14+'px'
     for(const canvas of [base,live]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
@@ -481,7 +485,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
-    if(labelled.draw(g,w<480,mapColours().paper,now,still.matches,placeAt))invalidate(false)
+    if(labelled.draw(g,w<480,mapColours().paper,now,input.still(),placeAt))invalidate(false)
     const car=follow===undefined?undefined:traffic.find(t=>t.uid===follow),at=car&&routes[car.key]?.pose(car.s)
     if(selection&&at)Object.assign(selection,{x:at.x,z:at.z})
     const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection

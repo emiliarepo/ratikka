@@ -411,7 +411,5 @@ export function coachwork(car:Coachwork,driven=false){
   const valance=(u:number)=>[-.79,-.56,0,.56,.79].map((x):P=>[
     w*x,clear+.147+u*.061+.081*x*x,l+.014-.091*x*x-.44*Math.max(0,Math.abs(x)-.69)])
   m.sheet([valance(-1),valance(1)],dark)
-  // The dark road under a parked car.
-  if(!driven)m.face([[w,.04,-l],[-w,.04,-l],[-w,.04,l],[w,.04,l]],0x0b0c0e)
   return m.geometry()
 }

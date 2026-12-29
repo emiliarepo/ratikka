@@ -1,6 +1,6 @@
 import {clamp} from '../core/route.js'
 import {finite,list,numbers,record} from '../core/rc.js'
-import type {DutyRun} from './duties.js'
+import type {DutyRun,Turns} from './duties.js'
 import type {TroubleCase} from './trouble/index.js'
 
 /** One trip of a duty. Times are clock seconds at each passenger stop. */
@@ -166,10 +166,12 @@ export function dutyLegs(run:DutyRun,offset:number,count:number,routes:Record<st
 }
 
 /** The next vehicle that starts here and still has enough trips ahead of it. */
-export function nextDuty(departures:readonly {run:DutyRun;offset:number}[],count:number){
+export function nextDuty(departures:readonly {run:DutyRun;offset:number}[],count:number,turns:Turns){
   return departures.find(({run})=>{
-    let left=0
-    for(let r:DutyRun|undefined=run;r&&left<count;r=r.next)left++
-    return left>=count
+    for(let i=1;i<count;i++){
+      if(run.ends||!run.next||!turns[run.key])return false
+      run=run.next
+    }
+    return true
   })
 }

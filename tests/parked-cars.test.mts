@@ -50,6 +50,30 @@ test('a parked car points along the yaw of the city data and lies on the slope',
   assert.equal(parkedCars({...tile,props:[]}),null)
 })
 
+test('the street is visible between parked tyres and supports both sides on a crossfall',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  for(const car of coachworks){
+    const g=coachwork(car)
+    const ray=new Raycaster(new Vector3(0,.1,0),new Vector3(0,-1,0))
+    assert.equal(ray.intersectObject(new Mesh(g,material)).length,0)
+    g.dispose()
+  }
+  material.dispose()
+  const dim=194,h=new Int16Array(193**2).map((_,i)=>Math.floor(i/193)*6)
+  const tile={x:0,z:0,h,dim,factor:1,ground:new Uint8Array(dim*dim),blocked:new Uint8Array(8000),
+    props:[['parked_car',50,3,50,0,1,'bay:1:0']]} as unknown as Tile
+  const group=parkedCars(tile)!
+  const m=new Matrix4()
+  for(const mesh of group.children)if(mesh instanceof InstancedMesh){
+    mesh.getMatrixAt(0,m)
+    for(const side of [-.77,.77])for(const end of [-1.4,1.4]){
+      const p=new Vector3(side,0,end).applyMatrix4(m)
+      assert.ok(Math.abs(p.y-p.z*.06)<.01)
+    }
+  }
+  group.dispose()
+})
+
 test('uneven parking keeps the body inside its bay and the glass on the body',()=>{
   const yaw=.73,c=Math.cos(yaw),s=Math.sin(yaw)
   const tile={x:0,z:0,h:new Float32Array(193**2),dim:194,factor:1,ground:new Uint8Array(194**2),blocked:new Uint8Array(8000),

@@ -13,6 +13,7 @@ from .building_heights import storeys
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
 from . import robust
 from .spread import spread
+from .sources.hri import geojson_files
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
 # (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
@@ -70,7 +71,7 @@ def hsy_cover(layer, props=None):
 
 
 def _hsy_file(path, sha256, materials=None):
-    if sha256:
+    if sha256 is not None:
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != sha256:
                 raise ValueError(f'HSY land-cover source changed: {path}')
@@ -112,18 +113,11 @@ def hsy_features(root=None, pattern='*', workers=1, materials=None, make=list):
         folder = GEODATA / 'hri/landcover'
         if not folder.exists():
             folder = CACHE / 'hri/landcover'
-    if not folder.exists():
-        return
-    manifest_path = folder / 'manifest.json'
-    hashes = {}
-    if manifest_path.exists():
-        manifest = read(manifest_path)
-        for entry in manifest.get('files', ()):
-            hashes[entry['path']] = entry['sha256']
 
-    def load(path):
-        return list(make(_hsy_file(path, hashes.get(path.name), materials)))
-    for found in spread(load, sorted(folder.glob(f'{pattern}.geojson')), workers):
+    def load(entry):
+        path, digest = entry
+        return list(make(_hsy_file(path, digest, materials)))
+    for found in spread(load, geojson_files(folder, pattern), workers):
         yield from found
 
 
@@ -266,14 +260,18 @@ def rocky(land, area):
 
     One steep corner, such as the edge of a pit, leaves a yard paved. So does a narrow strip along the top of a wall,
     which would keep the wall from being built."""
+    def slopes(p):
+        h, east, south = land.height(np.concatenate((p, p+(2, 0), p+(0, 2)))).reshape(3, -1)
+        return np.maximum(abs(east-h), abs(south-h))/2
+
+    middle = slopes(sh.get_coordinates(area.representative_point()))
+    if not middle[0] > .42:
+        return False
     x0, z0, x1, z1 = area.bounds
     step = max(1, np.sqrt(area.area/400))
     p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
-    # The middle comes first, and is all there is when the area is smaller than the spacing.
-    p = np.vstack((sh.get_coordinates(area.representative_point()), p[sh.contains_xy(area, *p.T)]))
-    h = land.height(p)
-    slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
-    return slope[0] > .42 and np.median(slope) > .42
+    inside = p[sh.contains_xy(area, *p.T)]
+    return not len(inside) or np.median(np.concatenate((middle, slopes(inside)))) > .42
 
 
 def _fit_hsy(city, f, layers, surveyed, walls=None):
@@ -286,7 +284,7 @@ def _fit_hsy(city, f, layers, surveyed, walls=None):
     return kept
 
 
-def recover_hsy(city, root=None, workers=1):
+def recover_hsy(city, root=None, workers=1, cache=None):
     features = sorted(hsy_features(root, workers=workers), key=lambda f: f.id)
     if not features:
         return
@@ -297,7 +295,12 @@ def recover_hsy(city, root=None, workers=1):
     soft = Layer(f for f in features if f.get('material') != PAVE)
     paving = (*(layer for layer in layers if layer[0] is not city.buildings), (gardens, WALL), (town, 0))
     walls = town, soft, paving
-    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
+
+    def run(rows):
+        return spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), rows, workers,
+                      chunk=200, lost=None, at=lambda f: robust.around(f.g))
+
+    fitted = run(features) if cache is None else cache.fit(features, city.land, layers, surveyed, walls, run)
     yield from (f for f in fitted if f is not None)
 
 
@@ -347,9 +350,9 @@ def shoulders(city, features):
                 yield Feature(f'{f.id}/shoulder', strip, {**f.p, 'material': ROAD, 'priority': f.get('priority')+.01})
 
 
-def complete(city, workers=1):
+def complete(city, workers=1, cache=None):
     rel_additions = list(recover(city))
-    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city, woods=rel_additions)]
+    hsy_additions = [*recover_hsy(city, workers=workers, cache=cache), *exposed_rock(city, woods=rel_additions)]
     hsy_additions += shoulders(city, hsy_additions)
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)

@@ -59,7 +59,10 @@ export class Bicycle{
   }
   private grade=0
   private steering=0
-  constructor(public heading:number){}
+  constructor(public heading:number,initial?:{speed:number;down:number}){
+    if(initial){this.speed=initial.speed;this.down=initial.down}
+  }
+  save(){return {heading:this.heading,speed:this.speed,down:this.down}}
 
   private bell?:{x:number;y:number;z:number;tx:number;tz:number;time:number}
   ring(p:{x:number;y:number;z:number},time:number){
