@@ -1658,6 +1658,9 @@ export class Flow{
       if(this.clash[k].length)press=Math.max(press,this.trailing(i,k),this.giving(i,k))
     }else{
       cur=this.goalOf(i)
+      // A street can be visible long before its side roads load. Take
+      // another legal exit while there is still room to stop for it.
+      if(cur<0&&first&&this.pick[i]>=0&&!this.leaves(i,k)&&rem-half-setback-lap>v*v/3.4)cur=this.detour(i,k,cur)
       if(cur<0){
         // The next road is missing or still loading. Out of sight
         // the car simply leaves. In sight it waits there like any other queue.
