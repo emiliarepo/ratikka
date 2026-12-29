@@ -545,6 +545,16 @@ export class Levels{
     return sample
   }
 
+  /** The bridges that reach into the square within `reach` metres of a place. */
+  spans(x:number,z:number,reach:number){
+    const found=new Set<Crossing|Bridge>(),first=(v:number)=>Math.floor((v-reach)/32),last=(v:number)=>Math.floor((v+reach)/32)
+    for(let i=first(x);i<=last(x);i++)for(let k=first(z);k<=last(z);k++){
+      for(const {d,x0,x1,z0,z1} of this.crossings.get(i+4096*k)??[])if(x0<x+reach&&x1>x-reach&&z0<z+reach&&z1>z-reach)found.add(d)
+      for(const seg of this.lookup.get(i+4096*k)??[])if(!seg.platform)found.add(seg.obj)
+    }
+    return found
+  }
+
   secondary(x:number,z:number,near=NaN){
     const list=this.crossings.get(bin(x,z))
     if(!list)return null
