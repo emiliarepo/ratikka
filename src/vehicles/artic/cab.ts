@@ -32,7 +32,17 @@ function face(t: number, y: number, out = 0): THREE.Vector3Tuple {
 }
 export const x54Nose: Nose = { at: face, panes: [0.65, 0.714, 0.991], foot: 1.345, side: 1.19, top: 2.57, floor: 0.46 };
 
-export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean) {
+/** The round lamps of the front, from the middle outwards: how far across the face, and their radius. */
+const lamps = [[0.432, 0.047], [0.506, 0.055], [0.598, 0.05]] as const;
+/** Where a model of a lamp goes, which looks towards negative Z and is 10 cm in radius. */
+export const lampPlaces = (tip: number, recess = -0.024) => sides.flatMap((s) => lamps.map(([t, r]) => {
+  const [x, y, z] = face(t * s, 0.844 + 0.025 * t, recess);
+  return new THREE.Matrix4().makeRotationY(-s * Math.atan(0.64 * t)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(r * 10))
+    .setPosition(x, y, tip + z);
+}));
+
+/** `shine` takes the round lamps, which a model can replace. */
+export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean, shine = b) {
   const { strip, box, rod } = b;
   const lamp = rear ? 'tail' : 'head';
   const n = low ? 12 : 40;
@@ -148,11 +158,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       'glow',
       0.014,
     );
-    for (const [t, r] of [
-      [0.432, 0.047],
-      [0.506, 0.055],
-      [0.598, 0.05],
-    ]) {
+    for (const [t, r] of lamps) {
       const lens = (d: number) => {
         const p = point(t * s, 0.844 + 0.025 * t, recess(t));
         p[0] += s * t * 0.64 * d;
@@ -160,10 +166,10 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
         return p;
       };
       const facets = low ? 8 : 16;
-      rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
-      rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
-      rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
-      rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
+      shine.rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
+      shine.rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
+      shine.rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
+      shine.rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
     }
     if (!low) {
       panel(0x8a99a6, 0.462, 0.51, s * 0.834, s * 0.925, 'paint', 0.006);
