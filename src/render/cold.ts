@@ -8,10 +8,11 @@ type Numbers=BufferAttribute['array']
 type Kind=new(buffer:ArrayBufferLike|number,at?:number,length?:number)=>Numbers
 type Holder=BufferAttribute|InterleavedBuffer
 
-/** Shorter lists are not worth the trouble. */
-const LEAST=8192,RUN=64,LITERAL=128
+const LOADING=8192,SMALL=2048,RUN=64,LITERAL=128
+/** Where a word was last seen, counted on from list to list. So what earlier lists left behind is too low to count, and the
+ * table need not be cleared for each of the thousands of lists. */
 const seen=new Int32Array(65536),scratch=new Uint8Array(1<<20)
-const slot=(word:number)=>Math.imul(word,0x9e3779b1)>>>16
+let start=1
 
 /** Shapes repeat whole corners, normals and colours. Write each word of 32 bits as it is, or as a run that stood up to
  * 65535 words earlier. Undefined when that saves less than a sixth. */
@@ -19,32 +20,38 @@ export function pack(words:Uint32Array):Uint8Array|undefined{
   const count=words.length,most=Math.floor(count*4*.85)
   // A run costs up to three bytes, and a stretch of literals one more than its words.
   const out=most+LITERAL*4+8<=scratch.length?scratch:new Uint8Array(most+LITERAL*4+8)
+  if(start+count>0x7fffffff){seen.fill(0);start=1}
+  const from=start
+  start+=count
+  // All in one loop: numbers that an inner function shares would be slow to reach.
   let n=0,literal=0,i=0
-  const flush=(to:number)=>{
-    while(literal<to&&n<=most){
-      const end=Math.min(to,literal+LITERAL)
+  for(;;){
+    let run=0,back=0
+    for(;i<count;i++){
+      const word=words[i],at=Math.imul(word,0x9e3779b1)>>>16,j=seen[at]-from
+      seen[at]=from+i
+      if(j<0||words[j]!==word||i-j>65535)continue
+      back=i-j
+      const end=Math.min(count,i+RUN)
+      let to=i+1
+      for(;to<end&&words[to-back]===words[to];to++)seen[Math.imul(words[to],0x9e3779b1)>>>16]=from+to
+      run=to-i
+      break
+    }
+    while(literal<i&&n<=most){
+      const end=Math.min(i,literal+LITERAL)
       out[n++]=end-literal-1
       for(;literal<end;literal++){
         const word=words[literal]
         out[n++]=word;out[n++]=word>>>8;out[n++]=word>>>16;out[n++]=word>>>24
       }
     }
-    return n<=most
-  }
-  seen.fill(-1)
-  while(i<count){
-    const word=words[i],at=slot(word),j=seen[at],back=i-j
-    seen[at]=i
-    if(j<0||words[j]!==word||back>65535){i++;continue}
-    let run=1
-    while(run<RUN&&i+run<count&&words[j+run]===words[i+run])run++
-    if(!flush(i))return
+    if(n>most)return
+    if(!run)return out.slice(0,n)
     if(back<256){out[n++]=LITERAL-1+run;out[n++]=back}
     else{out[n++]=LITERAL+RUN-1+run;out[n++]=back;out[n++]=back>>>8}
-    for(let k=1;k<run;k++)seen[slot(words[i+k])]=i+k
     literal=i+=run
   }
-  return flush(count)?out.slice(0,n):undefined
 }
 
 export function unpack(bytes:Uint8Array,count:number,words=new Uint32Array(count)):Uint32Array<ArrayBuffer>{
@@ -89,17 +96,17 @@ function step(list:Numbers,by:1|-1){
   else for(let i=QUAD;i<list.length;i++)list[i]+=list[i-QUAD]
 }
 
-/** Somebody read these again, and would each time. */
-const woken=new WeakSet<Holder>()
+/** Lists that were read again, or saved too little to try again during the ride. */
+const keepOpen=new WeakSet<Holder>()
 
 /** Pack a list without loss. It stays the same object, and the first look at its numbers brings them back.
  * Nobody else may hold `array` and write to it later. */
-export function chill(list:Holder,corners=false){
+export function chill(list:Holder,corners=false,least=LOADING){
   if(isPacked(list))return
   const {array}=list,{length,byteLength:bytes}=array
   // Differences of fractions would be rounded.
   const index=corners&&(array instanceof Uint32Array||array instanceof Uint16Array)
-  if(bytes<LEAST||array.byteOffset||array.buffer.byteLength!==bytes)return
+  if(bytes<least||array.byteOffset||array.buffer.byteLength!==bytes)return
   const Kind=array.constructor as Kind,whole=bytes+3>>2<<2
   let words:Uint32Array
   if(index||whole!==bytes){
@@ -109,8 +116,12 @@ export function chill(list:Holder,corners=false){
     words=new Uint32Array(copy.buffer)
   }else words=new Uint32Array(array.buffer)
   const packed=pack(words)
-  if(!packed)return
-  woken.delete(list)
+  // After Three asks for the type, the accessor and its state can cost about 1.4 kB.
+  if(!packed||bytes<LOADING&&bytes-packed.byteLength<1536){
+    if(bytes<LOADING)keepOpen.add(list)
+    return
+  }
+  keepOpen.delete(list)
   let hollow:Numbers|undefined,lent:Numbers|undefined
   const install=(value:Numbers)=>{
     Object.defineProperty(list,'array',{value,writable:true,configurable:true,enumerable:true})
@@ -129,7 +140,7 @@ export function chill(list:Holder,corners=false){
       const {buffer}=unpack(packed,whole/4),value=new Kind(whole===bytes?buffer:buffer.slice(0,bytes))
       if(index)step(value,1)
       if(lending)return lent=value
-      woken.add(list)
+      keepOpen.add(list)
       return install(value)
     },
     set(value:Numbers){
@@ -143,6 +154,8 @@ export function chill(list:Holder,corners=false){
  * it was packed stays open, unless those who read it are `done`, as when a place has just been built. */
 export function* chillShapes(root:Object3D,done=false):Work{
   const rest=[root]
+  // Save the thousands of shorter lists for spare time during the ride.
+  const least=done?LOADING:SMALL
   let work=0
   while(rest.length){
     const o=rest.pop()!
@@ -154,12 +167,13 @@ export function* chillShapes(root:Object3D,done=false):Work{
       const held:Holder='data' in list?(list as InterleavedBufferAttribute).data:list
       // Three raises the version of normals that it works out for a new shape.
       const fresh=!held.version||held===attributes.normal&&held.version===1&&!(attributes.position as BufferAttribute).version
-      if(held.usage!==StaticDrawUsage||!fresh||!done&&woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
+      if(held.usage!==StaticDrawUsage||!fresh||!done&&keepOpen.has(held)||isPacked(held)||held.array.byteLength<least)continue
+      const small=held.array.byteLength<LOADING
       // The view must not wake a distant shape to learn where it is.
       if(!geometry.boundingSphere&&attributes.position)geometry.computeBoundingSphere()
       if(!geometry.boundingBox&&attributes.position)geometry.computeBoundingBox()
-      chill(held,corners)
-      if((work+=held.count)<20000)continue
+      chill(held,corners,least)
+      if(!small&&(work+=held.count)<20000)continue
       work=0
       yield
     }
