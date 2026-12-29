@@ -1,1 +1,1 @@
-On dry streets, lighter stone chips and darker wheel paths show where passing tyres wear the asphalt.
+On dry roads, pale wheel paths run past darker patches, sealed cuts and grit along the kerb.

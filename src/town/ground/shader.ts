@@ -350,12 +350,16 @@ export function createGround(u:GroundUniforms){
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.89).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(-.61).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        // Rubber polishes the aggregate pale on a dry street. Water
+        // lies deepest in those same tracks and darkens them first.
+        const scoured=select(id.equal(7),dry,0)
+        const wheel=mix(polish.mul(-.61),smoothstep(.049,.54,polish).mul(.47),scoured)
+        a.assign(grit.add(1).mul(wheel.add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // The wear map includes sealed utility cuts. Keep both layers
           // inside carriageway asphalt and clear of the kerb profile.
           const age=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3)))
-          const old=mix(age,age.mul(.56).add(.44),dry)
+          const old=mix(age,age.mul(.31).add(.69),dry)
             .mul(one.sub(smoothstep(.01,.35,max(drainage,blend)))).toVar()
           If(id.equal(7).and(old.greaterThan(.01)),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
@@ -364,9 +368,9 @@ export function createGround(u:GroundUniforms){
             const drawn=max(one.x,two.x.mul(.8)).toVar()
             // Close by, a texel is wider than a crack. Keep only its dark middle there.
             const line=mix(smoothstep(.23,.61,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
-            const mended=one.y.sub(128/255).mul(old).toVar()
-            const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            const mended=one.y.sub(128/255).add(two.y.sub(128/255).mul(dry).mul(.67)).mul(old).clamp(-.31,.27).toVar()
+            const oil=smoothstep(.49,.81,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(mix(polish,polish.oneMinus(),dry))
+            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.88).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -797,13 +801,11 @@ export function createGround(u:GroundUniforms){
       const clean=mix(vec3(light),albedo,select(sett,.68,.81))
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
       const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
-      // Lanes carry compacted rubber in the wheel paths. Between them
-      // traffic scours the tar off the pale aggregate. Keep changes in
-      // binder age broader and quieter than the tyre tracks.
+      // The gutter catches grit that the tyres swept off the road.
       const road=select(id.equal(7),one.sub(water).mul(one.sub(u.night)),0)
-      const rubber=smoothstep(.07,.53,polish)
-      const chips=speck.sub(.5).mul(.29).add(fines.b.sub(.5).mul(.49))
-      const exposed=dry.mul(.33).add(chips).add(.31).sub(rubber.mul(.37)).sub(shoulder)
+      const chips=speck.sub(.5).mul(.32).add(fines.b.sub(.5).mul(.55))
+      const grit=gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4))))
+      const exposed=dry.mul(.36).add(chips).add(.13).add(grit.mul(1.6)).sub(shoulder)
       albedo.assign(mix(albedo,clean.mul(max(.28,mix(wear,exposed,road).add(1))),coat))
     })
     // A few centimetres of exposed earth and broken grass tips. Use
