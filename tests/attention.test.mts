@@ -14,7 +14,7 @@ for(const hz of [15,60])test(`${hz} Hz: heads turn to a tram that comes, each af
     const t=i/hz,x=-100+Math.max(0,t-3)*9
     for(const p of people)p.heed=undefined
     attend(people,{trams:t<3?[]:[{uid:'a',x,y:0,z:-3,speed:9}]},eye,100+t)
-    for(const p of people)if(t>3&&(p.heed?.[2]??0)>.5&&!first.has(p.id))first.set(p.id,t-3)
+    for(const p of people)if(t>3&&(p.heed?.[0]??0)*(p.heed?.[2]??0)>.8&&!first.has(p.id))first.set(p.id,t-3)
     const turn=people[0].heed?.[0]??0
     if(t>4)turns.push(Math.abs(turn-before)*hz)
     before=turn
@@ -38,4 +38,28 @@ test('a stranger gets a short look and no stare, and a bell turns most heads',()
     if(t>125&&t<127.5)most=Math.max(most,looking)
   }
   assert.ok(stared>0&&most>=8,`${most} heads`)
+})
+test('when nothing happens, people look about, and most of all at whoever walks with them',()=>{
+  const attend=createAttention(),people:StreetPerson[]=Array.from({length:16},(_,i)=>({id:700000+i*37,x:i*1.5,y:0,z:0,yaw:0,speed:1.3,pose:'walk'}))
+  const kerb:StreetPerson[]=[{id:41,x:3,y:0,z:4,yaw:0,speed:.8,pose:'walk',kerb:true}],all=[...people,...kerb]
+  let away=0,mate=0,sides=new Set<number>(),fastest=0
+  const last=new Map<number,number>()
+  for(let i=0;i<60*40;i++){
+    // The first eight have company on their right.
+    for(const [n,p] of all.entries()){p.heed=undefined;p.mate=n<8?{x:p.x+.9,y:0,z:0}:undefined}
+    attend(all,{trams:[]},eye,100+i/60)
+    for(const [n,p] of all.entries()){
+      const [turn=0,,share=0]=p.heed??[],now=turn*share
+      fastest=Math.max(fastest,Math.abs(now-(last.get(p.id)??0))*60)
+      last.set(p.id,now)
+      if(n<8){if(now<-.7)mate++}
+      else if(n<16){if(Math.abs(now)>.25)away++}
+      else if(Math.abs(now)>.6)sides.add(Math.sign(now))
+    }
+  }
+  const steps=8*60*40
+  assert.ok(away>.08*steps&&away<.6*steps,`${away/steps} of the time looking aside`)
+  assert.ok(mate>.15*steps&&mate<.7*steps,`${mate/steps} of the time looking at the other`)
+  assert.equal(sides.size,2,'both ways before the kerb')
+  assert.ok(fastest<9,`${fastest} rad/s`)
 })
