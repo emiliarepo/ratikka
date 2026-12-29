@@ -1,3 +1,4 @@
+import {burning} from '../../render/lit-windows.js'
 import {lowSkyline} from '../buildings/heights.js'
 import type {SkylineCell,SkylineSquares} from './skyline-squares.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
@@ -8,7 +9,8 @@ import {freezeStaticSubtree} from '../../render/gpu/still.js'
 import {openingAt} from '../buildings/facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {SQUARE} from './far-ground.js'
 import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
 import {bytes,renderTriangles,SIZE} from './spatial.js'
@@ -18,7 +20,7 @@ import type {RegisterFacts} from '../buildings/residential/typology.js'
 import type {Sky} from '../../render/weather.js'
 import {complete,type Work} from '../../core/works.js'
 
-type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
+type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'horizon'|'unaided'|'night'|'snow'|'awake'|'shutter'>}
 type Proxy='paanu'|'pier'
 type Mesh=T.Mesh<T.BufferGeometry,LitMaterial>
 export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
@@ -84,7 +86,9 @@ class SkylineMaterial extends LitMaterial {
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function createSkyline({skyMid,night,snow}:WeatherUniforms['u']){
+function createSkyline({skyMid,horizon,unaided,night,snow,awake,shutter}:WeatherUniforms['u']){
+  // Seen from the street a far pane mirrors the low edge of the sky, not the deep blue above.
+  const mirrored=mix(skyMid,horizon,unaided)
   const stand=new T.DataTexture(new Uint8Array(4),1,1)
   stand.needsUpdate=true
   const table=ownTexture<SkylineMaterial>(stand,m=>m.openings),paletted=ownNumber<SkylineMaterial>(m=>+m.paletted)
@@ -110,11 +114,12 @@ function createSkyline({skyMid,night,snow}:WeatherUniforms['u']){
       // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
       const top=float(levels),cornice=smoothstep(top.sub(.55),top.sub(.05),st.y),plinth=float(1).sub(smoothstep(0,.55,st.y))
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
-      paint.assign(mix(paint,mix(vec3(.085,.146,.204),skyMid,.32),glass.mul(.69)))
+      paint.assign(mix(paint,vec3(.05,.066,.08),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(night.mul(smoothstep(.72,.86,home)).mul(glass)))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)).add(mirrored.mul(glass.mul(.09))))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
-      paint.assign(mix(paint,mix(paint,skyMid,.14),float(1).sub(snow)))
+      // What a roof or a pane mirrors is light of its own. In the paint, the sun would light the blue of the sky once more.
+      lit.assign(skyMid.mul(float(1).sub(snow).mul(.035)))
       paint.assign(mix(paint,vec3(.73,.803,.86),snow.mul(.86)))
     })
     return paint
@@ -584,6 +589,16 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
     get begun(){return job!==undefined||near&&pendingHorizon},
+    /** How far the houses stand without a gap. */
+    get reach(){
+      let far=lastDist
+      for(const row of byKey.values())if(!row.resident&&!lastActive?.has(row.key))far=Math.min(far,Math.hypot(row.x-lastX,row.z-lastZ)-SIZE)
+      for(const id of wanted)if(!loaded.has(id)){
+        const [i,k]=id.split('_').map(Number)
+        far=Math.min(far,Math.max(i*SQUARE-lastX,lastX-(i+1)*SQUARE,k*SQUARE-lastZ,lastZ-(k+1)*SQUARE))
+      }
+      return Math.max(0,far)
+    },
     /** Whether places in reach still wait. */
     get waiting(){return pendingHorizon},
     /** `whole` finishes the place that it begins, however long that takes. */

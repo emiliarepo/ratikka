@@ -101,6 +101,14 @@ Press **Space**, **A** on a gamepad or the camera button to save a PNG without t
 
 Photo mode is not available inside the Metro.
 
+## A day in a minute
+
+Choose **A day in a minute** in Pause or in Photo mode. The camera leaves through the window, rises over the roofs and shows the next 24 hours in 68 seconds. From Photo mode it starts and ends with your picture, in its season and weather. The journey stands still, and you are back in the same seat at the same second.
+
+**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the day as a video with the line, the stop and the date. It appears on computers whose browser can write films.
+
+It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
+
 ## How the flying camera works
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.

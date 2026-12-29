@@ -91,13 +91,18 @@ const facing=attribute<'vec3'>('normal','vec3')
 const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing)))())
 const simple=varying(Fn(()=>sunLight().mul(beam(positionGeometry,facing,local(tones.sunDir as unknown as V3)))
   .add(lampLight().mul(beam(positionGeometry,facing,local(normalize(cabGlow.xyz.add(vec3(0,.001,0))))))))())
+// A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
+const plain=varying(Fn(()=>{
+  const day=skyLight.mul(openSky).toVar(),grey=vec3(dot(soft,vec3(.3,.5,.2)))
+  return vec4(soft.add(mix(grey,soft,.4).mul(day).mul(6.5)).add(simple),day.mul(.06).mul(smoothstep(-.3,.8,facing.y)))
+})())
 
 const surface=Fn(()=>{
   const sign=print.sample(uv()) as unknown as Node<'vec4'>
   const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
   const lit:F=isKind(LAMP).select(worn,0)
   const glow=base.mul(lit).mul(mix(.55,.2,smoothstep(.1,.5,windowSun)))
-  if(initialLevel.compact)return base.mul(soft.add(simple)).add(glow)
+  if(initialLevel.compact)return base.mul(plain.xyz).add(vec3(tones.horizon).mul(plain.w)).add(glow)
   const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
   // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
   const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()

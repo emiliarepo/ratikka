@@ -74,7 +74,7 @@ export function trainScreens(stock:MetroStock,sections:readonly {readonly group:
   function picture(name:Picture){
     if(!loaded.has(name)){
       loaded.set(name,undefined)
-      void fetch(address(name)).then(r=>r.ok?r.blob():Promise.reject(Error(r.statusText))).then(createImageBitmap).then(image=>{
+      void fetch(address(name)).then(r=>r.ok?r.blob():Promise.reject(Error(r.statusText))).then(blob=>createImageBitmap(blob)).then(image=>{
         if(gone)return image.close()
         loaded.set(name,image)
         shown=''

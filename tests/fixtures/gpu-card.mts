@@ -7,6 +7,11 @@ interface Entry {resource:{buffer?:Store;picture?:Picture}}
 interface Program {name:string;takes:number;binds:number}
 interface Bound {pipeline:Program|undefined;groups:Entry[][];lists:(Store|undefined)[];index?:Store;how:string}
 
+/** Words of WGSL, now or in future, that somebody could take for the name of an attribute. A real card refuses them. */
+const RESERVED=new Set(('active as asm auto await catch class common compile concept const default delete do enum export extern filter final from get goto import inline interface layout let '+
+  'macro match meta mod module move new null of operator package partial pass patch premerge priv private public ref regardless require resource return self set shared sizeof smooth static super switch target '+
+  'template this throw trait try type union unless use using var virtual volatile where while with yield').split(' '))
+
 /** Stands in a note for what was read after it had been thrown away. */
 export const GONE='thrown away'
 
@@ -93,7 +98,11 @@ export function createCard(){
     },
     createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:nothing,
     createBindGroup:({entries}:{entries:Entry[]})=>entries.map(({resource})=>({resource})),
-    createShaderModule:({code}:{code:string})=>({code,getCompilationInfo:()=>Promise.resolve({messages:[]})}),
+    createShaderModule:({code}:{code:string})=>{
+      const taken=[...code.matchAll(/@location\( \d+ \)(?: @interpolate\([^)]*\))? (\w+) :/g)].map(([,name])=>name).filter(name=>RESERVED.has(name))
+      if(taken.length)throw Error(`A shader cannot call an attribute ${taken.join(' or ')}`)
+      return {code,getCompilationInfo:()=>Promise.resolve({messages:[]})}
+    },
     createRenderPipeline,
     createRenderPipelineAsync:async(plan:Parameters<typeof createRenderPipeline>[0])=>{
       // Three takes the plan apart again before this is done.

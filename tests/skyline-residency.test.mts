@@ -1,4 +1,4 @@
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {colour,number,pair} from '../web/render/gpu/nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,Group,Mesh,type BufferGeometry} from 'three'
@@ -8,7 +8,7 @@ import {openingData} from '../web/town/buildings/solid/openings.js'
 import {distantCity,type HorizonData} from '../web/town/ground/distant.js'
 
 const block=(id:string):HorizonData['skyline'][string][number]=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
-const build=(data:HorizonData,flora:Parameters<typeof distantCity>[2],stream:boolean)=>distantCity(data,{u:{skyMid:colour(),night:number(),snow:number()}},flora,()=>0x847378,()=>0x3c8475,stream)
+const build=(data:HorizonData,flora:Parameters<typeof distantCity>[2],stream:boolean)=>distantCity(data,{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},flora,()=>0x847378,()=>0x3c8475,stream)
 
 test('distant neighbourhoods retain the same tree and building draw boundary across jumps',()=>{
   let canopies=0,disposed=0
@@ -146,7 +146,7 @@ test('Light preserves every triangle corner, crease and opening in a mixed skyli
   }
   function geometry(stream:boolean):BufferGeometry{
     const h=makeHorizon({skyline:{'0_0':items}},
-      {u:{skyMid:colour(),night:number(),snow:number()}},{makeTile:()=>new Group()},stream)
+      {u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},{makeTile:()=>new Group()},stream)
     h.update(96,96,new Set(),1000)
     assert.equal(h.root.children.length,1)
     const mesh=h.root.children[0]

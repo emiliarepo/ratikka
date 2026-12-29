@@ -27,6 +27,17 @@ export interface BirdPlayer {
 }
 
 export interface Sky {hour:number;season:Season;weather:Weather}
+/** What a camera shows for which hours pass in seconds, while the journey waits. */
+export interface Hours {
+  /** The journey as it is at the hour of the picture. */
+  readonly shown:Session
+  /** Whether the eye is still inside the vehicle. */
+  readonly aboard:boolean
+  /** How much of the street is still heard, from 0 to 1. */
+  readonly street:number
+  /** The picture has just been drawn. */
+  drawn?():void
+}
 const nextSpeed:Record<Flight['speed'],Flight['speed']>={Slow:'Glide',Glide:'Fast',Fast:'Slow'}
 export const birdPad:string=`<div id="joystick" data-hold="pad" aria-label="Fly"><i id="lever"></i></div>
   <div id="altitude"><button data-hold="up" aria-label="Rise">↑</button><button data-hold="down" aria-label="Descend">↓</button></div>`
@@ -46,9 +57,10 @@ export class Bird extends Flight{
   wasHidden:boolean
   returnPoint:Vector3
   node:HTMLElement
-  help:HTMLElement
+  help:HTMLElement|null
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
+  declare hours?:Hours
 
   constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
     super(app.game.pose,app.stage.city.ground,app.settings.fov,app.stage.lens.clearance)
@@ -59,12 +71,10 @@ export class Bird extends Flight{
     this.node.id='bird'
     this.node.innerHTML=controls
     document.body.append(this.node)
-    const help=this.node.querySelector('aside')
-    if(!help)throw Error('Missing flight help')
-    this.help=help
-    this.help.hidden=true
+    this.help=this.node.querySelector('aside')
+    if(this.help)this.help.hidden=true
     this.dismiss=e=>{
-      if(!(e.target instanceof Element)||!e.target.closest('[data-do="guide"],aside form'))this.help.hidden=true
+      if(this.help&&!(e.target instanceof Element&&e.target.closest('[data-do="guide"],aside form')))this.help.hidden=true
     }
     if(app.settings.touch)document.addEventListener('pointerdown',this.dismiss,true)
     requireNode('notice').hidden=true
@@ -109,7 +119,7 @@ export class Bird extends Flight{
       this.node.hidden=app.hidden=!app.hidden
       app.input.draw()
     }else if(a==='guide'){
-      this.help.hidden=!this.help.hidden
+      if(this.help)this.help.hidden=!this.help.hidden
     }else if(a==='pace'){
       this.speed=nextSpeed[this.speed]
       const pace=this.control('pace')
