@@ -1,12 +1,10 @@
 import {BufferGeometry,Color,Float32BufferAttribute,type Matrix4} from 'three'
 import type {StreetPerson} from './index.js'
 import {sides,V,type Part} from './kit.js'
-import {POLES,type Stance} from './body/pose.js'
+import {POLE,poleLean,type Stance} from './body/pose.js'
 
 /** From the bottom of a paper bag to the hand. */
 const GRIP=.415
-/** How far a walking pole leans, with its tip behind the hand. */
-const LEAN=.5
 const bags=[0xc9c3b4,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
 
@@ -82,9 +80,9 @@ export function errands(part:Part){
       }
       case 'poles':
         for(const [x,y,z] of palms){
-          const half=POLES*size/2
-          box(base,steel,x,y-half,z+half*Math.tan(LEAN),-LEAN,0,0,.018,2*half/Math.cos(LEAN),.018)
-          box(base,red,x,y,z,-LEAN,0,0,.032,.15,.032)
+          const long=POLE*size,lean=poleLean(z/size)
+          box(base,steel,x,y-long/2*Math.cos(lean),z+long/2*Math.sin(lean),-lean,0,0,.018,long,.018)
+          box(base,red,x,y,z,-lean,0,0,.032,.15,.032)
         }
         break
       case 'pulkka':

@@ -17,8 +17,8 @@ const HIP=hip[1],LEG=.88,TOE=.02
 const sides=[-1,1]
 /** Clothes with pockets for the hands. */
 const jackets:ReadonlySet<Top>=new Set<Top>(['jacket','puffer','coat','parka','raincoat','work','hoodie','uniform']),trousers:ReadonlySet<Bottom>=new Set<Bottom>(['jeans','wide','slim','shorts','work'])
-/** Height of the hands on walking poles. */
-export const POLES=1.02
+/** Length of a walking pole, and how far it leans with its tip behind a hand that is so far `back`. */
+export const POLE=1.16,poleLean=(back:number)=>.5+1.33*Math.max(0,back+.17)
 /** What a closed hand holds, out of the palm and down from the wrist, and where `reachArm` brings to a goal. */
 const FIST=[.025,.083] as const,REACHED=.051
 /** Where the palms go in metres, seen from the person: right, up and back. */
@@ -295,8 +295,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       // Things of an errand and a lead have a handle.
       curl=actor.routine||actor.dog?1.35:.5;share=reach
       if(actor.routine==='poles'){
-        // The hand goes back as fast as the body goes on, so that the pole stands still, and lifts it on the way forward.
-        goal=[s*.25*h,(POLES+.03*Math.max(0,.4+s*moving*Math.cos(gait-.3)))*h,-(.17+.24*forth)*h];elbowOut=.25
+        // The hand pushes down and back while the body goes on over the pole, which stands still, and lifts it on the way forward.
+        const back=-.17-(forth>0?.3:.15)*forth
+        goal=[s*.25*h,(POLE*Math.cos(poleLean(back))+.03*Math.max(0,.4+s*moving*Math.cos(gait-.3)))*h,back*h];elbowOut=.25
       }
     }
     else if(s===1&&air.umbrella){
