@@ -1,0 +1,125 @@
+// Two rail crossings on the same approach, with room to stop between them.
+// Every combination of spacing, speed and arrival below runs the street controller.
+// The first crossing must not lock the junction or spare the driver a new tram check.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {Route} from '../web/core/route.js'
+import {Flow} from '../web/life/traffic/flow/index.js'
+import {Tracks} from '../web/life/traffic/flow/tracks.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import {covers,Streets} from '../web/life/traffic/flow/streets.js'
+import {overlaps} from '../web/life/traffic/index.js'
+import {trainBody} from '../web/life/traffic/clearance.js'
+
+const flat={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+const way=(p:number[],rank:number)=>({p,rank,speed:40/3.6,daily:10000,oneway:false,forward:1,back:1,bridge:false,ring:false})
+const net=build([way([-900,0,0,0,900,0],4),way([0,-900,0,0,0,900],3)],[-1000,-1000,1000,1000])
+const focus={x:0,z:0},at=16.5*3600,second=-4.7
+function track(key:string,x:number){
+  return new Route(key,{length:600,first:0,last:600,points:[[x,10,-300],[x,10,300]],speed:[30,30],stops:[]})
+}
+function start(first:number){
+  const flow=new Flow(net,flat,undefined,0),route=track('2-0',second)
+  const streets=new Streets(flow,{'1-0':track('1-0',first),'2-0':route})
+  return {flow,streets,route}
+}
+const positions=[-21,-24,-27],speeds=[8,11]
+for(const hz of [15,60]){
+  test('a driver waiting before the first crossing leaves the junction free at '+hz+' Hz',()=>{
+    for(const first of positions)for(const speed of speeds)for(const delay of [3,5]){
+      const {flow,streets}=start(first)
+      const tram={uid:'one',key:'1-0',s:300,speed:0,stock:'x54' as const,doors:1}
+      streets.advance(0,[tram],focus,at)
+      assert.ok(flow.accept(0,2,'car',835,speed))
+      for(let i=1;i<=42*hz;i++){
+        const t=i/hz
+        if(t===delay)assert.ok(flow.accept(32,7,'car',860,4))
+        if(t>26){tram.doors=0;tram.speed=Math.min(8,tram.speed+1.2/hz);tram.s+=tram.speed/hz}
+        streets.advance(1/hz,[tram],focus,at+t)
+        const cars=flow.visible(at+t,0,0),car=cars.find(a=>a.id===2)!
+        if(cars.length===2)assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+        if(t<26){
+          assert.ok(car.x+2.25<first-1.35)
+          assert.equal(flow['held'][0],-1,'the stopped tram excludes even a one-tick junction grant')
+        }
+        if(t===delay+19)assert.ok(cars.some(a=>a.id===7&&a.z>10),JSON.stringify({first,speed,delay}))
+        if(t===42)assert.ok(car.x>10)
+      }
+    }
+  })
+  test('after a delay a driver still checks the moving tram at the second crossing at '+hz+' Hz',()=>{
+    for(const first of positions)for(const speed of speeds)for(const arrival of [17,18,19,20,28]){
+      const {flow,streets,route}=start(first)
+      const tram={uid:'two',key:'2-0',s:300-8*arrival,speed:8,stock:'x54' as const}
+      const {spec}=trainBody(route,tram.s,tram.stock),half=spec.lengths.reduce((sum,h)=>sum+h)/2
+      const rider={id:89,x:first-5,z:1.675,y:10,h:1,w:.38,speed:0,tx:1,tz:0,cycle:true}
+      streets.advance(0,[tram],focus,at)
+      assert.ok(flow.accept(0,2,'car',835,speed))
+      for(let i=1;i<=32*hz;i++){
+        const t=i/hz
+        tram.s+=8/hz
+        streets.others=t>=1.2&&t<10.5?[rider]:[]
+        streets.advance(1/hz,[tram],focus,at+t)
+        const [car]=flow.visible(at+t,0,0)
+        if(t===10)assert.ok(car.speed<.05&&car.x<first)
+        if(Math.abs(car.x-second)<5){
+          // The entire tram and the same 14 m ahead of the nose as on a single crossing.
+          const swept={x:second,y:10,z:tram.s-300+7,tx:0,tz:1,h:half+7,w:spec.width/2}
+          assert.ok(!overlaps(covers(car)[0],swept),JSON.stringify({first,speed,arrival,t}))
+        }
+        if(t===32||arrival===28&&t===21)assert.ok(car.x>10,'the driver uses a clear gap')
+      }
+    }
+  })
+}
+
+test('a clear approach keeps moving across both tracks',()=>{
+  for(const first of positions){
+    const {flow,streets}=start(first)
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',835,11))
+    const grants=new Set<number>()
+    for(let i=1;i<=70;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      assert.ok(car.speed>=10,'no repeated braking for a clear crossing')
+      if(flow['held'][0]>=0)grants.add(flow['won'][0])
+    }
+    assert.equal(grants.size,1,'an uninterrupted crossing keeps its place in the grant order')
+  }
+})
+
+// Two lanes merge before a short block crossed by rails. The drivers need the
+// same exit when the block has no stopping room. Try both processing orders.
+test('the driver who reserved the exit gets through the merge',()=>{
+  let reservedWaits=0
+  const main=(p:number[],forward=1)=>({...way(p,4),oneway:true,forward,back:0,daily:30000})
+  const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
+  for(const length of [23,30,36])for(const offset of [0,3]){
+    const roads=[main([-900,0,0,0],2),main([0,0,length,0]),main([length,0,900,0]),{...main([length,-900,length,0]),rank:2}]
+    const net=build(roads,[-1000,-1000,1000,1000],true,[platform])
+    const x=length/2+offset
+    for(const a of [865,875,880])for(const b of [869,877,881])for(const v of [3,7,10])for(const w of [3,7])for(const reverse of [false,true]){
+      const flow=new Flow(net,flat,undefined,0)
+      flow.delays=new Map()
+      flow.tracks=new Tracks([{key:'1-0',x:[x,x],z:[-100,100],y:[10,10],s:[0,200]}])
+      flow.advance(at,0,0)
+      const starts=[[0,2,a,v],[2,7,b,w]]
+      for(const [lane,id,s,speed] of reverse?starts.reverse():starts)assert.ok(flow.accept(lane,id,'car',s,speed))
+      let stopped=0
+      for(let i=1;i<=300;i++){
+        flow.advance(at+i/10,0,0)
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,2)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),'cars touched at the merge')
+        for(const {id,by} of flow.waits()){
+          if(by===(id===2?7:2)&&flow.delays.get(id)?.why.startsWith('reserved turn'))reservedWaits++
+        }
+        if(cars.every(car=>car.x>length+8))break
+        stopped=cars.every(car=>car.speed<.05)?stopped+1:0
+        assert.ok(stopped<200&&i<300,JSON.stringify({length,x,a,b,v,w,reverse,stopped}))
+      }
+    }
+  }
+  assert.ok(reservedWaits>0,'the ride check sees drivers stopped by an exit reservation')
+})

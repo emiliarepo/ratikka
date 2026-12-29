@@ -236,8 +236,19 @@ export class Flow{
     // A turn number can be reused for an unrelated junction after unloading.
     // Cancel its reservation while it still belongs to the old junction.
     const driver=this.claims.get(k)
-    if(driver!==undefined)this.drop(driver)
+    if(driver!==undefined){
+      // A driver already in the junction keeps it until the rear clears.
+      const t=this.held[driver]
+      if(t>=0&&this.source[t]===this.cars.link[driver])this.release(driver)
+      this.drop(driver)
+    }
     for(let i=this.head[k];i>=0;){const b=this.behind[i];this.remove(i);i=b}
+    // An approach may stay loaded after its turn has gone. Release its
+    // grant before the same number is given to another junction.
+    if(this.users[k])for(let i=0;i<this.high;i++)if(this.held[i]===k){
+      if(this.cars.link[i]===this.source[k])this.drop(i)
+      this.release(i)
+    }
     const size=2**Math.ceil(Math.log2(Math.max(4,this.links.count[k]+1))),row=this.blocks.get(size)
     if(row)row.push(this.links.first[k])
     else this.blocks.set(size,[this.links.first[k]])
@@ -1143,6 +1154,9 @@ export class Flow{
     }
     const zones=new Set([...row,...joins].map(r=>r.zone.id))
     if(t>=0)for(const id of zones)firm.add(id)
+    // A turn granted inside braking distance of the previous crossing must
+    // remember that permission too. Slowing down can make it revocable again.
+    if(t>=0&&had)for(const z of over(a))if(z.from<at-1&&z.from>c.s[i]+h-.5&&had.zones.has(z.id))zones.add(z.id)
     // What is left of the way they are on already stays theirs.
     if(had?.firm.size&&(t<0||had.start!==t)&&!this.over(i,had)){
       for(const z of had.firm){zones.add(z);firm.add(z)}
@@ -1268,27 +1282,27 @@ export class Flow{
     this.barred[i]=3
     return false
   }
-  // The same for tracks away from the junction ahead, on this lane or just beyond this turn. Gives how hard to brake for them.
+  // Check a crossing on the approach before asking for the junction. Until the
+  // driver commits to it, only the crossing itself can reserve a turn beyond it.
   private tracksAhead(i:number){
     const c=this.cars,l=this.links,k=c.link[i],on=this.kind[k]===TURN?this.goal[k]:k,h=c.half[i],v=c.v[i]
     const zones=this.under(i,on)
-    if(!zones.length)return 0
+    if(!zones.length)return false
     const front=c.s[i]+h-(on===k?0:l.length[k]),plan=this.plans.get(i),brakes=v*v/3.4+.6
     const zone=zones.find(z=>z.from>front-.5&&!(plan?.zones.has(z.id)&&(plan.firm.has(z.id)||z.from-front<brakes)))
-    if(!zone)return 0
+    if(!zone)return false
     const stop=l.length[on]-this.ends(on,h),d=Math.min(zone.from,stop)-front
-    if(zone.from>=stop-1&&on===k)return 0
-    if(d>brakes+v*.6+7||this.crosses(i,d-.6,Math.min(zone.from,stop)-.6,-1))return 0
-    if(plan?.zones.has(zone.id))this.drop(i)
-    // A driver stopped short of an earlier crossing cannot use the
-    // reserved turn yet. Don't keep a bus in front of a tram on the
-    // strength of that reservation. Reapply once this crossing clears.
-    else if(plan?.behind.size&&v===0&&d>brakes&&plan.start>=0&&
-      this.held[i]===plan.start&&this.source[plan.start]===k&&!this.shares(i)){
+    if(zone.from>=stop-1&&on===k||d>brakes+v*.6+7)return false
+    // Braking can bring an earlier crossing back into the decision. Give up
+    // the downstream grant together with its plan before replacing either.
+    if(on===k&&this.held[i]>=0&&this.source[this.held[i]]===k){
       this.release(i)
       this.drop(i)
     }
-    return term(v,d-.6,0)
+    if(this.crosses(i,d-.6,Math.min(zone.from,stop)-.6,-1))return d>=brakes
+    if(plan?.zones.has(zone.id))this.drop(i)
+    c.brake[i]=term(v,d-.6,0)
+    return true
   }
   // How long the first car on the way to a turn puts up with a better one going first.
   private patience(j:number,t:number,main:number){return 12+(this.id[j]&7)+Math.min(12,this.level[main]-this.level[t])}
@@ -1343,7 +1357,9 @@ export class Flow{
       // Never rely on their predicted departure to enter a turn over rails.
       const d=Math.max(0,rest+this.first[t][n])
       const by=this.under(i,t).length?0:(Math.sqrt(v*v+4*d)-v)/2-1.5
-      if(this.crossing(clash[n],this.past[t][n],by)>=0){
+      const driver=this.crossing(clash[n],this.past[t][n],by)
+      if(driver>=0){
+        this.delays?.set(this.id[i],{why:'conflicting crossing before turn '+t,by:this.id[driver]})
         // Somebody stands there. The others need not wait for this one.
         if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
         return false
@@ -1532,7 +1548,8 @@ export class Flow{
     if(own>=0&&own!==k&&this.source[own]!==k&&(this.goal[own]!==k||c.s[i]>half+1.2))this.release(i)
     const rem=l.length[k]-c.s[i],lap=this.kind[k]===LANE?this.ends(k,half):0
     let first=c.ahead[i]<0
-    if(rem-Math.max(this.early[k],lap,this.zone[k])>v*4.5+45){c.brake[i]=this.tracksAhead(i);return}
+    const earlier=this.tracksAhead(i)
+    if(rem-Math.max(this.early[k],lap,this.zone[k])>v*4.5+45)return
     let press=0,dist=rem,cur:number
     if(this.kind[k]===TURN){
       cur=this.goal[k]
@@ -1550,7 +1567,7 @@ export class Flow{
         // A driver already on a long crossing has to finish it.
         if(!this.leaves(i,k)||lap>0&&this.zones[k].some(z=>!z.along&&z.from>c.s[i]+half&&z.to>l.length[k]-lap))
           press=term(v,rem-half-.8-lap,0)
-        c.brake[i]=press
+        c.brake[i]=Math.max(press,c.brake[i])
         return
       }
       if(this.merge[cur])press=this.zip(i,cur,rem)
@@ -1583,7 +1600,7 @@ export class Flow{
             const stuck=wait>14+(this.id[i]&7)&&(blocked&&(blocked!==2||wait>45)||this.circle(k)&&this.full(i,this.goal[cur]))
             if(urgent||stuck)cur=this.detour(i,k,cur)
           }
-          if(this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
+          if(!earlier&&this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
           else press=Math.max(press,term(v,rest,0))
         }
       }
@@ -1606,7 +1623,7 @@ export class Flow{
       if(this.kind[cur]===LANE&&dist>horizon)break
       cur=this.kind[cur]===TURN?this.goal[cur]:this.following(i,cur)
     }
-    c.cap[i]=cap;c.brake[i]=Math.max(press,this.tracksAhead(i))
+    c.cap[i]=cap;c.brake[i]=Math.max(press,c.brake[i])
   }
   // How far a car that left a lane by another turn is past its end, while its
   // rear is still in the way of whoever takes this one.
@@ -1674,9 +1691,9 @@ export class Flow{
         if(this.goalOf(j)!==u)continue
         if(granted&&!this.owns(j,u)){
           if(this.clash[u].includes(t))continue
-          // The other lane must wait for a tram. Do not make the car
-          // blocking that tram yield to the stopped lane or its queue.
-          if(this.barred[j]===2&&c.v[j]<.05&&!bound(j,u,d)&&this.trams.some(q=>q.queuedBehind===this.id[i]))break
+          // A stopped queue outside the merge may itself be waiting
+          // for this grant. Only a driver who can still enter competes.
+          if(c.v[j]<.05&&!bound(j,u,d))break
         }
         see(j,u,d,credit)
       }
@@ -1922,10 +1939,14 @@ export class Flow{
       if(c.link[i]<0||c.v[i]>.05)continue
       const u=c.ahead[i],queued=u>=0&&c.s[u]-c.s[i]-c.half[u]-c.half[i]<4
       const other=queued?undefined:this.meets(i)
-      const by=queued?this.id[u]:other?.uid??other?.id
-      if(by===undefined)continue
+      // A refused turn can stop a driver before any body is in the way.
+      // Count the decision on this tick, never a guess about a distant queue.
+      const id=this.id[i],body=other&&this.room<=standing+.5?other.uid??other.id:undefined
+      const decision=this.delays?.get(id)
+      const by=queued?this.id[u]:body??this.waitingForCycle.get(id)??decision?.by
+      if(by===undefined||by===id)continue
       pose(this.links,c.link[i],c.s[i],this.spot,0)
-      yield {id:this.id[i],by,wait:this.wait[i],x:this.spot[0],z:this.spot[2]}
+      yield {id,by,wait:this.wait[i],x:this.spot[0],z:this.spot[2],reason:by===decision?.by?decision.why:undefined}
     }
   }
   private move(){

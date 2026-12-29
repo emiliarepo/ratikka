@@ -1,0 +1,34 @@
+[
+  {
+    "name": "a driver takes the junction before securing the approach crossing",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (!earlier && this.held[i] < 0 && ready",
+    "to": "if (this.held[i] < 0 && ready",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver waiting before the first crossing"
+  },
+  {
+    "name": "a delayed driver keeps the turn when replacing the crossing permit",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (on === k && this.held[i] >= 0 && this.source[this.held[i]] === k)",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "after a delay a driver still checks the moving tram"
+  },
+  {
+    "name": "the turn loses the earlier crossing inside braking distance",
+    "file": "life/traffic/flow/index.js",
+    "from": "z.from < at - 1 && z.from > c.s[i] + h - .5 && had.zones.has(z.id)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a clear approach keeps moving"
+  },
+  {
+    "name": "a driver holding the only exit yields to a stopped queue outside the merge",
+    "file": "life/traffic/flow/index.js",
+    "from": "c.v[j] < .05 && !bound(j, u, d)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "the driver who reserved the exit gets through the merge"
+  }
+]

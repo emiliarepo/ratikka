@@ -509,23 +509,76 @@ test('a car stays before the rails when '+(shared?'shared track':'a crossing')+'
   assert.ok(flow.visible(at+26,0,0)[0].x>65)
 })
 
-test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
-  const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
-    ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
+function streamingJunction(direct=false){
+  const approach=direct?road('Main','secondary',CARS,[[-900,0],[0,0]]):
+    road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]])
+  const roads=[approach,...(direct?[0]:[0,260]).map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
     road('Other','residential',CARS,[[-515,-900],[-515,90],[-515,900]]),
     road('Other','residential',CARS,[[-900,90],[-515,90],[-450,90]])]
+  return new Flow(net(roads),flat,undefined,0)
+}
+
+test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
   const route=line('1-0',[[0,-300],[0,1.675],[280,1.675]],[0,580])
-  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
-  const focus={x:0,z:0}
-  streets.advance(.1,[],focus,at)
-  assert.ok(flow.accept(0,34,'car',866,5))
-  for(let i=1;i<=400;i++){
-    // Move the far junction out of range while the car is entering the shared lane.
-    focus.x=-28*Math.max(0,Math.min(i-30,75-i,10))
-    streets.advance(.1,[],focus,at+i/10)
+  for(const start of [0,5,10,15,20,25,30]){
+    const flow=streamingJunction(),focus={x:0,z:0}
+    const streets=new Streets(flow,{'1-0':route,'2-0':line('2-0',[[-1.5,-300],[-1.5,300]],[])})
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,34,'car',866,5))
+    for(let i=1;i<=480;i++){
+      // Unload the far exit before or during the turn. On the approach
+      // the driver still has to check a tram that comes into range.
+      focus.x=-28*Math.max(0,Math.min(i-start,start+45-i,10))
+      const tram={key:'2-0',uid:'two',speed:8,stock:'x54' as const,s:300-8*(6.4-i/10)}
+      streets.advance(.1,start<=20&&i>start+10?[tram]:[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      if(start<=20&&i<=85)assert.ok(car.x < -5.1,JSON.stringify({start,i,x:car.x}))
+    }
+    const [car]=flow.visible(at+48,260,0)
+    assert.ok(car.z < -50)
   }
-  const [car]=flow.visible(at+40,260,0)
-  assert.ok(car.z < -50)
+})
+
+test('reusing the granted turn itself cannot debit the new junction',()=>{
+  const flow=streamingJunction(true),streets=new Streets(flow,{'1-0':line('1-0',[[-1.5,-300],[-1.5,300]],[])})
+  streets.advance(.1,[],{x:0,z:0},at)
+  assert.ok(flow.accept(0,34,'car',866,5))
+  for(let i=1;i<=10;i++)streets.advance(.1,[],{x:-55*i,z:0},at+i/10)
+  const users:Int32Array=flow['users']
+  assert.ok(users.every(count=>count>=0))
+  assert.equal(flow['plans'].size,0)
+})
+
+// The regional controller treats a lane on the opposing track as one long crossing.
+test('a queue stays off an oncoming tram’s track until the whole vehicle can leave',()=>{
+  const roads=[road('Main','secondary',CARS|BUSES,[[-900,0],[900,0]])],focus={x:0,z:0}
+  for(const length of [10,16,39]){
+    const x=length/2,z=1.675
+    const route=line('1-0',[[300,32],[x+36,32],[x,z],[-x,z],[-x-36,32],[-300,32]],[])
+    const entry=300-(x+36)+Math.hypot(36,32-z)
+    for(const type of ['car','bus'] as const)for(const speed of [3,8])for(const arrival of [4,8,12,23])for(const second of [false,true]){
+      const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+      const tram={key:'1-0',uid:'one',stock:'x54' as const,s:entry-8*arrival,speed:8}
+      streets.advance(.1,[tram],focus,at)
+      assert.ok(flow.accept(0,1,type,820,speed))
+      if(second)assert.ok(flow.accept(0,2,'car',800,speed))
+      for(let i=1;i<=600;i++){
+        tram.s+=.8
+        streets.advance(.1,[tram],focus,at+i/10)
+        const cars=flow.visible(at+i/10,0,0),{parts,spec}=trainBody(route,tram.s,tram.stock)
+        assert.equal(cars.length,second?2:1)
+        assert.ok(streets.room(tram)>=1+tram.speed**2/2,'the tram keeps its speed')
+        if(second)assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+        for(const car of cars){
+          const box=covers(car)[0]
+          if(Math.abs(car.x)<x+box.h)assert.ok(car.speed>=.05,'no queue on the track')
+          for(const [j,p] of parts.entries())assert.ok(!overlaps(box,{...p,tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw),h:spec.lengths[j]/2,w:spec.width/2}))
+        }
+        if(cars.every(car=>car.x>x+15))break
+        assert.ok(i<600,JSON.stringify({length,type,speed,arrival,second}))
+      }
+    }
+  }
 })
 
 test('a bus can clear the tracks while the opposite tram waits for departure',()=>{
