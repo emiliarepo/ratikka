@@ -215,7 +215,7 @@ def test_tree_on_sett_separator_survives_a_cell_centred_on_the_cycleway():
     trees = [Feature(f't{i}', Point(x, 2), {}) for i, x in enumerate(positions)]
     city = SimpleNamespace(streets=Layer([street, separator]), trees=Layer(trees), nodes=Layer([]), surfaces=Layer([]))
     plants = [[round(x, 2), 2., 2., 9., 'maple', i, f't{i}'] for i, x in enumerate(positions)]
-    generated = [plants[0][:6], [*plants[0][:6], 'outer-row-w1-0']]
+    generated = [plants[0][:6], [*plants[0][:6], 'outer-row-w1-0'], [*plants[0][:6], 'niemi-knoll-0']]
     for factor in (1, 3):
         surface = np.full((T*factor+2,)*2, ASPHALT_CYCLE, np.uint8)
         assert filter_paved_plants(plants + generated, surface, 0, 0, factor, city) == plants[:3]
@@ -276,6 +276,7 @@ def test_placement_grid_only_excludes_the_generated_row_at_a_verge(monkeypatch):
     assert [f.id for f in site.generate_trees()] == ['t1']
     assert [p[6] for p in site.plants[0, 0]] == ['t1']
     assert site.city.counts['removed_tree'] == 3
+    assert site.city.counts['mapped_trees_on_traffic'] == 1
 
 
 def test_repainting_drops_the_contact_shadow_of_a_removed_tree(monkeypatch):

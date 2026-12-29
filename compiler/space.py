@@ -393,23 +393,25 @@ class Space:
         zz = np.rint(coords[:,1]).astype(int)-Z0
         xx = np.rint(coords[:,0]).astype(int)-X0
         ok = ~self.forbid[zz,xx]
-        for i, f in enumerate(candidates):
-            if ok[i]:
-                ok[i] = (not blocks_trunk(self.city, f.g) if mapped_tree(f.id) else
-                         self.ground[zz[i], xx[i]] not in NO_PLANTS)
         heights = self.city.land.height(coords)
         wet = sh.contains_xy(sh.union_all([f.g for f in self.city.land.sea]),*coords.T)
         keep = []
-        for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
+        on_traffic = 0
+        for f,(x,z),y,valid,material in zip(candidates,coords,heights,ok&~wet,self.ground[zz,xx]):
             if (not valid or y<.39 or self.city.corridor.blocks_way((x,z)) or self.city.buildings.touches(f.g,.6) or
                     self.city.tracks.touches(f.g,3.05) or rails.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
-                self.city.counts['removed_tree']+=1
                 continue
-            # A surveyed street tree may sit in a grating in a pedestrian zone.
-            # Check for other surveyed trunks before adding terrestrial extras.
+            if mapped_tree(f.id):
+                if blocks_trunk(self.city, f.g):
+                    on_traffic += 1
+                    continue
+            elif material in NO_PLANTS:
+                continue
             keep.append(f)
             self.plants[tile_key(x,z)].append([round(x,2),round(float(y),2),round(z,2),
                                                  tree_height(f),tree_kind(f),digest(f.id),f.id])
+        self.city.counts['removed_tree'] += len(candidates) - len(keep)
+        self.city.counts['mapped_trees_on_traffic'] = on_traffic
         self.city.counts['registered_trees'] = len(keep)
         return Layer(keep)
 

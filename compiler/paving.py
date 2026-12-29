@@ -65,8 +65,8 @@ TREE_MARGIN = .30  # Survey uncertainty at the edge of a lane, in metres
 
 
 def mapped_tree(key):
-    # The tree register and OSM nodes are measured. Generated avenue rows also have IDs.
-    return key.startswith(('t', 'n'))
+    # Register trees and OSM nodes have numeric IDs. Generated rows include niemi-*.
+    return key.startswith(('t', 'n')) and key[1:].isdigit()
 
 
 def blocks_trunk(city, trunk):
