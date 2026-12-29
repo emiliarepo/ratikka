@@ -1155,7 +1155,16 @@ export class Session{
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous){
-      if(this.pace>.05&&!this.aside.active)for(const t of this.others)if(!isScenery(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
+      if(this.pace>.05&&!this.aside.active&&this.ground){
+        const target={...this.walker}
+        for(const t of this.others)if(!isScenery(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,target,previous)
+        const dx=target.x-this.walker.x,dz=target.z-this.walker.z
+        if((dx||dz)&&!this.ground.move(this.walker,dx,dz)){
+          this.walker.x=previous.x
+          this.walker.y=previous.y
+          this.walker.z=previous.z
+        }
+      }
       this.stepAside(this.walker,previous,dt)
       const entry=this.pace>.05&&!this.aside.active?this.boardable():null
       if(entry&&!entry.parked&&!isScenery(entry.stock)){
