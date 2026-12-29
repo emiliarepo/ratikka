@@ -1231,6 +1231,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     // A wall near the pavement sees little open sky. The side facing
     // away from the sun receives warm light from the opposite frontage.
     // Apply this after the trim and plinth, leaving emitted light alone.
+    // Where the grid of bounced light knows all this, a wall must not guess, or it outshines its own trim.
+    const guessed=one.sub(u.bounced)
     const diffuseSky=smoothstep(.65,.94,u.cloud).mul(smoothstep(-.05,.16,sunDir.y)).toVar()
     const daylight=sunBright.mul(smoothstep(-.02,.18,sunDir.y)).toVar()
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
@@ -1240,13 +1242,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
     // A low sun reaches over the opposite roof before it reaches the shopfronts.
     const upper=smoothstep(.97,4.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
-    wall.mulAssign(mix(.54,1.54,skyView).sub(1).mul(diffuseSky).add(1))
+    wall.mulAssign(mix(.54,1.54,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
-    wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
-    wall.mulAssign(vec3(1.26,.71,.22).mul(upper).add(1))
-    // The grid of bounced light knows all this better.
-    const guessed=one.sub(u.bounced)
+    wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).mul(guessed).add(1))
+    wall.mulAssign(vec3(1.26,.71,.22).mul(upper).mul(guessed).add(1))
     wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade.mul(guessed)).mul(one.sub(foot.mul(deep?.14:.39))))
     if(deep)wall.mulAssign(mix(skywards(relief),1,glassShare))
     if(deep){

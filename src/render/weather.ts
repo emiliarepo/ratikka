@@ -169,8 +169,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
   daylit:number(),
-  /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
-  bounced:number(),unaided:number(),
+  /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
+  bounced:number(),
+  /** The clear day of a level without that grid. */
+  unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
@@ -337,7 +339,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=lighting?1-sunset:0
-      u.bounced.value=lighting?.eye?clearDay:0
+      u.bounced.value=lighting?.eye?smooth((h+.06)/.2):0
       u.unaided.value=lighting?.eye?0:clearDay*strength
       // An eye closes before a bright sky. Without one hold the sky back from the street, as a graduated filter does.
       u.held.value.setHex(0xffffff).lerp(HELD,u.unaided.value)

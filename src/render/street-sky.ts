@@ -1,5 +1,5 @@
 import {DataTexture,LinearFilter} from 'three'
-import {abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {If,abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
@@ -10,6 +10,8 @@ export interface Block {
   house?:{userData:{skyline?:Float32Array;walls?:Uint8Array;planes?:Uint8Array}}|null
 }
 type V3=Node<'vec3'>
+/** The height of the sun below which the sky counts for nothing beside the lamps. */
+const DUSK=-.06
 // Four metres to a sample, matching the roof raster. Twelve extra cells
 // on each side let the last street see houses beyond the light map.
 const SIZE=96,PAD=12,SIDE=SIZE+2*PAD
@@ -146,7 +148,10 @@ export function streetSky(){
 
 /** Change only skylight. Direct sun, lit windows and street lamps keep their colour. */
 export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
-  return streetLight(u,p,normal).fill
+  const fill=vec3(1).toVar()
+  // The grid of bounced light already knows the houses, and at night there is nothing to share out.
+  If(u.bounced.lessThan(1).and(u.sunDir.y.greaterThan(DUSK)),()=>{fill.assign(streetLight(u,p,normal).fill)})
+  return fill
 }
 
 /** Keep the roof opening before the wall shading curve saturates in deep shade. */
@@ -163,7 +168,7 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   // publishing a new origin cannot switch the light on a whole block.
   const away=abs(p.xz.sub(cameraPosition.xz)).toVar()
   const coverage=smoothstep(84,136,max(away.x,away.y)).oneMinus().toVar()
-  const reach=coverage.mul(smoothstep(-.06,.14,u.sunDir.y))
+  const reach=coverage.mul(smoothstep(DUSK,.14,u.sunDir.y))
   // Upper storeys see the bright part of the sky. Near the pavement
   // a sun-facing wall across the street returns a warmer band of light.
   const open=normal?vec3(1.76,1.82,1.93):vec3(1.34,1.31,1.28)
@@ -182,7 +187,6 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const wide=normal?vec3(2.07,1.31,.77):vec3(1.15,.97,.82)
   const plain=mix(wide,normal?vec3(1.35,.855,.555):vec3(1.22,.89,.59),smoothstep(.06,.57,blocked))
   const fill=mix(shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected),plain,u.unaided)
-  // The grid of bounced light already knows the houses. On a clear day leave it to that.
   return {fill:mix(mix(vec3(1),wide,u.unaided),fill,reach.mul(u.bounced.oneMinus())),visible:t.r.mul(coverage).oneMinus()}
 }
 
