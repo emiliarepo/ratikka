@@ -13,13 +13,13 @@ gh workflow run map-checks.yml -f city=REVISION -f accept='bw1 bw2'   # houses t
 
 ## What it does
 
-1. **The first look** takes about three minutes. When a tile or a house of the other city is gone, nothing else runs. `scripts/regional_bake.py` looks for the same right after compiling, and stops there. The first look also runs `qa/tile_edges.py`, `qa/bridge_room.py`, `qa/walls_beside_tracks.py` and `qa/streets_on_rails.py`, whose finds go into the report.
+1. **The first look** takes about three minutes. It stops if a tile or house disappears or if `qa.wall_feet` finds a new spike beside a retaining wall. Every 25 cm along the wall, the check compares the walking triangles from 36 cm to 2 m out on the low side. A raised point more than 40 cm above the lowest point on that section fails if it was within 40 cm before. Only sections wholly inside the tile count. `scripts/regional_bake.py` looks for the same right after compiling, and stops there. The first look also runs `qa/tile_edges.py`, `qa/bridge_room.py`, `qa/walls_beside_tracks.py` and `qa/streets_on_rails.py`, whose finds go into the report.
 2. **Each check measures each city** in a job of its own.
 3. **The report** compares the results and stands on the page of the run. It fails when something needs a look. That is not always a fault, so explain every one or fix it.
 
 | Job | Runs | Worse when |
 | --- | --- | --- |
-| first look | the five above | something is lost, or a script fails |
+| first look | the six above | something is lost, or a script fails |
 | `network` | `qa/network.mjs` | it fails with something the other city does not have |
 | `service` | `qa/ajot.mjs` | the same |
 | `house-cuts` | `scripts/house_cuts.py` | the same |

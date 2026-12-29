@@ -162,8 +162,6 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 For a mapped retaining wall that turns a corner, the survey must show a continuous drop along at least a third of the line. Looking up to 6 m out on both sides must confirm the same two shelves over at least two thirds. Compare with the ground without the return. Keep the old tile if the change moves a tile edge, blocks a way or leaves a new peak, dip or exposed steep face over a metre high or 2.1 m long.
 
-The final fit against the wall keeps each mapped way and the 30 cm width of the wall face beside it. A triangle can carry the last stride even if its corner lies just outside the path. Where a mapped bridge has no separate deck, keep its ground along the span as well as at both landings.
-
 For short returns, sample the finished ground at both faces every 10 cm. Omit a new wall when the median rise is below 30 cm. If a shallow bank leaves the coping high above the rear shelf, bring the coping down to the actual ground and omit the rail. A wall supporting a fitted stair keeps the two landing heights.
 
 ## Rock and steep banks
