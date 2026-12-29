@@ -1426,7 +1426,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowPaused=game.paused&&!city.changingStreets
       shadowSkipped=0
     }else shadowSkipped++
-    passingGlass(game.walking||isTrain(game.stock)?undefined:fleet.player,fleet.visible,settings.season==='winter')
+    passingGlass(game.walking||isTrain(game.stock)?undefined:fleet.player,fleet.visible)
     tramLamps.length=0
     const beam=ctx.night>.04?Math.max(ctx.night,rainfall(ctx)*.55):0
     const lampmap=level.compact&&level.shadows&&!passes
