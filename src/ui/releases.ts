@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.5.1',
+    date:'2026-12-29',
+    notes:[
+      'On an iPhone the game uses less graphics memory in busy streets, and the picture answers sooner to what you do.',
+      'On clear days, small wisps of cloud drift across a bluer sky.',
+      'At noon, light reflected from tall buildings brings out the road and shopfronts in narrow streets.',
+      'Dry roads show pale wheel paths, darker patches, sealed cracks and grit along the kerb.',
+      'Grass wears down to straw and earth along streets and park paths, and planting beds have soil between the plants.',
+      'Tram stops have staggered paving with a darker row of stone beside the warning ribs, and the pale arc in tram windows is gone.'
+    ]
+  },
+  {
     version:'3.5.0',
     date:'2026-12-29',
     notes:[
