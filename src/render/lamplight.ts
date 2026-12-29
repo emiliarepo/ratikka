@@ -249,7 +249,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   /** Draw the pools around the eye. Call it outside other passes. */
   function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){
     const eye=camera.position
-    darkCar()
+    darkCar(ctx.below)
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true

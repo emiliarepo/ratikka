@@ -179,8 +179,8 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const reflected=vec3(1.33,1.29,1.18).mul(noon)
   // On a clear day the sky has its real strength. A wall sees half of it at most, and the sunlit street and the
   // houses opposite in place of the rest. So its shade is warmer than that of open ground, as the grid finds it too.
-  const wide=normal?vec3(1.55,1.04,.68):vec3(1.1,.97,.85)
-  const plain=mix(wide,normal?vec3(1,.67,.47):vec3(.98,.76,.56),smoothstep(.06,.57,blocked))
+  const wide=normal?vec3(2.07,1.31,.77):vec3(1.15,.97,.82)
+  const plain=mix(wide,normal?vec3(1.35,.855,.555):vec3(1.22,.89,.59),smoothstep(.06,.57,blocked))
   const fill=mix(shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected),plain,u.unaided)
   // The grid of bounced light already knows the houses. On a clear day leave it to that.
   return {fill:mix(mix(vec3(1),wide,u.unaided),fill,reach.mul(u.bounced.oneMinus())),visible:t.r.mul(coverage).oneMinus()}

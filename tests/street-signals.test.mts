@@ -64,6 +64,6 @@ test('signals stand at every signalled crossing, clear of the trams and of the w
     }
     for(const s of roadside.signals)arrows+=s.trams.length
   }
-  // A few have no firm ground beside them where a post could stand.
-  assert.ok(crossings>20&&signals>crossings*.85&&arrows>10,`${signals} of ${crossings} crossings, ${arrows} heads for trams`)
+  // A few have no street on the map, or no firm ground on either side of them.
+  assert.ok(crossings>20&&signals>crossings*.9&&arrows>10,`${signals} of ${crossings} crossings, ${arrows} heads for trams`)
 })
