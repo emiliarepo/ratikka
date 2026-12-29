@@ -210,7 +210,7 @@ const saloon=seen((sum,light)=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
       const under=below.mul(smoothstep(.32,.68,abs(p.x)))
       sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      const beams=rgb.mul(vec3(2.9,2.38,1.64).mul(windowLight()).add(vec3(1.5,1.16,.79).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
+      const beams=rgb.mul(vec3(2.9,2.38,1.64).mul(windowLight()).add(vec3(2.7,2.09,1.42).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
       // White panels keep their joints in the sun.
       sum.addAssign(beams.div(beams.mul(.3).add(1)))
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()

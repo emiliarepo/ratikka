@@ -152,7 +152,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const wiped=grain(vec2(at.x.mul(1.7).add(at.y.mul(2.6)),at.y.mul(58).sub(at.x.mul(37)))).toVar()
     const smear=touched.mul(wiped.mul(.8).add(.35)).add(smoothstep(.55,1,wiped).mul(.13)).toVar()
     if(fine)smear.addAssign(step(.988,speck(floor(at.mul(330)))).mul(.35).mul(one.sub(smoothstep(.0015,.004,pixel))))
-    const spread=ahead.pow(24).mul(.62).add(ahead.pow(4).mul(.11))
+    const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })
   // What the glass gives must fit through what it hides, or a lamp could not be brighter than a wall.
