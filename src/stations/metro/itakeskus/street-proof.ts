@@ -131,7 +131,7 @@ function vestibuleSigns(group:Group,x:number,out:number,back:number){
     p.fillStyle='#fffcf4';p.fillRect(0,152,1024,152)
     signSymbol(p,'M',0,152,152,152)
     signSymbol(p,'→',872,152,152,152)
-    p.fillStyle='#162c40';p.font='bold 74px Arial';p.fillText('Metro   Tunnelbana',181,231,663)
+    p.fillStyle='#162c40';p.font='bold 74px Arial';p.fillText('Metro',181,231,663)
     p.fillStyle='#576e76';p.fillRect(0,304,1024,592)
     p.textAlign='center';p.textBaseline='alphabetic'
     function wordmark(x:number,y:number,scale:number){

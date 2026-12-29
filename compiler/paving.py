@@ -8,7 +8,8 @@ from collections import Counter
 import shapely as sh
 
 from .geo import Feature, Layer
-from .layout import ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE,
+                     ROAD, ROADSETTS, SETT, STONE, TRAM, municipal)
 
 BANDS = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE)
 THIN = .25   # A band narrower than this joins what lies beside it
@@ -56,6 +57,49 @@ def bands(surfaces):
             counts['wide_bands'] += 1
         out.append(f)
     return Layer(out), counts
+
+
+TRAFFIC = (ROAD, CAST_ROAD, ROADSETTS, CYCLE, ASPHALT_CYCLE)
+PAVED_PLANT_EXCLUDED = (*TRAFFIC, TRAM)
+TREE_MARGIN = .30  # Survey uncertainty at the edge of a lane, in metres
+
+
+def mapped_tree(key):
+    # Register trees and OSM nodes have numeric IDs. Generated rows include niemi-*.
+    return key.startswith(('t', 'n')) and key[1:].isdigit()
+
+
+def blocks_trunk(city, trunk):
+    """Keep measured trunks at the verge. Compare the point before centimetre packing."""
+    nearby = city.streets.near(trunk, SHADE)
+    if any(f.get('alatyyppi') == GRATE for f in nearby):
+        return False
+    survey = [(f, material) for f in nearby if f.g.covers(trunk) and (material := municipal(f)) is not None]
+    if survey:
+        if any(material not in TRAFFIC for _, material in survey):
+            return False
+        return any(f.g.boundary.distance(trunk) > TREE_MARGIN for f, _ in survey)
+    # Elsewhere use the last visible surface in the same order as the ground painter.
+    layers = sorted(city.surfaces.near(trunk), key=lambda f: f.get('priority'))
+    return bool(layers and layers[-1].get('material') in TRAFFIC and
+                layers[-1].g.boundary.distance(trunk) > TREE_MARGIN)
+
+
+def keep_tree(city, plant):
+    """Rebuild the trees used for planting distances and contact shadows on a partial bake."""
+    if len(plant) <= 6:
+        return False
+    if not mapped_tree(plant[6]):
+        return True
+    source = city.trees.by_id.get(plant[6]) or city.nodes.by_id.get(plant[6])
+    return not blocks_trunk(city, source.g if source else sh.Point(plant[0], plant[2]))
+
+
+def blocks_plant(material, plant, city=None):
+    if len(plant) > 6 and mapped_tree(plant[6]):
+        # A full bake already checked the original point. Packed QA has no survey shapes.
+        return city is not None and not keep_tree(city, plant)
+    return material in PAVED_PLANT_EXCLUDED
 
 
 def fill_grates(surfaces, trees):

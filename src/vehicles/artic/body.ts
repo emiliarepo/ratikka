@@ -4,7 +4,7 @@ import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layo
 import type { CarSection } from './index.js';
 import type { Palette } from './livery.js';
 import * as THREE from 'three';
-import { batch, gasket, type Batch } from './geometry.js';
+import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
 import { cab } from './cab.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
 import { saloon } from './saloon.js';
@@ -26,7 +26,7 @@ export interface DoorMotion {
 }
 
 function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
-  const { box, rod } = b;
+  const { box } = b;
   box(dark, s * 1.176, 0.482, z, 0.066, 0.235, w);
   box(dark, s * 1.176, 2.33, z, 0.066, 0.189, w);
   for (const t of sides) box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
@@ -49,15 +49,15 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
       'glass',
     );
   }
-  if (low) {
-    box(steel, s * 1.213, 0.419, z, 0.008, 0.023, w - 0.076);
-    rod(black, [s * 1.209, 1.156, z], [s * 1.22, 1.156, z], 0.053, 'paint', 8);
-    rod(0x75edaf, [s * 1.22, 1.156, z], [s * 1.225, 1.156, z], 0.031, 'paint', 8);
-  } else {
-    box(black, s * 1.21, 0.481, z, 0.008, 0.139, w - 0.076);
-    box(steel, s * 1.215, 0.418, z, 0.008, 0.019, w - 0.076);
-    rod(metal, [1.209 * s, 1.156, z], [1.22 * s, 1.156, z], 0.05);
-    rod(0x75edaf, [1.22 * s, 1.156, z], [1.225 * s, 1.156, z], 0.029, 'glow');
+  doorButton(b, s, 1.209, 1.156, z, low);
+  const kick = (x: number, y: number): THREE.Vector3Tuple[] => [
+    [s * x, y, z + s * (w / 2 - 0.038)], [s * x, y, z - s * (w / 2 - 0.038)],
+  ];
+  b.strip(steel, kick(1.209, 0.404), kick(1.217, 0.412));
+  b.strip(metal, kick(1.217, 0.412), kick(1.217, 0.438));
+  b.strip(steel, kick(1.217, 0.438), kick(1.209, 0.441));
+  if (!low) {
+    b.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
     box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
@@ -160,7 +160,11 @@ export function* bodySteps(
       box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
-      if (!low) box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+      if (!low) {
+        b.surface(5);
+        box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+        b.surface(0);
+      }
       const n = Math.max(1, Math.round(l / 1.53));
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;
@@ -199,7 +203,7 @@ export function* bodySteps(
       const { z, width, single } = door;
       wall(prev, z - width / 2);
       prev = z + width / 2;
-      box(0xffd871, s * 1.15, 0.345, z, 0.121, 0.023, width);
+      threshold(b, s, 1.214, 0.3565, z, width, 1.0895);
       for (const t of single ? [1] : sides) {
         const w = single ? width : width / 2;
         const p = z + (single ? 0 : (t * w) / 2);

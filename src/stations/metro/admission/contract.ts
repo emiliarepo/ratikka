@@ -9,7 +9,7 @@ import type {Point} from '../../parts/platforms/frame.js'
 import type {AccessRoute,Deck} from './geometry.js'
 import type {easternAccessScene,easternAccessSteps} from './scene.js'
 import type {createBranchLining} from '../east/branch-lining.js'
-import type {readItisTrench} from '../itakeskus/trench-receipt.js'
+import type {Trench} from '../itakeskus/trench-receipt.js'
 
 export interface EastAccessProof {
   readonly pack:string
@@ -20,7 +20,7 @@ export interface EastAccessProof {
   readonly sceneSteps:(quality:'high'|'light',itisStreets?:boolean,defer?:boolean)=>ReturnType<typeof easternAccessSteps>
   readonly lining:()=>ReturnType<typeof createBranchLining>
   readonly directions?:MetroData['directions']
-  readonly westTrench?:ReturnType<typeof readItisTrench>
+  readonly westTrench?:Trench
   readonly westFormation?:true
 }
 const issued=new WeakMap<object,EastAccessProof>()

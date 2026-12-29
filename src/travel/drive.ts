@@ -1,3 +1,4 @@
+import {ShiftTracker,type SavedScore} from './shift.js'
 import {isTrain,type TrainStock} from '../vehicles/train-type.js'
 import {DOOR_DOCKING_METRES,driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
@@ -43,6 +44,7 @@ export const resistance=(speed:number,curvature:number)=>
   .012+.0004*speed+.000115*speed*speed+Math.min(.10,.92*Math.abs(curvature))
 
 export interface CabSave extends Coupled {
+  score?: SavedScore
   approach: number
   flip?: boolean
   s: number
@@ -67,6 +69,7 @@ export interface CabState extends CabSave {
 const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
 
 export class Cab implements CabState {
+  readonly scorecard: ShiftTracker
   route: Route
   s: number
   approach: number
@@ -123,7 +126,9 @@ export class Cab implements CabState {
     this.adhesion=1
     this.slip=0
     this.sand=0
-    Object.assign(this,initial)
+    const {score,...state}=initial
+    Object.assign(this,state)
+    this.scorecard=new ShiftTracker(route,score)
   }
   dockingStop(){
     let nearest=-1,distance=Infinity
@@ -200,6 +205,6 @@ export class Cab implements CabState {
   }
   save():CabSave{
     const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
-    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
+    return {score:this.scorecard.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }

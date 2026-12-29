@@ -27,7 +27,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
     }
   } else {
     let a = start;
-    for (const { z, width } of valmetSpec.doors.filter((d) => d.section === index)) {
+    for (const { z, width, entryOffset } of valmetSpec.doors.filter((d) => d.section === index)) {
       const until = z - width / 2;
       if (until > a) deck(b, 0, (a + until) / 2, 2.215, until - a, 0.91);
       deck(b, -0.36, z, 1.5, width, 0.91);
@@ -43,6 +43,8 @@ export function floor(b: Batch, index: number, start: number, end: number) {
       }
       for (const s of [-1, 1]) {
         b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.718, 0.553, 0.027);
+        // The cab bulkhead closes the forward half of the first doorway.
+        if (entryOffset && s < 0) continue;
         b.surface(4);
         b.rod(steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
         b.rod(steel, [0.51, 1.85, z + s * 0.825], [1.056, 1.38, z + s * 0.825], 0.021);
@@ -71,7 +73,7 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
     if (raised) block(steel, 0, 0.64, 0.003, 0.414, 0.42, 0.048);
     else block(steel, 0, 0.386, 0, 0.414, 0.048, 0.42);
     b.surface(3);
-    block(dark, 0, 0.714, 0.216, 0.42, 0.622, 0.058);
+    block(dark, 0, 0.635, 0.216, 0.42, 0.464, 0.058);
     b.surface(2);
     if (raised) {
       // The cushion leans against the backrest, with its frame outwards.
@@ -81,14 +83,44 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
       block(0x167969, 0, 0.441, -0.006, 0.405, 0.086, 0.374);
       b.rod(0x167969, p(-0.201, 0.441, -0.193), p(0.201, 0.441, -0.193), 0.043, 'paint', 10);
     }
-    block(0x106758, 0, 0.735, 0.155, 0.396, 0.543, 0.081);
-    b.rod(0x106758, p(-0.197, 1.006, 0.155), p(0.197, 1.006, 0.155), 0.041, 'paint', 10);
-    for (const s of [-1, 1]) {
-      b.rod(0x135b50, p(s * 0.185, 0.508, 0.121), p(s * 0.185, 0.979, 0.121), 0.013);
-      b.rod(steel, p(s * 0.202, 0.412, 0.234), p(s * 0.202, 0.982, 0.234), 0.011);
+    // The cover rolls over the crown and meets the rear shell at
+    // a welt. The last two close rows turn the seam back under it.
+    const wrap = [
+      [0.457, 0.195, 0.114, 0.58], [0.58, 0.2, 0.102, 0.94],
+      [0.949, 0.2, 0.117, 1], [1.009, 0.195, 0.133, 1.08],
+      [1.036, 0.188, 0.158, 1.19], [1.046, 0.178, 0.19, 1.16],
+      [1.034, 0.19, 0.225, 1.06], [1.01, 0.198, 0.247, 0.96],
+      [0.884, 0.202, 0.249, 0.82], [0.879, 0.202, 0.251, 0.47],
+      [0.875, 0.202, 0.254, 1.23], [0.87, 0.202, 0.252, 0.73],
+      [0.862, 0.199, 0.241, 0.46],
+    ];
+    const cross = [-1, -0.89, 0, 0.89, 1];
+    b.grid(0x106758, cross.length, wrap.length, (i, j) => {
+      const [h, width, d, tone] = wrap[j], u = cross[i], round = u ** 12;
+      return [...p(u * width, h - Math.max(0, h - .95) * round * .24, d + (.19 - d) * round * .31),
+        tone * (1 - .24 * round)];
+    });
+    for (const sign of [-1, 1]) {
+      b.strip(0x115e52, wrap.map(([h, w, d]) => p(sign * w, h - Math.max(0, h - .95) * .24, d + (.19 - d) * .31)),
+        wrap.map(([h, w]) => p(sign * w, h - Math.max(0, h - .95) * .24, .19)));
+      b.surface(4);
+      // Both ends disappear into the frame. Spend the cap vertices on the grip.
+      b.grid(steel, 6, 2, (i, j) => {
+        const a = i * Math.PI / 3;
+        return [...p(sign * .202 + .011 * Math.cos(a), j ? .86 : .392, .234 - .011 * Math.sin(a)), 1];
+      }, true);
+      b.surface(2);
     }
-    for (const s of [-1, 1]) b.rod(0x00594b, p(s * 0.17, 0.95, 0.214), p(s * 0.17, 1.124, 0.214), 0.022);
-    b.rod(0x00725b, p(-0.185, 1.124, 0.214), p(0.185, 1.124, 0.214), 0.028);
+    b.surface(3);
+    // Sweep each quarter circle with the cross section normal to the bend.
+    b.grid(0x166d5d, 8, 12, (i, j) => {
+      const side = j < 6 ? -1 : 1, end = j === 0 || j === 11;
+      const a = Math.max(0, Math.min(4, side < 0 ? 5 - j : j - 6)) * Math.PI / 8;
+      const t = i * Math.PI / 4, radius = .049 + .022 * Math.cos(t);
+      const u = side * (.121 + radius * Math.sin(a));
+      const h = end ? .995 : 1.075 + radius * Math.cos(a);
+      return [...p(u, h, .195 + .024 * Math.sin(t)), end ? .42 : 1 + .26 * Math.cos(t)];
+    }, true);
     b.surface(0);
   }
   const len = end - start,

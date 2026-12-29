@@ -178,6 +178,43 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   };
 }
 
+/** Recessed door control. The press face and its opposed arrows travel with the leaf. */
+export function doorButton(b: Batch, side: number, x: number, y: number, z: number, low: boolean) {
+  const count = 10;
+  const point = (r: number, depth: number, i: number): THREE.Vector3Tuple => {
+    const a = ((i + 0.5) * 2 * Math.PI) / count;
+    return [side * (x + depth), y + r * Math.cos(a), z + side * r * Math.sin(a)];
+  };
+  const ring = (r: number, depth: number) => Array.from({ length: count + 1 }, (_, i) => point(r, depth, i % count));
+  const lip = ring(0.074, 0.018);
+  b.strip(0x101b20, ring(0.084, 0), lip);
+  b.strip(0xf6c346, lip, ring(0.051, 0.014));
+  const half = (r: number, depth: number, side: number) =>
+    Array.from({ length: count / 2 }, (_, i) => point(r, depth, side > 0 ? i : count - 1 - i));
+  b.strip(0x142126, half(0.084, 0, -1), half(0.084, 0, 1));
+  b.strip(0x70ed9d, half(0.051, 0.014, 1), half(0.051, 0.014, -1), low ? 'paint' : 'glow');
+  for (const t of [-1, 1]) {
+    const arrow = (u: number): THREE.Vector3Tuple[] => [-1, 0, 1].map((v) =>
+      [side * (x + 0.017), y + v * 0.022, z + t * (u + (1 - Math.abs(v)) * 0.018)]);
+    b.strip(0x092e28, arrow(t === side ? 0.008 : 0.02), arrow(t === side ? 0.02 : 0.008));
+  }
+}
+
+/** From the underside up to the rubbed metal nose and back over the yellow edge. */
+export function threshold(b: Batch, side: number, x: number, y: number, z: number, width: number, back: number) {
+  const edge = (u: number, v: number): THREE.Vector3Tuple[] => [
+    [side * u, v, z + side * width / 2], [side * u, v, z - side * width / 2],
+  ];
+  const base = edge(x - 0.014, y - 0.08), groove = edge(x - 0.014, y - 0.054);
+  const nose = edge(x, y - 0.042), lip = edge(x, y - 0.029), top = edge(x - 0.01, y);
+  b.strip(0x212c32, edge(back, y - 0.08), base);
+  b.strip(0x18272c, base, groove);
+  b.strip(0x637177, groove, nose);
+  b.strip(0xe4e6df, nose, lip);
+  b.strip(0xffbf22, lip, top);
+  b.strip(0xffda58, top, edge(back, y));
+}
+
 /** A rubber lip rolls from the square body opening into the inset glass.
  * The two strips share the paint batch, including on moving door leaves. */
 export function gasket(

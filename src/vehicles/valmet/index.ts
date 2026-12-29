@@ -133,7 +133,7 @@ export function sides(
       // The front footwell sits under the desk. Give it the same diffuse
       // light so a coarse moving shadow cannot sparkle along the lower edge.
       if (i === 0) b.surface(3);
-      b.box(lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
+      b.box(i === 0 ? 0x383d3e : lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
       if (i === 0) b.surface(0);
     }
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);

@@ -2,18 +2,18 @@ import {Break,Fn,If,Loop,abs,cameraPosition,dot,float,floor,fract,length,max,min
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../levels.js'
 import {streetImage} from '../street-sky.js'
-import {four,number} from '../gpu/nodes.js'
+import {four} from '../gpu/nodes.js'
+import {lying as winter} from '../materials.js'
 
 type V3=Node<'vec3'>
 interface Car {
   stock:string
   sections:readonly {length:number;group:{position:{x:number;y:number;z:number};rotation:{y:number}}}[]
 }
-const cars=[four(),four()],axes=[four(),four()],winter=number()
+const cars=[four(),four()],axes=[four(),four()]
 /** Use the actual car bodies so a tram turning past a shop stays on its
  * track. The glass on a tram skips this step to avoid showing itself. */
-export function passingGlass(player:Car|undefined,traffic:readonly {train:Car;dist:number}[],bare:boolean){
-  winter.value=bare?1:0
+export function passingGlass(player:Car|undefined,traffic:readonly {train:Car;dist:number}[]){
   let first=Infinity,second=Infinity,a=player,b:Car|undefined
   for(const {train,dist} of traffic){
     if(dist>=3600||train.stock.startsWith('sm'))continue

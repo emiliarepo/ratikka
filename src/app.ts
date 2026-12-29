@@ -26,7 +26,6 @@ import {el,requireNode as get} from './ui/art.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
-import {answerLongPress} from './ui/long-press.js'
 import {Controls} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {MinimapLoader} from './ui/map/roomy.js'
@@ -184,7 +183,8 @@ export class Player{
   readonly today=today
   get metro(){return this.subway?.world}
   /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
-  shift:DriverShift|null=null
+  get shift(){return this.game.duty}
+  set shift(value:DriverShift|null){this.game.duty=value}
   private antics?:Antics
   private show?:Screensaver
   /** Counts journeys, so that a word typed in one does not start in the next. */
@@ -319,13 +319,12 @@ export class Player{
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
     this.stale=true
     window.addEventListener('resize',()=>{stage.resize();this.stale=true})
-    answerLongPress(document)
     document.addEventListener('click',e=>{
       const b=e.target instanceof Element?e.target.closest('button[data-do],button[data-tab],button[data-seat]'):null
       if(!(b instanceof HTMLButtonElement)){if(e.target===el('screen'))this.back();return}
       if(b.matches('[disabled]'))return
       this.action(b.dataset.do,b)
-      if(e.detail&&b.isConnected)b.blur()
+      if(e.detail&&this.playing&&b.isConnected)b.blur()
     })
     document.addEventListener('visibilitychange',()=>{
       if(this.show)(document.hidden?stage.sound.suspend():stage.sound.resume())?.catch(()=>{})
@@ -696,6 +695,7 @@ export class Player{
       await this.closeShow()
       await this.stage.prepare({mode:'menu'})
       this.menu()
+      get('journeys').querySelector<HTMLButtonElement>('[data-do=screensaver]')?.focus({preventScroll:true})
     })
   }
   /** Begin to measure a journey that has just started. */
@@ -808,7 +808,6 @@ export class Player{
     const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
     this.shift=fits?shift:null
     if(this.troubles&&fits&&record(saved))shift.trouble=TroubleCase.restore(saved.trouble,shift.legs.map(leg=>leg.line===TROUBLED?this.stage.routes[leg.key]:undefined))
-    g.onward=this.shift?.onward
   }
   /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */
   private followShift(dt:number){
@@ -819,11 +818,7 @@ export class Player{
       if(j||!g.parked)this.endShift()
       return
     }
-    if(!j&&g.key!==shift.leg.key){
-      if(g.key!==shift.onward)return this.endShift()
-      shift.turn()
-      g.onward=shift.onward
-    }
+    if(!j&&g.key!==shift.leg.key)return this.endShift()
     if(shift.done)return
     const {trouble}=shift,{news,lost}=j?{news:undefined,lost:0}:this.trouble.update(shift,dt,car.held),call=trouble&&news&&troubleCall(trouble,news)
     if(call){
@@ -843,7 +838,6 @@ export class Player{
   private endShift(){
     this.trouble.clear()
     this.shift=null
-    this.game.onward=undefined
   }
   adjustClock(t:number){
     if(this.shift&&!this.shift.done)tell('The shift ended because the clock changed.')

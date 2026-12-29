@@ -1,6 +1,6 @@
 import type {Point} from './route.js'
 
-type Numbers=Int32Array|Float64Array
+type Numbers=Uint8Array|Int32Array|Float64Array
 /** A run of rows that somebody stored. Routes that share a track share the store. */
 interface Part {store:Numbers;unit:number;from:number;count:number}
 
@@ -13,7 +13,8 @@ function pack(count:number,width:number,value:(row:number,column:number)=>number
     let exact=true
     for(let i=0;exact&&i<count;i++)for(let k=0;k<width;k++){
       const v=value(i,k)
-      if(!Object.is((store[i*width+k]=Math.round(v*unit))/unit,v)){exact=false;break}
+      store[i*width+k]=Math.round(v*unit)
+      if(!Object.is(store[i*width+k]/unit,v)){exact=false;break}
     }
     if(exact)return {store,unit,from:0,count}
   }
@@ -112,7 +113,10 @@ export class Points extends Rows {
 export class Column extends Rows {
   private constructor(parts:readonly Part[]){super(parts,1)}
   static of(values:readonly number[]|Column){
-    return values instanceof Column?values:new Column([pack(values.length,1,i=>values[i])])
+    if(values instanceof Column)return values
+    const store=new Uint8Array(values)
+    if(store.every((v,i)=>Object.is(v,values[i])))return new Column([{store,unit:1,from:0,count:store.length}])
+    return new Column([pack(values.length,1,i=>values[i])])
   }
   static join(lists:readonly Column[]){return new Column(lists.flatMap(p=>p.parts))}
   at(i:number){return this.value(i,0)}

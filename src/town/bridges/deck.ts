@@ -130,10 +130,6 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
       stripe(i,v=>side===1?v.a+.05:v.b-.15,.10,paint,6,3)
       if(!b.pairedPaths && l.b-l.a>5) stripe(i,v=>(v.b+v.a)/2,.1)
     }
-    if(l.kind==='track' && !granite && (l.a< -1 || l.b>1)){
-      for(const x of [l.a+.12,l.b-.15].filter(x=>Math.abs(x)>1))stripe(i,()=>x,.03,0x756f68)
-      if(crown(b) && l.a<0)stripe(i,()=>l.b>0?-.012:l.b-.024,.024,0x928e84)
-    }
   }
   for(const side of [-1,1]){
     if(granite){graniteRail(m,a,c,side);continue}
@@ -186,14 +182,8 @@ export function deck(b:DeckProfile,m:DeckBatch) {
       m.quad(Y(l.a,l.low,.098),Y(l.b,l.high,.098),Y(l.b,l.high,.13),Y(l.a,l.low,.13),0x868786)
     }
   }
-  if(crown(b) || b.kind==='slab')for(let s=5;s<L;s+=5){
-    const t=row(b,s)
-    for(const l of t.strips.filter(l=>l.kind==='track')){
-      const h=s%30===0 ? .025 : .009
-      m.quad(t.p(l.a,l.low+.003,-h),t.p(l.b,l.high+.003,-h),
-        t.p(l.b,l.high+.003,h),t.p(l.a,l.low+.003,h),h>.01?0x79756e:0xa8a196)
-    }
-  }
+  // The deck material draws the five-metre joints and centre seal
+  // under the snow. Raised strips here would cut through that cover.
   if(!b.pairedPaths && rows[0].step && L>30 && b.kind!=='granite')for(let s=13;s<L-5;s+=82){
     for(const sign of [-1,1])bike(m,row(b,s),sign)
   }

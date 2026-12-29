@@ -71,6 +71,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   shift?:Shift
 }
 export interface Shift {
+  split?:Map<number,number[]>
   points:ReadonlyMap<number,readonly [x:number,z:number]>
   /** The 8 m squares with a moved point in or beside them. */
   near:Uint8Array
@@ -178,6 +179,26 @@ function readShift(value:unknown):Shift|undefined {
   }
   return {points,near}
 }
+/** A replacement triangle has three (local x, local z, height) vertices per face.
+ * Both the walking surface and the terrain mesh use the same cuts. */
+function readSurface(raw:unknown,rows:unknown):Shift|undefined{
+  let shift=readShift(raw)
+  if(rows!==undefined){
+    if(!list(rows)||rows.length>4096)throw Error('Bad ground split')
+    shift??={points:new Map(),near:new Uint8Array(625)}
+    const split=shift.split=new Map<number,number[]>()
+    for(const row of rows){
+      if(!numbers(row)||row.length<10||row.length>289||row.length%9!==1)throw Error('Bad ground faces')
+      const [n,...faces]=row
+      if(!Number.isInteger(n)||n<0||n>=192*192*2||split.has(n))throw Error('Bad ground index')
+      const i=Math.floor(n/2)%192,k=Math.floor(n/384)
+      for(let j=0;j<faces.length;j+=3)if(Math.abs(faces[j]-i-.5)>1.51||Math.abs(faces[j+1]-k-.5)>1.51||Math.abs(faces[j+2])>320)throw Error('Bad split vertex')
+      split.set(n,faces)
+      for(const x of [i-1,i+2])for(const z of [k-1,k+2])shift.near[(Math.max(0,x)>>3)+25*(Math.max(0,z)>>3)]=1
+    }
+  }
+  return shift
+}
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then. */
 export function hydrate(tile:unknown,open=false):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
@@ -190,7 +211,8 @@ export function hydrate(tile:unknown,open=false):Tile {
   if(ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
   delete tile.hPlanes
   delete tile.fineTerrain
-  const shift=readShift(tile.shift)
+  const shift=readSurface(tile.shift,tile.splitGround)
+  delete tile.splitGround
   delete tile.shift
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
@@ -211,7 +233,7 @@ export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){
   return (ux+uz<=1?a+(b-a)*ux+(c-a)*uz:d+(c-d)*(1-ux)+(b-d)*(1-uz))*.01
 }
 /** The drawn height beside a wall, where the corners of the cells have moved. */
-function shifted(h:ArrayLike<number>,{points,near}:Shift,x:number,z:number){
+function shifted(h:ArrayLike<number>,{points,near,split}:Shift,x:number,z:number){
   if(!near[(x>>3)+25*(z>>3)])return elevation(h,x,z)
   const i=Math.min(191,Math.floor(x)),k=Math.min(191,Math.floor(z))
   let best=-Infinity,y=0
@@ -220,6 +242,20 @@ function shifted(h:ArrayLike<number>,{points,near}:Shift,x:number,z:number){
     const nr=(b+1)*193+a,mr=points.get(nr),rx=a+(mr?mr[0]:0)-x,rz=b+1+(mr?mr[1]:0)-z,rh=h[nr]
     const u=qx*rz-rx*qz
     for(let c=0;c<2;c++){
+      const faces=split?.get(2*(b*192+a)+c)
+      if(faces){
+        for(let j=0;j<faces.length;j+=9){
+          const ax=faces[j]-x,az=faces[j+1]-z,bx=faces[j+3]-x,bz=faces[j+4]-z,cx=faces[j+6]-x,cz=faces[j+7]-z
+          const u=bx*cz-bz*cx,v=cx*az-cz*ax,w=ax*bz-az*bx,area=u+v+w
+          if(Math.abs(area)<1e-9)continue
+          const inside=Math.min(u/area,v/area,w/area)
+          if(inside<=best)continue
+          best=inside
+          const f=Math.max(0,u/area),g=Math.max(0,v/area),e=Math.max(0,w/area)
+          y=(f*faces[j+2]+g*faces[j+5]+e*faces[j+8])/(f+g+e)
+        }
+        continue
+      }
       const pa=a+c,pb=b+c,np=pb*193+pa,mp=points.get(np)
       const px=pa+(mp?mp[0]:0)-x,pz=pb+(mp?mp[1]:0)-z,ph=h[np]
       const v=rx*pz-px*rz,w=px*qz-qx*pz,area=u+v+w

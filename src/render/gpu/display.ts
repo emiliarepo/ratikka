@@ -582,6 +582,7 @@ export class Display extends WebGPURenderer {
       if(this.own?.(drawn.object))this.missedOwn++
       return false
     }
+    if(backend.gl)keepWhileLinking(backend)
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       const {object}=drawn as {pipeline:object}&Drawn
@@ -644,7 +645,6 @@ export class Display extends WebGPURenderer {
         getTypeFromAttribute.call(builder,attribute):builder.getTypeFromLength(attribute.itemSize)
       return builder
     }
-    keepWhileLinking(backend)
   }
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */

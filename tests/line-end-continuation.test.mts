@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route, type Point} from '../web/core/route.js'
 import {Session} from '../web/travel/session.js'
+import {Timetable} from '../web/travel/service.js'
+import {DriverShift} from '../web/travel/driver-shift.js'
+import {journeyCommand} from '../web/ui/journey-command.js'
 
 const make = (key: string, line: string, destination: string) =>
   new Route(key, {
@@ -31,4 +34,26 @@ test('a stub terminus asks for a cab change and the opposite direction', () => {
   assert.equal(c?.lineChange, false)
   assert.equal(c?.reverse, true)
   assert.match(c?.how ?? '', /Change cab/)
+})
+
+test('the checkpoint requested by a cab change already belongs to the next trip',()=>{
+  const keys=['12-0','12-1','12-0']
+  const legs=keys.map((key,i)=>({key,line:'12',arrive:[100+i*200,200+i*200],depart:[120+i*200,220+i*200]}))
+  const shift=new DriverShift(legs)
+  const table=new Timetable(routes,{week:'2026-12-07',routes:Object.fromEntries(Object.keys(routes).map(k=>[k,[]]))})
+  const game=new Session(routes,Object.assign(table,{turns}))
+  game.start({mode:'drive',key:keys[0],index:1,time:200})
+  game.duty=shift
+  shift.observe(1,200,{...game.drivenCar()!,doorsOpen:true})
+  const before=shift.result()
+  const effect=journeyCommand('reverse',game)
+  assert.ok(effect?.save)
+  const checkpoint=JSON.parse(JSON.stringify({...game.save(),shift:shift.save()}))
+  const restored=DriverShift.restore(checkpoint.shift)
+  assert.equal(checkpoint.key,keys[1])
+  assert.equal(restored?.leg.key,checkpoint.key)
+  assert.equal(restored?.onward,keys[2])
+  assert.deepEqual(restored?.result(),before)
+  assert.equal(journeyCommand('reverse',game)?.save,undefined)
+  assert.equal(shift.trip,1)
 })

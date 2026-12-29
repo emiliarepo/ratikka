@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
-import {coachGlass,carLights,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {coachGlass,carLights,coachwork,coachworks,Press} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
@@ -22,6 +22,62 @@ test('every body stands on its wheels and stays inside its length and width',()=
     for(let i=0;i<p.count;i++)if(c.getX(i)>.99&&Math.abs(p.getX(i))>car.w-.02&&p.getY(i)<car.belt-.1){all++;if(p.getX(i)*n.getX(i)>0)out++}
     assert(all>50&&out/all>.9,`${out} of ${all}`)
   }
+})
+
+test('the panel turns in above the tyre on both sides of every wheel opening',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  const ray=new Raycaster()
+  for(const car of coachworks){
+    const body=new Mesh(coachwork(car),material)
+    for(const z of car.axles)for(const side of [-1,1])for(let i=0;i<11;i++){
+      const a=Math.PI*(i+.5)/11,up=Math.sin(a),along=Math.cos(a)
+      // Look out from the tread, five centimetres behind the wheel face.
+      ray.set(new Vector3(side*(car.w-.065),car.r+(car.r+.01)*up,z+(car.r+.01)*along),new Vector3(0,up,along))
+      const [hit]=ray.intersectObject(body)
+      assert.ok(hit&&hit.distance<.07,'open wheel well above the tyre')
+    }
+    body.geometry.dispose()
+  }
+  material.dispose()
+})
+
+test('the tyre and rim meet in a single edge and the hub covers the spoke roots',()=>{
+  const wheel=new Press(),r=.34
+  wheel.wheel(0,0,r,1)
+  const mesh=new Mesh(wheel.geometry(),new MeshBasicMaterial({side:DoubleSide}))
+  const depth=(a:number,q:number)=>{
+    // Stop before the recessed disc behind the hub.
+    const ray=new Raycaster(new Vector3(.3,r+q*r*Math.sin(a),-q*r*Math.cos(a)),new Vector3(-1,0,0),0,.325)
+    const hits=ray.intersectObject(mesh)
+    assert.equal(hits.length,1)
+    return hits[0].distance
+  }
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*.4
+    for(let n=0;n<12;n++)depth(a+.43,.69+.01*n)
+    assert.ok(Math.abs(depth(a+.03,.18)-depth(a+.03,.1))<.0001)
+  }
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
+test('the brake disc sits behind the spokes on each side',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  for(const car of coachworks){
+    const body=new Mesh(coachwork(car),material)
+    for(const z of car.axles)for(const side of [-1,1]){
+      const depth=(a:number)=>{
+        const origin=new Vector3(side*(car.w+.3),car.r*(1+.4*Math.sin(a)),z-side*car.r*.4*Math.cos(a))
+        const ray=new Raycaster(origin,new Vector3(-side,0,0))
+        const [hit]=ray.intersectObject(body)
+        assert.ok(hit&&hit.distance<.4)
+        return hit.distance
+      }
+      assert.ok(depth(Math.PI/5)-depth(0)>.03)
+    }
+    body.geometry.dispose()
+  }
+  material.dispose()
 })
 
 test('a parked car points along the yaw of the city data and lies on the slope',()=>{
@@ -48,6 +104,30 @@ test('a parked car points along the yaw of the city data and lies on the slope',
   assert(nose.x>.99&&Math.abs(nose.z)<.036)
   assert(Math.abs(nose.y/nose.x-.1)<.01,`the slope is ${nose.y/nose.x}`)
   assert.equal(parkedCars({...tile,props:[]}),null)
+})
+
+test('the street is visible between parked tyres and supports both sides on a crossfall',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  for(const car of coachworks){
+    const g=coachwork(car)
+    const ray=new Raycaster(new Vector3(0,.1,0),new Vector3(0,-1,0))
+    assert.equal(ray.intersectObject(new Mesh(g,material)).length,0)
+    g.dispose()
+  }
+  material.dispose()
+  const dim=194,h=new Int16Array(193**2).map((_,i)=>Math.floor(i/193)*6)
+  const tile={x:0,z:0,h,dim,factor:1,ground:new Uint8Array(dim*dim),blocked:new Uint8Array(8000),
+    props:[['parked_car',50,3,50,0,1,'bay:1:0']]} as unknown as Tile
+  const group=parkedCars(tile)!
+  const m=new Matrix4()
+  for(const mesh of group.children)if(mesh instanceof InstancedMesh){
+    mesh.getMatrixAt(0,m)
+    for(const side of [-.77,.77])for(const end of [-1.4,1.4]){
+      const p=new Vector3(side,0,end).applyMatrix4(m)
+      assert.ok(Math.abs(p.y-p.z*.06)<.01)
+    }
+  }
+  group.dispose()
 })
 
 test('uneven parking keeps the body inside its bay and the glass on the body',()=>{
@@ -133,21 +213,38 @@ test('paint wraps behind the centre of both bumpers at the corners',()=>{
   }
 })
 
-test('the door seam and sill are outside the pressed side panels',()=>{
+test('door seams run from sill to window without a dent below the shoulder',()=>{
   const material=new MeshBasicMaterial({side:DoubleSide})
   for(const car of coachworks){
     const geometry=coachwork(car),mesh=new Mesh(geometry,material)
     for(const side of [-1,1]){
-      const darkAt=(z:number,y:number)=>{
+      const gap=(z:number,y:number)=>{
         const ray=new Raycaster(new Vector3(side*2,y,z),new Vector3(-side,0,0))
         const hit=ray.intersectObject(mesh)[0]
         assert.ok(hit?.face)
-        return geometry.attributes.color.getX(hit.face.a)<.1
+        return geometry.attributes.color.getX(hit.face.a)<.1?hit.distance:undefined
       }
-      const seam=car.roof>1.3?(car.foot+car.tail)/2+.02:.45
-      assert.ok(darkAt(seam,car.belt-.29),String(car.roof))
-      assert.ok(!darkAt(seam-.08,car.belt-.29))
-      assert.ok(darkAt(0,car.clear+.015))
+      // Scan between the arches below the handles, then follow each gap vertically.
+      const seams:number[]=[]
+      for(let z=car.axles[0]+car.r+.1;z<car.axles[1]-car.r-.1;z+=.01){
+        if(gap(z,car.belt-.29)){
+          seams.push(z)
+          z+=.02
+        }
+      }
+      assert.equal(seams.length,3)
+      for(const z of seams){
+        // A 10 cm straightedge over the crease should sit within 4 mm of the seam.
+        const depth=(below:number)=>{
+          const d=gap(z,car.belt-below)
+          assert.ok(d!==undefined,`missing seam at ${z}, ${below} below the window`)
+          return d
+        }
+        assert.ok(Math.abs(depth(.19)-(depth(.24)+depth(.14))/2)<.004,'dented door')
+        assert.ok(gap(z,car.clear+.08)&&gap(z,car.belt-.03))
+      }
+      assert.equal(gap(seams[1]-.08,car.belt-.29),undefined)
+      assert.ok(gap(0,car.clear+.015))
     }
     geometry.dispose()
   }

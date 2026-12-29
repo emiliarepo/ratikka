@@ -73,7 +73,7 @@ export function metroTrip(j:MetroJourney):Trip{
   const t=j.train,stop=t?.stop,index=stop??t?.next??j.index(),here=stop!==undefined
   const target=j.route.stops[index],readout=j.manualReadout
   const distance=t&&target&&!j.turning?Math.max(0,target.s-t.s):0
-  const left=here&&t?j.seconds(t,stop):0,last=stop===j.route.stops.length-1,ride=j.mode==='ride'
+  const left=here&&t?j.seconds(t,stop):0,last=here&&stop===t?.run.last,ride=j.mode==='ride'
   const status=j.turning?departure(j.shuntWait)||'Turning back':
     !here?metres(distance):last?ride?'Last stop':'Terminus':departure(left)
   const speed=t?.speed??0

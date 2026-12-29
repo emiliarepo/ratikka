@@ -31,7 +31,8 @@ test('a place in the light of lamps never gets a poster on white paper',()=>{
     assert.equal(new Set(shown).size,SHOWN)
     for(const name of shown)assert.ok(strong.includes(name),name)
   }
-  for(const name of ['penkkivirasto','lapanen','ehdot','piip','nelio','aanetta'] as const)assert.ok(!strong.includes(name),name)
+  for(const name of ['penkkivirasto','lapanen','ehdot','piip','nelio','aanetta','eilissaa','linkousvuoro','valikeli','vierasliina','pussipussi','viimeinenlista','ulkokierre','soittoharjoitus','putkikalenteri'] as const)assert.ok(!strong.includes(name),name)
+  for(const name of ['ennakkoheratys','lampoarvio','neljannesmetri'] as const)assert.ok(strong.includes(name),name)
 })
 
 test('neighbours differ, and copies hang as far apart as they can',()=>{

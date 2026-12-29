@@ -47,6 +47,60 @@ test('MLNRV II dimensions, deck and capacity', () => {
   car.dispose();
 });
 
+test('the cab floor beside the mat stays dark all the way to the desk', () => {
+  const car = createValmet();
+  const cab = car.sections[0].group;
+  cab.updateWorldMatrix(true, true);
+  for (const x of [-.49, .49]) {
+    const origin = cab.localToWorld(new T.Vector3(x, 1.05, -4.29));
+    const ray = new T.Raycaster(origin, new T.Vector3(0, -1, 0), 0, .15);
+    const [floor] = ray.intersectObject(cab);
+    assert.ok(floor?.face && floor.object instanceof T.Mesh);
+    const colour = new T.Color().fromBufferAttribute(floor.object.geometry.attributes.color, floor.face.a);
+    assert.ok(Math.max(colour.r, colour.g, colour.b) < .1);
+  }
+  car.dispose();
+});
+
+test('the first stair rail stays on the passenger side of the cab', () => {
+  const car = createValmet();
+  const front = spec.doors[0];
+  const rails = new Set<number>();
+  for (const mesh of car.sections[0].group.children) {
+    if (!(mesh instanceof T.Mesh) || mesh.name !== 'paint') continue;
+    const {position, surfaceId} = mesh.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const dz = position.getZ(i) - front.z;
+      if (surfaceId.getX(i) === 4 && Math.abs(position.getX(i) - .51) < .03 &&
+          Math.abs(position.getY(i) - 1.85) < .03 && Math.abs(dz) < .9) rails.add(Math.sign(dz));
+    }
+  }
+  assert.deepEqual([...rails], [1]);
+  car.dispose();
+});
+
+test('the grab handle above the textile seat is moulded and its posts are steel', () => {
+  const car = createValmet();
+  const seat = car.seats.find(s => s.section === 0 && s.x < -.8)!;
+  const ids = (lo: number, hi: number, near: number, far: number) => {
+    const found = new Set<number>();
+    for (const mesh of car.sections[0].group.children) {
+      if (!(mesh instanceof T.Mesh) || mesh.name !== 'paint') continue;
+      const {position, surfaceId} = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const x = Math.abs(position.getX(i) - seat.x), h = position.getY(i) - seat.floor;
+        const d = (position.getZ(i) - seat.z) * seat.facing;
+        if (x < .216 && h > lo && h < hi && d > near && d < far) found.add(surfaceId.getX(i));
+      }
+    }
+    return [...found];
+  };
+  assert.deepEqual(ids(1.08, 1.16, .15, .26), [3]);
+  assert.deepEqual(ids(.92, .99, .07, .16), [2]);
+  assert.deepEqual(ids(.73, .861, .22, .25), [4]);
+  car.dispose();
+});
+
 test('the guard bar hangs from the nose near and far', () => {
   for (const detail of ['high', 'low'] as const) {
     const car = createValmet({ detail });

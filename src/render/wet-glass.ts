@@ -2,11 +2,9 @@ import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,fwidth,length,min,mix,positionGeometry,sign,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import {number} from './gpu/nodes.js'
-import {cinemaUniforms,createCinema,dropNodes,type CinemaFrame} from './optics/cinema.js'
+import {cinemaUniforms,createCinema,dropNodes,TRAM_SIDE as SIDE,type CinemaFrame} from './optics/cinema.js'
 import type {Sky} from './weather.js'
 
-/** Metres from the middle of a tram to its side windows, as in optics/cinema.ts, and of a train. */
-const SIDE=1.33,TRAIN=1.6
 const upright=(x:number,from:number,to:number)=>[x,.6,from,x,.6,to,x,3.4,from,x,3.4,to]
 
 /** Drops on the windows of the own car, for phones and for computers below High. The
@@ -63,7 +61,7 @@ export function wetGlass(sky:Sky){
     front.matrix.copy(u.carLocal.value).invert().premultiply(camera.matrixWorld)
     eye.setFromMatrixPosition(camera.matrixWorld)
     ahead.set(c.tx,0,c.tz)
-    aside.set(-c.tz,0,c.tx).multiplyScalar(c.wide?TRAIN/SIDE:1)
+    aside.set(-c.tz,0,c.tx).multiplyScalar(u.pane.value.z/SIDE)
     along.value=c.along
     // Level with the car, in the middle of it and beside the eye.
     const gone=(eye.x-c.x)*c.tx+(eye.z-c.z)*c.tz

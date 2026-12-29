@@ -63,13 +63,10 @@ def fetch_dem_mosaic(bounds, out_path=ROOT / 'dem_1m.tif', tile_size=1024, cover
         e1 = min(e0 + tile_size, max_e)
         for n0 in range(min_n, max_n, tile_size):
             n1 = min(n0 + tile_size, max_n)
-            arr, _ = fetch_tile(e0, n0, e1, n1, coverage=coverage)
-            h_tile, w_tile = arr.shape
-            row0 = max_n - n1
-            col0 = e0 - min_e
-            r_end = min(row0 + h_tile, height)
-            c_end = min(col0 + w_tile, width)
-            mosaic[row0:r_end, col0:c_end] = arr[:r_end - row0, :c_end - col0]
+            arr, grid = fetch_tile(e0, n0, e1, n1, coverage=coverage)
+            if arr.shape != (n1-n0, e1-e0) or grid != from_origin(e0, n1, 1, 1):
+                raise ValueError(f'Expected a 1 m DEM for {(e0, n0, e1, n1)}, got {arr.shape} at {grid!r}')
+            mosaic[max_n-n1:max_n-n0, e0-min_e:e1-min_e] = arr
             tiles += 1
 
     out_path = Path(out_path)

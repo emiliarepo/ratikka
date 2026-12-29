@@ -88,6 +88,21 @@ test('a kerb follows the street but never climbs a wall beside it',()=>{
   assert.ok(left.length&&left.every(([x,y])=>x<87&&y<3.5))
 })
 
+test('both kerb tops face the street lamps',()=>{
+  const value=tile({streets:[row(5,LIT,2,1,50,370,370)]})
+  for(let i=0;i<value.ground.length;i++)if(Math.abs(i%194-90.5)>4)value.ground[i]=1
+  const sides=new Set<number>()
+  streetScene(value,0)?.traverse(mesh=>{
+    if(!(mesh instanceof Mesh)||mesh.name!=='street furniture')return
+    const p=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal')
+    for(let i=0;i<p.count;i++)if(Math.abs(n.getY(i))>.99){
+      assert.ok(n.getY(i)>0,'A downward normal leaves the stone blue under a lamp')
+      sides.add(Math.sign(p.getX(i)-90))
+    }
+  })
+  assert.deepEqual(sides,new Set([-1,1]))
+})
+
 test('guard rails and noise walls stand on the ground or the deck',()=>{
   const line=[1000,1000,0,2000]
   const rail=points(tile({barriers:[[0,75,line]]}),0,'street furniture')
@@ -166,8 +181,11 @@ test('a grass bed keeps two worn shoulders without the joints of a paved track',
     for(let i=0;i<100;i++)if(wheelTracks(tiles,at,false,rails))return
     assert.fail('track bed did not finish')
   }
+  bed(13)
+  const stone=tread(0)
+  assert.ok(tread(1)>stone+45)
   bed(7)
-  assert.equal(tread(0),255)
+  assert.ok(tread(0)>stone&&tread(0)<tread(1)-45)
   bed(1)
   assert.ok(tread(-2)>tread(-1)+140&&tread(1)>tread(0)+140)
   assert.ok(tread(0)<20&&tread(-1)<20)

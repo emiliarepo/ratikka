@@ -106,6 +106,12 @@ export class Scene{
   }
   solids(tile:Tile){
     const soup=new Soup(),house=this.houses.build(tile,new Set())
+    // Draw the same replacement faces as the client instead of the original slope.
+    tile.shift?.split?.forEach(rows=>{
+      const corners:number[]=[]
+      for(let j=0;j<rows.length;j+=3)corners.push(tile.x+rows[j],rows[j+2],tile.z+rows[j+1])
+      soup.add(corners,Kind.ground)
+    })
     if(house){
       soup.add(house.geometry.getAttribute('position').array,Kind.house)
       house.userData.dispose()

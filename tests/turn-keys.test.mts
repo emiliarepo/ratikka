@@ -10,6 +10,15 @@ function player(over={}){
   const input=Object.assign(Object.create(Controls.prototype),{app,axes:{...axes},pad:{axes},desk:{sample(){}},holds:new Map(),keys:{},mx:0,my:0,turning:0})
   return {input,looks,turn:(dt:number):number=>input.sample(dt).turn}
 }
+test('the prompt keeps its keyboard shortcut when a pad takes over',()=>{
+  const {input}=player()
+  Object.assign(input.pad,{context:'drive',active:true})
+  assert.equal(input.keyFor('reverse'),'LB')
+  assert.equal(input.keyFor('reverse','keyboard'),'R')
+  assert.equal(input.keyFor('doors'),'X')
+  assert.equal(input.keyFor('doors','keyboard'),'Space')
+})
+
 for(const hz of [15,30,60,120])test(`${hz} Hz: an arrow key eases the turn in and out, and turns as far as it is held`,()=>{
   const {input,turn}=player(),speeds:number[]=[]
   let angle=0
@@ -35,4 +44,18 @@ test('the view from a seat eases too',()=>{
   for(let i=0;i<30;i++)assert.equal(turn(1/60),0)
   assert.equal(looks.length,30)
   assert.ok(looks[0]<0&&looks[0]>looks[29])
+})
+
+test('two presses on one pedal keep it down until both are released',()=>{
+  const {input}=player()
+  let pressed=true
+  const button={dataset:{hold:'brake'},classList:{remove(){pressed=false}}}
+  input.holds.set(5,button)
+  input.holds.set('Enter',button)
+  input.release(5)
+  assert.equal(pressed,true)
+  assert.equal(input.sample(1/60).brake,1)
+  input.release('Enter')
+  assert.equal(pressed,false)
+  assert.equal(input.sample(1/60).brake,0)
 })

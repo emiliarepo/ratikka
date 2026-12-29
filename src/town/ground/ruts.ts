@@ -128,7 +128,7 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
     const dx=(b.x-a.x)/l,dz=(b.z-a.z)/l
     // A grass bed wears along the two rails, without transverse slab joints.
     const cx=(a.x+b.x)*.5,cz=(a.z+b.z)*.5,tile=tiles.get(cellKey(cx,cz))
-    const lawn=tile&&surfaceId(tile,cx,cz)===1
+    const surface=tile&&surfaceId(tile,cx,cz)
     const col=(a.x-x+RADIUS)*SCALE,row=(a.z-z+RADIUS)*SCALE
     const endX=col+dx*l*SCALE,endZ=row+dz*l*SCALE
     const u0=Math.max(0,Math.floor(Math.min(col,endX)-5)),u1=Math.min(SIDE,Math.ceil(Math.max(col,endX)+5))
@@ -145,19 +145,22 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
         data[offset-1]=Math.max(data[offset-1],Math.round(230*pressure))
         continue
       }
-      if(lawn){
+      if(surface===1){
         // No tyre ruts on grass. The red channel gives the lighter
         // swath of the mower down the middle of the track.
         data[offset-1]=Math.max(data[offset-1],Math.round(255*fade((.62-side)*4)))
         data[offset]=Math.max(data[offset],Math.round(255*fade(1-Math.abs(side-.5)/.37)))
         continue
       }
-      const along=(s+m)/4.5,joint=fade(1-Math.abs(along-Math.round(along))*18)
+      // Expansion joints belong to the concrete poured into streets.
+      // Across setts a full-strength joint reads as a black sleeper.
+      const along=(s+m)/4.5,cast=surface===7||surface===24||surface===25
+      const joint=cast?fade(1-Math.abs(along-Math.round(along))*18):0
       // The metre-gauge rails collect brake dust and oil. Store a broad
       // shoulder below the joint range so filtering keeps both continuous.
       const rail=fade(1-Math.abs(side-.5)/.43)
       const edge=fade((1.12-side)*3.2),slab=94+12*Math.sin(Math.floor(along)*37)+112*rail
-      data[offset]=Math.max(data[offset],Math.round(edge*(slab+joint*(255-slab))))
+      data[offset]=Math.max(data[offset],Math.round(edge*(slab+joint*23)))
     }
   }
 }

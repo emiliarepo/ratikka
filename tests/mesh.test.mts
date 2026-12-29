@@ -75,6 +75,8 @@ test('street rails close both shoulders against the crown and walls on a graded 
         assert.equal(corners(street,r,.001),2)
         assert.equal(corners(bridge,r,.001),2)
       }
+      assert.equal(corners(bridge,.325,-.013),2)
+      assert.equal(corners(bridge,.715,-.011),2)
       assert.equal(corners(bridge,.500,-.008),1)
       assert.equal(corners(bridge,.500,-.011),1)
     }

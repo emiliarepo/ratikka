@@ -4,8 +4,9 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {complete} from '../web/core/works.js'
 import {pavementSites as prepare,footprintOf,sizes} from '../web/town/buildings/shopfronts/pavement.js'
+import {wares} from '../web/town/buildings/shopfronts/wares.js'
 import {Solids} from '../web/town/ground/solids.js'
-import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3,type Object3D} from 'three'
+import {DoubleSide,Mesh,MeshBasicMaterial,MeshLambertMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
 import {createKivitalo} from '../web/town/buildings/stone/index.js'
@@ -122,6 +123,19 @@ function pavement(width=5):Tile{
 }
 const shop=(kind:string):StreetRow=>({wall:[10,10,26,10],doors:[],
   shops:[{kind,id:'v1',name:'A',width:8,x:8,y:0}]})
+
+test('the board has feet down to the lowest paving allowed under it',()=>{
+  const material=new MeshLambertMaterial({side:DoubleSide})
+  const board=wares('board',1,material),mesh=new Mesh(board.geometry,material)
+  for(const side of [-1,1])for(const end of [-1,1]){
+    const ray=new Raycaster(new Vector3(side*.27,-.1,end),new Vector3(0,0,-end),0,1)
+    const [foot]=ray.intersectObject(mesh)
+    assert.ok(foot&&Math.abs(foot.point.z)<=sizes.board[1]/2)
+  }
+  board.geometry.dispose()
+  board.dispose()
+  material.dispose()
+})
 
 test('each display fits its own bay, leaves the entrance clear and yields to a narrow footway',()=>{
   for(const [kind,piece] of Object.entries({cafe:'table',florist:'flowers',clothes:'rail',bakery:'crate',books:'board'})){

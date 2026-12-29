@@ -16,6 +16,14 @@ test('points come back exactly, whether or not whole numbers can hold them',()=>
   }
   assert.deepStrictEqual([...Column.of([20,33.5,1/7])],[20,33.5,1/7])
 })
+test('a shared speed column keeps the exact values even when a byte is too small',()=>{
+  const line=Column.of([0,15,200,255]),part=line.slice(1)
+  assert.ok(part.shares(0,3,line,1))
+  for(const other of [[256,-1],[33.5,1/7],[-0,2**31]]){
+    const joined=Column.join([part,Column.of(other)])
+    assert.deepEqual([...joined],[15,200,255,...other])
+  }
+})
 test('parts of several lines read like one list',()=>{
   const row=(n:number,from:number):Point[]=>Array.from({length:n},(_,i)=>[from+i,(from+i)/8,-from-i/1000])
   const a=row(7,0),b=row(3,100),c=row(5,200).map(([x,y,z]):Point=>[x/3,y,z])

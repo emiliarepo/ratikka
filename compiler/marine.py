@@ -12,6 +12,7 @@ from scipy.interpolate import CubicSpline
 
 from .geo import CACHE, HEL, ORIGIN, OUT, T, osm, pack, xz
 from .terrain import completed_water
+from .sources.hri import geojson_files
 
 # Art-directed periodic tracks, local east/south metres. The horizontal
 # envelope includes prop wash, current offset and a clearance margin.
@@ -73,19 +74,11 @@ def clearance(area, height, paths, sea):
 
 def compile_marks(water, root=CACHE/'hri/maritime'):
     """Convert normalized Väylävirasto maritime marks in local water to compact records."""
-    folder = Path(root)
-    if not folder.exists():
-        return []
-    hashes = {}
-    manifest_path = folder / 'manifest.json'
-    if manifest_path.is_file():
-        for entry in json.loads(manifest_path.read_text()).get('files', ()):
-            hashes[entry['path']] = entry['sha256']
     marks = []
     seen = set()
-    for path in sorted(folder.glob('*.geojson')):
+    for path, digest in geojson_files(Path(root)):
         raw = path.read_bytes()
-        if path.name in hashes and hashlib.sha256(raw).hexdigest() != hashes[path.name]:
+        if digest is not None and hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError(f'Maritime source changed: {path}')
         for feat in json.loads(raw).get('features', ()):
             coords = (feat.get('geometry') or {}).get('coordinates')

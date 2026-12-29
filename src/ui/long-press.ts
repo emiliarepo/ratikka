@@ -9,6 +9,7 @@ export function answerLongPress(root:Document,now=()=>performance.now()){
   let clicked=-Infinity,answered:{button:HTMLButtonElement;at:number}|undefined
   const buttonAt=(target:EventTarget|null)=>target instanceof Element?target.closest('button'):null
   root.addEventListener('pointerdown',e=>{
+    answered=undefined
     const button=e.pointerType==='touch'&&e.isPrimary?buttonAt(e.target):null
     // What answers while it is held has no click.
     held=button&&!button.dataset.hold?{id:e.pointerId,button,since:now()}:undefined
@@ -21,7 +22,7 @@ export function answerLongPress(root:Document,now=()=>performance.now()){
     // A finger that slid off has changed its mind.
     if(up-since<LONG||buttonAt(root.elementFromPoint(e.clientX,e.clientY))!==button)return
     setTimeout(()=>{
-      if(clicked>=up||!button.isConnected||button.disabled)return
+      if(clicked>=up||!button.isConnected||button.disabled||button.closest('[hidden],[inert]'))return
       answered={button,at:now()}
       button.click()
     },WAIT)
@@ -30,6 +31,7 @@ export function answerLongPress(root:Document,now=()=>performance.now()){
     if(!e.isTrusted)return
     clicked=now()
     if(answered&&answered.button===buttonAt(e.target)&&clicked-answered.at<LATE){
+      answered=undefined
       e.preventDefault()
       e.stopImmediatePropagation()
     }

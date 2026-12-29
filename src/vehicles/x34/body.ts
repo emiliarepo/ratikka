@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { batch, gasket, type Batch } from '../artic/geometry.js';
+import { batch, doorButton, gasket, threshold, type Batch } from '../artic/geometry.js';
 import { fleet, sign, type Materials } from '../artic/finishes.js';
 import { equipment } from '../artic/running.js';
 import { green, yellow, seal, steel, seam, end } from './ends.js';
@@ -44,9 +44,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
     b.box(steel, 1.207, 0.42, z, 0.012, 0.039, width - 0.072);
     b.box(seal, 1.153, 1.108, z, 0.042, 0.085, width - 0.26);
     const button = z - dir * (width / 2 - 0.133);
-    b.rod(0x28333a, [1.15, 1.108, button], [1.202, 1.108, button], 0.061);
-    b.rod(0x70ed9d, [1.203, 1.108, button], [1.21, 1.108, button], 0.045, low ? 'paint' : 'glow', low ? 8 : 16);
-    b.rod(0x225d44, [1.211, 1.108, button], [1.214, 1.108, button], 0.029);
+    doorButton(b, 1, 1.182, 1.108, button, low);
     b.finish();
     parent.add(leaf);
     moves.push((open) => {
@@ -90,7 +88,9 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
     if (!low) b.box(0xb9c2c2, s * 1.089, 1.917, pos, 0.045, 1.21, 0.083);
   }
   if (!low) {
+    b.surface(5);
     panel(0xe4e9e7, 0.373, 1.194, 1.087, 0.041);
+    b.surface(0);
     panel(0x243239, 0.379, 0.523, 1.055, 0.028);
   }
 }
@@ -112,7 +112,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
         door(parent, materials, low, d, moves);
         if (low) b.box(0x344751, 0.89, 1.462, d.z, 0.05, 2.214, d.width + 0.29);
         b.box(seal, 1.144, 2.648, d.z, 0.112, 0.088, d.width);
-        b.box(steel, 1.079, 0.315, d.z, 0.246, 0.086, d.width);
+        threshold(b, 1, 1.202, 0.358, d.z, d.width, 0.956);
         b.box(0xffcf49, 1.045, 0.365, d.z, 0.129, 0.009, d.width - 0.012);
         edge = d.z + d.width / 2;
       }

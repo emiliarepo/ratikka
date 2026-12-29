@@ -1,10 +1,11 @@
+import type {TrainStock} from '../train-type.js'
 import * as T from 'three'
 import {painted} from '../seen.js'
 import type {VehicleState} from '../artic/index.js'
 
 // Three folded faces share a canvas. Each column spans one cabinet.
 /** `cars` has the doors on one side of each car. */
-export function instruments(cars:readonly number[]){
+export function instruments(cars:readonly number[],stock:TrainStock='sm5'){
   const canvas=document.createElement('canvas')
   canvas.width=2400
   canvas.height=320
@@ -71,6 +72,19 @@ export function instruments(cars:readonly number[]){
     }
     for(let j=0;j<6;j++)rect(x+w-26,67+j*30,20,20,black,3)
   }
+  function lamp(x:number,y:number,on:boolean,ink:string){
+    circle(x,y,21,black)
+    circle(x,y,18,'#93918b')
+    circle(x,y,15,on?ink:'#372e2a')
+    circle(x-4,y-5,4,on?white:'#746962')
+  }
+  function display(x:number,w:number,keys:string){
+    rect(x,18,w,284,black,10)
+    rect(x+29,49,w-58,220,'#102233',4)
+    for(let i=0;i<9;i++)for(const y of [26,276])
+      rect(x+30+i*(w-60)/9,y,(w-60)/9-6,17,keys,2)
+    for(let i=0;i<7;i++)rect(x+w-23,57+30*i,16,22,keys,2)
+  }
   const screen=painted()
   let previous=''
   function draw(state:VehicleState){
@@ -78,20 +92,103 @@ export function instruments(cars:readonly number[]){
     const kph=Math.round(Math.abs(speed)*3.6),metres=Math.round(distance)
     const time=new Date(Math.floor(clock)*1000).toISOString().slice(11,19)
     const effort=Math.round(100*(traction-brake))
-    const key=[kph,time,metres,nextStop,line,limit,doors>0,doorSide,effort].join('/')
+    const dim=Math.round((state.night??0)*12)
+    const key=[kph,stock==='sm2'?'':time,stock==='sm2'?0:metres,nextStop,line,limit,doors>0,doorSide,effort,dim].join('/')
     if(key===previous)return
     previous=key
     screen.change(()=>{
       const metal=c.createLinearGradient(0,0,0,320)
-      metal.addColorStop(0,'#444a4e')
-      metal.addColorStop(.16,'#838989')
-      metal.addColorStop(1,'#52595b')
+      const finish={sm2:['#706857','#c8bda2','#918977'],sm4:['#171a1e','#474d51','#272c30'],
+        sm5:['#444a4e','#838989','#52595b'],sm7:['#202c39','#50637a','#283b51']}[stock]
+      metal.addColorStop(0,finish[0])
+      metal.addColorStop(.16,finish[1])
+      metal.addColorStop(1,finish[2])
       c.fillStyle=metal
       c.fillRect(0,0,2400,320)
       for(let i=0;i<3;i++)for(const x of [16,784])for(const y of [15,305]){
         circle(i*800+x,y,6,black)
         circle(i*800+x,y,4,'#b1b1ac')
         rect(i*800+x-3,y-1,6,2,grey)
+      }
+      if(dim)rect(0,0,2400,320,'rgba(2,7,14,'+dim*.045+')')
+      texture.needsUpdate=true
+      if(stock==='sm2'){
+        // A mechanical speed recorder, pressure dial and an annunciator strip.
+        rect(930,11,549,78,black,5)
+        for(const [i,label] of ['OVET','SEIS','AJO','JKV','MG','R'].entries()){
+          const on=[doors>0,brake>0,traction>0,kph>limit,false,false][i]
+          rect(944+i*88,30,78,35,on?[amber,red,green,red,amber,white][i]:'#58534a',3)
+          text(label,983+i*88,48,20,on?black:'#c2b9a2')
+        }
+        rect(992,88,248,220,black,8)
+        gauge(1116,196,98,kph,150,'km/h')
+        gauge(1369,200,84,5-1.6*brake,10,'bar')
+        for(const x of [894,1520])for(const y of [145,246])lamp(x,y,y===145&&doors>0,red)
+        for(const x of [343,1696]){
+          rect(x,44,352,231,black,7)
+          for(let i=0;i<6;i++)for(let j=0;j<3;j++)
+            lamp(x+40+i*54,88+j*69,i===2&&j===0||i===4&&j===1&&doors>0,j?red:amber)
+        }
+        return
+      }
+      if(stock==='sm4'){
+        // The two small monitors sit to the left of the speedometer.
+        display(351,408,'#d3a135')
+        text(nextStop,548,123,36,white,300)
+        text(metres+' m',548,203,40,amber)
+        display(821,333,'#d3a135')
+        text(time,984,94,28)
+        text(limit,984,162,65,kph>limit?red:amber)
+        text(doors?'OVET AUKI':'AJO ETEEN',984,229,22,green)
+        rect(1166,28,270,262,black,6)
+        gauge(1301,159,115,kph,200,'km/h')
+        lamp(1502,117,doors>0,amber)
+        lamp(1502,203,brake>0,red)
+        for(let i=0;i<2;i++){
+          gauge(1740+208*i,96,75,i?brake*3.8:5-1.6*brake,10,'bar')
+          for(let j=0;j<3;j++)lamp(1678+i*220+j*63,226,j===1&&i===0,green)
+        }
+        return
+      }
+      if(stock==='sm7'){
+        display(112,654,'#536471')
+        display(830,388,'#617385')
+        display(1234,336,'#617385')
+        display(1633,555,'#536471')
+        text(line,250,104,43,green)
+        text(time,550,104,35)
+        text(nextStop,430,197,47,white,530)
+        // A digital speed band. The amber mark follows the line limit.
+        for(let i=0;i<=40;i++){
+          c.save()
+          c.translate(1021,168)
+          c.rotate(Math.PI*(.77+1.46*i/40))
+          rect(i%4?87:78,-2,i%4?10:19,4,i*5<=kph?'#5adcee':'#647b8d')
+          c.restore()
+        }
+        c.save()
+        c.translate(1021,168)
+        c.rotate(Math.PI*(.77+1.46*limit/200))
+        rect(73,-4,30,8,amber)
+        c.restore()
+        text(kph,1021,153,66,kph>limit?red:white)
+        text('km/h',1021,203,21,'#9ccde2')
+        text(limit,1021,242,26,amber)
+        rect(1269,60,267,37,'#244965')
+        text(time,1402,80,23)
+        text(nextStop,1402,128,26,white,237)
+        text(metres+' m',1402,172,40,amber,235)
+        rect(1269,211,267,44,doors?'#8f4e12':'#12574d')
+        text(doors?'OVET AUKI':'AJO ETEEN',1402,234,22)
+        for(let i=0;i<cars.length;i++){
+          const x=1681+i*113
+          rect(x,101,108,76,'#b3c2ca',8)
+          for(const side of [-1,1])for(const dx of [21,68])
+            rect(x+dx,129+side*35,18,19,doors&&doorSide===side?red:'#138168')
+        }
+        text(limit,1907,225,38,kph>limit?red:white)
+        for(let i=0;i<4;i++)lamp(2296,62+i*62,i===1&&traction>0,green)
+        return
       }
       monitor(43,385)
       text('SEURAAVA  /  NÄSTA',235,79,20,'#9dcbe7')
@@ -149,7 +246,6 @@ export function instruments(cars:readonly number[]){
         circle(2315,y,26,grey)
         rect(2312,y-27,6,19,white)
       }
-      texture.needsUpdate=true
     })
   }
   return {texture,draw,watch:screen.watch}
