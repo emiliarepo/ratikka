@@ -108,7 +108,7 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
   const sites=new InstancedBufferAttribute(new Float32Array(40000*4),4)
   g.setAttribute('block',sites)
   const m=new MeshBasicNodeMaterial({side:DoubleSide}),block=attribute<'vec4'>('block','vec4')
-  const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette')
+  const local=varyingProperty('vec4','silhouette')
   m.positionNode=Fn(()=>{
     const ray=cameraPosition.xz.sub(block.xz),d=length(ray)
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
@@ -119,14 +119,13 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     const y=block.y.sub(3).add(positionLocal.y.mul(abs(block.w).sub(select(nearTree,64,0)).add(3)).mul(show))
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
     const xz=block.xz.add(side.mul(positionLocal.x).mul(seed.mul(11).add(select(tree,20,14))))
-    const sky=positionLocal.y.mul(.72).add(.31)
-    const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
-    const wall=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
-    shade.assign(select(tree,mix(vec3(.024,.081,.056),vec3(.116,.249,.119),seed),wall).mul(sky))
     return vec3(xz.x,y,xz.y)
   })()
   m.colorNode=Fn(()=>{
     const tree=local.w.lessThan(0),seed=local.z
+    const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
+    const wall=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
+    const shade=select(tree,mix(vec3(.024,.081,.056),vec3(.116,.249,.119),seed),wall).mul(local.y.mul(.72).add(.31)).toVar()
     // Irregular groups of crowns, with a different height per stem.
     const stem=local.x.mul(seed.mul(3).add(3.2)).add(seed.mul(17))
     const random=fract(floor(stem).mul(.618).add(seed.mul(5.1)))

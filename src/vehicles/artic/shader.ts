@@ -157,7 +157,7 @@ function valmetCab(sum:Sum){
 
 // Project the sun into the rotating section. Each vehicle supplies its own
 // sill and lintel heights. The repeated mullions use a common pitch.
-const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
+const localSun=vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz
 export function sidePane(at:Node<'vec2'>,heights:Node<'vec3'>){
   const lower=smoothstep(heights.y.sub(.09),heights.y.add(.09),at.x)
   const upper=smoothstep(heights.z.sub(.1),heights.z.add(.1),at.x).oneMinus()
