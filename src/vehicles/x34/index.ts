@@ -168,8 +168,9 @@ export function* x34Steps({
     setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     controls?.screen.refresh(state.speed ?? 0, open, { ...state, line, destination }, undefined, reverse);
-    controls?.wipe(state.weather, state.time);
     if (controls) {
+      controls.wipe(state);
+      controls.desk.wipe(state.wipers);
       controls.desk.follow(state.brake ? -state.brake : state.traction ?? 0, !!state.doors, state.time);
     }
     wire(state.wireHeight ?? spec.collector.nominalHeight);

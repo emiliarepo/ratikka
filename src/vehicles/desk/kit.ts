@@ -15,11 +15,14 @@ export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;a
   tall?:T.Matrix4
   /** How many of its first points stay where they are when it moves. */
   fixed:number}
+/** Where the hand lies that does not hold the lever: flat on the desk, around a rail, or around the rim of a wheel, with which it moves. */
+export interface Rest {at:Point;turn:readonly [number,number,number,number];on:'desk'|'rail'|'wheel'}
 export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
   const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],fitted:Record<string,number>={}
+  let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
   const sides=initialLevel.compact?14:28
@@ -131,6 +134,11 @@ export function cabKit(){
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
     controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
   }
+  /** Rest the free hand here, with its palm down on the ground of the frame and its fingers along y, or by `aside` radians to the left of that. */
+  function rest(on:Rest['on'],aside=0){
+    const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
+    resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
+  }
   function build(){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -141,5 +149,5 @@ export function cabKit(){
     g.computeVertexNormals()
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,fit,fitted,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,rest,get resting(){return resting},fit,fitted,build}
 }
