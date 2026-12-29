@@ -2,12 +2,14 @@ import {errands,purchase} from './errands.js'
 import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
-import type {Form} from './body/clay.js'
+import {ease,type Form} from './body/clay.js'
 import {buildFigure,type Detail} from './body/figure.js'
 import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
-import {pramFrame,strike} from './body/pose.js'
+import {pramFrame,strike,type Air} from './body/pose.js'
 import {aids} from './aid.js'
+import {gaitOf,stepping} from './steps.js'
+import type {Gait} from '../../core/gait.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles,riderGloves,riderJacket} from './bike.js'
 import {smallCrowd} from './budget.js'
@@ -15,7 +17,8 @@ import {suitOf} from './body/suit.js'
 import {costumesEnabled} from './costumes.js'
 import type {Glide} from './glide.js'
 import {headphones,studentCap} from './headwear.js'
-import type {StreetPerson} from './index.js'
+import {umbrellaOf,umbrellas} from './umbrella.js'
+import type {Footing,StreetPerson} from './index.js'
 import {seed,transform,type Instance,type Part} from './kit.js'
 import {Skins,type Slot} from './skin.js'
 
@@ -31,6 +34,12 @@ const SOON=60
 
 interface Body {
   row:number;level:Detail;slot:Slot;key:string;look:Look;seen:number
+  /** How somebody on their own feet walks, and what the pose reads of it. */
+  gait:Gait;footing:Partial<Footing>
+  /** Who was drawn with their own steps, for the frame after an update. */
+  walker?:StreetPerson;time:number;distance:number
+  /** Whether they dressed for rain before they came. */
+  wet:boolean
   /** The half step that is still to come, or -1. */
   owner:number
 }
@@ -76,11 +85,15 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const skins=new Skins(group,light),bodies=new Map<number,Body>(),spare:number[]=[]
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
+  /** Since when it rains, or since when it is dry. Before the first look at the street it was already so. */
+  let turned=-Infinity,now=0
+  const air:Air={cold:0,wet:0,umbrella:0}
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let props:ReturnType<typeof errands>|undefined
   let dog:ReturnType<typeof dogs>|undefined
   let helps:ReturnType<typeof aids>|undefined
   let shade:Instance|undefined
+  let umbrella:ReturnType<typeof umbrellas>|undefined
   function footShade(){
     return part(32,({add})=>{
       const plane=new PlaneGeometry(1.68,1.93).rotateX(-Math.PI/2)
@@ -162,7 +175,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
@@ -187,7 +200,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,person.sunbath?'winter':season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
     if(person.routine==='shopping'){
       const item=purchase(id)
@@ -211,18 +224,35 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=spare.pop()??rows++
     skins.reserve(rows)
-    const body:Body={row,level,slot:build(id,key,row,look,level),key,look,seen:round,owner:-1}
+    const body:Body={row,level,slot:build(id,key,row,look,level),key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
     bodies.set(id,body)
     show(person,body,time,distance)
   }
+  /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
+  function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer}:StreetPerson,{look,wet,key}:Body,time:number){
+    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
+    air.cold=outside&&key.includes('winter')?1:0
+    air.umbrella=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look)?rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0:0
+    air.wet=rain&&outside&&!wet?1-air.umbrella:0
+    return air
+  }
   function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
+    now=time
     body.seen=round
     body.owner=glide?.slot??-1
+    body.walker=undefined
     skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
-    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
+    let {footing}=person
+    if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
+      const {gait}=body
+      gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),chance:(id>>>3)%16/16})
+      footing=stepping(gait,y,body.footing)
+      if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
+    }
+    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time)),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
     if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
@@ -238,6 +268,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
+    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
     person.worn?.(at.head,size)
@@ -297,6 +328,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   return {
     begin(dark=0,wet=false){
+      if(wet!==rain)turned=round?now:-Infinity
       round++;night=dark;rain=wet
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}
@@ -308,7 +340,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       if(!glide)return
       let moved=false
       for(const body of bodies.values())if(body.seen===round&&body.owner>=0){
-        skins.shift(body.row,glide.rest(body.owner))
+        const rest=glide.rest(body.owner),{walker,row}=body
+        skins.shift(row,rest)
+        // Close by, the legs move on over the shoes, which stay where they are.
+        if(walker){
+          const {x,y,z,yaw}=walker,[u,v,w,c,s]=rest,at={...walker,x:x+u,y:y+v,z:z+w,yaw:yaw+Math.atan2(s,c)}
+          strike(at,body.look,body.time,body.distance,skins.data,skins.bones(row),stepping(body.gait,at.y,body.footing),weather(walker,body,body.time))
+        }
         moved=true
       }
       if(moved)skins.send()
