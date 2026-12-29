@@ -31,24 +31,16 @@ const past=(q:V3)=>{
 
 /** Colour and distance seen from one point, traced for a reflection that starts
  * anywhere near it. A hit is placed in the world, so the picture in a pane does
- * not slide when the point moves. Hidden stretches use what lies past them. */
+ * not slide when the point moves. A ray that slips behind something goes on, so
+ * that a wire leaves no comb in the pane. What stays hidden shows what lies past it. */
 export const streetSeen=Fn(([p,r]:[V3,V3])=>{
-  const a=p.sub(aroundEye).toVar(),q=a.toVar(),behind=a.toVar()
+  const a=p.sub(aroundEye).toVar(),q=a.toVar()
   // Far panes are small. Longer strides are enough for them.
-  const last=float(0).toVar(),t=float(.3).toVar(),slipped=float(0).toVar(),stride=smoothstep(18,90,length(a)).mul(.2).add(1.135).toVar()
-  const open=bool(false).toVar(),hidden=bool(false).toVar()
+  const last=float(0).toVar(),t=float(.3).toVar(),stride=smoothstep(18,90,length(a)).mul(.2).add(1.135).toVar(),open=bool(false).toVar()
   Loop(52,()=>{
     If(t.greaterThanEqual(210),()=>{Break()})
     q.assign(a.add(r.mul(t)))
-    If(past(q).lessThan(0),()=>{
-      // A long way behind something is as good as a hit on it.
-      If(hidden.and(last.sub(slipped).greaterThan(max(6,last.mul(.2)))),()=>{
-        q.assign(behind)
-        Break()
-      })
-      open.assign(true)
-      hidden.assign(false)
-    }).ElseIf(hidden,()=>{behind.assign(q)}).ElseIf(open,()=>{
+    If(past(q).lessThan(0),()=>{open.assign(true)}).ElseIf(open,()=>{
       const lo=last.toVar(),hi=t.toVar()
       Loop(7,()=>{
         const mid=lo.add(hi).mul(.5).toVar()
@@ -59,10 +51,7 @@ export const streetSeen=Fn(([p,r]:[V3,V3])=>{
         q.assign(at)
         Break()
       })
-      // The ray slipped behind an edge. It may come out again.
-      hidden.assign(true)
-      slipped.assign(hi)
-      behind.assign(q)
+      open.assign(false)
     })
     last.assign(t)
     t.mulAssign(stride)

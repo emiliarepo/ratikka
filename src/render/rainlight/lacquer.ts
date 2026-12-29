@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
@@ -35,8 +35,9 @@ const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
 function mirrored(ray:V3,share:F,soft:number,clear=1){
   if(initialLevel.compact)return surroundings(ray,soft).toVar()
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
+  const spread=length(fwidth(ray)).toVar()
   const near=smoothstep(NEAR-8,NEAR,distance(cameraPosition,positionWorld)).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
-  If(near.greaterThan(0),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road),near.mul(clear)))})
+  If(near.greaterThan(0),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
   return image
 }
 /** Which way a surface faces in the world, and the way from the eye to it. */
