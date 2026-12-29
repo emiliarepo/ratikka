@@ -375,13 +375,13 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         const size=h==='long'?.4:h==='waves'?.35:h==='bob'?.235:h==='fringe'?.215:.135,wave=h==='waves'?[.007,2.6] as const:undefined,hangs=long||medium
         const top=body(.23,0)
         for(const side of [-1,1])for(let k=0;k<9;k++){
-          // From the forehead back to the crown. The front ones go round the face.
+          // From the forehead back to the crown. The front ones go round the face, and can be seen from behind.
           const t=k/8,z=-.066+.1*t,n=k+side*20,back=h==='side'?.75:.12+.2*t,front=t<.2?h==='side'?.045:.03:0
-          add([x0+side*.004,.24,z],[side,.12,(t<.3?back-.2:back)+.12*chance(n)],(size-front)*(1+.09*chance(n,1)),.0165,[top*.55,top+.004,hangs?.016:.007],n,{wave,free:hangs,fall:h==='side'?2:3.5,bare:.12})
+          add([x0+side*.004,.24,z],[side,.12,(t<.3?back-.2:back)+.12*chance(n)],(size-front)*(1+.09*chance(n,1)),.0165,[top*.55,top+.004,hangs?.016:.007],n,{wave,free:hangs&&t<.3,fall:h==='side'?2:3.5,bare:.12})
         }
         for(let k=0;k<8;k++){
           const a=Math.PI*(.62+.76*k/7),n=k+60
-          add([Math.sin(a)*.03,.236,.028-Math.cos(a)*.03],[Math.sin(a),-.1,-Math.cos(a)],size*(h==='side'?.95:.92)*(1+.07*chance(n,1)),.021,[top*.7,top+.004,hangs?.018:.005],n,{wave,free:hangs})
+          add([Math.sin(a)*.03,.236,.028-Math.cos(a)*.03],[Math.sin(a),-.1,-Math.cos(a)],size*(h==='side'?.95:.92)*(1+.07*chance(n,1)),.021,[top*.7,top+.004,hangs?.018:.005],n,{wave})
         }
         // The hairline at the temples, and a fringe over the forehead.
         if(h==='fringe')for(let k=0;k<7;k++){
