@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {RenderTarget} from 'three'
+import {RenderTarget,type Object3D} from 'three'
 import {Parts,type Backend,type Context} from '../web/render/gpu/parts.js'
 
 /** A backend that writes down what each pass was asked to do. */
 function fake(){
-  const log:string[]=[],info={render:{triangles:0}},drawings=new Map<object,Record<string,unknown>>()
+  const log:string[]=[],info={update(_object:Object3D,_count:number,_instances:number){}},drawings=new Map<object,Record<string,unknown>>()
   const open=(descriptor:{colorAttachments:{loadOp:string}[];depthStencilAttachment:{depthLoadOp:string}})=>{
     log.push(descriptor.colorAttachments[0].loadOp+'/'+descriptor.depthStencilAttachment.depthLoadOp)
     return {end(){log.push('end')}}
@@ -17,16 +17,16 @@ function fake(){
       drawings.set(context,{descriptor,encoder:{beginRenderPass:open},currentPass:open(descriptor)})
     },
     finishRender(context){(drawings.get(context) as {currentPass:{end():void}}).currentPass.end()},
-    draw(){info.render.triangles+=100_000;log.push('draw')},
+    draw({one}:{context:Context;one?:boolean}){info.update({isMesh:true,isInstancedMesh:!one} as unknown as Object3D,90_000,1);log.push('draw')},
     updateViewport(){log.push('viewport')},
     updateScissor(){log.push('scissor')},
     _resetRenderContextData(drawing){Object.assign(drawing,{fresh:true})},
   }
   const parts=new Parts(backend,info)
-  const picture=(context:Context,draws:number)=>{
+  const picture=(context:Context,draws:number,one=false)=>{
     log.length=0
     backend.beginRender(context)
-    for(let i=0;i<draws;i++)backend.draw({context},info)
+    for(let i=0;i<draws;i++)backend.draw({context,one} as {context:Context},info)
     backend.finishRender(context)
     return log.join(' ')
   }
@@ -44,6 +44,10 @@ void test('the parts are even once the size of the picture is known, and never m
   picture(street,12)
   const second=picture(street,12).split(' end').map(part=>part.split('draw').length-1).filter(Boolean)
   assert.deepEqual(second,[4,4,4])
+})
+void test('a single large shape counts for the quarter of it that is in the view',()=>{
+  const {picture}=fake(),parts=(one:boolean)=>picture(context(),8,one).match(/end/g)?.length
+  assert.deepEqual([parts(false),parts(true)],[4,1])
 })
 void test('a small picture, and one that loses its samples, stay whole',()=>{
   const {picture}=fake()
