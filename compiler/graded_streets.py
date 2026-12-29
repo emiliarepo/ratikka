@@ -93,18 +93,69 @@ class Block:
         return raster[z, x]
 
 
+def paths_below_bridges(ways, land):
+    """Paths whose survey can show the bridge overhead, and the bridges to fit in sections."""
+    def at_grade(f):
+        return (main_surface(f) and not f.g.is_ring and f.g.length >= 1.6 and f.get('area') != 'yes' and
+                not f.get('indoor') and f.get('covered') != 'yes' and f.get('layer', '0') == '0' and
+                f.get('level', '0') in ('0', '0.0'))
+
+    def hidden(path, breadth):
+        """A through path loses its survey only where an approach climbs a storey in one road width."""
+        high = False
+        for p in sh.get_parts(path.g.boundary):
+            approaches = [f for f in ways.near(p) if f.id != path.id and f.get('highway') in PATHS and at_grade(f)]
+            if not approaches:
+                return False
+            for f in approaches:
+                at = f.g.project(p)
+                run = f.g.interpolate([max(0., at-breadth), at, at+breadth])
+                before, y, after = land.height(sh.get_coordinates(run))
+                high |= y > min(before, after)+HEAP
+        return high
+
+    paths, bridges = set(), set()
+    for way in ways:
+        kind = way.get('highway')
+        # A path entirely under a carriageway can follow it lengthwise.
+        if way.get('bridge') not in (None, 'no') and (kind or '').removesuffix('_link') in ROADS:
+            breadth = width(way, kind)
+            deck = way.g.buffer(breadth/2, cap_style='flat')
+            for path in ways.near(deck):
+                if path.get('highway') in PATHS and at_grade(path) and deck.covers(path.g) and hidden(path, breadth):
+                    paths.add(path.id)
+        if kind not in ('platform', 'bridleway') or not at_grade(way):
+            continue
+        over = [f for f in ways.near(way.g) if f.get('highway') and f.get('bridge') not in (None, 'no')
+                and f.g.crosses(way.g)]
+        if not over:
+            continue
+        if kind == 'platform':
+            ends = sh.get_coordinates(way.g)[[0, -1]]
+            crossings = sh.get_coordinates(sh.intersection(way.g, [f.g for f in over]))
+            if not all(any(f.get('highway') in PATHS and at_grade(f) and f.g.boundary.intersects(p)
+                           for f in ways.near(p)) for p in sh.points(ends)):
+                continue
+            if land.height(crossings).max() <= land.height(ends).max() + HEAP:
+                continue
+        paths.add(way.id)
+        bridges.update(f.id for f in over)
+    return paths, bridges
+
+
 class Sections:
     """Cross sections of the streets of a block, about 1.5 m apart, each with its place in the shared solution."""
     def __init__(self, block):
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
+        hidden = []
         count = 0
         self.lanes = {}
         self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
-            if not road and kind not in PATHS:
+            if not road and kind not in PATHS and f.id not in city.paths_below:
                 continue
             # A bridge joins the streets at its ends, but lies on no ground.
             deck = not tunnel and f.get('bridge') not in (None, 'no') and not f.g.is_ring
@@ -121,6 +172,11 @@ class Sections:
             u /= np.maximum(.05, np.hypot(*u.T))[:, None]
             half = width(f, f.get('highway'))/2
             ids = np.arange(count, count+n)
+            if f.id in city.paths_below and kind != 'bridleway':
+                hidden.append(slice(count, count+n))
+                # Clear every corner of a metre cell crossed by the centre line.
+                # A corner left at deck level cuts a step across a narrow path.
+                half = max(half, np.sqrt(2.))
             count += n
             for end in (0, -1):
                 key = tuple(np.rint(p[end]*100).astype(int))
@@ -143,8 +199,12 @@ class Sections:
         self.survey(city.land, inside)
         self.known &= ~self.deck
         self.weight[self.deck] = 0
+        # The open parts of a bridleway keep their survey. A hidden path
+        # takes its level from the paths at either end.
+        for path in hidden:
+            self.weight[path] = self.fall[path] = 0
         self.terraces(block)
-        self.under(block.ways)
+        self.under(block)
         self.over(block)
         self.lost()
         self.pin(block.routes)
@@ -193,13 +253,14 @@ class Sections:
         self.weight[off] = 0
         self.known &= ~off
 
-    def under(self, ways):
+    def under(self, block):
         """The survey shows the bridge, not the street below it. Such a street runs on between the two sides.
 
         A walkway that follows the street overhead for a block is no reason to give up the survey, only to doubt it
         on a pavement."""
         self.tip, self.shade = np.zeros((2, len(self.p)), bool)
-        over = [f for f in ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
+        self.crossing = []
+        over = [f for f in block.ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
                 and f.g.geom_type == 'LineString']
         if over:
             # The survey smears the edge that a bridge rests on. Its street runs straight on to it.
@@ -220,6 +281,8 @@ class Sections:
             along = np.abs((self.u[hit]*v).sum(axis=1)) > .85*np.hypot(*v.T)
             self.shade[hit[along]] = True
             self.weight[hit[~along]] = 0
+            opened = np.array([f.id in block.city.land.path_bridges for f in over])
+            self.crossing = hit[opened[deck] & ~along]
 
     def over(self, block):
         """A street runs on level across the trench of a path tunnel, and over a railway tunnel that was once a cutting."""
@@ -419,6 +482,18 @@ class Sections:
         last = np.r_[self.chain[1:] != self.chain[:-1], True]
         ahead[last] = np.r_[0, ahead[:-1]][last]
         self.grade = ahead
+        # A mapped road across a quarry face can be older than the survey.
+        # If the ground rises faster than one in one over twelve metres
+        # and even the smoothed road exceeds one in two, neither is a road
+        # profile. Preserve the face and one more span on both shoulders.
+        span = int(np.ceil(12/STEP))
+        road = self.known & self.road & ~self.deck & ~self.tunnel & ~self.raised & ~self.dug
+        cliff = np.flatnonzero(road[:-span] & road[span:] & (self.chain[:-span] == self.chain[span:]) &
+                               (np.abs(self.level[span:]-self.level[:-span]) > 12) &
+                               (np.abs(self.h[span:]-self.h[:-span]) > 6))
+        for start in cliff:
+            around = slice(max(0, start-span), start+2*span+1)
+            self.known[around] &= self.chain[around] != self.chain[start]
 
     def stairs(self, block):
         """Add the stairs, once the streets have their levels. Each climbs evenly from one street it meets to the next.
@@ -528,6 +603,11 @@ def held(block):
     return block.burn([(g, 1) for g in shapes]).astype(bool)
 
 
+def blend(y, weights, starts):
+    """Average each point's consecutive samples. Both sums start with the first sample of that point."""
+    return np.add.reduceat(weights*y, starts)/np.add.reduceat(weights, starts)
+
+
 def fit(city, x, z):
     """The ground that the streets of a block change: lattice points, their new heights, which are free, which lie at a
     stair, and the number of sections."""
@@ -548,7 +628,7 @@ def fit(city, x, z):
     cells, e, level = at[first], edge[first], y[first]
     near = (edge < e[group]+1.2) & (np.abs(y-level[group]) < SAME)
     w = near*np.exp(-(np.maximum(edge, -3)-np.maximum(e[group], -3))/.45)
-    level = np.bincount(group, w*y)/np.bincount(group, w)
+    level = blend(y, w, np.flatnonzero(first))
     # Distance to the street across the strip, if there is one.
     out = s.normal[k[first]]*side[first][:, None]
     other = np.full(len(cells), np.inf)
@@ -573,6 +653,9 @@ def fit(city, x, z):
         return land.height(np.clip(spot+out*np.asarray(at)[:, None], (X0, Z0), (X1, Z1)))
     wet = land.water.flat[cells]
     on = e <= .15
+    if len(s.crossing):
+        # A narrow branch crossing the same opening needs the cell corners too.
+        on |= (e+s.half[k[first]] <= np.sqrt(2.)) & np.isin(k[first], s.crossing)
     # The survey smears a wall over two or three metres. Read it past the smear, so the face starts at the street.
     line = np.stack([survey(q-e) for q in np.arange(-.5, VERGE+.6, .5)])
     sheer = np.abs(line[2:]-line[:-2]).max(axis=0)
@@ -628,16 +711,42 @@ def shave_strips(land, cells, was, free):
     land.put(area, window)
 
 
+def height_faults(cells, old, new):
+    """Check exceptional cuts and fills against both original surveys before writing a block."""
+    from . import terrain
+
+    # Four storeys leaves room for the deepest ordinary rail and street cuttings.
+    limit = 4*STOREY
+    check = ~np.isfinite(new) | (np.abs(new-old) > limit)
+    if not check.any():
+        return
+    row, col = np.divmod(cells[check], GRID[1])
+    top, left = row.min(), col.min()
+    window = terrain.PROJECTED @ terrain.Affine.translation(left, top)
+    shape = (row.max()-top+1, col.max()-left+1)
+    city, national = (a[row-top, col-left] for a in terrain.surveys(shape, window))
+    h = new[check]
+    bad = ~np.isfinite(h) | ((np.abs(h-city) > limit) & (np.abs(h-national) > limit))
+    for i in np.flatnonzero(bad):
+        yield (f'street at {X0+col[i]}, {Z0+row[i]} fitted to {h[i]:.2f} m, '
+               f'surveys {city[i]:.2f} and {national[i]:.2f} m')
+
+
 def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
     tunnel_mouths.extend(city)
+    city.paths_below, city.land.path_bridges = paths_below_bridges(city.ways, city.land)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
                  lost=((), (), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
+    # Outside the worker fallback so a failed survey check stops the bake.
+    faults = [fault for (cells, h, *_), old in zip(out, was) for fault in height_faults(cells, old, h)]
+    if faults:
+        raise ValueError('\n'.join(faults))
     for cells, h, *_ in out:
         city.land.put(np.divmod(cells, city.land.h.shape[1]), h)
     for (cells, _, free, *_), old in zip(out, was):

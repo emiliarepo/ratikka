@@ -34,14 +34,15 @@ async function picture(name:Poster,scale:number,signal:AbortSignal){
 /** Up to six posters on one texture. `ready` calls back when they can be hung, and with white paper if they cannot be fetched. */
 export function posterSheet(names:readonly Poster[],scale:number){
   const leaving=new AbortController()
-  let pictures:ImageBitmap[]=[],shown=false,blank=false
+  let pictures:(ImageBitmap|undefined)[]=[],shown=false,blank=false
   function release(){
     // The painter can be paused between two posters. Empty its iterator too.
-    for(const image of pictures)image.close()
+    for(const image of pictures)image?.close()
     pictures.length=0
   }
   const load=async()=>{
-    pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal)))
+    pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal).catch(()=>undefined)))
+    blank=!pictures.some(Boolean)
     if(leaving.signal.aborted)release()
   }
   const map=drawnPicture(width*scale,height*scale,function*(c){
@@ -49,8 +50,9 @@ export function posterSheet(names:readonly Poster[],scale:number){
     c.fillStyle='#fff'
     c.fillRect(0,0,width,height)
     // The pictures went after the first upload. A lost graphics context asks for them again.
-    if(!pictures.length&&shown&&!blank)load().then(()=>{map.needsUpdate=true},()=>{blank=true})
+    if(!pictures.length&&shown&&!blank)load().then(()=>{if(!blank&&!leaving.signal.aborted)map.needsUpdate=true})
     for(const [i,image] of pictures.entries()){
+      if(!image)continue
       c.drawImage(image,i%COLUMNS*WIDE,Math.floor(i/COLUMNS)*HIGH,WIDE,HIGH)
       yield
     }
@@ -64,7 +66,7 @@ export function posterSheet(names:readonly Poster[],scale:number){
   function ready(hang:()=>void){
     const done=()=>{if(!leaving.signal.aborted)hang()}
     if(typeof createImageBitmap!=='function'){done();return}
-    const start=()=>{if(!leaving.signal.aborted)load().then(done,()=>{blank=true;done()})}
+    const start=()=>{if(!leaving.signal.aborted)load().then(done)}
     if(held)queued.push(start)
     else start()
   }

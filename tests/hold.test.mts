@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {railings} from '../web/town/bridges/raised/railings.js'
 import {createHold} from '../web/render/hold.js'
 import {chill,isPacked} from '../web/render/cold.js'
 import {Idle} from '../web/render/gpu/idle.js'
@@ -320,6 +321,25 @@ test('what stands near an arriving player is ready behind the cover, and what is
   await gathered
   s.hold.begin(0)
   assert.deepEqual(s.frame(),['shelter'])
+})
+
+test('a bridge railing is prepared at the crossing even far from the city centre',async()=>{
+  const rail=railings([[[3800,0,-1,1],[3800,0,-121,1]]],new T.MeshBasicMaterial(),'crossing')
+  assert.ok(rail)
+  const near=setup(undefined,undefined,()=>undefined)
+  near.scene.add(rail)
+  near.camera.position.x=3800
+  near.camera.updateMatrixWorld()
+  const gathered=near.hold.gather(30)
+  assert.equal(near.orders.length,1)
+  assert.equal(near.orders[0].shapes[0],rail)
+  near.orders[0].done=true
+  await gathered
+
+  const away=setup()
+  away.scene.add(rail)
+  await away.hold.gather(30)
+  assert.equal(away.orders.length,0)
 })
 
 test('the next four shapes start as soon as the previous batch finishes behind the cover',async()=>{

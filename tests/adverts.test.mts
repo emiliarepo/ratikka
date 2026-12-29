@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
 import {arrange,hanging,posters,SHOWN,strong} from '../web/town/adverts/choice.js'
-import {deferAdverts,posterSheet} from '../web/town/adverts/sheet.js'
+import {deferAdverts,posterSheet,WIDE} from '../web/town/adverts/sheet.js'
 
 const stations=['1000101','1000102','1000103','1000104','1000109'],now=Date.UTC(2026,11,24)
 
@@ -31,7 +31,8 @@ test('a place in the light of lamps never gets a poster on white paper',()=>{
     assert.equal(new Set(shown).size,SHOWN)
     for(const name of shown)assert.ok(strong.includes(name),name)
   }
-  for(const name of ['penkkivirasto','lapanen','ehdot','piip','nelio','aanetta'] as const)assert.ok(!strong.includes(name),name)
+  for(const name of ['penkkivirasto','lapanen','ehdot','piip','nelio','aanetta','eilissaa','linkousvuoro','valikeli','vierasliina','pussipussi','viimeinenlista','ulkokierre','soittoharjoitus','putkikalenteri'] as const)assert.ok(!strong.includes(name),name)
+  for(const name of ['ennakkoheratys','lampoarvio','neljannesmetri'] as const)assert.ok(strong.includes(name),name)
 })
 
 test('neighbours differ, and copies hang as far apart as they can',()=>{
@@ -90,4 +91,26 @@ test('leaving a station between two poster draws releases the sheet and stops pa
     for(const _ of painting){}
     assert.equal(drawn,1)
   }finally{Object.assign(globalThis,saved)}
+})
+
+test('one missing poster leaves the other phone prints in their own cells and releases them',async()=>{
+  const saved={document:globalThis.document,fetch,createImageBitmap:globalThis.createImageBitmap,matchMedia:globalThis.matchMedia}
+  const drawn:number[]=[]
+  let closed=0
+  const ctx={scale(){},fillRect(){},drawImage(_image:ImageBitmap,x:number){drawn.push(x)}}
+  Object.assign(globalThis,{
+    document:{createElement:()=>({getContext:()=>ctx})},matchMedia:()=>({}),
+    fetch:async(url:URL)=>url.pathname.endsWith('/eilissaa.webp')?new Response(null,{status:404}):new Response(new Blob()),
+    createImageBitmap:async()=>({close(){closed++}})
+  })
+  const sheet=posterSheet(['lampoarvio','eilissaa','pussipussi'],.5)
+  try{
+    await new Promise<void>(resolve=>sheet.ready(resolve))
+    for(const _ of paintAhead(sheet.map)){}
+    assert.deepEqual(drawn,[0,2*WIDE])
+  }finally{
+    sheet.dispose()
+    Object.assign(globalThis,saved)
+  }
+  assert.equal(closed,2)
 })

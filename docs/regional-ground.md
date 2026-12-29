@@ -16,7 +16,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Detail | `corridor.py` | 1/3 m surfaces and denser planting within 200 m of open rail or a station door, as beside trams. |
 | Undrawn walls | `relief.fixed` | A mapped retaining wall holds its step only at the authored quays. Elsewhere nothing draws the wall, so the bank becomes a slope. |
 | Facades | `relief.footings` | A ridge that the survey left along a facade goes, up to 2 m on both sides. Slopes and cellars stay. |
-| Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`; that list alone decides, also at stations, where a path gets a deck if the ground falls more than 2 m below it. Both sides of a bridge that another one divides, and both carriageways in one outline, get a slab. A bridge that ends at the side of a street starts at the height of that street. A street or tram that leads onto a bridge, or that it ends at, does not count as something below it, so it raises no hump. |
+| Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 17% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`; that list alone decides, also at stations, where a path gets a deck if the ground falls more than 2 m below it. Both sides of a bridge that another one divides, and both carriageways in one outline, get a slab. A bridge that ends at the side of a street starts at the height of that street. A footbridge to a building can start at an interior node of a continuous pavement. Keep the pavement clear of railings and leave at least 2.10 m under the slab where a footway crosses below. A street or tram that leads onto a bridge, or that it ends at, does not count as something below it, so it raises no hump. |
 | Streets on a hall | `street_slabs.py` | Streets on the roof of a hall get the slab that the laser scan shows, where the elevation model has the floor of the hall and the map no bridge. |
 | Track beds | `north.condition`, `ring_north.grade` | A track shapes the ground only where the map puts it on the ground. On a mapped bridge or in a mapped tunnel under earth the survey stays. The cut runs 1.5 m into each tunnel mouth. |
 | Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
@@ -63,6 +63,34 @@ Tiles that hold client-fitted ground (`FROZEN` in the script) never change.
 The reviewed candidate predates the road rules in `compiler/roads.py` and the
 building register fields. Running the script from a newer checkout paints
 its rebuilt tiles with the newer rules, so its digest differs.
+
+## Check the assembly before packing
+
+Compare the new regional assembly with the previous assembly as soon as
+`stage_region.py` finishes. Compare the same processing step on both sides.
+A later repair in a published pack can hide a fault in its assembly. Recheck
+each such repair against the corrected pack as well.
+
+1. Match the tile names in the two release manifests. Stop on a missing or
+   extra tile. Skip a pair only when its digests agree.
+2. Read both grids with `scripts.compact_tiles.heights` and convert each to
+   signed 32-bit centimetres before subtracting. A changed file can have
+   identical ground. Count samples more than 100 cm higher and lower
+   separately. Record both extremes, the old and new heights and the position
+   in city coordinates, including tiles far from the lines.
+3. Stop before packing for any unexplained change over one metre. Check the
+   source survey, the owner of the height and the route through the spot.
+   A deep cut through a forest path can sit well outside every route check.
+   Verify the correction in the next assembly before dropping a repair.
+
+A replay across 19,262 tiles found seven tiles with changes over ten metres.
+The largest drop was from 101.30 m to 1.04 m. A comparison of the finished
+city with its own packed copy would have preserved that drop exactly.
+
+For a new bridge, count added slabs separately from moved slabs. Walk both
+directions on the bridge, the pavement at its end and the path below.
+Include the fitted ground and the railings. At a door the building supports
+the bridge. Raising the bank there can bury the lower path.
 
 ## Known gaps
 

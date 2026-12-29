@@ -594,6 +594,68 @@ def test_paving_under_a_rail_crossing_preserves_only_the_mapped_path(stage):
     assert ground[70, 65] == ground[45, 55] == 16
 
 
+def test_a_station_cut_leaves_no_point_of_earth_sticking_out_over_the_track(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    # The upper terrace meets the station at an angle. Clearing ground from
+    # inside its wall takes the last support from the point at (50, 50).
+    h[40:51, 50:61] = 1500
+    h[40:50, 49] = 1500
+    h[51:53, 51:61] = 1500
+    tile['hPlanes'] = fold(h)
+    tile['buildings'] = [dict(base=10, rings=[[[[46.1, 40], [65, 40], [65, 58], [55.1, 58]]]])]
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    track = sh.LineString([(10, 52), (90, 52)])
+
+    def bank(rails, **kwargs):
+        scene = rw.Stage(city, railway=(rails, [], []), **kwargs)
+        return scene.window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+
+    assert bank([])[50, 50] == 15
+    assert bank([track])[50, 50] == 10
+    assert bank([track], doors=[(50, 50, 1)])[50, 50] == 15
+
+
+def test_only_the_low_verge_below_the_railway_gets_a_slope(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:70, 50:55] = 1200
+    h[40:70, 60:65] = 1500
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    span = dict(id='w1', points=[[40, 18, 50], [70, 18, 50], [70, 18, 62], [40, 18, 62]])
+    paths['rata'] = dict(spans=[span])
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(x, 40), (x, 70)]) for x in (52, 62)], [2.4, 2.4])
+    ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert 12 == ground[56, 54] > ground[56, 55] > ground[56, 56] > 10
+    assert ground[56, 59] == ground[46, 55] == 10
+    assert ground[56, 60] == 15
+
+
+def test_a_footway_keeps_its_last_step_onto_a_railway_span(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:71, 54:57] = h[40:71, 64:67] = 1600
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    span = dict(id='w1', points=[[50, 16, 69], [70, 16, 69], [70, 16, 85], [50, 16, 85]])
+    paths['rata'] = dict(lines=[dict(points=[[48, 16, 0], [48, 16, 150]])], spans=[span])
+    paths['crossings'] = [dict(way='w2', source='road', axis=[30, 70, 1, 0, 60, 23, 23, 0],
+                               outline=[[30, 55], [90, 55], [90, 85], [30, 85]])]
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(x, 40), (x, 69.8)]) for x in (55, 65)], [1., 1.])
+    bridges = rw.Ways([sh.LineString([(65, 69.8), (65, 84)])], [1.])
+    ground = rw.Stage(city, ways=ways, bridges=bridges).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert ground[70, 65] == 16
+    assert ground[70, 55] == ground[71, 65] == 10
+
+
 def test_a_folded_deck_outline_still_covers_both_sides_of_the_crossing(stage):
     city = stage/'city'
     paths = rw.read(city/'paths.rc')
@@ -747,6 +809,21 @@ def test_only_spare_room_outside_the_rail_margin_can_be_used(stage):
     # fit already cleared it, there is room to hide the last bit of pavement.
     assert after[30, 101, 1] == 0
     assert -50 < after[50, 101, 1] < -26
+
+
+def test_final_wall_fit_keeps_the_path_edge_and_an_unmodelled_bridge(stage):
+    edge = sh.LineString([(102.33, 25), (102.33, 35)])
+    span = sh.LineString([(101, 55), (101, 75)])
+    scene = rw.Stage(stage/'city', ways=rw.Ways([edge], [1.325]), bridges=rw.Ways([span], [1.2]))
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    before = rw.layers(tile)
+    rw.meet_paving(scene, tile)
+    after = rw.layers(tile)
+    # A vertex just beyond the path edge still carries the walking triangle.
+    np.testing.assert_array_equal(after[30, 101], before[30, 101])
+    np.testing.assert_array_equal(after[65, 101], before[65, 101])
+    assert -50 < after[45, 101, 1] < -20
 
 
 def test_a_bridge_drawn_by_the_station_keeps_its_landing(stage):

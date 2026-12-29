@@ -98,8 +98,13 @@ device. Ship this client together with the city containing the access rules and 
   and space beyond the tracks.
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
-  A driver with a reservation may clear a stopped tram before another lane that is still
-  waiting for that tram and has room to stop before the merge.
+  A driver with a grant goes before a stopped queue without one outside the merge.
+  The queue may need the very exit the driver holds. A moving car or one already
+  committed to the merge still counts when judging braking distance.
+  When the grant holder stops at the merge, cross traffic waiting for that
+  grant cannot take priority over a driver who can clear the merge.
+  A driver also gives up priority when a cyclist blocks the turn while
+  waiting for a car at the head of a conflicting approach.
 - A grant to enter a turn and a reservation for a later turn on the same crossing both
   give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
   cyclist check the driver on the approach, in the turn and still clearing the exit.
@@ -110,8 +115,21 @@ device. Ship this client together with the city containing the access rules and 
   at 1.1 m/s² up to 4 m/s. A rider waiting for another vehicle has to let it pass first.
   If that driver has stopped for the rider, the rider can finish crossing the front
   of the vehicle with the same five centimetres of clearance as along its side.
-- When stopped before an earlier crossing, a driver gives back an unused turn
-  reservation that keeps another driver in front of a tram.
+- **Reservation order.** A driver asks for the first crossing on the approach
+  before the junction. The permit includes every turn needed to reach the first
+  place clear of the tracks. A separate grant beyond it can follow once the
+  driver can no longer stop before the crossing. Braking can make that crossing
+  a decision again. Return the later grant and its plan together before checking
+  the earlier crossing again. If an exit goes out of range, give back the
+  approach grant before reusing the turn number. Drivers already in the
+  junction keep priority until the rear clears.
+- The permit follows the chosen turn. A driver changing course gives up
+  the old turn and all unused exits at once. The new route must have room
+  beyond the rails and time before the next tram. Keep protection for any
+  crossing still under the vehicle.
+- Measure room beyond a crossing up to the rear of the nearest vehicle
+  ahead. While turning in, check both the turn and the receiving lane.
+  Once in the lane, only the queue ahead matters.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.

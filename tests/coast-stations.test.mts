@@ -15,6 +15,7 @@ import {coastCrossings,openRailing,openWalls} from '../web/stations/rail/coast-c
 import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
+import {railing} from '../web/stations/rail/passages.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {doorways,stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
 import {carries,openSides} from '../web/stations/rail/walk-rails.js'
@@ -358,6 +359,11 @@ test('railings stand where a walk ends over a drop, and leave the way to other f
   const rails=openSides(bridge,beside)
   assert(Math.abs(long(rails)-18)<.3)
   assert(rails.every(([a,b])=>a[2]<0||Math.max(a[0],b[0])<=3.1||Math.min(a[0],b[0])>=4.9))
+  const m=new StationBatch(),glass=new Batch()
+  for(const [a,b] of rails)railing(a,b,m,glass)
+  assert(m.solid.meets(2,.95,5)&&m.solid.meets(6,.95,5))
+  for(const x of [3.3,4,4.7])assert(!m.solid.meets(x,.95,5))
+  assert(!m.solid.meets(2,.95,1))
   // A path far below is no way on.
   assert.equal(carries({...bridge,points:[[0,1,0],[10,1,0]]})(5,0,5),false)
 })
@@ -586,6 +592,13 @@ test('the wall of a tunnel opens where a passage of a station joins it, and nowh
   // An opening over the end of a panel leaves one piece, and one over all of it none.
   assert.deepEqual(openWalls([near],0,0,2),[[[2,5,0],[6,7,0],1]])
   assert.deepEqual(openWalls([near],3,0,9),[])
+})
+
+test('the feet of a lift tower follow the height of its platform',()=>{
+  const kera=station('Kera'),deck=mapped.find(d=>d.ids.includes(kera.decks[0]))!,m=new StationBatch()
+  const points=deck.points.map(([x,,z]):Point=>[x,24,z])
+  complete(coastSteps(coastIslands([{...deck,points}]),m,new Group(),new Batch()))
+  assert(m.solid.meets(-10462.5,-5241.83,24))
 })
 
 test('the walls of a station hold people, and leave every way through open',()=>{

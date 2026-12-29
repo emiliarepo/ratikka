@@ -30,7 +30,7 @@ def point(ident, material, x, z):
     return [ident, material, ORIGIN[0]+x, ORIGIN[1]-z]
 
 
-def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False):
+def city(root, *, bays=(), points=(), utilities=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False):
     ground = np.full((T+2, T+2), 6, 'u1')
     ground[95:107] = 7                    # Carriageway from z=94 to z=106.
     if cycle:
@@ -41,6 +41,8 @@ def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes
         props=list(props), plants=[], rails=[]))
     source = root/'kerbside.json'
     source.write_text(json.dumps(dict(bays=list(bays), points=list(points))))
+    if utilities is not None:
+        (root/'utilities.json').write_text(json.dumps(utilities))
     paths = dict(routes={'2-0': dict(length=100., points=[[track, 5., 50+i, 0., 1.] for i in range(101)])})
     for _ in range(again):
         report = kerbside.install(paths, ['0_0'], root, Layer(ways),
@@ -170,12 +172,26 @@ def test_an_estimated_car_takes_the_side_with_more_room():
     assert z == pytest.approx(96.5+kerbside.WIDTH/2, abs=.01)
 
 
+def test_missing_utility_register_stops_the_bake_before_terrain(tmp_path, monkeypatch):
+    from compiler import bake
+    with pytest.raises(FileNotFoundError, match=r'Run .venv/bin/python -m compiler.sources.kerbside.utilities'):
+        city(tmp_path, utilities=None)
+    monkeypatch.setattr(kerbside, 'SOURCE', tmp_path/'kerbside.json')
+    monkeypatch.setattr(bake, 'City', lambda *_: pytest.fail('started terrain'))
+    monkeypatch.setattr(bake, 'OUT', tmp_path/'out')
+    with pytest.raises(FileNotFoundError, match='utilities.json'):
+        bake.build()
+    assert not bake.OUT.exists()
+    report, _ = city(tmp_path)
+    assert report['cover'] == report['gully'] == report['cabinet'] == 0
+
+
 def test_street_drains_follow_the_road_and_cabinets_leave_the_footway_open(tmp_path):
     data = [point(1, 'cover', 49, 100), point(2, 'gully', 60, 105),
             point(3, 'cabinet', 72, 111), point(4, 'cabinet', 83, 100),
             point(5, 'cabinet', 91, 108), point(6, 'cover', 5, 100)]
-    (tmp_path/'utilities.json').write_text(json.dumps(data))
-    _, result = city(tmp_path, again=2)
+    report, result = city(tmp_path, utilities=data, again=2)
+    assert report['cover'] == report['gully'] == report['cabinet'] == 1
     assert sorted(p[6] for p in result) == ['ylre-cabinet:3', 'ylre-cover:1', 'ylre-gully:2']
     assert all(p[2] == 5 for p in result)
 

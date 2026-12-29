@@ -3,13 +3,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,Group,Vector3} from 'three'
+import {Box3,Group,Mesh,Raycaster,Vector3} from 'three'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
-import {Batch,paint} from '../web/render/mesh.js'
+import {Batch,paint,type Point} from '../web/render/mesh.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 
 // City checks unpack the city in web/city.
@@ -40,6 +40,73 @@ function world(){
 let built:ReturnType<typeof world>|undefined
 const stations=()=>built??=world()
 
+function walk([x,y,z]:Point,[u,,v]:Point){
+  const {open,ground}=stations()
+  open(x,z)
+  const p={x,y,z},n=Math.ceil(Math.hypot(u-x,v-z)/.04)
+  for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
+  return true
+}
+
+test('walkers go around the lift tower at Kera and the walls and fittings at Pasila',{skip},()=>{
+  const c=Math.cos(.233),s=Math.sin(.233)
+  const pasila=(u:number,v:number,y=31.94):Point=>[-700+u*c+v*s,y,-3133-u*s+v*c]
+  const through:string[]=[]
+  const blocked=(name:string,a:Point,b:Point)=>{if(walk(a,b))through.push(name)}
+  blocked('Kera tower post',[-10462.94,26.9,-5240.99],[-10462.17,26.9,-5242.05])
+  assert.ok(walk([-10462.14,26.9,-5240.99],[-10461.37,26.9,-5242.05]))
+  blocked('lockers by tracks 9–11',pasila(-15.6,-120.45),pasila(-15,-120.45))
+  blocked('shop column',pasila(56.48,-105.65),pasila(56.48,-104.79))
+  blocked('stair wall',pasila(-13.1,-104.99),pasila(-10.7,-104.99))
+  blocked('ramp wall',pasila(25,-350,21.2),pasila(26.64,-350,21.2))
+  blocked('end of the ramp wall',pasila(23.32,-369.4,18),pasila(23.32,-368.95,18))
+  assert.ok(walk(pasila(22.8,-369.3,18),pasila(24.2,-369.3,18)))
+  blocked('underpass wall',pasila(23,-369.4,18),pasila(23,-368.63,18))
+  const bottom=pasila(25,-371.8,18),top=pasila(25,-330,24.65)
+  assert.ok(walk(bottom,top)&&walk(top,bottom))
+  assert.deepEqual(through,[])
+})
+
+test('the sloping handrails at Pohjois-Haaga keep walkers on the stairs and leave both landings open',{skip},()=>{
+  const s=.393,c=Math.sqrt(1-s*s)
+  for(const side of [-1,1]){
+    const at=(across:number,along:number,y:number):Point=>{
+      const r=side*10.6+across
+      return [-3453.93+c*r+s*along,y,-6747.62+s*r-c*along]
+    }
+    const foot=at(0,.4,22.94),head=at(0,16,28.81)
+    assert.ok(walk(foot,head)&&walk(head,foot))
+    assert.ok(walk(head,at(-side*1.9,16,28.81)))
+    for(const edge of [-1,1]){
+      assert.ok(walk(foot,at(edge*1.9,.4,22.94)))
+      assert.ok(!walk(at(edge*.9,1.2,22.94),at(edge*1.9,1.2,22.94)))
+    }
+  }
+})
+
+test('there is room to turn between consecutive flights at Kera',{skip},()=>{
+  assert.ok(walk([-10452.45,27.334,-5209.525],[-10453.507,27.334,-5209.113]))
+  assert.ok(walk([-10454.12,33.755,-5213.805],[-10455.176,33.755,-5213.393]))
+})
+
+test('walkers keep clear of the stair frames and can pass between the legs under the stairs',{skip},()=>{
+  assert.ok(!walk([-7234.43,9.42,-5514.46],[-7233.38,9.42,-5514.33]),'Leppävaara stair frame')
+  assert.ok(!walk([-7222.79,9.4,-5516.7],[-7222.93,9.4,-5515.57]),'Leppävaara support')
+  assert.ok(walk([-7223.37,9.4,-5516.76],[-7222.22,9.4,-5516.61]))
+  assert.ok(!walk([-4860.17,21.37,-5984.19],[-4859.9,21.32,-5985.26]),'Pitäjänmäki stair frame')
+  assert.ok(!walk([-4870.32,20.96,-5989.53],[-4870.04,21.32,-5990.63]),'Pitäjänmäki support')
+  assert.ok(walk([-4869.48,21.28,-5990.47],[-4870.61,21.32,-5990.76]))
+})
+
+test('a walker can turn past the end of a glass railing but cannot cut across it',{skip},()=>{
+  assert.ok(!walk([-8963.55,20.36,-5400.63],[-8963.79,20.36,-5401.7]),'Kilo path')
+  assert.ok(walk([-8966.57,20.36,-5401.08],[-8966.33,20.36,-5400]),'Kilo platform opening')
+  assert.ok(!walk([5526.36,31.02,-13703.55],[5527.44,31.02,-13703.3]),'Tikkurila railing')
+  assert.ok(walk([5448.78,31.02,-13728.73],[5449.01,31.02,-13729.8]),'Tikkurila landing')
+  assert.ok(walk([5440.259,25.65,-13712.699],[5439.497,25.65,-13711.905]),'Tikkurila turn')
+  assert.ok(walk([-10457.933,35.2,-5213.255],[-10456.909,35.2,-5213.657]),'Kera turn')
+})
+
 /** The lifts as they are drawn: the two leaves of every landing door show its floor and its side. */
 function drawnLifts(root:Group){
   const lifts:{name:string,doors:{y:number,at:Vector3,out:Vector3}[]}[]=[]
@@ -58,6 +125,22 @@ function drawnLifts(root:Group){
   })
   return lifts
 }
+
+test('fixed glass leaves the railway lift doorways clear',{skip},()=>{
+  const {rata}=stations(),panes:Mesh[]=[]
+  rata.group.traverse(o=>{
+    if(o instanceof Mesh&&!Array.isArray(o.material)&&o.material.transparent&&!o.parent?.name.endsWith('door leaf'))panes.push(o)
+  })
+  for(const {name,doors} of drawnLifts(rata.group))for(const {at,out,y} of doors){
+    // Look both ways through the centre of the doorway, including single-sided panes.
+    for(const side of [-1,1]){
+      const start=at.clone().addScaledVector(out,-side*.32).setY(y+1.1)
+      const ray=new Raycaster(start,out.clone().multiplyScalar(side),0,.64)
+      const [hit]=ray.intersectObjects(panes,false)
+      assert.ok(!hit,`${name} at ${y} m opens into ${hit?.object.name}`)
+    }
+  }
+})
 
 test('every lift at a railway station answers and takes people to its other floors',{skip},t=>{
   const {rata,ground,open}=stations(),faults:string[]=[],lifts=drawnLifts(rata.group)

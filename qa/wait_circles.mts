@@ -159,9 +159,9 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       }
     }
     seconds++
-    for(const {id,by,x,z} of traffic.flow.waits()){
+    for(const {id,by,x,z,reason} of traffic.flow.waits()){
       waits.set(id,by)
-      users.set(id,{id,kind:users.get(id)?.kind??'car',x,z,blockedBy:by})
+      users.set(id,{id,kind:users.get(id)?.kind??'car',x,z,reason,blockedBy:by})
     }
     for(const a of traffic.cycles?.inspect(focus,2000)??[]){
       const other=a.blockerTramUid??(typeof a.blockedBy==='number'&&a.blockedBy>=2**31?Math.floor(a.blockedBy/2):a.blockedBy)

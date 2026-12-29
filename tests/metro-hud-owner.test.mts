@@ -1,3 +1,5 @@
+import {caption} from '../web/ui/caption.js'
+import {tell} from '../web/ui/title.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {HUD} from '../web/ui/hud.js'
@@ -33,6 +35,20 @@ function fakeDOM(t: TestContext){
     }
     return get;
 }
+test('a spoken reply leaves time to read the rest of a driving instruction',t=>{
+    const node=fakeDOM(t)
+    t.mock.timers.enable({apis:['setTimeout']})
+    tell('The car blocks the track. Ring the bell, then report it.',4200)
+    t.mock.timers.tick(500)
+    caption('Joo joo, kuullaan! / Ja ja, vi hör!',4.5)
+    assert.equal(node('notice').hidden,false)
+    t.mock.timers.tick(3700)
+    assert.equal(node('notice').hidden,true)
+    assert.equal(node('speech-caption').hidden,false)
+    t.mock.timers.tick(800)
+    assert.equal(node('speech-caption').hidden,true)
+})
+
 test('without a Metro world the existing E/T/R tram actions are never intercepted', () => {
     const stage = {restrictedNativeMetro: true};
     const client = Object.assign(Object.create(MetroClient.prototype), {app: {stage, playing: true}});

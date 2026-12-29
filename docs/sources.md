@@ -146,7 +146,9 @@ For stepped roofs, run `.venv/bin/python -m compiler.sources.roofs.parts .local/
 
 [`compiler/sources/kerbside/fetch.py`](../compiler/sources/kerbside/fetch.py) caches the City of Helsinki's [parking bays](https://hri.fi/data/fi/dataset/helsingin-pysakointipaikat) and the litter bins and bollards of its [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri). Both are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The copy of 23 December 2026 has 8,754 bays, 8,985 bins and barriers, and SHA-256 `45230319491e33e6d091c7fe617ee33ed1183d9fb43841aeca71adef11738af4`.
 
-Run `.venv/bin/python -m compiler.sources.kerbside.utilities` to refresh the **Kaivot** and **Jakokaappi** points from the same register. The 26 December 2026 extract in EPSG:3879 yielded 43,035 usable points after excluding pumps and unknown fittings. The SHA-256 of `utilities.json` was `def704afdb85c4f39fae8a0152089c5845174293501b02ae70da55594a25c9e9`. The adjacent manifest records the query, retrieval time and CC BY 4.0 attribution.
+Run [`.venv/bin/python -m compiler.sources.kerbside.utilities`](../compiler/sources/kerbside/utilities.py) to fetch **Kaivot** and **Jakokaappi** from the same register. Keep `utilities.json` beside `kerbside.json` in the source cache used for the bake. If the parking register is present without the utility register, the bake stops before terrain work. The kerb summary includes counts for manhole covers, gullies and cabinets even when a count is zero.
+
+The extracts of 26 and 29 December 2026 in EPSG:3879 each yielded 43,035 usable points after excluding pumps and unknown fittings. Both copies of `utilities.json` had SHA-256 `def704afdb85c4f39fae8a0152089c5845174293501b02ae70da55594a25c9e9`. Keep `utilities.manifest.json` with the extract for its query, retrieval time and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution to the City of Helsinki, Urban Environment Division. The rebuild record lists the two kerb registers separately.
 
 The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the lamps.
 
@@ -444,3 +446,27 @@ The tree atlas takes its bark from `web/materials/bark.webp`. These photographs 
 Save the two downloads under those names in one folder. Run `python -m scripts.city_bikes FOLDER STAGE/city` to regenerate the client list and print omitted stations. Repeat after street or building changes. The script reads the packed ground and keeps the city files untouched.
 
 Each row follows a mapped street or path. On an open square it follows the paving edge and leaves a two-metre passage. Rows fit 4 to 24 docks within 25 m of the source point. A second search extends to 40 m along the same street. The script excludes platform and bridge footprints, rail access, Metro entrances, walls, vegetation and street furniture. The fitter also reserves the client-built Kalasatama pavilion and lift, the Tietotie street hall and the covered approaches on the Vuosaari branch. Helsinki Central’s east steps extend 2.91 m beyond the wall in [the station model](../src/town/landmarks/asema/wings.ts), so the approach starts at the foot of those steps.
+
+### Grass between tram tracks
+
+Where the street inventory does not record the finish, `compiler/overrides/grass_beds.json` supplies two grass reservations on line 15. The outlines follow the ends of the grass at paved crossings. The sides are estimated from the tracks and the April 2026 [Helsinki orthophoto](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi), © Helsingin kaupunki, kaupunkimittauspalvelut, CC BY 4.0. Mapped streets and paths keep priority. The photos are for inspection only.
+
+[Helsinki WMS](https://kartta.hel.fi/ws/geoserver/avoindata/wms) GetMap 1.1.1, `avoindata:Ortoilmakuva_2026_5cm`, JPEG, EPSG:3879.
+
+| Bounds | Pixels | SHA-256 |
+| --- | --- | --- |
+| 25496282,6679894,25496342,6679954 | 900 × 900 | `66bf6b12ceec6960ff0b7caab297855571b4df586a62cbec9b93692fed16fa76` |
+| 25496220,6679890,25496340,6680080 | 720 × 1140 | `4cbb00c8b08362e1c8982dfbe0f3e4c258560954a87044b5e2febbb51b527929` |
+| 25496040,6680040,25496280,6680280 | 720 × 720 | `1196feb0c86a6525ef5fce23383806049bf8c0a918f661efafbd407dd276fd13` |
+
+### Measured planting on line 15
+
+[Helsinki orthophotos](https://avoindata.suomi.fi/data/fi/dataset/helsingin-ortoilmakuvat) lists the 2026 false-colour layer under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit © Helsingin kaupunki, kaupunkimittauspalvelut. The [flight record](https://kartta.hel.fi/paikkatietohakemisto/metadata/?id=691) covers 14–17 April 2026 and lists restrictions on delivery. Keep imagery local. The game uses measured distances along OpenStreetMap ways, © OpenStreetMap contributors, ODbL 1.0.
+
+Read the Helsinki WMS above with layer `avoindata:Vaaravariortoilmakuva_2026_5cm`, JPEG, EPSG:3879. Follow both directions of line 15 at one-metre intervals. For each occupied 180 m square with local west edge x ≥ −7020 m, request 1280 × 1280 pixels with a 6 m margin on every side. The 142 images are named `h_x_z.jpg` by the local north-west corner of the square. SHA-256 of their SHA-256 list in filename order (two spaces before each name, LF endings) is `c6f79942ff783e7a881085f6c389da9a00d1a0403c2d0b4cdcc0694fa4f2294c`.
+
+For each metre take the median of (red − green) / (red + green + 1) at the centre and 0.16, 0.64 and 0.80 m on either side. Use the median over nine metres. These are display channels of the false-colour image. The −0.18 cutoff applies only to this flight and rendering. Against the street inventory it picked up 1,343 of 1,399 m of `Istutusalue - nurmi` and left all 2,402 m of `Sepeli` as ballast. That is 3,745 m correct and 56 m missed on the calibration data. Concrete can also exceed the cutoff.
+
+In `compiler/overrides/track_beds.json` each track is a way ID and two distances in metres from its first point. Keep continuous runs on both tracks where the inventory is blank, the bed is visible between crossings and the two tracks agree. Leave at least 1.5 m at the measured ends. The file records both planted stretches and unchanged ballast controls. The compiler cuts out streets, paths, platforms and decks.
+
+[Espoo and Kauniainen orthophotos](https://avoindata.suomi.fi/data/fi/dataset/espoon-ja-kauniaisten-ortoilmakuvat) are published under CC BY 4.0 by the City of Espoo. Its [WMS](https://kartat.espoo.fi/teklaogcweb/wms.ashx) advertised `Ortokartta_CIR` but returned HTTP 401. The 2024 and 2026 ordinary images did not provide a reliable control set for planting. No new stretch relies on them. The Helsinki flight also covers parts of Espoo.

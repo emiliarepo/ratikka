@@ -201,6 +201,37 @@ def trim(h, near, paint, below=None):
     return np.where(fin, level, h)
 
 
+def rail_verge(h, ways, below):
+    """Continue the lower street into a shallow dip under a railway span.
+
+    A deeper drop can carry another way. Leave it and the high ground at
+    the abutments alone. Only spread from the first step off the way.
+    """
+    top = maximum_filter(np.where(ways & below, h, -np.inf), 3)
+    free = below & ~ways & ~maximum_filter(h <= WET, 3)
+    edge = free & (top-h > FIN) & (top-h < 2.5)
+    if not edge.any():
+        return h
+    # Fall 60 cm per metre, for at most three rows of ground.
+    bank = np.where(edge, top-.6, -np.inf)
+    for _ in range(2):
+        bank = np.where(free, np.maximum(bank, maximum_filter(bank, 3)-.6), -np.inf)
+    return np.where(bank-h <= 1.5, np.maximum(h, bank), h)
+
+
+def cut_teeth(before, h):
+    """Lower single points that lost their last square of support when the bank was cut.
+
+    A real crest in the survey stays, as does a corner with two rows of ground behind it.
+    """
+    level = grey_opening(h, size=2)
+    high = (h-level > FIN) & ~maximum_filter(h <= WET, 3)
+    if not high.any():
+        return h
+    supported = before-grey_opening(before, size=2) <= STEP
+    return np.where(high & supported, level, h)
+
+
 def flatten_specks(h, paint):
     """Take away single high points in paved ground, where the survey caught a sign, a pillar or a van."""
     # Even half a step stands out on a footway when all eight neighbours lie below it.
@@ -262,7 +293,7 @@ def clear_houses(h, floor):
     return np.where(hidden, level, h)
 
 
-def held(h, line, free):
+def held(h, line, free, returns=None):
     """Stretches of a mapped line that hold up the ground on one side, as rows of (x, z, foot, top).
 
     The survey decides. A bank that goes on rising behind the line and falling before it counts as a bank."""
@@ -295,10 +326,53 @@ def held(h, line, free):
             on &= at(free.astype('u1'), out, 0) > 0
             on &= at(h, out, 0) > WET
         on = binary_opening(binary_closing(np.pad(on, 9, 'edge'), np.ones(5)), np.ones(5))[9:-9]
-        for start, end in np.flatnonzero(np.diff(np.r_[0, on, 0])).reshape(-1, 2):
-            # A few metres of a long wall are a lump in the ground beside it.
-            if end-start >= max(SHORT, min(len(way)/2, 2*SHORT/.5)):
-                yield np.column_stack((way, foot, top))[start:end]
+        runs = np.flatnonzero(np.diff(np.r_[0, on, 0])).reshape(-1, 2)
+        minimum = max(SHORT, min(len(way)/2, 2*SHORT/.5))
+        held_runs = [(a, b) for a, b in runs if b-a >= minimum]
+        for start, end in held_runs:
+            yield np.column_stack((way, foot, top))[start:end]
+        if returns is None or held_runs or not len(runs):
+            continue
+        # A compact wall may turn back on itself. The survey smooths the drop
+        # through the corner, so look for the same two shelves further out.
+        start, end = max(runs, key=lambda span: span[1]-span[0])
+        if (end-start)*3 < len(way):
+            continue
+        # Do not infer the bank at the water's edge or beyond the survey.
+        low, high = np.floor(way.min(0)-SKIRT).astype(int), np.ceil(way.max(0)+SKIRT).astype(int)
+        if np.any(low < 0) or np.any(high >= h.shape[::-1]):
+            continue
+        box = h[low[1]:high[1]+1, low[0]:high[0]+1]
+        if not (box > WET).all():
+            continue
+        open_ = np.logical_and.reduce([at(free, out, 0) for out in (-1, 0, 1)])
+        rise = at(h, SKIRT)-at(h, -SKIRT)
+        # A sharp return looks into the other arm for a few samples.
+        agrees = (rise >= STEP) & (rise < ROCKY) & (at(h, FACE) >= at(h, -FACE))
+        joins = binary_closing(np.pad(agrees, 3, 'edge'), np.ones(int(LEVEL/.5)))[3:-3]
+        live = (joins | on) & open_
+        if not live[start:end].all():
+            continue
+        while start and live[start-1]:
+            start -= 1
+        while end < len(way) and live[end]:
+            end += 1
+        if end-start < len(way)*2/3:
+            continue
+        supported = on & agrees
+        if not supported.any():
+            continue
+        hi = np.median(at(h, SKIRT)[supported])
+        lo = np.median(at(h, -SKIRT)[supported])
+        if not STEP < hi-lo < ROCKY:
+            continue
+        if np.ptp(at(h, -SKIRT)[supported]) > STEP or np.ptp(at(h, SKIRT)[supported]) > STEP*2:
+            continue
+        if np.any((at(h, 0)[start:end] < lo-STEP) | (at(h, 0)[start:end] > hi+STEP)):
+            continue
+        recovered = np.column_stack((way[start:end], np.full(end-start, lo), np.full(end-start, hi)))
+        returns.append(recovered)
+        yield recovered
 
 
 def apart(line, lines, reach, length):
@@ -331,7 +405,7 @@ def beyond(line, known):
     return out
 
 
-def build(h, paint, free, mapped=(), room=None):
+def build(h, paint, free, mapped=(), room=None, returns=None):
     """Walls and ground for a lattice in metres with its paint. `mapped` has the lines of known walls.
 
     `room` is where they can stand, if that is more than where a guessed one can, `free`.
@@ -346,7 +420,7 @@ def build(h, paint, free, mapped=(), room=None):
     dx, dz = np.zeros(h.shape), np.zeros(h.shape)
     known = []
     for line in mapped:
-        for wall in held(survey, line, free if room is None else room):
+        for wall in held(survey, line, free if room is None else room, returns):
             # Both faces of a thick wall are on the map. One of them holds the ground.
             known += apart(wall, known, 1, SHORT/2)
     if not top.any() and not known:

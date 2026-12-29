@@ -379,6 +379,34 @@ test('no wall of the bank stands across a way in',{skip},()=>{
   assert.deepEqual(faults,[])
 })
 
+test('main line stair walls and roof posts stop walkers only where they stand',{skip},()=>{
+  const {ground,open}=world(),sand:Frame={x:5742,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
+  function walk(frame:Frame,y:number,from:Spot,to:Spot){
+    const p={...at(frame,from),y},q=at(frame,to)
+    open(p.x,p.z);open(q.x,q.z)
+    return ground.move(p,q.x-p.x,q.z-p.z)
+  }
+  const through:string[]=[]
+  function solid(name:string,frame:Frame,y:number,from:Spot,to:Spot){
+    if(walk(frame,y,from,to))through.push(name)
+  }
+  solid('Tikkurila stair foot',dixi,15.15,[-4.5,-129.55],[-3.4,-129.55])
+  assert.ok(walk(dixi,15.15,[-4.5,-130.8],[-3.4,-130.8]))
+  solid('Tikkurila ramp parapet',dixi,20.36,[-23.99,132],[-22.97,132])
+  assert.ok(walk(dixi,20.4,[-21.88,129],[-21.88,134]))
+  solid('Puistola shelter rail',park,17.75,[-28.15,7.8],[-27.15,7.8])
+  solid('Puistola shelter post',park,17.75,[-28.15,9.9],[-27.15,9.9])
+  assert.ok(walk(park,17.75,[-28.15,10.2],[-27.15,10.2]))
+  solid('Hiekkaharju stair head',sand,25.98,[-3.46,-98.92],[-2.34,-98.92])
+  assert.ok(walk(sand,25.98,[-3.46,-97.9],[-2.34,-97.9]))
+  solid('Hiekkaharju underpass',sand,19.74,[1.05,-123.1],[.15,-121.86])
+  assert.ok(walk(sand,19.74,[-1.3,-123.1],[-1.3,-121.86]))
+  solid('Hiekkaharju platform canopy',sand,25.7,[-3.475,-141.6],[-3.475,-140.4])
+  solid('Tapanila east canopy',moss,17.4,[24.125,134.4],[24.125,135.6])
+  assert.ok(walk(moss,17.42,[22,134.4],[22,135.6]))
+  assert.deepEqual(through,[])
+})
+
 test('Koivukylä bridge columns stop a walker at the posts but leave space beside them',{skip},()=>{
   const {rata}=world()
   function blocked(r:number,s:number){

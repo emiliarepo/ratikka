@@ -130,7 +130,7 @@ _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
 
 
 def bed_margins(ground):
-    """Continue the road up to the track bed across less than a metre of unmarked ground.
+    """Close unmarked gaps between track beds and continue the road up to the outer bed.
 
     Only on the three-sample grid. Read all four directions from the same survey so a
     repaired strip cannot carry a second one past a kerb, a lawn or a junction.
@@ -140,12 +140,36 @@ def bed_margins(ground):
     out = ground.copy()
     road = np.isin(ground, (ROAD, ROADSETTS, CAST_ROAD, CURB))
     for src, dst, edge in ((ground, out, road), (ground.T, out.T, road.T)):
+        # Parallel beds can leave a metre of unclassified ground between the rails.
+        # Read both ends before filling, so a marked lawn or path always breaks the run.
+        for gap in (1, 2, 3):
+            between = (src[:, :-gap-1] == TRAM) & (src[:, gap+1:] == TRAM)
+            for i in range(1, gap+1):
+                between &= src[:, i:i+between.shape[1]] == GROUND
+            for i in range(1, gap+1):
+                dst[:, i:i+between.shape[1]][between] = TRAM
         for a, b, street in ((src, dst, edge), (src[:, ::-1], dst[:, ::-1], edge[:, ::-1])):
             bare = (a[:, :-2] == TRAM) & (a[:, 1:-1] == GROUND)
             one = bare & street[:, 2:]
             b[:, 1:-1][one] = a[:, 2:][one]
             two = bare[:, :-1] & (a[:, 2:-1] == GROUND) & street[:, 3:]
             b[:, 1:-2][two] = b[:, 2:-1][two] = a[:, 3:][two]
+    return out
+
+
+def paving_edges(ground):
+    """Join a single coarse paving sample between asphalt and a concrete apron to the apron."""
+    if PAVE not in ground or ROAD not in ground:
+        return ground
+    out = ground.copy()
+    for src, dst in ((ground, out), (ground.T, out.T)):
+        a, b = src[:, :-2], src[:, 2:]
+        between = ((a == ROAD) & (b == CONCRETE)) | ((b == ROAD) & (a == CONCRETE))
+        dst[:, 1:-1][between & (src[:, 1:-1] == PAVE)] = CONCRETE
+        # A diagonal line of paving samples can leave bare gaps against a lawn.
+        verge = ((a == ROAD) & (b == GRASS)) | ((b == ROAD) & (a == GRASS))
+        beside = (src[2:, 1:-1] == PAVE) | (src[:-2, 1:-1] == PAVE)
+        dst[1:-1, 1:-1][verge[1:-1] & beside & (src[1:-1, 1:-1] == GROUND)] = PAVE
     return out
 
 
@@ -341,8 +365,8 @@ class Space:
         self.traffic()
 
     def make_beds(self):
-        from .railcross import surveyed_bed
-        radius=1.47
+        from .railcross import BED_RADIUS, surveyed_bed
+        radius=BED_RADIUS
         beds = []
         for f in self.city.tracks:
             if f.get('bridge') or f.get('tunnel') or f.get('operating'):
@@ -358,10 +382,10 @@ class Space:
 
     def textures(self,i,k,factor):
         x,z = i*T,k*T
-        # Two sliver passes read one neighbour each, the speck pass reads
+        # Bed margins reach three cells. Two sliver passes read one neighbour each, the speck pass reads
         # KERB_GAP, and a kerb dash is at most KERB_DASH long.
         # Repair the guard texel with the same context as the adjacent tile.
-        radius = 2+KERB_GAP+KERB_DASH
+        radius = 3+2+KERB_GAP+KERB_DASH
         margin = (radius+1)/factor
         area = box(x-margin,z-margin,x+T+margin,z+T+margin)
         n = T*factor+2*(radius+1)
@@ -376,6 +400,8 @@ class Space:
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         if factor == 3:
             ground = bed_margins(ground)
+        else:
+            ground = paving_edges(ground)
         # The earth around a house is no gap between its floor and a path.
         ground = np.where(floor, ground, heal_slivers(np.where(floor, painted, ground)))
         ground = heal_kerb_dashes(heal_orphan_specks(ground))

@@ -83,8 +83,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   let shade:Instance|undefined
   function footShade(){
     return part(32,({add})=>{
-      const plane=new PlaneGeometry(1.34,1.62).rotateX(-Math.PI/2)
-      plane.setAttribute('color',new Float32BufferAttribute([0,0,.39,1,0,.39,0,1,.39,1,1,.39],3))
+      const plane=new PlaneGeometry(1.68,1.93).rotateX(-Math.PI/2)
+      plane.setAttribute('color',new Float32BufferAttribute([0,0,.56,1,0,.56,0,1,.56,1,1,.56],3))
       add(plane)
     },'shade')
   }

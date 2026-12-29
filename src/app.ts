@@ -14,6 +14,7 @@ import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {limitedMemory} from './render/levels.js'
+import {createFitting} from './render/fitting.js'
 import {createSteady,settled} from './render/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
@@ -172,6 +173,7 @@ export class Player{
   nextMap:number
   private nextSky=0
   stale:boolean
+  private readonly fitting=createFitting(()=>[innerWidth,innerHeight,devicePixelRatio].join(),()=>this.stage.fits())
   /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
   resting=false
   interrupted:boolean
@@ -318,7 +320,11 @@ export class Player{
     // suspends the context keeps the preference and unlocks on a gesture.
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
     this.stale=true
-    window.addEventListener('resize',()=>{stage.resize();this.stale=true})
+    window.addEventListener('resize',()=>{
+      if(limitedMemory)return this.fitting.moved(performance.now())
+      stage.resize()
+      this.stale=true
+    })
     document.addEventListener('click',e=>{
       const b=e.target instanceof Element?e.target.closest('button[data-do],button[data-tab],button[data-seat]'):null
       if(!(b instanceof HTMLButtonElement)){if(e.target===el('screen'))this.back();return}
@@ -1072,9 +1078,17 @@ export class Player{
     this.nextSave=now+12000
   }
   frame(now:number){
+    // The journey goes by the clock, so a picture that is left out does not slow it down.
+    const queue=this.stage?.display.queue
+    if(this.loading)queue?.owe()
+    if(queue?.full(performance.now())){
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     try{
       const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
+      queue?.add(performance.now())
       const work=performance.now()-began
       if(riding&&this.playing)this.pace.frame(gap,work)
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
@@ -1094,6 +1108,10 @@ export class Player{
     requestAnimationFrame(t=>this.frame(t))
   }
   private step(now:number){
+    if(this.fitting.ready(performance.now())){
+      this.stage.resize()
+      this.stale=true
+    }
     const g=this.game
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now

@@ -154,7 +154,7 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       m.axis(p,r+side*(w/2-.23),h+3.33,(a+b)/2,.1,.06,b-a,light)
       for(let j=0;j<=n;j++){
         const s=a+(b-a)*j/n
-        m.axis(p,r+side*w/2,h+1.6,s,.15,3.6,.15,colour)
+        m.solid.axis(p,r+side*w/2,h+1.6,s,.15,3.6,.15,colour)
         m.axis(p,r+side*w/2,h+.21,s,.23,.49,.23,steel)
       }
     }
@@ -163,8 +163,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
   function stairWalls(p:LinePose,r:number,start:number,end:number,top:number,bottom:number,width:number){
     for(const side of [-1,1]){
       const x=r+side*width/2
-      m.axis(p,x,(top+bottom)/2,(start+end)/2,.16,top-bottom,Math.abs(end-start),0xaba9a4)
-      m.axis(p,x,top+.55,(start+end)/2,.08,1.1,Math.abs(end-start),p===sand?white:blue)
+      m.solid.axis(p,x,(top+bottom)/2,(start+end)/2,.16,top-bottom,Math.abs(end-start),0xaba9a4)
+      m.solid.axis(p,x,top+.55,(start+end)/2,.08,1.1,Math.abs(end-start),p===sand?white:blue)
       m.axis(p,x,top+1.12,(start+end)/2,.15,.07,Math.abs(end-start),steel)
     }
   }
@@ -177,8 +177,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     for(let i=0;i<=n;i++){
       const s=from+.3+(to-from-.6)*i/n
       for(const r of [a+.35,b-.35]){
-        m.axis(p,r,street+1.3,s,.1,2.9,.1,dark)
-        if(i<n)m.axis(p,r,street+.87,s+(to-from-.6)/n/2,.05,.06,(to-from-.6)/n,steel)
+        m.solid.axis(p,r,street+1.3,s,.1,2.9,.1,dark)
+        if(i<n)m.solid.axis(p,r,street+.87,s+(to-from-.6)/n/2,.05,.06,(to-from-.6)/n,steel)
       }
       m.axis(p,(a+b)/2,h-.17,s,b-a-.7,.2,.1,dark)
       if(i<n&&i%2===0)m.axis(p,(a+b)/2,h-.12,s+2,.14,.06,2,light)
@@ -192,7 +192,7 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       const intervals=p===moss&&side===1?[[-16,16]]:[[-16,center-1.6],[center+1.6,16]]
       for(const [a,b] of intervals){
         const r=(a+b)/2
-        m.axis(p,r,h+1.72,s+side*2.52,b-a,3.48,.24,0xb9b5ab)
+        m.solid.axis(p,r,h+1.72,s+side*2.52,b-a,3.48,.24,0xb9b5ab)
         m.axis(p,r,h+1,s+side*2.38,b-a,.28,.05,p===sand?0x9f4e3a:blue)
       }
     }

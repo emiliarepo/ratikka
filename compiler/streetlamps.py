@@ -87,7 +87,7 @@ def sampled(a, b, step=.4):
 
 
 def overhead(paths):
-    """Sample the drawn tram span wires and list the masts: foot, top and whether it has lamp heads."""
+    """Sample the drawn wires, masts and shelter roofs that a lamp must clear."""
     routes = paths['routes']
     tracks = {key: np.asarray(r['points']) for key, r in routes.items()}
     wires, masts = [], []
@@ -118,8 +118,23 @@ def overhead(paths):
         else:
             p, (tx, tz) = poses[0]
             wires.extend(sampled(rails[0], p+[-tz*side, 8.05, tx*side]) for side in (-24, 24))
+    # Match the stop origin and roof dimensions in town/stops and town/track.
+    roofs = []
+    for stop in paths.get('platforms', ()):
+        width = stop['width']
+        if width < 2.85:
+            continue
+        p, along = pose(stop['track'], stop['s'])
+        across = np.array([-along[1], along[0]])*stop['side']
+        island = stop.get('code') in ('H0872', 'H0873')
+        half = 6.6 if island else 4.28
+        back = width-.15
+        front = max(1.53, back-(2.85 if island else 1.94))
+        roof = sh.Polygon([p[[0, 2]]+across*(1.35+d)+along*t for d, t in
+                           ((front, -half), (back, -half), (back, half), (front, half))])
+        roofs.append(roof.buffer(.35))  # Overhang and room for the post.
     return (np.concatenate(wires) if wires else np.empty((0, 3)),
-            np.array(masts, dtype=float).reshape(-1, 5))
+            np.array(masts, dtype=float).reshape(-1, 5), sh.STRtree(roofs))
 
 
 class Block:
@@ -175,7 +190,7 @@ class City:
     def __init__(self, root, cells, paths):
         self.root, self.cells = root, set(cells)
         self.blocks, self.joined = OrderedDict(), OrderedDict()
-        wires, self.masts = overhead(paths)
+        wires, self.masts, self.roofs = overhead(paths)
         self.wires = cKDTree(wires) if len(wires) else None
         self.mast = cKDTree(self.masts[:, [0, 2]]) if len(self.masts) else None
         # Tiles hold only sidings and branches. The scheduled tracks are in the paths.
@@ -304,13 +319,16 @@ class City:
         return (lamp, anchors) if self.clear(near, lamp, anchors) else None
 
     def pole(self, x, z):
-        """Stand a registered pole on clear pavement, moving it at most a metre off a carriageway."""
+        """Stand a pole on clear pavement. Allow extra room to get past a shelter roof."""
         key = floor(x/T), floor(z/T)
         block = self.block(key)
         if not block:
             return None
         near = self.around(key)
-        for reach in (0, .35, .7, 1.05):
+        reaches = (0, .35, .7, 1.05)
+        if self.roofs.query(sh.Point(x, z), predicate='intersects').size:
+            reaches += tuple(np.arange(1.4, 7.1, .35))
+        for reach in reaches:
             for heading in COMPASS[::9] if reach else COMPASS[:1]:
                 # Check the packed position. A centimetre can cross a kerb.
                 p = np.round(np.array([x, z])+heading*reach, 2)
@@ -322,6 +340,7 @@ class City:
                 spot = sh.Point(p)
                 if (near.walls.query(spot, predicate='dwithin', distance=.55).size or
                         self.platforms.query(spot, predicate='intersects').size or
+                        self.roofs.query(spot, predicate='intersects').size or
                         self.mast is not None and self.mast.query(p)[0] < 1 or
                         closer(near.trees[:, :2], p, .85) or closer(near.other, p, .5) or
                         len(self.rails(near, p, 2.4))):

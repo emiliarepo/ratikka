@@ -149,7 +149,21 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
-  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.mul(coverage).oneMinus()}
+  // The open-air light balance cuts the sky at noon. Down between
+  // buildings the missing half of the sky is a lit wall. It returns
+  // diffuse daylight even under cloud. Use roofs alone, never trees.
+  const storeys=normal?smoothstep(5,21,height).oneMinus():lower
+  const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
+  const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
+  // The film pass returns light from the street. On the direct path
+  // restore the blue skylight lost when metering the open sun instead.
+  // Walls see warmer pavement as well as sky. Too much blue here
+  // bleaches the yellow out of sunlit plaster.
+  const direct=normal?vec3(3.97,3.83,3.2):vec3(3.56,4.04,4.7)
+  const clear=mix(direct,vec3(2.3,2.13,1.97),smoothstep(0,.5,u.film))
+  const reflected=mix(vec3(1.33,1.29,1.18),clear,smoothstep(.06,1,u.sunBright)).mul(noon)
+  const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
+  return {fill:mix(vec3(1),fill,reach),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.

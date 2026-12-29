@@ -37,6 +37,15 @@ test('what is drawn as solid looks the same and stops people at its height',()=>
   assert(solid.stops([0,10,.8],0,.6)&&!solid.stops([0,10,.6],0,.4)&&!solid.stops([0,10,.6],0,.8))
 })
 
+test('only the projecting part of a sloping wall stops people past its end',()=>{
+  const solid=new DrawnSolids(new Batch())
+  solid.beam([0,2,0],[10,7,0],.1,4,0xffffff)
+  // The top projects at the low end and the bottom at the high end.
+  assert(solid.meets(-.8,0,2)&&!solid.meets(-.8,0,0))
+  assert(solid.meets(10.8,0,4)&&!solid.meets(10.8,0,7))
+  assert(!solid.meets(-1.2,0,2)&&!solid.meets(11.2,0,4))
+})
+
 test('a slab that is wider than long stops people where it is drawn',()=>{
   const solid=new DrawnSolids(new Batch())
   solid.beam([0,11,0],[.3,11,0],6,2,0xffffff)

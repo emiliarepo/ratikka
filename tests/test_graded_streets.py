@@ -6,7 +6,7 @@ import pytest
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from compiler import graded_streets, terrain, underpasses
+from compiler import graded_streets, road_decks, terrain, underpasses
 from compiler.geo import Feature, Layer
 
 R = 48
@@ -145,6 +145,62 @@ def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
     ground = np.where(abs(AXIS) < 5, 11., 6.)
     h, _ = lay(ground, STREET, way('bridge', [(0, -46), (0, 46)], highway='residential', bridge='yes', layer='1'))
     assert h[R, 5:-5] == pytest.approx(6, abs=.1)
+
+
+def test_a_platform_between_two_paths_passes_below_the_bridge(lay, monkeypatch):
+    ground = np.where(abs(AXIS) < 16, 11., 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform', public_transport='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19, 0), (46, 0)], highway='footway')
+    h, city = lay(ground, platform, bridge, west, east)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Keep every survey section when clearance no longer forces a crest.
+    points = np.array([(x, z, 11.-.01*z) for x in (-1, 0, 1) for z in range(-45, 46, 2)])
+    scan = road_decks.bridge_scan
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    shape = bridge.g.buffer(4, cap_style='flat')
+    slab = [bridge], bridge.g, shape, np.array([0., 92.]), np.array([11., 11.]), shape
+    along, y, *_ = next(road_decks.profiles([slab], city.ways, city.land))
+    assert len(along) == 5
+    assert y == pytest.approx(11.46-.01*along, abs=.1)
+    assert max(abs(np.diff(np.diff(y)/np.diff(along)))) < .03
+
+
+@pytest.mark.parametrize('rise, connected', [(5., False), (1., True)])
+def test_a_platform_keeps_its_own_terrace_without_two_entrances_or_a_false_crest(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 16, 6.+rise, 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19 if connected else 21, 0), (46, 0)], highway='footway')
+    h, _ = lay(ground, platform, bridge, west, east)
+    assert at(h, 0, 0) == 6.+rise
+
+
+def test_a_bridleway_and_the_path_under_the_road_take_their_level_from_the_open_ends(lay):
+    ground = np.where(abs(AXIS) < 5, 12., 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    horse = way('horse', [(-44, 0), (0, 0), (44, 0)], highway='bridleway')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    branch = way('branch', [(-44, 12), (44, 12)], highway='path')
+    lower = [way(str(z), [(x, z), (1, z)], highway='cycleway') for x, z in ((-44, -22), (44, 23))]
+    h, _ = lay(ground, bridge, horse, trail, branch, *lower)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Even on the narrow trail, the corners of the metre cells underfoot must be clear.
+    assert h[R-22:R+24, R:R+3] == pytest.approx(6., abs=.1)
+    assert h[R+11:R+14, R-4:R+5] == pytest.approx(6., abs=.1)
+
+
+@pytest.mark.parametrize('rise, connected', [(6., False), (1., True)])
+def test_a_trail_under_a_bridge_keeps_its_survey_without_a_second_exit_or_steep_approach(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 5, 6.+rise, 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    west = way('west', [(-44, -22), (1, -22)], highway='footway')
+    east = way('east', [(1 if connected else 2, 23), (44, 23)], highway='cycleway')
+    h, _ = lay(ground, bridge, trail, west, east)
+    assert at(h, 1, 0) == pytest.approx(6.+rise, abs=.1)
 
 
 def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):
@@ -343,3 +399,63 @@ def test_a_low_mound_between_two_streets_goes_and_a_terrace_stays(lay, height, s
     assert (at(h, 0, 0) > 6+height-.3) == stays
     if not stays:
         assert at(h, 0, 0) == pytest.approx(6, abs=.15)
+
+
+def test_street_blend_starts_each_point_with_its_own_samples():
+    # A single section gets its full height even beside a point with several contributors.
+    level = graded_streets.blend(np.array([101., 100., 100.4, 12., 98.]),
+                                  np.array([1., 1., .25, 0., 1.]), np.array([0, 1, 4]))
+    np.testing.assert_allclose(level, [101., 100.08, 98.])
+
+
+def test_street_drop_stops_before_writing(lay, monkeypatch):
+    fit = graded_streets.fit
+
+    def drop(*args):
+        cells, h, *rest = fit(*args)
+        h[cells == R*len(AXIS)+R] = 1.04
+        return cells, h, *rest
+
+    monkeypatch.setattr(graded_streets, 'fit', drop)
+
+    def surveys(shape, transform):
+        assert shape == (1, 1)
+        return np.full(shape, 101.38), np.full(shape, 101.77)
+
+    monkeypatch.setattr(terrain, 'surveys', surveys)
+    with pytest.raises(ValueError, match='street.*0, 0.*1.04.*101.38.*101.77'):
+        lay(101.3, STREET)
+    # A newer survey can show a cutting still missing from the older one.
+    monkeypatch.setattr(terrain, 'surveys', lambda shape, transform: (np.full(shape, 101.), np.ones(shape)))
+    h, _ = lay(101.3, STREET)
+    assert at(h, 0, 0) == pytest.approx(1.04)
+
+
+def test_a_road_mapped_down_a_cliff_keeps_the_survey_but_a_steep_street_is_graded(lay):
+    ramp = np.clip((AXIS+8)/16, 0, 1)
+    hill = 33+38*ramp
+    # Rough shoulders make the fit trust the flat ground on either side.
+    shape = np.where(abs(AXIS) < 20, AXIS[:, None]*.65, 0)
+    road = way('haul', [(-46, 0), (46, 0)], highway='unclassified', surface='compacted')
+    h, _ = lay(hill+shape, road)
+    np.testing.assert_allclose(h[R, R-8:R+9], hill[R-8:R+9], atol=.01)
+    ordinary = 33+3*ramp+.6*np.maximum(0, 1-abs(AXIS)/3)
+    h, _ = lay(ordinary, road)
+    assert abs(at(h, 0, 0)-34.5) < .3
+
+
+def test_height_check_lists_all_bad_samples_before_writing(lay, monkeypatch):
+    fit = graded_streets.fit
+
+    def displaced(*args):
+        cells, h, *rest = fit(*args)
+        h[cells == R*len(AXIS)+R] = 50
+        h[cells == R*len(AXIS)+R+2] = 1
+        return cells, h, *rest
+
+    monkeypatch.setattr(graded_streets, 'fit', displaced)
+    monkeypatch.setattr(terrain, 'surveys', lambda shape, transform: (np.full(shape, 30.), np.full(shape, 30.)))
+    with pytest.raises(ValueError) as error:
+        lay(30., STREET)
+    assert 'street at 0, 0' in str(error.value)
+    assert 'street at 2, 0' in str(error.value)

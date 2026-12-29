@@ -67,7 +67,9 @@ export const brushing=one.add(sin(lines.mul(2100)).mul(.04).mul(one.sub(smoothst
 const ray=reflect(positionViewDirection.negate(),normalView)
 const strip=one.sub(smoothstep(.012,.065,abs(abs(ray.y).sub(.43))))
 const rim=one.sub(abs(dot(normalView,positionViewDirection)))
-export const paneLight=vec3(.94,.93,.84).mul(strip.mul(.24).add(rim.mul(rim).mul(.16)).mul(visible))
+// A narrow highlight wraps around a handrail. On a flat pane the
+// same view-space band draws a bright arc across the street outside.
+export const paneLight=vec3(.94,.93,.84).mul(rim.mul(rim).mul(.16).mul(visible))
 export const railLight=vec3(.86,.89,.92).mul(max(0,strip.mul(.21).add(rim.mul(.17)))).mul(brushing)
 
 // Local metres below the window. A recessed joint on each service panel,

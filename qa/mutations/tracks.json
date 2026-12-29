@@ -18,7 +18,7 @@
   {
     "name": "a driver gives way to the merge queue waiting for the same tram",
     "file": "life/traffic/flow/index.js",
-    "from": "!bound(j, u, d) && this.trams.some(q => q.queuedBehind === this.id[i])",
+    "from": "c.v[j] < .05 && !bound(j, u, d)",
     "to": "false",
     "check": "tests/one-network.test.mjs",
     "fails": "a merge queue leaves room for the car holding its tram"
@@ -270,5 +270,29 @@
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "unloading a reserved turn"
+  },
+  {
+    "name": "a missing exit leaves the approach turn granted",
+    "file": "life/traffic/flow/index.js",
+    "from": "t >= 0 && this.source[t] === this.cars.link[driver]",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "unloading a reserved turn"
+  },
+  {
+    "name": "a grant gets charged to a recycled junction",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.users[k])",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "reusing the granted turn itself"
+  },
+  {
+    "name": "drivers ignore an opposing track in a lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (clears(hit, this.trams, seconds, follow, stays))",
+    "to": "if (!hit.same || clears(hit, this.trams, seconds, follow, stays))",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a queue stays off an oncoming tram"
   }
 ]

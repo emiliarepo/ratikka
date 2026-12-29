@@ -124,3 +124,59 @@ def test_long_paver_record_retains_grass_at_both_sides_of_crossings_and_skips_ke
     assert [patch.g.covers(sh.Point(x,0)) for x in (-82,-20,0,10,37,43,60,82)]==[1,1,0,1,0,0,1,1]
     assert not patch.g.covers(sh.Point(-20,2))
     assert patch.g.equals(city.grass_beds.by_id[patch.id].g)
+
+
+def test_photographed_grass_stops_at_the_paved_crossing():
+    from compiler.railcross import photographed_beds
+    track = Feature('rail', sh.LineString([(-752, -7030), (-687, -6920)]), {'railway': 'light_rail'})
+    beds = list(photographed_beds(Layer([track])))
+    assert len(beds) == 2
+    for p in [(-747, -7030), (-689, -6923)]:
+        assert any(b.get('material') == GRASS and b.g.covers(sh.Point(p)) for b in beds)
+    assert not any(b.g.covers(sh.Point(-702, -6947)) for b in beds)
+    track.p['bridge'] = 'yes'
+    assert not list(photographed_beds(Layer([track])))
+
+
+def test_measured_track_pair_stops_at_paving_platforms_and_bridge_decks():
+    from compiler.railcross import measured_beds
+    tags = dict(railway='light_rail')
+    east = Feature('east', sh.LineString([(0, 0), (100, 0)]), tags)
+    west = Feature('west', sh.LineString([(100, 3), (0, 3)]), tags.copy())
+    row = dict(tracks=[['east', 10, 90], ['west', 10, 90]], bed='grass')
+    city = junction()
+    city.tracks = Layer([east, west])
+    island = Feature('island', sh.box(72, 4, 85, 7).exterior, dict(highway='platform', area='yes'))
+    city.ways = Layer([island, Feature('step', sh.LineString([(25, -5), (25, 8)]), dict(highway='footway'))])
+    for name, x in [('streets', 35), ('platforms', 45), ('bridges', 55), ('crossings', 65)]:
+        setattr(city, name, Layer([Feature(name, sh.box(x-1, -3, x+1, 7), {})]))
+    bed, = measured_beds(city, [row])
+    assert bed.g.covers(sh.Point(80, 3.8)) and not bed.g.covers(sh.Point(80, 4.2))
+    assert bed.g.covers(sh.Point(15, -1.5))
+    assert all(bed.g.covers(sh.Point(15, z)) for z in (-1, 0, 1.5, 3, 4))
+    assert not any(bed.g.covers(sh.Point(x, 1)) for x in (9, 25, 35, 45, 55, 65, 91))
+    assert not list(measured_beds(city, [dict(row, bed='ballast')]))
+    west.p['bridge'] = 'yes'
+    assert not list(measured_beds(city, [row]))
+    city.tracks = Layer([east, Feature('west', sh.reverse(west.g), tags)])
+    assert not list(measured_beds(city, [row]))
+
+
+def test_reviewed_pairs_still_follow_the_source_tracks():
+    import json
+    from pathlib import Path
+    from compiler.geo import CACHE, read, xz
+    from compiler.railcross import measured_beds
+    source = CACHE/'rails/tracks.geojson'
+    if not source.exists():
+        pytest.skip('requires the rail inventory')
+    rows = json.loads((Path(__file__).parents[1]/'compiler/overrides/track_beds.json').read_text())
+    ids = {way for row in rows for way, _, _ in row['tracks']}
+    tracks = Layer(Feature(name, sh.LineString(xz(f['geometry']['coordinates'])), f['properties'])
+                   for f in read(source)['features'] if (name := 'w'+str(f['properties']['id'])) in ids)
+    empty = Layer([])
+    city = SimpleNamespace(tracks=tracks, streets=empty, platforms=empty, ways=empty, bridges=empty, crossings=empty)
+    for row in rows:
+        assert row['bed'] in ('grass', 'ballast')
+        bed, = measured_beds(city, [dict(row, bed='grass')])
+        assert bed.g.is_valid and bed.g.area > 0
