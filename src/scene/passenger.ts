@@ -40,12 +40,33 @@ function project(camera:PerspectiveCamera,car:CameraCar,p:Eye,door?:Door){
     up.set(0,Math.cos(p.pitch),-Math.sin(p.pitch)).applyQuaternion(camera.quaternion),-p.drop)
 }
 
+/** Metres that a passenger at a tram window sits back when the next seat is free. The frame, the poles and the seats around are in the picture then. */
+const BACK=.42
+const windowSeat=({interior:{seats},seat,stock}:Session)=>{
+  const s=seats[seat]
+  return stock!=='sparakoff'&&!isTrain(stock)&&!('fold' in s&&s.fold)&&Math.abs(s.x)>.7
+}
+/** Whether nobody sits where that takes the eye. */
+function roomy({interior:{seats},number,seat}:Session){
+  const s=seats[seat],next=seat-Math.sign(s.x)
+  return !(seats[next]?.section===s.section&&Math.abs(seats[next].z-s.z)<.2&&Math.abs(seats[next].x-s.x)<.6&&occupied(number,next))
+}
+/** How far they turn to the glass from there, in radians. Where a window post would be in the middle of the view, they look past it. */
+function outward({stock,interior:{centres,seats},seat}:Session){
+  const {x,z,section,facing}=seats[seat],along=(z-centres[section])*facing,end=section===0||section===4
+  const by=(...places:number[])=>places.some(place=>Math.abs(along-place)<.1)
+  if(stock==='x34')return section===2&&by(2.71,3.22)?1.34:1.24
+  if(stock==='valmet')return (x<0?section===1&&by(1.21):section===0?by(-.69,.8):section===2&&by(-1.72,-.24))?.94:1.28
+  return end&&by(-1.65)?1.34:by(end?.28:.89)?.94:1.12
+}
+
 function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
-  const s=g.interior.seats[g.seat],side=Math.sign(s.x)
+  const s=g.interior.seats[g.seat],side=Math.sign(s.x),glass=windowSeat(g),back=glass&&roomy(g)?BACK:0
   if(g.stock==='sparakoff'||g.stock==='x34'){
     const {pose}=g.interior,p=pose(null,g.seat)!
     const standing=pose({x:p.x,z:p.z,bearing:0,pitch:0})!
-    return {x:p.x,z:p.z,drop:standing.y-p.y,bearing:-p.yaw-yaw,pitch:p.pitch+pitch}
+    return {x:p.x-side*back,z:p.z,drop:standing.y-p.y,pitch:p.pitch+pitch,
+      bearing:glass?(s.facing===1?0:-Math.PI)+side*s.facing*outward(g)-yaw:-p.yaw-yaw}
   }
   const valmet=g.stock==='valmet'
   const native=g.interior.pose(null,g.seat)
@@ -84,6 +105,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
       if(Math.abs(local-1.137)<.15)turn=.81
       if(Math.abs(local+.477)<.3)turn=1.49
     }
+    if(back&&!touch)turn=outward(g)
   }else if(first){
     // If both preferred windows are occupied, the first free seat can
     // be on the aisle. Lean forward enough to see past a neighbour.
@@ -91,7 +113,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
     if(occupied(g.number,neighbour))z=s.z-.21*s.facing
     turn=1.41
   }
-  return {x:s.x,z,drop:valmet?.41:.42,bearing:-forward+side*s.facing*turn-yaw,
+  return {x:s.x-side*back,z,drop:valmet?.41:.42,bearing:-forward+side*s.facing*turn-yaw,
     pitch:(native?.pitch??-.055)+pitch}
 }
 
