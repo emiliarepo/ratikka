@@ -53,10 +53,10 @@ export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationB
   const bays=Math.max(1,Math.round(length/2.6)),step=length/bays
   for(const e of [-1,1]){
     const r=e*(width/2+.12)
-    for(const h of [-.35,1.15,2.7])m.beam(at(r,h,0),at(r,h,length),.09,.11,steel)
+    for(const h of [-.35,1.15,2.7])m.solid.beam(at(r,h,0),at(r,h,length),.09,.11,steel)
     for(let i=0;i<=bays;i++){
-      m.beam(at(r,-.4,i*step),at(r,2.7,i*step),.08,.08,steel)
-      if(i<bays)m.beam(at(r,1.15,i*step),at(r,-.35,(i+1)*step),.05,.05,steel)
+      m.solid.beam(at(r,-.4,i*step),at(r,2.7,i*step),.08,.08,steel)
+      if(i<bays)m.solid.beam(at(r,1.15,i*step),at(r,-.35,(i+1)*step),.05,.05,steel)
     }
     glass.quad(at(r,1.2,0),at(r,2.66,0),at(r,2.66,length),at(r,1.2,length),pane)
   }
@@ -69,7 +69,7 @@ export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationB
     const s=low===a?i*step:length-i*step
     for(const e of [-1,1]){
       const top=at(e*width/2,-.4,s),h=top[1]-low[1]
-      if(h>1)m.post([top[0],low[1],top[2]],.11,h,steel)
+      if(h>1)m.solid.post([top[0],low[1],top[2]],.11,h,steel)
     }
   }
 }
