@@ -9,7 +9,7 @@ import type {Placed,Room,SoundFrame} from './frame.js'
 
 const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,road:wheels,bird:calls,steps:floors}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:88,road:72,steps:58,talk:60,bird:74,shore:64,vent:60,gutter:58,siren:108,church:103,door:78}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:103,door:78}
 /** How much of the street comes into a car, and up to which pitch, as its doors open. */
 export function shellOf(view:SoundFrame['view'],doors:number){
   const cab=view==='cab'
@@ -19,7 +19,7 @@ export function shellOf(view:SoundFrame['view'],doors:number){
 }
 /** What the floor and the walls of a car let in of its own wheels, and of what stands on its roof. */
 export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
-  view==='cab'?{gain:.115,cut:1500}:{gain:.15,cut:1800}
+  view==='cab'?{gain:.115,cut:1500}:{gain:.13,cut:1800}
 
 /** The player's own tram when nobody says what else there is. */
 export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame):Placed[]{

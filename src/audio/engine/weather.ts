@@ -52,9 +52,9 @@ class Side{
     this.rumble.to(70+190*blow)
     this.gust.to(230+420*blow,.6)
     this.gap.to(400+470*blow,16)
-    const low=db(76)*blow**1.6*2.4,mid=db(68)*blow**1.8*1.6,whistle=db(66)*Math.max(0,blow-.34)**2*9,rustle=db(62)*leaves*blow**1.4*1.7
+    const low=db(82)*blow**1.6*2.4,mid=db(80)*blow**1.8*1.6,whistle=db(74)*Math.max(0,blow-.34)**2*9,rustle=db(76)*leaves*blow**1.4*1.7
     const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*(1-.5*snow)*pass
-    const chance=Math.min(.12,1150*rain/rate),thick=db(51)*rain,near=db(74)*Math.sqrt(rain),foliage=db(68)*leaves*rain
+    const chance=Math.min(.12,1150*rain/rate),thick=db(57)*rain,near=db(78)*Math.sqrt(rain),foliage=db(74)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
       let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
@@ -108,15 +108,15 @@ export class Weather{
       // A moving car runs into more of them.
       const chance=Math.min(.1,rain*(190+v*(cab?16:7))/rate)
       for(let i=0;i<BLOCK;i++)push[i]=noise.chance(chance)?(noise.share()**3*2.2+.08)*(noise.share()<.5?-1:1):0
-      this.tin[ear].run(push,out,db(cab?58:63)*2)
-      this.glass[ear].run(push,out,db(cab?63:56)*2)
+      this.tin[ear].run(push,out,db(cab?69:74)*2)
+      this.glass[ear].run(push,out,db(cab?74:67)*2)
     }
     if(!cab||wiper<0)return
     // One sweep out and back, with a knock where the blade turns.
     const u=wiper/1.52,sweep=u<1?Math.abs(Math.sin(2*Math.PI*u)):0,was=this.rub
     this.rub+=(sweep-this.rub)*ease(BLOCK/rate,.02)
     this.rubber.to(620+800*sweep,1.3)
-    const loud=db(snow?55:52)*2,whirr=db(47)*(u<1?1:0),slope=(this.rub-was)/BLOCK
+    const loud=db(snow?63:60)*2,whirr=db(53)*(u<1?1:0),slope=(this.rub-was)/BLOCK
     let e=was
     for(let i=0;i<BLOCK;i++){
       const x=loud*(e+=slope)*this.rubber.run(noise.next())+this.motor.run(whirr*(wave(this.phase+=64/rate)+.5*wave(this.phase*3)))

@@ -61,7 +61,7 @@ class Slot{
       this.fresh=false
       return this.road.render()
     }
-    if(name==='steps')return this.steps.render(get(S.type),db(63))
+    if(name==='steps')return this.steps.render(get(S.type),db(71))
     if(name==='talk')return this.talk.render(seed,get(S.amount))
     if(name==='bird')return this.bird.render(get(S.type),get(S.amount))
     if(name==='shore')return this.water.shore(w[W.wind])
@@ -155,6 +155,8 @@ export class Engine{
         motion.wet=now[W.rain]>0?1:0
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
+        motion.bridge=now[o+S.setts]
+        motion.indoor=now[o+S.indoor]>0
       }
       if(part===0||part===1||part===2)motion.bend[part]=now[o+S.bend]
     }
@@ -220,7 +222,7 @@ export class Engine{
     const {own,w,now,self,left,right,openLeft,openRight,out,indoors}=this,inside=w[W.inside]>.5
     own.fill(0)
     if(!inside){
-      const s=this.shoes.render(now[W.floor],db(64))
+      const s=this.shoes.render(now[W.floor],db(70))
       for(let i=0;i<BLOCK;i++)own[i]+=s[i]
       if(now[W.riding]>0){
         const {trip}=this.bike
@@ -283,7 +285,7 @@ export class Engine{
     if(!this.turned)for(const s of straight)for(let i=0;i<BLOCK;i+=4)placed+=s[i]*s[i]
     const level=sum/BLOCK+placed*4/BLOCK
     this.heard+=(level-this.heard)*ease(dt,level>this.heard?.5:2.2)
-    const aim=Math.max(.5,Math.min(3.2,(Math.sqrt(this.heard+1e-9)/.045)**-.34))
+    const aim=Math.max(.4,Math.min(3,(Math.sqrt(this.heard+1e-9)/.042)**-.4))
     this.adapt+=(aim-this.adapt)*ease(dt,.6)
     const was=this.volume
     this.volume+=(goal*this.adapt-was)*ease(dt,goal>0?.03:.006)

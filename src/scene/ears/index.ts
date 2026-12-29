@@ -43,7 +43,7 @@ export interface Hearing {
   train?:PassingSound
 }
 /** What was found out about one source, and when to look again. */
-interface Known {gain:number;cut:number;due:number;way:number;ring:number}
+interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number}
 
 const calls:Partial<Record<string,Call>>={pigeon:'pigeon',seagull:'gull',duck:'duck',mallard_hen:'duck',jackdaw:'crow',crow:'crow',goose:'goose',magpie:'magpie',great_tit:'tit'}
 /** Metres within which cars, feet, voices and animals are looked for, and how many of each are followed. */
@@ -66,10 +66,10 @@ export function createEars({city,fleet,life,bed}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
   const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs)
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
-  let time=0,looked=-1,swept=0,floor:Floor='stone',setts=0,shell=shellOf('walk',0)
+  let time=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
   function remember(id:number){
     let row=known.get(id)
-    if(!row)known.set(id,row={gain:1,cut:2e4,due:-1,way:0,ring:0})
+    if(!row)known.set(id,row={gain:1,cut:2e4,due:-1,way:0,ring:0,paved:-1,setts:0})
     return row
   }
   const put:Put=(kind,id,x,y,z,hidden=true)=>{
@@ -108,11 +108,17 @@ export function createEars({city,fleet,life,bed}:Sources){
       sound.speed=a.speed
       sound.brake=a.braking?.6:0
       sound.power=a.braking?0:.35
-      sound.setts=setts
       sound.seed=a.id
+      const row=remember(sound.id)
+      if(row.paved<time){
+        const {kind}=city.ground.surface(a.x,a.z,a.y)
+        row.setts=kind==='setts'||kind==='roadsetts'||kind==='granite'?.3:0
+        row.paved=time+AGAIN*(1+.5*(a.id%5)/5)
+      }
+      sound.setts=row.setts
       if(!cycle)continue
       // Somebody who comes up close behind a walker rings once.
-      const row=remember(sound.id),d=Math.hypot(sound.x,sound.z)
+      const d=Math.hypot(sound.x,sound.z)
       if(row.ring<time&&d<11&&d>4&&a.speed>2.5&&dt>0){
         sound.ring=a.id%3===0
         row.ring=time+90
@@ -194,7 +200,6 @@ export function createEars({city,fleet,life,bed}:Sources){
         else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),season==='winter'?.12:season==='autumn'?.6:1)
         const at=game.walker??eye,{kind}=city.ground.surface(at.x,at.z,at.y)
         floor=hall||deep?'hall':floorOf(kind)
-        setts=kind==='setts'||kind==='roadsetts'||kind==='granite'?.3:0
       }
       survey.turn(from,eye,right,ahead)
       if(time-swept>10){

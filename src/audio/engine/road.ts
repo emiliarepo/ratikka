@@ -20,6 +20,7 @@ export class Road{
   private readonly drift:Drift
   private stone=0
   private strength=1
+  private pace=1
   private fire=0
   private rev=14
   private hum=0
@@ -33,7 +34,7 @@ export class Road{
     this.spray=new Band(rate,3600,.45)
     this.clatter=new Band(rate,1900,.7)
     this.cobbles=new Modes(rate,4)
-    this.cobbles.set([[74,3,.9],[148,2.6,1],[315,2.4,.55],[690,2.2,.3]])
+    this.cobbles.set([[74,3,.3],[148,2.6,.5],[315,2.4,.75],[690,2.2,.8]])
     this.pipe=new Modes(rate,5)
     this.hits=new Hits(rate,noise,8)
     this.drift=new Drift(noise,.7)
@@ -43,14 +44,14 @@ export class Road{
     this.wasFast=false
     this.hits.clear()
     const big=this.big
-    this.pipe.set(big?[[62,2.4,1],[124,3,.8],[260,3,.45],[540,3,.25]]:[[78,3,1],[155,3,.7],[330,3.4,.4],[720,3,.16]])
+    this.pipe.set(big?[[62,2.4,.12],[124,3,.24],[260,3,.5],[540,3,.75],[1150,1.6,.65]]:[[78,3,.11],[155,3,.24],[330,3.4,.5],[720,2.4,.65],[1450,1.6,.45]])
   }
   private get kind(){return wheels[this.trip.type]}
   private get big(){return this.kind==='lorry'||this.kind==='artic'||this.kind==='bus'||this.kind==='sf50'}
   bell(){
     const {hits,noise}=this,pitch=noise.between(.94,1.07)
     for(const delay of [0,.11])for(const [hz,level,seconds] of [[2170,1,.7],[2183,.6,.6],[3575,.5,.35],[5630,.2,.2]])
-      hits.add({hz:hz*pitch,level:db(76)*level,seconds,delay,attack:.001})
+      hits.add({hz:hz*pitch,level:db(82)*level,seconds,delay,attack:.001})
   }
   render(){
     const {out,trip:t,noise,rate}=this,v=Math.abs(t.speed),dt=BLOCK/rate
@@ -67,7 +68,7 @@ export class Road{
       if(this.kind==='sf50'||this.kind==='harja'||this.kind==='ananas')this.tool(slow)
     }
     const fast=v>1.4
-    if(this.wasFast&&!fast&&this.big)this.hits.add({hz:3300,end:2300,q:.6,level:db(77),seconds:.5,delay:.35,attack:.01})
+    if(this.wasFast&&!fast&&this.big)this.hits.add({hz:3300,end:2300,q:.6,level:db(88),seconds:.5,delay:.35,attack:.01})
     this.wasFast=fast||this.wasFast&&v>.1
     this.hits.run(out)
     return out
@@ -76,7 +77,7 @@ export class Road{
     const {out,noise,rate,push}=this
     if(v<.15&&this.roll<1e-5)return
     // Twice as fast is ten decibels louder, with a peak near 800 Hz. Water hisses above it.
-    const heavy=this.big?1.9:1,goal=v<.15?0:db(87)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
+    const heavy=this.big?1.9:1,goal=v<.15?0:db(99)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
     this.tread.to((this.big?640:860)*(1-.4*t.snow)*(.85+.15*Math.min(1.5,v/11)),.75)
     const wet=t.wet*(1-t.snow)*1.5,tone=(v/(this.big?.052:.031))/rate
     let level=this.roll
@@ -93,11 +94,11 @@ export class Road{
       push.fill(0)
       const next=v*2/.13/rate
       for(let i=0;i<BLOCK;i++){
-        this.stone+=next
-        if(this.stone>=1){this.stone-=1;this.strength=noise.between(.3,1.2)}
+        this.stone+=next*this.pace
+        if(this.stone>=1){this.stone-=1;this.strength=noise.between(.3,1.2);this.pace=noise.between(.6,1.6)}
         if(this.stone<.35)push[i]=this.strength*wave(this.stone/.7)
       }
-      this.cobbles.run(push,out,db(71)*heavy*t.setts*Math.min(1.6,(v/8)**1.2)*3.4*(1-.7*t.snow))
+      this.cobbles.run(push,out,db(92)*heavy*t.setts*Math.min(1.6,(v/8)**1.2)*3.4*(1-.7*t.snow))
     }
   }
   private engine(v:number,t:Trip,dt:number){
@@ -108,7 +109,7 @@ export class Road{
     const goal=Math.max(idle*(1+(t.seed%7-3)*.012),v*ratio*(1+.12*t.power))
     this.rev+=(goal-this.rev)*ease(dt,.18)
     const firing=this.rev*(big?3:2)/rate,load=.4+.6*Math.max(t.power,ramp(this.rev,idle*1.1,most)*.6)
-    const knock=db(big?70:t.seed%10<8?56:62)*load*1.4
+    const knock=db(big?90:t.seed%10<8?76:82)*load*1.4
     push.fill(0)
     for(let i=0;i<BLOCK;i++){
       this.fire+=firing
@@ -118,12 +119,12 @@ export class Road{
       const rattle=(this.click*=.9965)*this.clatter.run(noise.next())
       out[i]+=rattle*knock
     }
-    this.pipe.run(push,out,db(big?69:58)*load*2.4)
+    this.pipe.run(push,out,db(big?97:84)*load*2.4)
   }
   /** An electric drive, and the soft chord that warns people of one that crawls. */
   private motor(v:number,t:Trip){
-    const {out,rate}=this,on=ramp(v,.1,.8),slow=on*(1-ramp(v,5,7.5)),whine=db(this.big?64:57)*(.3+.7*Math.max(t.power,t.brake))*ramp(v,.5,4)
-    const base=(410+t.seed%5*22)*(1+.035*v)/rate,step=(this.big?58:88)*v/rate,warn=db(this.big?60:56)*slow
+    const {out,rate}=this,on=ramp(v,.1,.8),slow=on*(1-ramp(v,5,7.5)),whine=db(this.big?76:69)*(.3+.7*Math.max(t.power,t.brake))*ramp(v,.5,4)
+    const base=(410+t.seed%5*22)*(1+.035*v)/rate,step=(this.big?58:88)*v/rate,warn=db(this.big?65:62)*slow
     if(on<=0)return
     for(let i=0;i<BLOCK;i++){
       const p=this.hum+=base,q=this.fire+=step
@@ -136,10 +137,10 @@ export class Road{
   private cycle(v:number,t:Trip){
     const {out,noise,rate}=this
     if(v<.2)return
-    const level=db(55)*Math.sqrt(v/5)*(1+.9*t.wet+t.setts),rides=t.seed%3===0?0:1
+    const level=db(71)*Math.sqrt(v/5)*(1+.9*t.wet+t.setts),rides=t.seed%3===0?0:1
     this.tread.to(1500*(1-.5*t.snow),.6)
     // A chain purrs. Whoever rolls lets the freewheel tick.
-    const step=(rides?v*48/5.2:v*21/2.1)/rate,chain=db(rides?52:60)*3
+    const step=(rides?v*48/5.2:v*21/2.1)/rate,chain=db(rides?65:72)*3
     for(let i=0;i<BLOCK;i++){
       this.stone+=step
       if(this.stone>=1){this.stone-=1;this.click=noise.between(.6,1)}
@@ -153,7 +154,7 @@ export class Road{
     this.tread.to(420+700*u,.7)
     this.belly.to(90+110*u,.7)
     this.spray.to(2300+1500*u,.6)
-    const beat=v/6.6/rate,roll=db(98)*u**1.5*(1+.2*slow),fan=db(76)
+    const beat=v/6.6/rate,roll=db(119)*u**1.5*(1+.2*slow),fan=db(94)
     for(let i=0;i<BLOCK;i++){
       const p=this.stone+=beat,x=noise.next(),thud=1+.35*Math.max(0,wave(p))
       out[i]+=roll*(1.7*this.tread.run(x)*thud+1.3*u*this.belly.run(noise.next())+.35*u*this.spray.run(x))+fan*(this.clatter.run(noise.next())*.5+.4*wave(this.fire+=98/rate))
@@ -164,7 +165,7 @@ export class Road{
   /** Brushes, stones and pumps of the cars that look after the track. */
   private tool(slow:number){
     const {out,noise,trip,rate}=this,on=ramp(Math.abs(trip.speed),.3,1.2),kind=this.kind
-    const grind=kind==='sf50',loud=db(kind==='ananas'?70:84)*on
+    const grind=kind==='sf50',loud=db(kind==='ananas'?88:102)*on
     if(on<=0)return
     this.clatter.to((grind?2900:1300)*(1+.12*slow),.7)
     for(let i=0;i<BLOCK;i++){
@@ -192,7 +193,7 @@ export class Blow{
   vent(seed:number){
     const {out,rate,noise}=this,slow=this.drift.step(BLOCK/rate),blade=(92+seed%7*13)*(1+.002*slow)/rate,hum=100/rate
     this.band.to(420+seed%5*95,.8)
-    const loud=db(58+seed%4*1.6)*(1+.1*slow)
+    const loud=db(75+seed%4*1.6)*(1+.1*slow)
     for(let i=0;i<BLOCK;i++){
       const p=this.blade+=blade,h=this.hum+=hum
       out[i]=loud*(1.5*this.band.run(noise.next())+1.1*this.low.run(noise.next())+.12*(1+.3*wave(p/5))*(wave(p)+.5*wave(2*p))+.04*wave(h))

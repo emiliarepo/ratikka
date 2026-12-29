@@ -129,14 +129,14 @@ export class Water{
     const s=.5+.5*this.swell.step(dt),k=.5+.5*this.small.step(dt),a=(s*s*.8+.25*k*k)*(.6+wind),up=Math.max(0,a-this.last)
     this.last+=(a-this.last)*ease(dt,.25)
     this.wash.to(480+900*a,.55)
-    const loud=db(63)
+    const loud=db(76)
     for(let i=0;i<BLOCK;i++)out[i]=loud*(a*1.5*this.wash.run(noise.next())+2.6*up*this.slap.run(noise.next()))
     if(noise.chance(dt*(4+40*up)))this.bubbles.add(380,1700,loud*noise.between(.15,.7)*(.3+a))
     this.bubbles.run(out)
     return out
   }
   gutter(rain:number,seed:number){
-    const {out,noise,rate}=this,dt=BLOCK/rate,k=1+.3*this.small.step(dt),loud=db(56)*Math.sqrt(rain)*k
+    const {out,noise,rate}=this,dt=BLOCK/rate,k=1+.3*this.small.step(dt),loud=db(72)*Math.sqrt(rain)*k
     this.wash.to(2100+seed%5*260,.7)
     this.slap.to(520+seed%7*40,2.5)
     for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]=loud*(.8*this.wash.run(x)+.6*this.slap.run(noise.next()))}
@@ -160,7 +160,7 @@ export class Event{
   siren(hurry:number){
     const {out,rate}=this,dt=BLOCK/rate
     this.turn=(this.turn+dt*(hurry>.5?1/.42:1/4.6))%1
-    const u=this.turn,sweep=u<.42?u/.42:1-(u-.42)/.58,step=(640+860*sweep**.8)/rate,loud=db(110)
+    const u=this.turn,sweep=u<.42?u/.42:1-(u-.42)/.58,step=(640+860*sweep**.8)/rate,loud=db(115)
     for(let i=0;i<BLOCK;i++){
       const p=this.phase+=step
       out[i]=loud*(wave(p)+.5*wave(2*p)+.42*wave(3*p)+.2*wave(5*p))*.55
@@ -177,7 +177,7 @@ export class Event{
     if(this.left>0&&this.due<=0){
       this.left--
       this.due=2.55+noise.next()*.02
-      const loud=db(103)*noise.between(.88,1)
+      const loud=db(119)*noise.between(.88,1)
       for(const [ratio,level,seconds] of [[.5,.5,9],[1,.75,6.5],[1.2,.8,5],[1.503,.4,3.4],[2,1,4],[2.52,.3,1.8],[3.01,.36,1.6],[4.16,.24,1]])
         hits.add({hz:pitch*ratio*(1+noise.next()*.0004),level:loud*level,seconds,attack:.004})
     }
@@ -191,10 +191,10 @@ export class Event{
     if(this.left<0){
       this.left=0
       const f=noise.between(.85,1.2),creak=noise.chance(.5)
-      if(creak)for(let i=0;i<7;i++)hits.add({hz:noise.between(620,760)*f,level:db(56),seconds:.05,delay:i*.075+noise.share()*.02,attack:.004})
-      hits.add({hz:92*f,end:58*f,level:db(80),seconds:.24,delay:.9,attack:.003})
-      hits.add({hz:410*f,q:1.4,level:db(77),seconds:.12,delay:.9,attack:.001})
-      hits.add({hz:1900*f,q:3,level:db(68),seconds:.05,delay:.96,attack:.001})
+      if(creak)for(let i=0;i<7;i++)hits.add({hz:noise.between(620,760)*f,level:db(74),seconds:.05,delay:i*.075+noise.share()*.02,attack:.004})
+      hits.add({hz:92*f,end:58*f,level:db(100),seconds:.24,delay:.9,attack:.003})
+      hits.add({hz:410*f,q:1.4,level:db(98),seconds:.12,delay:.9,attack:.001})
+      hits.add({hz:1900*f,q:3,level:db(88),seconds:.05,delay:.96,attack:.001})
     }
     hits.run(out)
     return out

@@ -30,6 +30,7 @@ export interface Placed {
   brake?:number
   bend?:number
   doors?:number
+  /** How rough the stones under it are. For a tram, 1 on a bridge. */
   setts?:number
   /** Two of a kind sound different when these differ. */
   seed?:number

@@ -73,7 +73,7 @@ export class Steps{
     beat.fill(0)
     out.fill(0)
     this.thuds.run(beat)
-    this.heel.run(beat,out,loud*.6)
+    this.heel.run(beat,out,loud*.36)
     beat.fill(0)
     this.knocks.run(beat)
     this.shoe.run(beat,out,loud*8)
@@ -185,7 +185,7 @@ export class Talk{
       now[k]+=(this.shape[k]*(high?1.14:1)-now[k])*ease(dt,.032)
       this.formants[k].to(now[k],[5,9,10][k])
     }
-    const slope=(this.voiced-was)/BLOCK,loud=db(70)*4,step=this.pitch*(1+.012*noise.next())/rate
+    const slope=(this.voiced-was)/BLOCK,loud=db(92)*4,step=this.pitch*(1+.012*noise.next())/rate
     const consonant=u<.16&&this.rest<=0?.5*(1-u/.16):0
     let e=was
     for(let i=0;i<BLOCK;i++){
