@@ -53,7 +53,7 @@ import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
-import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
+import {MOVING,WINDOW,tunnelLamps} from '../render/gpu/lamplight.js'
 import {cabBeam,type Lamp} from '../render/optics/lamps.js'
 import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
@@ -1272,6 +1272,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
+    if(below>.99)tunnelLamps(camera.position,forward,platform)
     ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)

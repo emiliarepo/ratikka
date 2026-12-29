@@ -7,7 +7,7 @@ const pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({a
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
 // Models keep the level they are built with, so load them as a phone does.
 startGraphics(levels.findIndex(level=>level.compact))
-const {sights,upright}=await import('../web/vehicles/desk/upright.js')
+const {driverView,sights}=await import('../web/vehicles/desk/sight.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),{createTram:createPub}=await import('../web/vehicles/sparakoff/index.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{createMetroTrain}=await import('../web/vehicles/m300/index.js')
@@ -28,7 +28,7 @@ test('a phone held upright sees the street up to the edge of its picture from ev
   for(const name of Object.keys(cars) as (keyof typeof cars)[]){
     const car=cars[name](),{position,pitch=-.05}=car.driverEye,body=car.sections[0].group
     for(const [w,h] of [[390,844],[360,800],[390,700]]){
-      const seen=upright(w/h,66,sights[name]),eye=new PerspectiveCamera(seen.fov,w/h,.065,60)
+      const seen=driverView(w/h,66,sights[name]),eye=new PerspectiveCamera(seen.fov,w/h,.065,60)
       eye.setViewOffset(w,h,0,seen.shift*h,w,h)
       eye.position.copy(position)
       eye.position.y+=seen.lift

@@ -84,11 +84,18 @@ function screenLight(from:V3,n:V3){
   const way=vec3(from.x.clamp(hood.x.negate(),hood.x),1.47,.79).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
   return vec3(.0031,.0035,.004).mul(dot(n,ray).max(0)).mul(dot(ray,vec3(0,-.456,-.89)).max(0)).div(far.add(.012))
 }
-const lampLight=()=>vec3(3.4,2.05,1.02).mul(cabGlow.w.min(1)).mul(one.sub(smoothstep(.17,.36,windowSun)))
+/** How dark it is outside. Under a roof it is dark at noon too. */
+const dusk=max(one.sub(smoothstep(.17,.36,windowSun)),openSky.oneMinus())
+const lampLight=()=>vec3(3.4,2.05,1.02).mul(cabGlow.w.min(1)).mul(dusk)
+/** Under a roof the reading light over the driver's head is on. It falls off across the desk and leaves the corners dark. */
+function reading(from:V3,n:V3){
+  const seat=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).x,way=vec3(seat.add(.2),2.28,1.2).sub(from).toVar(),far=dot(way,way).toVar()
+  return vec3(.34,.29,.22).mul(dot(n,way.div(far.sqrt())).mul(.85).add(.15).max(0)).div(far.add(.15)).mul(openSky.oneMinus())
+}
 const sunLight=()=>vec3(6.4,4.9,3.1).mul(windowSun).mul(openSky)
 // Worked out at the corners of the mesh, which are close enough together for the soft light.
 const facing=attribute<'vec3'>('normal','vec3')
-const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing)))())
+const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(positionGeometry,facing)))())
 const simple=varying(Fn(()=>sunLight().mul(beam(positionGeometry,facing,local(tones.sunDir as unknown as V3)))
   .add(lampLight().mul(beam(positionGeometry,facing,local(normalize(cabGlow.xyz.add(vec3(0,.001,0))))))))())
 // A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
@@ -101,7 +108,7 @@ const surface=Fn(()=>{
   const sign=print.sample(uv()) as unknown as Node<'vec4'>
   const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
   const lit:F=isKind(LAMP).select(worn,0)
-  const glow=base.mul(lit).mul(mix(.55,.2,smoothstep(.1,.5,windowSun)))
+  const glow=base.mul(lit).mul(mix(.2,.55,dusk))
   if(initialLevel.compact)return base.mul(plain.xyz).add(vec3(tones.horizon).mul(plain.w)).add(glow)
   const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
   // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.

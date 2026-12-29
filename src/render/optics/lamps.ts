@@ -442,7 +442,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
-    cabGlow.value.set(0,0,0,0)
+    if((ctx.below??0)<=.99)cabGlow.value.set(0,0,0,0)
     const open=sightline(city)
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
