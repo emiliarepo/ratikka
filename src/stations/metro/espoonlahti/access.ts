@@ -38,7 +38,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
       return plan(x,z)
     }
     const layout=endPlan(west,seam(-8),seam(-13),plan,world,fits)
-    const {lift,floors,low,high}=layout
+    const {lift,floors,doors,high}=layout
     const view=hallView(station,defer,()=>endView(west,layout,quality))
     axis.place(view.group)
     group.add(view.group)
@@ -54,7 +54,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
       if(u<0&&u>=-1&&Math.abs(y-platform)<.15&&w> -4.56&&w<4.96)return platform
       const moving=belt([x,y,z])
       if(moving)return moving.height
-      for(const door of [low,high]){
+      for(const door of doors){
         const [d,v]=door.local(u,w)
         if(Math.abs(y-door.height(d))>.2)continue
         if(Math.abs(d+3.5)<.24&&Math.abs(v)>door.halfWidth-.24&&Math.abs(v)<2.75)return
@@ -76,7 +76,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     (from,x,z)=>floor([x,from[1],z]),p=>west.belt(p)??east.belt(p))
   const walk:MappedStationWalk={contains,contact}
   function portals(surfaceKey:string):StreetPortal[]{
-    const opened=[west,east].flatMap(end=>[end.layout.low,end.layout.high].filter(d=>d.open).map(door=>({door,end})))
+    const opened=[west,east].flatMap(end=>end.layout.doors.filter(d=>d.open).map(door=>({door,end})))
     const streetMove:StreetPortal['streetMove']=(from,x,z)=>{
       for(const {door,end} of opened){
         const [d,v]=door.local(...end.plan(x,z))
@@ -126,7 +126,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
   return {group,walk,opening,west,east,portals,residency,update,dispose}
 }
 
-const mall='-85_11',owner='bw972283013'
+const mall='-85_11',owner='bw972283013',tower='-85_10',terminal='n10595932733'
 
 // A is on the Solmutori deck. The packed ground below it is on another level.
 const approaches:StreetFit[]=[
@@ -134,16 +134,22 @@ const approaches:StreetFit[]=[
   {entrance:'n9610710878',point:[-16078.275,12.87,2250.828],outward:.826,halfWidth:1.5,clearApron:3},
   {entrance:'n9620280839',point:[-16299.807,22.37,2172.881],outward:-1.827,halfWidth:1.5,clearApron:3},
   {entrance:'n9610710880',point:[-16195.54,12.27,2123.469],outward:.826,halfWidth:1.5,clearApron:3},
+  {entrance:terminal,point:[-16218.897,12.86,2095.749],outward:.826,halfWidth:1.5,clearApron:3},
 ]
 
 export async function open({stations,quality,ground,reader,onApproach}:Site){
   const station=requireStation(stations,id,'Espoonlahti')
   const tiles=await Promise.all([mall,'-84_11'].map(key=>reader.read(key))).catch(()=>undefined)
   if(!tiles)return stationRoom(espoonlahtiRoom(stations,quality))
-  const upper=await reader.read('-84_12').catch(()=>undefined)
-  if(upper)tiles.push(upper)
+  for(const key of ['-84_12',tower]){
+    const tile=await reader.read(key).catch(()=>undefined)
+    if(tile)tiles.push(tile)
+  }
   const fits:StreetFit[]=[],cuts:ReturnType<typeof footprint>[]=[]
   const prisms:{vertices:[number,number][];y:[number,number]}[]=[]
+  const terminalCuts:typeof prisms=[]
+  const fitTower=(tile:Tile)=>cutStreetShell(tile,{tile:tower,owner:'bw1047713696',sourceFaces:20,
+    sourceSha256:'9fc416c64abcba515398140f5b3415deed26de7220274eb5cf584fcc9fe78633',prisms:terminalCuts})
   for(const approach of approaches){
     const {point:[x,y,z],outward}=approach
     const tile=tiles.find(t=>t.x<=x&&x<t.x+192&&t.z<=z&&z<t.z+192)
@@ -167,6 +173,15 @@ export async function open({stations,quality,ground,reader,onApproach}:Site){
       if(occupied(tile,...p)||ground.id===255||Math.abs(ground.y-y-(pavementY-y)*i/6)>.38)clear=false
     }
     if(!clear)continue
+    if(approach.entrance===terminal){
+      // A second shell covers the same pavement. Its return crosses the hall 14.86 m in.
+      terminalCuts.push({vertices:strip(-1,1,2.51),y:[y-.3,y+roof]},
+        {vertices:strip(-16,-14,2.51),y:[y-.3,hall+roof]})
+      if(!await fitTower(tile).catch(()=>undefined)){
+        terminalCuts.length=0
+        continue
+      }
+    }
     fits.push({...approach,pavementY})
     // The pavilion replaces the end of the arm. Leave its foundation in the ground.
     prisms.push(approach.entrance==='n9620280839'?
@@ -174,7 +189,7 @@ export async function open({stations,quality,ground,reader,onApproach}:Site){
       {vertices:strip(-1,1,2.51),y:[y-.3,y+roof]})
     cuts.push(footprint([strip(-.1,3,1.5)],y-1,y+2))
   }
-  const fitTile=(tile:Tile)=>cutStreetShell(tile,{tile:mall,owner,sourceFaces:127,
+  const fitTile=(tile:Tile)=>tile.key===tower&&terminalCuts.length?fitTower(tile):cutStreetShell(tile,{tile:mall,owner,sourceFaces:127,
     sourceSha256:'36f87909dd452ecd0284f49a695020ce388e04ce9f52f44b12575c149fd0501d',prisms})
   if(!fits.length||!await fitTile(tiles[0]).catch(()=>undefined))return stationRoom(espoonlahtiRoom(stations,quality))
   const room=espoonlahtiAccess(station,quality,fits,onApproach)

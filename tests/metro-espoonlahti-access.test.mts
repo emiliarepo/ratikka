@@ -2,10 +2,13 @@ import './fixtures/quick-rays.mjs'
 import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {Group,Raycaster,Vector3} from 'three'
 import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/stations/parts/access/walk-surface.js'
-import {espoonlahtiAccess,espoonlahtiRoom} from '../web/stations/metro/espoonlahti/access.js'
+import {espoonlahtiAccess,espoonlahtiRoom,open} from '../web/stations/metro/espoonlahti/access.js'
 import {cars,centre,cutOutline,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/stations/metro/espoonlahti/plan.js'
 import {alaHall} from '../web/stations/parts/platforms/ala.js'
 import {signs} from '../web/stations/parts/platforms/finishes.js'
@@ -23,6 +26,28 @@ const fits:StreetFit[]=[
 ]
 
 const terminalFit:StreetFit={entrance:'n10595932733',point:[-16218.897,12.86,2095.749],outward:.826,halfWidth:1.5,clearApron:3}
+
+const city=process.env.MATINKYLA_CITY
+test('E needs both shells at the terminal while A–D work without the tower',{skip:!city},async t=>{
+  for(const changed of [false,true]){
+    const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+    async function read(key:string){
+      const tile=hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString()))
+      if(changed)tile.buildings=tile.buildings.filter(b=>b.id!=='bw1047713696')
+      ground.tiles.set(key,tile)
+      return tile
+    }
+    const room=await open({stations:[structuredClone(station)],quality:'light',ground,reader:{read},suppressed:new Set()})
+    t.after(()=>room.dispose())
+    assert.equal(room.points.map(p=>p.label).sort().join(''),changed?'ABCD':'ABCDE')
+    for(const [key,owner] of [['-85_11','bw972283013'],['-85_10','bw1047713696']]){
+      const source=ground.tiles.get(key)!
+      const fitted=await room.street.fitTile!(source)
+      if(changed&&key==='-85_10')assert.equal(fitted,source)
+      else assert.ok(fitted.buildings.find(b=>b.id===owner)?.renderTri)
+    }
+  }
+})
 
 for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west?'C–E':'A–B')+' '+hz+' Hz',()=>{
   const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light',[...fits,terminalFit])

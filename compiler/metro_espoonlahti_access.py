@@ -11,12 +11,12 @@ from compiler.geo import xz
 
 BUILDING = 972283013
 DOORS = {'A': (9620280842, '2'), 'B': (9610710878, '1'),
-         'C': (9620280839, '2'), 'D': (9610710880, '1')}
+         'C': (9620280839, '2'), 'D': (9610710880, '1'), 'E': (10595932733, '1')}
 PLATFORMS = {'2411601': 1112007778, '2411602': 1112007779}
 CROSSINGS = {'west': 1113045333, 'east': 1112007777}
 LIFTS = {'west': (10183460317, 10183460322), 'east': (10173426027, 10173426038),
          'C': (10183443696,)}
-PATHS = (1046553717, 1046553718, 1052020192, 1052020193, 1052020194,
+PATHS = (1046553717, 1046553718, 1136665208, 1052020192, 1052020193, 1052020194,
          *range(1112007763, 1112007778), *range(1113045311, 1113045334))
 FLOORS = {'-1': 'M', '0': '1', '1': '2'}
 
@@ -38,7 +38,10 @@ def connection(way, path, tags):
 
 
 def inventory(pbf, supplement):
-    ids = {BUILDING, *PLATFORMS.values(), *PATHS}
+    # HSL names the terminal door. OSM identifies it by the paved street approach
+    # and the return to the mall, with a second, interior door along the way.
+    street = 1136665207
+    ids = {BUILDING, street, *PLATFORMS.values(), *PATHS}
     ways = {w.id: ([n.ref for n in w.nodes], dict(w.tags))
             for w in osmium.FileProcessor(pbf, osmium.osm.WAY).with_filter(osmium.filter.IdFilter(list(ids)))}
     if ids != ways.keys():
@@ -55,8 +58,15 @@ def inventory(pbf, supplement):
     doors = {}
     for letter, (ref, floor) in DOORS.items():
         pos, tags = nodes[ref]
-        if (ref not in ways[BUILDING][0] or tags.get('ref') != letter
-                or tags.get('railway') != 'subway_entrance' or (ref, floor) not in walks
+        if letter == 'E':
+            path = ways[1136665208][0]
+            identified = (tags.get('entrance') == 'yes' and tags.get('ref', 'E') == 'E'
+                          and ref in ways[street][0] and ways[street][1].get('highway') == 'footway'
+                          and ref in path and 10595932734 in path
+                          and set(path).intersection(ways[1046553717][0]))
+        else:
+            identified = tags.get('ref') == letter and tags.get('railway') == 'subway_entrance'
+        if (ref not in ways[BUILDING][0] or not identified or (ref, floor) not in walks
                 or 'level' in tags and FLOORS[tags['level']] != floor):
             raise ValueError(f'Changed Espoonlahti door {letter}')
         doors[letter] = dict(stop=(ref, floor), xz=pos, building=BUILDING)
@@ -85,7 +95,7 @@ def inventory(pbf, supplement):
         ends[end] = dict(crosswalk=way, lifts=LIFTS[end], inferredIslandEntryXZ=list(edge.centroid.coords[0]))
     return dict(station=station['id'], doors=doors, platforms=PLATFORMS, vestibules=ends,
                 footprints={BUILDING: ways[BUILDING][0]}, mappedXZ={n: p for n, (p, _) in nodes.items()},
-                connections=links, surveyed={}, unavailable=['E and F thresholds', 'A local lift',
+                connections=links, surveyed={}, unavailable=['F threshold', 'A local lift',
                                                              'N2000 landings', 'shaft dimensions'])
 
 

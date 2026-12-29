@@ -246,3 +246,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |
 | A cycle bridge crests over a stop because the ground survey picked up the deck | `tests/test_graded_streets.py` checks the floor between the paths, the scan fit over the whole bridge and the change of grade at every joint. |
 | Bins return but all covers, gullies and cabinets disappear | `tests/test_kerbside.py` stops a bake with an incomplete register before terrain work and checks all three counts, including zero. |
+| A mapped door leads into an uncut second wall or a closed garage | `tests/metro-espoonlahti-access.test.mts` walks E past the inner door and `tests/metro-urheilupuisto.test.mts` crosses C from the packed path in both directions. Check both rates with `qa/metro_west_regional.py`. |
