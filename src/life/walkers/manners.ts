@@ -1,4 +1,5 @@
 import {clamp} from '../../core/route.js'
+import type {Upright} from '../../town/ground/solids.js'
 
 /** How strangers pass each other. They see it coming, take a step to the side, slow down behind somebody slower,
  * and wait where there is no room. Everything is measured across the way they walk, in metres to the right. */
@@ -26,13 +27,17 @@ const AHEAD=3.6,ASIDE=1.45
 /** Between the middles of two people who pass. A stranger keeps more distance to the player. */
 const SHOULDERS=.74,PLAYER=1.02
 /** How fast somebody steps aside, and in how short a time they stop for others and for a tram. */
-const DRIFT=.62,EASE=1.1,BRAKE=2.4,HALT=6,HURRY=1.7
+const DRIFT=.5,EASE=1.1,BRAKE=2.4,HALT=6,HURRY=1.7
+/** Half the width of a body with a bag, which has to get past a post. */
+export const BODY=.36
 /** How much trouble with others it takes before somebody brushes along a wall. */
 const TIGHT=.8
 const met:Meeting[]=[]
+/** Speed across the way after `dt`, for somebody who wants to be so many metres further to the right. It builds up and ends softly. */
+export const sidestep=(speed:number,far:number,most:number,dt:number)=>clamp(speed+clamp(far*7-speed*5,-2.6,2.6)*dt,-most,most)
 
 /** One step of `m`. `free` says whether there is room to walk so far to the right, or a `tight` way past a wall, and `stop` holds the person back. */
-export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefined,free:(side:number,tight?:boolean)=>boolean,stop:boolean,dt:number){
+export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefined,uprights:readonly Upright[],free:(side:number,tight?:boolean)=>boolean,stop:boolean,dt:number){
   const {dx,dz,speed,lane=0,pace:wish=1}=way
   met.length=0
   const meet=(q:Other,room:number,shy=5)=>{
@@ -47,6 +52,9 @@ export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefi
   for(const q of others)if(q.id!==way.id&&q.leader!==way.id&&way.leader!==q.id)meet(q,SHOULDERS+way.room+(q.aid&&q.aid!=='stick'?.22:0))
   // Whoever has waited a while squeezes past.
   if(player)meet(player,PLAYER+way.room-.3*clamp((m.held-1.6)/1.5,0,1),9)
+  // Nobody waits for a post to give way.
+  const people=met.length
+  for(const q of uprights)met.push({id:NaN,ahead:q.ahead-q.along,across:q.across+m.side,along:0,time:Math.max(0,q.ahead-q.along-.5)/Math.max(speed,.3),room:q.wide+BODY+way.room,shy:12})
 
   let aim=lane,crowded=0
   if(met.length){
@@ -64,8 +72,9 @@ export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefi
 
   // Behind somebody slower, or in front of somebody who stands there, until the way beside them is free.
   let pace=stop?0:way.hurry?HURRY:wish
-  for(const q of met){
+  for(const [i,q] of met.entries()){
     if(Math.abs(q.across-m.side)>q.room*.82)continue
+    if(i>=people){if(q.ahead>0&&q.ahead<.8)pace=Math.min(pace,.5);continue}
     // Of two who walk into each other side by side, one falls back.
     if(q.ahead<.1){if(q.id<way.id)pace=Math.min(pace,.55);continue}
     const gap=q.ahead-q.room*.95
@@ -75,6 +84,6 @@ export function step(m:Manner,way:Way,others:Iterable<Other>,player:Other|undefi
   m.held=m.pace<.2&&!stop&&wish>.2?m.held+dt:Math.max(0,m.held-2*dt)
 
   const most=stop?0:Math.max(crowded||m.pace<.5?.3:.2,DRIFT*Math.min(1,m.pace))
-  m.drift=clamp(m.drift+clamp((aim-m.side)*7-m.drift*5,-2.6,2.6)*dt,-most,most)
+  m.drift=sidestep(m.drift,aim-m.side,most,dt)
   m.side+=m.drift*dt
 }
