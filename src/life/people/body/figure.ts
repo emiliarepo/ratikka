@@ -105,7 +105,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
   // Down stands off the body, and what is tight has nothing to fold.
-  const limp=furry||look.top==='towel'?0:look.top==='puffer'?.35:look.top==='shirt'||look.top==='raincoat'?1.2:look.top==='blazer'?.6:look.top==='sweater'?.8:1
+  const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
   const lean=look.age<18?.88:1,joints=shoulderOf(look)
   // Creases die out before the zip and fan out from the side seam.
   const tuck=(a:number,y:number)=>{
@@ -507,7 +507,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const last=ts[ts.length-1],hole=rings[rings.length-1].map(i=>clay.copy(i,shade(paint(last),.5)))
       clay.lid(hole,at(side,0,last-.015,-legInset(last)),shade(paint(last),.3),legSkin(side,last))
     }
-    const slack=furry?0:bottom==='slim'?.75:bottom==='wide'?1.1:1
+    const slack=furry?0:bottom==='slim'?.075:bottom==='wide'?.11:.1
     const legInset=(t:number)=>legWidth(-t)[1]
     const paint=(t:number)=>furry?limbTone(furry,t/.85):bottom==='work'&&t>.5&&t<.6?ink(0xdfe3e2):shade(colour,(1-.08*bump(t,.46,.04)-.22*bump(t,.115,.065)+.06*bump(t,.38,.07))*(1-.3*ease((t-.77)/.06)))
     const ts=legRows[detail].filter(t=>t>inside+.03&&t<end-.02)
