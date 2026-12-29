@@ -1,5 +1,5 @@
-import {Box3,InstancedMesh,Mesh,SkinnedMesh,Vector3,type Camera,type Material,type Object3D} from 'three'
-import {isPacked} from './cold.js'
+import {Box3,InstancedMesh,Mesh,SkinnedMesh,Vector3,type BufferGeometry,type Camera,type Material,type Matrix4,type Object3D} from 'three'
+import {isPacked,lend} from './cold.js'
 
 /** A tile of the city with the height of its roofs, one number for every 4 × 4 m. */
 export interface Roofs {tile:{x:number;z:number};house?:{userData:{skyline?:Float32Array}}|null}
@@ -20,16 +20,48 @@ const DEEP=3
 /** A sample for every 1.7 degrees of a thing, and not more than this many. */
 const STEP=.03,MOST=60
 
-interface Known {box?:Box3|null;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
+/** From this far on a shape of so many triangles is left out when fewer than this share of them could each fill a pixel, and all of
+ * them together no more than so many pixels. */
+const FAR=150,MANY=1000,FILLED=.035,PIXELS=260
+
+/** Square metres of all sides of a shape: what of them faces the horizon, and what faces up or down. */
+interface Faces {side:number;flat:number;triangles:number}
+interface Known {box?:Box3|null;faces?:Faces|null;scale:number;open?:boolean;at:number;x:number;z:number;far:number;hidden:boolean;deep?:boolean}
 
 /** Its shader puts it somewhere else than its box. */
 const shifts=(m:Material)=>!!(m as {positionNode?:unknown}).positionNode||!!(m as {vertexNode?:unknown}).vertexNode
 
-/** Finds what stands wholly behind the houses. A phone must not draw it: the graphics driver stores every triangle in the view,
- * seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
-export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now()){
+/** What glows shows from afar however small it is. */
+const glows=(m:Material)=>{
+  const {emissive}=m as {emissive?:{getHex():number}}
+  return !emissive||emissive.getHex()!==0
+}
+const count=({index,attributes:{position}}:BufferGeometry)=>(index??position).count/3
+
+/** Measures a shape without waking its packed numbers. */
+export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e}:Matrix4):Faces{
+  const held='data' in position?position.data:position,stride='data' in position?position.data.stride:position.itemSize,start='data' in position?position.offset:0
+  // Both lists may be lent in the same memory.
+  const order=index&&lend(()=>index.array.slice())(),p=lend(()=>held.array)(),n=order?.length??position.count
+  const unit=position.normalized?1/(2**(8*p.BYTES_PER_ELEMENT-(p instanceof Uint8Array||p instanceof Uint16Array?0:1))-1):1
+  let side=0,flat=0
+  for(let i=0;i+2<n;i+=3){
+    const a=(order?order[i]:i)*stride+start,b=(order?order[i+1]:i+1)*stride+start,c=(order?order[i+2]:i+2)*stride+start
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
+    const bx=e[0]*x+e[4]*y+e[8]*z,by=e[1]*x+e[5]*y+e[9]*z,bz=e[2]*x+e[6]*y+e[10]*z
+    const cx=e[0]*u+e[4]*v+e[8]*w,cy=e[1]*u+e[5]*v+e[9]*w,cz=e[2]*u+e[6]*v+e[10]*w
+    side+=Math.hypot(by*cz-bz*cy,bx*cy-by*cx)
+    flat+=Math.abs(bz*cx-bx*cz)
+  }
+  const area=unit*unit/2
+  return {side:side*area,flat:flat*area,triangles:n/3}
+}
+
+/** Finds what stands wholly behind the houses, and what is too fine to be seen from so far. A phone must not draw it: the graphics
+ * driver stores every triangle in the view, seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
+export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now(),height=()=>1000){
   const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
-  let looks=0,open=true,riding=false,above=0,view:Camera|undefined
+  let looks=0,measures=0,scale=0,open=true,riding=false,above=0,view:Camera|undefined
   function roof(x:number,z:number){
     const i=Math.floor(x/192),k=Math.floor(z/192),row=tiles.get(i+'_'+k)
     if(!row||row.tile.x!==i*192||row.tile.z!==k*192)return -Infinity
@@ -89,7 +121,7 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
   const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&![o.material].flat().some(shifts)
   function look(o:Mesh){
     let it=known.get(o)
-    if(!it)known.set(o,it={at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false})
+    if(!it)known.set(o,it={scale:0,at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false})
     return it
   }
   /** Whether this lies deep below the street that a vehicle rides on. */
@@ -99,21 +131,35 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     // Ground that is not there yet may come.
     return !!it.box&&(it.deep||=buried(it.box,DEEP))
   }
+  /** Whether it could fill so few pixels that it is thinner than one of them nearly everywhere. All its sides count as if none
+   * hid another. */
+  function fine(o:Mesh,it:Known){
+    const {geometry,material}=o,{box,far}=it
+    if(!box||far<FAR||it.faces===null)return false
+    if(!it.faces){
+      if(count(geometry)<MANY||[material].flat().some(glows)){it.faces=null;return false}
+      if(measures--<=0){it.at=-Infinity;return false}
+      it.faces=facesOf(geometry,o.matrixWorld)
+    }
+    const {side,flat,triangles}=it.faces,rise=Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y))
+    return (side+flat*Math.min(1,rise/far))*(scale/far)**2<Math.min(PIXELS,triangles*FILLED)
+  }
   function hides(o:Object3D){
-    if(!open&&!riding||!fixed(o))return false
+    if(!fixed(o))return false
     const it=look(o)
     if(riding&&it.deep)return true
-    if(!open)return false
     const moved=Math.hypot(eye.x-it.x,eye.z-it.z)/Math.max(MOVED,it.far*SHARE)
-    if(moved<1&&now()-it.at<AGE*Math.max(1,it.far/NEAR))return it.hidden
+    // What the houses hid says nothing from a roof.
+    if(it.open!==open)it.hidden=false
+    else if(moved<1&&Math.abs(it.scale-scale)<scale*.05&&now()-it.at<AGE*Math.max(1,it.far/NEAR))return it.hidden
     // Without time for another look it is soon in view.
     if(looks<=0)return moved<LATE&&it.hidden
     looks--
     if(it.box===undefined)it.box=boxOf(o)??null
     if(riding&&under(o))return true
-    it.at=now();it.x=eye.x;it.z=eye.z
+    it.at=now();it.x=eye.x;it.z=eye.z;it.scale=scale;it.open=open
     it.far=it.box?Math.hypot(Math.max(it.box.min.x-eye.x,eye.x-it.box.max.x,0),Math.max(it.box.min.z-eye.z,eye.z-it.box.max.z,0)):0
-    return it.hidden=!!it.box&&concealed(it.box)
+    return it.hidden=!!it.box&&(fine(o,it)||open&&concealed(it.box))
   }
   return {
     /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. `aboard`
@@ -122,6 +168,9 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
       view=camera
       eye.setFromMatrixPosition(camera.matrixWorld)
       looks=all?Infinity:LOOKS
+      measures=all?Infinity:1
+      // Pixels for a metre seen from a metre away.
+      scale=camera.projectionMatrix.elements[5]*height()/2
       // From a roof, from under one and from below the ground this says nothing.
       const street=ground(eye.x,eye.z)
       open=eye.y-street<HIGH&&eye.y>street&&roof(eye.x,eye.z)<eye.y
@@ -137,7 +186,7 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     hides,
     /** What is left of a list to draw. The recordings must not wait for a shape that nobody sees. */
     clear<I extends {object:Object3D}>(list:readonly I[],camera:Camera){
-      return camera===view&&(open||riding)?list.filter(({object})=>!hides(object)):list
+      return camera===view?list.filter(({object})=>!hides(object)):list
     },
   }
 }
