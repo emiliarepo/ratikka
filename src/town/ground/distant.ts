@@ -50,7 +50,7 @@ export interface DistantData {
   crowns?:HorizonData['crowns']
 }
 type Crown=[x:number,y:number,z:number,height:number,species:string,seed:number]
-type Flora={makeTile(items:Crown[],lod:number):T.Group}
+type Flora={makeTile(items:Crown[],lod:2):T.Group}
 type Active={has(key:string):boolean}
 type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
 interface Cell {

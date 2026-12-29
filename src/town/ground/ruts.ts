@@ -1,13 +1,14 @@
-import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {rutCentre,rutDepth as DEPTH,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {list} from '../../core/rc.js'
 import {packedRail} from '../track/points/index.js'
 import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
+import {shelters} from './shelter.js'
 import {SIZE,cellKey,offset,surfaceId,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
-const data=new Uint8Array(SIDE*SIDE*2)
+const data=new Uint8Array(SIDE*SIDE*DEPTH)
 const parsedStreets=new WeakMap<object,readonly Street[]>()
 
 function cachedStreets(raw:unknown):readonly Street[]{
@@ -21,7 +22,7 @@ function cachedStreets(raw:unknown):readonly Street[]{
 }
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
-function stamp(x:number,z:number,width:number,pressure:number,channel:0|1){
+function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2){
   const j0=Math.max(0,Math.ceil(z-width-.5)),j1=Math.min(SIDE-1,Math.floor(z+width-.5))
   const i0=Math.max(0,Math.ceil(x-width-.5)),i1=Math.min(SIDE-1,Math.floor(x+width-.5))
   if(j0>j1||i0>i1)return
@@ -31,10 +32,22 @@ function stamp(x:number,z:number,width:number,pressure:number,channel:0|1){
     for(let i=i0;i<=i1;i++){
       const dx=i+.5-x,depth=1-(dx*dx+dz2)*inv
       if(depth>0){
-        const val=peak*depth*depth,k=(row+i)*2+channel
+        const val=peak*depth*depth,k=(row+i)*DEPTH+channel
         if(val>data[k])data[k]=val
       }
     }
+  }
+}
+
+/** Cover the middles of all samples inside a triangle, whichever way round its corners go. */
+function cover(x0:number,z0:number,x1:number,z1:number,x2:number,z2:number){
+  const area=(x1-x0)*(z2-z0)-(z1-z0)*(x2-x0)
+  if(!area)return
+  const j0=Math.max(0,Math.ceil(Math.min(z0,z1,z2)-.5)),j1=Math.min(SIDE-1,Math.floor(Math.max(z0,z1,z2)-.5))
+  const i0=Math.max(0,Math.ceil(Math.min(x0,x1,x2)-.5)),i1=Math.min(SIDE-1,Math.floor(Math.max(x0,x1,x2)-.5))
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const x=i+.5-x0,z=j+.5-z0,a=(x*(z2-z0)-z*(x2-x0))/area,b=((x1-x0)*z-(z1-z0)*x)/area
+    if(a>=0&&b>=0&&a+b<=1)data[(j*SIDE+i)*DEPTH+2]=255
   }
 }
 
@@ -145,7 +158,7 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
       const a=u+.5-col,b=v+.5-row
       const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
       if(m<-.035||m>l+.035||side>1.12)continue
-      const offset=(v*SIDE+u)*2+1
+      const offset=(v*SIDE+u)*DEPTH+1
       if(winter){
         // The flange clears a furrow either side of the crown. A faint
         // pressure across the whole bed keeps prints out of the gauge,
@@ -178,7 +191,7 @@ const paving=new Set([6,10,11,12,16,19,23])
 interface Door extends Point {nx:number;nz:number}
 interface Walks {
   entrances:{get(tile:Tile):readonly Door[]|undefined}
-  stops:readonly {d:Pick<Platform,'side'|'width'|'points'>}[]
+  stops:readonly {d:Pick<Platform,'side'|'width'|'points'|'code'>}[]
   fronts:WeakMap<Tile,FrontWalk[]>
 }
 const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[];fronts?:FrontWalk[]}>()
@@ -283,6 +296,10 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   if(winter&&walks)yield* approaches(tiles,walks,west,north)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
   if(winter)yield* trackWear(true,junctions,x,z,tiles)
+  else if(DEPTH>2)yield* shelters(Array.from(loaded.values(),({tile})=>tile).filter(tile=>tile!==undefined),tile=>cachedStreets(tile.streets),walks?.stops??[],west,north,{
+    round(a,b,radius,share){stamp((a-west)*SCALE,(b-north)*SCALE,radius*SCALE,share,2)},
+    roof([a,b,c,d,e,f]){cover((a-west)*SCALE,(b-north)*SCALE,(c-west)*SCALE,(d-north)*SCALE,(e-west)*SCALE,(f-north)*SCALE)}
+  })
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
