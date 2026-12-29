@@ -1,3 +1,4 @@
+import { footwell, panels } from '../desk/footwell.js';
 import * as THREE from 'three';
 import { sign, type AtlasRegion } from './finishes.js';
 import { batch, desk, type Batch, type Finish } from './geometry.js';
@@ -195,7 +196,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
-  instrumentDesk(b, tip);
+  instrumentDesk(b, tip, .46);
 }
 
 // A clipped corner of paper looks like a white mark on the bottom of the
@@ -239,13 +240,14 @@ export function shiftCard(parent: THREE.Group, tip: number, paint: THREE.Materia
 }
 
 // The two Helsinki Artic bodies share the control moulding and LCD layout.
-export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
+export function instrumentDesk(b: Batch, tip: number, floor: number, lever: Batch = b) {
   const { grid, surface, box, rod } = b;
   // End the pedestal 10 mm below the shelf top. Both used to end at
   // y=1.1985, leaving overlapping faces between the first row of keys.
   surface(3);
-  box(0x36434d, 0, 0.882, tip + 0.8, 1.25, 0.613, 0.47);
-  box(0x222e39, 0, 1.126, tip + 0.717, 1.59, 0.145, 0.63);
+  box(0x36434d, 0, 0.882, tip + 0.73, 1.25, 0.613, 0.33);
+  box(0x222e39, 0, 1.126, tip + 0.65, 1.59, 0.145, 0.496);
+  footwell(panels(b.strip, 'paint'), 0, floor, tip + .895, 1.045 - floor, .48);
   // Coordinates on the raked desk, measured from the LCD surface.
   const at = (x: number, y: number, d: number): THREE.Vector3Tuple => [
     x,
@@ -381,8 +383,8 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
         block(s === 1 ? 0xffba57 : 0x9fe0c8, x, 0.068, 0.029, 0.019, 0.004, 0.002, 'glow');
         block(silver, x, 0.034, 0.037, 0.012, 0.002, 0.002);
       } else {
-        rod(steel, at(x, 0.05, -0.02), at(x, 0.05, 0.002), 0.026, 'paint', 16);
-        rod(0x1e272d, at(x, 0.05, 0), at(x, 0.05, 0.024), 0.022, 'paint', 16);
+        rod(steel, at(x, 0.05, -0.02), at(x, 0.05, 0.002), 0.026, 'paint', 12);
+        rod(0x1e272d, at(x, 0.05, 0), at(x, 0.05, 0.024), 0.022, 'paint', 12);
         rod(0x56616a, at(x, 0.05, 0.024), at(x, 0.05, 0.026), 0.019, 'paint', 16);
         const angle = (i - 1) * 0.63 * s;
         const pointer = (r: number) => at(x + r * Math.sin(angle), 0.05 + r * Math.cos(angle), 0.028);
@@ -395,8 +397,8 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
           block(silver, x + 0.033 * Math.sin(a), 0.05 + 0.033 * Math.cos(a), -0.014, 0.003, 0.004, 0.003);
         }
       }
-      rod(rubber, at(x, -0.038, -0.02), at(x, -0.038, 0.005), 0.027, 'paint', 16);
-      rod(steel, at(x, -0.038, 0.005), at(x, -0.038, 0.008), 0.024, 'paint', 16);
+      rod(rubber, at(x, -0.038, -0.02), at(x, -0.038, 0.005), 0.027, 'paint', 12);
+      rod(steel, at(x, -0.038, 0.005), at(x, -0.038, 0.008), 0.024, 'paint', 12);
       rod([0x288765, 0xb27921, 0x9e3432][i], at(x, -0.038, 0.008), at(x, -0.038, 0.015), 0.02, 'glow', 16);
       rod([0x5cd5a5, 0xffcd6a, 0xe05a48][i], at(x, -0.038, 0.015), at(x, -0.038, 0.019), 0.017, 'glow', 16);
       if (i === 1) {
@@ -438,7 +440,8 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
     box(i ? steel : 0xebb144, -0.403, 1.196, tip + 1.175 + i * 0.029, i ? 0.017 : 0.031, 0.007, 0.004);
   masterController(lever, tip);
   surface(2);
-  box(dark, 0, 0.923, tip + 1.348, 0.54, 0.161, 0.52);
+  // Keep the seat back fixed and leave 35 cm for the driver’s knees.
+  box(dark, 0, 0.923, tip + 1.427, 0.54, 0.161, 0.362);
   box(0x253342, 0, 1.393, tip + 1.593, 0.52, 0.893, 0.111);
   box(dark, 0, 1.892, tip + 1.593, 0.366, 0.201, 0.12);
   surface(0);

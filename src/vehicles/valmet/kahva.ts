@@ -71,8 +71,8 @@ export function controller(b:Batch, board:Batch, group:T.Group, materials:Record
   for (const [i, [action, , color]] of keys.entries()) {
     const x = 0.364 + i * 0.086;
     const point = (d:number) => at(x, -0.018, d).toArray();
-    b.rod(steel, point(0), point(0.005), 0.041, 'paint', 24);
-    b.rod(seal, point(0.005), point(0.014), 0.038, 'paint', 24);
+    b.rod(steel, point(0), point(0.005), 0.041, 'paint', 18);
+    b.rod(seal, point(0.005), point(0.014), 0.038, 'paint', 18);
     const part = moving(action, at(x, -0.018, 0.014), (shape) => {
       shape.rod(color, [0, 0, -0.01], [0, 0, 0.014], 0.032, 'paint', 24);
       shape.rod(color, [0, 0, 0.014], [0, 0, 0.018], 0.029, 'paint', 24);

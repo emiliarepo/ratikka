@@ -1,3 +1,4 @@
+import { footwell, panels } from '../desk/footwell.js';
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import {stockGeometry,type ClassicStock} from '../metro-stock.js'
@@ -93,6 +94,7 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
   box(0x29343b,x,1.91,(l.backZ0+l.backZ1)/2,.538,.88,.16,'glow')
   rod(charcoal,[x,1.1,z],[x,1.5,z],.145,'glow')
   const deskZ=z-.744
+  footwell(panels(strip,'glow'),x,1.104,deskZ+.075,.687,.64)
   box(light,0,1.633,deskZ-.082,2.932,.967,.314,'glow')
   box(0x1e2224,x,2.113,deskZ+.013,1.429,.278,.125,'glow',-.32)
   if(modern){
@@ -141,8 +143,8 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
     const u=x+side*(.064+i*.061)
     for(let j=0;j<2;j++){
       const p=deskZ+.296-j*.074+(modern?i*i*.0035:0)
-      rod(rubber,[u,2.022,p],[u,2.035,p],.026,'glow',14)
-      rod(brass,[u,2.035,p],[u,2.04,p],.022,'glow',14)
+      rod(rubber,[u,2.022,p],[u,2.035,p],.026,'glow',12)
+      rod(brass,[u,2.035,p],[u,2.04,p],.022,'glow',12)
       const tint=colors[(j*2+i)%5]
       if(modern)rod(tint,[u,2.04,p],[u,2.049,p],.018,'glow',14)
       else box(tint,u,2.044,p,.032,.017,.032,'glow')

@@ -1,3 +1,4 @@
+import { footwell } from '../desk/footwell.js';
 import * as T from 'three'
 import {dress} from '../../render/dress.js'
 import {abs,diffuseColor,float,positionGeometry as p,smoothstep,varying,vec3} from 'three/tsl'
@@ -25,6 +26,7 @@ const deskLighting:Shape=light=>{
 function consoleBody(){
   const b=batch(),{box,rod}=b
   const body=0x46525b,edge=0x27323b,pad=0x181c23,steel=0xa8afb0
+  footwell(b.quad,0,1.12,1.31,.45,1.03)
   box(0,1.34,1.01,2.86,.93,.6,body)
   box(0,1.77,1.33,2.84,.104,.83,edge)
   box(0,1.825,1.33,2.83,.012,.825,body)
@@ -56,8 +58,8 @@ function consoleBody(){
   for(const x of [-.786,-.61])rod([x,1.897,1.639],[x,1.955,1.664],.044,0x11151a,12)
   rod([-.792,1.956,1.664],[-.61,1.956,1.664],.022,pad,12)
   let a:Vertex=[-.788,1.93,1.66]
-  for(let j=1;j<=70;j++){
-    const t=j/70
+  for(let j=1;j<=56;j++){
+    const t=j/56
     const p:Vertex=[-.79+.01*Math.sin(j*1.6),1.92-.32*t*t,1.68+.26*Math.sin(t*1.57)+.009*Math.cos(j*1.6)]
     rod(a,p,.004,pad,5)
     a=p
