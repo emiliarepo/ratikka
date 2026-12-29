@@ -1009,6 +1009,9 @@ export class Flow{
   private trapped(i:number,last:number){
     const c=this.cars
     return stranded(i,j=>{
+      // A moving queue can still make room. Only look for another
+      // way off the tracks when nobody in the chain can advance.
+      if(c.v[j]>=.05)return []
       if(j===i)return [last]
       if(c.ahead[j]>=0)return [c.ahead[j]]
       const k=c.link[j],turn=this.kind[k]===TURN?k:this.toward(k,this.pick[j],this.make[j])
@@ -1033,7 +1036,7 @@ export class Flow{
     const went=arcs
     const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
     const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
-    let stuck=false,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
+    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
     // Whoever drives on the track already needs no more than the way to the next junction at once.
     const lane=t<0,mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
     // On the approach take the first crossing once, then only those so close
@@ -1055,7 +1058,10 @@ export class Flow{
         // crossing. Only draw a route for lanes they haven't reached yet.
         let u=!n?t:lane&&n===1?(b===c.link[i]?this.goalOf(i):this.following(i,b)):
           this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i])
+        // Rechecking a grant must follow the exit it reserved. Otherwise
+        // the first step forward chooses the blocked route all over again.
         if(n&&via>=0&&this.source[via]===b)u=via
+        else if(n&&had?.start===t&&this.source[had.turns[n-1]]===b)u=had.turns[n-1]
         // A long vehicle may need several short arcs before it can
         // stand clear of the tracks. A second lap creates no new room.
         // Plan again via the first legal exit, checking its queue too.
@@ -1082,7 +1088,7 @@ export class Flow{
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.
         const other=this.left[b]
-        stuck||=other>=0&&other!==i&&this.parting(other,b,u)>=0
+        if(other>=0&&other!==i&&this.parting(other,b,u)>=0)blockedLane=b
         if(n){
           const queue=b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a]
           // A vehicle already turning into this lane will be ahead of
@@ -1113,7 +1119,10 @@ export class Flow{
         pass(b,false)
       }
       if(!row.length&&!joins.length)return true
-      if(stuck){if(n&&via<0)this.want(i,[t,...turns]);return this.deny(i,'departing driver',b,this.left[b])}
+      if(blockedLane>=0){
+        if(n&&via<0)this.want(i,[t,...turns])
+        return this.deny(i,'departing driver',blockedLane,this.left[blockedLane])
+      }
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
       if(!mine)end=Math.max(end,along)
@@ -1432,8 +1441,11 @@ export class Flow{
       }else if(other===own){
         // Once both drivers have stopped, measure each nose from its
         // own stop line. A moving car still needs its braking margin.
-        const otherRest=nose-setback-lap
-        const first=v<.05&&c.v[j]<.05?otherRest<rest||otherRest===rest&&j<i:left<rest-.01||j<i
+        // Compare at the same centimetre precision as the moving
+        // approach. Smaller differences are rounding in the stop position.
+        const first=v<.05&&c.v[j]<.05?
+          (Math.round(100*(nose-setback-lap))-Math.round(100*rest)||j-i)<0:
+          left<rest-.01||j<i
         yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&first)
       }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
       if(yieldTo){

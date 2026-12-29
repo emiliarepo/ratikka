@@ -1888,7 +1888,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
-    if(b.id!==undefined&&across&&b.through&&(oncoming&&b.turn||crossesBody(a.actor,body,margin))){
+    if(b.id!==undefined&&across&&b.through&&(dot<0&&b.turn||crossesBody(a.actor,body,margin))){
       const path=b.through(b.id)
       // An oncoming driver can leave the cycle path on a shallow bend.
       // Give room only if the rider's present position leaves a way through.
