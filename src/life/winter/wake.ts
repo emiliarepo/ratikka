@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,dot,exp,floor,float,fract,length,max,min,mix,normalize,positionGeometry,
-  select,sin,smoothstep,sqrt,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,dot,exp,floor,float,fract,fwidth,length,max,min,mix,normalize,positionGeometry,
+  select,sin,smoothstep,sqrt,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Pose} from '../../core/route.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
 import {among} from '../../render/gpu/nodes.js'
@@ -31,7 +31,7 @@ const BODY:Readonly<Record<string,readonly [number,number]>>={car:[2.2,.76],van:
 /** What the wheels throw up: spray from a wet street, slush, powder behind a tram and fallen leaves. */
 function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
   const at=varyingProperty('vec2','wakeAt'),own=varyingProperty('float','wakeOwn'),alpha=varyingProperty('float','wakeAlpha'),kind=varyingProperty('float','wakeKind')
-  const slim=varyingProperty('float','wakeSlim'),lit=varyingProperty('vec3','wakeLit'),one=float(1)
+  const slim=varyingProperty('float','wakeSlim'),lit=varyingProperty('vec3','wakeLit'),spent=varyingProperty('float','wakeSpent'),high=varyingProperty('float','wakeHigh'),one=float(1)
   const material=new NodeMaterial()
   Object.assign(material,{name:'Wake',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
   material.vertexNode=Fn(()=>{
@@ -42,6 +42,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
       own.assign(fract(born.x.mul(7.31).add(born.z.mul(3.17)).add(born.w.mul(5.3))))
       at.assign(corner.xy.mul(2))
       slim.assign(1)
+      spent.assign(f)
       const airy=kind.lessThan(1.5),leaf=kind.greaterThan(3.5),turn=own.mul(6.28).toVar()
       // Drops, clods and leaves come down again and stay where they land. The rest hangs in the air and spreads.
       const flight=select(leaf,motion.y.mul(1.3).add(.35),motion.y.mul(.204).add(.06)).toVar(),flown=select(airy,age,min(age,flight)).toVar(),left=one.sub(min(age.div(flight),1)).toVar()
@@ -62,18 +63,24 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
           // A drop is a streak along its way.
           const way=cameraViewMatrix.mul(vec4(motion.x,motion.y.sub(age.mul(9.8)),motion.z,0)).xyz.mul(.014).toVar(),long=length(way.xy).toVar(),along=way.xy.div(max(long,.0001)).toVar()
           const thick=max(size,view.z.mul(-.0011)).toVar()
+          alpha.mulAssign(size.div(thick))
           slim.assign(thick.div(long.add(thick)))
           view.xy.addAssign(along.mul(corner.y).mul(long.add(thick)).add(vec2(along.y.negate(),along.x).mul(corner.x).mul(thick)))
         }).Else(()=>{
-          const c=cos(turn),s=sin(turn)
-          view.xy.addAssign(vec2(corner.x.mul(c).sub(corner.y.mul(s)),corner.x.mul(s).add(corner.y.mul(c))).mul(size))
+          const c=cos(turn),s=sin(turn),off=vec2(corner.x.mul(c).sub(corner.y.mul(s)),corner.x.mul(s).add(corner.y.mul(c))).mul(size).toVar()
+          view.xy.addAssign(off)
+          // Metres above the street. A cloud thins out there, or the ground would cut it along a line.
+          high.assign(p.y.add(off.y).sub(born.y).add(.12))
         })
       })
       lit.assign(vec3(0))
       if(lamps)If(u.night.greaterThan(.02),()=>{
+        const sight=normalize(p.sub(cameraPosition)).toVar()
         lamps.around(p,(place,light)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach))))
-          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(light.w.greaterThan(0),.06,1)))
+          // Water throws light onwards, so it shines before a lamp and stays dark beside one.
+          const onwards=smoothstep(.1,.98,dot(delta,sight).div(d.sqrt().max(.01))).mul(1.7).add(.3)
+          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(airy.or(kind.equal(2)),onwards,1)).mul(select(light.w.greaterThan(0),.06,1)))
         })
         lit.mulAssign(u.night)
       })
@@ -88,13 +95,17 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
   }) as unknown as (p:Node<'vec2'>)=>F
   const air=mix(sky.u.skyMid,sky.u.horizon,.4) as unknown as V3
   material.fragmentNode=Fn(()=>{
-    const out=vec4(0).toVar(),r=dot(at,at).toVar(),place=at.add(own.mul(37)).toVar()
+    const out=vec4(0).toVar(),r=dot(at,at).toVar(),place=at.add(own.mul(37)).toVar(),texel=fwidth(at).toVar()
     If(kind.lessThan(1.5),()=>{
-      // Fine water and powder: a torn cloud, brighter where a lamp stands behind it.
-      r.addAssign(wisp(place.mul(1.9)).sub(.4).mul(1.1).add(wisp(place.mul(5.2)).sub(.5).mul(.6)))
+      // Fine water and powder: a cloud without an edge that breaks up into drops and thins out.
       r.greaterThan(1).discard()
-      const soft=one.sub(max(r,0)),snowy=among(kind,1)
-      out.assign(vec4(air.mul(select(snowy,1.12,.86)).add(lit.mul(select(snowy,1.5,2.1))),alpha.mul(soft).mul(soft.mul(.5).add(.5))))
+      const snowy=among(kind,1),body=one.sub(r).toVar(),torn=wisp(place.mul(1.7)).mul(.6).add(wisp(place.mul(4.9)).mul(.4)).toVar()
+      const cloud=body.mul(body).mul(smoothstep(spent.mul(.3).add(.2),.85,torn)).toVar()
+      const grid=at.mul(22).add(own.mul(91)).toVar(),cell=floor(grid),lot=hash(cell).toVar(),wide=texel.x.add(texel.y).mul(22)
+      const off=fract(grid).sub(vec2(hash(cell.add(7.7)),hash(cell.add(3.1))).mul(.6).add(.2))
+      const drops=smoothstep(lot.pow3().mul(.17).add(.05).add(wide.mul(.3)),.01,length(off)).mul(smoothstep(spent.mul(.55).add(.3),.9,lot)).mul(fract(lot.mul(57)).pow2().mul(1.7).add(.2)).mul(body).mul(smoothstep(1.4,.5,wide))
+      const thick=cloud.mul(1.5).add(drops.mul(select(snowy,.3,1.7))).mul(smoothstep(0,.35,high))
+      out.assign(vec4(air.mul(select(snowy,1.12,.86)).add(lit.mul(select(snowy,1.5,2.1))),min(1,alpha.mul(thick))))
     }).ElseIf(kind.lessThan(2.5),()=>{
       const end=vec2(at.x,max(0,at.y.abs().sub(one).add(slim)).div(max(slim,.001)))
       out.assign(vec4(air.mul(1.05).add(lit.mul(3)),alpha.mul(one.sub(smoothstep(.35,1,length(end))))))
@@ -173,9 +184,9 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         const tail=rand()<.5*gale
         put('mist',when(),tail?-half-1.5*rand():axle(),either()*wide*(tail?rand():1+.3*gale),.12+.1*rand(),.55-.3*gale+.2*rand(),(rand()-.5)*(1.5+gale),.3+(.8+.7*gale)*rand()*power,.55+.5*rand()+.5*gale,.2+.2*gale,.8+.9*power+.8*gale,(.12+.12*power+.16*gale)*wet)
       }
-      if(near)for(let n=times(30*power*wet);n>0;n--){
+      if(near)for(let n=times(75*power*wet);n>0;n--){
         const side=either()
-        put('bead',when(),axle(),side*wide,.04,.25+.35*rand(),side*(.1+1.1*rand()),.8+1.7*rand()*(.4+power),.5,.006+.008*rand(),.008,.6)
+        put('bead',when(),axle(),side*wide,.04,.25+.35*rand(),side*(.1+1.1*rand()),.5+1.9*rand()*rand()*(.4+power),.5,.004+.006*rand()*rand(),.005,.75)
       }
     }
     if(autumn&&near&&leafy(w.x,w.z))for(let n=times((tram?16:9)*power*(1-.8*wet));n>0;n--)
