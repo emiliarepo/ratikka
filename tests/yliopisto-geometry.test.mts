@@ -70,11 +70,20 @@ test('University station retains its original stair, campus façade, signs and n
     return [hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type,
       material.color.toArray()]
   })
+  // The street is at 6.2 m here. The brick stands in it on both sides of the big arch.
+  const brick=model.group.children.at(-1)
+  assert.ok(brick instanceof Mesh&&brick.geometry instanceof BufferGeometry)
+  const {position,masonry}=brick.geometry.attributes
+  for(const [x,z] of [[95.62,-181.9],[94.22,-160.2]]){
+    let low=Infinity
+    for(let i=0;i<position.count;i++)if(masonry.getX(i)&&Math.hypot(position.getX(i)-x,position.getZ(i)-z)<.4)low=Math.min(low,position.getY(i))
+    assert.ok(low<6.1,`the brick at ${x}, ${z} ends at ${low}`)
+  }
   // Original closed façade at a matching dusk sample; measured from the prior shipped model.
   assert.deepEqual(actual,[
     ['b678cf3c16cc509ebe59e2d3fe69a30f0cbadad2a15d659e79d9dd2d99f91c40',false,false,'MeshBasicMaterial',[1.2104,1.2104,1.2104]],
     ...Array.from({length:4},()=>['505ff7d07ffe614ab4a229d584d42b620f270f0b48101b13188da83267b41e5f',false,false,'MeshBasicMaterial',[1.2104,1.2104,1.2104]]),
-    ['b2f4370b0cb7c321ab692b33241ff1c5e2944c12fc4380ef72a4d47fe065a6a3',true,true,'MeshStandardMaterial',[1,1,1]],
+    ['a0f126b2287df4715d88d3780ee6edac246a6f007453d2023ff392c08781ac3e',true,true,'MeshStandardMaterial',[1,1,1]],
   ])
   model.dispose()
 })
