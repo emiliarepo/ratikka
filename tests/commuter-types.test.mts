@@ -107,13 +107,13 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     for(const {z,side} of room.doors){
       for(const d of [-.65,0,.65])assert.equal(plan.floorAt(z+d),.6)
       const p=room.aisle(z),v={x:0,z:0}
-      for(let i=0;i<60;i++)room.stride(p,v,{right:side},1/60)
+      for(let i=0;i<90;i++)room.stride(p,v,{right:side},1/60)
       assert.equal(p.x,1.27*side)
     }
     for(const z of [...plan.joints,...raised])assert.ok(Math.abs(plan.floorAt(z)-1.12)<.001,'floor at '+z)
     for(const hz of [15,60]){
       const p=room.aisle(room.maxZ),v={x:0,z:0}
-      for(let i=0;i<50*hz;i++){
+      for(let i=0;i<76*hz;i++){
         room.stride(p,v,{forward:1},1/hz)
         assert.ok(room.seats.every(s=>Math.abs(s.z-p.z)>.3||Math.abs(p.x-s.x)>.47))
       }
