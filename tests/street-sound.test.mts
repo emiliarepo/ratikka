@@ -4,7 +4,7 @@ import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
 import {Band,Noise} from '../web/audio/engine/dsp.js'
-import {Hall,cabin} from '../web/audio/engine/room.js'
+import {Hall,cabin,street} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -123,6 +123,44 @@ test('a narrow street rings longer and louder than a square, and a park hardly a
   assert.ok(square.echo>3*park.echo)
   assert.ok(park.tail<.5)
 })
+test('a wall close by, a street, a square and a tunnel each answer in their own way',()=>{
+  const answer=(solid:((x:number,z:number)=>boolean)|undefined)=>{
+    const s=new Survey(town(solid??(()=>false)))
+    if(solid)s.look({x:96,y:1.7,z:96},undefined,1)
+    else s.enclose('tunnel')
+    const {tail,echo,dull,wide}=s.room,hall=new Hall(RATE,street,3),x=new Float32Array(1200*128),click=new Float32Array(128)
+    for(let b=0;b<1200;b++){
+      // The walls get time to find their places.
+      click[0]=b===200?1:0
+      hall.to(tail,dull,wide)
+      hall.run(click)
+      x.set(hall.left,b*128)
+    }
+    const heard=x.subarray(200*128),when=(share:number)=>{
+      const all=heard.reduce((sum,v)=>sum+v*v,0)
+      let i=0
+      for(let sum=0;sum<all*share;i++)sum+=heard[i]**2
+      return i/RATE
+    }
+    return {echo,half:when(.5),end:when(.99)}
+  }
+  const wall=answer(x=>x>100),lane=answer(x=>Math.abs(x-96)>7),square=answer((x,z)=>Math.max(Math.abs(x-96),Math.abs(z-96))>40),tunnel=answer(undefined)
+  // One wall sends a sound back once, and nothing rings after it.
+  assert.ok(wall.echo<.15*lane.echo)
+  assert.ok(square.half>1.8*lane.half,`${square.half} ${lane.half}`)
+  assert.ok(tunnel.half<.6*square.half&&tunnel.end>1.2*lane.end,`${tunnel.half} ${tunnel.end} ${lane.end}`)
+})
+test('walls that come closer do not tick or bend the pitch',()=>{
+  const hall=new Hall(RATE,street,3),n=3*375,x=new Float32Array(n*128),tone=new Float32Array(128)
+  for(let b=0;b<n;b++){
+    for(let i=0;i<128;i++)tone[i]=.1*Math.sin(2*Math.PI*440*(b*128+i)/RATE)
+    hall.to(1.5,5e3,b<n/2?60:14)
+    hall.run(tone)
+    x.set(hall.left,b*128)
+  }
+  const first=new Band(RATE,3000,.7),then=new Band(RATE,3000,.7),y=x.map(v=>then.high(first.high(v)))
+  assert.ok(level(y,1.4,2)<level(x,1.4,2)-60,`${level(y,1.4,2)} ${level(x,1.4,2)}`)
+})
 test('the echo stays at its wall while the head turns',()=>{
   const eye={x:96,y:1.7,z:96},s=new Survey(town(x=>x>104))
   s.look(eye,undefined,1)
@@ -220,7 +258,7 @@ test('the wiper is heard when its blade passes, and not where it turns',()=>{
 })
 /** Rain on foot, with nothing else around but these echoes. */
 const rainy=(seconds:number,fall:number,room:Partial<NonNullable<SoundFrame['room']>>={},more:Partial<SoundFrame>={})=>
-  hear(seconds,()=>({view:'walk',placed:[],weather:'rain',fall,hour:22,room:{tail:1.6,echo:.07,dull:5000,leaves:.2,walls:[1,0,7,.8,-1,0,8,.8],...room},...more})).left.subarray(RATE)
+  hear(seconds,()=>({view:'walk',placed:[],weather:'rain',fall,hour:22,room:{tail:1.6,echo:.07,dull:5000,wide:16,leaves:.2,walls:[1,0,7,.8,-1,0,8,.8],...room},...more})).left.subarray(RATE)
 /** Drops that stand 5 dB above the half second around them, every second. */
 function drops(x:Float32Array){
   const low=new Band(RATE,900,.7),high=new Band(RATE,6000,.7),band=x.map(v=>high.low(low.high(v))),n=192

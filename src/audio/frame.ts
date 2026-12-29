@@ -46,6 +46,8 @@ export interface Placed {
 export interface Room {
   /** Seconds until an echo has died away, how loud it is against its source at one metre, and up to which pitch it goes. */
   tail:number;echo:number;dull:number
+  /** Metres from wall to wall. */
+  wide:number
   /** Walls that face the ears: the way to each, as right and ahead, the metres to it and how much of it stands there. */
   walls:readonly number[]
   /** Leaves around the ears, from 0 to 1. */
