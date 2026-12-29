@@ -141,6 +141,8 @@ function clearDay(degrees:number){
   const t=MathUtils.clamp((degrees-a[0])/(b[0]-a[0]),0,1),air=clearAir,beam=clearBeam
   for(const [out,k] of [[beam.sun,1],[beam.sky,2],[air.top,3],[air.mid,4],[air.away,5],[air.near,6],[air.wide,7],[air.close,8]] as const)
     out.setRGB(...a[k]).lerp(tint.setRGB(...b[k]),t)
+  // The sky draws a glow of its own around the disc, and the lens another. Both are a part of this one.
+  air.wide.multiplyScalar(.65)
   // What stands in the street sees sunlit paving and walls below the roofs.
   beam.ground.copy(beam.sun).multiplyScalar(Math.sin(degrees*MathUtils.DEG2RAD)).add(beam.sky).multiplyScalar(.18)
   // Lit cloud is a white wall in the sun. Its base is a grey one over the city.
@@ -157,6 +159,11 @@ function clearDay(degrees:number){
   beam.film=DAY_FILM
   return {air,beam}
 }
+/** What the light on open ground comes to when the film holds still, for a picture without an eye. */
+const GROUND=1.3
+/** How far to open the film where nothing measures the picture: for paving in the sun, as a hand-held meter would. A low
+ * sun leaves most of a street in the shade, and gives less light where it does arrive. */
+export const metered=({ground,skyPower}:Beam)=>Math.min(1,GROUND/Math.max(ground.g*skyPower,.01))
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 

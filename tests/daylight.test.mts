@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DirectionalLight,HemisphereLight,type Color} from 'three'
-import {airAt,beamAt,blankAir,blankBeam,streetDome,type Air} from '../web/render/daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,streetDome,type Air} from '../web/render/daylight.js'
 import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
@@ -66,6 +66,15 @@ test('a high sun lights open ground between two and three stops above open shade
   assert.ok(stops>2&&stops<3,`${stops}`)
   // Pavement in the shade of Kaisaniemenkatu, July 2011: 86, 104, 130.
   assert.ok(Math.abs(sky.r/sky.b-.42)<.1)
+})
+
+test('without an eye, paving in the sun keeps its tone from morning to noon',()=>{
+  const tone=(degrees:number)=>{
+    const beam=beamAt(degrees,{midnight:autumn,grey:0},blankBeam()),{sun,sky,sunPower,skyPower}=beam
+    return (bright(sun)*sunPower*Math.sin(degrees*Math.PI/180)+bright(sky)*skyPower)*metered(beam)
+  }
+  for(const degrees of [25,35,45])assert.ok(Math.abs(tone(degrees)/tone(52)-1)<.03,`${tone(degrees)} at ${degrees}, ${tone(52)} at noon`)
+  assert.equal(metered(beamAt(12,{midnight:autumn,grey:0},blankBeam())),1,'a low sun leaves the film open')
 })
 
 test('a clear sky is pale at the edge, deeper overhead and brightest around the sun, with clouds above all walls',()=>{

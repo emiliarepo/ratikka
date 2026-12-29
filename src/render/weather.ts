@@ -15,7 +15,7 @@ import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
 import {openSky} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
-import {airAt,beamAt,blankAir,blankBeam,risen,streetDome} from './daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -164,6 +164,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   wide:colour(),close:colour(),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
+  /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
+  bounced:number(),unaided:number(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
@@ -341,6 +343,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=lighting?1-sunset:0
+      u.bounced.value=lighting?.eye?clearDay:0
+      u.unaided.value=lighting?.eye?0:clearDay*strength
       // Balanced gets the light balance without the extra shader work on walls and in the last pass.
       u.high.value=lighting?.balanced?0:strength
       const daylight=look.fair*strength*smooth((h-.44)/.19)
@@ -506,8 +510,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       panorama?.update()
-      // A zero leaves exposure to the direct draw. The light pass closes its eye before sunlit ground. Without it, meet halfway.
-      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.post?1:1-.26*clearDay),strength),ROOM.develop,indoors)
+      // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),clearDay)),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)

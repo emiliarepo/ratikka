@@ -156,9 +156,13 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
   const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
   const reflected=vec3(1.33,1.29,1.18).mul(noon)
-  const fill=shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected)
-  // With the light pass the grid of bounced light already knows the houses. On a clear day leave it to that.
-  return {fill:mix(vec3(1),fill,reach.mul(u.clearDay.mul(smoothstep(0,.5,u.film)).oneMinus())),visible:t.r.mul(coverage).oneMinus()}
+  // On a clear day the sky has its real strength. A wall sees half of it at most, and the sunlit street and the
+  // houses opposite in place of the rest, so its shade is not as blue as the shade of open ground.
+  const wide=normal?vec3(1.22,1.05,.83):vec3(1,.97,.93)
+  const plain=mix(wide,normal?vec3(.72,.66,.58):vec3(.62,.54,.44),smoothstep(.06,.57,blocked))
+  const fill=mix(shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected),plain,u.unaided)
+  // The grid of bounced light already knows the houses. On a clear day leave it to that.
+  return {fill:mix(mix(vec3(1),wide,u.unaided),fill,reach.mul(u.bounced.oneMinus())),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.

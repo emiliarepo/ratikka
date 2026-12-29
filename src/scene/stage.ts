@@ -647,7 +647,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const glass=wetGlass(sky)
   scene.add(glass.group)
   const post=optics.supported&&(!compact||display.api==='WebGPU')
-  const lighting=createLighting(city.ground,()=>level,post)
+  const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
   // Keep the bridge live. The first surface journey needs the regional

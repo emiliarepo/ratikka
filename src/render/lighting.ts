@@ -11,6 +11,8 @@ type Roofs = Pick<Ground,'junatie'> & {
 export interface Lighting {
   balanced?:boolean
   post:boolean
+  /** The light pass has the grid of bounced light, and with it an eye that opens and closes. */
+  eye?:boolean
   cover:number
   adaptation:number
 }
@@ -33,7 +35,7 @@ export function roofAt(ground:Roofs,x:number,y:number,z:number){
 // A broad entrance transition keeps the scene stable at the edge of a slab.
 // The eye adapts more slowly than the rain drops out. No pixel readback or
 // screen-average metering that would turn a sunlit exit into a white flash.
-export function createLighting(ground:Roofs,current:()=>Level,supported:boolean){
+export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,grid=supported){
   const last=new Vector3()
   const profile:Lighting={post:false,cover:0,adaptation:0}
   let active=false,roof=0
@@ -57,6 +59,7 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean)
     active=true
     profile.balanced=level.lighting==='balanced'
     profile.post=supported&&level.passes>=2
+    profile.eye=profile.post&&grid
     const elapsed=clamp(dt,0,.2)
     profile.cover+=(roof-profile.cover)*(cut?1:1-Math.exp(-18*elapsed))
     const delta=roof-profile.adaptation

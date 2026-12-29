@@ -819,7 +819,7 @@ export function createGround(u:GroundUniforms){
     look.scatter.assign(scatter)
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
-    albedo.mulAssign(one.sub(rain.mul(.18)))
+    albedo.mulAssign(one.sub(rain.mul(.28)))
     // Weathering crosses dozens of stones at once. The middle of a
     // carriageway wears pale while the kerb retains dust and tar.
     If(asphalt.or(sett).and(snow.lessThan(.9)),()=>{

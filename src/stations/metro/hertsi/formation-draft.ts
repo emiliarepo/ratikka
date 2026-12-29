@@ -1,6 +1,7 @@
 /** Detached, evidence-bound Herttoniemi formation. This module has no Stage,
  * URL, renderer-role, release, collision or checkpoint authority. */
-import {BufferAttribute,BufferGeometry,DoubleSide,FrontSide,Group,Mesh,MeshLambertMaterial} from 'three'
+import {BufferAttribute,BufferGeometry,DoubleSide,FrontSide,Group,Mesh} from 'three'
+import {CoveredMaterial} from '../../../render/gpu/lit.js'
 import {hydrate,type Tile} from '../../../town/ground/spatial.js'
 import {releaseHash} from '../admission/release.js'
 import {herttaMeshes} from './formation-data/csg.js'
@@ -141,7 +142,7 @@ export async function prepareHertsiFormationFit(index:Readonly<Record<string,str
   }
   demand(witness.size===Object.keys(partPins).length,'lining geometry missing')
   function makeLining(){
-    const root=new Group(),meshes:Mesh<BufferGeometry,MeshLambertMaterial>[]=[]
+    const root=new Group(),meshes:Mesh<BufferGeometry,CoveredMaterial>[]=[]
     root.name='Herttoniemi retaining surfaces (modelled)'
     for(const [owner,shapes] of parts){
       const art=new Group();art.name=owner;root.add(art)
@@ -150,11 +151,12 @@ export async function prepareHertsiFormationFit(index:Readonly<Record<string,str
         const pos=Float32Array.from(shape.values,(v,i)=>i%3===0?v-x:i%3===2?v-z:v)
         const geometry=new BufferGeometry()
         geometry.setAttribute('position',new BufferAttribute(pos,3));geometry.computeVertexNormals()
-        const mesh=new Mesh(geometry,new MeshLambertMaterial({color:shape.color,side:shape.doubleSided?DoubleSide:FrontSide}))
+        const material=new CoveredMaterial()
+        material.color.setHex(shape.color)
+        material.side=shape.doubleSided?DoubleSide:FrontSide
+        const mesh=new Mesh(geometry,material)
         mesh.name=shape.name
         mesh.position.set(x,0,z)
-        mesh.receiveShadow=!shape.doubleSided
-        mesh.castShadow=false
         art.add(mesh);meshes.push(mesh)
       }
     }

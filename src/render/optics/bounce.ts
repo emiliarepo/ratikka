@@ -42,7 +42,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   if(!surroundings||!city)return
   const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
   const {groundAt,deckAt,colourAt,decks,middle}=above
-  const reversed=!!display.reversedDepthBuffer,{snow,night}=sky.u
+  const reversed=!!display.reversedDepthBuffer,{snow,night,rain}=sky.u
   const turn=matrix(),beam=colour(),towards=triple(),skyFill=colour(),day=number(),sunClip=matrix(),distantClip=matrix()
   const far=number(),start=triple(),span=triple(),stride=number(1),memory=number(CALM),forget=number()
   /** The light of each point in RGB. W counts its turns so far, and is 0 inside a wall. */
@@ -148,6 +148,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
             })
             albedo.assign(colourAt(met,wall.greaterThan(.5),groundAt(met)))
           })
+          // Wet stone swallows much of the light that it gives back when dry.
+          albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
           albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
           const off=q.add(n.mul(.6)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
           If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})

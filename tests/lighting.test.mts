@@ -12,7 +12,7 @@ import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRend
 
 const open={levels:{secondary:()=>null,at:()=>null}}
 const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)
-const post={post:true,cover:0,adaptation:0}
+const post={post:true,eye:true,cover:0,adaptation:0}
 const day:SkyTime={season:'summer',weather:'clear',hour:12.25,time:10}
 const renderer:SkyRenderer={toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},
   getRenderTarget:()=>null,setRenderTarget(){},render(){}}
@@ -428,6 +428,15 @@ test('a phone gets the same clear noon as a computer',()=>{
   }
   const high=shade(post),plain=shade(direct)
   for(const c of ['r','g','b'] as const)assert.ok(Math.abs(plain[c]/high[c]-1)<.02,`${c} ${plain[c]} instead of ${high[c]}`)
+})
+
+test('only a picture with the grid of bounced light leaves shade and exposure to it on a clear day',()=>{
+  const film=(mode:Lighting)=>{sample(day,mode);return [u.film.value,u.bounced.value,u.unaided.value] as const}
+  const [open,grid]=film(post),[held,none,own]=film({...post,eye:false})
+  assert.ok(grid>.9&&none===0&&own>.9)
+  assert.ok(held<.6*open,'a phone with the light pass has no eye that closes')
+  sample({...day,weather:'overcast'},{...post,eye:false})
+  assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
 
 test('high clouds stay in one field for the day and vary by date',()=>{
