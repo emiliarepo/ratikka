@@ -190,6 +190,9 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
     shading.value=on.value*open
     if(!on.value){was=undefined;return}
     if(!carved){carved=true;display.compute(carve)}
+    // When the wind goes back, what is on show stays where it is, and the next picture shows the old clouds.
+    const back=Math.min(0,u.cloudPhase.value-phase)
+    for(let i=0;i<PICTURES;i++)phases[i]+=back
     phase=u.cloudPhase.value
     const cloud=u.cloud.value,leap=was===undefined||Math.abs(cloud-was)>LEAP
     was=cloud

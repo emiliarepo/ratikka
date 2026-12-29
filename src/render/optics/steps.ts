@@ -20,7 +20,7 @@ export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
-  towardsSun:number(),
+  towardsSun:number(),distantEnd:number(900),
   /** Is the air in the grid of mist.ts? */
   misty:number(),
   /** The size of a metre in the depth maps of the sun, for `softSun`. */
@@ -327,7 +327,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     c.mulAssign(one.sub(fx.x.mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
     if(clouds)If(clouds.shading.mul(sky.sunBright).greaterThan(.05).and(u.distant.greaterThan(0)).and(z.lessThan(space.outside)),()=>{c.mulAssign(cloudShade(p,z))})
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()

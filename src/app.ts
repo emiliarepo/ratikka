@@ -470,6 +470,17 @@ export class Player{
       console.warn('Typed word unavailable',error)
     }
   }
+  /** A day of the whole city from where the player is, and back. Below the ground there is no way up. */
+  private async watchDay(){
+    const {journeys,stage}=this
+    if(this.loading||this.metro||stage.city.cover(stage.camera.position)>1)return
+    try{
+      const {Day}=await part(import('./scene/hours/index.js'))
+      if(journeys===this.journeys&&!this.loading&&!stage.lens.bird)new Day(this)
+    }catch(error){
+      console.warn('Time-lapse unavailable',error)
+    }
+  }
   /** Go on where the page before this one lost its graphics. */
   async comeBack({to,start}:ReturnType<typeof comeback.arrive>){
     if(to==='start'){
@@ -902,6 +913,7 @@ export class Player{
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
+    if(a==='day'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchDay()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()

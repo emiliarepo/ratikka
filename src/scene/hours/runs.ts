@@ -1,4 +1,5 @@
 import {mod} from '../../core/route.js'
+import type {Work} from '../../core/works.js'
 import type {Exposure,Way} from '../../core/exposure.js'
 import type {Run,RunningChart,Sample,Timetable} from '../../travel/service.js'
 import {outOfService,type MetroService} from '../../travel/metro/service.js'
@@ -25,13 +26,19 @@ export class Runs {
   private readonly sample={s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,until:0,active:true} as Sample
   /** Vehicles on their way at the last look. */
   count=0
-  constructor(private readonly table:Timetable,metro:MetroService|undefined,private readonly exposure:Exposure){
+  constructor(private readonly table:Timetable,private readonly service:MetroService|undefined,private readonly exposure:Exposure){}
+  /** Lay all tracks, a line at a time. */
+  *lay():Work<void>{
+    const {table,exposure}=this
     for(const [key,route] of Object.entries(table.routes)){
       const train=route.vehicle==='sm5'
       this.ways.set(key,exposure.lay(route.length,train?KINDS.train:route.line==='15'?KINDS.light:KINDS.tram,s=>route.pose(s)))
+      yield
     }
-    for(const pair of metro?.corridors??[])for(const route of pair)
+    for(const pair of this.service?.corridors??[])for(const route of pair){
       this.metro.push({route,way:exposure.lay(route.length,KINDS.metro,s=>route.pose(s))})
+      yield
+    }
     exposure.open()
   }
   private gather(clock:number){

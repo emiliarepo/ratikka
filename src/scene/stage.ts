@@ -133,7 +133,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  cars?:CinemaFrame['cars']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
+  cars?:CinemaFrame['cars']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
 }
@@ -1234,10 +1234,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(menu&&!light)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
-    if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
+    const lapse=lens.bird?.hours
+    if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
     // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
     if(previous&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
-       Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
+       !lapse&&Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard
     const onTram=!shared&&!metroEye&&!game.walking
@@ -1331,7 +1332,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     details.update(ctx)
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
-    fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
+    fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
     if(!menu&&!foreseeing&&!covered){
@@ -1464,7 +1465,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    const aboard=tramView&&!lens.free&&!lens.bird
+    const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
+    ctx.hours=!!lapse
     ctx.road=passes===3?life.roadUsers:undefined
     ctx.cars=passes===3?fleet.visible:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
@@ -1537,7 +1539,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await loadScans(display,note,level.scans)
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
-  return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}

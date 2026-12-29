@@ -1,0 +1,182 @@
+import {Quaternion,Vector2,type PerspectiveCamera} from 'three'
+import {clamp,mod} from '../../core/route.js'
+import type {Work} from '../../core/works.js'
+import {Exposure} from '../../core/exposure.js'
+import {createRoadLight,createTrails,type RoadLight,type Trails} from '../../render/trails.js'
+import {peak,share} from '../../life/traffic/flow/day.js'
+import {metroService} from '../../travel/metro/service.js'
+import {INSIDE} from '../fleet.js'
+import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
+import {button} from '../../ui/art.js'
+import {DAY,LENGTH,Pace} from './pace.js'
+import {lanes} from './roads.js'
+import {Runs} from './runs.js'
+import {compose,Way} from './way.js'
+import {around} from './window.js'
+
+import type {SkyTime} from '../../render/weather.js'
+import type {Session} from '../../travel/session.js'
+import type {Stage} from '../stage.js'
+
+export interface DayPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&Pick<SkyTime,'season'|'weather'>}
+type Settings=Parameters<Bird['update']>[3]
+
+/** Seconds that the picture takes to get home when the player has seen enough. */
+const HOME=2.2
+/** The speed of time at which the first vehicle turns into a streak, and how much later the last one does. */
+const BLUR=14,LATE=12
+const smooth=(x:number)=>{const t=clamp(x,0,1);return t*t*(3-2*t)}
+/** How far the speed of time has come from one to another, counted in doublings. */
+const between=(rate:number,from:number,to:number)=>smooth(Math.log(Math.max(rate,1e-3)/from)/Math.log(to/from))
+const chance=(id:string)=>{let h=7;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296}
+
+const controls=()=>`<nav aria-label="Time-lapse">${button('day','Return to journey','back','text')}</nav>`
+
+/** A whole day of the city in a minute, from the seat of the player and back into it. The journey stands still meanwhile. */
+export class Day extends Bird {
+  t=0
+  private readonly eye:PerspectiveCamera
+  private readonly from:{position:PerspectiveCamera['position'];lean:Quaternion;shift:readonly [number,number];near:number;inside:boolean}
+  private readonly pace:Pace
+  private readonly way:Way
+  private readonly light:SkyTime
+  private readonly time:number
+  private readonly exposure=new Exposure()
+  private readonly runs:Runs
+  private readonly making:Work<void>
+  private trails?:Trails
+  private roads?:RoadLight
+  private made=false
+  private readonly clouds:number
+  private stream=0
+  private gone=0
+  private homeward?:{at:number;to:number;since:number}
+  private readonly size=new Vector2()
+  override hours:{shown:Session;aboard:boolean}
+
+  constructor(private readonly player:DayPlayer){
+    const {stage,game}=player,eye=stage.camera,{position}=eye,q=eye.quaternion.clone(),gaze=eye.getWorldDirection(position.clone())
+    const yaw=Math.atan2(gaze.x,-gaze.z),pitch=Math.asin(clamp(gaze.y,-1,1)),view=eye.view?.enabled?eye.view:undefined
+    const inside=!game.walking&&INSIDE.includes(game.view)
+    super(player,controls())
+    this.node.classList.add('day')
+    this.eye=eye
+    const free=new Quaternion().setFromEuler(eye.rotation.clone().set(pitch,-yaw,0,'YXZ'))
+    this.from={position:position.clone(),lean:q.multiply(free.invert()),shift:view?[view.offsetX/view.fullWidth,view.offsetY/view.fullHeight]:[0,0],near:eye.near,inside}
+    const {season,weather,date,wind,wet,time}=stage.ctx??{season:player.settings.season,weather:player.settings.weather,time:0}
+    this.time=time
+    this.light={season,weather,date,wind,wet,time,hour:mod(game.clock/3600,24)}
+    this.pace=new Pace(game.clock,this.light)
+    const start={x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},{relief}=stage
+    const lines:number[]=[]
+    for(const [key,route] of Object.entries(stage.table.routes)){
+      const runs=stage.table.runs[key][mod(Math.floor(game.clock/DAY),7)].length
+      if(runs)for(let s=0;s<route.length;s+=150){const p=route.pose(s);lines.push(p.x,p.z,runs)}
+    }
+    const {fleet}=stage
+    this.way=new Way({eye:start,clearance:stage.lens.clearance,...inside&&fleet.player?{walls:around(fleet.player.group,start),people:fleet.passengers}:{}},
+      compose(start,{lines:new Float32Array(lines),sea:(x,z)=>(relief(x,z)??1)<=.05}))
+    this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,this.exposure)
+    this.making=this.make()
+    this.clouds=stage.sky.u.cloudPhase.value
+    const shown:Session=Object.create(game)
+    this.hours={shown,aboard:inside}
+  }
+  /** The light of all lines and roads, bit by bit while the camera leaves. */
+  private *make():Work<void>{
+    const {stage}=this.player,{x,z}=this.from.position
+    yield* this.runs.lay()
+    this.trails=createTrails(this.exposure,stage.sky.u)
+    stage.scene.add(this.trails.mesh)
+    this.trails.mesh.visible=false
+    yield
+    const net=stage.life.traffic?.flow.net
+    if(!net)return
+    this.roads=createRoadLight(lanes(net,x,z,6500,stage.relief),stage.sky.u)
+    stage.scene.add(this.roads.mesh)
+    this.roads.mesh.visible=false
+  }
+  override get sky(){return this.light}
+  override look(){}
+  override scroll(){}
+  override update(lens:Parameters<Bird['update']>[0],dt:number,_:Parameters<Bird['update']>[2],settings:Settings){
+    this.advance(dt,settings)
+    const v=this.way.at(this.t),{shift,lean,near}=this.from,{eye}=lens
+    // The tilt and the crop of the seat go as the camera leaves it.
+    const held=1-smooth((this.t<LENGTH/2?this.t:LENGTH-this.t)/1.6)
+    eye.position.set(v.x,v.y,v.z)
+    eye.rotation.set(v.pitch,-v.yaw,0,'YXZ')
+    if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
+    this.hours.aboard=this.from.inside&&!this.way.outside(this.t)
+    lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
+  }
+  private advance(dt:number,{reduced}:Settings){
+    const {pace,homeward:home}=this,before=this.gone
+    if(home){
+      home.since+=dt
+      this.t=home.at+(home.to-home.at)*smooth(reduced?1:home.since/HOME)
+    }else this.t=Math.min(LENGTH,this.t+dt)
+    const {t}=this,gone=this.gone=pace.at(t),rate=dt>0?Math.abs(gone-before)/dt:0
+    if(!this.made){
+      const until=performance.now()+5
+      while(!this.made&&(rate>1||performance.now()<until))this.made=!!this.making.next().done
+    }
+    this.film(dt,before,gone,rate)
+    this.traffic(gone,rate)
+    const {u}=this.player.stage.sky
+    this.light.hour=mod((pace.start+gone)/3600,24)
+    // The sea moves on, and is back where it was at the end.
+    this.light.time=this.time+22*Math.sin(Math.PI*t/LENGTH)
+    u.cloudPhase.value=this.clouds+pace.clouds(t)/9
+    if(home?t===home.to:t>=LENGTH)void this.leave('day')
+  }
+  /** What the open shutter sees of everything that runs between two moments. */
+  private film(dt:number,before:number,gone:number,rate:number){
+    const {trails,roads,pace,eye}=this,high=this.player.stage.display.getDrawingBufferSize(this.size).y
+    if(!trails||!this.made)return
+    const from=pace.service(Math.min(before,gone)),to=pace.service(Math.max(before,gone))
+    // The timetable went back a day between the two.
+    if(to<from)this.runs.cut()
+    else this.runs.pass(from,to)
+    this.exposure.take(dt)
+    trails.show(eye,high,between(rate,4,50))
+    this.stream+=Math.min(14*rate,330)*dt
+    roads?.show(eye,high,between(rate,6,70),this.stream,share(to)/peak)
+  }
+  /** Vehicles and people near the street as long as time is slow. Each goes at another moment, so nobody sees it. */
+  private traffic(gone:number,rate:number){
+    const {stage,game}=this.player,{shown}=this.hours,seconds=gone<DAY/2?gone:gone-DAY
+    stage.life.blur={gone:between(rate,3,BLUR),seconds:clamp(seconds,-12,12)}
+    shown.clock=game.clock+seconds
+    if(rate>BLUR*LATE){shown.traffic=[];shown.mode='walk';return}
+    const now=new Map(stage.table.at(this.pace.service(gone)).map(t=>[t.uid,t])),then=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
+    // Whoever is late or early at first keeps to the timetable a minute later.
+    const kept=Math.exp(-Math.abs(seconds)/60),stays=(uid:string)=>rate<BLUR*LATE**chance(uid)
+    shown.traffic=game.traffic.filter(({uid})=>stays(uid)).map(t=>{
+      const a=now.get(t.uid),b=then.get(t.uid),{length}=stage.routes[t.key]
+      return a&&b&&a.key===t.key?{...t,s:clamp(a.s+(t.s-b.s)*kept,0,length),speed:a.speed,doors:seconds?a.doors:t.doors}:t
+    })
+    shown.mode=stays('own')?game.mode:'walk'
+    if(game.walking||!('speed' in game.train))return
+    const s=clamp(game.train.s+game.train.speed*(game.train.direction??1)*clamp(seconds,-40,40),0,game.route.length)
+    shown.train={...game.train,s}
+    if(seconds)stage.fleet.player.pose(shown.car.s,shown.car,stage.ctx)
+  }
+  override action(a:string):void|Promise<void>{
+    if(a==='pause'||a==='trip')return this.leave(a)
+    // Whatever else is pressed, the camera falls home.
+    if(['day','bird','photo','escape'].includes(a)&&!this.homeward)this.homeward={at:this.t,to:this.t<LENGTH/4?0:LENGTH,since:0}
+  }
+  override async leave(action:string){
+    const {stage}=this.player,{x,y,z}=this.from.position,whole=action==='day'
+    ;[this.x,this.y,this.z]=[x,y,z]
+    stage.sky.u.cloudPhase.value=this.clouds
+    stage.life.blur=undefined
+    for(const light of [this.trails,this.roads])if(light){stage.scene.remove(light.mesh);light.dispose()}
+    this.trails=this.roads=undefined
+    this.made=true
+    await super.leave(action)
+    // The camera is in its seat already, so the lens goes on from where it was.
+    if(whole)stage.lens.cut=false
+  }
+}

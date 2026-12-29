@@ -169,7 +169,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       resize()
     }
     try{
-      const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
+      const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
@@ -194,7 +194,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.distant.value=active?reach:0
       if(u.distant.value){
         u.distantTexel.value=1/(quality>=3?4096:2048)
-        u.towardsSun.value=display.reversedDepthBuffer?.0004:-.0004
+        u.towardsSun.value=(display.reversedDepthBuffer?1:-1)*(ctx.hours?.0003:.0004)
+        u.distantEnd.value=ctx.hours?3200:900
         u.distantClip.value.multiplyMatrices(distance.matrix,camera.matrixWorld)
         u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       }

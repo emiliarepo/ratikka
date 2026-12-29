@@ -466,6 +466,9 @@ export class Neighbours{
   /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
   shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
   freeWindow?:(spot:{x:number;y:number;z:number})=>boolean
+  /** While time runs for the camera alone: the share of all who are too fast to be seen, and the seconds that the others are ahead of where they are. */
+  blur?:{gone:number;seconds:number}
+  private readonly stays=({id}:{id:number})=>Math.abs(Math.sin(id*12.9898)*43758.5453)%1>=(this.blur?.gone??0)
   private windows?:ReturnType<typeof createWindows>
   private glide=new Glide()
   private previous=NaN
@@ -558,7 +561,11 @@ export class Neighbours{
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
     }
-    const actors:RoadUser[]=traffic?.visible(clock,focus)??[]
+    let actors:RoadUser[]=traffic?.visible(clock,focus)??[]
+    if(this.blur)actors=actors.filter(this.stays).map(a=>{
+      const way=a.speed*this.blur!.seconds
+      return {...a,x:a.x-Math.sin(a.yaw)*way,z:a.z-Math.cos(a.yaw)*way}
+    })
     this.roadUsers=actors.filter(a=>a.d<320**2)
     if(game.bicycle&&game.walker)this.roadUsers.push({...game.walker,id:playerId,kind:'cycle',pose:'cycle',
       yaw:-game.bicycle.heading,speed:game.bicycle.speed,d:0})
@@ -606,6 +613,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
+    if(this.blur)this.people=this.people.filter(this.stays)
     const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa
     game.bystanders=this.people

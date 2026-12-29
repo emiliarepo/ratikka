@@ -5,6 +5,8 @@ const ALONG=PACE*.55,BESIDE=1.1,ABOVE=1.5
 /** How long the shutter stays open, in seconds of the picture: for the streak behind a vehicle, and for the glow of a busy line. */
 const QUICK=.1,SLOW=.8
 
+const square=(x:number)=>x>0?x*x:0
+
 export interface Spot {x:number;y:number;z:number;tx:number;tz:number}
 export interface Way {
   /** The place every so many metres. */
@@ -74,11 +76,13 @@ export class Exposure {
   }
   /** A vehicle went from one place to another in this share of the picture's time. It reaches `half` metres to each side of its middle. */
   pass({nodes,step}:Way,from:number,to:number,share:number,half:number){
-    const low=Math.min(from,to),high=Math.max(from,to),long=high-low
-    const last=Math.min(nodes.length-1,Math.floor((high+half)/step))
-    for(let i=Math.max(0,Math.ceil((low-half)/step));i<=last;i++){
+    const low=Math.min(from,to),high=Math.max(from,to),long=high-low,wide=half+step/2,flat=half-step/2
+    // How much of the stretch of a place the vehicle covers, summed up over all positions of the vehicle before `x`.
+    const upTo=(x:number)=>(square(x+wide)-square(x+flat)-square(x-flat)+square(x-wide))/(2*step)
+    const last=Math.min(nodes.length-1,Math.floor((high+wide)/step))
+    for(let i=Math.max(0,Math.ceil((low-wide)/step));i<=last;i++){
       const s=i*step
-      this.fresh[nodes[i]]+=long<.05?share:share*(Math.min(high,s+half)-Math.max(low,s-half))/long
+      this.fresh[nodes[i]]+=share*(long<.05?upTo(high-s+.5)-upTo(high-s-.5):(upTo(high-s)-upTo(low-s))/long)
     }
   }
   /** The picture is taken, `seconds` after the last one. */

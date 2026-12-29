@@ -27,6 +27,13 @@ export interface BirdPlayer {
 }
 
 export interface Sky {hour:number;season:Season;weather:Weather}
+/** What a camera shows for which hours pass in seconds, while the journey waits. */
+export interface Hours {
+  /** The journey as it is at the hour of the picture. */
+  readonly shown:Session
+  /** Whether the eye is still inside the vehicle. */
+  readonly aboard:boolean
+}
 const nextSpeed:Record<Flight['speed'],Flight['speed']>={Slow:'Glide',Glide:'Fast',Fast:'Slow'}
 export const birdPad:string=`<div id="joystick" data-hold="pad" aria-label="Fly"><i id="lever"></i></div>
   <div id="altitude"><button data-hold="up" aria-label="Rise">↑</button><button data-hold="down" aria-label="Descend">↓</button></div>`
@@ -49,6 +56,7 @@ export class Bird extends Flight{
   help:HTMLElement
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
+  declare hours?:Hours
 
   constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
     super(app.game.pose,app.stage.city.ground,app.settings.fov,app.stage.lens.clearance)
