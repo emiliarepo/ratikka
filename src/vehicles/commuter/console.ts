@@ -1,9 +1,8 @@
 import type {TrainStock} from '../train-type.js'
-import {cabKit,CLOTH,GRAINED,SMOOTH,STEEL,type Point} from '../desk/kit.js'
-import {LEAN,bench,flanks,header,panel,pillars,seat,type Finish,type Nose,type Panel} from '../desk/console.js'
-import {BLACK,METAL,handset,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
-import {legend} from '../desk/legends.js'
+import {cabKit} from '../desk/kit.js'
+import {bench,flanks,header,panel,pillars,seat,type Finish,type Nose,type Panel} from '../desk/console.js'
 import {cabMesh} from '../desk/trim.js'
+import {wings} from '../desk/wings.js'
 import {shell} from './cab.js'
 import type {TrainType} from './type.js'
 
@@ -35,44 +34,6 @@ export function trainCab(stock:ModernStock,{nose:shape,room}:Pick<TrainType,'nos
   flanks(kit,nose,back,finish.lining)
   header(kit,nose,back,finish.lining)
   seat(kit,nose.floor)
-  const cos=Math.cos(LEAN),sin=Math.sin(LEAN)
-  const press:Point=[0,-.0022*sin,-.0022*cos]
-  const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>kit.control(action,{travel:press},()=>desk.on(x,v,draw))
-  const white=0xb9bdb6,dark=0x26292b
-  const plate=(x:number,w:number)=>desk.on(x,.48,()=>{
-    kit.use(BLACK,SMOOTH)
-    kit.slab(w,.118,.007,[[0,-.002,.4],[0,.0008],[.0009,.0016]])
-  })
-  // The left wing has the doors, the lights and the radio.
-  plate(-.672,.2)
-  push('doors',-.595,.7,()=>key(kit,0x2f9a5e,legend.open,.027))
-  push('doors',-.633,.7,()=>key(kit,white,legend.shut,.027))
-  push('bell',-.595,.26,()=>key(kit,dark,legend.bell,.027))
-  for(const [x,v,sign] of [[-.633,.26,legend.warn],[-.672,.7,legend.speak],[-.672,.26,legend.light],[-.711,.7,legend.heat],[-.711,.26,legend.lamp],[-.75,.7,legend.sand],[-.75,.26,legend.wiper]] as const)
-    desk.on(x,v,()=>key(kit,dark,sign,.027))
-  desk.on(-.835,.7,()=>knob(kit,.5))
-  desk.on(-.835,.22,()=>knob(kit,-.7))
-  desk.on(-.95,.5,()=>handset(kit,[-.05,-.05,-.02]))
-  // The right wing has the controller, the direction and the emergency brake.
-  const at=desk.place(.65,.42)
-  kit.control('lever',{pivot:[at[0],at[1]-.05,at[2]-.02],swing:-.35},()=>kit.on(at,-LEAN*.94,()=>lever(kit,.13),-.1))
-  desk.on(.59,.5,()=>{
-    kit.use(BLACK,GRAINED)
-    kit.print(0,0,.032,.1,.0006,legend.scale)
-  })
-  plate(.728,.043)
-  push('reverse',.728,.7,()=>key(kit,dark,legend.turn,.027))
-  push('bell',.728,.26,()=>key(kit,dark,legend.bell,.027))
-  kit.control('emergency',{travel:[0,-.004*sin,-.004*cos]},()=>desk.on(.81,.5,()=>mushroom(kit)))
-  desk.on(.89,.7,()=>round(kit,0xc98a22,.0105))
-  desk.on(.89,.3,()=>round(kit,0x2f9a5e,.0105))
-  desk.on(1,.55,()=>slip(kit,.062,.037,legend.slip))
-  // The timetable is clipped to the ledge below the screens.
-  kit.on([.02,1.3425,.907],-Math.PI/2+.1,()=>{
-    kit.use(0xe9e5d6,CLOTH)
-    kit.print(0,0,.09,.066,.001,legend.card)
-    kit.use(METAL,STEEL)
-    kit.on([0,.03,.0015],0,()=>kit.block(.026,.007,.0022,.0007))
-  })
+  wings(kit,desk)
   return cabMesh(kit,{rake:.3,bow:.14,width:nose.at(nose.panes[0],nose.foot+.3)[0],foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]})
 }

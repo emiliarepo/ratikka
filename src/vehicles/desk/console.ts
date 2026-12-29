@@ -30,11 +30,11 @@ const wing:Row[]=[
 const SWEEP=.35
 /** How far the face of a wing leans back. */
 export const LEAN=1.07
-/** The colours of a desk and of the lining around it, and half its width. */
-export interface Finish {desk:number;lining:number;width:number}
+/** The colours of a desk and of the lining around it, half its width, and how far its middle is to the right of the vehicle's. */
+export interface Finish {desk:number;lining:number;width:number;aside?:number}
 
 /** The desk with its three screens in the middle. Its wings come round towards the driver. */
-export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width}:Finish){
+export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width,aside=0}:Finish){
   const cheek=screens.step+screens.w/2+.024
   const sweep=(x:number)=>Math.max(0,Math.abs(x)-cheek-.021)*SWEEP
   const wide=width-cheek-.141,half=[.2,cheek-.139,cheek-.089,cheek-.059,cheek-.034,cheek-.016,cheek-.0055,cheek-.0015,cheek,cheek+.0015,cheek+.003,cheek+.007,cheek+.041,
@@ -46,27 +46,36 @@ export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width}:Finish){
     // The hood is rounded off at its ends, and the wings roll down to the wall.
     const end=Math.max(0,side-width+.1),turn=j>10&&j<20?Math.max(0,side-cheek+.119)/.12:0
     const drop=10.4*end*end+(side>width-.01?.08:0)+(1-t)*.016*turn**3
-    return [x,y0+(y1-y0)*t-drop,z0+(z1-z0)*t+sweep(x),(s0+(s1-s0)*t)*(side<cheek?.62:1),p0+(p1-p0)*t]
+    return [aside+x,y0+(y1-y0)*t-drop,z0+(z1-z0)*t+sweep(x),(s0+(s1-s0)*t)*(side<cheek?.62:1),p0+(p1-p0)*t]
   })
   // The panels below, down to the floor.
   const xs=[-width-.05,-.5,-.28,.28,.5,width+.05]
-  kit.sheet(xs.length,3,(i,j)=>[xs[i],[nose.floor,.9,1.2][j],.893+sweep(xs[i]),[.3,.45,.35][j]])
+  kit.sheet(xs.length,3,(i,j)=>[aside+xs[i],[nose.floor,.9,1.2][j],.893+sweep(xs[i]),[.3,.45,.35][j]])
   footwell((a,b,c,d,colour)=>{
     kit.use(colour,SMOOTH)
     kit.sheet(2,2,(i,j)=>(j?[d,c]:[a,b])[i])
-  },0,nose.floor,.895,1.2-nose.floor,.48)
-  sill(kit,nose,sweep)
-  for(const x of [-screens.step,0,screens.step])kit.on([x,screens.y,screens.z],-screens.lean,()=>{
+  },aside,nose.floor,.895,1.2-nose.floor,.48)
+  sill(kit,nose,x=>sweep(Math.min(width,Math.abs(x-aside))))
+  for(const x of [-screens.step,0,screens.step])kit.on([aside+x,screens.y,screens.z],-screens.lean,()=>{
     bezel(kit,screens.w,screens.h)
     for(const s of [-1,1])kit.on([s*(screens.w/2+.0065),-screens.h/2-.0065,.0056],0,()=>screw(kit))
   })
   /** A place on the face of a wing: `v` runs from its lower edge up to the upper one. */
   const place=(x:number,v:number):Point=>{
     const [y0,z0]=wing[9],[y1,z1]=wing[10]
-    return [x,y0+(y1-y0)*v,z0+(z1-z0)*v+sweep(x)]
+    return [aside+x,y0+(y1-y0)*v,z0+(z1-z0)*v+sweep(x)]
   }
   const on=(x:number,v:number,draw:()=>void)=>kit.on(place(x,v),-LEAN,draw,-Math.sign(x)*Math.atan(SWEEP))
-  return {place,on,cheek}
+  return {place,on,cheek,aside,width}
+}
+export type Bench=ReturnType<typeof bench>
+/** A cabinet beside the desk, from the edge of the desk to the wall, with a rubber mat on its top. */
+export function cabinet(kit:CabKit,from:number,to:number,floor:number,colour:number){
+  const rows=[[floor,.62,.35],[1.27,.62,.7],[1.29,.617,1,.8],[1.302,.602,1,.6],[1.306,.56],[1.35,.38,.5]] as const
+  kit.use(colour,GRAINED)
+  kit.sheet(2,rows.length,(i,j)=>[i?to:from,...rows[j]])
+  kit.use(BLACK,RUBBER)
+  kit.on([(from+to)/2,1.332,.47],-Math.PI/2+.24,()=>kit.block(to-from-.12,.15,.004,.001,.02))
 }
 function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
   const n=28,rows=[0,.2,.72,.74,.78,.9,.92,.96,1]
@@ -125,9 +134,9 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
   })
 }
 /** The edge of the roof, and a blind that is pulled down a hand's breadth. */
-export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY){
+export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceiling=top+.034){
   const n=16,edge=panes[0]
-  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[top+.034,back,.6]]
+  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
   kit.use(ink,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{
     const [y,off,shade]=rows[j],[x,,z]=at((i/n*2-1)*(edge+.05),y)
@@ -138,11 +147,11 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY){
     const [x,y,z]=at((i/8*2-1)*edge,top-.032)
     return [x,y,z+.014]
   }),.011,6,2)
-  // On a phone held upright the eye is higher, and the blind would hide the street.
-  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(initialLevel.compact?.075:.208)
+  // On a phone held upright the eye is higher, and the blind would hide the street. Below a low window frame it stays up.
+  const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(initialLevel.compact||top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)
   kit.tube([[-w-.03,top-.045,z],[w+.03,top-.045,z]],.021,14)
-  kit.use(0x1d1f21,CLOTH)
+  kit.use(0x34383b,CLOTH,1)
   kit.sheet(2,4,(i,j)=>[(i*2-1)*w,low+(top-.045-low)*j/3,z+.016-.05*(1-j/3),.7+.3*j/3])
   kit.use(BLACK,SMOOTH,.6)
   kit.tube([[-w,low,z-.034],[w,low,z-.034]],.0075,8)

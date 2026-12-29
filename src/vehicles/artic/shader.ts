@@ -2,7 +2,7 @@ import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
 import {heater,upholstery,pile,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings} from '../../render/rainlight/lacquer.js'

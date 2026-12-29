@@ -7,6 +7,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {cabGlow} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
+import {skyLight} from './light.js'
 import {skyAt,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,STEEL,type CabKit} from './kit.js'
 import {legends} from './legends.js'
@@ -71,16 +72,23 @@ function daylight(from:V3,n:V3){
   }
   const front=opening(vec3(0,rim.x.add(rim.y).mul(.5),pane.x.mul(.95)),2.2)
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
-  const above=vec3(tones.skyMid).mul(.7).add(vec3(tones.horizon).mul(.5)).mul(windowSun.mul(.5).add(.8))
-  const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun))
+  // Much of what comes in was thrown back by the houses and the street first.
+  const lamps=vec3(.17,.12,.07).mul(one.sub(skyLight))
+  const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
+  const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
-  return mix(street,above,up).mul(front.mul(3.1).add(sides.mul(1.5)).add(.035)).mul(mix(.05,1,openSky))
+  return mix(street,above,up).mul(front.mul(3.6).add(sides.mul(1.8)).add(.06)).mul(mix(.05,1,openSky))
+}
+/** The screens light what is near them, most of all at night. */
+function screenLight(from:V3,n:V3){
+  const way=vec3(from.x.clamp(hood.x.negate(),hood.x),1.47,.79).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
+  return vec3(.0031,.0035,.004).mul(dot(n,ray).max(0)).mul(dot(ray,vec3(0,-.456,-.89)).max(0)).div(far.add(.012))
 }
 const lampLight=()=>vec3(3.4,2.05,1.02).mul(cabGlow.w.min(1)).mul(one.sub(smoothstep(.17,.36,windowSun)))
 const sunLight=()=>vec3(6.4,4.9,3.1).mul(windowSun).mul(openSky)
 // Worked out at the corners of the mesh, which are close enough together for the soft light.
 const facing=attribute<'vec3'>('normal','vec3')
-const soft=varying(Fn(()=>daylight(positionGeometry,facing))())
+const soft=varying(Fn(()=>daylight(positionGeometry,facing).add(screenLight(positionGeometry,facing)))())
 const simple=varying(Fn(()=>sunLight().mul(beam(positionGeometry,facing,local(tones.sunDir as unknown as V3)))
   .add(lampLight().mul(beam(positionGeometry,facing,local(normalize(cabGlow.xyz.add(vec3(0,.001,0))))))))())
 
@@ -116,7 +124,8 @@ const surface=Fn(()=>{
   // Dust shows where the sun comes in low over the desk.
   const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
   colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
-  return colour.add(glow)
+  // The blind is thin enough for the sky behind it.
+  return colour.add(glow).add(vec3(tones.horizon).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
 })
 
 /** A cab with its light worked out from the panes. */

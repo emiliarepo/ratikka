@@ -8,14 +8,14 @@ const white = '#e9ece8', grey = '#8b9391', green = '#6fd08c', amber = '#f0a62e',
 /** The three screens of a modern cab: the service, the speed and the doors. The speed goes up to `top`, and `cars` has the doors on one side of each car. */
 export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, service: { line?: string; destination?: string }, title: string, cars: readonly number[], top = 80) {
   const { rect, text, ring, c, show, copy, dispose } = screens(parent, tip, panel), tick = top / 8;
-  function refresh(speed: number, open: number, state: VehicleState, reverse = false) {
+  function refresh(speed: number, open: number, state: VehicleState, status = title, reverse = false) {
     const { clock, limit, nextStop, distance, traction = 0, brake = 0, doorSide = 1, night = 0 } = state;
     const kph = Math.round(Math.abs(speed) * 3.6);
     const effort = Math.round(20 * (brake > 0 ? -brake : traction));
     const gap = Math.ceil(open * 6);
     const metres = distance !== undefined && Number.isFinite(distance) ? Math.max(0, Math.round(distance)) : null;
     const minute = clock !== undefined && Number.isFinite(clock) ? Math.floor(clock / 60) % 1440 : null;
-    const key = [state.line, state.destination, kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
+    const key = [state.line, state.destination, kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres, status].join('|');
     show(key, night, () => {
       rect(0, 0, WIDE, HIGH, ink);
       // Service: where the tram goes and where it stops next.
@@ -58,7 +58,7 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
 
       // Doors, on the vehicle seen from above.
       text('OVET', 812, 37, 25, grey);
-      text(title, 1188, 37, 25, grey, 236, 'right');
+      text(status, 1188, 37, 25, grey, 236, 'right');
       const active = gap ? amber : green;
       c.beginPath();
       c.moveTo(812, 98);

@@ -1,8 +1,8 @@
-import {cabKit,CLOTH,ENAMEL,RUBBER,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
-import {bench,panel,seat,surround,type Nose,type Panel,type Skin} from '../desk/console.js'
-import {BLACK,METAL,handset,knob,mushroom,rim,round,slip} from '../desk/fittings.js'
+import {cabKit,CLOTH,ENAMEL,SMOOTH,STEEL,type CabKit} from '../desk/kit.js'
+import {bench,cabinet,panel,seat,surround,type Nose,type Panel,type Skin} from '../desk/console.js'
+import {BLACK,METAL,handset,knob,mushroom,round,slip} from '../desk/fittings.js'
+import {chrome} from '../desk/dials.js'
 import {legend} from '../desk/legends.js'
-import {HIGH,WIDE} from '../desk/screens.js'
 import {cabMesh} from '../desk/trim.js'
 import {FLOOR,RAISED} from './console.js'
 import {sm2Interior} from './interior.js'
@@ -11,8 +11,6 @@ import {sm2Nose} from './sm2-face.js'
 /** The driver sits behind the right-hand window, and closer to it than in a newer train. */
 export const ASIDE=.62,BACK=-.13
 export const dialPanel:Panel={...panel,w:.25,h:.12,step:.27}
-/** The dials, by their middle and radius in the drawing. */
-export const dials=[[108,96,82],[292,96,82],[600,96,90]] as const
 const PAINT=0x7d7866,SHELF=0x474a44
 const frame={paint:PAINT,sill:2.13-RAISED,lintel:3.05-RAISED},side=1.5,ceiling=2.68
 /** The front is flat and turns round the corner only at its ends. */
@@ -45,44 +43,31 @@ export function sm2Cab(){
   })
   kit.use(0x9b9684,ENAMEL)
   kit.sheet(2,2,(i,j)=>[(i*2-1)*(side+.02),ceiling,j?back:0,.8])
-  // Beside the desk a painted cabinet runs along the wall, with a shelf of rubber.
-  const rows=[[floor,.47,.35],[1.28,.47,.7],[1.296,.468,1,.8],[1.306,.455,1,.6],[1.31,.42],[1.33,.3,.5],[frame.sill+.02,.24,.4]] as const
-  kit.use(SHELF,ENAMEL)
-  kit.sheet(2,rows.length,(i,j)=>[i?-.18:-side,...rows[j]])
-  kit.use(BLACK,RUBBER)
-  kit.on([-.86,1.317,.3],-Math.PI/2-.04,()=>kit.block(1.1,.2,.004,.001,.02))
-  const flat:Nose={at:(x,y)=>[x,y,front(x+ASIDE,y,.05)[2]],panes:[.83,.83,.83],foot:frame.sill+.02,side:frame.sill,top:frame.lintel,floor}
-  let cheek=0
+  cabinet(kit,-side,ASIDE-.8,floor,SHELF)
+  const nose:Nose={at:(x,y)=>front(x,y,.06),panes:[side-.02,side,side],foot:frame.sill+.02,side:frame.sill,top:frame.lintel,floor}
+  const desk=bench(kit,nose,dialPanel,{desk:SHELF,lining:PAINT,width:.84,aside:ASIDE})
   kit.on([ASIDE,0,0],0,()=>{
-    const desk=bench(kit,flat,dialPanel,{desk:SHELF,lining:PAINT,width:.84})
-    ;({cheek}=desk)
     seat(kit,floor)
-    // Chrome around the dials, and a visor of dark board on two pins.
-    const scale=3*dialPanel.w/WIDE
-    kit.on([0,dialPanel.y,dialPanel.z],-dialPanel.lean,()=>{
-      for(const [x,y,r] of dials){
-        const i=Math.floor(x*3/WIDE)
-        kit.on([(i-1)*dialPanel.step+(x-(i+.5)*WIDE/3)*scale,(HIGH/2-y)*scale,.001],0,()=>rim(kit,r*scale))
-      }
-    })
+    chrome(kit,dialPanel)
+    // A visor of dark board on two pins.
     const z=front(1.04,2.36,.09)[2]
     kit.use(BLACK,CLOTH)
     kit.sheet(2,3,(i,j)=>[(i*2-1)*.42,[2.27,2.275,2.43][j],z+[.05,.045,0][j],[.6,.9,1][j]])
     kit.use(BLACK,SMOOTH)
     kit.tube([[-.42,2.27,z+.05],[.42,2.27,z+.05]],.006,8)
-    desk.on(-.62,.5,()=>wheel(kit))
-    const press=[0,0,-.0035] as const
-    desk.on(.485,.7,()=>kit.control('doors',{travel:press},()=>round(kit,0x4d8f63,.0135)))
-    desk.on(.535,.7,()=>kit.control('doors',{travel:press},()=>round(kit,0xb9bdb6,.0135)))
-    desk.on(.485,.26,()=>kit.control('bell',{travel:press},()=>round(kit,0xc9b56a,.0135)))
-    desk.on(.535,.26,()=>kit.control('reverse',{pivot:[0,0,0],axis:[0,0,1],swing:-1},()=>knob(kit,0,.017)))
-    desk.on(.605,.5,()=>kit.control('emergency',{travel:[0,0,-.005]},()=>mushroom(kit)))
-    desk.on(.7,.5,()=>handset(kit,[.045,-.05,-.02]))
     kit.on([-.28,1.3425,.907],-Math.PI/2+.1,()=>{
       kit.use(0xe9e5d6,CLOTH)
       kit.print(0,0,.09,.066,.001,legend.card)
     })
-    kit.on([-.4,1.75,front(.22,1.75,.0535)[2]],0,()=>slip(kit,.062,.037,legend.slip))
+    kit.on([-.4,1.75,front(.22,1.75,.058)[2]],0,()=>slip(kit,.062,.037,legend.slip))
   })
-  return cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:[cheek+ASIDE,1.57,.77]})
+  desk.on(-.62,.5,()=>wheel(kit))
+  const press=[0,0,-.0035] as const
+  desk.on(.485,.7,()=>kit.control('doors',{travel:press},()=>round(kit,0x4d8f63,.0135)))
+  desk.on(.535,.7,()=>kit.control('doors',{travel:press},()=>round(kit,0xb9bdb6,.0135)))
+  desk.on(.485,.26,()=>kit.control('bell',{travel:press},()=>round(kit,0xc9b56a,.0135)))
+  desk.on(.535,.26,()=>kit.control('reverse',{pivot:[0,0,0],axis:[0,0,1],swing:-1},()=>knob(kit,0,.017)))
+  desk.on(.605,.5,()=>kit.control('emergency',{travel:[0,0,-.005]},()=>mushroom(kit)))
+  desk.on(.7,.5,()=>handset(kit,[.045,-.05,-.02]))
+  return cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek+ASIDE,1.57,.77]})
 }

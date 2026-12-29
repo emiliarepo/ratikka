@@ -1,4 +1,4 @@
-import {cabKit,CLOTH,GRAINED,SMOOTH,STEEL,type Point} from '../desk/kit.js'
+import {cabKit,CLOTH,GRAINED,SMOOTH,STEEL} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose} from '../desk/console.js'
 import {BLACK,GREY,METAL,cup,handset,ignition,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
 import {legend} from '../desk/legends.js'
@@ -13,8 +13,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   const [x0,,z0]=nose.at(nose.panes[0],1.72)
   monitor(kit,x0-.085,1.72,z0+.1,driverSeat.z)
   seat(kit,nose.floor)
-  const press:Point=[0,-.0022*Math.sin(LEAN),-.0022*Math.cos(LEAN)]
-  const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>kit.control(action,{travel:press},()=>desk.on(x,v,draw))
+  const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>desk.on(x,v,()=>kit.control(action,{travel:[0,0,-.0022]},draw))
   const white=0xb9bdb6,green=0x2f9a5e,amber=0xc98a22
   const plate=(x:number,w:number)=>desk.on(x,.48,()=>{
     kit.use(BLACK,SMOOTH)
@@ -29,7 +28,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     desk.on(x,v,()=>key(kit,colour,sign,.027))
   desk.on(.668,.68,()=>knob(kit,-.6))
   desk.on(.668,.22,()=>ignition(kit))
-  kit.control('emergency',{travel:[0,-.004*Math.sin(LEAN),-.004*Math.cos(LEAN)]},()=>desk.on(.735,.5,()=>mushroom(kit)))
+  desk.on(.735,.5,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
   desk.on(.79,.24,()=>round(kit,amber,.0105))
   desk.on(.79,.55,()=>slip(kit,.062,.037,legend.slip))
   desk.on(.88,.5,()=>handset(kit,[.045,-.05,-.02]))
@@ -43,8 +42,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.use(BLACK,GRAINED)
     kit.print(0,0,.032,.1,.0006,legend.scale)
   })
-  const foot=desk.place(-.612,.42)
-  kit.control('lever',{pivot:[foot[0],foot[1]-.05,foot[2]-.02],swing:-.35},()=>kit.on(foot,-LEAN*.94,()=>lever(kit,.125),.1))
+  kit.on(desk.place(-.612,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.125)),.1)
   kit.on([-.88,1.36,.6],0,()=>cup(kit),.7)
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{

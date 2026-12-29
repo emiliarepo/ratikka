@@ -296,7 +296,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
-  let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
+  let fresh=true,previousSpeed=0,shade=0,boarded:ReturnType<typeof updateCars>['own']
   const skylit=skylitStations(data.stations,street?.portals,westRooms)
   const eyes=metroSight(journey,camera,stage.city.ground,settings)
   // Keep the program until the train reaches the next platform. The real
@@ -401,11 +401,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
-    let light=own?fleet.desk(own,view,dt,previousSpeed):1
+    let light=own?fleet.desk(own,view,dt,previousSpeed,shade):1
     const {daylight,cover,sight}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
+    shade=1-light
     for(const car of near)if(car===own)fleet.darken(car,trains==='high'&&view==='saloon'?1-light:0)
       else car.model.saloonLight(0)
     stations.animate(j.clock)

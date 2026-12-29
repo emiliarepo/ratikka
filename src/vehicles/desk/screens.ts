@@ -55,7 +55,8 @@ export function screens(parent: THREE.Object3D, tip: THREE.Vector3Tuple, { y, z,
   geometry.setIndex(indices);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Driver display';
-  mesh.position.set(tip[0], tip[1] + y, tip[2] + z);
+  // The pane lies on the board, under the rim of its frame.
+  mesh.position.set(tip[0], tip[1] + y + 0.003 * Math.sin(lean), tip[2] + z + 0.003 * Math.cos(lean));
   mesh.rotation.x = -lean;
   parent.add(mesh);
   const screen = painted();

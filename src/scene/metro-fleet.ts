@@ -229,7 +229,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     work(own)
     return {own,nearest}
   }
-  function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
+  function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number,darkness=0){
     const j=journey
     const f=own.frame,index=f.stop??f.next
     const eyeS=f.s+(view==='cab'?42:26)
@@ -238,9 +238,9 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     const auto={power:clamp(acceleration/1.2,0,1),brake:clamp(-acceleration/1.2,0,1)}
     if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
       clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
-      ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
+      ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)},darkness)
     else if(j.turning)own.model.desk({speed:f.speed,limit:14,distance:0,clock:j.clock,stop:'Tapiola',
-      doors:0,power:auto.power,brake:auto.brake,ready:false})
+      doors:0,power:auto.power,brake:auto.brake,ready:false},darkness)
     const delta=j.turning?Infinity:Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
     return clamp((80-delta)/31,0,1)
   }

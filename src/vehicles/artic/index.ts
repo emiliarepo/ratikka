@@ -131,7 +131,7 @@ export function* tramSteps({
       destination = state.destination;
       setService(line, destination);
     }
-    screen?.refresh(speed, f, state, reverse);
+    screen?.refresh(speed, f, state, undefined, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
     blades?.refresh(state.weather, state.time);
     setLamps(reverse, night);
