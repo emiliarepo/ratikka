@@ -1872,7 +1872,7 @@ export class Flow{
       const bend=this.kind[k]===TURN&&l.length[k]>30&&o.cycle&&along<0
       const longTurn=bend&&c.half[i]>3
       const horizon=bend?Math.max(2*reaction,reaction+c.v[i]/2+(longTurn?c.half[i]/4:0)):2*reaction
-      const mixed=!!o.stopsAt&&along<.7&&this.kind[k]===TURN
+      const mixed=!!o.stopsAt&&o.waitingFor===undefined&&along<.7&&this.kind[k]===TURN
       const approach=mixed?36:longTurn?Math.max(2*travel,horizon*o.speed):2*travel
       if(dx*dx+dz*dz>(range+o.h+approach)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
