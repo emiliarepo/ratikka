@@ -39,7 +39,7 @@ In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or 
 
 Boarding, sitting down and taking the controls move the view in at most 0.7 seconds in trams, trains and the Metro. The controls answer at once, and looking around stops the turn. The same length is set for all of them in `src/core/glide.ts`.
 
-**Reduce camera motion** removes the walking bob and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
+**Reduce camera motion** removes the walking bob and the sway of a ride, and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 
 ## X54 driver's desk
 
@@ -105,7 +105,7 @@ Photo mode is not available inside the Metro.
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 
-All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
+The chase view rides below the contact wire and up to 3.1 m to the right of the track, so that neither wires nor masts cross the tram. All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
 
 ## How input works
 
@@ -125,7 +125,7 @@ A turn uses the midpoint heading for travel. Forward and sideways input share on
 
 **On the track.** [`StepAside`](../src/travel/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
 
-**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. Steps are 0.8 m in a walk and 1.75 m in a run, or about three a second. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
+**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. Steps are 0.8 m in a walk and 1.75 m in a run, or about three a second. The body has weight: the knees give at every step, the upper body stays back at a start and goes on at a stop, the eyes drop to a kerb or stair ahead, and after a long run the breath shows for about ten seconds. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
 
 **Follow camera.** It stays back a little while the player sets off, turns or stops, and looks ahead along the walk for corners. Changing between the eyes and the camera behind takes 0.4 seconds, and the walk goes on.
 

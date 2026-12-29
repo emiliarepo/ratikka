@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import type {Node} from 'three/webgpu'
 import {abs,cos,fract,select,sign,materialEmissive,max,min,positionGeometry,smoothstep} from 'three/tsl'
 import {dress,ink} from '../../../render/dress.js'
@@ -19,7 +20,7 @@ export function createTuomiokirkko(quality=1,sun?:Node<'vec3'>){
   terrace(frame)
   root.position.set(east,0,south)
   root.rotation.y=yaw
-  const stone=paint(),windows=paint(),dusk={value:0}
+  const stone=paint(),windows=cityGlass(paint()),dusk={value:0}
   // Keep the shadows under the cornices when the floodlights come on.
   steady(dress(stone,{emissiveNode:materialEmissive.mul(ink).mul(ink)},light=>{
     // Fold the four porticos into one. The wall is at 24.715 m, the shafts at
