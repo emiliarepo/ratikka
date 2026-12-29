@@ -147,6 +147,8 @@ export function layer(scene:T.Object3D,name:string){
 
 /** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
 const NEAR=96
+/** Milliseconds that the menu waits for the picture of the trees once its streets stand. */
+const MENU_TREES=2000
 /** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
 const EARLY=2.5,FARTHEST=384
 /** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
@@ -961,15 +963,13 @@ export class CityView {
         await pause()
       }
     }finally{this.preparing=false}
-    await this.flora.ready
-    if(this.generation!==generation)return
     if(deferHorizon){
-      await this.rata?.prepareTracks(p,pause)
+      await Promise.all([this.rata?.prepareTracks(p,pause),this.flora.ready(MENU_TREES)])
       if(this.generation!==generation)return
       if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
       return
     }
-    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
+    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience),this.flora.ready(patience)])
     if(this.generation!==generation)return
     this.layLand(true)
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.

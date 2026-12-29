@@ -236,12 +236,12 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     old.dispose()
   }
 
-  let wanted:Season|undefined,ready=Promise.resolve()
+  let wanted:Season|undefined,loading=Promise.resolve()
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
-    if(!packed||next===wanted)return ready
+    if(!packed||next===wanted)return loading
     wanted=next
-    return ready=packed(next).then(sheet=>{
+    return loading=packed(next).then(sheet=>{
       if(next!==wanted)return sheet.dispose()
       wear(sheet)
       turn(next)
@@ -252,6 +252,13 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       turn(next)
       wear(paint())
     })
+  }
+
+  /** Wait for the sheet, but no longer than so many milliseconds. */
+  async function ready(patience=Infinity){
+    let timer:ReturnType<typeof setTimeout>|undefined
+    await Promise.race([loading,new Promise<void>(done=>{if(patience<Infinity)timer=setTimeout(done,patience)})])
+    clearTimeout(timer)
   }
 
   /** High and Ultra draw every leaf and twig, and let more light through them. */
@@ -266,5 +273,5 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
   }
-  return {makeTile,update,load,get ready(){return ready},detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

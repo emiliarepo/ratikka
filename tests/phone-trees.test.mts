@@ -96,7 +96,7 @@ test('a phone draws its trees from the packed sheet of the season and paints non
   draw()
   assert.deepEqual(pictures,[],'nothing is painted while the sheet is on its way')
   answer()
-  await flora.ready
+  await flora.ready()
   draw()
   assert.deepEqual([worn().name,pictures],['summer',['2048 2048 etc2-rgba8unorm-srgb 12']])
   // The colours of a tree change together with its leaves, not a moment before.
@@ -106,9 +106,21 @@ test('a phone draws its trees from the packed sheet of the season and paints non
   draw()
   assert.deepEqual([asked,worn().name,tints()===green],[['summer','winter'],'summer',true])
   answer()
-  await flora.ready
+  await flora.ready()
   draw()
   assert.deepEqual([worn().name,tints()===green,gone,pictures.length],['winter',false,['summer'],2])
+  end()
+})
+
+test('a start does not wait long for trees that take their time',async()=>{
+  let come=()=>{}
+  const {flora,worn,end}=await street(season=>new Promise(done=>{come=()=>{done(sheet(season))}}))
+  void flora.load('winter')
+  await flora.ready(5)
+  assert.equal(worn().name,'')
+  come()
+  await flora.ready(5_000)
+  assert.equal(worn().name,'winter','they appear when they are here')
   end()
 })
 
