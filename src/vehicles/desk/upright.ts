@@ -11,11 +11,11 @@ export const sights:Record<Stock|MetroStock,Sight>={
   M100:[.48,.5,1.13],M200:[.48,.29,1.34],M300:[.48,.67,1.42]
 }
 const down=driverSeat.y-panel.y,ahead=driverSeat.z-panel.z,degrees=180/Math.PI
-/** The view from a cab in a picture taller than wide. The eye rises and looks down, all instruments fit the width, and the
- * picture ends at the upper edge of the windscreen. `fov` is the least height of the view in degrees. */
+/** The view from a cab in a picture taller than wide. The eye rises, moves back over the headrest
+ * and looks down, all instruments fit the width, and the picture ends at the upper edge of the windscreen. `fov` is the least height of the view in degrees. */
 export function upright(aspect:number,fov:number,[half,up,glass]:Sight){
-  const tall=clamp((.82-aspect)/.36,0,1),lift=tall*clamp(up-.37,0,.28),tilt=tall*.55,pitch=tilt-driverSeat.pitch
-  const far=(down+lift)*Math.sin(pitch)+ahead*Math.cos(pitch),wide=Math.max(Math.tan(fov/2/degrees),half/far/aspect)
-  const edge=Math.tan(Math.atan((up-lift)/glass)+pitch-.03)
-  return {lift,tilt,fov:2*Math.atan(wide)*degrees,shift:tall*clamp((1-edge/wide)/2,-.165,.135)}
+  const tall=clamp((.82-aspect)/.36,0,1),lift=tall*clamp(up-.37,0,.28),back=tall*.12,tilt=tall*.55,pitch=tilt-driverSeat.pitch
+  const far=(down+lift)*Math.sin(pitch)+(ahead+back)*Math.cos(pitch),wide=Math.max(Math.tan(fov/2/degrees),half/far/aspect)
+  const edge=Math.tan(Math.atan((up-lift)/(glass+back))+pitch-.03)
+  return {lift,back,tilt,fov:2*Math.atan(wide)*degrees,shift:tall*clamp((1-edge/wide)/2,-.25,.135)}
 }

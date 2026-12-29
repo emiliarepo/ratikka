@@ -247,10 +247,11 @@ export class Lens{
       this.head.ride(this.eye,own.model.sections,own.springs,view==='cab'?driver:g.standing?standing:seated,true)
     else this.head.leave()
     // The instruments stay in the picture. The view widens for them as the driver sits down.
-    const cab=view==='cab',seen=cab?upright(aspect,Math.max(wide,sight.least),sights[stock??'M300']):undefined
+    const cab=view==='cab',seen=cab?upright(aspect,Math.max(opts.fov,sight.least),sights[stock??'M300']):undefined
     const sat=1-(j.settling?.movement.left??0)
     if(seen){
       this.eye.position.y+=seen.lift*sat
+      this.eye.translateZ(seen.back*sat)
       this.eye.rotateX(-seen.tilt*sat)
     }
     this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?sight.most:105])
@@ -344,7 +345,7 @@ export class Lens{
     if(mode==='cab'||mode==='saloon'||mode==='aisle'){
       if(!fleet.player)throw Error('Missing camera car')
       const touch=opts.touch&&mobile?.matches
-      const seen=mode==='cab'?upright(innerWidth/innerHeight,opts.fov+(portrait?12:0),sights[g.stock]):undefined
+      const seen=mode==='cab'?upright(innerWidth/innerHeight,opts.fov,sights[g.stock]):undefined
       let vertical=seen?seen.fov+this.wheel*20:fov+5+(portrait?12:0)
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
@@ -360,6 +361,7 @@ export class Lens{
         cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch)
         if(seen){
           cam.position.y+=seen.lift
+          cam.translateZ(seen.back)
           cam.rotateX(-seen.tilt)
         }
         if(mode==='cab')this.passenger.drive(cam,g,fleet.player,turn&&!('cabView' in fleet.player)?fleet.player.sections.length-1:0,dt,opts.reduced)
