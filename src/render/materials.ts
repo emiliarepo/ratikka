@@ -29,8 +29,10 @@ function dressed<M extends Texture>(map:M,srgb:boolean){
 const noise=texture(grit)
 const empty={colour:blank(true),slope:blank(false)}
 const colours=texture(empty.colour) as TextureNode,slopes=texture(empty.slope) as TextureNode
-/** 0 until the scans are on the graphics card. Give it to `steady` with every material that reads them. */
+/** 1 while the scans are on the graphics card, else 0. */
 export const scanned=number(0)
+/** Which scans those are. Give it to `steady` with every material that reads them, because a change of the graphics setting swaps them. */
+export const scanEdition=number(0)
 /** Snow on the ground, for what lies on a street and has no sky of its own. */
 export const lying=number(0)
 export const surfaceWater=number(0)
@@ -131,14 +133,19 @@ export function scanBanks(read:(set:Bank)=>Promise<Maps>,publish:(maps:Maps|unde
   }
 }
 
-let selectScans:ReturnType<typeof scanBanks>|undefined,edition=0
+let edition=0
+/** Hand a pair to every material. The shaders multiply by `scanned`, so a second pair must not count twice. */
+export function showScans(maps:Maps|undefined){
+  colours.value=maps?.colour??empty.colour
+  slopes.value=maps?.slope??empty.slope
+  scanned.value=maps?1:0
+  // A parked material may have missed the intervening frame with no scans.
+  scanEdition.value=maps?++edition:0
+}
+
+let selectScans:ReturnType<typeof scanBanks>|undefined
 export function loadScans(display:Unpacks,note:(step:string)=>void,set:ScanSet){
-  selectScans??=scanBanks(bank=>fetchScans(display,bank),maps=>{
-    colours.value=maps?.colour??empty.colour
-    slopes.value=maps?.slope??empty.slope
-    // A parked material may have missed the intervening frame with no scans.
-    scanned.value=maps?++edition:0
-  })
+  selectScans??=scanBanks(bank=>fetchScans(display,bank),showScans)
   return selectScans(set,note)
 }
 async function fetchScans(display:Unpacks,set:Bank){

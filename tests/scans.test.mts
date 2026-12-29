@@ -77,3 +77,18 @@ test('only the last requested bank appears and every discarded texture is releas
   assert.equal(shown.length,4)
   assert.equal(released.length,8)
 })
+
+test('a change of the graphics setting lays the scans on the walls once, not twice as strong',async()=>{
+  const {scanEdition,scanned,showScans}=await import('../web/render/materials.js')
+  const {Texture}=await import('three')
+  const pair=()=>({colour:new Texture(),slope:new Texture()})
+  showScans(pair())
+  const first=scanEdition.value
+  assert.equal(scanned.value,1)
+  showScans(undefined)
+  assert.equal(scanned.value,0)
+  showScans(pair())
+  assert.equal(scanned.value,1)
+  assert.notEqual(scanEdition.value,first,'a parked material sees that the scans changed')
+  showScans(undefined)
+})
