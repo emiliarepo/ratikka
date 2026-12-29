@@ -173,6 +173,17 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
   assert.equal(pressure(5),0)
 })
 
+test('a siding outside the routes keeps the same winter grooves and no boot prints between them',()=>{
+  const at={x:90,z:70},tiles=new Map([['0_0',tile({rails:[['siding',[[90,3.2,68],[90,3.2,70],[90,3.2,72]]]]},11)]])
+  for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
+  const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
+  for(const n of [-1,0])assert.ok(pressure(n)/255>.021&&pressure(n)<16)
+  assert.equal(pressure(5),0)
+  for(let i=0;i<100&&!wheelTracks(tiles,at,false);i++){}
+  assert.ok(ruts.image.data!.every(v=>v===0))
+})
+
 test('a grass bed keeps two worn shoulders without the joints of a paved track',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   // A concrete joint falls exactly at the middle texel, 13.5 m along the track.

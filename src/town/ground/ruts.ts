@@ -1,4 +1,6 @@
 import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {list} from '../../core/rc.js'
+import {packedRail} from '../track/points/index.js'
 import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
@@ -176,6 +178,24 @@ interface Walks {
 }
 const loaded=new Map<string,{tile?:Tile;doors?:readonly Door[];fronts?:FrontWalk[]}>()
 
+// Junctions and sidings outside the service routes are drawn from tile
+// samples. Clear the same pair of grooves through the snow over them.
+function* junctions(x:number,z:number,radius:number){
+  for(const {tile} of loaded.values()){
+    if(!list(tile?.rails))continue
+    for(const row of tile.rails){
+      if(!packedRail(row))continue
+      const [,points]=row
+      for(let i=1;i<points.length;i++){
+        const [ax,,az]=points[i-1],[bx,,bz]=points[i]
+        if(Math.min(ax,bx)>x+radius||Math.max(ax,bx)<x-radius||
+           Math.min(az,bz)>z+radius||Math.max(az,bz)<z-radius)continue
+        yield {a:{x:ax,z:az},b:{x:bx,z:bz},s:0}
+      }
+    }
+  }
+}
+
 // Follow the normal of a real threshold or the end of a platform out
 // to the trodden pavement. Never continue the path across traffic.
 function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,north:number){
@@ -257,6 +277,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   yield* draw(roads,winter)
   if(winter&&walks)yield* approaches(tiles,walks,west,north)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
+  if(winter)yield* trackWear(true,junctions,x,z,tiles)
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
