@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
 | Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
 | A reused railway bridge keeps the street below it open | `tests/test_rail_passages.py` checks the lower street, the high bank and the track bed beyond the span. `tests/test_retaining_stage.py` checks the last step onto the bridge under a higher road. |
