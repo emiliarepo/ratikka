@@ -7,6 +7,8 @@ export interface Air {
   speed:number
   /** Where the ears are: 0 outside, 1 in a saloon, 2 behind a windscreen. */
   inside:number
+  /** The doors are closed, so nothing high gets in from the street. */
+  shut:boolean
   /** Seconds since the wiper left its rest, or less than none, and how many it needs out and back. */
   wiper:number;sweep:number
 }
@@ -46,7 +48,7 @@ class Side{
     this.traffic=new Drift(noise,.17)
     this.drop=new Low(rate,2600)
   }
-  render(out:Float32Array,{rain,wind,snow,city,leaves}:Air){
+  render(out:Float32Array,{rain,wind,snow,city,leaves,shut}:Air){
     const {noise,rate}=this,dt=BLOCK/rate
     // Gusts come and go. What whistles does so only when they are strong.
     const g=Math.max(0,.55+.38*this.slow.step(dt)+.24*this.blow.step(dt)+.09*this.flicker.step(dt)),blow=wind*g
@@ -63,7 +65,8 @@ class Side{
       if(rain>0){
         // Most drops are small and far away. Now and then a heavy one falls close by.
         const drop=3*this.drop.run(noise.chance(chance)?noise.next()*1.1:0)
-        s+=near*(1.5*this.splash.run(drop)+1.7*this.patter.run(drop))+thick*this.sheet.run(x)*1.2+foliage*2*this.leaf.run(drop)
+        s+=near*1.7*this.patter.run(drop)+foliage*2*this.leaf.run(drop)
+        if(!shut)s+=near*1.5*this.splash.run(drop)+thick*this.sheet.run(x)*1.2
       }
       out[i]=s
     }
@@ -82,6 +85,7 @@ export class Weather{
   private readonly rubber:Band
   private readonly motor:Low
   private readonly soft:readonly [Band,Band]
+  private readonly pane:readonly [Band,Band]
   private readonly veil:Drift
   private phase=0
   private rub=0
@@ -89,6 +93,9 @@ export class Weather{
   private grip=1
   private tone=1
   private flop=0
+  private squeak=0
+  private cry=0
+  private thump=0
   private readonly water:Drift
   private readonly lip:Band
   constructor(private readonly rate:number,private readonly noise:Noise){
@@ -104,6 +111,7 @@ export class Weather{
     this.lip=new Band(rate,330,1.6)
     this.motor=new Low(rate,900)
     this.soft=both(()=>new Band(rate,900,.5))
+    this.pane=[new Band(rate,3100,.9),new Band(rate,3700,.9)]
     this.veil=new Drift(noise,1.1)
   }
   /** What everybody in the street hears. */
@@ -135,31 +143,53 @@ export class Weather{
         this.glass[ear].run(fall,out,db(cab?74:67)*2)
       }
     }
-    if(cab)this.wipe(left,right,wiper<0?1:wiper/sweep,rain>0?60:63)
+    if(!cab)return
+    this.hiss(left,right,rain*(1+.07*v),v)
+    this.wipe(left,right,wiper<0?1:wiper/sweep,rain>0?71:65)
+  }
+  /** Air hisses past the seams of the cab, the more the faster it goes. In the rain the glass right before the face
+   * answers each drop with a small bright tick, and there are so many that they hiss as well. */
+  private hiss(left:Float32Array,right:Float32Array,many:number,v:number){
+    const {noise,pane:[a,b]}=this,chance=Math.min(.06,1900*many/this.rate),drops=db(66)*Math.sqrt(many),wash=Math.hypot(drops,db(56)+db(69)*(v/11)**1.4)*.5
+    for(let i=0;i<BLOCK;i++){
+      const mid=noise.next()*wash+(noise.chance(chance)?noise.next()*3*drops:0),side=noise.next()*wash
+      left[i]+=a.run(mid+side)
+      right[i]+=b.run(mid-side)
+    }
   }
   /** One sweep out and back. No two are alike, for the water under the rubber changes. */
   private wipe(left:Float32Array,right:Float32Array,u:number,level:number){
     const {noise,rate}=this,dt=BLOCK/rate,half=u>=1?0:u<.5?1:2
     if(half!==this.half){
-      // The rubber turns over where the blade turns back.
-      if(this.half)this.flop=noise.between(.4,1)
+      // The rubber turns over where the blade turns back, and the arm knocks against its end.
+      if(this.half){
+        this.flop=noise.between(.6,1)
+        this.thump=0
+      }
       this.half=half
-      this.grip=noise.between(.4,1.1)
-      this.tone=noise.between(.78,1.25)
+      this.grip=noise.between(.5,1.1)
+      this.tone=noise.between(.82,1.2)
+      this.squeak=half&&noise.chance(.7)?noise.between(.3,1):0
     }
     const speed=half?Math.abs(Math.sin(2*Math.PI*u)):0,was=this.rub
     if(!half&&was<1e-4&&this.flop<1e-3)return
-    this.rub+=(speed*this.grip*(1+.6*this.water.step(dt))-was)*ease(dt,.02)
-    this.rubber.to((620+800*speed)*this.tone,1.3)
-    const loud=db(level)*2,whirr=db(47)*(half?1:0),slope=(this.rub-was)/BLOCK,fall=Math.exp(-1/(rate*.016)),turn=(58+9*speed)/rate
+    const water=this.water.step(dt)
+    this.rub+=(speed*this.grip*(1+.6*water)-was)*ease(dt,.02)
+    this.rubber.to((1100+1300*speed)*this.tone,.8)
+    const loud=db(level)*2,whirr=db(47)*(half?1:0),slope=(this.rub-was)/BLOCK,fall=Math.exp(-1/(rate*.022)),turn=(58+9*speed)/rate
+    // Where the glass is nearly dry the rubber sticks and slips, softly and never on one pitch.
+    const cry=db(level-15)*this.squeak*Math.max(0,2*speed-1+.4*water)**2,sing=(690+330*speed+45*water)*this.tone/rate
     let e=was
     for(let i=0;i<BLOCK;i++){
       this.flop*=fall
-      const x=loud*((e+=slope)*this.rubber.run(noise.next())+1.5*this.flop*this.lip.run(noise.next()))+
+      const c=this.cry+=sing,t=this.thump+=(74+50*this.flop)/rate
+      const x=loud*((e+=slope)*this.rubber.run(noise.next())+this.flop*(1.5*this.lip.run(noise.next())+1.3*wave(t)))+cry*(wave(c)+.5*wave(2*c)+.3*wave(3*c))+
         this.motor.run(whirr*(.12*wave(this.phase+=turn)+.5*wave(this.phase*3)+.4*wave(this.phase*7)))
       left[i]+=x
       right[i]+=x*.8
     }
     this.phase%=1
+    this.cry%=1
+    this.thump%=1
   }
 }

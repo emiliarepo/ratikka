@@ -102,7 +102,7 @@ export class Engine{
   private readonly openLeft=new Float32Array(BLOCK)
   private readonly openRight=new Float32Array(BLOCK)
   private readonly nowhere=new Float32Array(BLOCK)
-  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,wiper:-1,sweep:1}
+  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,shut:false,wiper:-1,sweep:1}
   private readonly ear:readonly [Low,Low]
   private volume=0
   private heard=1e-4
@@ -127,7 +127,7 @@ export class Engine{
     this.weather=new Weather(rate,new Noise(4177))
     this.hall=new Hall(rate,street)
     this.room=new Hall(rate,cabin)
-    this.room.to(.16,3200)
+    this.room.to(.07,3200)
     this.shell=new Shell(rate)
     this.ear=[new Low(rate,260),new Low(rate,260)]
   }
@@ -259,6 +259,7 @@ export class Engine{
     air.rain=w[W.rain]<.01?0:w[W.rain]
     air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.speed=w[W.speed]
     air.inside=Math.round(w[W.inside])
+    air.shut=inside>.98&&w[W.muffle]<900
     air.wiper=this.wiper
     air.sweep=this.now[W.sweep]
     if(this.wiper>=0)this.wiper+=dt
@@ -300,7 +301,8 @@ export class Engine{
     const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?-.55:-.4)))
     this.adapt+=(aim-this.adapt)*ease(dt,.6)
     const was=this.volume
-    this.volume+=(goal*this.adapt-was)*ease(dt,goal>0?.03:.006)
+    // Glass and steel keep the street out of the cab, and whoever drives leans in to hear the machine.
+    this.volume+=(goal*this.adapt*(1+.6*unit(this.w[W.inside]-1))-was)*ease(dt,goal>0?.03:.006)
     if(goal<=0&&this.volume<1e-4)this.volume=0
     const step=(this.volume-was)/BLOCK
     let v=was

@@ -21,7 +21,7 @@ interface Nature {
   /** What a wheel sings at when it slips in a bend. */
   squeal:readonly number[]
   drive?:Drive
-  /** Teeth that meet in a second for each m/s. */
+  /** Teeth that meet in a second for each m/s, and how loud they are. */
   mesh:number;growl:number
   fan:readonly [hum:number,air:number,level:number]
   /** Brakes and doors run on air. */
@@ -38,19 +38,19 @@ const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,
   [1640*hz,2.6+2*tone,.64],[2380*hz,2.8+3*tone,.74],[3420*hz,3+4*tone,.74],[4900*hz,3+3*tone,.7],[7100*hz,2.5,.62]]
 const artic:Nature={rail:street(1,1),roll:1,squeal:[1240,1910,2740,3980],
   drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:86,body:1650,buzz:0},
-  mesh:53,growl:.5,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
+  mesh:53,growl:1,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
 const train:Nature={rail:[[44,4,.25],[83,4,.3],[205,2.4,.4],[410,2.6,.7],[690,3,1],[980,3.2,1.05],[1480,3,1],[2120,6,1.05],[3050,8,1.1],[4400,7,1.1],[6600,3,1]],roll:1.25,
   squeal:[1120,2240,3600,5100],drive:{turn:3.1,free:1480,until:30,steps:[[27,52],[15,80],[9,130]],level:84,body:1900,buzz:0},
-  mesh:41,growl:.4,fan:[148,520,1.3],air:true,rattle:.3,pump:21,chime:'soft'}
+  mesh:41,growl:.9,fan:[148,520,1.3],air:true,rattle:.3,pump:21,chime:'soft'}
 /** Each kind of vehicle has a voice of its own. */
 export const natures={
   x54:artic,
-  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:.35,fan:[205,760,.9],pump:27,
+  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:.8,fan:[205,760,.9],pump:27,
     drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:87,body:2300,buzz:0}},
-  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.1,fan:[236,900,1.25],air:true,pump:18.6,
+  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.6,fan:[236,900,1.25],air:true,pump:18.6,
     drive:{turn:9,free:302,until:400,steps:[],level:82,body:880,buzz:1},chime:'bell'},
   sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[960,1490,2260,3390],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none'},
-  sm2:{...train,roll:1.5,mesh:36,growl:1.3,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:76,body:300,buzz:1}},
+  sm2:{...train,roll:1.5,mesh:36,growl:1.6,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:76,body:300,buzz:1}},
   sm4:{...train,drive:{turn:3.4,free:640,until:18,steps:[[33,30],[21,52],[11,90],[5,170]],level:86,body:1200,buzz:.15}},
   sm5:train,
   sm7:{...train,roll:1.1,rattle:.2,fan:[163,560,1.1],drive:{turn:3.2,free:2000,until:36,steps:[[45,55],[27,85]],level:83,body:2400,buzz:0}},
@@ -159,6 +159,8 @@ class Truck{
   }
 }
 
+/** Slots in a motor that pass a pole in one electric turn. */
+const SLOTS=22
 const PARTIALS=4
 /** A bogie in a bend. Its wheels are dragged sideways, and now and then one of them sticks and slips at the pitch of
  * one of its modes. The flange that rubs along the rail hisses far above that. Both come and go with every few metres
@@ -266,6 +268,7 @@ export class Tram{
   private stage=-1
   private gap=0
   private mesh=0
+  private slot=0
   private blade=0
   private hum=0
   private stroke=0
@@ -345,7 +348,7 @@ export class Tram{
     const engaged=m.power>(this.engaged?.04:.12)
     if(engaged!==this.engaged){
       this.engaged=engaged
-      const old=nature.growl>1
+      const old=!!nature.drive?.buzz||!nature.drive
       hits.add({hz:old?1350:2300,q:2.2,level:db(old?79:71),seconds:.035,attack:.0008})
       hits.add({hz:old?190:310,end:old?120:240,level:db(old?77:69),seconds:.07,delay:.002,attack:.001})
     }
@@ -396,11 +399,11 @@ export class Tram{
     for(const part of parts)part.fill(0)
     const [front,middle,rear,body]=parts
     for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
-    this.motors(m.far?front:middle,front,rear,nature,m,v,dt)
+    this.motors(m.far?front:middle,front,rear,body,nature,m,v,dt)
     // The fans on the roof never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(m.indoor?72:86)*level*(1+.12*lazy),tone=loud*.035
+    const loud=db(m.indoor?72:86)*level*(1+.12*lazy),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
@@ -414,9 +417,10 @@ export class Tram{
     this.panels.run(this.jolt,middle,db(92))
     return parts
   }
-  /** The switching of the current, the field that it makes and the teeth that carry it to the wheels. */
-  private motors(out:Float32Array,front:Float32Array,rear:Float32Array,nature:Nature,m:Motion,v:number,dt:number){
-    const {rate}=this,{drive}=nature,pull=Math.max(m.power,m.brake*.8*ramp(v,1,2.6))
+  /** The switching of the current, the field that it makes and the teeth that carry it to the wheels. The switching is
+   * loud while the car starts. From there on teeth and motors tell the speed: their pitch climbs and falls with the wheels. */
+  private motors(out:Float32Array,front:Float32Array,rear:Float32Array,body:Float32Array,nature:Nature,m:Motion,v:number,dt:number){
+    const {rate}=this,{drive}=nature,pull=Math.max(m.power,m.brake*.8*ramp(v,1,2.6)),drift=this.wander.step(dt)
     const was=this.torque
     let now=was+(pull-was)*ease(dt,.07)
     if(drive){
@@ -433,13 +437,13 @@ export class Tram{
         this.stage=stage
       }
       if(this.gap>0){this.gap-=dt;now=was+(pull*.25-was)*ease(dt,.012)}
-      const pulses=stage?drive.steps[stage-1][0]:0,loose=1+.04*this.wander.step(dt)+.02*this.jitter.step(dt)
+      const pulses=stage?drive.steps[stage-1][0]:0,loose=1+.04*drift+.02*this.jitter.step(dt)
       // It climbs a little as the car gathers speed. A pitch that stands still for seconds wears an ear out.
       const hz=pulses?pulses*turn:drive.free*(.8+.2*Math.min(1,turn/drive.until))*loose
       const sing=(hz:number)=>.35+1/(1+((hz-drive.body)/(drive.body*.28))**2)
-      const loud=db(drive.level)*(m.far?1.2:1),a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
+      const starts=1-ramp(v,4.5,8.5),loud=db(drive.level)*(m.far?1.2:1)*starts,a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
       const slope=(now-was)/BLOCK,buzz=drive.buzz*loud*.5
-      if(now>.004||was>.004){
+      if(starts&&(now>.004||was>.004)){
         let e=was
         for(let i=0;i<BLOCK;i++){
           const f=this.field+=turn/rate,p=pulses?pulses*f:(this.carrier+=hz/rate)
@@ -458,16 +462,21 @@ export class Tram{
     this.torque=now
     const roll=ramp(v,.2,3)*unit(v/14)
     if(roll>.001){
-      const loud=db(66)*nature.growl*roll*(.35+.65*now),step=nature.mesh*v/rate,spin=v/1.86/rate
+      const loud=db(78)*nature.growl*roll*(.5+.5*now),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
+      // What is high whistles soon, so it stays behind.
+      const dull=(step:number)=>1/(1+(step*rate/1300)**2),twice=.8*dull(2*step),thrice=.35*dull(3*step),pulled=(.3+.7*now)*dull(notch)*(drive?.9:0),steel=m.indoor?1:0
       for(let i=0;i<BLOCK;i++){
-        const p=this.mesh+=step,w=this.hum+=spin
+        const p=this.mesh+=step,w=this.hum+=spin,s=this.slot+=notch
         // Worn teeth and shafts out of true make it waver with each turn.
-        const x=loud*(1+.16*wave(w*6))*(wave(p+.05*wave(w*6))+.5*wave(2*p)+.24*wave(3*p)+.4*wave(p*.5))
+        const worn=wave(w*6),x=loud*(1+.16*worn)*(wave(p+.05*worn)+twice*wave(2*p)+thrice*wave(3*p)+.3*wave(p*.5)+pulled*wave(s+.08*worn))
         front[i]+=x*.6
         out[i]+=x*.6
         rear[i]+=x*.6
+        // Steel carries it from the axles into the car.
+        body[i]+=x*steel
       }
       this.mesh%=2
+      this.slot%=1
       this.hum%=1
     }
   }
