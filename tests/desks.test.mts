@@ -7,7 +7,7 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElem
 const {Cab,lookThrough}=await import('../web/vehicles/desk/parts.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroCab}=await import('../web/vehicles/m300/console.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
-const {createValmet}=await import('../web/vehicles/valmet/index.js')
+const {createValmet}=await import('../web/vehicles/valmet/index.js'),{pubCab}=await import('../web/vehicles/sparakoff/console.js')
 const {gauge}=await import('../web/vehicles/desk/dials.js'),{screens}=await import('../web/vehicles/desk/screens.js')
 
 function cabOf(group:Object3D){
@@ -27,9 +27,9 @@ const desks:Record<string,{cab:()=>InstanceType<typeof Cab>;has:Record<string,nu
   Sm4:{cab:()=>train('sm4'),has:{screen:2,dial:3,gauge:1,button:8,key:11,knob:5,switch:3,slide:3,lock:1,tablet:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1}},
   Sm5:{cab:()=>train('sm5'),has:{screen:6,dial:3,key:44,switch:3,knob:2,lock:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1,timetable:1}},
   Sm7:{cab:()=>train('sm7'),has:{screen:4,key:23,button:9,lamp:4,knob:1,lever:1,emergency:1,handset:1,microphone:1,timetable:1}},
-  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
-  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
-  Valmet:{cab:()=>cabOf(createValmet().group),has:{button:2,knob:2,emergency:1}}
+  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:28,button:10,knob:6,lock:1,lever:1,emergency:1,handset:1,sheet:1}},
+  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:28,button:10,knob:6,lock:1,lever:1,emergency:1,handset:1,sheet:1}},
+  Valmet:{cab:()=>cabOf(createValmet().group),has:{button:2,knob:4,paddle:4,emergency:1,sheet:1}}
 }
 /** The controls that move with the vehicle, on every desk. */
 const moving=['bell','doors','emergency','lever','reverse'] as const
@@ -95,5 +95,34 @@ test('a driver’s arm lies on every lever while the eye is in the cab, in a sle
     assert.ok(volume>.003&&volume<.01,`${name}: a sleeve of ${volume*1000} litres`)
     lookThrough(null)
     assert.equal(shown(),undefined,`${name}: the arm stays behind`)
+  }
+})
+
+test('on a phone held upright the lever stands beside the knees with the hand on it, and it goes back',()=>{
+  for(const make of [()=>createTram().group,()=>createX34().group,pubCab]){
+    const cab=make(),desk=cab instanceof Cab?cab:cabOf(cab),lever=desk.parts.find(part=>part.action==='lever')
+    assert.ok(lever)
+    const {position,normal}=desk.geometry.attributes,wide=[position.array.slice(),normal.array.slice()],middle=()=>lever.bounds.getCenter(new Vector3())
+    const aside=desk.material.aside.x,far=Math.abs(middle().x-aside)
+    lookThrough(desk,390/844)
+    const at=middle(),arm=desk.children.find(o=>o.name==='Arm')
+    assert.ok(Math.abs(at.x-aside)<.38&&at.z>1&&at.z<1.2&&at.y<1.4,`the lever stands at ${at.toArray()}`)
+    // The wheel of the pub tram has no hand on it.
+    assert.equal(!!arm,!!lever.grip)
+    if(arm instanceof Mesh){
+      const hand=()=>{
+        arm.geometry.computeBoundingBox()
+        return arm.geometry.boundingBox??assert.fail()
+      }
+      const {z}=hand().min
+      assert.ok(hand().containsPoint(new Vector3(...lever.grip??[])),'no hand on the lever')
+      desk.follow(1,false)
+      assert.ok(hand().min.z<z-.02,'pushed for power the hand goes ahead')
+    }
+    desk.follow(0,false)
+    lookThrough(desk,16/9)
+    assert.ok(Math.abs(Math.abs(middle().x-aside)-far)<1e-6)
+    for(const [i,{array}] of [position,normal].entries())for(let k=0;k<array.length;k++)assert.ok(Math.abs(array[k]-wide[i][k])<1e-5)
+    lookThrough(null)
   }
 })

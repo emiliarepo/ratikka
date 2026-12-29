@@ -1,8 +1,12 @@
-import {heater,moulding,brushing,tread,paneLight} from '../saloon/wear.js'
+import {mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
+import {lampCover} from '../saloon/beams.js'
+import {evenRows,windowFrom} from '../saloon/window.js'
+import {ceiling as panels,heater,moulding,brushing,scratched,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {grain} from '../../render/gpu/grain.js'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
 import {seen,type Shape} from '../../render/gpu/lit.js'
 import {ink,painted} from '../../render/dress.js'
@@ -11,7 +15,7 @@ type Paint=Node<'vec3'>
 const at=positionGeometry,facing=attribute<'vec3'>('normal','vec3')
 const localEye=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
 
-/** Metres along the line of the car with the eye in it, and how dark the bore around it is. */
+/** Metres along the line of the car with the eye in its saloon, and how dark it is around that car. */
 export const tunnel=pair()
 
 // From a pane on the outside of the car to an eye out there, else nothing.
@@ -36,9 +40,20 @@ const outer=seen(sum=>{
   sum.assign(select(fromOutside,sum.mul(smoothstep(-.06,.02,rise.negate()).add(.5)).add(skyline),sum.add(paneLight)))
 })
 
+const sill=float(1.85)
+const inner=seen(sum=>{
+  If(fromOutside.not().and(place.x.abs().greaterThan(1.49)),()=>{
+    const film=windowFrom({...mirror,place,sight,sill,lintel:float(2.8),wall,dark:tunnel.y,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),
+      seats:evenRows(vec3(1.62,.24,.16),seatInk,.95,sill)}).toVar()
+    sum.assign(film.xyz)
+    diffuseColor.a.assign(film.w)
+  })
+})
+
 export const glassShape:Shape=light=>{
   stationLit(light)
   outer(light)
+  inner(light)
 }
 
 const saloonShade=(()=>{
@@ -58,18 +73,25 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const open=smoothstep(.26,.8,x).oneMinus()
   const highlight=smoothstep(.01,.59,mirroredStrip.abs().sub(1.01).abs()).oneMinus()
   const floor=base.mul(tread).mul(open.mul(.51).add(.33)).add(vec3(.092,.083,.066).mul(open).mul(highlight).mul(lamp))
-  const ceiling=base.mul(x.mul(.26).add(.48))
+  const ceiling=base.mul(x.mul(.26).add(.48)).mul(panels(float(3.2),1.46))
     .add(vec3(.36,.34,.3).mul(lamp).mul(smoothstep(0,.076,x.sub(.46).abs()).oneMinus()))
-  const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7)))
+  const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7))).mul(scuffs(float(1.1),.6)).mul(panels(float(3.2),1.46))
   const seat=smoothstep(.34,.52,wall.r.sub(wall.g)),steel=smoothstep(.18,.36,wall.g).mul(step(wall.r,wall.b))
   const stripX=spot.x.add(reflected.x.mul(y.sub(3.19).negate()).div(reflected.y.max(.035)))
-  const light=smoothstep(.02,.23,stripX.abs().sub(1.01).abs()).oneMinus()
+  const strip=stripX.abs().sub(1.01).abs(),light=smoothstep(.02,.23,strip).oneMinus()
   const edge=smoothstep(.015,.22,reflected.z.sub(.54).abs()).oneMinus()
-  const polished=wall.mul(select(seat.greaterThan(.1),moulding,select(steel.greaterThan(.1),brushing,1))).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(seat.add(steel)))
+  const metal=wall.mul(select(steel.greaterThan(.1),brushing,1)).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(steel))
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
+  // Years of coats have dulled the shells. A lamp is only a haze on them, scratches show pale, and the edges have worn down.
+  const haze=lamp.mul(smoothstep(0,.62,strip).oneMinus()).mul(.085)
+  const cloudy=grain(vec2(spot.z.add(spot.x).mul(5.3),y.mul(7.1))),chafed=grain(vec2(spot.z.add(spot.x).mul(31),y.mul(43)))
+  const edges=smoothstep(2.112,2.15,y).max(smoothstep(.535,.565,x).oneMinus().mul(facing.x.abs().oneMinus())).mul(chafed.mul(.9).add(.35)).clamp(0,1)
+  const pale=scratched.mul(.2).add(cloudy.mul(.06)).add(edges.mul(.42))
+  const shell=mix(wall.mul(moulding),vec3(.86,.44,.31).mul(wall.r),pale).add(haze).add(edge.mul(.03))
+  const polished=mix(metal,shell,seat)
   const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
-      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
+      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base.mul(select(y.greaterThan(3.177).and(y.lessThan(3.212)),lampCover(vec3(1.01,.125,99)),1))))).toVar()
   If(x.sub(1.454).abs().lessThan(.002).and(y.lessThan(1.79)),()=>{
     colour.mulAssign(heater(1.105,.679,1.4))
   })
@@ -86,14 +108,3 @@ export const litLining=(()=>{
   const glow=shaded.add(.13).mul(vec3(.38,.24,.12)).mul(tunnel.y.mul(spill))
   return lining(select(inside,shaded.add(glow),shaded))
 })()
-
-// Where the pane mirrors the ceiling strips (|x| = 1.01, y = 3.19).
-const gap=at.x.sub(localEye.x).abs()
-const strips=float(3.19).sub(localEye.y).mul(gap).div(gap.add(vec2(.521,2.541)))
-const inPane=varying(select(at.x.abs().greaterThan(1.52).and(at.z.greaterThan(-8.1)),vec2(at.y.sub(localEye.y)).sub(strips),vec2(1)))
-/** The panes from inside, against a dark bore. */
-export const litPanes=seen(sum=>{
-  const near=inPane.abs()
-  const strip=vec2(smoothstep(.025,.085,near.x).oneMinus(),smoothstep(.004,.018,near.y).oneMinus())
-  sum.addAssign(paneLight.add(vec3(.9,.97,1).mul(tunnel.y.mul(dot(strip,vec2(.14,.1))))))
-})

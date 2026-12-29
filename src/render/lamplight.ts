@@ -5,7 +5,7 @@ import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,c
 import type {Display} from './gpu/display.js'
 import {SheenMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
-import {darkCab,lampPool,overhead,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
+import {darkCar,lampPool,overhead,passBy,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
@@ -249,7 +249,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   /** Draw the pools around the eye. Call it outside other passes. */
   function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){
     const eye=camera.position
-    if((ctx.below??0)<=.99)darkCab()
+    darkCar(ctx.below)
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true
@@ -267,6 +267,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       if(angle===undefined){
         if(ctx.cabin?.front)overhead(eye,x,y,z,reach,watt,g<r*.5)
+        else if(ctx.cabin)passBy(eye,x,y,z,watt)
         axes.setXYZW(count,reach,0,0,reach)
         place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
       }else{
