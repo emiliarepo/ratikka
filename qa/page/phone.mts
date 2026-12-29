@@ -4,6 +4,8 @@ export interface Look {
   /** The page we marked is still the same one. */
   here:boolean
   url:string;graphics:string;loading:boolean;problem:string;menu:boolean;riding:boolean;map:boolean;saved:boolean;rate:string;view:string
+  /** Points of the picture, as width × height. */
+  size:string
   errors:string[];gaps:number[]
   /** Every wait of more than 50 ms: when it began, how long it was and how much of it was script. */
   waits:Wait[]
@@ -62,6 +64,7 @@ export function look(mark:string,take:boolean):Look{
     loading:shown('#load'),problem:shown('#problem')?document.getElementById('reason')?.textContent??'no reason given':'',
     menu:shown('#journeys [data-do="trip"]'),riding:shown('#hud'),map:shown('#screen'),saved:shown('#journeys [data-do="continue"]'),
     rate:document.getElementById('rate')?.textContent??'',view:document.getElementById('hud')?.dataset.view??'',
+    size:(({width,height})=>width+' × '+height)(document.getElementById('world') as HTMLCanvasElement),
     errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],
     now:read('trace') as Report|null,past:Array.isArray(past)?past as Report[]:[]}
 }

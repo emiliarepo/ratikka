@@ -788,7 +788,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let openingAge=0
   function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
-  let adaptive=false,paced=''
+  let adaptive=false,paced='',sharper:number|undefined
   /** Real stone. It comes after the first picture, so that no start waits for it. */
   let started=false
   function fetchScans(){
@@ -818,6 +818,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const chosen=[adaptive,level.shadows].join()
     if(chosen!==paced)cadence.reset(level.shadows)
     paced=chosen
+    sharper=undefined
     const shadowRes=level.shadowSize
     display.setPixelRatio(drawingRatio(level,devicePixelRatio,px,cadence.ratio))
     display.setSize(innerWidth,innerHeight,false)
@@ -1194,8 +1195,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(settle.busy&&!inMetro)return
     if(story&&told<5&&++told<5)story.step('picture '+told)
     if(adaptive){
-      const ratio=cadence.sample(dt,false)
-      if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+      const ratio=cadence.sample(dt,false,game.rate<=1&&!city.busy)
+      if(ratio!==undefined){
+        sharper=ratio
+        display.queue?.drain()
+      }
+      // The card keeps the old picture until it has drawn with it. Both at once are 90 MB, and Safari ends a page for less.
+      if(sharper!==undefined&&display.queue?.empty!==false){
+        display.setDrawingBufferSize(innerWidth,innerHeight,sharper)
+        sharper=undefined
+      }
     }
 
     display.beginFrame()
