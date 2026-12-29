@@ -68,7 +68,8 @@ export class Survey{
       let d=STEP,top=0
       for(;d<=FAR;d+=STEP)if((top=roofs.at(eye.x+x*d,eye.z+z*d)-eye.y)>1)break
       const hit=d<=FAR
-      gaps[i]=hit?d-STEP/2:FAR
+      while(hit&&d>1&&roofs.at(eye.x+x*(d-1),eye.z+z*(d-1))-eye.y>1)d--
+      gaps[i]=hit?d-.5:FAR
       tops[i]=hit?Math.min(40,top):0
       area+=gaps[i]**2*turn/2
       if(hit){sides+=gaps[i]*turn*tops[i];high+=tops[i];hits++}else open+=gaps[i]*turn
@@ -83,19 +84,20 @@ export class Survey{
     this.hung(eye)
     room.dull=5400-2400*room.leaves
   }
-  /** The nearest walls on different sides give the first echoes. */
+  /** A wall sends a sound back where it faces the ears, and there it is nearer than to both sides of that. */
   private face(){
-    const {gaps,tops,walls}=this
+    const {gaps,tops,walls}=this,gap=(i:number)=>gaps[(i+RAYS)%RAYS]
     walls.length=0
-    const taken=new Set<number>()
-    while(walls.length<WALLS){
-      let best=-1
-      for(let i=0;i<RAYS;i++)if(!taken.has(i)&&tops[i]&&(best<0||gaps[i]<gaps[best]))best=i
-      if(best<0)break
-      for(let i=-3;i<=3;i++)taken.add((best+i+RAYS)%RAYS)
-      const angle=best*2*Math.PI/RAYS
-      walls.push({x:Math.sin(angle),y:0,z:-Math.cos(angle),gap:gaps[best],share:.8*Math.min(1,tops[best]/6)})
+    for(let i=0;i<RAYS;i++){
+      if(!tops[i]||gap(i-1)<=gap(i))continue
+      let end=i
+      while(end<i+RAYS/2&&gap(end+1)===gap(i))end++
+      if(gap(end+1)<gap(i))continue
+      const angle=(i+end)*Math.PI/RAYS
+      walls.push({x:Math.sin(angle),y:0,z:-Math.cos(angle),gap:gaps[i],share:.8*Math.min(1,tops[i]/6)})
     }
+    walls.sort((a,b)=>a.gap-b.gap)
+    if(walls.length>WALLS)walls.length=WALLS
     // A wall keeps its number while the head turns.
     walls.sort((a,b)=>Math.atan2(a.x,a.z)-Math.atan2(b.x,b.z))
   }

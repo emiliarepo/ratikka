@@ -9,6 +9,13 @@ import {Voice} from './voice.js'
 import {Weather,type Air} from './weather.js'
 
 const TRAMS=3
+/** Bends whatever comes near full scale back below it. */
+function soften(x:Float32Array){
+  for(let i=0;i<x.length;i++){
+    const a=Math.abs(x[i])
+    if(a>.6)x[i]=Math.sign(x[i])*(.6+.38*Math.tanh((a-.6)/.38))
+  }
+}
 /** One place for a sound. It keeps everything it has needed so far, so that a street full of cars asks for no memory. */
 class Slot{
   id=0;kind=0
@@ -286,7 +293,13 @@ export class Engine{
       left[i]*=v
       right[i]*=v
     }
+    soften(left)
+    soften(right)
     if(this.turned)return
-    for(const s of straight){v=was;for(let i=0;i<BLOCK;i++)s[i]*=v+=step}
+    for(const s of straight){
+      v=was
+      for(let i=0;i<BLOCK;i++)s[i]*=v+=step
+      soften(s)
+    }
   }
 }

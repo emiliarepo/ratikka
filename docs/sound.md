@@ -10,30 +10,50 @@ Open **Settings → Sound** to adjust **Master volume**, **Tram and city**, **Sp
 
 ## Soundscape integration
 
-Import `createSoundscape` from [the soundscape module](../src/audio/index.ts). Create one instance per simulation. Call `update` with a complete frame even before starting, then call `await sound.start()` directly from a click or key handler. Bind `sound.bell()` to a press. Call `suspend()` when pausing, `resume()` on return and `dispose()` on teardown. These methods can be awaited. A disposed instance stays closed. Muting fades the master and skips new impacts, while suspension freezes the audio clock too.
+Import `createSoundscape` from [the soundscape module](../src/audio/index.ts) and create one instance per simulation. Pass `true` as the second argument on a phone. Call `update` in every step, also before starting, then call `await sound.start()` directly from a click or key handler. Bind `sound.bell()` to a press. Call `suspend()` when pausing, `resume()` on return and `dispose()` on teardown. These methods can be awaited. A disposed instance stays closed. Muting fades to silence and stops the synthesis, while suspension freezes the audio clock too.
 
-```js
-sound.update({
-  stock, time, dt, view, speed, traction, brake, curvature, doors, footfall, running, distance,
-  bridge, weather, hour, wind, volume, muted, watery, city
-});
-```
+[`SoundFrame`](../src/audio/frame.ts) lists what a step says. Use simulation seconds, signed speed in m/s, the foot that lands in this frame (−1 left, 1 right, 0 none), signed curvature in rad/m, signed traction in [−1, 1] and local hour in [0, 24]. Brake, door progress, wind, volume and city density range from zero to one. `placed` holds everything around the ears, `room` how the street answers, and `floor` what lies under the shoes. Without `placed` only the tram of the frame sounds, straight ahead.
 
-Use simulation seconds, signed speed in m/s, the foot that lands in this frame (−1 left, 1 right, 0 none), signed curvature in rad/m, signed traction in [−1, 1], horizontal tram distance in metres and local hour in [0, 24]. Brake, door progress, wind, volume, waterfront exposure and city density range from zero to one. Bridge and mute are booleans. Views are cab, saloon, exterior and walk. Metro stations have a mix of their own in `src/audio/metro/`; its `step` plays the same footsteps on a hard floor, with the echo of the hall. Rain adds a stereo bed and scattered drops. Snow softens street noise and changes shoe contact. Overcast and clear share dry acoustics.
+Metro stations have a mix of their own in `src/audio/metro/`. Its `step` plays footsteps on a hard floor with the echo of the hall.
 
-## Sound design and provenance
+## How the street is heard
 
-The client synthesizes tram and street effects with oscillators, filtered seeded noise and short envelopes. It loads the [music](#music) and [speech clips](#when-speech-plays) as MP3s on demand. The effects and speech have separate gain controls.
+Everything is synthesized in our own code, without recordings.
 
-[Škoda's X54 sheet](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-JOKERI_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf) and [environmental declaration](https://admin.skodagroup.com/wp-content/uploads/2024/01/Tram-forctiry-smart-artic-X54-EPD-Document.pdf) describe the pivoting bogies and eight-axle arrangement. The paired wheel impacts suggest the nearest bogie. Their spacing and the occasional rail discontinuities are estimates. The electric drive draws on [Škoda's Artic description](https://www.skodagroup.com/reference/artic-helsinki) of regenerative braking. Two synthesized switching bands crossfade at 4.1–6.4 m/s, shift under braking and fade out on coast, leaving gear mesh and rail noise. Frequencies, switch points, chime sequences and bell modes are artistic choices. No measured X54 spectra or calibrated sound levels were available.
+| Part | Where | What it does |
+| --- | --- | --- |
+| Ears | [src/scene/ears](../src/scene/ears/index.ts) | Finds what sounds around the camera, what houses hide and how the walls answer |
+| Packer | [pack.ts](../src/audio/pack.ts) | Gives the loudest sounds a place each, and writes a step as one row of numbers |
+| Engine | [engine](../src/audio/engine/engine.ts) | Makes the sound, 128 samples at a time, in a thread of its own (an AudioWorklet) |
+| Host | [street.ts](../src/audio/street.ts) | Starts the thread and turns each sound to its side |
 
-The cab filters wheel and street noise more strongly than the saloon. Opening doors admits more street sound. Exterior distance reduces vehicle level and treble independently of local ambience. Stereo placement suggests the door side, curve, footsteps and gulls. The interface supplies no listener bearing, so the tram stays centred outdoors. The closing cue starts with motion because the input has no advance close request.
+A computer keeps 16 sounds apart, and the browser turns each one to its side as a head would hear it (HRTF). A phone keeps 10, and the engine turns them itself by delay and shade. The engine asks for no memory while it runs, and it runs in Node as well, so tests and offline renders need no browser. If the thread does not start, speech and music go on without it.
 
-A [maintenance car](vehicles.md#maintenance-cars) has five voices of its own for motors, wheels and the brush, stones or pump. They are made when the first car comes within 150 m. Distance and stereo position follow the camera. All are synthesized and no recording was used as a measure.
+Every sound travels at the speed of sound, so it arrives late and its pitch falls as it passes. It gets softer with distance and duller through the air. Houses between it and the ears take 15 dB and nearly all above 700 Hz, read from the same roof heights that the renderer uses to skip what they hide.
+
+[The survey](../src/scene/ears/survey.ts) sends 24 rays from the ears to the walls up to three times a second. The nearest walls that face the ears each send back one echo. The tail comes from the room that the rays found: its area and height, the sky and the open ends that swallow sound, and walls that return 94% of it. A 14 m wide street rings for about two seconds, a square less loudly and a park hardly at all. Tunnels and halls have fixed values. In a car the street comes through the shell, 21 dB softer and dull above 640 Hz in the cab, until the doors open.
+
+Rules place what the city has no data for: fans and rain pipes on walls, birds in trees, front doors, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
+
+### Trams
+
+Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed and peaks between 500 and 1000 Hz, as [measured on embedded tram track](https://eprints.soton.ac.uk/440880). Joints and points are hit by one wheelset after the other, at the place of its bogie under the car.
+
+Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it.
+
+The current of the motors is switched at a fixed pitch while the tram starts. From a certain speed the pitch follows the motor in steps, as traction inverters do. Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
+
+### Traffic, weather and people
+
+Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [wet road](https://www.trl.co.uk/uploads/trl/documents/LR601.pdf) it gains most above 1 kHz. Some cars and buses are electric and hum below 25 km/h. Rain is made of single drops on stone, leaves, glass and tin. Wind whistles only in strong gusts. Snow dampens the street and its echo. Steps have a heel, a sole and the grit of the floor. Talk has the rhythm and vowels of speech and no words.
+
+### Checks and costs
+
+@@MEASURED@@
 
 The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer loads one stereo loop on approach. Treble and volume fall with distance. Leaving the 145 m radius stops playback and releases the buffer. No rave music loads at startup.
 
-The hiss of water on hot stones, the gull, its beak on the glass and its gulp are synthesized from oscillators and seeded noise in [`src/audio/index.ts`](../src/audio/index.ts). They are our own work and nothing was recorded or sampled.
+The hiss of water on hot stones, the gull, its beak on the glass and its gulp are tones and bands of noise in [`antics.ts`](../src/audio/antics.ts). They are our own work and nothing was recorded or sampled.
 
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.
 

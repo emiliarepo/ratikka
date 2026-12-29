@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Axles} from '../web/audio/axles.js'
+import {Engine} from '../web/audio/engine/engine.js'
+import {machines} from '../web/audio/engine/tram.js'
+import {Packer,ownTram} from '../web/audio/pack.js'
+import type {Placed,SoundFrame} from '../web/audio/index.js'
+import {createRoofs,shade,Survey} from '../web/scene/ears/survey.js'
+
+const RATE=48000,HZ=30
+/** Runs the engine as a phone does, and gives both ears. */
+function hear(seconds:number,at:(t:number)=>SoundFrame){
+  const engine=new Engine(RATE,true),packer=new Packer(10),n=Math.floor(seconds*RATE/128),left=new Float32Array(n*128),right=new Float32Array(n*128)
+  let steps=0
+  for(let b=0;b<n;b++){
+    if(b*128/RATE>=steps/HZ){const t=steps++/HZ;engine.take(packer.pack({dt:1/HZ,time:t,...at(t)}))}
+    engine.render()
+    left.set(engine.left,b*128)
+    right.set(engine.right,b*128)
+  }
+  return {left,right}
+}
+const level=(x:Float32Array,a=0,b=x.length/RATE)=>10*Math.log10(x.subarray(a*RATE,b*RATE).reduce((sum,v)=>sum+v*v,0)/((b-a)*RATE)+1e-14)
+const car=(x:number,z:number,speed:number):Placed=>({id:1,kind:'road',type:'car',x,y:-1.2,z,gain:1,cut:2e4,speed,seed:3})
+
+test('every vehicle starts, runs and stops without clipping or a broken number',()=>{
+  for(const stock of machines){
+    const {left}=hear(9,t=>({stock,view:'exterior',distance:5,speed:Math.max(0,Math.min(12,t*3,(8-t)*6)),traction:t<4?1:0,brake:t>6?.9:0,curvature:t>4&&t<6?.03:0,doors:t>8.2?Math.min(1,(t-8.2)*2):0}))
+    let peak=0
+    for(const v of left){assert.ok(Number.isFinite(v),stock);peak=Math.max(peak,Math.abs(v))}
+    assert.ok(peak<1,`${stock} ${peak}`)
+    assert.ok(level(left,4,5)>level(left,0,.3)+8,stock)
+  }
+})
+test('mute is silence at once',()=>{
+  const {left,right}=hear(2,t=>({view:'cab',speed:12,traction:1,muted:t>=1}))
+  assert.ok(level(left,.5,1)>-60)
+  assert.equal(Math.max(...left.subarray(1.2*RATE),...right.subarray(1.2*RATE)),0)
+})
+test('a passing car comes from one side and leaves on the other',()=>{
+  const {left,right}=hear(8,t=>({view:'walk',placed:[car(-44+11*t,4,11)]}))
+  assert.ok(level(left,2,3)>level(right,2,3)+3)
+  assert.ok(level(right,5,6)>level(left,5,6)+3)
+  assert.ok(level(left,3.6,4.4)>level(left,.5,1.3)+8)
+})
+test('a joint is met by one bogie after the other, both ways',()=>{
+  const bed={visit(from:number,to:number,meet:(knock:{s:number;bend:number})=>void){if(from<100&&to>=100)meet({s:100,bend:.01})}}
+  for(const facing of [1,-1] as const){
+    const axles=new Axles(),hits:number[]=[]
+    for(let i=0;i<600;i++)for(const row of axles.step('x54',80+facing*0+i*.1,10,facing,bed))for(let j=0;j<row.length;j+=2){
+      assert.ok(Math.abs(row[j]-.1)<1e-9)
+      hits.push(80+(i-1)*.1+row[j+1]*10)
+    }
+    // Four bogies with two wheelsets each. The first is 13.2 m ahead of the middle.
+    assert.equal(hits.length,8)
+    assert.ok(Math.abs(hits[0]-(100-13.22))<.02)
+    assert.ok(Math.abs(hits[1]-hits[0]-1.8)<.02)
+  }
+})
+/** Houses 20 m high wherever `solid` says so. */
+function town(solid:(x:number,z:number)=>boolean){
+  const skyline=new Float32Array(48*48)
+  for(let k=0;k<48;k++)for(let i=0;i<48;i++)skyline[k*48+i]=solid(i*4+2,k*4+2)?20:-99
+  return createRoofs(new Map([['0_0',{tile:{x:0,z:0},house:{userData:{skyline}}}]]))
+}
+test('a narrow street rings longer and louder than a square, and a park hardly at all',()=>{
+  const eye={x:96,y:1.7,z:96}
+  const answer=(solid:(x:number,z:number)=>boolean)=>{const s=new Survey(town(solid));s.look(eye,undefined,1);return {...s.room,walls:[...s.room.walls],closed:s.closed}}
+  const lane=answer(x=>Math.abs(x-96)>7),square=answer((x,z)=>Math.max(Math.abs(x-96),Math.abs(z-96))>36),park=answer(()=>false)
+  assert.ok(lane.tail>1.2&&lane.tail<3)
+  assert.ok(lane.echo>1.1*square.echo)
+  assert.ok(square.echo>3*park.echo)
+  assert.ok(park.tail<.5)
+})
+test('the echo stays at its wall while the head turns',()=>{
+  const eye={x:96,y:1.7,z:96},s=new Survey(town(x=>x>104))
+  s.look(eye,undefined,1)
+  const east={x:1,y:0,z:0},north={x:0,y:0,z:-1}
+  s.turn(eye,eye,east,north)
+  assert.ok(s.room.walls[0]>.95)
+  s.turn(eye,eye,north,{x:-1,y:0,z:0})
+  assert.ok(s.room.walls[1]< -.95)
+})
+test('a house in between takes the high notes away',()=>{
+  const out={gain:1,cut:2e4},roofs=town((x)=>x>100&&x<120)
+  shade(roofs,{x:90,y:1.7,z:96},150,1,96,out)
+  assert.ok(out.gain<.2&&out.cut<1000)
+  shade(roofs,{x:90,y:1.7,z:96},90,1,150,out)
+  assert.deepEqual(out,{gain:1,cut:2e4})
+})
+test('a sound keeps its place while others come and go',()=>{
+  const packer=new Packer(10),quiet=(id:number):Placed=>({...car(id*3,20,3),id})
+  packer.pack({view:'walk',dt:1/30,placed:[quiet(1),quiet(2),quiet(3)]})
+  const at=packer.held.findIndex(s=>s?.id===2)
+  packer.pack({view:'walk',dt:1/30,placed:[quiet(9),quiet(3),quiet(2)]})
+  assert.equal(packer.held.findIndex(s=>s?.id===2),at)
+  assert.equal(ownTram({view:'cab'}).length,4)
+})

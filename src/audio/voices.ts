@@ -20,16 +20,15 @@ export function glider(c: BaseAudioContext) {
 interface Tuning {
   /** Length of the noise loop. */
   seconds: number;
-  /** How slowly a running voice changes pitch, and the pitch it wakes up with. */
+  /** How slowly a running voice changes pitch. */
   slide: number;
-  rest?: number;
   /** Rise of a single hit in seconds, and the share of it spent on the way to its last pitch. */
   attack: number;
   bend: number;
 }
 
-/** Oscillators and filtered noise, which every vehicle sound is made of. */
-export function createVoices(c: AudioContext, random: () => number, { seconds, slide, rest, attack: rise, bend }: Tuning) {
+/** Oscillators and filtered noise, which the sounds of the Metro are made of. */
+export function createVoices(c: AudioContext, random: () => number, { seconds, slide, attack, bend }: Tuning) {
   const noise = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
@@ -87,20 +86,16 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
       p.connect(out);
       sink = p;
     }
-    const { pitch, level } = source(sink, q, c.currentTime, rest);
+    const { pitch, level } = source(sink, q, c.currentTime);
     return (hz: number, volume: number) => {
       glide(pitch, hz, slide);
       glide(level, volume);
     };
   }
-  /** One short sound. A chirp rises first, as a bird does. */
-  function hit(out: AudioNode, hz: number, volume: number, duration: number, delay = 0, q = 0, end = hz, attack = rise, chirp = false) {
+  /** One short sound. */
+  function hit(out: AudioNode, hz: number, volume: number, duration: number, delay = 0, q = 0, end = hz) {
     const t = c.currentTime + delay, { src, pitch, level } = source(out, q, t, hz);
     pitch.setValueAtTime(hz, t);
-    if (chirp) {
-      pitch.exponentialRampToValueAtTime(hz * 1.21, t + attack);
-      pitch.exponentialRampToValueAtTime(hz * 1.17, t + attack + .055);
-    }
     pitch.exponentialRampToValueAtTime(end, t + duration * bend);
     level.setValueAtTime(0, t);
     level.linearRampToValueAtTime(volume, t + attack);
