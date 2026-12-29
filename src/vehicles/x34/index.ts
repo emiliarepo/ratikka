@@ -124,7 +124,7 @@ export function* x34Steps({
     lever.name = 'Master controller';
     cockpit.add(lever);
     const grip = batch(lever, materials);
-    instrumentDesk(b, tip, grip);
+    instrumentDesk(b, tip, spec.lowFloor, grip);
     shiftCard(cockpit, tip, materials.paint);
     grip.finish();
     b.finish();

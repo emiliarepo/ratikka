@@ -194,6 +194,8 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       street.last=pane.last=-100
       return
     }
+    const exterior=live&&!inside&&(!compact||distance<32**2)&&selection.candidate
+    const shop=live&&!ultra&&!exterior&&!inside&&shopAhead()
     let drewStreet=false
     if(wet){
       const floor=floorBelow(city.ground,p)
@@ -204,7 +206,9 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
       const streetStride=streetMoved?(ultra?1:high?3:compact?7:4):compact?20:10
       const overdue=cut||tick-street.last>=streetStride+2
-      if(strength>0&&(overdue||(!defer&&(tick-street.last>=streetStride||
+      // On Ultra a moving eye asks for the street every frame. Leave the next one for older glass.
+      const paneTurn=!cut&&(exterior||shop)&&street.last===tick-1&&pane.last<street.last
+      if(strength>0&&!paneTurn&&(overdue||(!defer&&(tick-street.last>=streetStride||
           Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>3.5||
           Math.abs(camera.quaternion.dot(lastRotation))<.995)))){
         streetEye.copy(p)
@@ -214,8 +218,6 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
         drewStreet=true
       }
     }
-    const exterior=live&&!inside&&(!compact||distance<32**2)&&selection.candidate
-    const shop=live&&!ultra&&!exterior&&!inside&&shopAhead()
     pane.probe.live.value=exterior||shop?1:0
     if(!exterior&&!shop){pane.last=-100;return}
     // Never stack both planar reflection passes onto the same frame.
@@ -266,7 +268,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }
   }
   /** Draw both pictures anew in the next frame. */
-  function again(){street.last=pane.last=-100}
+  function again(){lastQuality=undefined}
   function dispose(){
     street.probe.target.dispose()
     pane.probe.target.dispose()

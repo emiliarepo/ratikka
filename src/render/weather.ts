@@ -465,6 +465,21 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           const l=value.r*.3+value.g*.55+value.b*.15
           value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night*u.falling.value)
         }
+      // A low cloud ceiling is the light source. Keep a little warm
+      // bounce underneath objects, with snow supplying its own fill.
+      if(lid>0){
+        const shade=lid*(season==='winter'?.24:1)
+        fill.groundColor.multiplyScalar(1-.51*shade)
+        fill.intensity*=1-.09*shade
+        u.horizon.value.multiplyScalar(1+.98*shade)
+        u.sunside.value.multiplyScalar(1+.98*shade)
+        u.skyMid.value.multiplyScalar(1+.69*shade)
+        // White cloud light lifts the zenith without deepening its blue.
+        const zenith=u.skyTop.value
+        zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
+        u.cloudLight.value.multiplyScalar(1+.85*shade)
+        u.cloudShade.value.multiplyScalar(1+.54*shade)
+      }
       // Nearby air takes its colour from the open sky. Only the far shore
       // reaches the much brighter horizon, even when looking into the sun.
       const openAir=smooth((h+.03)/.26)*(1-grey)*(1-mist)

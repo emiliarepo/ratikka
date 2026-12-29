@@ -41,6 +41,7 @@ from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
+from compiler.relief import quay_walks  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -112,7 +113,7 @@ class Ways:
 
     Its fields are plain numbers, lists, arrays and trees, so that a digest can tell whether any of it changed."""
     # The arrays that have one value for each shape of a tree.
-    EACH = {'tree': ('half', 'stairs'), 'open': ('wide', 'modelled')}
+    EACH = {'tree': ('half', 'stairs'), 'open': ('wide', 'modelled'), 'paths': ('on_ground',)}
 
     def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
         self.stairs = np.zeros(len(half), bool)  # Whether each of the lines is a stair
@@ -125,6 +126,7 @@ class Ways:
         self.modelled = np.array([*[False]*len(half), *(name in MODELLED for name, *_ in self.tunnels)], bool)
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.wide.max(initial=0)
+        self.on_ground = np.zeros(len(paths), bool)
         self.paths, self.fences, self.rails = (sh.STRtree(list(rows)) for rows in (paths, fences, rails))
 
     def near(self, area):
@@ -430,6 +432,7 @@ class Ways:
     @classmethod
     def mapped(cls, source):
         lines, half, walls, paths, stairs, tunnels = [], [], [], [], [], {}
+        on_ground = []
         railings = {'fence': [], 'handrail': [], 'guard_rail': []}
 
         def local(points):
@@ -457,9 +460,14 @@ class Ways:
                 half.append(width(tags, kind)/2)
                 if kind in PATH_WIDTH:
                     paths.append(lines[-1])
+                    on_ground.append(kind in ('footway', 'cycleway', 'path', 'pedestrian') and
+                                     tags.get('layer', '0') == '0' and tags.get('level', '0') == '0' and
+                                     tags.get('tunnel', 'no') == tags.get('covered', 'no') == 'no')
                 if kind == 'steps':
                     stairs.append(len(lines)-1)
-        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs, tunnels)
+        ways = cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs, tunnels)
+        ways.on_ground = np.asarray(on_ground, bool)
+        return ways
 
     def above(self, wall):
         """What the map has along the top of a wall, as bits for each of its points."""
@@ -1003,6 +1011,7 @@ def finish(stage, i, k):
             if body is not None and not len(stage.decks.query(body, predicate='intersects')):
                 ring = [[round(x, 2), round(z, 2)] for x, z in body.exterior.coords[:-1]]
                 blocks.append([f'rw{i}_{k}_{len(blocks)}', [ring]])
+    fresh = quay_walks(fresh, paint, stage.ways.paths, stage.ways.on_ground, *origin[:2])
     # Nothing rises over a tram track.
     z, x = np.nonzero(fresh > h)
     if len(z):

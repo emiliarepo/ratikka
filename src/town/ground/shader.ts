@@ -171,12 +171,14 @@ export function createGround(u:GroundUniforms){
       If(second.notEqual(id),()=>{
         blend.assign(one.sub(smoothstep(0,select(natural,.18,.06),best.sub(runner))).mul(.5))
         // Synthesize subtle kerb gutter AO and raised sidewalk lip on off-route streets.
-        const road=(i:F)=>among(i,7,8,24),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
-        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.28))})
-          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.08).add(1))})
+        const road=(i:F)=>among(i,7,8,22,24,25),walk=(i:F)=>among(i,6,10,11,12,13,19,23)
+        If(road(id).and(walk(second)),()=>{occlusion.assign(blend.mul(.61))})
+          .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.45).add(1))})
       })
     })
-    return {id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
+    const soil=(a:F,b:F)=>a.lessThan(1.5).and(among(b,6,7,11,13))
+    const turf=select(soil(id,second).or(soil(second,id)),blend,0)
+    return {turf,id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
   }
 
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
@@ -186,7 +188,7 @@ export function createGround(u:GroundUniforms){
     const rawUV=p.sub(origin.xy).mul(origin.z).toVar(),dim=span(land).toVar()
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
-    const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    const {id,second,blend,occlusion,curb,drainage,turf}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
     If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
@@ -530,14 +532,14 @@ export function createGround(u:GroundUniforms){
         const cover=mix(mix(...COVERED,pavement),mix(lain,1,bank),detail).mul(snow).toVar()
         // Compacted snow still veils the warm pavement beneath it.
         albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
-        albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.26).add(g.mul(.12)).add(.76)),cover))
         // Snow fills the joints and lies nearly flat.
-        look.lean.mulAssign(cover.mul(.9).oneMinus())
+        look.lean.mulAssign(cover.mul(.77).oneMinus())
         recess.mulAssign(cover.oneMinus())
         packed.assign(cover)
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
     // A paved path can share a material cell with the bank between
     // tracks. Dress only the slopes next to ballast and the narrow
@@ -691,7 +693,7 @@ export function createGround(u:GroundUniforms){
           const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
           spill.mulAssign(min(1,along))
         })
-        albedo.assign(mix(albedo,vec3(.80,.835,.89).mul(patina.mul(.2).add(.86)),spill))
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
@@ -709,6 +711,13 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(one.sub(dust.mul(.59)))
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
+    })
+    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,13,22,25)),()=>{
+      const {mark,close}=tyrePaths(p,across,down)
+      const pressure=mark.add(speck.sub(.5).mul(.12)).toVar()
+      const lip=smoothstep(.19,.28,pressure).sub(smoothstep(.31,.39,pressure))
+      const cut=smoothstep(.36,.44,pressure)
+      albedo.mulAssign(one.add(lip.mul(.19).sub(cut.mul(.27)).mul(snow).mul(close)))
     })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
@@ -757,7 +766,7 @@ export function createGround(u:GroundUniforms){
       const ridge=grown(wind,2.1,.19).sub(grown(wind,2.1,-.19))
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
-      const form=face.mul(.19).add(ridge.mul(.11)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
+      const form=face.mul(.26).add(ridge.mul(.17)).add(speck.sub(.5).mul(.055)).sub(bank.mul(.27)).sub(pressed.mul(.31))
       // Long wind ridges stand out on the undisturbed grassy banks.
       const relief=select(vegetation,face.mul(.14).add(ridge.mul(.09)),0)
       look.drift.mulAssign(form.add(relief).mul(1.39).clamp(-.62,.65).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
@@ -788,6 +797,26 @@ export function createGround(u:GroundUniforms){
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
       const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
       albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
+    })
+    // A few centimetres of exposed earth and broken grass tips. Use
+    // the same fine grain as the aggregate, leaving kerb stones clean.
+    If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
+      const fringe=smoothstep(.24,.5,turf.add(speck.sub(.5).mul(.25)))
+      const soil=mix(vec3(.069,.042,.022),vec3(.105,.157,.037),smoothstep(.48,.74,fines.r))
+      albedo.assign(mix(albedo,soil,fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+    })
+    // The quarter-metre wear map follows the rails. Its channels
+    // switch to tyre pressure and footprints when snow settles.
+    If(scanned.greaterThan(0).and(snow.lessThan(.01)).and(reach.lessThan(43)).and(among(id,0,1,7,13,22,25)),()=>{
+      const {tread,close}=tyrePaths(p,across,down)
+      const lawn=id.lessThan(1.5)
+      const pressure=tread.add(speck.sub(.5).mul(.1)).toVar()
+      const band=smoothstep(select(lawn,.09,.38),.73,pressure).mul(close).toVar()
+      const rust=mix(vec3(.088,.037,.015),vec3(.23,.146,.069),smoothstep(.38,.75,fines.r))
+      const dust=mix(albedo.mul(vec3(.55,.41,.32)),rust,.35)
+      const track=mix(select(lawn,vec3(.061,.039,.018),dust),vec3(.026,.019,.016),smoothstep(.6,.81,pressure))
+      const deposit=smoothstep(.22,.78,patina).mul(.44).add(.53)
+      albedo.assign(mix(albedo,track,band.mul(deposit)))
     })
     // Road granite takes up tyre rubber on both sides of the rails.
     // Carry a rough tar joint across the change to asphalt, off the kerbs.
@@ -895,7 +924,14 @@ export function createGround(u:GroundUniforms){
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
     const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
-    albedo.mulAssign(contact.mul(mix(1,contact,sunBright.mul(near))))
+    // Under a bright cloud ceiling the street absorbs more light than
+    // the kerb. Keep the cool skylight out of the dry asphalt binder.
+    const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
+    const binder=among(id,7,13,22,24,25)
+    const stone=select(among(id,6,10,11,12),.76,1)
+    const tone=select(binder,vec3(.493,.461,.429),vec3(stone))
+    albedo.mulAssign(mix(vec3(1),tone,diffuse))
+    albedo.mulAssign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
@@ -921,9 +957,6 @@ export function createGround(u:GroundUniforms){
       const sky=light.indirectDiffuse
       const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
       sky.addAssign(deficit.mul(skyMid).div(max(.04,luminance(skyMid))))
-      const relief=mix(1,look.drift,smoothstep(.01,.39,lies))
-      sky.mulAssign(relief)
-      light.directDiffuse.mulAssign(relief)
     })
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
@@ -963,6 +996,12 @@ export function createGround(u:GroundUniforms){
       light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
     })
     addLamplight(light,world,vec3(0,1,0))
+    // The phone adds lamp pools here. Let the same ridges and wheel
+    // tracks catch light from them as from the low sun.
+    If(lies.greaterThan(.3),()=>{
+      light.indirectDiffuse.mulAssign(look.drift)
+      light.directDiffuse.mulAssign(look.drift)
+    })
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.

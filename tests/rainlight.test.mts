@@ -38,7 +38,7 @@ function stand(){
     rainlight.update({weather,season:'autumn',hour:12},quality,false,[named('pedestrians')])
     return drawn
   }
-  return {frame,seen,props,car,rata,terminus,rebound:()=>rebound}
+  return {frame,seen,props,car,rata,terminus,again:rainlight.again,rebound:()=>rebound}
 }
 
 test('a station mirror borrows just the room and visible people while the eye is inside on High',()=>{
@@ -82,6 +82,32 @@ test('only rain draws the street in the ground, and new sizes reach steady mater
   frame(4,'rain')
   assert.equal(rebound(),before+1)
   assert.ok(pane.live.value>0)
+})
+
+test('a new photo can take both reflections on its first frame, even in rain',()=>{
+  const {frame,again}=stand()
+  frame(4,'rain')
+  assert.deepEqual(frame(4,'rain'),[])
+  again()
+  const first=frame(4,'rain')
+  assert.ok(first.includes(street.target))
+  assert.ok(first.includes(pane.target))
+  assert.deepEqual(frame(4,'rain'),[])
+})
+
+test('moving beside a tram on Ultra keeps both wet paving and windows up to date',()=>{
+  const {frame,car}=stand()
+  frame(3,'rain')
+  const draws=(weather:Weather)=>Array.from({length:12},(_,i)=>{
+    const targets=frame(3.1+i*.1,weather)
+    assert.equal(targets.length,1)
+    return targets[0]===pane.target?'glass':'street'
+  })
+  const wet=draws('rain')
+  assert.ok(wet.includes('glass')&&wet.includes('street'),wet.join(' '))
+  assert.ok(draws('clear').every(pass=>pass==='glass'))
+  car.visible=false
+  assert.ok(draws('rain').every(pass=>pass==='street'))
 })
 
 test('the wet street mirrors at the deck below the eye, not at a bridge overhead or the ground far below',()=>{

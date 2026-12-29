@@ -1,8 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {vec3} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
+import {cinemaUniforms,createCinema,sidePane} from '../web/render/optics/cinema.js'
 import {skyUniforms,type Sky,type Weather} from '../web/render/weather.js'
 import {wetGlass} from '../web/render/wet-glass.js'
+
+test('rain on High starts beyond the side of the current vehicle',()=>{
+  const u=cinemaUniforms(),cinema=createCinema({u:skyUniforms()} as Sky,u)
+  const camera=new T.PerspectiveCamera(),car=new T.Group()
+  camera.position.set(.4,2,0)
+  camera.updateMatrixWorld()
+  for(const wide of [false,true])for(const side of [-1,1]){
+    const cabin={x:0,y:0,z:0,tx:0,tz:1,along:0,front:false,car,wide}
+    cinema.update({time:1,night:0,weather:'rain',cabin},camera,true,false)
+    const at=(x:number)=>valueOf(sidePane(vec3(side*x-.4,0,1),u))[2]
+    assert.equal(at(1.45),wide?0:1,'between tram glass and train glass')
+    assert.equal(at(1.7),1,'outside both vehicles')
+  }
+})
 
 test('the panes with drops ride with the car, and are only there in rain',()=>{
   const u={...skyUniforms(),grains:{value:new T.Texture()}},sky={u} as unknown as Sky

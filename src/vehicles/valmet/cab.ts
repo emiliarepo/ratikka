@@ -1,3 +1,4 @@
+import { footwell, panels } from '../desk/footwell.js';
 import { random } from '../../core/random.js';
 import { initialLevel } from '../../render/levels.js';
 import type { Materials } from './panels.js';
@@ -22,6 +23,16 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   b.surface(3);
   b.box(dark, 0, 1.228, -4.593, 1.539, 0.669, 0.432);
   b.box(0x293535, 0, 1.572, -4.514, 1.578, 0.116, 0.525);
+  footwell(panels(b.strip, 'paint'), 0, .91, -4.377, .564, .69);
+  // A vacuum flask in a rubber socket beside the driver's right boot.
+  // Seat each narrower section inside the one below, clear of its end cap.
+  const flask = (lo:number, hi:number, radius:number, colour:number) =>
+    b.rod(colour, [.365, lo - .002, -4.201], [.365, hi, -4.201], radius, 'paint', 12);
+  flask(.91, .973, .068, seal);
+  flask(.973, 1.156, .051, 0x9b4424);
+  flask(1.156, 1.174, .05, steel);
+  flask(1.174, 1.192, .043, seal);
+  flask(1.192, 1.25, .048, 0xafb6ad);
   const centre = -0.049;
   b.box(seal, centre, 1.735, -4.55, 0.615, 0.253, 0.164, 'paint', -0.198);
   b.surface(2);
@@ -44,14 +55,14 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   }
   // The front lip and two hand rests polish first. The corners under the hood stay dull.
   const wear = random(109);
-  b.grid(0x293535, 41, 11, (i, j) => {
-    const x = (i - 20) / 20, depth = j / 10;
+  b.grid(0x293535, 23, 8, (i, j) => {
+    const x = (i - 11) / 11, depth = j / 7;
     const polish = Math.exp(-((Math.abs(x) - .42) ** 2 * 19 + (depth - .27) ** 2 * 9));
     const shade = .94 + .38 * polish + .08 * wear() - .56 * depth ** 2 * (1 - x ** 4);
     return [centre + x * .37, 1.6315, -4.275 - depth * .157, shade + (j === 0 ? .43 : 0)];
   });
   // Two pools of light on the metal below the dials. Only their strength changes.
-  const spill = new T.PlaneGeometry(.62, .15, 24, 6).rotateX(-Math.PI / 2);
+  const spill = new T.PlaneGeometry(.62, .15, 16, 5).rotateX(-Math.PI / 2);
   const position = spill.attributes.position, colours = [];
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), depth = (position.getZ(i) + .075) / .15;

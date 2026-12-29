@@ -297,17 +297,21 @@ class Heights:
         from .objects import centimetres
         path, open_strips = folder/FILE, {}
         grids = [self.owner, self.writer, *([self.paving] if self.paving.strips else [])]
-        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as out:
-            out.writestr('passes.json', json.dumps(dict(owners=OWNERS, passes=self.passes, openings=self.openings,
-                                                        unpaved=self.unpaved), separators=(',', ':')))
+        with zipfile.ZipFile(path, 'w') as out:
+            def member(name, data):
+                # ZipInfo defaults to the ZIP epoch. A bare name would stamp the current time.
+                out.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=1)
+
+            member('passes.json', json.dumps(dict(owners=OWNERS, passes=self.passes, openings=self.openings,
+                                                  unpaved=self.unpaved), separators=(',', ':')))
             for i, k in sorted(keys, key=lambda q: q[::-1]):
                 z, x = k*T-self.land.z0, i*T-self.land.x0
                 need = range(z//STRIP, (z+T)//STRIP+1)
                 open_strips = {n: open_strips.get(n) or [q.get(n) for q in grids] for n in need}
                 rows = np.s_[z-need[0]*STRIP:z-need[0]*STRIP+T+1]
                 parts = [np.concatenate([q[part][:, x:x+T+1] for q in open_strips.values()])[rows] for part in range(len(grids))]
-                out.writestr(f'{i}_{k}', digest(centimetres(self.land.h[z:z+T+1, x:x+T+1])) +
-                             b''.join(q.tobytes() for q in parts))
+                member(f'{i}_{k}', digest(centimetres(self.land.h[z:z+T+1, x:x+T+1])) +
+                       b''.join(q.tobytes() for q in parts))
         return path.stat().st_size
 
 

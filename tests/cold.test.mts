@@ -97,6 +97,27 @@ test('what can change stays as it is',()=>{
   assert.ok(isPacked(still))
 })
 
+test('small static lists wait for the ride and must save enough to pay for the accessor',()=>{
+  const geometry=new BufferGeometry(),points=Float32Array.from({length:768},(_,i)=>i%36)
+  const position=new BufferAttribute(points.slice(),3)
+  const normal=new BufferAttribute(new Float32Array(points.length).fill(1),3)
+  const uv=new BufferAttribute(Float32Array.from({length:512},(_,i)=>i<256?i:0),2)
+  geometry.setAttribute('position',position).setAttribute('normal',normal).setAttribute('uv',uv)
+  const mesh=new Mesh(geometry)
+  complete(chillShapes(mesh,true))
+  assert.ok(!isPacked(position)&&!isPacked(normal))
+  const work=chillShapes(mesh)
+  work.next()
+  assert.ok(isPacked(position)&&!isPacked(normal))
+  complete(work)
+  assert.ok(isPacked(normal)&&!isPacked(uv))
+  lend(()=>assert.deepEqual(bits(position.array),bits(points)))()
+  assert.ok(isPacked(position))
+  position.getX(0)
+  assert.ok(chillShapes(mesh).next().done,'the next pass skips both the read and the unprofitable list')
+  assert.ok(!isPacked(position))
+})
+
 test('worked out normals are packed, and what was read again stays open',()=>{
   const {p,i}=walls(3000),geometry=new BufferGeometry(),group=new Group()
   geometry.setAttribute('position',new BufferAttribute(new Float32Array(p),3)).setIndex(new BufferAttribute(new Uint16Array(i),1))

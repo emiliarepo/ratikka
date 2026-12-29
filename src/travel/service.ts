@@ -76,6 +76,13 @@ export interface Departure extends Platform {
   offset: number
   minutes: number
 }
+
+/** Give the player time to board, even when a train stands at Helsinki for a long time. */
+export function boardingTime({run,index,departure}:Departure){
+  const dwell=Math.min(30,run.depart[index]-run.arrive[index])
+  return departure-Math.min(11,dwell*.72)
+}
+
 export interface ActiveRun extends Sample {
   key: string
   run: Run
@@ -547,8 +554,6 @@ export class Timetable {
     const upcoming=this.next(key,index,time,1)[0]
     if(!upcoming)throw Error('No matching tram run')
     const {run,offset}=upcoming
-    // A train can stand at Helsinki for a long time.
-    const dwell=Math.min(30,run.depart[index]-run.arrive[index])
-    return {key:run.key,uid:run.uid,run,offset,time:upcoming.departure-Math.min(11,dwell*.72)}
+    return {key:run.key,uid:run.uid,run,offset,time:boardingTime(upcoming)}
   }
 }

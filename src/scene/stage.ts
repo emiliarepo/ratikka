@@ -585,7 +585,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let resting:ReturnType<typeof chillShapes>|undefined,restAgain=0
   function restMore(now:number){
     if(!limitedMemory||now<restAgain)return
-    resting??=(function*(){for(const root of still())yield* chillShapes(root)})()
+    resting??=(function*(){for(const root of rideShapes())yield* chillShapes(root)})()
     for(const end=performance.now()+1;performance.now()<end;)if(resting.next().done){
       resting=undefined
       restAgain=now+10000
@@ -722,6 +722,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
+  const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
   for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
@@ -1011,7 +1012,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
-    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group])
+    await restShapes(rideShapes())
     if(limitedMemory&&gameMode!=='menu'){
       await collect()
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
@@ -1216,6 +1217,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const turning=light?menuSky.step(elapsed,{weather:chosen,season,live:true}):
       menu||game.work?undefined:passing.step(elapsed,settings)
     const weather=game.work?'clear':turning?.weather??chosen
+    const previous=ctx
     ctx=conditions(season,weather,turning,!!onBoard)
     if(light){ctx.hour=light.hour;ctx.date=undefined}
     // The menu and pictures show each weather as it is after hours of it.
@@ -1223,6 +1225,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
+    // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
+    if(previous&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
+       Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard
     const onTram=!shared&&!metroEye&&!game.walking
@@ -1426,7 +1431,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowPaused=game.paused&&!city.changingStreets
       shadowSkipped=0
     }else shadowSkipped++
-    passingGlass(game.walking||isTrain(game.stock)?undefined:fleet.player,fleet.visible,settings.season==='winter')
+    passingGlass(game.walking||isTrain(game.stock)?undefined:fleet.player,fleet.visible)
     tramLamps.length=0
     const beam=ctx.night>.04?Math.max(ctx.night,rainfall(ctx)*.55):0
     const lampmap=level.compact&&level.shadows&&!passes

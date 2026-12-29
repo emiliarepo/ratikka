@@ -95,13 +95,13 @@ def main():
     if about['bounds'] != [X0, Z0, X1, Z1]:
         raise SystemExit(f'The bake covers {about["bounds"]}, but the sources here {[X0, Z0, X1, Z1]}. Use its sources and lines')
     if args.streets and not args.streets.exists():
-        save_city(args.streets, City())
+        save_city(args.streets, City(args.workers))
         print('The streets are solved. Run the same command again to go on', flush=True)
         return
     # Both share the unchanged files. `pack` replaces a file and never writes into one.
     shutil.copytree(bake, out, copy_function=os.link)
     cells = about['cells']
-    city = load_city(args.streets) if args.streets else City()
+    city = load_city(args.streets) if args.streets else City(args.workers)
     steps = level(city)[2]
     refit(city, paving(bake, cells), args.workers)
     land = city.land

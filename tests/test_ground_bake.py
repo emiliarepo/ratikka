@@ -57,3 +57,43 @@ def test_a_kept_city_goes_on_only_with_the_same_compiler(tmp_path, monkeypatch):
     monkeypatch.setattr(ground_bake, 'compiler_hash', lambda: 'other')
     with pytest.raises(SystemExit, match='another compiler'):
         ground_bake.load_city(tmp_path/'streets.bin')
+
+
+@pytest.mark.parametrize('mode', ['full', 'ground', 'save-streets'])
+def test_worker_limit_reaches_street_grading(tmp_path, monkeypatch, mode):
+    from contextlib import nullcontext
+    from compiler import bake, graded_streets, layout
+
+    empty = geo.Layer([])
+    land = SimpleNamespace(routes=[], bridges=[], heights=SimpleNamespace(claim=lambda _: None),
+                           writing=lambda *_: nullcontext())
+    monkeypatch.setattr(layout, 'osm', lambda: (empty, empty))
+    monkeypatch.setattr(layout, 'Land', lambda _: land)
+    monkeypatch.setattr(layout, 'registry', lambda _: empty)
+    monkeypatch.setattr(layout.City, 'collect_tracks', lambda _: empty)
+    monkeypatch.setattr(layout.City, 'collect_buildings', lambda _: empty)
+
+    class GradingStarted(Exception):
+        pass
+
+    def start(work, blocks, workers, **kwargs):
+        assert workers == 1
+        raise GradingStarted
+
+    monkeypatch.setattr(graded_streets, 'spread', start)
+    monkeypatch.setattr(bake, 'OUT', tmp_path/'out')
+    monkeypatch.setattr(bake.robust, 'inputs', None)
+    monkeypatch.setenv('RATIKKA_OUT', str(bake.OUT))
+    with pytest.raises(GradingStarted):
+        if mode == 'full':
+            bake.build(workers=1)
+        else:
+            folder = tmp_path/'base'
+            folder.mkdir()
+            bounds = [geo.X0, geo.Z0, geo.X1, geo.Z1]
+            (folder/'city.json').write_text(json.dumps(dict(bounds=bounds, cells=[])))
+            args = ['ground_bake.py', str(folder), str(bake.OUT), '--workers', '1']
+            if mode == 'save-streets':
+                args += ['--streets', str(tmp_path/'streets.bin')]
+            monkeypatch.setattr(sys, 'argv', args)
+            ground_bake.main()

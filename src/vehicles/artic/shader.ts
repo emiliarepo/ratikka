@@ -2,7 +2,7 @@ import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
-import {upholstery,pile,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
+import {heater,upholstery,pile,moulding,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -107,6 +107,11 @@ const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 function valmetCab(sum:Sum){
   const p=place,sky=daylight.mul(.86).add(.14).toVar()
   const front=one.sub(smoothstep(1.38,2.14,length(positionView)))
+  // The desk and bulkhead screen the floor from both the sky and the saloon.
+  If(p.z.lessThan(-3.42).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)),()=>{
+    const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
+    sum.assign(diffuseColor.rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
+  })
   If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(-4)).and(p.y.greaterThan(1.5)),()=>{
     const hood=max(abs(p.x.add(.049)).sub(.31),p.z.add(4.427))
     const socket=length(vec2(p.x.add(.457),p.z.add(4.306).mul(.61))).sub(.074)
@@ -120,13 +125,22 @@ function valmetCab(sum:Sum){
     const rim=smoothstep(1.54,1.635,p.y)
     const reflected=vec3(.54,.65,.71).mul(sheen).mul(rim).mul(sky)
     const top=sum.mul(rim.mul(.68).add(.42)).add(diffuseColor.rgb.mul(cabLight()).mul(rim)).add(reflected).mul(one.sub(contact.mul(.85)))
-    sum.assign(mix(sum,top,front))
+    const apron=one.sub(smoothstep(.03,.24,abs(p.z.add(4.44))))
+    const pools=cos(p.x.add(.09).mul(32)).mul(.29).add(.71)
+    const shelf=smoothstep(.35,.9,normalWorldGeometry.y).mul(one.sub(smoothstep(.45,.69,abs(p.x))))
+    const glow=vec3(.092,.044,.014).mul(pools).mul(apron).mul(one.sub(daylight)).mul(rim).mul(shelf)
+    sum.assign(mix(sum,top.add(glow),front))
   }).ElseIf(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(length(p).lessThan(.32)),()=>{
     // Moving switches and the handle have their own origins. A curved
     // Bakelite face carries a narrow reflection from the side window.
     const facing=abs(dot(normalView,positionViewDirection))
     const roll=one.sub(smoothstep(.04,.31,abs(normalView.y.sub(.55))))
     const light=roll.mul(.12).add(pow(one.sub(facing),3).mul(.055)).mul(sky)
+    // The pilot light catches the rolled rim, leaving a dark ring at the socket.
+    const radius=length(p.xy),cap=one.sub(smoothstep(.031,.041,radius))
+    const enamel=smoothstep(.012,.019,p.z).mul(cap).mul(one.sub(daylight))
+    const ring=smoothstep(.022,.031,radius).mul(enamel)
+    sum.addAssign(diffuseColor.rgb.mul(enamel).mul(.96).add(vec3(.26,.17,.08).mul(ring)))
     sum.assign(sum.mul(.73).add(vec3(.81,.88,.92).mul(light)).add(diffuseColor.rgb.mul(sky).mul(.78)))
   }).ElseIf(surface.lessThan(1.5).and(p.z.lessThan(-4.14)).and(p.y.greaterThan(1.4)),()=>{
     // The inside of the front surround sees the dark desk and the narrow
@@ -238,7 +252,7 @@ const saloon=seen((sum,light)=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.36))
       sum.addAssign(rgb.mul(.088).mul(daylight))
     })
-    const cloth=threads,footprint=length(fwidth(cloth)).toVar()
+    const cloth=threads
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
@@ -253,9 +267,9 @@ const saloon=seen((sum,light)=>{
         const edge=smoothstep(.13,.144,u).mul(one.sub(valmet))
         sum.mulAssign(max(valmet,one.sub(smoothstep(1.39,1.43,p.y))).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
       }).Else(()=>{
-        const grain=fract(fract(dot(floor(cloth.mul(3)),vec2(.06711,.005837))).mul(52.982)).sub(.5)
-        const detail=one.sub(smoothstep(.08,.28,footprint.mul(3)))
-        sum.mulAssign(detail.mul(grain).mul(.22).add(moulding))
+        // A broad ceiling reflection follows the moulding around each bend.
+        const highlight=smoothstep(.35,.91,reflect(positionViewDirection.negate(),normalView).y)
+        sum.addAssign(vec3(.045,.054,.058).mul(highlight).mul(grazing.add(.32)))
       })
       sum.addAssign(rgb.mul(grazing.mul(grazing).mul(.25)))
     }).ElseIf(surface.lessThan(4.5),()=>{
@@ -269,11 +283,15 @@ const saloon=seen((sum,light)=>{
       const reflection=vec3(.055,.065,.078).add(vec3(.21,.24,.27).mul(window)).add(vec3(.32,.30,.25).mul(strip))
       sum.assign(glint.add(reflection.mul(brushing)))
     }).Else(()=>{
-      // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+      If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.76)).and(abs(up).lessThan(.1)),()=>{
+        sum.mulAssign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
+      })
+      // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
-      sum.assign(mix(sum,rgb.mul(.62).mul(tread).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
+      const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
+      sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
     if(!initialLevel.compact){
       const onDesk=surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62)))
@@ -300,8 +318,18 @@ const saloon=seen((sum,light)=>{
         sum.addAssign(rgb.mul(coachLight()))
       })
     }
-    if(initialLevel.compact)If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62))),()=>{
-      sum.addAssign(rgb.mul(cabLight()))
+    // The three screens pick out the rolled lip and the two switch banks.
+    If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62))),()=>{
+      const depth=p.z.sub(nose)
+      const lcd=one.sub(smoothstep(.04,.31,abs(depth.sub(.73))))
+      const halo=cos(p.x.mul(2*Math.PI/desk.step)).mul(.36).add(.64)
+      const upper=smoothstep(1.125,1.205,p.y).mul(one.sub(smoothstep(1.39,1.5,p.y)))
+      const night=one.sub(daylight).mul(upper)
+      const shelf=smoothstep(.06,.8,normalWorldGeometry.y).mul(one.sub(smoothstep(.49,.74,abs(p.x))))
+      sum.addAssign(vec3(.041,.077,.102).mul(halo).mul(lcd).mul(night).mul(shelf))
+      const keys=smoothstep(1.206,1.223,p.y).mul(smoothstep(.93,.99,depth))
+      sum.addAssign(rgb.mul(keys).mul(night).mul(1.28))
+      if(initialLevel.compact)sum.addAssign(rgb.mul(cabLight()))
     })
     // The cab desk has its own windscreen. Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.

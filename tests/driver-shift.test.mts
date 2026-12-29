@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DriverShift,dutyLegs,nextDuty,type DrivenCar,type ShiftLeg} from '../web/travel/driver-shift.js'
 import {passengerRemark,shiftStatus,tripsLabel} from '../web/ui/shift-page.js'
+import {Trip,type TripPages} from '../web/ui/trip/index.js'
+import type {StartOptions} from '../web/travel/session.js'
 import type {DutyRun} from '../web/travel/duties.js'
 
 const leg=(key:string,start:number,line='12'):ShiftLeg=>({key,line,arrive:[start-30,start+90,start+200],depart:[start,start+110,start+240]})
@@ -99,10 +101,11 @@ test('a shift resumes from JSON and refuses damaged records',()=>{
 test('duties of the asked length are found, and follow the vehicle to its next line',()=>{
   const run=(key:string,start:number,next?:DutyRun)=>({key,uid:key+start,start,arrive:[start-30,start+90,start+99],depart:[start,start+110,start+120],next}) as unknown as DutyRun
   const chain=run('13-0',2000,run('11-1',2300))
+  const turns={'13-0':{to:'13-1',reverse:false}}
   const slots=[{run:run('13-0',1000),offset:0},{run:chain,offset:86400}]
-  assert.equal(nextDuty(slots,1),slots[0])
-  assert.equal(nextDuty(slots,2),slots[1])
-  assert.equal(nextDuty(slots,4),undefined)
+  assert.equal(nextDuty(slots,1,turns),slots[0])
+  assert.equal(nextDuty(slots,2,turns),slots[1])
+  assert.equal(nextDuty(slots,4,turns),undefined)
   const legs=dutyLegs(chain,86400,2,{'13-0':{line:'13',serviceCount:2},'11-1':{line:'11',serviceCount:3}})
   assert.deepEqual(legs.map(l=>[l.line,l.depart.length,l.depart[0]]),[['13',2,88400],['11',3,88700]])
 })
@@ -136,4 +139,29 @@ test('each signal passed at stop costs ten points',()=>{
     return shift.result()
   }
   assert.deepEqual([drive(0),drive(2)].map(r=>[r.score,r.signals]),[[100,0],[80,2]])
+})
+
+function commuterShift(){
+  const key='E-0',variant='E-0b'
+  const routes={[key]:{line:'E',vehicle:'sm5'},[variant]:{line:'E',of:key,serviceCount:3},'E-1':{line:'E',serviceCount:3}}
+  const run={...leg(variant,1000),next:leg('E-1',1300)}
+  const table={turns:{},next:()=>[{run,offset:0}]}
+  const starts:StartOptions[]=[]
+  const pages={stage:{game:{mode:'menu',key},table,routes},directions:[{key,line:'E'}],
+    app:{start:(options:StartOptions)=>starts.push(options)}}
+  const trip=new Trip(pages as unknown as TripPages)
+  Object.assign(trip.form,{time:900,real:false,trips:1})
+  return {trip,starts}
+}
+
+test('the driver starts on the scheduled Helsinki track even when the line has several',()=>{
+  const {trip,starts}=commuterShift()
+  trip.act('launch',{dataset:{mode:'drive'}} as unknown as HTMLElement)
+  assert.equal(starts[0].key,'E-0b')
+  assert.equal(DriverShift.restore(starts[0].shift)?.leg.key,starts[0].key)
+})
+
+test('the shift planner ends the duty where the train has no drivable turn',()=>{
+  const {trip}=commuterShift()
+  assert.deepEqual(trip['shifts'](),[[1,tripsLabel(1,200)]])
 })

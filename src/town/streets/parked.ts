@@ -17,8 +17,6 @@ const hash=(id:string|number)=>{
   return (h^h>>>16)>>>0
 }
 
-/** Metres from the middle of a car to where the slope under it is read. */
-const AXLE=1.4
 /** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro. */
 const CLOSE=60,KEEP=66
 /** Metres the viewer moves before the cars are sorted again. */
@@ -40,17 +38,21 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const slide=(((h>>>8)&255)/255*2-1)*Math.min(.36,spare-halfWidth*Math.abs(turn))
     const x=cx+Math.cos(yaw)*slide,z=cz+Math.sin(yaw)*slide
     const tx=Math.cos(yaw+turn),tz=Math.sin(yaw+turn)
-    const ends=[1,-1].map(d=>localSurface(tile,x+tx*d*AXLE,z+tz*d*AXLE).y)
-    // A wall or a kerb beside the car is no slope.
-    const level=ends.some(e=>Math.abs(e-y)>.45),pitch=level?0:Math.atan2(ends[0]-ends[1],2*AXLE)
-    const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,Math.atan2(-tx,-tz),0,'YXZ'))
-      .setPosition(x,level?y:(ends[0]+ends[1])/2,z)
+    // Fit the body to both wheel tracks. A wall beside the bay is no slope.
+    const half=w-.11,[front,rear]=axles
+    const contact=(side:number,axle:number)=>localSurface(tile,x-tx*axle-tz*side,z-tz*axle+tx*side).y
+    const a=contact(-half,front),b=contact(half,front),c=contact(-half,rear),d=contact(half,rear)
+    const level=Math.max(Math.abs(a-y),Math.abs(b-y),Math.abs(c-y),Math.abs(d-y))>.45
+    const grade=level?0:(a+b-c-d)/(2*(rear-front))
+    const roll=level?0:Math.atan2(b+d-a-c,4*half)
+    const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
+      .setPosition(x,level?y:(a+b)/2+grade*front,z)
     if(shade){
-      footprint(shade,at,w+1.04,l+.94,1)
+      footprint(shade,at,w+.59,l+.66,.74)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
-        wheel.makeTranslation(side*(w-.08),0,axle).premultiply(at)
-        footprint(shade,wheel,.53,.64,.85)
+        wheel.makeTranslation(side*half,0,axle).premultiply(at)
+        footprint(shade,wheel,.35,.47,.77)
       }
     }
     const row=rows.get(shape),car={at,color:carColours[(h>>>4)%carColours.length],x,z,near:false}
@@ -80,7 +82,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     for(let i=0;i<cars.length;i++)panes.setColorAt(i,ink.set(0x20303a))
     round.add(panes)
     return {cars,round,panes,
-      light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true),'parked cars far')}
+      light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
   })
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
     cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,ink.set(color))})

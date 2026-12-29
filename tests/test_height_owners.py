@@ -1,5 +1,7 @@
 """The bake books who owns each point of the ground and which pass wrote it, and changes no height."""
 import importlib.util
+import time
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -121,6 +123,20 @@ def test_a_pass_before_the_map_is_counted_once_the_owners_are_known(land):
     _, terrace, bed = land.heights.passes
     assert terrace['points'] == dict(street=20) and terrace['apart'] == {}
     assert bed['points'] == bed['apart'] == dict(authored=10) and bed['refused'] == 10
+
+
+def test_archive_bytes_do_not_depend_on_the_clock(land, tmp_path, monkeypatch):
+    monkeypatch.delenv('SOURCE_DATE_EPOCH', raising=False)
+    land.heights.pave(PAVING)
+
+    def saved_at(seconds):
+        monkeypatch.setattr(time, 'time', lambda: seconds)
+        land.heights.save(tmp_path, [(0, 0)])
+        return (tmp_path/ho.FILE).read_bytes()
+
+    assert saved_at(1700000000) == saved_at(1700000004)
+    with zipfile.ZipFile(tmp_path/ho.FILE) as archive:
+        assert all(m.compress_type == zipfile.ZIP_DEFLATED for m in archive.infolist())
 
 
 def test_the_records_come_back_and_know_other_heights(land, tmp_path):

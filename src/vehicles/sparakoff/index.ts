@@ -208,7 +208,12 @@ export function createTram({
       const y = top - 0.0625;
       box(steel, x, y, z, 0.196, 0.08, 1.15);
       box(black, x - 0.004, y + 0.05, z, 0.196, 0.025, 1.158);
-      box(brass, x + 0.094, y + 0.064, z, 0.02, 0.014, 1.158, "metal");
+      // The brass turns down over the rubber. Keep the tread and its leading edge fixed.
+      const nose = x + 0.104;
+      const rim = (u: number, v: number, side: number): T.Vector3Tuple => [nose + u, top + v, z + side * 0.579];
+      quad(brass, rim(0, -0.027, 1), rim(0, -0.027, -1), rim(0, 0, -1), rim(0, 0, 1), "metal");
+      quad(brass, rim(0, 0, 1), rim(0, 0, -1), rim(-0.009, 0.008, -1), rim(-0.009, 0.008, 1), "metal");
+      quad(brass, rim(-0.009, 0.008, 1), rim(-0.009, 0.008, -1), rim(-0.04, 0.008, -1), rim(-0.04, 0.008, 1), "metal");
       box(steel, x - 0.09, y + 0.103, z, 0.016, 0.155, 1.15);
     }
     for (const t of sides) {

@@ -60,10 +60,15 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | A reused railway bridge keeps the street below it open | `tests/test_rail_passages.py` checks the lower street, the high bank and the track bed beyond the span. |
+| Quay paths stay dry across tile edges | `tests/test_retaining_stage.py` checks both packed edges and leaves steps and a raised path alone. `tests/test_relief.py` keeps natural shores unchanged. |
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
 | A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
+| One kerb goes dark on a phone | `tests/roads.test.mts` checks that the tops on both sides face the lamps. A two-sided material can hide a reversed normal by day. |
+| Reducing lamp glare turns daylight snow blue | On steps 2 and 5 compare snow with the white tram end at overcast noon and in low sun, then check pale coats, cars and banks under lamps at 17:00. Keep tyre tracks, the bridge joints and the illumination of dark paving on summer nights. |
+| Metal looks like a lamp at night | Compare `qa.immersion --view alloy=435.27,1.49,-479.08,436.66,11.24,-477.40@17,clear,winter` on phone and High. The front rim should show separate spokes without a white halo. Check tram grab rails, sills and running rails. |
+| Road and rail reflections disappear in a rain check | Start a fresh trip in rain at dusk on phone and High and compare the long lamp reflections. Changing weather on a dry trip takes two minutes to soak the street. |
 | Utility cuts stop before kerbs and changes of paving | In `qa.immersion`, compare `repair-kerb` and `repair-baana` on desktop and compact graphics. Keep the cut in the street and the stone and paths clear. |
 | Both eastern services keep the island that owns entrance A at Kulosaari | `tests/metro-kulosaari-walk.test.mts` checks station identity and rail heights after joining the regional services. `qa.regional_selector --rooms` walks through the door in both directions. |
 | Retaining walls keep the approach to a tunnel open at its surveyed grade | `tests/test_retaining_stage.py` checks the gap at Siniviiva, the packed ground and the wall beside the way. |
@@ -71,6 +76,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A cyclist can finish passing the bonnet when the driver has stopped for that rider | `tests/one-network.test.mts` checks the gap and both departures at an angled crossing. |
 | A driver cannot leave the rails without a loaded exit and the tram might stop short of that driver | `tests/one-network.test.mts` checks the extra loading distance and a rider holding a car ahead of the stop point. |
 | A driver midway through a wide junction must see a cyclist about to turn across the exit | `tests/one-network.test.mts` checks both clearance and braking after admission. |
+| The body meets each wheel opening without gaps | `tests/parked-cars.test.mts` casts out from the tread on every body and checks that one surface meets each ray across the rim and hub. |
+| Car door gaps bend like cracks | `tests/parked-cars.test.mts` follows each gap from sill to window and measures the shoulder against a straightedge. Look back at the front door over the wheel. |
+| Parked cars and pavement signs stay grounded on a slope | `tests/parked-cars.test.mts` checks both wheel tracks and the open underside. `tests/street-signs.test.mts` probes the feet below the centre of a sloping site. Compare the kerb beside the tyres on dry paving and snow. |
 | A longer bend after the tiles load must not speed up the cars | `tests/region-traffic.test.mts` checks the distance travelled at every tick after the paving changes. |
 | A tunnel hides a car only from the surface | `tests/one-network.test.mts` follows its identity and position under the roof, as does `qa/cars_in_view.mts`. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
@@ -156,11 +164,18 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | Rendering accepts the regional relief without importing the town loader, even for types | `python3 qa/check_layers.py` and `tests/test_layers.py` check imports before merging. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
+| A cab check shows the same commuter train under four names | Use R for Sm2, Sm4 and Sm7 and I for Sm5. Assert the session stock before taking each picture. `tests/commuter-types.test.mts` checks the choices by line. |
+| The cab seat hides the footrest or a raised floor covers the mat | `tests/tram.test.mts` checks the space for both boots in the two Artics, whose cab floors differ by ten centimetres. |
+| Hidden end caps of stacked cab fittings coincide | Run `tests/overlaps.test.mts` as well as `tests/flush.test.mts` on Valmet geometry. |
+| The cab floor shines white below the old tram desk | `tests/valmet.test.mts` checks the floor finish on both sides of the mat. Compare the footwell with the instruments at night. |
 | Valmet desk, polished shelf and reflected light stay separated | `tests/flush.test.mts` checks the whole Valmet mesh for overlapping colours. Run it with the cab tests. |
 | No clipped bracket at the desktop windscreen edge | `tests/tram.test.mts` checks the shift card disappears when cropped and returns in full view. `tests/flush.test.mts` checks print clearance. |
 | The desk leaves room for the street in portrait | `tests/lens.test.mts` checks the cab framing and return to landscape. Compare noon, rain and midnight with the same tram and camera at phone width. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
+| Door arrows and step edges do not fight the paint beneath them | Run the three modern trams in `tests/flush.test.mts` and check the Valmet jambs with `qa/overlaps.mts` after changing their profiles. |
+| A left-hand platform goes dark under lamps or the warning strip turns yellow | `tests/contact-network.test.mts` checks the top normals and pale paving on both sides. Check the ribs close up and along the full platform on a phone. |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
+| A recessed doorway needs support without a bare triangle across the pavement | `tests/metro-university-east.test.mts` checks the floor below the street across its width, the grille above it and the walk both ways. |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
 | At night the lamps outshine their reflections | `tests/tram-windows.test.mts` checks both directions and `tests/lamplight.test.mts` checks tail lights. In `square-night` the two headlights must stay brighter than the separate streaks on the stones |
 | Tram cross-wires end on a wall or a support | `tests/test_wire_anchors.py` checks the first wall, traffic turns and bridge heights. `tests/contact-network.test.mts` checks the mesh ends. Look across Railway Square in `square-noon` and down a narrow street |
@@ -169,6 +184,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Drivers must keep using the middle lane where a main road widens | `tests/region-traffic.test.mts` follows cars from both approach lanes into three lanes |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
+| Looking down through a bin or bollard shows the pavement | `tests/street.test.mts` checks the tops on steps 2 and 5 and the opening under the rain cap. `tests/pysakki.test.mts` checks the feet of both kinds of shelter. |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
 | A station may close between two poster draws | `tests/adverts.test.mts` disposes a paused poster sheet and resumes the painter. No closed bitmap may reach the canvas |
 | The red and white Metro strip continues through name boards without a brightness step | Compare the near end of the right-hand strip at Rautatientori and Espoonlahti on phone and High. Keep the fascia in the same full-light inks as the signs |
@@ -202,3 +218,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A short climb at a station exit is too steep for a ramp | `tests/coast-stations.test.mts` checks the grade of each ramp. Walk the west stairs and cycle path both ways at 15 and 60 Hz with `tests/ring-ways.test.mts` and the client. |
 | A hillside buries windows or the only usable door | `tests/openings.test.mts` checks a rising street above a courtyard, an unchanged level wall and a landing wide enough for a single door. Compare usable thresholds by bay in the packed city. |
 | A balcony test expects rails across doors buried in a hillside | `tests/balconies.test.mts` checks the same ground height for the doors and their rails, with a second case where the ground covers every opening. |
+| A tree on a sett separator vanishes because the cell centre is on a cycleway | `tests/test_city_quality_surfaces.py` checks the surveyed trunk before rounding, both texture resolutions, the 30 cm margin and a generated tree at the same verge. |
+| Dark expansion joints cross stone tram beds like sleepers | `tests/roads.test.mts` compares the same rail section on stone, cast paving and grass. |

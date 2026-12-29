@@ -1,31 +1,16 @@
 import {finite,list,record} from '../../../core/rc.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 
-export const itisTrenchTiles=['36_-23','37_-23','37_-24'] as const
+const itisTrenchTiles=['36_-23','37_-23','37_-24'] as const
 const side=193
 type Delta=[index:number,old:number,lower:number]
-type Trench=ReadonlyMap<string,readonly Delta[]>
+export type Trench=ReadonlyMap<string,readonly Delta[]>
 const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
-
-/** Independent local approval and exact original tiles are required. */
-export function readItisTrench(v:unknown,serviceSha:string,citySha:string,pins:Readonly<Record<string,string>>):Trench{
-  if(!record(v)||v.schema!=='ratikka:itis-open-trench-study:v1'||v.notDeployable!==true||
-     v.pack!==serviceSha||v.city!==citySha||!hash(v.terrainSource)||!hash(v.lidarSource)||!record(v.tiles)||
-     Object.keys(v.tiles).sort().join()!==itisTrenchTiles.join())throw Error('Missing private Itäkeskus trench witness')
-  const original=v.tiles
-  return readTrenchRows(itisTrenchTiles.map(cell=>{
-    const row=original[cell]
-    return record(row)?{cell,baseTileSha256:row.sha,rows:row.rows}:null
-  }),pins)
-}
 
 /** The companion binds the compact bytes, not the original uncompressed tiles. */
 export function readReleasedTrench(v:unknown,pins:Readonly<Record<string,string>>):Trench{
   if(!record(v)||!list(v.tiles))throw Error('Wrong released Itäkeskus trench')
-  return readTrenchRows(v.tiles,pins)
-}
-
-function readTrenchRows(rows:unknown[],pins:Readonly<Record<string,string>>):Trench{
+  const rows=v.tiles
   if(rows.length!==itisTrenchTiles.length)throw Error('Incomplete Itäkeskus trench')
   const result=new Map<string,Delta[]>()
   let total=0

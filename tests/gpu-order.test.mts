@@ -35,3 +35,32 @@ test('a program that still links is deleted only afterwards',async()=>{
   await new Promise(setImmediate)
   assert.deepEqual(gone,[car,tile])
 })
+
+test('a WebGL street keeps its program when the display orders it during a frame',async()=>{
+  const {bePage,createCard}=await import('./fixtures/gpu-card.mjs')
+  bePage()
+  const card=createCard()
+  card.plug()
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  const gone:object[]=[],pipeline={}
+  let linked=()=>{}
+  const backend=Object.assign(display.backend,{
+    gl:{},
+    createRenderPipeline(_drawn:{pipeline:object},links:Promise<unknown>[]|null){
+      assert.ok(links)
+      links.push(new Promise<void>(done=>{linked=done}))
+    },
+    destroyPipeline(program:object){gone.push(program)}
+  })
+  display.adjust()
+  display.patient=true
+  backend.createRenderPipeline({pipeline},null)
+  backend.destroyPipeline(pipeline)
+  assert.deepEqual(gone,[])
+  linked()
+  await new Promise(setImmediate)
+  assert.deepEqual(gone,[pipeline])
+  assert.equal(display.progress,2)
+})

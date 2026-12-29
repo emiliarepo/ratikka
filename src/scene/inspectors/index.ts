@@ -6,6 +6,8 @@ import type {Prompt} from '../../ui/prompt.js'
 import type {JourneyInput,Session} from '../../travel/session.js'
 import type {Stage} from '../stage.js'
 import type {Underground} from '../metro-world.js'
+import {isTrain} from '../../vehicles/train-type.js'
+import {InspectorDialogue,type CheckContext,type SimpleKey} from './dialogue.js'
 import {Patrol,type Notice} from './patrol.js'
 import {floorOf,openAir,standing} from './landing.js'
 import {farDoor,shownOut,type FarDoor} from './far-door.js'
@@ -23,68 +25,16 @@ interface Host {
 }
 interface Storage {read():unknown;write(value:Wallet):void}
 
-const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone'|'sorry'|'indeed',readonly string[]>={
-  hello:['Hyvää päivää. Matkalippujen tarkastus. / God dag. Biljettkontroll.'],
-  ask:['Matkalippu, kiitos. / Biljetten, tack.'],
-  pockets:[
-    'Se oli ihan varmasti tässä taskussa. / Den var alldeles säkert i den här fickan.',
-    'Ostin sen ihan varmasti. Toisella puhelimella. / Jag köpte den helt säkert. På den andra telefonen.',
-    'Hetki vain. Tässä on kuitti viime kuulta. / Ett ögonblick. Här är ett kvitto från förra månaden.',
-  ],
-  thanks:[
-    'Kiitos. Hyvää matkaa. / Tack. Trevlig resa.',
-    'Kiitos. Kaikki kunnossa. / Tack. Allt i sin ordning.',
-  ],
-  goodbye:[
-    'Kiitos. Hyvää päivänjatkoa. / Tack. Ha en bra dag.',
-    'Kiitos. Jatkamme seuraavaan vaunuun. / Tack. Vi fortsätter till nästa vagn.',
-  ],
-  launch:[
-    'Matkustaja poistuu vaunusta. / En passagerare lämnar vagnen.',
-    'Matka päättyy tähän. Kaari on maksuton. / Resan slutar här. Bågen ingår.',
-    'Matkustaja siirtyy jatkoyhteydelle. / En passagerare byter förbindelse.',
-  ],
-  slide:[
-    'Varokaa matkustajaa. / Se upp för passageraren.',
-    'Laituri on vapaa. Melkein. / Plattformen är fri. Nästan.',
-    'Harjatkaa vasemmalta. / Sopa från vänster.',
-  ],
-  landed:[
-    'Kiitos, että matkustitte kanssamme. / Tack för att ni reste med oss.',
-    'Saapumisaika oli arvio. / Ankomsttiden var en uppskattning.',
-    'Lippu on edelleen maksuton. / Biljetten är fortfarande gratis.',
-  ],
-  stone:[
-    'Hyvä heitto. / Bra sten.',
-    'Pisteet lasketaan vielä. / Poängen räknas fortfarande.',
-    'Tarkka pysähtyminen. / Exakt stopp.',
-  ],
-  sorry:[
-    'Tämä juna menee kauemmas kuin lippunne. / Det här tåget går längre än er biljett.',
-    'Tähän junaan tarvitaan toinen lippu. Se ei ole ilmainen. / Det här tåget kräver en annan biljett. Den är inte gratis.',
-  ],
-  indeed:[
-    'Lippunne on erinomainen. Se ei kelpaa tässä junassa. / Er biljett är utmärkt. Den gäller inte på det här tåget.',
-    'Hieno lippu. Väärä juna. / Fin biljett. Fel tåg.',
-  ],
-}
-const caughtLines=[
-  'No ticket. The inspectors will see you out.',
-  'No ticket. The inspectors will show you the door.',
-  'No ticket. Paperwork first, then the exit.',
-] as const
-const escapedLines=[
-  'Off the hook. This time.',
-  'Just in time. The doors agree.',
-  'They noticed. They just didn’t follow.',
-] as const
 // Watching a scene leaves the menus, the map and the sound switch working.
 const allowed=new Set(['pause','escape','map','hud','mute','full','back','settings','help','home','continue'])
 
 /** Tickets, inspectors and what happens to people without a ticket. */
 export class Tickets {
   readonly wallet:Wallet
+  /** Gameplay RNG for boarding and patrol timing; never consumed by dialogue. */
   random:()=>number=Math.random
+  /** Separate dialogue deck with its own RNG so captions on/off never change patrol behaviour. */
+  readonly dialogue:InspectorDialogue
   patrol?:Patrol
   private vehicle:Vehicle|null=null
   private show?:Show
@@ -103,22 +53,26 @@ export class Tickets {
   private refused?:{uid:string;at:number}
   private far:FarDoor|null=null
   private nextFar=0
+  /** Paired inspector reply waiting to follow a passenger's pocket-search excuse. */
+  private pendingReply?:{text:string;wait:number}
   /** For checks: bring the inspectors at the next open door. */
   summoned=false
 
-  constructor(private readonly app:Host,private readonly store:Storage){
+  constructor(private readonly app:Host,private readonly store:Storage,lineRandom:()=>number=Math.random){
     this.wallet=readWallet(store.read())
+    this.dialogue=new InspectorDialogue(lineRandom)
     app.stage.act.play=(dt,light)=>this.draw(dt,light)
   }
   private get clock(){return this.app.metro?.journey.clock??this.app.game.clock}
   private get walking(){return this.app.metro?this.app.metro.journey.walking:this.app.game.walking}
   get valid(){return holdsTicket(this.wallet,this.clock)}
   private save(){this.store.write(this.wallet)}
-  private pick(pool:readonly string[]){
-    return pool[Math.floor(this.random()*pool.length)%pool.length]
+  private sayText(text:string,seconds=4){
+    if(this.app.settings.captions)caption(text,seconds)
   }
-  private say(line:keyof typeof lines,seconds=4){
-    if(this.app.settings.captions)caption(this.pick(lines[line]),seconds)
+  private say(line:SimpleKey,seconds=4){
+    const text=this.dialogue.line(line)
+    this.sayText(text,seconds)
   }
   private tell(message:string,ms?:number){
     const node=el('speech-caption')
@@ -127,7 +81,7 @@ export class Tickets {
   }
   /** A new journey starts without the people from the last one. */
   reset(){
-    this.patrol=undefined;this.vehicle=null;this.left=[]
+    this.patrol=undefined;this.vehicle=null;this.left=[];this.pendingReply=undefined
     this.lastStop=-2;this.stopsSeen=this.since=this.failures=0
     this.setFined(false)
     this.show?.clear()
@@ -180,9 +134,15 @@ export class Tickets {
     }else if(this.lastStop===-2&&!now.open)this.lastStop=-1
     const patrol=this.patrol
     if(!patrol||!dt)return input
-    if(!app.settings.inspectors){this.patrol=undefined;this.show?.clear();return input}
+    if(!app.settings.inspectors){this.patrol=undefined;this.pendingReply=undefined;this.show?.clear();return input}
     patrol.update(Math.min(dt,.1),now)
-    if(patrol.phase==='gone'){this.patrol=undefined;this.show?.clear();return input}
+    if(this.pendingReply&&patrol.asking){
+      if((this.pendingReply.wait-=dt)<=0){
+        this.sayText(this.pendingReply.text,4.2)
+        this.pendingReply=undefined
+      }
+    }
+    if(patrol.phase==='gone'){this.patrol=undefined;this.pendingReply=undefined;this.show?.clear();return input}
     if(patrol.asking&&patrol.patience<=0)patrol.answer(this.valid)
     if(!patrol.holding)return input
     v.rise()
@@ -197,20 +157,45 @@ export class Tickets {
     }
     return {turn:input.turn}
   }
+  private context():CheckContext{
+    const {app,wallet,vehicle}=this,g=app.game,m=app.metro
+    const expiredFor=wallet.bought!==null&&this.clock>=wallet.bought+VALID?this.clock-(wallet.bought+VALID):undefined
+    const stop=m?m.journey.station.fi:g.route.stops[g.stop>=0?g.stop:g.next]?.name
+    return {
+      fined:this.fined,
+      expiredFor,
+      stop,
+      train:!m&&isTrain(g.stock),
+      season:app.settings.season,
+      nearStop:!!vehicle&&(!!vehicle.now.open||vehicle.speed<3.5),
+    }
+  }
   private hear(line:Notice){
-    if(line!=='caught')this.say(line,line==='hello'?5:4)
-    else{
+    if(line==='ask'){
+      this.say(this.fined?'finedAsk':this.patrol?.sprinted?'running':'ask',4)
+    }else if(line==='pockets'){
+      const pair=this.dialogue.pair(this.context())
+      this.sayText(pair.excuse,4)
+      this.pendingReply={text:pair.reply,wait:4.2}
+    }else if(line==='caught'){
       this.vehicle?.rise()
       this.held=0
-      this.tell(this.pick(caughtLines),2400)
+      // Without captions the notice is the only thing that explains what happens.
+      if(this.pendingReply&&this.app.settings.captions)this.sayText(this.pendingReply.text,4)
+      else this.tell(this.dialogue.caught(),2400)
+      this.pendingReply=undefined
+    }else{
+      if(line==='thanks')this.pendingReply=undefined
+      this.say(line,line==='hello'?5:4)
     }
     if(line==='thanks')this.app.stage.sound.antic('ticket')
   }
   private stepOff(){
     if(this.stopsSeen>0||this.lastStop>=0){this.wallet.rides++;this.save()}
-    if(this.patrol?.asking&&!this.valid)this.tell(this.pick(escapedLines),3200)
+    if(this.patrol?.asking&&!this.valid)this.tell(this.dialogue.escaped(),3200)
     this.patrol=undefined
     this.vehicle=null
+    this.pendingReply=undefined
     this.since=this.arrived=0
     if(!this.show?.playing)this.show?.clear()
   }
@@ -225,12 +210,14 @@ export class Tickets {
         // The platforms of the Metro are level.
         floor:app.metro?(_x,_z,y)=>y:floorOf(ground,'platform')},reduced)
     this.setFined(true)
-    this.say(exit.kind==='flight'?'launch':'slide',Math.max(3,show.duration))
+    this.say(exit.kind==='flight'?'launch':app.metro?'metroSlide':'slide',Math.max(3,show.duration))
     if(!reduced)sound.antic(exit.kind==='flight'?'launch':'sweep',show.duration)
     this.landing=exit.kind==='flight'?exit.landing.kind==='sea'?'splash':'thump':undefined
+    this.landingKind=exit.kind==='flight'?exit.landing.kind:undefined
     app.transition()
   }
   private landing?:'splash'|'thump'
+  private landingKind?:'sea'|'hedge'|'snow'|'leaves'|'grass'
 
   /** The patrol as people in the world. */
   private crew(v:Vehicle):Actor[]{
@@ -248,7 +235,8 @@ export class Tickets {
     if(show.playing)stage.camera.updateMatrixWorld()
     if(!was&&show.landed){
       if(this.landing)stage.sound.antic(this.landing)
-      this.say(this.landing?'landed':'stone',4.5)
+      const landedKey=this.landing?this.landingKind==='snow'?'snowLanded':this.landingKind==='sea'?'seaLanded':'landed':'stone'
+      this.say(landedKey,4.5)
     }
     if(done){
       show.clear()

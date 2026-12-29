@@ -7,7 +7,8 @@ class Thing extends EventTarget {
   isConnected=true
   disabled=false
   clicks=0
-  closest(){return this}
+  hidden=false
+  closest(selector:string){return selector==='button'||this.hidden?this:null}
   click(){this.clicks++}
 }
 Object.assign(globalThis,{Element:Thing})
@@ -52,9 +53,23 @@ test('a tap, a click from the browser, a finger that slid off and a held pedal a
     slid.send('pointerdown');slid.wait(1000);slid.slide();slid.send('pointerup');slid.wait(200)
     const lost=page()
     lost.send('pointerdown');lost.wait(1000);lost.send('pointercancel');lost.send('pointerup');lost.wait(200)
+    const closed=page()
+    closed.send('pointerdown');closed.wait(1000);closed.send('pointerup')
+    closed.button.hidden=true;closed.wait(200)
     const pedal=page()
     pedal.button.dataset.hold='power'
     pedal.send('pointerdown');pedal.wait(1000);pedal.send('pointerup');pedal.wait(200)
-    assert.deepEqual([tap,own,slid,lost,pedal].map(p=>p.button.clicks),[0,0,0,0,0])
+    assert.deepEqual([tap,own,slid,lost,closed,pedal].map(p=>p.button.clicks),[0,0,0,0,0,0])
+  }finally{mock.timers.reset()}
+})
+
+test('a fresh tap immediately after a long press still works',()=>{
+  mock.timers.enable({apis:['setTimeout']})
+  try{
+    const {button,send,wait}=page()
+    send('pointerdown');wait(800);send('pointerup');wait(140)
+    assert.equal(button.clicks,1)
+    send('pointerdown');wait(60);send('pointerup')
+    assert.equal(send('click').defaultPrevented,false)
   }finally{mock.timers.reset()}
 })

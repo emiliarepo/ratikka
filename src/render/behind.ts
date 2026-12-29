@@ -16,7 +16,7 @@ const LATE=2
 /** Looks in one picture. */
 const LOOKS=24
 /** From a vehicle in the street nobody sees what lies this many metres below it, not even through a stairwell. */
-const DEEP=4
+const DEEP=3
 /** A sample for every 1.7 degrees of a thing, and not more than this many. */
 const STEP=.03,MOST=60
 

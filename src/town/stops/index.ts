@@ -123,7 +123,7 @@ type Shelter='post'|'standard'|'korkeasaari'
 function build(width:number,shelter:Shelter,side:number):Parts {
   const full=shelter!=='post', island=shelter==='korkeasaari'
   const shade=new Batch(),at=new Matrix4()
-  const shadow=(x:number,z:number,w=.42,l=w,centre=.14)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
+  const shadow=(x:number,z:number,w=.59,l=w,centre=.17)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
   function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
@@ -139,12 +139,24 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     target.quad(E,H,G,F,color)
     target.quad(A,B,C,D,color)
   }
-  function round(x:number,y:number,z:number,r:number,h:number,color:ColorRepresentation,n=16) {
-    const point=(i:number,t:number):Point=>[x+r*Math.cos(i*2*Math.PI/n),y+t*h/2,z+r*Math.sin(i*2*Math.PI/n)]
-    for(let i=0;i<n;i++) {
-      body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
-      body.quad([x,y+h/2,z],point(i+1,1),point(i,1),[x,y+h/2,z],color)
+  function round(x:number,y:number,z:number,r:number,h:number,color:ColorRepresentation,n=16,top=r) {
+    const point=(i:number,t:number):Point=>{
+      const radius=t>0?top:r
+      return [x+radius*Math.cos(i*2*Math.PI/n),y+t*h/2,z+radius*Math.sin(i*2*Math.PI/n)]
     }
+    for(let i=0;i<n;i++)body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
+    // Each cap quad spans a pair of facets.
+    for(let i=0;i<n;i+=2)body.quad([x,y+h/2,z],point(i+2,1),point(i+1,1),point(i,1),color)
+  }
+  function socket(x:number,z:number){
+    const rim=(y:number,w:number,d:number):Point[]=>[[x-w,y,z-d],[x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d]]
+    const foot=rim(-.06,.116,.103),lip=rim(.055,.116,.103),neck=rim(.157,.063,.056)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      body.quad(foot[i],foot[j],lip[j],lip[i],rubber)
+      body.quad(lip[i],lip[j],neck[j],neck[i],0x758890)
+    }
+    body.quad(neck[0],neck[1],neck[2],neck[3],silver)
   }
   // Facing the track or facing down the platform in either direction.
   function panel(target:ReturnType<typeof batch>,x:number,y:number,z:number,w:number,h:number,dir=0,rect?:Rect) {
@@ -170,7 +182,8 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   const lift=full?0:.36, py=2.86+lift
   shadow(p,zPole)
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
-  round(p,island?.02:.06,zPole,.134,island?.20:.12,rubber)
+  round(p,0,zPole,.156,.116,rubber)
+  round(p,.111,zPole,.137,.106,0x758890,16,.086)
   round(p,.3,zPole,.081,.48,steel)
   for(const y of [.53,1.04,1.10,2.24]) round(p,y,zPole,.058,.033,silver)
   // Stacked double-sided plates in a slim tubular carrier.
@@ -202,7 +215,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       box(p,2.65,dz,.075,.075,1.18,steel)
       shadow(p,displayPost)
       round(p,1.34,displayPost,.04,2.68,steel)
-      round(p,.053,displayPost,.095,.106,rubber)
+      round(p,.041,displayPost,.112,.156,rubber,16,.061)
     }
   } else if(island) {
     const frame=0x252b30, mid=(front+back)/2
@@ -220,7 +233,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
         for(const x of [front+.12,back]){
           shadow(x,s*u)
           box(x,h/2,s*u,.094,h,.094,frame)
-          box(x,.04,s*u,.17,.18,.17,frame)
+          socket(x,s*u)
         }
         box(mid,h-.06,s*u,depth,.12,.1,frame)
       }
@@ -278,8 +291,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const z of [-3.84,-1.92,0,1.92,3.84]) {
       shadow(back,z)
       box(back,1.33,z,.105,2.66,.08,steel)
-      box(back,.075,z,.19,.15,.17,steel)
-      box(back,.16,z,.126,.024,.104,silver)
+      socket(back,z)
       box(mid,2.61,z,depth+.07,.093,.069,steel)
       for(const y of [.31,2.32]) box(back-.055,y,z,.023,.052,.17,silver)
     }
@@ -327,7 +339,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       if(ad&&s*side<0)for(const [x,X] of [[back-.31,ad.x+ad.w/2],[ad.x-ad.w/2,front+.14]] as const)pane(x,s*4.15,X,s*4.15)
       else pane(...pt(10),front+.14,s*4.15)
       round(front+.14,1.33,s*4.15,.034,2.66,steel)
-      round(front+.14,.077,s*4.15,.071,.154,silver)
+      round(front+.14,.05,s*4.15,.098,.208,silver,16,.05)
     }
     if(ad){
       const z=-side*4.15

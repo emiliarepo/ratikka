@@ -187,6 +187,16 @@ def test_a_yard_with_one_steep_corner_stays_paved_and_a_rock_face_does_not():
     assert landcover.rocky(Slope(14), box(5, 5, 5.2, 5.2))  # Smaller than the spacing of the samples
 
 
+def test_a_level_middle_rules_out_rock_without_sampling_the_whole_yard():
+    samples = []
+
+    def height(points):
+        samples.extend(map(tuple, points))
+        return np.full(len(points), 5., dtype='f4')
+
+    assert not landcover.rocky(SimpleNamespace(height=height), box(0, 0, 100, 100))
+    assert sorted(samples) == [(50, 50), (50, 52), (52, 50)]
+
 
 def test_a_strip_along_the_top_of_a_wall_stays_paved():
     class Step:

@@ -454,3 +454,25 @@ def test_a_house_keeps_a_whole_strip_of_earth_between_its_floor_and_a_paved_yard
     inside = sh.contains_xy(house, *np.meshgrid(xz, xz))
     assert (ground[inside] == PAVE).all()
     assert np.array_equal(ground == GROUND, bare & ~inside)
+
+
+def test_quay_walk_keeps_the_seabed_out_of_the_paving():
+    from compiler.layout import QUAY
+
+    h = np.full((16, 16), relief.BED)
+    h[:, :8] = 1.25
+    paint = np.full(h.shape, GRASS)
+    paint[4:12, 7] = QUAY
+    path = sh.STRtree([sh.LineString([(107.8, -16), (107.8, -9)])])
+    at_grade = np.array([True])
+    out = relief.quay_walks(h, paint, path, at_grade, 100, -20)
+    # The last dry vertex is at x=7. Both corners support the walk at x=7.8.
+    assert np.all(out[4:12, 7:9] == 1.25)
+    assert np.array_equal(out[:, 9:], h[:, 9:])
+    assert np.array_equal(out[:, :8], h[:, :8])
+
+    # The same path on a natural shore, or one already on land, moves no water.
+    assert np.array_equal(relief.quay_walks(h, np.full_like(paint, GRASS), path, at_grade, 100, -20), h)
+    inland = sh.STRtree([sh.LineString([(106.8, -16), (106.8, -9)])])
+    assert np.array_equal(relief.quay_walks(h, paint, inland, at_grade, 100, -20), h)
+    assert np.array_equal(relief.quay_walks(h, paint, path, ~at_grade, 100, -20), h)
