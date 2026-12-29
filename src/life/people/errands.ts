@@ -1,10 +1,12 @@
 import {BufferGeometry,Color,Float32BufferAttribute,type Matrix4} from 'three'
 import type {StreetPerson} from './index.js'
 import {sides,V,type Part} from './kit.js'
-import type {Stance} from './body/pose.js'
+import {POLES,type Stance} from './body/pose.js'
 
 /** From the bottom of a paper bag to the hand. */
 const GRIP=.415
+/** How far a walking pole leans, with its tip behind the hand. */
+const LEAN=.5
 const bags=[0xc9c3b4,0xc9a14a,0xa9794f,0x33584c,0xcdb893]
 export function purchase(id:number){return (Math.imul(id,0x9e3779b1)>>>16)%12}
 
@@ -57,8 +59,8 @@ export function errands(part:Part){
   })
   const box=part(64,({box})=>box(0xffffff,0,0,0,1,1,1))
   const steel=0x5d686b,red=0xe63326
-  /** `palms` is where the left and the right hand are, in metres in the frame of the person. */
-  return (base:Matrix4,p:StreetPerson,time:number,palms:Stance['palms'])=>{
+  /** `palms` is where the left and the right hand are, in metres in the frame of the person, who is `size` times as large as the usual body. */
+  return (base:Matrix4,p:StreetPerson,time:number,palms:Stance['palms'],size:number)=>{
     switch(p.routine){
       case 'shopping':{
         const item=purchase(p.id)
@@ -79,9 +81,10 @@ export function errands(part:Part){
         break
       }
       case 'poles':
-        for(const hand of [p.hands?.left,p.hands?.right])if(hand){
-          box(base,steel,hand[0],.55,hand[2]+.18,.38,0,0,.028,1.18,.028)
-          box(base,red,hand[0],1,hand[2],.38,0,0,.048,.22,.048)
+        for(const [x,y,z] of palms){
+          const half=POLES*size/2
+          box(base,steel,x,y-half,z+half*Math.tan(LEAN),-LEAN,0,0,.018,2*half/Math.cos(LEAN),.018)
+          box(base,red,x,y,z,-LEAN,0,0,.032,.15,.032)
         }
         break
       case 'pulkka':

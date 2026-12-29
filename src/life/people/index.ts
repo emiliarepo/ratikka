@@ -128,7 +128,8 @@ export function createLife(glide?:Glide,light?:Shape) {
     update({time,sofa,season='summer',rain=false,snow=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
-      people.begin(night,rain,snow)
+      // Snow on a day without frost is wet.
+      people.begin(night,rain||snow&&season!=='winter',snow)
       for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()

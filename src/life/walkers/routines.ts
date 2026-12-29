@@ -62,8 +62,7 @@ export function act(p:StreetPerson,{routine,stage}:Errand){
   else if(routine==='poles'||routine==='run'){
     p.dress={kind:'kit',top:sports[(p.id>>>5)%sports.length],bottom:0x22334a}
     if(routine==='poles'){
-      const swing=.22*Math.sin(p.z*Math.sin(p.yaw)*4-p.x*Math.cos(p.yaw)*4)
-      p.hands={left:[-.31,1,-.17+swing],right:[.31,1,-.17-swing]}
+      p.hands={left:[-.25,1,-.17],right:[.25,1,-.17]}
     }else{
       const run=Math.min(1,p.speed/2)
       p.footing={effort:run,run}

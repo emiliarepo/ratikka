@@ -17,6 +17,8 @@ const HIP=hip[1],LEG=.88,TOE=.02
 const sides=[-1,1]
 /** Clothes with pockets for the hands. */
 const jackets:ReadonlySet<Top>=new Set<Top>(['jacket','puffer','coat','parka','raincoat','work','hoodie','uniform']),trousers:ReadonlySet<Bottom>=new Set<Bottom>(['jeans','wide','slim','shorts','work'])
+/** Height of the hands on walking poles. */
+export const POLES=1.02
 /** What a closed hand holds, out of the palm and down from the wrist, and where `reachArm` brings to a goal. */
 const FIST=[.025,.083] as const,REACHED=.051
 /** Where the palms go in metres, seen from the person: right, up and back. */
@@ -38,7 +40,7 @@ export interface Stance {
   umbrella:Goal|null
   /** Pedal angle of a cyclist. */
   gait:number
-  /** Where the palms of somebody with shopping bags are, in metres in their own frame. */
+  /** Where the palms of somebody with shopping bags, a dog or walking poles are, in metres in their own frame. */
   palms:readonly [Palm,Palm]
 }
 
@@ -292,6 +294,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     if(goal){
       // Things of an errand and a lead have a handle.
       curl=actor.routine||actor.dog?1.35:.5;share=reach
+      if(actor.routine==='poles'){
+        // The hand goes back as fast as the body goes on, so that the pole stands still, and lifts it on the way forward.
+        goal=[s*.25*h,(POLES+.03*Math.max(0,.4+s*moving*Math.cos(gait-.3)))*h,-(.17+.24*forth)*h];elbowOut=.25
+      }
     }
     else if(s===1&&air.umbrella){
       goal=[.185*h,(hipY+.305)*h,-.19*h];curl=1.3;palm=.1;elbowOut=.3;share=ease(air.umbrella*2)
@@ -371,7 +377,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
-    if(load||actor.dog){
+    if(load||actor.dog||actor.routine==='poles'){
       const {elements:e}=hand[i],held=stance.palms[i]
       for(let k=0;k<3;k++)held[k]=e[12+k]-e[k]*s*FIST[0]-e[4+k]*FIST[1]*palmed
     }

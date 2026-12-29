@@ -424,6 +424,49 @@ test('people open an umbrella when it starts to rain, in the hand that holds it,
   life.dispose()
 })
 
+test('no umbrella stays open under the blue sky of an earlier hour or of another place',()=>{
+  const id=Array.from({length:200},(_,i)=>i+1).find(id=>umbrellaOf(id,lookOf(id,'autumn',{rain:true})))!
+  for(const [clock,far] of [[13*3600,0],[22*3600+2.1,900]] as const){
+    const life=createLife(),open=()=>life.group.children.some(m=>m instanceof InstancedMesh&&m.visible&&m.count&&(m.geometry.computeBoundingBox(),Math.abs(m.geometry.boundingBox!.max.y-.17)<.02))
+    const run=(from:number,x:number,rain:boolean,seconds:number)=>{
+      for(let i=0;i<=seconds*30;i++)life.update({time:from+i/30,season:'autumn',rain,people:[person(id,{x})],eye:{x,y:1.6,z:2}})
+      return open()
+    }
+    assert.ok(run(22*3600-6,0,true,8))
+    assert.equal(run(clock,far,false,.2),false)
+    life.dispose()
+  }
+})
+
+test('walking poles are in the hands, and their tips stand still on the ground until they are lifted',()=>{
+  const life=createLife(),id=[7,40,90].find(id=>lookOf(id,'summer').age>30)!,speed=1.3,tips:Vector3[][]=[[],[]]
+  for(let i=0;i<5*60;i++){
+    life.update({time:i/60,season:'summer',people:[person(id,{routine:'poles',pose:'walk',speed,z:-speed*i/60,hands:{left:[-.25,1,-.17],right:[.25,1,-.17]}})],eye:{x:2,y:1.6,z:-speed*i/60}})
+    if(i<120)continue
+    const poles:Matrix4[]=[]
+    for(const m of life.group.children)if(m instanceof InstancedMesh&&m.visible)for(let n=0;n<m.count;n++){
+      const at=new Matrix4();m.getMatrixAt(n,at)
+      const long=new Vector3().setFromMatrixColumn(at,1).length()
+      if(long>.9&&long<1.4&&new Vector3().setFromMatrixColumn(at,0).length()<.03)poles.push(at)
+    }
+    assert.equal(poles.length,2)
+    const points=corners(life.group)
+    for(const [k,side] of [-1,1].entries()){
+      const hand=bounds(points.filter(p=>p.bones[1]===limb(side,'fingers'))),middle=hand.low.clone().add(hand.high).multiplyScalar(.5)
+      const top=new Vector3(0,.5,0).applyMatrix4(poles[k]),tip=new Vector3(0,-.5,0).applyMatrix4(poles[k])
+      assert.ok(middle.distanceTo(top)<.09,`${middle.distanceTo(top)} m from the hand`)
+      assert.ok(tip.y>-.03&&tip.y<.08&&tip.z>top.z+.4,`${tip.y} above the ground`)
+      tips[k].push(tip)
+    }
+  }
+  for(const list of tips){
+    const low=list.slice(1).map((p,i)=>[p.y,Math.abs(p.z-list[i].z)*60]).filter(([y])=>y<.004)
+    assert.ok(low.length>.3*list.length,`${low.length} of ${list.length} on the ground`)
+    assert.ok(low.reduce((n,[,v])=>n+v,0)/low.length<.5,`${low.reduce((n,[,v])=>n+v,0)/low.length} m/s on the ground`)
+  }
+  life.dispose()
+})
+
 test('rain and snow bow the heads of those with nothing over them, and lift their shoulders',()=>{
   const ids=Array.from({length:60},(_,i)=>i*3+1).filter(id=>lookOf(id,'autumn').age>15&&!umbrellaOf(id,lookOf(id,'autumn'))).slice(0,12)
   const pose=(weather:{rain?:boolean;snow?:boolean})=>ids.map(id=>{

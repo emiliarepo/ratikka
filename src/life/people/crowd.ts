@@ -181,7 +181,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }
     const {id,x,y,z,pose,robe,towel,wears}=person
     if(eye){
-      if(!moved&&hasLast&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
+      if(!moved&&hasLast&&Math.hypot(eye.x-last.x,eye.z-last.z)>40){moved=true;turned=fell=-Infinity}
       last.x=eye.x;last.y=eye.y;last.z=eye.z;hasLast=true
     }
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
@@ -271,11 +271,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
   function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer}:StreetPerson,{look,wet,key}:Body,time:number){
-    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
+    // A ride may start at an earlier hour than the last one ended. Then the weather has been so for long.
+    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',past=(from:number)=>time<from?Infinity:time-from,since=past(turned),late=.6+seed(id+71)%32/9
     air.cold=outside&&key.includes('winter')?1:0
     air.umbrella=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look)?rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0:0
     // Rain and snow in the face bow every head that has nothing over it, a little less under a hood.
-    const bowed=ease((time-fell-late*.4)/1.4)
+    const bowed=ease((past(fell)-late*.4)/1.4)
     air.wet=outside?(1-air.umbrella)*(wet?.8:1)*(falls?bowed:1-bowed):0
     return air
   }
@@ -313,7 +314,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }else if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
-    if(person.routine)(props??=errands(part))(standing(person),person,time,at.palms)
+    if(person.routine)(props??=errands(part))(standing(person),person,time,at.palms,look.height)
     const pet=person.dog&&pets.get(id)?.pet
     if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet,!body.level)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
