@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
 import { cab } from './cab.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
-import { saloon } from './saloon.js';
+import { saloon, STRAP } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
 const dark = 0x101923,
@@ -274,7 +274,13 @@ export function* bodySteps(
         section.seats.push({ section: i, x: x * s * flip, z: p * flip, facing: facing * flip });
       }
     }
-    saloon(b, a, h, rows, openings, classic);
+    // Straps swing, so they have a frame of their own.
+    const hanging = new THREE.Group(), straps = batch(hanging, finishes);
+    hanging.name = 'Straps';
+    hanging.userData.height = STRAP;
+    root.add(hanging);
+    saloon(b, straps, a, h, rows, openings, classic);
+    yield* straps.finishing();
   }
   yield* b.finishing();
 }

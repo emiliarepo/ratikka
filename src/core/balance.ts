@@ -1,4 +1,5 @@
-import type {Load} from './suspension.js'
+import {clamp} from './route.js'
+import type {Load,Suspension} from './suspension.js'
 
 /** How somebody holds the head over the seat or the floor. */
 export interface Posture {
@@ -39,5 +40,46 @@ export class Balance implements Load{
     this.forward+=this.vForward*dt
     this.right+=this.vRight*dt
     this.up+=this.vUp*dt
+  }
+}
+
+/** How somebody's upper body has gone, as they see it: bent forward in radians and moved to the right in metres. */
+export interface Sway {bow:number;lean:number}
+/** A strap swings freely, but for its bracket. */
+const strap:Posture={fore:TAU*1.05,side:TAU*1.05,damping:.075,brace:0,after:1}
+
+/** Everybody aboard one car. Those who are near each other move alike, but one gives way more than the next. */
+export class Aboard{
+  private readonly people=new Map<number,Balance>()
+  private readonly straps=new Map<number,Balance>()
+  constructor(private readonly car:Suspension){}
+  /** How far the straps in one body swing for each metre of their length, forward and to the right. */
+  swing(body:number){
+    let one=this.straps.get(body)
+    if(!one){
+      one=new Balance(strap)
+      one.body=body
+      one.high=2.4
+      this.straps.set(body,one)
+      this.car.loads.add(one)
+    }
+    const {forward,right}=one,length=9.81/strap.fore**2
+    return {forward:clamp(forward/length,-.5,.5),right:clamp(right/length,-.5,.5)}
+  }
+  /** `turn` is how far they face to the left of the way that the car looks. */
+  sway(body:number,id:number,turn:number,stands:boolean):Sway{
+    const kind=id%3,key=body*6+kind*2+Number(stands)
+    let person=this.people.get(key)
+    if(!person){
+      const posture=stands?standing:seated,quick=.88+.12*kind
+      person=new Balance({...posture,fore:posture.fore*quick,side:posture.side*quick})
+      person.body=body
+      person.high=stands?1.7:1.5
+      this.people.set(key,person)
+      this.car.loads.add(person)
+    }
+    const c=Math.cos(turn),s=Math.sin(turn),{forward,right}=person
+    // The shoulders of somebody who sits are nearer to what they turn about.
+    return {bow:clamp((forward*c-right*s)*(stands?1.9:2.4),-.16,.2),lean:clamp((forward*s+right*c)*(stands?.55:.35),-.045,.045)}
   }
 }

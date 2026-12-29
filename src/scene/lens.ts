@@ -203,7 +203,8 @@ export class Lens{
   /** Look through the eyes of a person who walks. */
   private stride(p:Rider,height:number,bob:BobOffset){
     const {x,z,floor}=this.gait
-    this.eye.position.set(x+bob.side*Math.cos(p.bearing),floor+height+bob.y,z+bob.side*Math.sin(p.bearing))
+    const c=Math.cos(p.bearing),s=Math.sin(p.bearing)
+    this.eye.position.set(x+bob.side*c+bob.ahead*s,floor+height+bob.y,z+bob.side*s-bob.ahead*c)
     this.eye.rotation.set(p.pitch+bob.pitch,-p.bearing,bob.roll,'YXZ')
   }
   /** Draw the Metro view and name it. The platform camera of `exterior` stands beside the train at a stop. */
@@ -260,7 +261,7 @@ export class Lens{
     const bike=g.bicycle,seat=bike?1.68-bike.drop*.94:1.657
     const height=gait.floor+seat,bob=bike?{
       y:opts.reduced?0:bike.shake+.007*bike.effort*Math.sin(2*bike.crank),
-      side:opts.reduced?0:bike.lean*.38+.014*bike.effort*Math.sin(bike.crank),pitch:0,
+      side:opts.reduced?0:bike.lean*.38+.014*bike.effort*Math.sin(bike.crank),ahead:0,pitch:0,
       roll:opts.reduced?0:-bike.lean*.18,fov:opts.reduced?0:Math.min(7,bike.speed*.84)
     }:headBob(gait,p.bearing,opts.reduced)
     this.back=this.cut||opts.reduced||this.back===undefined?Number(third):clamp(this.back+(third?dt:-dt)/(glide*.6),0,1)
@@ -349,7 +350,7 @@ export class Lens{
         if(g.standing&&g.rider&&!opts.reduced){
           this.gait.advance({...g.rider,y:0},dt,{ahead:g.ahead,cut:this.cut,look:true})
           const bob=headBob(this.gait,g.rider.bearing,false,.55,false)
-          cam.position.add(desired.set(bob.side,bob.y,0).applyQuaternion(cam.quaternion))
+          cam.position.add(desired.set(bob.side,bob.y,-bob.ahead).applyQuaternion(cam.quaternion))
           cam.rotateZ(bob.roll)
           cam.rotateX(bob.pitch)
         }

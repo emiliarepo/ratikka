@@ -99,7 +99,7 @@ test('the head follows the steps: gently in a walk, a little more in a run, and 
       gait.advance(p,1/60)
       if(i>90)y.push(headBob(gait,0,false).y)
     }
-    assert.deepEqual(headBob(gait,0,true),{y:0,side:0,pitch:0,roll:0,fov:0})
+    assert.deepEqual(headBob(gait,0,true),{y:0,side:0,ahead:0,pitch:0,roll:0,fov:0})
     return Math.max(...y)-Math.min(...y)
   }
   const calm=swing(walkSpeed),quick=swing(runSpeed)
