@@ -2,7 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {lying,MEAN,rutAt,scan,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
+import {lying,MEAN,rutAt,scan,scanEdition,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
 import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
@@ -116,13 +116,13 @@ function platformFinish(){
       const linear=mix(metres.mul(1.7),run,walk)
       const x=dFdx(linear).mul(.86/6),y=dFdy(linear).mul(.86/6),layer=float(SLAB)
       const grain=scan(layer,at,x,y).rgb.div(MEAN)
-      const use=min(1,scanned).mul(mix(.37,.88,walk))
+      const use=scanned.mul(mix(.37,.88,walk))
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
       concrete=stone.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(1.35))
-      steady(platform,scanned)
+      steady(platform,scanEdition)
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)

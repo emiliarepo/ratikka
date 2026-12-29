@@ -104,7 +104,7 @@ export function sheet(kit:Kit,w:number,h:number){
   kit.fit('timetable')
   kit.use(0x2a2e31,SMOOTH)
   kit.block(w+.022,h+.03,.004,.0012,.006)
-  kit.use(0xe9e5d6,CLOTH)
+  kit.use(0xa9a69b,CLOTH)
   kit.print(0,-.004,w,h,.0052,legend.sheet)
   kit.use(METAL,STEEL)
   kit.on([0,h/2+.002,.0056],0,()=>kit.block(w*.45,.014,.004,.0012))

@@ -10,12 +10,19 @@ export type Region=readonly [number,number,number,number]
 /** What a part of a cab is made of. The shader of `trim` reads the number. */
 export const GRAINED=0,SMOOTH=1,RUBBER=2,ENAMEL=3,STEEL=4,LAMP=5,CLOTH=6,SKIN=7,GLASS=8
 /** Vertices from one number up to another that move and light up together. */
-export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it. */grip?:Point}
+export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it. */grip?:Point
+  /** From its place to the one that it has in a picture taller than wide. */
+  tall?:T.Matrix4
+  /** How many of its first points stay where they are when it moves. */
+  fixed:number}
+/** Where the hand lies that does not hold the lever: flat on the desk, around a rail, or around the rim of a wheel, with which it moves. */
+export interface Rest {at:Point;turn:readonly [number,number,number,number];on:'desk'|'rail'|'wheel'}
 export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
   const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],fitted:Record<string,number>={}
+  let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
   const sides=initialLevel.compact?14:28
@@ -36,10 +43,10 @@ export function cabKit(){
     trim.push(kind,worn)
     return count()-1
   }
+  const frame=(at:Point,tilt:number,turn=0)=>new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,turn,0,'YXZ')).setPosition(...at)
   /** Draw in a frame of its own, moved to `at` and tilted around the axis across the car. */
   function on(at:Point,tilt:number,draw:()=>void,turn=0){
-    const own=new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,turn,0,'YXZ')).setPosition(...at)
-    frames.push(own.premultiply(frames[frames.length-1]))
+    frames.push(frame(at,tilt,turn).premultiply(frames[frames.length-1]))
     draw()
     frames.pop()
   }
@@ -116,13 +123,21 @@ export function cabKit(){
     face(a,a+1,a+2)
     face(a,a+2,a+3)
   }
-  /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way. */
-  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point}|{travel:Point},draw:()=>void){
+  /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way.
+   * What `base` draws stays still. In a picture taller than wide the frame of both is `tall`. */
+  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point;tall?:T.Matrix4}|{travel:Point},draw:()=>void,base?:()=>void){
     const from=count()
+    base?.()
+    const fixed=count()-from
     draw()
-    const frame=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(frame).toArray()
-    const turned=(way:Point):Point=>v.fromArray(way).transformDirection(frame).multiplyScalar(Math.hypot(...way)).toArray()
-    controls.push({action,from,to:count(),...'pivot' in motion?{pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
+    const own=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(own).toArray()
+    const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
+    controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
+  }
+  /** Rest the free hand here, with its palm down on the ground of the frame and its fingers along y, or by `aside` radians to the left of that. */
+  function rest(on:Rest['on'],aside=0){
+    const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
+    resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
   }
   function build(){
     const g=new T.BufferGeometry()
@@ -134,5 +149,5 @@ export function cabKit(){
     g.computeVertexNormals()
     return g
   }
-  return {use,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,fit,fitted,build}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,rest,get resting(){return resting},fit,fitted,build}
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {askForDevice,avoidWebGPU,avoidsWebGPU,noticeDeath} from '../web/render/gpu/device.js'
+import {askForDevice,avoidWebGPU,avoidsWebGPU,dropQuestions,noticeDeath} from '../web/render/gpu/device.js'
 
 const never=()=>new Promise<never>(()=>{})
 const later=<T,>(value:T,ms:number)=>new Promise<T>(resolve=>setTimeout(resolve,ms,value))
@@ -81,4 +81,22 @@ test('a device that silently takes no more work counts as lost, once',async()=>{
   await later(0,60)
   assert.equal(told.length,1)
   assert.match(told[0],/^takes no work, .*Unable/)
+})
+
+test('a lost device drops its questions quietly, and one in order still tells its faults',async()=>{
+  let lose:(info:GPUDeviceLostInfo)=>void=()=>{},answer=():Promise<GPUError|null>=>Promise.resolve(null)
+  const lost=new Promise<GPUDeviceLostInfo>(resolve=>{lose=resolve})
+  const device={lost,popErrorScope:()=>answer()}
+  dropQuestions(device)
+  const fault={message:'bad shader'} as GPUError
+  answer=()=>Promise.resolve(fault)
+  assert.equal(await device.popErrorScope(),fault)
+  answer=()=>Promise.reject(Error('no scope is open'))
+  await assert.rejects(device.popErrorScope(),/no scope is open/)
+  // As in Chromium, the question is dropped before the loss is known.
+  answer=()=>Promise.reject(Error('Instance dropped in popErrorScope'))
+  const asked=device.popErrorScope()
+  setTimeout(()=>lose({reason:'unknown',message:'gone'} as GPUDeviceLostInfo),20)
+  assert.equal(await asked,null)
+  assert.equal(await device.popErrorScope(),null)
 })

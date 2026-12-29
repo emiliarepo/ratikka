@@ -28,7 +28,7 @@ function look(at:Vector3){
 
 test('the driver can reach the lever and every key from the seat, and nothing between them',()=>{
   const {parts,pick}=desk()
-  assert.deepEqual([...new Set(parts.map(p=>p.action))].sort(),['bell','doors','emergency','lever','reverse'])
+  assert.deepEqual([...new Set(parts.map(p=>p.action))].sort(),['bell','doors','emergency','lever','reverse','wiper'])
   for(const part of parts){
     // The highest point of the lever is the back of its handle.
     const at=part.bounds.getCenter(new Vector3()),{position}=cab.geometry.attributes

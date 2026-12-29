@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,Vector3,type Object3D} from 'three'
+import {Group,Mesh,PerspectiveCamera,Quaternion,Vector3,type Object3D} from 'three'
 
 const noop=()=>{},pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):key==='measureText'?()=>({width:10}):noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
-const {Cab,lookThrough}=await import('../web/vehicles/desk/parts.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
+const {Cab}=await import('../web/vehicles/desk/parts.js'),{driver,lookThrough}=await import('../web/vehicles/desk/driver.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroCab}=await import('../web/vehicles/m300/console.js')
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js')
-const {createValmet}=await import('../web/vehicles/valmet/index.js')
+const {createValmet}=await import('../web/vehicles/valmet/index.js'),{pubCab}=await import('../web/vehicles/sparakoff/console.js')
+const {BONES,FINGERS,PALM,bones,digits}=await import('../web/vehicles/desk/arm.js'),{driverView,sights}=await import('../web/vehicles/desk/sight.js'),{Limb}=await import('../web/vehicles/desk/reach.js')
 const {gauge}=await import('../web/vehicles/desk/dials.js'),{screens}=await import('../web/vehicles/desk/screens.js')
 
 function cabOf(group:Object3D){
@@ -27,9 +28,9 @@ const desks:Record<string,{cab:()=>InstanceType<typeof Cab>;has:Record<string,nu
   Sm4:{cab:()=>train('sm4'),has:{screen:2,dial:3,gauge:1,button:8,key:11,knob:5,switch:3,slide:3,lock:1,tablet:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1}},
   Sm5:{cab:()=>train('sm5'),has:{screen:6,dial:3,key:44,switch:3,knob:2,lock:1,lever:1,emergency:1,handset:1,microphone:1,speaker:1,timetable:1}},
   Sm7:{cab:()=>train('sm7'),has:{screen:4,key:23,button:9,lamp:4,knob:1,lever:1,emergency:1,handset:1,microphone:1,timetable:1}},
-  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
-  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:18,button:7,knob:4,lock:1,lever:1,emergency:1,handset:1}},
-  Valmet:{cab:()=>cabOf(createValmet().group),has:{button:2,knob:2,emergency:1}}
+  X54:{cab:()=>cabOf(createTram().group),has:{screen:3,monitor:1,key:28,button:10,knob:6,lock:1,lever:1,emergency:1,handset:1,sheet:1}},
+  X34:{cab:()=>cabOf(createX34().group),has:{screen:3,monitor:1,key:28,button:10,knob:6,lock:1,lever:1,emergency:1,handset:1,sheet:1}},
+  Valmet:{cab:()=>cabOf(createValmet().group),has:{button:2,knob:4,paddle:4,emergency:1,sheet:1}}
 }
 /** The controls that move with the vehicle, on every desk. */
 const moving=['bell','doors','emergency','lever','reverse'] as const
@@ -75,25 +76,151 @@ test('the counter in a dial covers none of the numbers around it',()=>{
   }
 })
 
-test('a driver’s arm lies on every lever while the eye is in the cab, in a sleeve that is closed',()=>{
+/** A driver at a desk, in a picture `aspect` times as wide as it is tall. */
+function sit(cab:InstanceType<typeof Cab>,name:string,aspect=16/9){
+  const [,sight]=Object.entries(sights).find(([stock])=>stock.toLowerCase()===name.toLowerCase())??assert.fail()
+  const seen=driverView(aspect,65,sight)
+  const camera=new PerspectiveCamera(seen.fov,aspect,.05,20)
+  cab.updateWorldMatrix(true,false)
+  camera.position.set(...cab.seat).add(new Vector3(0,seen.lift,seen.back)).applyMatrix4(cab.matrixWorld)
+  camera.quaternion.setFromRotationMatrix(cab.matrixWorld).multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-.05-seen.tilt))
+  camera.updateMatrixWorld(true)
+  const live=(seconds=0,each?:()=>void,speed=0)=>{
+    for(let t=0;t<seconds-1e-6;t+=1/60){
+      lookThrough(cab,camera,1/60,speed)
+      each?.()
+    }
+  }
+  lookThrough(cab,camera)
+  return {camera,live}
+}
+const palm=(hand:number)=>new Vector3().setFromMatrixPosition(bones[hand*BONES+PALM])
+/** Where the first finger ends. The right hand is the left one in a mirror. */
+const finger=(hand:number)=>digits[0][2].tip.clone().multiply(new Vector3(hand?-1:1,1,1)).applyMatrix4(bones[hand*BONES+FINGERS+2])
+const both=[0,1] as const
+
+test('both arms of the driver are there while the eye is in the cab, with a hand on the lever and in sleeves that are closed',()=>{
   const a=new Vector3(),b=new Vector3(),c=new Vector3()
   for(const [name,{cab:make}] of Object.entries(desks)){
-    // Its wheel has no hand on it.
-    if(name==='Sm2')continue
-    const cab=make(),shown=()=>cab.children.find(o=>o.name==='Arm'&&o.visible)
-    assert.equal(shown(),undefined,`${name}: an arm with nobody there`)
-    lookThrough(cab)
-    const arm=shown()
-    assert.ok(arm instanceof Mesh,`${name}: no arm`)
-    const {position,trim}=arm.geometry.attributes,index=arm.geometry.index?.array??[]
+    const cab=make(),shown=()=>cab.children.find(o=>o.name==='Arms'&&o.visible),lever=cab.parts.find(part=>part.grip)
+    assert.equal(shown(),undefined,`${name}: arms with nobody there`)
+    const {live}=sit(cab,name),arms=shown()
+    assert.ok(arms instanceof Mesh,`${name}: no arms`)
+    const {position,trim}=arms.geometry.attributes,index=arms.geometry.index?.array??[]
     // Faces that look inwards count against the volume.
     let volume=0
     for(let i=0;i<index.length;i+=3){
       if(trim.getX(index[i])!==CLOTH)continue
       volume+=a.fromBufferAttribute(position,index[i]).dot(b.fromBufferAttribute(position,index[i+1]).cross(c.fromBufferAttribute(position,index[i+2])))/6
     }
-    assert.ok(volume>.003&&volume<.01,`${name}: a sleeve of ${volume*1000} litres`)
+    assert.ok(volume>.01&&volume<.03,`${name}: sleeves of ${volume*1000} litres`)
+    assert.ok(lever?.grip,`${name}: nothing to hold`)
+    const far=()=>Math.min(...both.map(hand=>palm(hand).distanceTo(a.fromArray(lever.grip??[]).sub(b.fromArray(lever.pivot??[])).applyAxisAngle(c.fromArray(lever.axis??[]),lever.value*(lever.swing??0)).add(b))))
+    for(const effort of [0,1,-1]){
+      cab.follow(effort,false)
+      live(.5)
+      assert.ok(far()<.03,`${name}: the hand is ${far()} m from the lever at ${effort}`)
+    }
     lookThrough(null)
-    assert.equal(shown(),undefined,`${name}: the arm stays behind`)
+    assert.equal(shown(),undefined,`${name}: the arms stay behind`)
+  }
+})
+
+test('a finger goes to the switch that the player uses, pushes it down or turns it, and the hand comes back',()=>{
+  for(const [name,{cab:make}] of Object.entries(desks))for(const aspect of [16/9,390/844]){
+    const cab=make(),{live}=sit(cab,name,aspect)
+    live(.5)
+    for(const action of ['doors','bell','reverse','wiper'] as const){
+      const those=cab.parts.filter(part=>part.action===action)
+      if(!those.length)continue
+      const rest=both.map(palm),before=both.map(palm),label=`${name}, ${aspect.toFixed(2)}, ${action}`
+      let near=Infinity,touched=0,fast=0,time=0,deep=0
+      driver.press(action)
+      live(1.4,()=>{
+        time+=1/60
+        const part=those.find(part=>part.pushed>0)
+        if(part&&!touched){
+          touched=time
+          near=Math.min(...both.map(hand=>finger(hand).distanceTo(part.bounds.getCenter(new Vector3()))))
+        }
+        for(const part of those)deep=Math.max(deep,part.pushed)
+        for(const hand of both){
+          fast=Math.max(fast,palm(hand).distanceTo(before[hand])*60)
+          before[hand]=palm(hand)
+        }
+      })
+      assert.ok(touched>.2&&touched<.52,`${label}: touched after ${touched} s`)
+      assert.ok(near<.045,`${label}: the finger is ${near} m away`)
+      assert.ok(deep===1&&fast<6,`${label}: pushed by ${deep}, at ${fast} m/s`)
+      for(const part of those)assert.ok(part.pushed===0&&part.due===undefined&&(part.pivot||part.value===0),`${label}: the switch stays down`)
+      for(const hand of both)assert.ok(palm(hand).distanceTo(rest[hand])<.002,`${label}: hand ${hand} does not come back`)
+    }
+    lookThrough(null)
+  }
+})
+
+test('actions in quick succession are chained without a jump, and a hand that has nothing to do costs nothing',t=>{
+  const cab=metroCab('M300'),{live}=sit(cab,'M300')
+  live(.5)
+  const before=both.map(palm),pushed=new Set<string>()
+  let far=0
+  const watch=()=>{
+    for(const part of cab.parts)if(part.pushed===1)pushed.add(part.action)
+    for(const hand of both){
+      far=Math.max(far,palm(hand).distanceTo(before[hand]))
+      before[hand]=palm(hand)
+    }
+  }
+  driver.press('doors')
+  live(.1,watch)
+  driver.press('bell')
+  driver.press('reverse')
+  live(3,watch)
+  assert.deepEqual([...pushed].sort(),['bell','doors','reverse'])
+  assert.ok(far<.08,`a hand jumps by ${far} m in one picture`)
+  const {mock}=t.mock.method(Limb.prototype,'pose')
+  live(.2)
+  assert.equal(mock.callCount(),0)
+  driver.press('bell')
+  live(.2)
+  assert.ok(mock.callCount()>0)
+  lookThrough(null)
+})
+
+test('nobody takes the hand off the lever of a moving train, except to stop it',()=>{
+  const cab=metroCab('M300'),{live}=sit(cab,'M300'),lever=cab.parts.find(part=>part.grip)
+  assert.ok(lever?.grip)
+  live(.5,undefined,15)
+  const grip=new Vector3(...lever.grip),holds=palm(0).distanceTo(grip)<palm(1).distanceTo(grip)?0:1,at=palm(holds)
+  for(const action of ['doors','bell','reverse'] as const){
+    driver.press(action)
+    live(1.3,()=>assert.ok(palm(holds).distanceTo(at)<.01,`the hand leaves the lever for ${action}`),15)
+  }
+  const stop=cab.parts.find(part=>part.action==='emergency')
+  assert.ok(stop)
+  driver.pull(true)
+  live(1.5,undefined,15)
+  assert.equal(stop.pushed,1,'the brake stays down while the player holds it')
+  driver.pull(false)
+  live(1,undefined,15)
+  assert.equal(stop.pushed,0)
+  lookThrough(null)
+})
+
+test('on a phone held upright the lever stands beside the knees with the hand on it, and it goes back',()=>{
+  for(const [name,make] of [['X54',()=>cabOf(createTram().group)],['X34',()=>cabOf(createX34().group)],['sparakoff',pubCab]] as const){
+    const cab=make(),lever=cab.parts.find(part=>part.action==='lever')
+    assert.ok(lever?.grip)
+    const {position,normal}=cab.geometry.attributes,wide=[position.array.slice(),normal.array.slice()],middle=()=>lever.bounds.getCenter(new Vector3())
+    const aside=cab.material.aside.x,far=Math.abs(middle().x-aside)
+    sit(cab,name,390/844)
+    const at=middle()
+    assert.ok(Math.abs(at.x-aside)<.38&&at.z>1&&at.z<1.2&&at.y<1.4,`the lever stands at ${at.toArray()}`)
+    assert.ok(palm(0).distanceTo(new Vector3(...lever.grip))<.03,'no hand on the lever')
+    sit(cab,name)
+    assert.ok(Math.abs(Math.abs(middle().x-aside)-far)<1e-6)
+    assert.ok(palm(0).distanceTo(new Vector3(...lever.grip))<.03,'the hand stays behind')
+    for(const [i,{array}] of [position,normal].entries())for(let k=0;k<array.length;k++)assert.ok(Math.abs(array[k]-wide[i][k])<1e-5)
+    lookThrough(null)
   }
 })

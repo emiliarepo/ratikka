@@ -3,7 +3,9 @@ import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
 import { steady } from '../../render/gpu/nodes.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
+import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
+import type { VehicleState } from './index.js';
 import { sign, type AtlasRegion } from './finishes.js';
 import type { Batch, Finish } from './geometry.js';
 
@@ -222,10 +224,10 @@ export function wipers(parent: THREE.Group, tip: number) {
   mesh.userData.tip = tip;
   parent.add(mesh);
   const indices: number[] = [];
+  const rounds = mesh.userData.rounds = new Rounds();
   let previous: number | undefined;
-  function refresh(weather?: string, time = 0) {
-    const cycle = weather === 'rain' ? 1.65 : weather === 'snow' ? 2.55 : 0;
-    const phase = cycle ? Math.min(1, (time % cycle) / 1.52) : 0;
+  function refresh({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'> = {}) {
+    const phase = Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.55 : 1.65, time) / 1.52);
     const angle = 0.245 + 1.275 * (1 - Math.cos(phase * 2 * Math.PI));
     if (angle === previous) return;
     previous = angle;

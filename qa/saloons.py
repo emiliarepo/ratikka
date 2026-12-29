@@ -1,0 +1,120 @@
+"""Look around inside the trams and trains as a passenger does.
+
+python3 qa/turn.py browser .venv/bin/python -m qa.saloons STAGE --out DIR [--web OLD] [names...]
+Name a view as VEHICLE-PLACE@hour[,weather[,season]], such as x54-window@21.5,rain,autumn. The vehicles and
+places are listed below. An older build gives matching pictures, and qa/pair_sheet.py joins the two folders.
+"""
+import argparse
+import base64
+import json
+from pathlib import Path
+
+from qa.immersion import open_game
+from qa.regional_selector import ROOT, chromium, pinned_city
+
+
+def car(key, at, stock=None, number=638, seat=26, across=27, end=1, stand=0):
+    """`seat` is at the window, and `across` looks over the rows of seats."""
+    return dict(key=key, at=at, stock=stock, number=number, seat=seat, across=across, end=end, stand=stand)
+
+
+CARS = {
+    'x54': car('12-0', 700, seat=35, across=20),
+    'x34': car('3-0', 700, 'x34', 441, 35, 32),
+    'valmet': car('3-0', 700, 'valmet', 109, 14, 16),
+    'sparakoff': car('3-0', 700, 'sparakoff', 175, 11, 5),
+    'sm5': car('I-0', 9000, 'sm5', 1, 29, 21),
+    'sm7': car('R-0', 9000, 'sm7', 1, 23, 20),
+    'sm4': car('D-0', 9000, 'sm4', 1, 24, 21),
+    'sm2': car('D-0', 9000, 'sm2', 1, 24, 21),
+    'M300': dict(metro='M300'), 'M200': dict(metro='M200'), 'M100': dict(metro='M100'),
+}
+# How far the head turns from the usual view, or for `glass` from straight out of the window, and tips.
+PLACES = {'window': (0, 0), 'glass': (.2, 0), 'seats': (0, -.1), 'aisle': (0, -.12), 'floor': (.35, -.75), 'wall': (.9, -.3), 'roof': (.25, .45)}
+
+TAKE = """async ([v,quality])=>{
+  const a=player,s=a.stage,g=a.game,b=a.subway
+  a.loading=true;a.playing=false
+  Object.assign(a.settings,{live:false,time:v.hour*3600,graphics:quality,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true,inspectors:false})
+  s.resize()
+  const [yaw,pitch]=v.turn,pause=()=>new Promise(requestAnimationFrame)
+  let draw,seen={}
+  if(v.metro){
+    a.loading=false
+    const j=b.cityJourney
+    b.launch({mode:'ride',direction:0,index:3,time:v.hour*3600,line:'M1'})
+    while(a.loading||!j.train)await new Promise(done=>setTimeout(done,20))
+    a.frame=()=>{};a.loading=true
+    const index=j.route.stations.findIndex(o=>o.fi===v.station)
+    let time=v.hour*3600
+    while(j.route.next(index,time,undefined,'M1').run.stock!==v.metro&&time<v.hour*3600+7200)time+=60
+    j.start({mode:'ride',direction:0,index,time,line:'M1'})
+    for(let i=0;i<v.ride*4;i++)b.frame(performance.now(),.25,{})
+    const z=j.train?-j.saloon.nearestDoor({z:0}):0
+    Object.assign(j.rider,v.place==='window'?{x:-.26,z:z+3.1,bearing:-.95,pitch:-.12}:v.place==='glass'?{x:-.8,z:z+3.4,bearing:-1.45,pitch:-.05}:
+      v.place==='seats'?{x:.26,z:z+3.6,bearing:-.62,pitch:-.36}:{x:0,z:z+3.4,bearing:-yaw,pitch})
+    draw=()=>b.frame(performance.now(),0,{})
+    seen={stock:j.stockFor(j.train),s:j.train.s}
+  }else{
+    await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.stands?'aisle':'saloon',stock:v.stock??undefined,number:v.number})
+    g.seat=v.place==='seats'?v.across:v.seat
+    if(g.seat>=g.interior.seats.length)throw Error('No such seat')
+    g.train.speed=8
+    const seat=g.interior.seats[g.seat]
+    s.lens.yaw=v.place==='glass'?0:v.place==='seats'?Math.sign(seat.x)*seat.facing:yaw
+    s.lens.pitch=pitch
+    draw=()=>s.frame(1e-3,{})
+    for(let i=0;i<30;i++)s.frame(1/30,{})
+    if(v.place==='glass'){
+      const eye=s.camera.position,heading=(x,z)=>Math.atan2(-x,-z),from=eye.clone(),look=eye.clone()
+      g.train.s+=1
+      draw()
+      const ahead=heading(eye.x-from.x,eye.z-from.z)
+      s.camera.getWorldDirection(look)
+      s.lens.yaw=ahead-Math.sign(seat.x)*(Math.PI/2-yaw)-heading(look.x,look.z)
+    }
+    g.train.s=v.at
+    seen={stock:g.stock}
+  }
+  for(let i=0;i<300&&(i<6||s.city.changingStreets);i++){draw();await pause()}
+  draw()
+  if(s.gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  const {render:drawn}=s.display.info
+  return {...seen,calls:drawn.drawCalls,triangles:drawn.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+}"""
+
+
+def view(text):
+    look, _, sky = text.partition('@')
+    vehicle, _, place = look.partition('-')
+    if vehicle not in CARS or place not in PLACES:
+        raise argparse.ArgumentTypeError(f'Expected one of {", ".join(CARS)} and one of {", ".join(PLACES)}')
+    hour, *rest = sky.split(',') if sky else ['13']
+    more = dict(weather='clear', season='autumn') | dict(zip(('weather', 'season'), rest))
+    return text.replace('@', '-').replace(',', '-'), CARS[vehicle] | more | dict(
+        hour=float(hour), place=place, turn=PLACES[place], stands=place not in ('window', 'glass', 'seats'), station='Kulosaari', ride=34)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('views', nargs='+', type=view)
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--out', type=Path, default=ROOT/'.local/saloons/after')
+    parser.add_argument('--level', type=int, default=5, help='Graphics step, counted from one')
+    parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--phone', action='store_true', help='Portrait touch page')
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
+        page = open_game(browser, url, errors, args.width, phone=args.phone, level=args.level-1)
+        for name, look in args.views:
+            data = page.evaluate(TAKE, [look, args.level-1])
+            (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
+            print(name, json.dumps(data), flush=True)
+    assert not errors, errors[:5]
+
+
+if __name__ == '__main__':
+    main()

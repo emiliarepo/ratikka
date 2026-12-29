@@ -1,8 +1,8 @@
+import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import type { CarSection, Materials, Move } from './panels.js';
-import type { CabSound } from './cab.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
@@ -19,8 +19,7 @@ import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
-type State = VehicleState & { wipers?: boolean };
-type Options = Partial<Service> & { number?: number; onCabSound?: CabSound };
+type Options = Partial<Service> & { number?: number };
 
 export interface Valmet extends Vehicle {
   livery: 'valmet';
@@ -28,7 +27,7 @@ export interface Valmet extends Vehicle {
   seats: ValmetSeat[];
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
-  update(state?: State): void;
+  update(state?: VehicleState): void;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -148,7 +147,11 @@ export function sides(
   return [start, end];
 }
 
-const behind: Behind = { seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55] };
+const behind: Behind = {
+  seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55],
+  fittings: { glass: 1.1, ceiling: 2.92, driver: 3.67, strip: [0, 0.076, 1.36], rail: [0.39, 2.743, 1.484], light: 0xffe3b4 },
+  row: [0.427, 0.857, CORD],
+};
 
 export function createValmet(options: Options = {}): Valmet {
   return complete(valmetSteps(options));
@@ -157,7 +160,6 @@ export function createValmet(options: Options = {}): Valmet {
 /** The same tram, made in steps. */
 export function* valmetSteps({
   number = 109,
-  onCabSound,
   detail = 'high',
   line = '4',
   destination = 'Katajanokka',
@@ -212,7 +214,7 @@ export function* valmetSteps({
   yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
   const screen = low ? undefined : {
-    ...cab(body, a.group, materials, number, onCabSound),
+    ...cab(body, a.group, materials, number),
     wipe: blade(a.group, materials),
   };
   yield* body.finishing();
@@ -266,7 +268,7 @@ export function* valmetSteps({
       trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
     return poses;
   }
-  function update(state: State = {}) {
+  function update(state: VehicleState = {}) {
     const open =
       state.doorSide === undefined || state.doorSide === 1 ? T.MathUtils.clamp(state.doors ?? 0, 0, 1) : 0;
     for (const move of moves) move(open);

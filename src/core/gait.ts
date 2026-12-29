@@ -330,11 +330,11 @@ export class Gait{
     const along=(f:Foot)=>(f.x-this.x)*this.dx+(f.z-this.z)*this.dz
     return along(this.feet[0])<along(this.feet[1])?0:1
   }
-  /** The foot that stands worst for somebody who has stopped, or -1. */
+  /** The foot that stands worst for somebody who has stopped, or -1. One that made room for the edge of a tread stands well. */
   private astray(){
     let worst=1,found=-1
     for(let i=0;i<2;i++){
-      const f=this.feet[i],rest=this.rest(i),off=Math.hypot(f.x-rest.x,f.z-rest.z)/.1+Math.abs(wrap(f.from.yaw-this.facing))/.55
+      const f=this.feet[i],rest=this.rest(i),x=rest.x-Math.sin(this.facing)*f.shift,z=rest.z-Math.cos(this.facing)*f.shift,off=Math.hypot(f.x-x,f.z-z)/.1+Math.abs(wrap(f.from.yaw-this.facing))/.55
       if(off>worst){worst=off;found=i}
     }
     return found

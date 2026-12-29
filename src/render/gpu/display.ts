@@ -18,7 +18,7 @@ import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -376,7 +376,9 @@ export class Display extends WebGPURenderer {
       this.lost=undefined
       lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given',this.api)
     }
-    if(device)noticeDeath(device,message=>{if(!this.gone)this.onDeviceLost({api:'WebGPU',message,reason:null,originalEvent:null})})
+    if(!device)return
+    dropQuestions(device)
+    noticeDeath(device,message=>{if(!this.gone)this.onDeviceLost({api:'WebGPU',message,reason:null,originalEvent:null})})
   }
   /** `WebGPU` or `WebGL 2`, known once `init` is done. */
   get api(){return 'isWebGPUBackend' in this.backend?'WebGPU':'WebGL 2'}

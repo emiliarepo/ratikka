@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
-import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
@@ -306,7 +306,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const clay=scan(float(BRICK),at,a,b).toVar(),slope=scanSlope(float(BRICK),at,a,b).toVar()
           // Pale lime lies in the beds, a little deeper than the fired face.
           const mortar=one.sub(smoothstep(.22,.45,clay.w))
-          wear({paint:mix(vec3(luminance(clay.rgb)),clay.rgb,.45).div(MEAN).mul(one.sub(mortar.mul(.16))),lean:slope.mul(1.25),rough:clay.w.mul(.14).add(.73)},scanned)
+          wear({paint:mix(vec3(luminance(clay.rgb)),clay.rgb,.62).div(MEAN).mul(one.sub(mortar.mul(.16))),lean:slope.mul(1.25),rough:clay.w.mul(.14).add(.73)},scanned)
           wall.assign(mix(wall,vec3(.42,.39,.34),mortar.mul(strength).mul(scanned).mul(.46)))
         }).ElseIf(wood,()=>{
           // Painted boards overlap. Each has its own shade, and its lower edge stands out over the next.
@@ -1420,6 +1420,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.emissiveNode=glow
     m.userData.panes=true
     Object.assign(m,{receivedShadowNode:receive})
-    return steady(m,scanned,m.shadowWeight)
+    return steady(m,scanEdition,m.shadowWeight)
   }
 }

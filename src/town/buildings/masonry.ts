@@ -15,13 +15,13 @@ export interface Face {paint:V3;lean:V2;rough:F}
 const clear=(size:number,pixel:F)=>one.sub(smoothstep(size*.3,size*.95,pixel))
 const turned=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
-/** Red and grey Finnish granite: pale and rosy crystals of 5 mm with black mica between them, in clouds of a hand's width.
+/** Red and grey Finnish granite: pale and rosy crystals of a centimetre with black mica of 3 mm between them, in clouds of a hand's width.
  * `dressed` is 1 for a face worked with a chisel, 0 for a sawn one. */
 export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
-  const fine=clear(.007,pixel).toVar(),middle=clear(.03,pixel).toVar()
-  const a=grains(p.mul(190)).sub(.5).toVar(),b=grains(turned(p).mul(58)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
+  const fine=clear(.0042,pixel).toVar(),middle=clear(.02,pixel).toVar()
+  const a=grains(p.mul(330)).sub(.5).toVar(),b=grains(turned(p).mul(88)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
   // The grains of feldspar have edges, unlike the noise they come from.
-  const grain=smoothstep(-.13,.13,b.x).sub(.5),mica=smoothstep(.12,.24,a.y.add(b.w.mul(.4))).mul(.66).mul(fine)
+  const grain=smoothstep(-.13,.13,b.x).sub(.5),mica=smoothstep(.1,.27,a.y.add(b.w.mul(.4))).mul(.58).mul(fine)
   const spar=a.x.mul(.55).mul(fine).add(grain.mul(.3).mul(middle)).add(c.x.mul(.16))
   const rosy=b.z.mul(middle).add(c.y.mul(.5)).mul(vec3(.17,.02,-.09))
   const chisel=b.yw.mul(vec2(1.05,.8)).mul(middle).add(a.zw.mul(.5).mul(fine)).mul(dressed.mul(.8).add(.2))

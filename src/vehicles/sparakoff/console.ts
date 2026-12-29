@@ -1,8 +1,7 @@
-import {cabKit,CLOTH,ENAMEL,RUBBER} from '../desk/kit.js'
+import {cabKit,ENAMEL,RUBBER} from '../desk/kit.js'
 import {bench,driverSeat,panel,seat,surround,type Nose,type Panel,type Skin} from '../desk/console.js'
-import {visor} from '../desk/fittings.js'
+import {runningSheet,visor} from '../desk/fittings.js'
 import {chrome} from '../desk/dials.js'
-import {legend} from '../desk/legends.js'
 import {cabMesh} from '../desk/trim.js'
 import {oldWings} from '../desk/wings.js'
 import {sparakoffSpec as spec} from './spec.js'
@@ -52,14 +51,11 @@ export function pubCab(){
   kit.sheet(across.length,2,(i,j)=>[wide(i),floor+.002,j?glassAt(across[i]):1.12,.5])
   const nose:Nose={at:(u,y)=>front(u,y,.03),panes:[middle+cheek,middle+cheek,middle+cheek+side],foot:frame.sill+.03,side:frame.sill,top:frame.lintel,floor}
   const desk=bench(kit,nose,pubPanel,{desk:BROWN,lining:MAHOGANY,width:.84,aside:ASIDE})
-  oldWings(kit,desk)
+  oldWings(kit,desk,BROWN,floor)
   kit.on([ASIDE,0,0],0,()=>{
     seat(kit,floor)
     chrome(kit,pubPanel)
-    kit.on([-.28,1.3425,.907],-Math.PI/2+.1,()=>{
-      kit.use(0xe9e5d6,CLOTH)
-      kit.print(0,0,.09,.066,.001,legend.card)
-    })
+    kit.on([-.06,1.3425,.907],-Math.PI/2+.1,()=>runningSheet(kit))
   })
   kit.on([0,2.45,.25],0,()=>visor(kit,.5))
   return cabMesh(kit,{rake:0,bow:0,width:.89,foot:nose.foot,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek,1.57,.77],aside:ASIDE,

@@ -182,7 +182,7 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
   close(cab.distanceTo(eye.position), 0);
   assert.notEqual(head.material.color.getHex(), white);
   assert.notEqual(parked, pos.getX(14));
-  car.update();
+  car.update({ time: 3 });
   close(parked, pos.getX(14));
   car.dispose();
 });

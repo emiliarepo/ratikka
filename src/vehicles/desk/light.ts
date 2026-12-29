@@ -3,7 +3,7 @@ import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
-import {ownTriple} from '../../render/gpu/nodes.js'
+import {ownTriple,triple} from '../../render/gpu/nodes.js'
 import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
@@ -39,9 +39,6 @@ export class CabMaterial extends MeshBasicNodeMaterial {
     this.aside.x=aside
   }
   readonly aside=new Vector3()
-  /** The arm of the driver, from the hand to the elbow. Far below the floor while there is none. */
-  readonly hand=new Vector3(0,-9,0)
-  readonly elbow=new Vector3(0,-9,1)
 }
 export const pane=ownTriple<CabMaterial>(m=>m.pane),rim=ownTriple<CabMaterial>(m=>m.rim),hood=ownTriple<CabMaterial>(m=>m.hood)
 export const aside=ownTriple<CabMaterial>(m=>m.aside).x
@@ -71,14 +68,15 @@ export function shaded(from:V3,ray:V3){
   const over=smoothstep(-.012,.012,hood.y.sub(at.y)).mul(smoothstep(-.012,.012,hood.x.sub(abs(at.x.sub(aside)))))
   return over.mul(step(.004,t)).mul(step(ray.z,-.02))
 }
-const hand=ownTriple<CabMaterial>(m=>m.hand),elbow=ownTriple<CabMaterial>(m=>m.elbow)
-/** How far a ray passes from the arm, in metres. */
-export function pastArm(from:V3,ray:V3){
+/** The arms of the driver, each from the hand to the elbow. Far below the floor while nobody drives. */
+export const armsAt=[0,1].map(()=>({hand:triple(0,-9,0),elbow:triple(0,-9,1)}))
+/** How far a ray passes from the nearer arm, in metres. */
+export const pastArm=(from:V3,ray:V3)=>armsAt.map(({hand,elbow})=>{
   const along=elbow.sub(hand).toVar(),back=from.sub(hand).toVar(),b=dot(ray,along).toVar()
   const t=dot(along,back).sub(b.mul(dot(ray,back))).div(max(.0001,dot(along,along).sub(b.mul(b)))).clamp(0,1)
   const near=hand.add(along.mul(t)).sub(from).toVar()
   return length(near.sub(ray.mul(dot(near,ray).max(0))))
-}
+}).reduce((a,b)=>min(a,b))
 export const beam=(from:V3,n:V3,ray:V3)=>{
   const open=leaves(from,ray,float(.014))
   return max(open.x,open.y).mul(shaded(from,ray).oneMinus()).mul(dot(n,ray).max(0))

@@ -3,6 +3,7 @@ import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from './photo/index.js'
 import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from './gamepad/index.js'
 import {MouseLook} from './mouselook.js'
+import {driver} from '../vehicles/desk/driver.js'
 import {createDesk,type DeskStage,type DeskCommand} from '../vehicles/desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button,requireNode} from './art.js'
@@ -31,7 +32,7 @@ type Hold=number|'Enter'|' '|'click'
 const endEvents:readonly ('pointerup'|'pointercancel'|'lostpointercapture')[]=['pointerup','pointercancel','lostpointercapture']
 const commands:Partial<Record<string,ControlCommand>>={
   KeyG:'bird',KeyN:'photo',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'trip',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
-  KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',KeyL:'ticket',F2:'inspect',
+  KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyZ:'wiper',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',KeyL:'ticket',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
 /** How fast a turn by keys follows them, per second. It has nine tenths of its speed after 0.1 s. */
@@ -290,6 +291,7 @@ export class Controls{
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
     x.emergency=!!k.KeyF||pad.emergency
     if(!a.metro&&!a.stage.lens.bird)this.desk.sample(x)
+    driver.pull(!!x.emergency&&!a.stage.lens.bird&&(a.metro?.journey??g).mode==='drive')
     const walking=a.metro?metroControlMode(a.metro)==='walk':g.walking
     const onFoot=walking||(!a.metro&&g.standing)
     // Blend the outer ring into running without a speed jump at the threshold.

@@ -87,6 +87,7 @@ export function createLand(level:number){
     }
     return false
   }
+  const nearest={x:0,y:level,z:0}
   function nearestWater(p:{x:number;z:number},camera?:T.PerspectiveCamera){
     if(camera){
       camera.updateMatrixWorld()
@@ -106,7 +107,7 @@ export function createLand(level:number){
           const a=x+(31-Math.clz32(mask&-mask))*12
           const d=(a+6-p.x)**2+(b+6-p.z)**2
           if(d>=best)continue
-          if(!camera){best=d;continue}
+          if(!camera){best=d;nearest.x=a+6;nearest.z=b+6;continue}
           box.min.set(a,level,b)
           box.max.set(a+12,level,b+12)
           if(!view.intersectsBox(box)||behindHill(camera.position,a+6,b+6))continue
@@ -185,6 +186,7 @@ export function createLand(level:number){
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    /** How far the water is and where, and how much of a city there is. */
     surroundings(p:{x:number;y:number;z:number}){
       // Blend neighbouring surveys so a street does not end at a tile seam.
       let sum=0,weight=0
@@ -196,7 +198,7 @@ export function createLand(level:number){
         sum+=w*streets[n]
         weight+=w
       }
-      return {distance:Math.hypot(nearestWater(p),p.y-level),density:weight?sum/weight:0}
+      return {distance:Math.hypot(nearestWater(p),p.y-level),water:nearest,density:weight?sum/weight:0}
     },
     // A missed refresh can leave an old shore in the texture for many
     // frames. Fade towards the sky until the next scheduled draw.

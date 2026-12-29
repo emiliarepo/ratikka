@@ -10,6 +10,8 @@ import { painted } from '../seen.js';
 /** The picture of all three screens, before it is made finer for a near eye. */
 export const WIDE = 1200, HIGH = 192;
 const FINE = initialLevel.compact ? 1 : 1.5;
+/** How bright the screens still are at night. The picture of a phone does not get used to the dark, so there they stay easy to read. */
+const LEAST = initialLevel.compact ? 0.6 : 0.28;
 // Black glass is never quite black: the panel leaks a little, and its matt face spreads the light of the sky.
 const haze = tones.skyMid.mul(uv().y.mul(.012).add(.007)).mul(windowSun.add(.6)).mul(openSky).add(vec3(.0025, .003, .0036));
 const shown = (materialColor as unknown as Node<'vec4'>).rgb;
@@ -96,7 +98,7 @@ export function screens(parent: THREE.Object3D, faces: readonly Face[], wide = W
     c, rect, text, ring,
     /** Draw only when something in `key` has changed. The sensor beside the screens dims them with the street. */
     show(key: string, night: number, draw: () => void) {
-      material.color.setScalar(1 - 0.72 * night);
+      material.color.setScalar(1 - (1 - LEAST) * night);
       if (key === previous) return;
       previous = key;
       screen.change(() => {

@@ -7,6 +7,7 @@ import {interior,type Stock} from '../vehicles/stock.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
 import {valmetSpec} from '../vehicles/valmet/spec.js'
 import {x34Spec} from '../vehicles/x34/spec.js'
+import {needsWipers} from '../core/rounds.js'
 import {clamp,approach,type Route,type Stop} from '../core/route.js'
 
 export const STEP=1/120
@@ -93,6 +94,8 @@ export class Cab implements CabState {
   sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
+  // Only a driver who has touched the switch sets these. Otherwise the wipers follow the weather.
+  declare wipers?: boolean
   // Only a coupled train has these.
   declare units?: number
   declare mirrored?: boolean
@@ -129,6 +132,11 @@ export class Cab implements CabState {
     const {score,...state}=initial
     Object.assign(this,state)
     this.scorecard=new ShiftTracker(route,score)
+  }
+  /** The switch of the wipers. They follow the weather again as soon as that is what the driver wants. */
+  switchWipers(weather:string){
+    const wet=needsWipers(weather),on=!(this.wipers??wet)
+    this.wipers=on===wet?undefined:on
   }
   dockingStop(){
     let nearest=-1,distance=Infinity

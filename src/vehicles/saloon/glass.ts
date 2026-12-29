@@ -3,30 +3,42 @@ import {Fn,If,abs,float,floor,fract,fwidth,int,ivec2,max,min,mix,mod,modelViewMa
 import type {Node} from 'three/webgpu'
 import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE} from './portraits.js'
 import {number,ownNumber,ownTriple} from '../../render/gpu/nodes.js'
+import type {Weave} from './fabric.js'
+import {mirrorOf,type Fittings,type Mirror,type Seats} from './window.js'
 
-/** What shows through the windows of the light model, which has no saloon of its own. */
+/** What shows through the windows of the light model, which has no saloon of its own, and what the windows of the full one mirror. */
 export interface Behind {
   /** Colour of the headrests, and of the walls below and above the windows. */
   seat:number,wall:number
   /** Height of the headrests, of the lower and the upper edge of the windows, and how far
    * from the middle of a body its lamps reach, in metres. */
   heights:readonly [seat:number,sill:number,lintel:number,lamps:number]
+  fittings:Fittings
+  /** From the middle of the car to the middle of the two seats beside each other, and how they are covered. */
+  row?:readonly [inner:number,outer:number,weave:Weave]
 }
 /** Surface code of a window pane in the paint of a light model. */
 export const PANE=6,WINDSCREEN=7
 
 type V3=Node<'vec3'>
 type F=Node<'float'>
-export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number;fleet:number}
+export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number;fleet:number;mirror:Mirror;row:Vector3}
 const triple=(hex:number)=>new Vector3(...new Color(hex).toArray())
-export const roomOf=({seat,wall,heights:[a,b,c,lamps]}:Behind,fleet=0):Room=>({fleet,seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps})
+export const roomOf=({seat,wall,heights:[a,b,c,lamps],fittings,row=[0,0,0]}:Behind,fleet=0):Room=>({fleet,seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps,mirror:mirrorOf(fittings),row:new Vector3(...row)})
 /** A material with panes has the room of its vehicle. */
 interface Own {room:Room}
-const seat=ownTriple<Own>(m=>m.room.seat),wall=ownTriple<Own>(m=>m.room.wall)
-const heights=ownTriple<Own>(m=>m.room.heights),lamps=ownNumber<Own>(m=>m.room.lamps)
-const place=varying(positionGeometry)
+/** The room as a shader reads it. */
+export const mirror={shell:ownTriple<Own>(m=>m.room.mirror.shell),strip:ownTriple<Own>(m=>m.room.mirror.strip),
+  rail:ownTriple<Own>(m=>m.room.mirror.rail),light:ownTriple<Own>(m=>m.room.mirror.light)}
+export const seatInk=ownTriple<Own>(m=>m.room.seat)
+export const wall=ownTriple<Own>(m=>m.room.wall)
+const heights=ownTriple<Own>(m=>m.room.heights)
+export const sill=heights.y,lintel=heights.z
+const lamps=ownNumber<Own>(m=>m.room.lamps)
+export const place=varying(positionGeometry)
 // The model is only moved and turned, so the way back needs no matrix of its own.
-const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
+/** The way from the eye to a point of the car body, in the frame of that body. */
+export const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
 
 const plan=uniform(0,'float').onObjectUpdate(({object})=>Number(object?.parent?.userData.seating??0))
 const fleet=ownNumber<Own>(m=>m.room.fleet)
@@ -35,7 +47,8 @@ export const saloonLoad=number(1)
 /** The saloon is clearest straight on. At grazing angles the street takes over. */
 export const saloonReflection=(rim:F)=>rim.mul(.54).add(.22)
 
-const row=(d:V3,x:F,far:F,light:V3,standing=false)=>{
+const row=(d:V3,x:F,far:F,light:V3,who:'sitting'|'standing'|'empty'='sitting')=>{
+  const standing=who==='standing'
   const t=x.sub(place.x).div(d.x).toVar(),q=place.add(d.mul(t)).toVar()
   // Resolve the actual seat at the ray crossing, even when the viewer is
   // looking through one window at the next bay.
@@ -58,15 +71,14 @@ const row=(d:V3,x:F,far:F,light:V3,standing=false)=>{
   const soft=fwidth(place.z).add(.008).toVar(),offset=abs(z.sub(.19)).toVar()
   const back=float(1).sub(smoothstep(float(.047).sub(soft),soft.add(.047),offset))
   const top=float(1).sub(smoothstep(float(1.15).sub(soft),soft.add(1.15),q.y.sub(floorY)))
-  const ink=mix(vec3(.10,.12,.14),seat.mul(.65),smoothstep(.76,1.14,q.y.sub(floorY)))
-  const rider=profile.a.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
+  const ink=mix(vec3(.10,.12,.14),seatInk.mul(.65),smoothstep(.76,1.14,q.y.sub(floorY)))
+  const rider=who==='empty'?float(0):profile.a.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
   return vec4(mix(ink,profile.rgb,rider).mul(light),max(back.mul(top),rider).mul(valid).mul(step(.5,slot)))
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
  * `sky` is the light that falls in from outside and `lamp` the light of the saloon. */
-export const saloonBehind=(sky:V3,lamp:V3,mirror=false)=>Fn(()=>{
-  // The return ray from a side window crosses the real saloon in reverse.
-  const d=normalize(mirror?vec3(sight.x.negate(),sight.yz):sight).toVar()
+export const saloonBehind=(sky:V3,lamp:V3)=>Fn(()=>{
+  const d=normalize(sight).toVar()
   d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
   const side=select(d.x.greaterThan(0),float(1.08),float(-1.08)).toVar(),over=select(d.y.greaterThan(0),heights.z.add(.2),float(.36))
   const across=max(0,side.sub(place.x).div(d.x)).toVar(),up=max(0,over.sub(place.y).div(d.y)).toVar(),far=min(across,up).toVar()
@@ -84,8 +96,18 @@ export const saloonBehind=(sky:V3,lamp:V3,mirror=false)=>Fn(()=>{
   const seats=light.mul(1.16).add(lamp.add(.67).mul(.34)).toVar(),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
   const distant=row(d,edge,far,seats).toVar()
   room.assign(mix(room,distant.rgb,distant.a))
-  const aisle=row(d,float(0),far,seats,true).toVar()
+  const aisle=row(d,float(0),far,seats,'standing').toVar()
   room.assign(mix(room,aisle.rgb,aisle.a))
   const near=row(d,edge.negate(),far,seats).toVar()
   return mix(room,near.rgb,near.a)
 })()
+/** The seats that a window mirrors. Those by the window across the aisle are the farthest. Nobody sits there: the people
+ * are drawn for a glance from the street, and an arm's length away they are blocks with their hair missing. */
+export const backs:Seats=(room,_,d,light)=>{
+  const out=room.toVar(),lit=light.mul(1.9),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
+  for(const x of [edge,edge.negate()]){
+    const met=row(d,x,float(12),lit,'empty').toVar()
+    out.assign(mix(out,met.rgb,met.a))
+  }
+  return out
+}

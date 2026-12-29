@@ -1,5 +1,6 @@
 import {seating} from '../saloon/portraits.js'
 import * as T from "three";
+import { Rounds, needsWipers } from "../../core/rounds.js";
 import {
   batch,
   finishes,
@@ -541,7 +542,8 @@ export function createTram({
     }
   }
   const wiper = hinge("wiper", 0, 1.669, -6.802),
-    w = batch(wiper, m);
+    w = batch(wiper, m),
+    rounds = (wiper.userData.rounds = new Rounds());
   w.rod(black, [0, 0, 0], [0, 0.624, 0], 0.012);
   w.box(black, 0, 0.61, -0.012, 0.025, 0.66, 0.021);
   w.finish();
@@ -561,7 +563,7 @@ export function createTram({
     windows = 0,
     reverse = false,
     weather,
-    time = 0,
+    time,
     wireHeight = 5.5,
     destination,
     ...state
@@ -575,11 +577,14 @@ export function createTram({
     upper.rotation.x = -angle;
     upper.position.set(0, 3.45 + reach / 2, -2.58 - 1.72 * Math.cos(angle));
     shoe.position.set(0, 3.45 + reach, -2.58);
-    const period = weather === "rain" ? 1.65 : weather === "snow" ? 2.55 : 0;
-    wiper.rotation.z = period
-      ? 1.07 * Math.cos((time * 2 * pi) / period)
-      : 1.07;
+    const every = weather === "snow" ? 2.55 : 1.65,
+      wiping = state.wipers ?? needsWipers(weather);
+    wiper.rotation.z =
+      1.07 *
+      Math.cos(2 * pi * Math.min(1, rounds.step(wiping, every, time) / every));
     instruments?.refresh(speed, doors, { ...state, night });
+    desk?.turn("reverse", reverse ? 1 : 0);
+    desk?.wipe(state.wipers);
     m.head.color.setHex(reverse ? 0xff293a : 0xfff9cd);
     m.tail.color.setHex(reverse ? 0xfff9cd : 0xff293a);
     lamps.value = unit(night);

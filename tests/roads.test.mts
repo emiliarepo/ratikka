@@ -218,7 +218,7 @@ test('winter adds a trodden path beyond each kerb, and only shallower wheel path
   ruts.image.data!.filter((_,i)=>i%rutDepth===0).forEach((now,i)=>{
     const x=(i%512+.5)/4-64
     if(now<before[i])fainter++
-    if(now>before[i]){added++;deepest=Math.max(deepest,now);if(Math.abs(x)>3.2)astray++}
+    if(now&&!before[i]){added++;deepest=Math.max(deepest,now);if(Math.abs(x)>3.2)astray++}
     main=Math.max(main,before[i])
   })
   assert.equal(fainter,0,'the main wheel paths stay')
@@ -230,6 +230,18 @@ test('winter adds a trodden path beyond each kerb, and only shallower wheel path
     assert.ok(tread(side*4.55)>150)
     assert.ok(tread(side*3.2)<30)
   }
+})
+
+test('snow keeps clear tracks on a street with few cars too',()=>{
+  const at={x:90,z:70}
+  const deepest=(winter:boolean)=>{
+    const tiles=new Map([['0_0',tile({streets:[row(0,0,2,1,50,320,320)]})]])
+    for(let i=0;i<100&&!wheelTracks(tiles,at,winter);i++){}
+    const middle=rutDepth*256*512
+    return Math.max(...ruts.image.data!.slice(middle,middle+rutDepth*512).filter((_,i)=>i%rutDepth===0))
+  }
+  assert.ok(deepest(false)<70)
+  assert.ok(deepest(true)>110)
 })
 
 test('winter paths reach crossings, platform ends and doors that arrive after the street',()=>{

@@ -45,7 +45,7 @@ export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boole
       rod(steel, [0.583 * s, 0.302, p], [0.802 * s, 0.302, p], 0.127);
       box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);
       rod(dark, [0.888 * s, 0.23, p], [0.987 * s, 0.23, p], 0.069);
-      rod(steel, [0.895 * s, 0.182, p], [0.895 * s, 0.327, z], 0.05);
+      rod(steel, [0.895 * s, 0.182, p], [0.895 * s, 0.302, z], 0.05);
     }
     box(dark, 0.73 * s, 0.114, z, 0.154, 0.118, 0.954);
   }

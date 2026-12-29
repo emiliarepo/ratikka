@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Rounds} from '../../core/rounds.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import type {Sky,SkyTime} from '../weather.js'
@@ -38,6 +39,8 @@ export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
 const TURN=2*Math.PI,one=float(1)
 /** Glass that no blade has crossed for this many seconds is as wet as it gets. */
 const SOAKED=9
+/** For the shader, seconds without a wiper end here. */
+const LONG=99
 /** Seconds of rain that fill the glass behind a blade. */
 const FILL=2.9
 /** Metres a second at which the air holds water still on a windscreen. Faster than that it creeps up. */
@@ -78,15 +81,16 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass}:Cine
   })
 
   // Drops settle, swell and run into their neighbours. A sum over the cells around a place joins those that touch.
-  // XY is the place inside the drop and Z its cover. `eaten` is where a runner has taken them along.
-  const beads=(p:V2,cells:number,share:number,wipe:V3,eaten:F,texel:F,joined=small)=>{
-    const grid=p.mul(cells).toVar(),first=floor(joined?grid.sub(.5):grid).toVar(),sum=float(0).toVar(),lens=vec3(0).toVar(),wet=step(SOAKED-.5,wipe.x)
+  // XY is the place inside the drop and Z its cover. `eaten` is where a runner has taken them along. A passenger may sit
+  // 40 cm from the glass, so no drop on a side window is wider than 2 cm. A driver looks past those on the windscreen from afar.
+  const beads=(p:V2,cells:number,share:number,wipe:V3,eaten:F,texel:F,side:F,joined=small)=>{
+    const grid=p.mul(cells).toVar(),first=floor(joined?grid.sub(.5):grid).toVar(),sum=float(0).toVar(),lens=vec3(0).toVar(),wet=smoothstep(SOAKED-3,SOAKED-.5,wipe.x),near=abs(side)
     for(const [i,j] of joined?[[0,0],[1,0],[0,1],[1,1]]:[[0,0]]){
       const id=first.add(vec2(i,j)).toVar(),h=chance(id.add(cells*3).add(vec2(37,11).mul(wipe.y))).toVar(),own=fract(h.w.mul(9.7).add(h.x.mul(3.1))).toVar()
       // Behind a blade every drop has its own moment to land. It splashes wide and draws together.
       const since=wipe.x.sub(h.w.mul(FILL)),land=smoothstep(0,.05,since).mul(exp(since.max(0).mul(-15)).mul(.55).add(1))
       const life=fract(seconds.mul(h.z.mul(.05).add(.025)).add(h.w)).toVar(),grow=smoothstep(0,.6,life).mul(.75).add(.25).mul(one.sub(smoothstep(.96,1,life)))
-      const size=own.mul(own).mul(own).mul(mix(.24,.5,wet)).add(mix(.13,.17,wet)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(joined?1:.8).toVar()
+      const size=own.mul(own).mul(own).mul(mix(mix(.24,.5,wet),.25,near)).add(mix(mix(.13,.17,wet),.125,near)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(joined?1:.8).toVar()
       const d=grid.sub(id).sub(.5).sub(h.xy.sub(.5).mul(joined?.7:.45)).toVar()
       // Gravity pulls a heavy drop out of the round.
       d.x.addAssign(d.y.mul(h.z.sub(.5)).mul(.7))
@@ -109,7 +113,7 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass}:Cine
     const k=chance(vec2(column,floor(grid.y)).add(61)).toVar(),at=fract(grid).sub(.5).toVar()
     at.x.subAssign(k.x.sub(.5).mul(.5).add(sin(grid.y.mul(5).add(k.y.mul(6))).mul(.05)).add(sin(grid.y.mul(14).add(k.x.mul(9))).mul(.018)))
     // Above the speed at which the wind wins, the head is on top and the trail below.
-    const up=step(STALL,pace).mul(one.sub(abs(side))),y=at.y.mul(mix(1,-1,up)).toVar(),here=step(one.sub(wetGlass.mul(.55)),k.z).mul(step(SOAKED-.5,wipe.x)).mul(settled).toVar()
+    const up=step(STALL,pace).mul(one.sub(abs(side))),y=at.y.mul(mix(1,-1,up)).toVar(),here=step(one.sub(wetGlass.mul(.55)),k.z).mul(smoothstep(SOAKED-3,SOAKED-.5,wipe.x)).mul(settled).toVar()
     const d=vec2(at.x,y.add(.32).mul(5.5)).toVar(),size=k.y.mul(.045).add(.075).mul(here).toVar()
     // The head hangs heavy in front and thins out behind.
     d.x.mulAssign(smoothstep(-.05,.3,d.y).mul(.7).add(1))
@@ -126,11 +130,11 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass}:Cine
     const texel=max(width.x,width.y).toVar(),wipe=wiped(p).toVar()
     const c=runner(p,side,wipe).toVar(),eaten=one.sub(c.w)
     // Drop out layers whose drops would be smaller than a pixel.
-    const a=beads(p,36,.66,wipe,eaten.mul(one.sub(smoothstep(.003,.008,texel))),texel)
+    const a=beads(p,36,.66,wipe,eaten.mul(one.sub(smoothstep(.003,.008,texel))),texel,side)
     const drop=select(c.z.greaterThan(a.z),c.xyz,a).toVar()
     if(small)If(drop.z.lessThan(.5).and(texel.lessThan(.0030)),()=>{
       // The finest are too small for anybody to see them join.
-      const b=beads(p.add(.37),104,.62,wipe,eaten.mul(one.sub(smoothstep(.0012,.0030,texel))),texel,false)
+      const b=beads(p.add(.37),104,.62,wipe,eaten.mul(one.sub(smoothstep(.0012,.0030,texel))),texel,side,false)
       drop.assign(select(b.z.greaterThan(drop.z),b,drop))
     })
     // A thin film in fine lines, gone within half a second. Where the rubber is worn a line of water stays longer.
@@ -252,7 +256,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
   const eye=new T.Vector3(),before=new T.Vector3(),v=new T.Vector3(),clip=new T.Matrix4(),old=new T.Matrix4()
   const cameraWorld=new T.Matrix4(),previousView=new T.Quaternion(),projection=new T.Matrix4()
   const orientation=new T.Quaternion()
-  let clock=NaN,car:T.Object3D|undefined,arm:T.Object3D|undefined,angle=0,rising=1,moved=-9
+  let clock=NaN,car:T.Object3D|undefined,arm:T.Object3D|undefined
   const seat=new T.Vector2()
 
   /** Water runs down by its weight, and the air at speed holds it back, or drives it over the windscreen. */
@@ -266,48 +270,43 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     run.y=(run.y+dt*.34*(1+pace/STALL))%256
   }
 
+  /** The blade before the driver is on its way over the glass. */
+  let wipes=false
   // Follow the wiper the vehicle already draws.
-  function follow(c:Cabin,time:number,snowing:boolean){
+  function follow(c:Cabin){
     if(c.car!==car){
       car=c.car
       arm=['Wipers','Wiper','Valmet wiper arm','wiper'].map(name=>c.car.getObjectByName(name)).find(Boolean)
-      moved=-9
     }
     blade.w=0
-    if(!arm?.parent)return
+    const turns:unknown=arm?.userData.rounds
+    if(!arm?.parent||!(turns instanceof Rounds))return
     // The car may have moved since the last picture.
     arm.parent.updateWorldMatrix(true,false)
     carLocal.copy(arm.parent.matrixWorld).invert().multiply(cameraWorld)
-    /** `every` and `sweep` are the seconds of a round and of its moving part. */
-    const round=(every:number,sweep:number,kind:number)=>{
-      blade.set(time%every,sweep,0,kind)
-      rounds.set(every,Math.floor(time/every)%128)
+    const {since,every,gap,count}=turns
+    /** `sweep` is how many seconds of a round the blade moves. */
+    const round=(sweep:number,middle:number,kind:number)=>{
+      // A blade at rest crossed the glass in its last round, a moving one also in the round before.
+      const now=Math.min(since,LONG)
+      blade.set(now,sweep,middle,kind)
+      wipes=since<sweep
+      rounds.set(since<sweep?Math.min(gap,LONG):now+1,count%128)
     }
     if(arm.name==='Wipers'){
-      round(snowing?2.55:1.65,1.52,1)
+      round(1.52,0,1)
       pane.set(arm.userData.tip,.345,0,0)
       return
     }
     if(arm.name==='Wiper'){
-      round(snowing?2.45:1.68,1.6,2)
+      round(1.6,0,2)
       pane.set(arm.userData.tip,.107,0,0)
       return
     }
-    const valmet=arm.name==='Valmet wiper arm',now=arm.rotation.z
-    if(now!==angle){
-      rising=Math.sign(now-angle)
-      angle=now
-      moved=time
-    }
-    const middle=valmet?-.1:0,swing=valmet?.77:1.07,every=valmet?Math.PI/2:snowing?2.55:1.65
+    const valmet=arm.name==='Valmet wiper arm'
     pane.set(arm.position.z-.02,valmet?-.075:0,0,0)
-    bladeArm.set(arm.position.x,arm.position.y,swing,valmet?1.064:.94)
-    const phase=Math.acos(T.MathUtils.clamp((middle-now)/swing,-1,1)),at=(rising>0?phase:2*Math.PI-phase)/(2*Math.PI)*every
-    if(at<blade.x)rounds.y=(rounds.y+1)%128
-    rounds.x=every
-    blade.set(at,every,middle,3)
-    // A stopped blade clears nothing.
-    if(Math.abs(time-moved)>=.4)bladeArm.w=0
+    bladeArm.set(arm.position.x,arm.position.y,valmet?.77:-1.07,valmet?1.064:.94)
+    round(every,valmet?-.1:0,3)
   }
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera,on:boolean,blur:boolean){
     u.aspect.value=camera.aspect
@@ -352,11 +351,15 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       carUp.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       cameraWorld.copy(camera.matrixWorld)
       flow(c,dt)
-      if(c.front)follow(c,ctx.time,ctx.weather==='snow')
+      if(c.front)follow(c)
       pane.z=c.wide?1.6:TRAM_SIDE
       pane.w=eye.y-c.y
     }
     return !cut
   }
-  return {update}
+  return {
+    update,
+    /** The blade before the driver, if it moves. */
+    get wiper(){return blade.w&&wipes?{at:blade.x,sweep:blade.y}:undefined}
+  }
 }

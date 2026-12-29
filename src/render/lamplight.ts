@@ -5,7 +5,7 @@ import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,c
 import type {Display} from './gpu/display.js'
 import {SheenMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
-import {darkCab,lampPool,overhead,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
+import {darkCar,lampPool,overhead,passBy,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
@@ -21,13 +21,15 @@ type V4=Node<'vec4'>
 type List={element(i:Node<'int'>):V4}
 // Lamplight for phones, which have no room for the light pass. Every pool is
 // drawn from above into one small map around the eye, and the ground and the
-// walls look their own light up in it. Alpha holds the height of the highest lamp.
+// walls look their own light up in it. Alpha holds the height of the highest lamp over `LOWEST`.
 const SIDE=160,TEXELS=256,LAMPS=256
+/** Below every lamp. The map starts at zero and keeps the highest value, so a height under zero would be lost. */
+const LOWEST=-128
 /** The middle of the map lies this far ahead of the eye, as nobody sees what is behind it. */
 const AHEAD=44
 const map=new T.RenderTarget(TEXELS,TEXELS,{type:T.HalfFloatType,depthBuffer:false})
 const pools=pictureNode(map.texture)
-/** Centre, height of the eye, and one while lamps are lit. */
+/** Centre, nothing, and one while lamps are lit. */
 const area=four()
 /** The lamps that wet ground mirrors, strongest first, as numbers of `Lamplight.picture`. No texture holds them. */
 const MIRRORED=6,SLOTS=9
@@ -62,7 +64,7 @@ export function addLamplight(light:Pick<Light,'indirectDiffuse'>,at:V3,n:V3,shar
     const uv=at.xz.add(n.xz.mul(1.1)).sub(area.xy).div(SIDE).toVar()
     const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus().toVar(),all=vec3(0).toVar()
     If(edge.greaterThan(0),()=>{
-      const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
+      const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(LOWEST).sub(at.y)
       all.assign(pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(smoothstep(...DEEP,below).oneMinus()).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)))
     })
     beyond.shine(at,n,length(at.xz.sub(seat)),edge.oneMinus(),more=>{all.addAssign(more)})
@@ -73,7 +75,7 @@ export function addLamplight(light:Pick<Light,'indirectDiffuse'>,at:V3,n:V3,shar
 /** The lamplight in the air at a place, for the drops of rain. */
 export const lampAir=(at:V3)=>{
   const uv=at.xz.sub(area.xy).div(SIDE).toVar(),edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus()
-  const pool=look(pools,uv.clamp(-.5,.5).add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
+  const pool=look(pools,uv.clamp(-.5,.5).add(.5)).toVar(),below=pool.a.add(LOWEST).sub(at.y)
   return pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(area.w)
 }
 /** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
@@ -249,7 +251,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   /** Draw the pools around the eye. Call it outside other passes. */
   function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){
     const eye=camera.position
-    if((ctx.below??0)<=.99)darkCab()
+    darkCar(ctx.below)
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true
@@ -267,15 +269,16 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       if(angle===undefined){
         if(ctx.cabin?.front)overhead(eye,x,y,z,reach,watt,g<r*.5)
+        else if(ctx.cabin)passBy(eye,x,y,z,watt)
         axes.setXYZW(count,reach,0,0,reach)
-        place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
+        place.setXYZW(count,x-cx,z-cz,reach,y-LOWEST)
       }else{
         // Stretch the pool along the dipped beam and across the shop front.
         // Its back edge stops at the source, rather than lighting the room behind it.
         const pane=angle>4,turn=pane?angle-WINDOW:angle,dx=Math.sin(turn),dz=Math.cos(turn)
         const depth=reach*(pane?.39:beamCentre),halfWidth=reach*(pane?.62:.115)
         axes.setXYZW(count,dz*halfWidth,-dx*halfWidth,dx*depth,dz*depth)
-        place.setXYZW(count,x-cx+dx*depth,z-cz+dz*depth,pane?3:4,y-eye.y)
+        place.setXYZW(count,x-cx+dx*depth,z-cz+dz*depth,pane?3:4,y-LOWEST)
         watt*=pane?.79:.02
       }
       light.setXYZW(count++,r,g,b,watt)
@@ -296,7 +299,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     g.instanceCount=count
     glow.instanceCount=glows
     halos.visible=glows>0||first
-    area.value.set(cx,cz,eye.y,1)
+    area.value.set(cx,cz,0,1)
     const target=display.getRenderTarget(),alpha=display.getClearAlpha(),{autoUpdate,needsUpdate}=display.shadowMap
     display.getClearColor(old)
     display.shadowMap.autoUpdate=display.shadowMap.needsUpdate=false

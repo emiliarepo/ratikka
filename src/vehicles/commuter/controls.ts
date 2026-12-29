@@ -45,8 +45,8 @@ function sm2(kit:CabKit,desk:Desk){
     })
   })
   desk.flat(-.34,.985,()=>handset(kit,[-.05,-.05,-.02]))
-  desk.flat(-.24,.9,()=>keyBlock(kit))
-  pair(kit,desk,-.225,.99,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  pair(kit,desk,-.225,.875,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  desk.flat(-.24,1.02,()=>keyBlock(kit))
   desk.flat(.215,.93,()=>reverser(kit))
   pair(kit,desk,.27,.93,[undefined,WHITE,'I'],[undefined,RED,'I'])
   desk.flat(.345,.94,()=>emergency(kit))
@@ -167,6 +167,7 @@ function sm4(kit:CabKit,desk:Desk){
   flat(.585,.98,()=>knob(kit,-.5,.016))
   pair(kit,desk,.51,1.05,[undefined,WHITE,'I'],[undefined,RED,'I'])
   flat(-.3,.845,()=>gooseneck(kit,[-.012,-.03,.13]))
+  flat(-.205,1.09,()=>kit.rest('desk'))
 }
 
 /** Lit keys side by side on a black plate, a row at a time. */
@@ -210,7 +211,10 @@ function sm5(kit:CabKit,desk:Desk){
   flat(-.375,.95,()=>keyBlock(kit))
   pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
-  flat(-.385,1.057,()=>cushion(kit,.2,.1))
+  flat(-.385,1.057,()=>{
+    cushion(kit,.2,.1)
+    kit.on([0,-.045,.03],0,()=>kit.rest('desk',-.1))
+  })
   flat(-.18,1.01,()=>{
     kit.use(0x35393b,GRAINED,.4)
     kit.block(.1,.15,.003,.001,.006)
@@ -260,6 +264,7 @@ function sm7(kit:CabKit,desk:Desk){
   pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
   rests(kit,desk,[-.37],1.062,.13,.09)
+  flat(-.37,1.1,()=>kit.on([0,0,.016],0,()=>kit.rest('desk',-.1)))
   for(const [x,z,colour] of [[-.172,.945,YELLOW],[-.172,.995,RED],[-.172,1.045,YELLOW],[-.228,1.02,AMBER]] as const)flat(x,z,()=>ringed(kit,colour,.0135,.8,METAL))
   flat(-.09,1,()=>{
     ringed(kit,BLUE,.0125,.5,METAL)
