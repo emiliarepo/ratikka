@@ -25,9 +25,10 @@ export const painted=(materialColor as unknown as Node<'vec4'>).rgb.mul(ink)
 const offset=abs(ink.rg.mul(2).sub(1))
 const radius=max(offset.x,offset.y).mul(ink.b).add(length(offset).mul(ink.b.oneMinus()))
 const contactOpacity=smoothstep(ink.b.mul(.56),1,radius).oneMinus().mul(ink.b.mul(.22).add(.52))
-export function contactShade(){
+/** `depth` makes it darker, for a body so wide and low that no sky reaches the road below it. */
+export function contactShade(depth=1){
   const m=new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
-  m.opacityNode=contactOpacity
+  m.opacityNode=depth===1?contactOpacity:contactOpacity.mul(depth).min(.95)
   return m
 }
 

@@ -1,9 +1,11 @@
 import type {Node} from 'three/webgpu'
-import {abs,dot,exp,float,fract,fwidth,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionViewDirection,select,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
+import {abs,cos,cross,dFdx,dFdy,dot,exp,float,fract,fwidth,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,varyingProperty,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
-import {raised} from '../../render/dress.js'
+import {strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
+type F=Node<'float'>
+type V3=Node<'vec3'>
 /** Phones and the lower steps keep one plain surface for all of a person. Ask when the material is made. */
 export const fine=()=>!initialLevel.compact
 
@@ -12,35 +14,82 @@ export const rest=varyingProperty('vec4','personRest')
 /** The number of the stuff, and a number for the person, so that no two coats fold alike. */
 export const kind=varyingProperty('vec2','personKind')
 
-/** Cloth hangs in folds that deepen where a joint bends it, hair falls in strands, and skin, leather and nylon each shine in their own way. */
+/** Tilt the surface by how a height in metres changes along the body at rest and across the strands of hair.
+ * These slopes are exact. That of `bumps` is the same in each four pixels, so it is only for what is wide or faint. */
+function sloped(at:V3,along:V3,combed:F,bumps:F){
+  const n=normalViewGeometry,x=dFdx(positionView),y=dFdy(positionView),a=cross(y,n).toVar(),b=cross(n,x),area=dot(x,a).toVar()
+  const over=(d:typeof dFdx)=>dot(along,d(at)).add(d(strands.x).mul(combed)).add(d(bumps))
+  const slope=a.mul(over(dFdx)).add(b.mul(over(dFdy))).mul(sign(area)).div(max(abs(area),1e-8))
+  return normalize(n.sub(slope)) as V3
+}
+
+/** Cloth buckles across a limb where it bends and hangs in pleats where it is free, hair is cut into strands,
+ * and skin, denim, wool and nylon each shine in their own way. */
 export function surface(){
   const {xyz:at,w:bend}=rest,stuff=kind.x.toVar()
-  const is=(name:Stuff)=>abs(stuff.sub(stuffs[name])).lessThan(.5)
-  const share=(name:Stuff)=>select(is(name),float(1),float(0))
-  const cloth=share('cloth').toVar(),worn=max(cloth,share('shell')).toVar(),hair=share('hair').toVar(),skin=share('skin').toVar(),crop=share('stubble').toVar()
-  // Metres in one pixel. Every pattern goes before it is too fine to draw.
-  const grain=length(fwidth(at)).toVar(),seen=(size:number)=>smoothstep(size*.22,size*.55,grain).oneMinus()
-  const p=at.add(vec3(kind.y.mul(3.7),0,kind.y.mul(1.9))).toVar(),round=normalize(at.xz.add(vec2(0,.036))).toVar()
-  const strands=(n:number,down:number)=>vec3(round.x.mul(n),at.y.mul(down),round.y.mul(n))
-  const broad=mx_noise_float(select(is('hair'),strands(30,7),p.mul(mix(vec3(45),vec3(19,4.5,19),worn)))).toVar()
-  const small=mx_noise_float(select(is('hair'),strands(85,15),p.mul(vec3(8,25,8)))).toVar()
-  const loose=mx_noise_float(p.mul(vec3(5,3.4,5))).mul(.55).add(.6)
-  // Round crests. A crease with a sharp edge would look like a facet.
-  const ridge=(n:Node<'float'>)=>exp(n.mul(n).mul(-11))
-  const fold=ridge(broad).mul(loose).mul(.62).add(ridge(small).mul(smoothstep(.003,.05,bend)).mul(.8)).mul(worn).mul(seen(.05)).toVar()
-  const strand=broad.add(small.mul(.5)).mul(hair).mul(seen(.012)).toVar()
-  const stitch=vec2(at.x.add(at.z.mul(.7)),at.y.sub(at.z.mul(.7))).mul(850)
-  const weave=sin(stitch.x).mul(sin(stitch.y)).mul(cloth).mul(seen(.0042)).toVar()
-  // Wool and jersey are never one colour, and many cloths have a rib or a twill that shows across a tram.
-  // Cropped hair stands on end, so it shows as dots and not as strands.
-  const fleck=mx_noise_float(p.mul(mix(vec3(150,95,150),vec3(560,420,560),crop))).mul(mix(worn.mul(seen(.011)),seen(.0045),crop)).toVar()
-  const rib=sin(dot(at,vec3(1,step(.5,fract(kind.y.mul(7.3))),.7)).mul(500)).mul(cloth).mul(seen(.0125)).mul(fract(kind.y.mul(3.1)).mul(.8).add(.2)).toVar()
-  const edge=dot(normalViewGeometry,positionViewDirection).clamp(0,1).oneMinus()
-  const tone=fold.mul(.42).add(worn.mul(seen(.05)).mul(-.17)).add(fleck.mul(cloth.mul(.09).add(crop.mul(.5)).add(.04))).add(rib.mul(.06)).add(strand.mul(.42)).add(weave.mul(.07)).add(edge.pow(3).mul(max(cloth,crop)).mul(.3)).add(1)
-  const blush=vec3(.11,.03,.02).mul(broad).mul(skin).mul(seen(.02))
+  const share=(...names:Stuff[])=>names.map(name=>select(abs(stuff.sub(stuffs[name])).lessThan(.5),float(1),float(0)) as F).reduce((a,b)=>a.add(b))
+  const [cloth,shell,denim,knit,wool,curls,skin]=(['cloth','shell','denim','knit','wool','curls','skin'] as const).map(name=>share(name).toVar())
+  const soft=cloth.add(denim).add(knit).add(wool).toVar(),worn=soft.add(shell).toVar(),hair=share('hair').add(curls).toVar(),haired=hair.greaterThan(.5)
+  // Metres in one pixel, and across the strands on hair. Every pattern goes before it is too fine to draw.
+  const grain=select(haired,fwidth(strands.x),length(fwidth(at))).toVar(),seen=(size:number)=>smoothstep(size*.22,size*.55,grain).oneMinus()
+  const p=at.add(vec3(kind.y.mul(3.7),0,kind.y.mul(1.9))).toVar()
+  // Strands keep their number all the way down. Curls swing from side to side.
+  const swing=sin(at.y.mul(420).add(strands.x.mul(160)).add(sin(at.y.mul(73)).mul(2))).mul(curls).mul(.003)
+  const number=strands.x.add(swing).toVar()
+  const lock=(size:number,down:number)=>vec3(number.div(size).add(sin(at.y.mul(23)).mul(.4)),at.y.mul(down),kind.y)
+  const broad=mx_noise_float(select(haired,lock(.0075,9),p.mul(mix(vec3(45),vec3(6.5,5,6.5),worn)))).toVar()
+  const small=mx_noise_float(select(haired,lock(.0019,14),p.mul(mix(vec3(820),vec3(17,12,17),worn)))).toVar()
+  const fleck=mx_noise_float(select(haired,lock(.0007,20),p.mul(mix(vec3(640),vec3(150,95,150),worn)))).toVar()
+
+  // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
+  const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
+  const deep=cloth.mul(1).add(denim.mul(.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
+  // Inside a bent elbow, knee or hip cloth bunches up, and on the other side it is pulled flat. Legs bend back, all else forward.
+  const inside=smoothstep(-.04,.04,at.z.mul(select(at.y.lessThan(.8),float(1),float(-1))))
+  const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(mix(-.72,1.1,inside)).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
+  const share1=smoothstep(-.12,.2,small).toVar(),pleats=smoothstep(-.3,.3,small)
+  const crease=(way:V3,warp:F,size:F)=>{
+    const phase=dot(p,way).mul(width).add(warp).toVar(),crest=exp(cos(phase).sub(1).mul(1.9)).toVar()
+    return {crest,along:way.mul(crest.mul(sin(phase)).mul(-1.9).mul(width).mul(size)) as V3}
+  }
+  const one=crease(vec3(.62,1,.5),broad.mul(8),share1),two=crease(vec3(-.95,.86,-.6),broad.mul(-5).add(small.mul(3.4)),share1.oneMinus())
+  const pleat=crease(vec3(.78,.05,.72),broad.mul(3.6),pleats)
+  const near=seen(.055).mul(.0052).mul(deep).toVar()
+  const folds=one.along.add(two.along).mul(crumpled).add(pleat.along.mul(hung).mul(1.3)).mul(near)
+  const lit=mix(two.crest,one.crest,share1).sub(.42).mul(crumpled).add(pleat.crest.sub(.42).mul(hung)).mul(deep).mul(seen(.055)).toVar()
+
+  // Threads: a plain weave, the slanted ribs of denim, the columns of a knit and the crinkle of nylon.
+  const stitch=vec2(at.x.add(at.z.mul(.7)),at.y.sub(at.z.mul(.7))).toVar()
+  const [warp,weft]=[stitch.x.mul(850).toVar(),stitch.y.mul(850).toVar()],woven=cloth.mul(seen(.0036)).toVar()
+  const weave=sin(warp).mul(sin(weft)).mul(woven).toVar()
+  const ribs=stitch.x.add(stitch.y).mul(2100).toVar(),ribbed=denim.mul(seen(.0021)).toVar(),twill=sin(ribs).mul(ribbed)
+  const column=stitch.x.mul(1250).toVar(),loops=sin(column).toVar(),row=at.y.mul(1900).add(abs(loops).mul(2.2)).toVar(),looped=knit.mul(seen(.0032)).toVar()
+  const knitted=abs(loops).mul(sin(row).mul(.35).add(.65)).sub(.4).mul(looped)
+  const threads=vec3(1,0,.7).mul(cos(warp).mul(sin(weft)).mul(woven).mul(.1).add(sign(loops).mul(cos(column)).mul(looped).mul(.42)))
+    .add(vec3(0,1,-.7).mul(sin(warp).mul(cos(weft)).mul(woven).mul(.1))).add(vec3(1,1,0).mul(cos(ribs).mul(ribbed).mul(.19))).add(vec3(0,1,0).mul(abs(loops).mul(cos(row)).mul(looped).mul(.3)))
+  // The side seam of trousers, shirts and coats.
+  const seam=smoothstep(.0011,.0032,abs(at.z.add(.004))).oneMinus().mul(worn.sub(knit)).mul(seen(.007)).mul(smoothstep(.1,.13,abs(at.x)))
+  const edge=dot(normalViewGeometry,positionViewDirection).clamp(0,1).oneMinus().toVar()
+
+  // Locks, strands and single hairs. Where some are missing, the finest show first.
+  const far=broad.mul(seen(.02)).toVar(),mid=small.mul(seen(.0055)).toVar(),thin=fleck.mul(seen(.0022)).toVar()
+  const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
+  const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
+  // Pores, the shadow of a shave, and blood that is nowhere spread evenly.
+  const pores=small.mul(skin).mul(seen(.0028)).toVar(),shaved=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1).mul(strands.x).mul(skin)
+  // Denim is pale where it rubs, and wool and jersey are never one colour.
+  const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
+  const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
+    .add(strand.mul(1.25)).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+  const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
+  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair)
+  const bumps=pores.mul(.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint:blush.add(tone),
-    normalNode:raised(fold.mul(.0058).add(strand.mul(.0009)).add(weave.mul(.00012)).add(rib.mul(.00022)).add(fleck.mul(crop).mul(.0007))),
-    roughnessNode:cloth.mul(.92).add(worn.sub(cloth).mul(.56)).add(hair.mul(.5)).add(skin.mul(.58)).add(crop.mul(.78)).add(share('hard').mul(.42)).add(weave.mul(.06)),
+    normalNode:sloped(at,folds.add(threads),combed,bumps),
+    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    /** The share of a pixel that hair fills. Everything else is whole. */
+    cover:select(haired,cover,float(1)),
+    flesh:{skin,hair,strand:strand.add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

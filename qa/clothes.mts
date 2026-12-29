@@ -22,7 +22,7 @@ function wardrobe(){
   return found
 }
 
-const arms=new Set([-1,1].flatMap(s=>(['upper','fore','hand','shoulder','elbow','fingers'] as const).map(k=>limb(s,k))))
+const arms=new Set([-1,1].flatMap(s=>(['upper','fore','hand','shoulder','elbow','fingers','tips','thumb'] as const).map(k=>limb(s,k))))
 interface Layers {under:Uint8Array;body:Uint8Array}
 /** Mark each point that lies under other clothes while the person stands straight. */
 function layers(look:Look,level:Detail,seated:boolean):{form:Form}&Layers{
