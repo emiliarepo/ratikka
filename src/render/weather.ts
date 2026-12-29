@@ -144,7 +144,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   bounced:number(),unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
-  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   /** The share of the lamps in homes and in offices that burn at this hour. */
@@ -294,7 +294,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       airAt(degrees,skyState,air)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
-      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      const lid=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
       if(lid>0){
         air.top.lerp(color(0xacb4ba),lid)
         air.mid.lerp(color(0xc3c8cb),lid)

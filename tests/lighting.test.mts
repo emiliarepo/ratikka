@@ -522,14 +522,14 @@ test('September sunlight warms upper walls and a closed sky lights them from abo
 test('overcast closes the sky and diffuses the sun without flattening broken clouds',()=>{
   sample({...day,weather:'clouds'},post)
   const blue=u.skyTop.value.b-u.skyTop.value.r
-  assert.equal(u.lid.value,0)
   sample({...day,weather:'overcast'},post)
-  assert.ok(u.lid.value>.98)
+  const pale=u.skyTop.value.g
   assert.ok(u.skyTop.value.b-u.skyTop.value.r<blue*.35)
   assert.ok(sun.intensity<fill.intensity*.1)
-  for(const weather of ['rain','snow','clear'] as const){
+  // What falls comes out of darker clouds.
+  for(const weather of ['rain','snow'] as const){
     sample({...day,weather},post)
-    assert.equal(u.lid.value,0)
+    assert.ok(u.skyTop.value.g<pale*.8,weather)
   }
 })
 
