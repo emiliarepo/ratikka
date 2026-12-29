@@ -769,6 +769,21 @@ def test_only_spare_room_outside_the_rail_margin_can_be_used(stage):
     assert -50 < after[50, 101, 1] < -26
 
 
+def test_final_wall_fit_keeps_the_path_edge_and_an_unmodelled_bridge(stage):
+    edge = sh.LineString([(102.33, 25), (102.33, 35)])
+    span = sh.LineString([(101, 55), (101, 75)])
+    scene = rw.Stage(stage/'city', ways=rw.Ways([edge], [1.325]), bridges=rw.Ways([span], [1.2]))
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    before = rw.layers(tile)
+    rw.meet_paving(scene, tile)
+    after = rw.layers(tile)
+    # A vertex just beyond the path edge still carries the walking triangle.
+    np.testing.assert_array_equal(after[30, 101], before[30, 101])
+    np.testing.assert_array_equal(after[65, 101], before[65, 101])
+    assert -50 < after[45, 101, 1] < -20
+
+
 def test_a_bridge_drawn_by_the_station_keeps_its_landing(stage):
     scene = rw.Stage(stage/'city', bridges=rw.Ways([sh.LineString([(101, 50), (110, 50)])], [1.2]))
     tile = tiles(stage)[0]
