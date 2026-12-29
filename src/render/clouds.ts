@@ -343,7 +343,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       blend.value=1
     }else if(frame<0){
       // The new one fades in, and only then is the old one free.
-      blend.value=Math.min(1,blend.value+(other?.25:1)/fading)
+      blend.value=Math.min(1,blend.value+(other?.5:1)/fading)
       if(blend.value===1){other=turned;turned=false;begin(eye)}
     }else{
       const next=Math.min(frames,frame+parts)

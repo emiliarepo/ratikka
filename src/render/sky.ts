@@ -53,7 +53,8 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
  * panorama for everything else that mirrors ask here, so they agree. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
 export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide?:number){
-  const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),out=vec4(behind,1).toVar()
+  // A view below the horizon never meets a cloud, and straight down the way to one is infinite.
+  const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),up=vec3(d.x,h,d.z).toVar(),out=vec4(behind,1).toVar()
   if(!clouds){
     // A browser without WebGPU cannot draw them. It gets a plain deck with soft patches.
     const noise=(p:Node<'vec2'>)=>texture(grit,p.div(256)).x
@@ -66,13 +67,13 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
   If(clouds.on.greaterThan(0),()=>{
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
-      const ice=clouds.wisps(d,wide).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
+      const ice=clouds.wisps(up,wide).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
       out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
     }
-    const {sunny,open,share}=clouds.look(d)
+    const {sunny,open,share}=clouds.look(up)
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus()))
     // Far clouds take the colour of the air in front of them.
-    const near=exp(clouds.away(d).div(-26000)),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    const near=exp(clouds.away(up).div(-26000)),shown=share.mul(smoothstep(.001,.05,h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
   })
   return out

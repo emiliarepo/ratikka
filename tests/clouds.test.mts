@@ -123,7 +123,7 @@ test('when a day ends at its beginning, the clouds stay where they are and slowl
     fading=now.blend.value<1?fading+1:0
     longest=Math.max(longest,fading)
   }
-  assert.ok(longest>90&&longest<100,`${longest} frames`)
+  assert.ok(longest>44&&longest<50,`${longest} frames`)
 })
 
 test('a street lies in the shadow of the cloud that hides its sun, wherever the eye has gone',()=>{
