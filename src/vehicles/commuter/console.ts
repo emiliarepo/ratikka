@@ -8,7 +8,7 @@ import {trainControls} from './controls.js'
 import type {TrainType} from './type.js'
 
 /** The desk stands this much higher and further back than in a tram, from the foremost point of the nose. */
-export const RAISED=.64,BACK=.2
+export const RAISED=.64,BACK=0
 /** The floor of the cab, over the rail, and the back wall, from the nose. */
 export const FLOOR=1.12
 /** The shelf and the high panel of a train, whose sides turn towards the driver. */

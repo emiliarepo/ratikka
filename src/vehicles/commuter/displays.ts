@@ -59,7 +59,7 @@ const sm2:readonly Instrument[]=[
   }}
 ]
 const sm4:readonly Instrument[]=[
-  {u:-.505,h:.135,w:.2,size:[368,264],keys:[0xd09a28,9,6],paint({rect,text},s){
+  {u:-.2,h:.135,w:.2,size:[368,264],keys:[0xd09a28,9,6],paint({rect,text},s){
     rect(0,0,368,264,blue)
     text('SEURAAVA',18,38,20,grey)
     text(s.time,350,38,24,white,150,'right')
@@ -69,7 +69,7 @@ const sm4:readonly Instrument[]=[
     rect(18,196,332,50,s.open?'#7c4210':'#11493e')
     text(state(s),184,232,30,white,310,'center',600)
   }},
-  {u:-.2,h:.135,w:.2,size:[368,264],keys:[0xd09a28,9,6],paint(pen,s){
+  {u:-.505,h:.135,w:.2,size:[368,264],keys:[0xd09a28,9,6],paint(pen,s){
     const {rect,text}=pen
     rect(0,0,368,264,blue)
     text('JUNAN TILA',18,38,20,grey)
@@ -103,10 +103,12 @@ const sm5:readonly Instrument[]=[
     text(s.nextStop||'—',192,128,58,white,356,'center',600)
     text(s.metres+' m',192,222,64,amber,340,'center',600)
   }},
-  {u:-.425,h:.175,w:.17,size:[312,128],keys:[0x596065,8,0],paint({rect,text},s){
-    rect(0,0,312,128,'#16212a')
-    text('LINJA   '+s.line,156,40,27,white,290,'center')
-    text(s.time,156,102,58,green,290,'center',600)
+  {u:-.425,h:.17,w:.17,size:[312,176],keys:[0x596065,8,0],paint({rect,text},s){
+    rect(0,0,312,176,'#16212a')
+    text('LINJA   '+s.line,156,36,27,white,290,'center')
+    text(s.time,156,94,58,green,290,'center',600)
+    rect(16,110,280,1.5,'#3c4a52')
+    text(s.nextStop||'—',156,152,34,white,284,'center')
   }},
   {u:-.262,h:.135,w:.055,size:[88,304],paint({rect,text},s){
     rect(0,0,88,304,black)

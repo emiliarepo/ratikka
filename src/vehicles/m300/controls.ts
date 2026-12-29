@@ -36,17 +36,17 @@ function plate(kit:CabKit,desk:Desk,u:number,w:number,colour=0x181a1c){
  * its own grey box. The square keys, the gauges over the cabinet and the ivory grip are what the desk had in the game before. */
 function m100(kit:CabKit,desk:Desk){
   const {aside}=desk,colours=[IVORY,0x24221f,GREEN,AMBER,RED]
-  plate(kit,desk,.5,.115)
-  bank(kit,desk,.475,[WHITE,DARK,GREEN],['AJOVALOT','OVET','KELLO'],{1:'doors',2:'bell'})
-  bank(kit,desk,.525,[GREEN,RED,RED],['VALOT','SEIS','JARRU'])
-  plate(kit,desk,.645,.15)
-  for(let i=0;i<4;i++)desk.on(.645,.16-i*.024,()=>lamps(kit,[AMBER,AMBER,AMBER,AMBER],.028,i===1?.9:.12))
-  desk.on(.62,.035,()=>selector(kit,.5))
-  desk.on(.675,.035,()=>lock(kit))
-  plate(kit,desk,-.5,.115)
-  bank(kit,desk,-.475,[AMBER,IVORY,RED],['VETO','VIRTA','TURVA'])
-  bank(kit,desk,-.525,[AMBER,DARK,GREEN],['HIEKKA','PYYHIN','RADIO'])
-  desk.on(-.63,desk.middle,()=>speaker(kit,.11))
+  plate(kit,desk,.555,.115)
+  bank(kit,desk,.53,[WHITE,DARK,GREEN],['AJOVALOT','OVET','KELLO'],{1:'doors',2:'bell'})
+  bank(kit,desk,.58,[GREEN,RED,RED],['VALOT','SEIS','JARRU'])
+  plate(kit,desk,.7,.15)
+  for(let i=0;i<4;i++)desk.on(.7,.16-i*.024,()=>lamps(kit,[AMBER,AMBER,AMBER,AMBER],.028,i===1?.9:.12))
+  desk.on(.675,.035,()=>selector(kit,.5))
+  desk.on(.73,.035,()=>lock(kit))
+  plate(kit,desk,-.555,.115)
+  bank(kit,desk,-.53,[AMBER,IVORY,RED],['VETO','VIRTA','TURVA'])
+  bank(kit,desk,-.58,[AMBER,DARK,GREEN],['HIEKKA','PYYHIN','RADIO'])
+  desk.on(-.685,desk.middle,()=>speaker(kit,.11))
   // The shelf.
   for(let i=0;i<10;i++)for(let j=0;j<2;j++)desk.flat(-.29+i*.05,.9+j*.05,()=>{
     const work:Work={'5 0':'doors','6 0':'doors','4 0':'bell','4 1':'reverse'}
@@ -77,14 +77,14 @@ function m100(kit:CabKit,desk:Desk){
 /** The horseshoe: round buttons in two rows that follow the edge, banks beside the screens, the controller on the right. No photograph of it was found. */
 function m200(kit:CabKit,desk:Desk){
   const colours=[YELLOW,0xd8b63a,BLUE,DARK,RED]
-  plate(kit,desk,-.47,.062)
-  bank(kit,desk,-.47,[YELLOW,YELLOW,BLUE],['VETO','VIRTA','VARA'])
-  plate(kit,desk,.5,.115)
-  bank(kit,desk,.475,[YELLOW,BLUE,DARK],['OVET','PYYHIN','PESIN'],{0:'doors'})
-  bank(kit,desk,.525,[BLUE,DARK,RED],['VALOT','LÄMMITYS','JARRU'])
-  desk.on(-.6,desk.middle,()=>speaker(kit,.11))
-  desk.on(.63,desk.middle+.03,()=>selector(kit,-.6,.014))
-  desk.on(.63,desk.middle-.04,()=>lock(kit))
+  plate(kit,desk,-.52,.062)
+  bank(kit,desk,-.52,[YELLOW,YELLOW,BLUE],['VETO','VIRTA','VARA'])
+  plate(kit,desk,.555,.115)
+  bank(kit,desk,.53,[YELLOW,BLUE,DARK],['OVET','PYYHIN','PESIN'],{0:'doors'})
+  bank(kit,desk,.58,[BLUE,DARK,RED],['VALOT','LÄMMITYS','JARRU'])
+  desk.on(-.65,desk.middle,()=>speaker(kit,.11))
+  desk.on(.685,desk.middle+.03,()=>selector(kit,-.6,.014))
+  desk.on(.685,desk.middle-.04,()=>lock(kit))
   const work:Work={'6 0':'doors','5 0':'doors','4 0':'bell','3 1':'reverse'}
   for(let i=0;i<10;i++)for(let j=0;j<2;j++){
     const a=(i-4.5)*.105
@@ -105,24 +105,24 @@ function m200(kit:CabKit,desk:Desk){
 /** After photographs of the real desk: the field with three groups of buttons, the controller with its ball between two cheeks, nine more buttons beside
  * the screens, and a tablet on the pale cowl. */
 function m300(kit:CabKit,desk:Desk){
-  desk.on(-.475,desk.middle,()=>speaker(kit,.1))
-  desk.on(-.475,desk.middle+.068,()=>{
+  desk.on(-.53,desk.middle,()=>speaker(kit,.1))
+  desk.on(-.53,desk.middle+.068,()=>{
     kit.use(BLACK,SMOOTH)
     word(kit,0,0,'309-D',.04)
   })
-  desk.on(-.63,desk.middle,()=>handset(kit,[-.05,-.05,-.02]))
-  plate(kit,desk,.505,.17)
+  desk.on(-.685,desk.middle,()=>handset(kit,[-.05,-.05,-.02]))
+  plate(kit,desk,.562,.17)
   const nine=[RED,YELLOW,YELLOW,RED,YELLOW,YELLOW,0,YELLOW,0],names:readonly Word[]=['HÄTÄSEIS','OVET','VALOT','SEIS','KULKU','VIRTA','VARA','TESTI','PESIN']
-  for(const [i,colour] of nine.entries())desk.on(.453+i%3*.052,.15-Math.floor(i/3)*.052,()=>{
+  for(const [i,colour] of nine.entries())desk.on(.51+i%3*.052,.15-Math.floor(i/3)*.052,()=>{
     if(!colour)selector(kit,.4-i*.1,.0115)
     else button(kit,i===1?'doors':undefined,()=>ringed(kit,colour,i?.0115:.0145))
     kit.use(BLACK,SMOOTH)
     word(kit,0,-.0245,names[i],.032)
   })
-  plate(kit,desk,.68,.16)
-  desk.on(.68,.155,()=>lamps(kit,[0xe8ecdb,0x68b145,RED,YELLOW],.032))
-  desk.on(.645,.08,()=>selector(kit,-.6,.014))
-  desk.on(.72,.08,()=>emergency(kit))
+  plate(kit,desk,.735,.16)
+  desk.on(.735,.155,()=>lamps(kit,[0xe8ecdb,0x68b145,RED,YELLOW],.032))
+  desk.on(.7,.08,()=>selector(kit,-.6,.014))
+  desk.on(.775,.08,()=>emergency(kit))
   // The field on the shelf.
   const work:Work={'2 0':'bell','5 1':'reverse','4 2':'doors'}
   const field=[[GREEN,YELLOW,YELLOW,DARK,YELLOW,YELLOW,YELLOW,DARK],[YELLOW,YELLOW,YELLOW,0,YELLOW,0,0,BLUE],[RED,0,-1,-1,RED,-1,0]] as const

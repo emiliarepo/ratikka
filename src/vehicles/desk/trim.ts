@@ -91,7 +91,7 @@ const lampLight=()=>vec3(3.4,2.05,1.02).mul(cabGlow.w.min(1)).mul(dusk)
  * the corners stay dark. */
 function reading(from:V3,n:V3){
   const seat=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).x,way=vec3(seat.add(.2),2.28,1.2).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
-  const pool=smoothstep(.3,.92,ray.y).mul(3.6).add(.5).mul(smoothstep(.76,1,from.z).mul(.8).add(.2))
+  const pool=smoothstep(.3,.92,ray.y).mul(2).add(.5).mul(smoothstep(.76,1,from.z).mul(.65).add(.35))
   return vec3(1,.88,.7).mul(pool).mul(dot(n,ray).mul(.85).add(.15).max(0)).div(far.add(.15)).mul(openSky.oneMinus())
 }
 const sunLight=()=>vec3(6.4,4.9,3.1).mul(windowSun).mul(openSky)

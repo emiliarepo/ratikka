@@ -78,9 +78,8 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       for (const [i, doors] of cars.entries()) {
         if (i) rect(811 + i * long, 64, 2, 68, '#4d5553');
         if (train) {
-          rect(826 + i * long, 86, long - 28, 13, '#2a2f2e');
-          rect(826 + i * long, 86, ((long - 28) * Math.max(0, -effort)) / 20, 13, amber);
-          text('JARRUT', 812 + (i + 0.5) * long, 118, 14, grey, long - 24, 'center');
+          rect(826 + i * long, 89, long - 28, 18, '#2a2f2e');
+          rect(826 + i * long, 89, ((long - 28) * Math.max(0, -effort)) / 20, 18, amber);
         }
         for (let j = 0; j < doors; j++) {
           const middle = 812 + (i + (j + 0.5) / doors) * long;
@@ -93,8 +92,9 @@ export function dashboard(parent: Object3D, tip: Vector3Tuple, panel: Panel, ser
       }
       text(
         gap ? (doorSide === 1 ? 'OIKEA' : 'VASEN') + '  ·  ' + (open === 1 ? 'AUKI' : 'LIIKE') : 'OVET KIINNI',
-        1000, 176, 34, active, 368, 'center', 600,
+        train ? 812 : 1000, 176, 34, active, train ? 270 : 368, train ? 'left' : 'center', 600,
       );
+      if (train) text('JARRUT', 1188, 174, 22, effort < 0 ? amber : grey, 100, 'right');
     });
   }
   return { copy, refresh, dispose };

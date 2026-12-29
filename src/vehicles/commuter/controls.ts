@@ -52,7 +52,7 @@ function sm2(kit:CabKit,desk:Desk){
   desk.flat(.345,.94,()=>emergency(kit))
   desk.flat(.345,1.04,()=>paddles(kit,[.3,-.3,.3]))
   desk.flat(.47,1.0,()=>paddles(kit,[-.3,.3,.3,-.3]))
-  desk.flat(-.11,.875,()=>gooseneck(kit,[-.03,.02,.17]))
+  desk.flat(-.155,.87,()=>gooseneck(kit,[.015,-.09,.085]))
   desk.on(-.46,.13,()=>slip(kit,.062,.037,legend.slip))
 }
 
@@ -166,7 +166,7 @@ function sm4(kit:CabKit,desk:Desk){
   flat(.585,.92,()=>knob(kit,.2,.016))
   flat(.585,.98,()=>knob(kit,-.5,.016))
   pair(kit,desk,.51,1.05,[undefined,WHITE,'I'],[undefined,RED,'I'])
-  flat(-.225,.875,()=>gooseneck(kit,[-.05,.01,.18]))
+  flat(-.3,.845,()=>gooseneck(kit,[-.012,-.03,.13]))
 }
 
 /** What the two newest types share on the shelf: the receiver, twelve small keys, the microphone, and the controller with its keys on the right. */
@@ -175,7 +175,7 @@ function shelf(kit:CabKit,desk:Desk){
   flat(-.53,.965,()=>handset(kit,[-.05,-.05,-.02]))
   flat(-.375,.925,()=>keyBlock(kit))
   pair(kit,desk,-.262,.9,['bell',AMBER,'I'],['doors',GREEN,'II'])
-  flat(-.2,.872,()=>gooseneck(kit,[-.04,.01,.18]))
+  flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
   rests(kit,desk,[-.36],1.045)
   flat(.19,.9,()=>reverser(kit))
   flat(.3,.975,()=>{
@@ -192,9 +192,9 @@ function sm5(kit:CabKit,desk:Desk){
   const {on,flat}=desk
   for(const [i,mark] of (['OVET','SEIS','AJO','R'] as const).entries())on(-.206,.212-i*.041,()=>tile(kit,[GREEN,RED,GREEN,AMBER][i],mark,.034,.022,.5))
   for(const [i,mark] of (['!','△','MG','P'] as const).entries())on(.018,.212-i*.041,()=>tile(kit,[RED,YELLOW,AMBER,WHITE][i],mark,.034,.022,.5))
-  on(-.47,.07,()=>tile(kit,RED,'SOS',.036,.024,.6))
-  on(-.42,.07,()=>tile(kit,WHITE,'R',.036,.024))
-  on(-.36,.07,()=>speaker(kit,.055))
+  on(-.47,.055,()=>tile(kit,RED,'SOS',.036,.024,.6))
+  on(-.42,.055,()=>tile(kit,WHITE,'R',.036,.024))
+  on(-.36,.055,()=>speaker(kit,.05))
   const marks:readonly Mark[]=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3']
   for(const [i,mark] of marks.entries())on(.665+i%3*.04,.218-Math.floor(i/3)*.041,()=>tile(kit,[YELLOW,WHITE,GREEN,RED][(i%3+Math.floor(i/3))%4],mark,.031,.024,.45))
   for(const [h,turn] of [[.19,.4],[.09,-.5]] as const)on(.82,h,()=>selector(kit,turn,.018))

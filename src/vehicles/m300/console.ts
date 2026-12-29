@@ -8,7 +8,7 @@ import {metroControls} from './controls.js'
 
 /** How much higher the desk stands than in a tram, over the rail. */
 export const RAISED=.62
-export const metroPanel:Panel={...panel,w:.25,h:.12,step:.272}
+export const metroPanel:Panel={...panel,w:.285,h:.137,step:.31}
 interface Front extends Omit<Well,'aside'> {
   lining:number
   /** The windscreen: where it is at the height of 1.72 m and how it leans, half its width, its lower and upper edge, and where the front corner ends. */
@@ -17,9 +17,9 @@ interface Front extends Omit<Well,'aside'> {
   window:readonly [number,number]
 }
 const fronts:Record<MetroStock,Front>={
-  M100:{cowl:0x2b2b2a,inside:0x232424,edge:0x3b3c3b,lining:0x6b6557,half:.8,shelf:1.392,reach:1.13,top:1.56,pane:[-10.7,.094,1.34,2.07,3.02],corner:-10.35,window:[-10.1,-8.9]},
-  M200:{cowl:0x8d9599,inside:0x252d35,edge:0xa9b0b3,lining:0x666b6c,half:.8,shelf:1.392,reach:1.12,bow:.12,top:1.56,fold:.45,turn:.3,pane:[-10.85,.052,1.35,2,2.81],corner:-10.37,window:[-10.12,-8.9]},
-  M300:{cowl:0x9a9e9c,inside:0x26282a,edge:0xa5a8a3,lining:0x72787a,half:.8,shelf:1.392,reach:1.13,top:1.56,pane:[-11.01,.154,1.27,2,3.19],corner:-10.08,window:[-9.87,-8.5]}
+  M100:{cowl:0x2b2b2a,inside:0x232424,edge:0x3b3c3b,lining:0x6b6557,half:.87,shelf:1.392,reach:1.13,top:1.56,pane:[-10.7,.094,1.34,2.07,3.02],corner:-10.35,window:[-10.1,-8.9]},
+  M200:{cowl:0x8d9599,inside:0x252d35,edge:0xa9b0b3,lining:0x666b6c,half:.87,shelf:1.392,reach:1.12,bow:.12,top:1.56,fold:.45,turn:.3,pane:[-10.85,.052,1.35,2,2.81],corner:-10.37,window:[-10.12,-8.9]},
+  M300:{cowl:0x9a9e9c,inside:0x26282a,edge:0xa5a8a3,lining:0x72787a,half:.87,shelf:1.392,reach:1.13,top:1.56,pane:[-11.01,.154,1.27,2,3.19],corner:-10.08,window:[-9.87,-8.5]}
 }
 const SIDE=1.45
 /** Where the point is that the desk of a train is measured from, in its leading car. */

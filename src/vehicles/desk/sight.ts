@@ -8,8 +8,8 @@ import {driverSeat,panel} from './console.js'
 export type Sight=readonly [half:number,up:number,glass:number,look?:number,lean?:number]
 export const sights:Record<Stock|MetroStock,Sight>={
   x54:[.45,.67,.98],x34:[.45,.74,1.02,.075,.1],valmet:[.35,.47,.8],sparakoff:[.41,.54,1.4,.15,.2],
-  sm2:[.41,.47,1.37,.15,.2],sm4:[.5,.66,.72],sm5:[.5,.74,1.04],sm7:[.5,.76,1.04],
-  M100:[.43,.5,.93,.16,.1],M200:[.43,.29,1.14,.27],M300:[.43,.67,.87,.27]
+  sm2:[.41,.47,1.37,.26,.16],sm4:[.54,.66,.52,.27],sm5:[.5,.74,.84,.27],sm7:[.5,.76,.84,.27],
+  M100:[.49,.5,.93,.16,.1],M200:[.49,.29,1.14,.27],M300:[.49,.67,.87,.27]
 }
 const below=driverSeat.y-panel.y,ahead=driverSeat.z-panel.z,degrees=180/Math.PI
 /** The view from a cab. In a picture taller than wide the eye rises, moves back over the headrest
