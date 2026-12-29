@@ -220,7 +220,7 @@ function wireMaterial(){
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
   const pixel=max(.00001,depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w),width=max(radius.div(pixel),.5)
+  const radius=abs(wire.w),width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
