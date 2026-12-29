@@ -21,6 +21,7 @@ export interface DeskSurfaceStage {
   display:{domElement:Pick<HTMLCanvasElement,'title'|'clientHeight'|'removeAttribute'|'setPointerCapture'>
     & {style:Pick<CSSStyleDeclaration,'cursor'>;getBoundingClientRect():Pick<DOMRect,'left'|'top'|'width'|'height'>}}
   fleet:{player:DeskCar|null}
+  sound?:{antic(kind:'key'):void}
 }
 export interface DeskStage extends DeskSurfaceStage {game:Session}
 type DeskPointer=Pick<PointerEvent,'pointerId'|'pointerType'|'buttons'|'button'|'preventDefault'|'timeStamp'|'clientX'|'clientY'>
@@ -109,7 +110,10 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     canvas.setPointerCapture(e.pointerId)
     lastPress=e.timeStamp
     // Keep a quick tap visible for a frame. Only held pointers drive the axes.
-    if(part.action!=='lever')lit.set(part,performance.now()+105)
+    if(part.action!=='lever'){
+      lit.set(part,performance.now()+105)
+      stage.sound?.antic('key')
+    }
     held.set(e.pointerId,{part,y:e.clientY,value:0})
     hint(e.pointerType==='touch'?null:part)
     if(part.action==='lever')canvas.style.cursor='grabbing'
