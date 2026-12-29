@@ -82,7 +82,7 @@ export interface Clouds {
 /** Clouds with a body. A walk through the air takes too long for every pixel of every frame, so a picture of the whole sky
  * is drawn bit by bit and then fades in. The sky moves each picture along with the wind and against the eye, so the drift is
  * steady at any speed of the clock. A picture holds no colours, only how much sun and sky each cloud gets. */
-export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}:Level['sky']){
+export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}:Exclude<Level['sky'],false>){
   const grid=(size:readonly [number,number,number],name:string)=>{
     const map=new Grid(...size)
     return Object.assign(map,{name,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false,minFilter:LinearFilter,magFilter:LinearFilter})

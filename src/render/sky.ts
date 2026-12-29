@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,max,min,mix,normalize,
   positionGeometry,smoothstep,sqrt,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {MOON} from './clouds.js'
-import {grit} from './grit.js'
+import {flatClouds,flatShade} from './flat-clouds.js'
 import type {SkyUniforms} from './weather.js'
 import {initialLevel} from './levels.js'
 
@@ -51,19 +51,11 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
 }
 
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
- * panorama for everything else that mirrors ask here, so they agree. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
+ * panorama for everything else that mirrors ask here, so they agree. Flat clouds are in the sky alone. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
 export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide?:number){
   // A view below the horizon never meets a cloud, and straight down the way to one is infinite.
   const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),up=vec3(d.x,h,d.z).toVar(),out=vec4(behind,1).toVar()
-  if(!clouds){
-    // A browser without WebGPU cannot draw them. It gets a plain deck with soft patches.
-    const noise=(p:Node<'vec2'>)=>texture(grit,p.div(256)).x
-    const p=d.xz.div(h.add(.16)).add(vec2(.00091,.00036).mul(u.cloudPhase)).toVar()
-    const patch=noise(p.mul(2.3)).mul(.6).add(noise(p.mul(6.1)).mul(.28)).add(noise(p.mul(15)).mul(.12)).toVar()
-    const share=smoothstep(.62,.82,patch.add(u.cloud.mul(.62)).sub(.08)).mul(smoothstep(.01,.12,h)).toVar()
-    out.assign(vec4(mix(out.rgb,mix(u.cloudShade,u.cloudLight,patch),share),share.oneMinus()))
-    return out
-  }
+  if(!clouds)return out
   If(clouds.on.greaterThan(0),()=>{
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
@@ -100,24 +92,26 @@ export function createAir(u:SkyUniforms,grains:Texture){
   })
   /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
+    if(!clouds)return flatShade(u,noise,point)
     const share=float(1).toVar()
     // The paving of those levels has no room for another texture either.
-    if(clouds&&initialLevel.compact)If(clouds.bare.greaterThan(0),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.bare))})
+    if(initialLevel.compact)If(clouds.bare.greaterThan(0),()=>{share.assign(mix(1,clouds.through(point.xz),clouds.bare))})
     return share
   }
   return {noise,gradient,glow,cloudSun}
 }
 
 export function createDome(u:SkyUniforms,grains:Texture){
-  const {gradient,glow}=createAir(u,grains)
-  const {amber,night,sunBright}=u
+  const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)
+  const {amber,night,cloud,sunBright}=u
   const {sunlight,horizon,sunDir}=u
   const look=Fn(()=>{
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
+    if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
-      const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).toVar()
+      const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
       const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
       col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
@@ -126,13 +120,14 @@ export function createDome(u:SkyUniforms,grains:Texture){
       col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
         .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
     })
-    const over=cloudsOver(u,d,col,.0007).toVar(),veil=over.a
+    const over=(flat?flat.over(d,h,distSun,col):cloudsOver(u,d,col,.0007)).toVar(),veil=over.a
     col.assign(over.rgb)
-    const through=mix(veil,1,amber.mul(.2)).toVar()
+    const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
     col.addAssign(glow(distSun).mul(mix(.53,1,through)))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
+    if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)

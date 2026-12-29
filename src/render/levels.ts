@@ -32,11 +32,13 @@ export type Level=Readonly<{
   /** Metres within which other trams and trains lean, nod and settle on their springs. */
   sprung:number
   deep:boolean
-  /** The picture of all clouds: texels to a side, the frames that one takes, and cells to a side of what they are cut from. */
-  sky:Readonly<{across:number;frames:number;cells:number}>
+  /** Clouds with a body: texels to a side of the picture of them all, the frames that one takes, and cells to a side of
+   * what they are cut from. Without them the sky has flat ones. */
+  sky:false|Readonly<{across:number;frames:number;cells:number}>
 }>
 
-const phoneSky={across:512,frames:192,cells:48} as const
+/** The sky of all phones. `{across:512,frames:192,cells:48}` gives them the clouds with a body, for 3.4 MB. */
+const phoneSky=false
 const presets=[
   {description:'Fewer pixels and no sun shadows.',
     detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,sharpen:false,

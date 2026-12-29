@@ -149,11 +149,11 @@ test('fair weather has a few heaps, broken cloud many, and overcast one closed d
   for(let c=0;c<1;c+=.001)for(const of of [heapsOf,deckOf])assert.ok(Math.abs(of(c+.001)-of(c))<.007,`a step at ${c}`)
 })
 
-test('a phone draws a smaller sky, and draws it no faster than a computer',()=>{
-  const texels=({sky}:typeof presets[number])=>sky.across**2/sky.frames
-  for(const phone of presets.filter(one=>one.compact))for(const desk of presets.filter(one=>!one.compact)){
-    assert.ok(phone.sky.across<desk.sky.across)
-    assert.ok(texels(phone)<texels(desk))
+test('a smaller level never draws a larger sky, or draws it faster',()=>{
+  const skies=presets.map(({sky})=>sky||{across:0,frames:1}),texels=({across,frames}:typeof skies[number])=>across**2/frames
+  for(let i=1;i<skies.length;i++){
+    assert.ok(skies[i-1].across<=skies[i].across)
+    assert.ok(texels(skies[i-1])<=texels(skies[i]))
   }
 })
 

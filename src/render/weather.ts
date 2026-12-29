@@ -122,9 +122,9 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 /** Everything about the sky that a shader may read. */
 export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   streetSky:{value:local},
-  /** Every cloud, and the shadow it throws. Only WebGPU can draw them. */
+  /** Every cloud, and the shadow it throws. A level without a `sky` and WebGL have none. */
   clouds:{value:undefined as Clouds|undefined},
-  /** The sky and its clouds along a mirrored ray. */
+  /** The sky and its clouds along a mirrored ray, where there are such clouds. */
   mirrored:{value:undefined as ((ray:Node<'vec3'>)=>Node<'vec3'>)|undefined},
   sunDir:triple(0,1,0),
   sunlight:colour(),
@@ -144,7 +144,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   bounced:number(),unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
-  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   /** The share of the lamps in homes and in offices that burn at this hour. */
@@ -179,11 +179,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
-  const clouds=u.clouds.value=webGPU(renderer)?createClouds(renderer,u,initialLevel.sky):undefined,sky=createDome(u,u.grains.value)
+  const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined,sky=createDome(u,u.grains.value)
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
-    u.mirrored.value=panorama.mirrored
+    if(clouds)u.mirrored.value=panorama.mirrored
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
@@ -292,9 +292,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       airAt(degrees,skyState,air)
+      if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
-      const lid=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
       if(lid>0){
         air.top.lerp(color(0xacb4ba),lid)
         air.mid.lerp(color(0xc3c8cb),lid)
@@ -422,6 +423,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         sun.color.lerp(color(0xffda98),.58*gaps)
         sun.intensity*=1+.31*gaps
         fill.intensity*=1-.16*gaps
+        if(!clouds){
+          u.cloudShade.value.lerp(color(0x637b99),.53*gaps)
+          u.cloudLight.value.multiplyScalar(1+.57*gaps)
+        }
         u.skyMid.value.lerp(color(0x87b6d6),.42*gaps)
         // Morning mist scatters low sunlight, leaving only a soft shadow
         // nearby. Keep the sky above the mist cooler than the horizon.

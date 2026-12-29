@@ -4,38 +4,39 @@ import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
 
 /** `away` is the edge of the sky opposite the sun, `near` the edge below it, and `belt` the rose band that stands over the shadow of the earth.
  * `ice` is the light on the thin clouds nine kilometres up, which see the sun some three degrees longer than the heaps below them.
+ * `heap` is the lit side of clouds with a body, and `cloudLight` that of flat ones.
  * `wide` and `close` are the light that the haze throws forward, far and near around the sun. */
-const COLOURS=['top','mid','away','near','belt','cloudLight','cloudShade','ice','wide','close'] as const
+const COLOURS=['top','mid','away','near','belt','cloudLight','cloudShade','heap','ice','wide','close'] as const
 /** How strong that band is, how narrow the warm side is and how fast it ends upwards. */
 const NUMBERS=['band','reach','climb'] as const
-/** The tables below paint the first eight. Only a clear day has the light around the sun. */
-const PAINTED=8
+/** The tables below paint the first nine. Only a clear day has the light around the sun. */
+const PAINTED=9
 /** `town` is what the lamps of the city throw up at the clouds by night. */
 export type Air=Record<typeof COLOURS[number]|'town',Color>&Record<typeof NUMBERS[number],number>
 type Row=readonly [degrees:number,...colours:number[]]
 const rows=(table:readonly Row[])=>table.map(([degrees,...rest])=>({degrees,
   colours:COLOURS.map((_,i)=>new Color(i<PAINTED?rest[i]:0)),numbers:rest.slice(PAINTED)}))
 
-//    sun   top      mid      away     near     belt     lit cloud shade    ice      band reach climb
+//    sun   top      mid      away     near     belt     lit cloud shade    heap     ice      band reach climb
 const CLEAR=rows([
-  [-16,0x091426,0x182742,0x3c4d70,0x3c4d70,0x3c4d70,0x2d3953,0x131e37,0x1a2338,0,4,7],
-  [-9,0x081a3e,0x15336a,0x2c4c7e,0x71668a,0x46568c,0x35416a,0x162444,0x54507c,.15,5,9],
-  [-5.5,0x0c2658,0x1d4884,0x365f96,0xd8927e,0x66709c,0x545c86,0x223460,0xc87c8c,.2,5,9],
-  [-2,0x173c74,0x356699,0x6080ab,0xf6a67c,0xa08ca6,0x94849a,0x434e78,0xff9e84,.35,4,7.5],
-  [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xf2ac80,0x505670,0xffc49a,.4,3.4,6.5],
-  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffc692,0x626b84,0xffdcb8,.25,3,5.5],
+  [-16,0x091426,0x182742,0x3c4d70,0x3c4d70,0x3c4d70,0x2d3953,0x131e37,0x2d3953,0x1a2338,0,4,7],
+  [-9,0x081a3e,0x15336a,0x2c4c7e,0x71668a,0x46568c,0x3c4872,0x162444,0x35416a,0x54507c,.15,5,9],
+  [-5.5,0x0c2658,0x1d4884,0x365f96,0xd8927e,0x66709c,0x726f94,0x223460,0x545c86,0xc87c8c,.2,5,9],
+  [-2,0x173c74,0x356699,0x6080ab,0xf6a67c,0xa08ca6,0xd08e80,0x434e78,0x94849a,0xff9e84,.35,4,7.5],
+  [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xffae76,0x505670,0xf2ac80,0xffc49a,.4,3.4,6.5],
+  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffc692,0x626b84,0xffc692,0xffdcb8,.25,3,5.5],
 ])
 // Around midsummer the sun only dips below the edge and moves along it, so half of the sky stays lit and no eye gets used to the dark.
 const WHITE=rows([
-  [-9,0x315f9f,0x7099ca,0x98aecf,0xfaa87c,0xbca8c2,0xa3a4c4,0x667cb2,0xf2a8a6,.35,2.7,5.8],
-  [-2,0x4278b6,0x88b1da,0xb2c5db,0xffc094,0xdeb8c0,0xc2b2c4,0x8094c0,0xffb9a2,.45,2.8,5.6],
-  [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xf2ac80,0x505670,0xffc49a,.4,3.4,6.5],
+  [-9,0x315f9f,0x7099ca,0x98aecf,0xfaa87c,0xbca8c2,0xf4a894,0x667cb2,0xa3a4c4,0xf2a8a6,.35,2.7,5.8],
+  [-2,0x4278b6,0x88b1da,0xb2c5db,0xffc094,0xdeb8c0,0xffc4a6,0x8094c0,0xc2b2c4,0xffb9a2,.45,2.8,5.6],
+  [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xffae76,0x505670,0xf2ac80,0xffc49a,.4,3.4,6.5],
 ])
 const GREY=rows([
-  [-16,0x131b2c,0x25314a,0x4c5570,0x4c5570,0x4c5570,0x504c56,0x2b2c3c,0x504c56,0,4,7],
-  [-6,0x26385a,0x40567e,0x5f7296,0x6f7896,0x5f7296,0x6c7894,0x2f3f60,0x6c7894,0,4,7],
-  [0,0x43566f,0x6b7f97,0x98a7b8,0xa8aeb8,0x98a7b8,0x9caab6,0x43546b,0x9caab6,0,4,7],
-  [10,0x52667b,0x8a9ba8,0xb8c5cc,0xc6cbcb,0xb8c5cc,0xc2cacd,0x50637a,0xc2cacd,0,4,7],
+  [-16,0x131b2c,0x25314a,0x4c5570,0x4c5570,0x4c5570,0x504c56,0x2b2c3c,0x504c56,0x504c56,0,4,7],
+  [-6,0x26385a,0x40567e,0x5f7296,0x6f7896,0x5f7296,0x6c7894,0x2f3f60,0x6c7894,0x6c7894,0,4,7],
+  [0,0x43566f,0x6b7f97,0x98a7b8,0xa8aeb8,0x98a7b8,0x9caab6,0x43546b,0x9caab6,0x9caab6,0,4,7],
+  [10,0x52667b,0x8a9ba8,0xb8c5cc,0xc6cbcb,0xb8c5cc,0xc2cacd,0x50637a,0xc2cacd,0xc2cacd,0,4,7],
 ])
 
 /** What the sun and the open sky give on High. The sun is three to four times as strong as the light of the shade, as outside.
@@ -99,7 +100,7 @@ function blendBeam(out:Beam,to:Beam,share:number){
   return out
 }
 
-export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),wide:new Color(),close:new Color(),ice:new Color(),town:new Color(),band:0,reach:3,climb:5})
+export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),wide:new Color(),close:new Color(),heap:new Color(),ice:new Color(),town:new Color(),band:0,reach:3,climb:5})
 function read(table:typeof CLEAR,degrees:number,out:Air){
   const i=MathUtils.clamp(table.findIndex(row=>row.degrees>degrees)<0?table.length-1:table.findIndex(row=>row.degrees>degrees),1,table.length-1)
   const a=table[i-1],b=table[i],t=MathUtils.clamp((degrees-a.degrees)/(b.degrees-a.degrees),0,1)
@@ -152,6 +153,7 @@ function clearDay(degrees:number){
   air.cloudLight.copy(beam.sun).lerp(white,.6).multiplyScalar(.25)
   air.cloudShade.copy(beam.sky).lerp(white.setRGB(1,1,1).multiplyScalar(beam.sky.g),.4).multiplyScalar(.24)
   air.belt.copy(air.away)
+  air.heap.copy(air.cloudLight)
   air.ice.copy(air.cloudLight)
   air.band=0
   air.reach=MathUtils.lerp(a[9],b[9],t)
