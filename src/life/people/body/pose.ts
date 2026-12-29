@@ -92,7 +92,7 @@ const stance:Stance={
 }
 
 /** Write `pose` times a shift by minus the joint, as three rows. */
-function put(out:Float32Array,at:number,bone:number,{elements:e}:Matrix4,x:number,y:number,z:number){
+export function put(out:Float32Array,at:number,bone:number,{elements:e}:Matrix4,x:number,y:number,z:number){
   const o=at+bone*12
   for(let r=0;r<3;r++){
     out[o+r*4]=e[r];out[o+r*4+1]=e[4+r];out[o+r*4+2]=e[8+r]
