@@ -71,7 +71,8 @@ interface Net {points:(readonly [x:number,y:number,z:number,shade:number])[];fac
 /** The hand as a net over its shape: one point for each cell of a grid that the skin passes through. */
 function weave():Net{
   const step=initialLevel.compact?.0045:.0032,from:P=[-.074,-.118,-.027],n=[.142,.234,.08].map(w=>Math.ceil(w/step/4)*4+1)
-  const field=new Float32Array(n[0]*n[1]*n[2]),at=(i:number,j:number,k:number)=>(k*n[1]+j)*n[0]+i
+  const strides=[1,n[0],n[0]*n[1]],field=new Float32Array(n[0]*n[1]*n[2]),at=(i:number,j:number,k:number)=>(k*n[1]+j)*n[0]+i
+  const corners=Array.from({length:8},(_,a)=>(a&1)*strides[0]+(a>>1&1)*strides[1]+(a>>2)*strides[2])
   // Blocks of the grid that the skin does not come near need one look, and the others only the flesh around them.
   for(let k=0;k<n[2];k+=4)for(let j=0;j<n[1];j+=4)for(let i=0;i<n[0];i+=4){
     const x=from[0]+(i+1.5)*step,y=from[1]+(j+1.5)*step,z=from[2]+(k+1.5)*step,middle=skin(x,y,z)
@@ -81,10 +82,13 @@ function weave():Net{
   }
   const cell=new Int32Array(field.length).fill(-1),points:Net['points']=[],faces:Net['faces']=[],between=new Vector3(),other=new Vector3()
   for(let k=0;k<n[2]-1;k++)for(let j=0;j<n[1]-1;j++)for(let i=0;i<n[0]-1;i++){
-    let x=0,y=0,z=0,crossed=0
-    for(let a=0;a<8;a++)for(const bit of [1,2,4]){
+    const here=at(i,j,k)
+    let x=0,y=0,z=0,crossed=0,inside=0
+    for(const c of corners)if(field[here+c]<0)inside++
+    if(inside===0||inside===8)continue
+    for(let a=0;a<8;a++)for(let bit=1;bit<8;bit*=2){
       if(a&bit)continue
-      const b=a|bit,u=field[at(i+(a&1),j+(a>>1&1),k+(a>>2))],v=field[at(i+(b&1),j+(b>>1&1),k+(b>>2))]
+      const b=a|bit,u=field[here+corners[a]],v=field[here+corners[b]]
       if(u<0===v<0)continue
       const t=u/(u-v)
       x+=(a&1)+(bit===1?t:0)
@@ -92,7 +96,6 @@ function weave():Net{
       z+=(a>>2)+(bit===4?t:0)
       crossed++
     }
-    if(!crossed)continue
     const px=from[0]+(i+x/crossed)*step,py=from[1]+(j+y/crossed)*step,pz=from[2]+(k+z/crossed)*step
     // Blood shows at the knuckles, and the skin over the joints is creased. It is dark where fingers meet and under the hand.
     let shade=1,axis=.0125
@@ -105,20 +108,13 @@ function weave():Net{
         shade-=.26*near(between,px,py,pz,.0075)
       }
     }
-    cell[at(i,j,k)]=points.push([px,py,pz,shade*(.66+.34*smooth(-.011,.004,pz-axis))])-1
+    cell[here]=points.push([px,py,pz,shade*(.66+.34*smooth(-.011,.004,pz-axis))])-1
   }
   // Four cells share an edge that the skin crosses.
   for(let k=1;k<n[2]-1;k++)for(let j=1;j<n[1]-1;j++)for(let i=1;i<n[0]-1;i++)for(let axis=0;axis<3;axis++){
-    const ahead=[i,j,k],inside=field[at(i,j,k)]<0
-    ahead[axis]++
-    if(inside===field[at(ahead[0],ahead[1],ahead[2])]<0)continue
-    const back=(a:number,b:number)=>{
-      const q=[i,j,k]
-      q[(axis+1)%3]-=a
-      q[(axis+2)%3]-=b
-      return cell[at(q[0],q[1],q[2])]
-    }
-    const quad=[back(1,1),back(0,1),back(0,0),back(1,0)]
+    const here=at(i,j,k),inside=field[here]<0
+    if(inside===field[here+strides[axis]]<0)continue
+    const u=strides[(axis+1)%3],v=strides[(axis+2)%3],quad=[cell[here-u-v],cell[here-v],cell[here],cell[here-u]]
     if(!inside)quad.reverse()
     faces.push([quad[0],quad[1],quad[2]],[quad[0],quad[2],quad[3]])
   }
@@ -163,45 +159,43 @@ function carried(x:number,y:number,z:number):readonly [number,number,number]{
   if(y<shoulder+HIGHER/2)return [UPPER,TRUNK,smooth(shoulder+.06,shoulder-.06,y)]
   if(y<(wrist[1]*2-LOWER)/2)return [FOREARM,UPPER,smooth(wrist[1]-LOWER+.06,wrist[1]-LOWER-.06,y)]
   if(y<-.07)return [PALM,FOREARM,smooth(-.07,-.125,y)]
-  const at=v.set(x,y,z)
   let best=Infinity,nearest=0,along=0
-  for(const [d,bones] of digits.entries()){
-    let run=0
-    for(const [i,{head,tip,length}] of bones.entries()){
-      const t=way.copy(tip).sub(head).dot(other.copy(at).sub(head))/length,far=away(head.toArray(),tip.toArray(),x,y,z,digit[d][i][2],digit[d][i][3])
-      if(far<best){
-        best=far
-        nearest=d
-        along=run+(i?Math.max(0,t):t)
-      }
-      run+=length
+  for(let d=0;d<digit.length;d++)for(let i=0,run=0;i<3;i++){
+    const [head,tip,ra,rb]=digit[d][i],{length}=digits[d][i],far=away(head,tip,x,y,z,ra,rb)
+    if(far<best){
+      const t=((tip[0]-head[0])*(x-head[0])+(tip[1]-head[1])*(y-head[1])+(tip[2]-head[2])*(z-head[2]))/length
+      best=far
+      nearest=d
+      along=run+(i?Math.max(0,t):t)
     }
+    run+=length
   }
-  const [first,second]=digits[nearest].map(bone=>bone.length),bone=FINGERS+nearest*3
+  const [{length:first},{length:second}]=digits[nearest],bone=FINGERS+nearest*3
   if(nearest===THUMB_DIGIT){
-    const palm=Math.min(...flesh.map(([a,b,ra,rb])=>away(a,b,x,y,z,ra,rb)))
+    let palm=Infinity
+    for(const [a,b,ra,rb] of flesh)palm=Math.min(palm,away(a,b,x,y,z,ra,rb))
     if(along<first*.6)return [PALM,bone,smooth(-.008,.024,along)*smooth(-.009,.007,palm-best)]
   }else if(along<first/2)return [PALM,bone,smooth(-.013,.013,along)]
   return along<first+second/2?[bone,bone+1,smooth(first-.0085,first+.0085,along)]:[bone+1,bone+2,smooth(first+second-.007,first+second+.007,along)]
 }
-const v=new Vector3(),way=new Vector3(),other=new Vector3(),THUMB_DIGIT=4
+const THUMB_DIGIT=4
 /** How much of each point of an arm hangs on every bone. Skin stretches, so on the hand each point takes on some of what its neighbours do. */
 function hung({points,faces}:Net,count:number,at:(i:number)=>P){
-  let shares=new Float32Array(count*BONES)
+  const shares=new Float32Array(count*BONES),hand=shares.subarray(0,points.length*BONES),beside=new Uint8Array(points.length).fill(1)
   for(let i=0;i<count;i++){
     const [a,b,share]=carried(...at(i))
     shares[i*BONES+a]=1-share
     shares[i*BONES+b]+=share
   }
+  for(const face of faces)for(const a of face)beside[a]++
   for(let round=0;round<5;round++){
-    const next=shares.slice(),beside=new Uint8Array(points.length).fill(1)
-    for(const face of faces)for(const [i,a] of face.entries()){
-      const b=face[(i+1)%3]
-      beside[a]++
-      for(let k=0;k<BONES;k++)next[a*BONES+k]+=shares[b*BONES+k]
+    const before=hand.slice()
+    for(const face of faces)for(let i=0;i<3;i++){
+      const a=face[i]*BONES,b=face[(i+1)%3]*BONES
+      // None of these bones is above the elbow.
+      for(let k=0;k<UPPER;k++)hand[a+k]+=before[b+k]
     }
-    for(const [i,n] of beside.entries())for(let k=0;k<BONES;k++)next[i*BONES+k]/=n
-    shares=next
+    for(let i=0;i<hand.length;i++)hand[i]/=beside[Math.floor(i/BONES)]
   }
   return shares
 }
@@ -218,13 +212,21 @@ export function arms(){
   kit.mirror(draw)
   shape=kit.build()
   const {position}=shape.attributes,half=position.count/2,shares=hung(net,half,i=>[position.getX(i),position.getY(i),position.getZ(i)])
-  const bone=new Uint8Array(position.count*4),share=new Uint8Array(position.count*4)
+  const most=[0,0,0,0],bone=new Uint8Array(position.count*4),share=new Uint8Array(position.count*4)
   for(let i=0;i<half;i++){
-    const row=shares.subarray(i*BONES,(i+1)*BONES),most=[...row.keys()].sort((a,b)=>row[b]-row[a]).slice(0,4),all=most.reduce((sum,b)=>sum+row[b],0)
+    const row=i*BONES
+    let all=0
+    for(let k=0;k<4;k++){
+      let b=0
+      while(most.lastIndexOf(b,k-1)>=0&&k)b++
+      for(let j=b+1;j<BONES;j++)if(shares[row+j]>shares[row+b]&&!(k&&most.lastIndexOf(j,k-1)>=0))b=j
+      most[k]=b
+      all+=shares[row+b]
+    }
     // The shares have to make a whole, or the point would move towards the ground of the cab.
     let left=255
-    for(const [k,b] of [...most.entries()].reverse()){
-      const part=k?Math.round(row[b]/all*255):left
+    for(let k=3;k>=0;k--){
+      const b=most[k],part=k?Math.round(shares[row+b]/all*255):left
       left-=part
       for(const [from,first] of [[0,0],[half,BONES]]){
         bone[(from+i)*4+k]=first+b
