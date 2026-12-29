@@ -14,7 +14,7 @@ export function key(kit:Kit,colour:number,sign?:Region,size=.021){
   kit.use(SEAL,SMOOTH)
   kit.block(size+.0065,size+.0065,.0035,.0012,.004)
   kit.use(BLACK,SMOOTH)
-  kit.slab(size,size,.003,[[0,.003,.4],[0,.0085],[.0008,.0096],[.0021,.01],[.0028,.0094]])
+  kit.slab(size,size,.003,[[0,.003,.4],[0,.0085],[.0008,.0096],[.0022,.01],[.003,.0082]])
   kit.use(colour,LAMP,.35)
   if(sign)kit.print(0,0,size-.0052,size-.0052,.0097,sign)
 }
@@ -117,10 +117,10 @@ export function screw(kit:Kit){
 /** The key in its plate, scratched by many shifts of missing the hole. */
 export function ignition(kit:Kit){
   kit.use(0x878c8e,STEEL,1)
-  kit.block(.046,.046,.0018,.0006,.003)
-  kit.print(0,0,.044,.044,.0019,legend.lock)
+  kit.block(.046,.046,.0034,.0006,.003)
+  kit.print(0,0,.044,.044,.0035,legend.lock)
   kit.use(METAL,STEEL,.6)
-  kit.turned([[.0105,.0015],[.0105,.007],[.0095,.008],[.0003,.008]],16)
+  kit.turned([[.0105,.003],[.0105,.007],[.0095,.008],[.0003,.008]],16)
   kit.on([0,0,.008],0,()=>{
     kit.sheet(2,2,(i,j)=>[0,(i-.5)*.0085,j*.012])
     kit.use(0x1a2a3c,SMOOTH,.7)

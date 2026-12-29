@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {playerId} from '../web/town/ground/solids.js'
 import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
@@ -9,6 +9,7 @@ import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
 import {boneCount,limb,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
+import {umbrellaOf} from '../web/life/people/umbrella.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -397,6 +398,28 @@ test('rain changes outerwear without changing the person or replacing winter clo
     }
   }
   assert.ok(coats>0&&coats<64)
+})
+
+test('people open an umbrella when it starts to rain, in the hand that holds it, and keep their clothes',()=>{
+  const id=Array.from({length:200},(_,i)=>i+1).find(id=>umbrellaOf(id,lookOf(id,'autumn')))!
+  const life=createLife(),here=(rain:boolean,from:number,seconds:number)=>{
+    for(let i=0;i<=seconds*30;i++)life.update({time:from+i/30,season:'autumn',rain,people:[person(id)],eye:{x:0,y:1.6,z:2}})
+    let cloth:Vector3|undefined
+    for(const m of life.group.children)if(m instanceof InstancedMesh&&m.visible&&m.count){
+      const box=m.geometry.boundingBox??(m.geometry.computeBoundingBox(),m.geometry.boundingBox!)
+      if(Math.abs(box.max.x-.5)<.02&&Math.abs(box.max.y-.17)<.02)cloth=new Vector3().setFromMatrixPosition(new Matrix4().fromArray(m.instanceMatrix.array))
+    }
+    const body=corners(life.group)
+    return {cloth,points:body.length,hand:bounds(body.filter(p=>p.bones[1]===limb(1,'fingers')))}
+  }
+  const dry=here(false,0,2),wet=here(true,2,6),after=here(false,8,7)
+  assert.equal(dry.cloth,undefined)
+  assert.ok(wet.cloth&&wet.cloth.y>1.8&&wet.cloth.y<2.3,`${wet.cloth?.y}`)
+  assert.equal(after.cloth,undefined)
+  assert.equal(wet.points,dry.points,'nobody changes clothes in sight')
+  const hand=wet.hand.low.clone().add(wet.hand.high).multiplyScalar(.5)
+  assert.ok(Math.hypot(hand.x-wet.cloth.x,hand.z-wet.cloth.z)<.16,'the shaft stands in the hand')
+  life.dispose()
 })
 
 test('a winter passenger regains close detail after the previous neighbours leave',()=>{

@@ -174,7 +174,7 @@ export function seat(kit:CabKit,floor:number){
   kit.on([0,.93,1.5],-Math.PI/2,()=>kit.slab(.5,.35,.07,[[.03,-.07,.4],[0,-.045,.7],[0,.02],[.012,.052],[.045,.066]]))
   kit.on([0,1.41,1.68],0,()=>kit.slab(.5,.84,.1,[[.02,-.005,.5],[0,.004,.8],[.004,.03],[.03,.046],[.07,.05]]),Math.PI)
   kit.on([0,1.41,1.68],0,()=>kit.slab(.5,.84,.1,[[0,-.03,.5],[0,.004,.8],[.012,.034],[.04,.046],[.09,.04]]))
-  for(const turn of [0,Math.PI])kit.on([0,1.915,1.685],0,()=>kit.slab(.27,.17,.05,[[0,-.002],[.006,.02],[.028,.032]]),turn)
+  for(const turn of [0,Math.PI])kit.on([0,1.915,1.685],0,()=>kit.slab(.27,.17,.05,[[0,0],[.006,.02],[.028,.032]]),turn)
 }
 /** A wall of painted steel, by its colour and the heights of the window frames in it. */
 export interface Wall {paint:number;sill:number;lintel:number}

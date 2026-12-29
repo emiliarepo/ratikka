@@ -19,6 +19,8 @@ const day=property('vec3','shopDay'),lamps=property('vec3','shopLamps')
 
 /** The glass of a fitted shop front. `drawing` is the painted room that takes over far off, `shut` the share of shops that are closed. */
 export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:SkyUniforms){
+  // `shuts` is the share of shops that are shut when this one shuts.
+  const closed=step(attribute<'float'>('shuts','float').add(.004),shut)
   const code=floor(place.w.add(.001)),width=mod(place.z,NEXT),own=floor(place.z.div(NEXT)).add(floor(fract(place.w).mul(97)).mul(13))
   const n=normalWorldGeometry,taped=place.w.lessThan(-1.5),glazed=step(.5,abs(place.w.add(1)))
   const eye=()=>cameraPosition.sub(positionWorld).normalize()
@@ -31,7 +33,7 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     lamps.assign(drawing.mul(select(taped,.3,1)))
     If(code.greaterThanEqual(0).and(pixel.lessThan(reach)),()=>{
       const slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.12,dot(v,n))).negate().toVar()
-      const room=shopRoom({at:place.xy,width,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel})
+      const room=shopRoom({at:place.xy,width,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel,open:closed.lessThan(.5)})
       const rim=max(abs(place.y.sub(1.52)).sub(1.04),abs(place.x.sub(width.mul(.5))).sub(width.mul(.5).sub(.21)))
       const reveal=smoothstep(0,.15,rim).mul(-.48).add(1),far=smoothstep(reach.mul(.4),reach,pixel).toVar()
       day.assign(mix(room.day.mul(reveal),day,far))
@@ -49,8 +51,8 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     })
     return image.mul(gloss).mul(glazed)
   })()
-  // A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
-  const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
+  // A shop that has shut keeps a dim light on.
+  const trading=mix(1,closedLight,closed)
   // The lamps burn all day. Beside a sunny street they hardly count, and at night their dark corners stay dark.
   const burning=(materialEmissive as unknown as V3).mul(lamps.mul(lamps.mul(2).add(.25))).mul(clear).mul(trading).mul(lampShare(sky??{sunDir:tones.sunDir,cloud:float(0)},SHOP))
   return {colour,glow:burning.add(mirror),there:taped.not().or(ink.greaterThan(.5))}

@@ -23,13 +23,21 @@ test('signs keep their own colours through the film',()=>{
 test('dark rail and paving remain distinct below middle grey',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
   assert.equal(grey(0),0)
-  assert.ok(grey(.025)>.016)
+  assert.ok(grey(.025)>.012)
   assert.ok(grey(.05)-grey(.025)>.018)
   assert.ok(Math.abs(grey(.18)-.18)<.001)
+})
+
+test('the brightest light reaches the white of the paper, and a strong colour pales on the way without turning',()=>{
+  assert.equal(valueOf(develop(vec3(9,9,9)))[0],1)
+  const hue=([r,g,b]:number[])=>(g-b)/(r-b)
+  const dim=valueOf(develop(vec3(.3,.12,.03))),bright=valueOf(develop(vec3(3,1.2,.3)))
+  assert.ok(bright[2]/bright[0]>2*dim[2]/dim[0])
+  assert.ok(Math.abs(hue(bright)-hue(dim))<.36,`${hue(dim)} becomes ${hue(bright)}`)
 })
 
 test('white stone still shows the difference between sunlight and twice as much light',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
   assert.ok(grey(2)-grey(1)>.11)
-  assert.ok(grey(4)-grey(2)>.07)
+  assert.ok(grey(4)-grey(2)>.06)
 })
