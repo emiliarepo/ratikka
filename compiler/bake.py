@@ -330,6 +330,9 @@ def write_audit(meta, report, edits):
 def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
     if hsy_cache and Path(hsy_cache).resolve().is_relative_to(OUT.resolve()):
         raise ValueError('Keep the HSY cache outside the compiled city')
+    from . import kerbside
+    if kerbside.SOURCE.is_file():
+        kerbside.utility_file(kerbside.SOURCE)
     start=time.monotonic()
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
@@ -429,7 +432,6 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
         city.counts['streetLamps']=lamps['placed']
         info('Street lamps',lamps)
-    from . import kerbside
     if kerbside.SOURCE.is_file():
         kerbs=kerbside.install(paths,meta['cells'],OUT,city.ways,city.nodes,workers=workers)
         city.counts['parked_car']+=kerbs.get('parked_car',0)-kerbs.get('guessed car replaced',0)

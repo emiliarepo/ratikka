@@ -4,7 +4,7 @@ import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
 import {colour,number,pair,triple} from './gpu/nodes.js'
-import {copyEye} from './depth.js'
+import {MIRRORS,copyEye} from './depth.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
@@ -208,6 +208,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0
   const mirrorCamera=new T.PerspectiveCamera()
+  MIRRORS.add(mirrorCamera)
   let sharp=false,small=false
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
   function sharpen(on:boolean,reflections:boolean){

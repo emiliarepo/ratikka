@@ -412,11 +412,17 @@ def order(p):
     return floor(p[0]/T/4), floor(p[1]/T), floor(p[0]/T)
 
 
+def utility_file(source):
+    path = source.with_name('utilities.json')
+    if not path.is_file():
+        raise FileNotFoundError(f'{path} is missing. Run .venv/bin/python -m compiler.sources.kerbside.utilities')
+    return path
+
+
 def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None):
     """Rewrite the affected tiles in place and return what was placed or left out."""
-    report, props, register = Counter(), {}, read(source)
-    utility_file = source.with_name('utilities.json')
-    utilities = read(utility_file) if utility_file.is_file() else []
+    report, props, register = Counter(cover=0, gully=0, cabinet=0), {}, read(source)
+    utilities = read(utility_file(source))
     city = City(root, cells, paths)
     street = Street(city, ways, nodes)
 

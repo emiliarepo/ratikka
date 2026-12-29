@@ -49,43 +49,50 @@ let platform:ReturnType<typeof lampLit>|undefined
 // Metres across and along the raised platform, following its bends.
 // Outside the walking surface sample inside one slab. The warning strip
 // uses the negative range -5 to -1 for four ribs across its width.
-const paving=vec2(uv().x.max(-.2),uv().y).div(vec2(.45,.6))
 const pitch=uv().x
+// Start alternate runs half a stone forward. Measure pixels and scan
+// gradients before that jump, including on bends and at the ramp crest.
+const run=vec2(pitch.max(-.2).div(.36),uv().y.div(.6))
+const paving=vec2(run.x,run.y.add(fract(floor(run.x.max(0)).mul(.5))))
 const flank=fract(pitch).sub(.5)
 const relief=flank.mul(11).clamp(-1,1).mul(float(1).sub(smoothstep(.115,.32,abs(flank))))
 // Blend the two equally sized flanks to their mean before the spacing
 // falls below three pixels. No separate strips can flicker over the slab.
 const ribs=relief.mul(.58).mul(float(1).sub(smoothstep(.12,.34,fwidth(pitch))))
 const edge=vec2(.5).sub(abs(fract(paving).sub(.5)))
-const footprint=max(fwidth(paving),vec2(.001))
+const footprint=max(fwidth(run),vec2(.001))
 const coverage=min(vec2(.044).div(footprint),vec2(1))
 const seam=vec2(1).sub(smoothstep(vec2(.006),footprint.add(.022),edge)).mul(coverage)
 const joint=max(seam.x,seam.y)
 const lip=vec2(1).sub(smoothstep(vec2(.02),footprint.add(.052),edge))
-// The strip outside the walking surface has constant UVs. Sample its
-// grain in world metres so the tactile ribs and kerb stay continuous.
+// The aggregate runs across the kerb and ribs in world metres.
 const slab=speck(floor(paving))
 const metres=positionWorld.xz
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
-const mottling=grain(metres.mul(4.5)).sub(.5).mul(.32)
-const shade=mix(1,slab.mul(.67).add(.55),smoothstep(0,.1,uv().x))
+const mottling=grain(metres.mul(7)).sub(.5)
+// A row of darker granite sets off the pale ribbed stone. The long
+// edges wear light where people cross the joints to board.
+const border=smoothstep(-.1,0,pitch).mul(smoothstep(.98,1.02,run.x).oneMinus())
+const tint=mix(vec3(1),vec3(.31,.36,.4),border)
+const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
 // Water closes the pores before it pools in the lower joints.
 const film=smoothstep(0,.52,surfaceWater)
 const soaking=film.mul(slab.mul(.12).add(.37))
-const pores=grit.mul(mix(1,.09,film)).add(mottling.mul(mix(1,.38,film)))
+const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
 // Foot traffic darkens a broken path along the boarding edge, especially
 // in the hollows that hold water. Leave the tactile strip unmarked.
-const tread=smoothstep(.04,.31,uv().x).mul(float(1).sub(smoothstep(.31,1.12,uv().x)))
-const dirt=tread.mul(grain(metres.mul(1.7))).mul(film.mul(.19).add(.31))
+const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
+const tread=smoothstep(.03,.38,pitch).mul(smoothstep(.44,1.27,pitch).oneMinus())
+const dirt=tread.mul(trampled).mul(film.mul(.21).add(.41))
 const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(dirt.oneMinus())
-const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(meniscus.mul(.47)).sub(joint.mul(mix(.98,.75,film))))
+const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.38)).sub(meniscus.mul(.47)).sub(joint.mul(mix(1.09,.84,film))))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
-const drift=smoothstep(.22,.75,abs(walk)).mul(.55).add(.29)
-const cover=mix(.22,drift.add(joint.mul(.14)),smoothstep(-.1,0,uv().x))
+const drift=smoothstep(.17,.79,abs(walk).add(trampled.sub(.5).mul(.43))).mul(.58).add(.26)
+const cover=mix(.22,drift.add(joint.mul(.17)).sub(border.mul(.17)),smoothstep(-.1,0,pitch))
 
 function platformFinish(){
   const platform=lampLit({vertexColors:false})
@@ -93,18 +100,18 @@ function platformFinish(){
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
-    const dx=dFdx(paving),dy=dFdy(paving)
+    const dx=dFdx(run),dy=dFdy(run)
     let slope=sign(fract(paving).sub(.5)).mul(lip).mul(coverage)
     if(initialLevel.detail===2){
       // Keep the measured paving grid. Sample inside one of the 36 stones
       // already on the GPU so the scan does not draw a second joint.
-      // Kerbs and ribs have constant UVs. Their aggregate runs across
-      // the strip in world space, independently of the sweeping grid.
+      // The kerb and ribs still use world metres.
       const walk=smoothstep(-.1,0,uv().x)
       const grid=mix(metres.mul(1.7),paving,walk)
       const id=floor(grid),pick=floor(vec2(speck(id),speck(id.add(31))).mul(6))
       const at=pick.add(fract(grid).mul(.86).add(.07)).div(6)
-      const x=dFdx(grid).mul(.86/6),y=dFdy(grid).mul(.86/6),layer=float(SLAB)
+      const linear=mix(metres.mul(1.7),run,walk)
+      const x=dFdx(linear).mul(.86/6),y=dFdy(linear).mul(.86/6),layer=float(SLAB)
       const grain=scan(layer,at,x,y).rgb.div(MEAN)
       const use=min(1,scanned).mul(mix(.37,.88,walk))
       const aggregate=grain.dot(vec3(.24,.62,.14))
@@ -133,11 +140,11 @@ function platformMesh(d:TrackPlatform){
     const knee=i<n/2?ramp:L-ramp
     if(split&&lo<knee&&knee<hi){
       const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
-      slab(a,mid,lo,knee,i,true)
-      slab(mid,b,knee,hi,i,false)
-    }else slab(a,b,lo,hi,i,true)
+      slab(a,mid,lo,knee,i)
+      slab(mid,b,knee,hi,i)
+    }else slab(a,b,lo,hi,i)
   }
-  function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
+  function slab(a:Sample,b:Sample,lo:number,hi:number,i:number){
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
     const ya=(r:number)=>height(lo,1.35+r),yb=(r:number)=>height(hi,1.35+r)
     // Keep the winding towards the sky on either side of the track.
@@ -146,13 +153,11 @@ function platformMesh(d:TrackPlatform){
     const band=(l:number,r:number,y0:number,y1:number,c:Ink,ribs=false)=>{
       const start=m.p.length/3
       face(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
-      if(ribs||l>=.56&&r<=d.width-.106){
-        const u=ribs?-5:l-.56,v=ribs?-1:r-.56
-        const first=d.side>0?u:v,last=d.side>0?v:u
-        const startY=ribs?.3:lo,endY=ribs?.3:hi
-        while(coords.length<start*2)coords.push(-.2,.3)
-        coords.push(first,startY,last,startY,last,endY,first,endY)
-      }
+      const walk=l>=.56&&r<=d.width-.106
+      const u=ribs?-5:walk?l-.56:-.2,v=ribs?-1:walk?r-.56:-.2
+      const first=d.side>0?u:v,last=d.side>0?v:u
+      while(coords.length<start*2)coords.push(-.2,.3)
+      coords.push(first,lo,last,lo,last,hi,first,hi)
     }
     face(p(a,0,ya(0)-.027),p(b,0,yb(0)-.027),p(b,0,-.22),p(a,0,-.22),0x928780)
     const w=d.width
@@ -167,24 +172,15 @@ function platformMesh(d:TrackPlatform){
     }else band(.231,.52,0,0,0xd1cfc7)
     band(.52,.56,0,0,0xb2aba0)
     const concrete=i%3?0xb5afa5:0xb8b3a8
-    const mark=(l:number,r:number)=>{
-      const shift=([x,y,z]:Point):Point=>[x+.012*a[3],y+0,z+.012*a[4]]
-      face(p(a,l,ya(l)+.002),p(a,r,ya(r)+.002),
-        shift(p(a,r,ya(r)+.002)),
-        shift(p(a,l,ya(l)+.002)),0x817d76)
-    }
-    let left=.56,markLeft=.04
+    let left=.56
     if(lo<ramp||hi>L-ramp)for(const q of cuts){
       const right=q-1.35
       band(left,right,0,0,concrete)
-      if(joint)mark(markLeft,right)
-      left=markLeft=right
+      left=right
     }
     band(left,d.width-.106,0,0,concrete)
     band(d.width-.106,d.width,0,-.013,0xd2cfc4)
-    if(joint)mark(markLeft,d.width-.06)
   }
-  while(coords.length<m.p.length/3*2)coords.push(-.2,.3)
   const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
   mesh?.geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
   return mesh

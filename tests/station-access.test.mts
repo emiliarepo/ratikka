@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,Group,Vector3} from 'three'
+import {Box3,Group,Mesh,Raycaster,Vector3} from 'three'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
@@ -103,6 +103,22 @@ function drawnLifts(root:Group){
   })
   return lifts
 }
+
+test('fixed glass leaves the railway lift doorways clear',{skip},()=>{
+  const {rata}=stations(),panes:Mesh[]=[]
+  rata.group.traverse(o=>{
+    if(o instanceof Mesh&&!Array.isArray(o.material)&&o.material.transparent&&!o.parent?.name.endsWith('door leaf'))panes.push(o)
+  })
+  for(const {name,doors} of drawnLifts(rata.group))for(const {at,out,y} of doors){
+    // Look both ways through the centre of the doorway, including single-sided panes.
+    for(const side of [-1,1]){
+      const start=at.clone().addScaledVector(out,-side*.32).setY(y+1.1)
+      const ray=new Raycaster(start,out.clone().multiplyScalar(side),0,.64)
+      const [hit]=ray.intersectObjects(panes,false)
+      assert.ok(!hit,`${name} at ${y} m opens into ${hit?.object.name}`)
+    }
+  }
+})
 
 test('every lift at a railway station answers and takes people to its other floors',{skip},t=>{
   const {rata,ground,open}=stations(),faults:string[]=[],lifts=drawnLifts(rata.group)

@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
 | A reused railway bridge keeps the street below it open | `tests/test_rail_passages.py` checks the lower street, the high bank and the track bed beyond the span. `tests/test_retaining_stage.py` checks the last step onto the bridge under a higher road. |
 | Quay paths stay dry across tile edges | `tests/test_retaining_stage.py` checks both packed edges and leaves steps and a raised path alone. `tests/test_relief.py` keeps natural shores unchanged. |
@@ -66,6 +67,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
 | A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
+| The glass around a lift can cover an open doorway | `tests/station-access.test.mts` looks both ways through each railway lift doorway for fixed panes at chest height. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
 | One kerb goes dark on a phone | `tests/roads.test.mts` checks that the tops on both sides face the lamps. A two-sided material can hide a reversed normal by day. |
 | Reducing lamp glare turns daylight snow blue | On steps 2 and 5 compare snow with the white tram end at overcast noon and in low sun, then check pale coats, cars and banks under lamps at 17:00. Keep tyre tracks, the bridge joints and the illumination of dark paving on summer nights. |
@@ -240,3 +242,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |
 | A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |
 | A cycle bridge crests over a stop because the ground survey picked up the deck | `tests/test_graded_streets.py` checks the floor between the paths, the scan fit over the whole bridge and the change of grade at every joint. |
+| Bins return but all covers, gullies and cabinets disappear | `tests/test_kerbside.py` stops a bake with an incomplete register before terrain work and checks all three counts, including zero. |
