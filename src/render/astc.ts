@@ -26,6 +26,8 @@ export const levels=Uint8Array.from({length:48},(_,q)=>{
 })
 const nearest=Uint8Array.from({length:256},(_,v)=>levels.reduce((best,level,q)=>Math.abs(level-v)<Math.abs(levels[best]-v)?q:best,0))
 const eighths=[0,4,2,6,1,5,3,7],quarters=[0,2,1,3]
+/** A block of one colour, and that is nothing. */
+const NOTHING=[0xfffffdfc,0xffffffff]
 const byte=(x:number)=>x<0?0:x>255?255:Math.round(x)
 
 export function pack(px:Uint8Array|Uint8ClampedArray,w:number,h:number):Uint8Array<ArrayBuffer>{
@@ -48,8 +50,7 @@ export function pack(px:Uint8Array|Uint8ClampedArray,w:number,h:number):Uint8Arr
       mg+=px[p+1]*a
       mb+=px[p+2]*a
     }
-    // One colour for the whole block, and that is nothing.
-    if(!n){out[o]=0xfffffdfc;out[o+1]=0xffffffff;continue}
+    if(!n){out[o]=NOTHING[0];out[o+1]=NOTHING[1];continue}
     mr/=n;mg/=n;mb/=n
     let rr=0,rg=0,rb=0,gg=0,gb=0,bb=0
     for(let y=0;y<4;y++)for(let x=0,p=start+y*w*4;x<4;x++,p+=4){
@@ -136,4 +137,24 @@ export function packAll(px:Uint8Array|Uint8ClampedArray,width:number,height:numb
     width>>=1
     height>>=1
   }
+}
+/** A picture of nothing with its smaller copies, until the real one comes. */
+export function packNothing(width:number,height:number):Size[]{
+  const sizes:Size[]=[]
+  for(;;width>>=1,height>>=1){
+    const blocks=new Uint32Array(width*height/4)
+    for(let o=0;o<blocks.length;o+=4)blocks.set(NOTHING,o)
+    sizes.push({width,height,data:new Uint8Array(blocks.buffer)})
+    if(Math.min(width,height)<=4)return sizes
+  }
+}
+/** The last row first, as the graphics chip counts them. A browser does this for a canvas, and not for packed pictures. */
+export function turnOver(px:Uint8Array|Uint8ClampedArray,width:number,height:number){
+  const row=width*4
+  for(let y=0;y<height>>1;y++){
+    const top=px.slice(y*row,(y+1)*row),low=(height-1-y)*row
+    px.copyWithin(y*row,low,low+row)
+    px.set(top,low)
+  }
+  return px
 }

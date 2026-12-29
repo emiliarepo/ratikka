@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {halve,levels,pack,packAll} from '../web/render/astc.js'
+import {halve,levels,pack,packAll,packNothing,turnOver} from '../web/render/astc.js'
 
 /** Reads a block as the format describes it, written apart from the packer. */
 function unpack(block:Uint8Array){
@@ -58,4 +58,12 @@ test('a smaller copy is the mean of the light, not of the bytes',()=>{
 test('a picture comes with its smaller copies at a byte a pixel',()=>{
   const sizes=packAll(new Uint8Array(64*32*4).fill(200),64,32)
   assert.deepEqual(sizes.map(({width,height,data})=>[width,height,data.length]),[[64,32,2048],[32,16,512],[16,8,128],[8,4,32]])
+})
+test('an empty picture has the sizes of a full one, and nothing in any of them',()=>{
+  const full=packAll(new Uint8Array(16*8*4),16,8)
+  assert.deepEqual(packNothing(16,8),full)
+})
+test('the rows of a packed picture run the other way than those of a canvas',()=>{
+  const px=new Uint8Array(4*3*4).map((_,i)=>Math.floor(i/16))
+  assert.deepEqual([...turnOver(px,4,3)].filter((_,i)=>i%16===0),[2,1,0])
 })

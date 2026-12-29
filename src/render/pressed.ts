@@ -1,7 +1,7 @@
 import {CompressedTexture,RGBA_ASTC_4x4_Format,type Texture} from 'three'
 import type {Steps} from '../core/works.js'
 import type {Packed,Unpacked} from './astc-worker.js'
-import type {Size} from './astc.js'
+import {packNothing,type Size} from './astc.js'
 import {drawnPicture,foretell} from './drawn.js'
 
 type Paint=(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement)=>Steps|void
@@ -34,7 +34,9 @@ export function pressedPicture(width:number,height:number,draw:Paint):Repainted{
     const map=drawnPicture(width,height,draw)
     return {map,repaint(){map.needsUpdate=true}}
   }
-  const map=new CompressedTexture([],width,height,RGBA_ASTC_4x4_Format)
+  // Three's own stand-in is one pixel, and no packed picture can be that small.
+  const map=new CompressedTexture(packNothing(width,height),width,height,RGBA_ASTC_4x4_Format)
+  map.needsUpdate=true
   let wanted=1,shown=0,steps:Steps|undefined
   function* make():Steps{
     while(shown!==wanted){
