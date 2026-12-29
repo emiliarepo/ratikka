@@ -83,7 +83,8 @@ function escalatorHouse(m:StationBatch,veil:Batch){
 
 /** White steel and glass around the lift, with an open frame on top. */
 function liftHouse(m:StationBatch,glass:Batch){
-  const s=21.4,r=-1.5,w=1.24,d=1.36,top=HIGH+3.1,rings=[PLATFORM+.1,30.3,HIGH-.3,top]
+  const s=21.4,r=-1.5,w=1.24,d=1.36,top=HIGH+3.1,transom=30.3
+  const rings=[PLATFORM+.1,transom,HIGH-.3,top]
   const spot=(e:number,f:number,h:number)=>at(r+e*w,h,s+f*d)
   for(const e of [-1,1]){
     for(const f of [-1,1])m.beam(spot(e,f,LOW),spot(e,f,top+1.5),.12,.12,white)
@@ -91,8 +92,9 @@ function liftHouse(m:StationBatch,glass:Batch){
     m.beam(spot(e,-1,top),spot(e,1,top+1.5),.07,.07,white)
     glass.quad(spot(e,-1,PLATFORM),spot(e,1,PLATFORM),spot(e,1,top),spot(e,-1,top),0xa9c3c6)
   }
-  for(const f of [-1,1])for(const h of [30.3,top,top+1.5])m.beam(spot(-1,f,h),spot(1,f,h),.1,.14,white)
-  glass.quad(spot(-1,1,PLATFORM),spot(1,1,PLATFORM),spot(1,1,top),spot(-1,1,top),0xa9c3c6)
+  for(const f of [-1,1])for(const h of [transom,top,top+1.5])m.beam(spot(-1,f,h),spot(1,f,h),.1,.14,white)
+  // The platform doors open on this side, below the first crossbeam.
+  glass.quad(spot(-1,1,transom),spot(1,1,transom),spot(1,1,top),spot(-1,1,top),0xa9c3c6)
 }
 
 /** Red bricks with white rows across the platform. */
