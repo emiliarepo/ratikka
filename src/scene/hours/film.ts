@@ -3,7 +3,7 @@ import {LENGTH} from './pace.js'
 
 /** What the picture of a film can be at most, and its rate. */
 const WIDE=1920,RATE=30
-const kinds=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm']
+const kinds=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm']
 const kind=()=>typeof MediaRecorder==='undefined'||!('captureStream' in HTMLCanvasElement.prototype)?undefined:kinds.find(k=>MediaRecorder.isTypeSupported(k))
 /** Whether this browser can write films of a canvas. */
 export const films=()=>!!kind()
@@ -23,7 +23,7 @@ export class Film {
     this.picture.height=2*Math.round(from.height*scale/2)
     const stream=this.picture.captureStream(RATE)
     for(const track of sound?.getAudioTracks()??[])stream.addTrack(track)
-    this.recorder=new MediaRecorder(stream,{mimeType:kind(),videoBitsPerSecond:16e6})
+    this.recorder=new MediaRecorder(stream,{mimeType:kind(),videoBitsPerSecond:12e6})
     this.recorder.ondataavailable=({data})=>{if(data.size)this.parts.push(data)}
     this.recorder.start(1000)
   }
