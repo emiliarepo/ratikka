@@ -78,7 +78,7 @@ Check a change with `tests/springs.test.mts`.
 
 ## Cab and seat views
 
-Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle.
+Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle. Hang everything of the cab on it, the screens too, since a phone hides it from outside.
 
 Share the parts, not the layouts. Every type has its own desk after photographs of it, in the `controls.ts` or `console.ts` of the vehicle. The desk of a train is a `well()`: a shelf, a leaning panel and a cowl over it. The switches on it come from `switches.ts`. What a desk once had must not get lost, so each part counts itself, and `tests/desks.test.mts` has the list for every type. Add to it what you add to a desk.
 
