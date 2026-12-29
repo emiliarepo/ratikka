@@ -1,6 +1,6 @@
 """Find what costs triangles and shows no pixel.
 
-    python3 qa/turn.py browser .venv/bin/python qa/unseen.py CITY [WEB] [--desktop] [--least 4000] [--at 12-0,600,13,winter,cab]
+    python3 qa/turn.py browser .venv/bin/python qa/unseen.py CITY [WEB] [--desktop [--step 5]] [--least 4000] [--at 12-0,600,13,winter,cab]
 
 The picture stands still while each part of the scene is left out in turn, and then drawn alone.
 The columns are the triangles that the part sends, how many of them lie inside the view (? where a
@@ -108,16 +108,18 @@ def main():
     parser.add_argument('city')
     parser.add_argument('web', nargs='?', default='web')
     parser.add_argument('--desktop', action='store_true')
+    parser.add_argument('--step', type=int, default=3, choices=(3, 4, 5), help='graphics step of --desktop, 5 for Ultra')
     parser.add_argument('--least', type=int, default=4000, help='leave out parts with fewer triangles')
     parser.add_argument('--at', action='append', help='line,metres,hour,season,view')
     args = parser.parse_args()
     phone, errors = not args.desktop, []
+    step = 1 if phone else args.step
     with pinned_city(Path(args.city), ROOT/args.web, trial=True) as url, chromium() as browser:
-        page = open_game(browser, url, errors, 960 if phone else 1280, phone=phone, level=1 if phone else None)
+        page = open_game(browser, url, errors, 960 if phone else 1280, phone=phone, level=step)
         for place in args.at or ['12-0,600,13,winter,cab']:
             key, at, hour, season, view = place.split(',')
-            page.evaluate(TAKE, [dict(key=key, season=season, weather='clear', graphics=1 if phone else 3,
-                at=int(at), hour=float(hour), view=view), 1 if phone else 2, 30, .3])
+            page.evaluate(TAKE, [dict(key=key, season=season, weather='clear', graphics=step,
+                at=int(at), hour=float(hour), view=view), step if phone else step-2, 30, .3])
             found = page.evaluate(WEIGH, args.least)
             print(f"{place}: {found['triangles']} triangles, {found['draws']} draws, {found['noise']} pixels change on their own")
             print('triangles  in view  draws  pixels   alone  part')

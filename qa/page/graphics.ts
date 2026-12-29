@@ -1,12 +1,12 @@
 // What checks ask of the graphics card. The answers mean the same on WebGPU and on the WebGL 2 fallback.
 type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
   readonly api:string;readonly faults:string[];readonly health:{getError():number}
-  recorder?:{on:boolean;repeated:number};beginFrame():void
+  recorder?:{on:boolean;repeated:number};beginFrame():void;readonly culling:{project(...args:unknown[]):void}
   backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<Span|null>;resolveTimestamps():void;
     initTimestampQuery?(...args:unknown[]):void;finishRender(...args:unknown[]):void;finishCompute(...args:unknown[]):void}
 }
 type Span={start:number|null;end:number|null;delta:number}
-type PassRow={ms:number;frames:number;draws:number;triangles:number;families:Record<string,number>}
+type PassRow={ms:number;script:number;walked:number;uploads:number;uploaded:number;frames:number;draws:number;triangles:number;families:Record<string,number>}
 type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:number;bindings:number;uploads:number;uploaded:number}
 
 () => {
@@ -143,12 +143,29 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     /** What each pass of a frame costs. `groups` names families of shapes by their root. The corners of one pass are counted
      * while the card still fills the pixels of the one before, so the time of a pass runs from the last end before it to its own. */
     bill(display:GraphicsDisplay,groups:Record<string,import('three').Object3D>={}){
-      type Timed={name:string;span:Promise<Span|null>;draws:number;triangles:number;families:Record<string,number>}
+      type Timed={name:string;span:Promise<Span|null>;draws:number;triangles:number;families:Record<string,number>;script:number;walked:number;uploads:number;uploaded:number}
       type Shape=import('three').Object3D&{isQuadMesh?:boolean;isMesh?:boolean}
       const {backend,info}=display,begin=backend.initTimestampQuery,count=info.update,roots=new Map(Object.entries(groups).map(([name,root])=>[root,name]))
       const known=new WeakMap<object,string>(),frames:Timed[][]=[],script:number[]=[],whole:number[]=[]
       const {finishRender,finishCompute}=backend,open:Timed[]=[]
+      // Script that prepares one picture. A shadow map is prepared in the middle of the picture that needs it.
+      const {render,compute,culling}=display,{project}=culling,writeBuffer=GPUQueue.prototype.writeBuffer,calls:{inner:number;walked:number;uploads:number;uploaded:number;pass?:Timed}[]=[]
       let now:Timed|undefined
+      const loose={walked:0,uploads:0,uploaded:0}
+      const timed=<A extends unknown[],R>(own:(...args:A)=>R)=>function(this:unknown,...args:A){
+        const call:typeof calls[number]={inner:0,walked:0,uploads:0,uploaded:0},at=performance.now()
+        calls.push(call)
+        try{return own.apply(this,args)}
+        finally{
+          calls.pop()
+          const spent=performance.now()-at,above=calls.at(-1),{pass}=call
+          if(above)above.inner+=spent
+          if(pass){
+            pass.script+=spent-call.inner
+            for(const key of ['walked','uploads','uploaded'] as const)pass[key]+=call[key]
+          }
+        }
+      }
       if(!begin||!backend.device)throw Error('Only WebGPU can time a pass')
       const family=(shape:Shape)=>{
         let name=known.get(shape)
@@ -167,7 +184,9 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       backend.initTimestampQuery=function(...args){
         const timer=backend.beginTimer()
         begin.apply(this,args)
-        now={name:(args[0] as {isRenderContext?:boolean}).isRenderContext?target():'compute',span:backend.endTimer(timer),draws:0,triangles:0,families:{}}
+        now={name:(args[0] as {isRenderContext?:boolean}).isRenderContext?target():'compute',span:backend.endTimer(timer),draws:0,triangles:0,families:{},script:0,walked:0,uploads:0,uploaded:0}
+        const call=calls.at(-1)
+        if(call)call.pass??=now
         open.push(now)
         frames.at(-1)?.push(now)
       }
@@ -192,7 +211,28 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
         }
         return count.apply(this,args)
       }
+      Object.assign(display,{render:timed(render),compute:timed(compute)})
+      let counted:Timed[]=[]
       return {
+        /** Count what is walked and sent in one more frame. Counting takes time, so this frame is not timed. */
+        async count(draw:()=>void){
+          culling.project=function(...args){(calls.at(-1)??loose).walked++;return project.apply(this,args)}
+          GPUQueue.prototype.writeBuffer=function(...args:Parameters<GPUQueue['writeBuffer']>){
+            const [,,data,,size]=args,to=calls.at(-1)??loose,unit='BYTES_PER_ELEMENT' in data?Number(data.BYTES_PER_ELEMENT):1
+            to.uploads++
+            to.uploaded+=size===undefined?data.byteLength:size*unit
+            return writeBuffer.apply(this,args)
+          }
+          frames.push([])
+          try{draw()}
+          finally{
+            delete (culling as {project?:unknown}).project
+            GPUQueue.prototype.writeBuffer=writeBuffer
+            counted=frames.pop()!
+          }
+          backend.resolveTimestamps()
+          await backend.device!.queue.onSubmittedWorkDone()
+        },
         async frame(draw:()=>void){
           const at=performance.now()
           frames.push([])
@@ -205,8 +245,9 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
         async stop(){
           Object.assign(backend,{initTimestampQuery:begin,finishRender,finishCompute})
           info.update=count
+          Object.assign(display,{render,compute})
           const middle=(a:number[],share=.5)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*share)]??0
-          const rows:Record<string,PassRow&{all:number[]}>={},graphics:number[]=[]
+          const rows:Record<string,PassRow&{all:number[];scripts:number[]}>={},graphics:number[]=[]
           // Three reads back one lot at a time, and nothing asks for the last one.
           const asking=setInterval(()=>{backend.resolveTimestamps()},10)
           await Promise.all(frames.flat().map(pass=>pass.span))
@@ -218,21 +259,27 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
             let last=Math.min(...timed.map(t=>t.start))
             graphics.push(timed.at(-1)!.end-last)
             for(const {pass,start,end} of timed){
-              const row=rows[pass.name]??={ms:0,frames:0,draws:0,triangles:0,families:{},all:frames.map(()=>0)}
+              const row=rows[pass.name]??={ms:0,script:0,walked:0,uploads:0,uploaded:0,frames:0,draws:0,triangles:0,families:{},all:frames.map(()=>0),scripts:frames.map(()=>0)}
               row.all[i]+=Math.max(0,end-Math.max(last,start))
               last=Math.max(last,end)
+              row.scripts[i]+=pass.script
               row.draws+=pass.draws/frames.length
               row.triangles+=pass.triangles/frames.length
               for(const [name,n] of Object.entries(pass.families))row.families[name]=(row.families[name]??0)+n/frames.length
             }
           }
+          for(const pass of counted){
+            const row=rows[pass.name]
+            if(row)for(const key of ['walked','uploads','uploaded'] as const)row[key]+=pass[key]
+          }
           for(const row of Object.values(rows)){
             row.frames=row.all.filter(Boolean).length
             // What is drawn only now and then has no middle, so share it out over all frames.
             row.ms=row.frames>frames.length*.9?middle(row.all):row.all.reduce((a,b)=>a+b,0)/frames.length
+            row.script=row.frames>frames.length*.9?middle(row.scripts):row.scripts.reduce((a,b)=>a+b,0)/frames.length
           }
-          return {graphics:middle(graphics),graphics95:middle(graphics,.95),script:middle(script),whole:middle(whole),whole95:middle(whole,.95),
-            passes:Object.fromEntries(Object.entries(rows).map(([name,{all:_,...row}])=>[name,row]))}
+          return {graphics:middle(graphics),graphics95:middle(graphics,.95),script:middle(script),whole:middle(whole),whole95:middle(whole,.95),loose,
+            passes:Object.fromEntries(Object.entries(rows).map(([name,{all:_,scripts:__,...row}])=>[name,row]))}
         }}
     },
     /** The graphics card goes away, as after a crash of its driver. */

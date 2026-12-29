@@ -186,6 +186,7 @@ PRICE = """async count=>{
   for(let i=0;i<20;i++){next();await graphics.done(display)}
   const bill=graphics.bill(display,{...s.layers,sky:s.sky?.sky})
   for(let i=0;i<count;i++)await bill.frame(next)
+  await bill.count(next)
   const kinds={}
   for(const [bytes,kind] of held.values()){const name=kind.split(' ')[0];kinds[name]=(kinds[name]??0)+bytes/1e6}
   return {...await bill.stop(),megabytes:kinds,size:[s.gl.drawingBufferWidth,s.gl.drawingBufferHeight]}
@@ -318,6 +319,12 @@ def price(args, errors):
         table('ms', [(key, [o[key] for o in own]) for key in ('graphics', 'graphics95', 'script', 'whole', 'whole95')], '{:.1f}'.format)
         every = sorted({key for o in own for key in o['passes']}, key=lambda key: -max(o['passes'].get(key, {}).get('ms', 0) for o in own))
         table('ms of a pass', [(key, [o['passes'].get(key, {}).get('ms') for o in own]) for key in every], '{:.2f}'.format)
+        busy = [key for key in every if any(o['passes'].get(key, {}).get('script', 0) > .05 for o in own)]
+        table('ms of script for a pass', [('outside the passes', [o['script']-sum(p['script'] for p in o['passes'].values()) for o in own])] +
+              [(key, [o['passes'].get(key, {}).get('script') for o in own]) for key in busy], '{:.2f}'.format)
+        for what in ('draws', 'walked', 'uploads'):
+            table(what, [('all', [sum(p[what] for p in o['passes'].values()) + o['loose'].get(what, 0) for o in own])] +
+                  [(key, [o['passes'].get(key, {}).get(what, 0) for o in own]) for key in busy], '{:.0f}'.format)
         table('thousand triangles of a pass', [('all', [sum(p['triangles'] for p in o['passes'].values())/1e3 for o in own])] +
               [(key, [o['passes'].get(key, {}).get('triangles', 0)/1e3 for o in own]) for key in every if any(o['passes'].get(key, {}).get('triangles', 0) > 500 for o in own)], '{:.0f}'.format)
         families = [{} for _ in own]

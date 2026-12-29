@@ -133,7 +133,7 @@ An offline shoot holds full detail across the opening camera move (390 m, about 
 | --- | --- |
 | Which frames stall on line 12? | `.venv/bin/python qa/traverse.py --quality 1 --speed 60`. Results go to `.local/traverse/` |
 | What does ground cost? | `.venv/bin/python qa/terrain_cost.py` |
-| Which triangles does no pixel show? | `.venv/bin/python qa/unseen.py STAGE`. Add `--at 12-0,3300,13,summer,cab` for another place, `--desktop` for a computer. It tells apart what is out of view and what something hides. Memory on a phone follows the triangles inside the view |
+| Which triangles does no pixel show? | `.venv/bin/python qa/unseen.py STAGE`. Add `--at 12-0,3300,13,summer,cab` for another place, `--desktop` for a computer, `--step 5` for Ultra. It tells apart what is out of view and what something hides. Memory on a phone follows the triangles inside the view |
 | What do sun shadows cost? | `.venv/bin/python qa/sun_cost.py` |
 | How much memory does a long ride hold? | `.venv/bin/python qa/memory.py --end 5750` |
 | Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
@@ -146,6 +146,7 @@ An offline shoot holds full detail across the opening camera move (390 m, about 
 | Did the coming version get slower than the live one? | `.venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB`, once for each release on a quiet Mac. It takes about fifteen minutes |
 | Is a whole frame faster than in an older build? | `.venv/bin/python -m qa.frame_budget STAGE rain --against OLD_WEB` |
 | Did a lighting change get slower? | `.venv/bin/python -m qa.immersion STAGE --against OLD_WEB` |
+| What does Ultra cost, by pass and by family of things? | `python3 qa/turn.py browser --alone .venv/bin/python -m qa.immersion STAGE cab-noon square-noon --price --width 1280`, which stands for 2560 x 1440. Add `--against OLD_WEB`. It prints milliseconds, triangles and megabytes for Ultra and High |
 
 In `traverse.py`, **gap** is the time between two frame callbacks, **raf** is the browser's own timestamp and **main** is our work inside the frame. None of them is GPU time. The train position follows the clock, so a stall skips metres.
 
