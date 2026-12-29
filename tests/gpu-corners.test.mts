@@ -8,6 +8,7 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 bePage()
 const {createDisplay}=await import('../web/render/gpu/display.js'),{keepTint}=await import('../web/render/gpu/varyings.js')
 
+let last=''
 /** What the corners of one thing hand to its pixels. */
 async function handed(thing:T.Object3D){
   const card=createCard(),programs:string[]=[]
@@ -21,6 +22,7 @@ async function handed(thing:T.Object3D){
   display.render(scene,new T.PerspectiveCamera())
   const drawn=programs.filter(code=>/@vertex/.test(code)&&/struct VaryingsStruct \{\s*@location/.test(code))
   assert.equal(drawn.length,1)
+  last=programs.find(text=>/@fragment/.test(text)&&/v_normalViewGeometry/.test(text))??''
   const code=drawn[0]!,struct=code.match(/struct VaryingsStruct \{([\s\S]*?)\}/)?.[1]??''
   return {code,names:[...struct.matchAll(/@location\( \d+ \)[^:]*?(\w+) :/g)].map(m=>m[1])}
 }
@@ -49,4 +51,15 @@ test('a colour that a material keeps for itself does not go to the pixels as whi
   kept.colorNode=code
   assert.deepEqual((await handed(copies(kept))).names,['ownCode'])
   assert.ok((await handed(copies(new T.MeshBasicMaterial()))).names.includes('vInstanceColor'))
+})
+
+test('colours and directions travel in half precision, and are whole again in the pixel',async()=>{
+  const {code}=await handed(copies(new T.MeshLambertMaterial())),pixels=last
+  for(const name of ['vInstanceColor','v_normalViewGeometry']){
+    assert.match(code,new RegExp(`\\b${name} : vec3<f16>`))
+    assert.match(code,new RegExp(`varyings\\.${name} = vec3<f16>\\( full_${name} \\);`))
+    assert.match(pixels,new RegExp(`let ${name} = vec3<f32>\\( half_${name} \\);`))
+  }
+  assert.match(code,/v_positionView : vec3<f32>/)
+  for(const text of [code,pixels])assert.match(text,/^enable f16;$/m)
 })
