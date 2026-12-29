@@ -1,4 +1,5 @@
 import {ShiftTracker,type SavedScore} from './shift.js'
+import {Coffee,type CoffeeLeft} from '../core/coffee.js'
 import {isTrain,type TrainStock} from '../vehicles/train-type.js'
 import {DOOR_DOCKING_METRES,driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
@@ -46,6 +47,7 @@ export const resistance=(speed:number,curvature:number)=>
 
 export interface CabSave extends Coupled {
   score?: SavedScore
+  coffee?: CoffeeLeft
   approach: number
   flip?: boolean
   s: number
@@ -71,6 +73,7 @@ const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
 
 export class Cab implements CabState {
   readonly scorecard: ShiftTracker
+  readonly coffee: Coffee
   route: Route
   s: number
   approach: number
@@ -129,9 +132,10 @@ export class Cab implements CabState {
     this.adhesion=1
     this.slip=0
     this.sand=0
-    const {score,...state}=initial
+    const {score,coffee,...state}=initial
     Object.assign(this,state)
     this.scorecard=new ShiftTracker(route,score)
+    this.coffee=new Coffee(coffee)
   }
   /** The switch of the wipers. They follow the weather again as soon as that is what the driver wants. */
   switchWipers(weather:string){
@@ -213,6 +217,6 @@ export class Cab implements CabState {
   }
   save():CabSave{
     const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
-    return {score:this.scorecard.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
+    return {score:this.scorecard.save(),coffee:this.coffee.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }
