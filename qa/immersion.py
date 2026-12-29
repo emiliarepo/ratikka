@@ -134,9 +134,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
-  // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows, over many pictures. Without a pause between
-  // them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.sky.sun.shadow.intensity);i++){
+  // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows over many pictures, if there is
+  // a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
+  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);i++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }

@@ -831,7 +831,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     life.detail=level.detail
     setSmallCrowd(!level.crowd)
-    sky.sharpen(level.deep,level.reflections)
+    sky.sharpen(level.deep,level.reflections,!level.compact)
     life.mobile=level.compact
     city.force=true
     camera.aspect=innerWidth/innerHeight
@@ -1453,8 +1453,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // drawn into the map every frame. See shadows.ts.
     const shadowStride=shadowSamePos?level.stillStride:level.shadowStride,shadowReach=level.shadowReach
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    const shaded=level.shadows&&!((sealed||atStation)&&deep)
-    sky.sun.shadow.intensity=shaded&&!shadows.starting?1:0
+    const shaded=level.shadows&&!((sealed||atStation)&&deep),dark=level.compact&&!sky.u.sunBright.value
+    if(dark!==shadows.dark){
+      shadows.dark=dark
+      if(!dark)startSun()
+    }
+    sky.sun.shadow.intensity=shaded&&!dark&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
     const stillSkip=!shaded||shadowStatic||shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
       sunMove<shadowReach**2&&tick%shadowStride!==0
