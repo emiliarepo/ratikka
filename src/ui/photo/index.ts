@@ -33,6 +33,8 @@ export interface Hours {
   readonly shown:Session
   /** Whether the eye is still inside the vehicle. */
   readonly aboard:boolean
+  /** How much of the street is still heard, from 0 to 1. */
+  readonly street:number
 }
 const nextSpeed:Record<Flight['speed'],Flight['speed']>={Slow:'Glide',Glide:'Fast',Fast:'Slow'}
 export const birdPad:string=`<div id="joystick" data-hold="pad" aria-label="Fly"><i id="lever"></i></div>

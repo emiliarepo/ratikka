@@ -8,6 +8,7 @@ import {metroService} from '../../travel/metro/service.js'
 import {INSIDE} from '../fleet.js'
 import {Bird,type BirdPlayer} from '../../ui/photo/index.js'
 import {button} from '../../ui/art.js'
+import {createDaySound,type DaySound} from '../../audio/day.js'
 import {DAY,LENGTH,Pace} from './pace.js'
 import {lanes} from './roads.js'
 import {Runs} from './runs.js'
@@ -18,7 +19,7 @@ import type {SkyTime} from '../../render/weather.js'
 import type {Session} from '../../travel/session.js'
 import type {Stage} from '../stage.js'
 
-export interface DayPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&Pick<SkyTime,'season'|'weather'>}
+export interface DayPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&Pick<SkyTime,'season'|'weather'>&{volume:number;effects?:number;muted:boolean}}
 type Settings=Parameters<Bird['update']>[3]
 
 /** Seconds that the picture takes to get home when the player has seen enough. */
@@ -52,7 +53,8 @@ export class Day extends Bird {
   private gone=0
   private homeward?:{at:number;to:number;since:number}
   private readonly size=new Vector2()
-  override hours:{shown:Session;aboard:boolean}
+  private sound?:DaySound
+  override hours:{shown:Session;aboard:boolean;street:number}
 
   constructor(private readonly player:DayPlayer){
     const {stage,game}=player,eye=stage.camera,{position}=eye,q=eye.quaternion.clone(),gaze=eye.getWorldDirection(position.clone())
@@ -80,7 +82,8 @@ export class Day extends Bird {
     this.making=this.make()
     this.clouds=stage.sky.u.cloudPhase.value
     const shown:Session=Object.create(game)
-    this.hours={shown,aboard:inside}
+    this.hours={shown,aboard:inside,street:1}
+    void this.listen()
   }
   /** The light of all lines and roads, bit by bit while the camera leaves. */
   private *make():Work<void>{
@@ -95,6 +98,24 @@ export class Day extends Bird {
     this.roads=createRoadLight(lanes(net,x,z,6500,stage.relief),stage.sky.u)
     stage.scene.add(this.roads.mesh)
     this.roads.mesh.visible=false
+  }
+  /** The street goes on sounding until it is out of hearing. */
+  private async listen(){
+    const {sound}=this.player.stage
+    if(!this.player.settings.volume||this.player.settings.muted)return
+    await sound.resume()
+    const c=sound.context()
+    if(c?.state==='running'&&this.player.stage.lens.bird===this)this.sound=createDaySound(c)
+  }
+  private hear(rate:number){
+    const {settings,stage}=this.player,{position}=this.eye,height=clamp((position.y-this.from.position.y)/90,0,1),{elements:e}=this.eye.matrixWorld
+    this.hours.street=(1-height)**2*(1-between(rate,2,60))
+    this.sound?.frame({height,pace:between(rate,20,1500),hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),
+      volume:settings.volume*(settings.effects??1),departures:this.runs.fresh.map(({line,x,z})=>{
+        const dx=x-position.x,dz=z-position.z,far=Math.hypot(dx,dz)
+        return {line,pan:(dx*e[0]+dz*e[2])/Math.max(far,1),near:1/(1+far/1500)}
+      })})
+    this.runs.fresh.length=0
   }
   override get sky(){return this.light}
   override look(){}
@@ -123,6 +144,7 @@ export class Day extends Bird {
     }
     this.film(dt,before,gone,rate)
     this.traffic(gone,rate)
+    this.hear(rate)
     const {u}=this.player.stage.sky
     this.light.hour=mod((pace.start+gone)/3600,24)
     // The sea moves on, and is back where it was at the end.
@@ -172,6 +194,8 @@ export class Day extends Bird {
     ;[this.x,this.y,this.z]=[x,y,z]
     stage.sky.u.cloudPhase.value=this.clouds
     stage.life.blur=undefined
+    this.sound?.leave()
+    this.sound=undefined
     for(const light of [this.trails,this.roads])if(light){stage.scene.remove(light.mesh);light.dispose()}
     this.trails=this.roads=undefined
     this.made=true
