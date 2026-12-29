@@ -68,8 +68,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
   // A blush shows on light skin and hardly on dark skin.
   const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36)
-  const flush=blend(skin,ink(0xb04c42),.07+.2*light),deep=shade(skin,.76-.1*old)
-  const rough=look.beard==='stubble'?.4:look.beard==='none'?woman||look.age<18?0:.12:.55
+  const flush=blend(skin,ink(0xb04c42),.06+.16*light),deep=shade(skin,.76-.1*old)
+  const rough=look.beard==='stubble'?.4:look.beard==='none'?woman||look.age<18?0:.12:look.beard==='moustache'?.14:.3
   // Between points this far apart a blush or a shadow would spread over half the face, like a beard.
   const soft=near?1:.3
   const tone=(x:number,y:number,back:boolean):Ink=>{
@@ -133,7 +133,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const hairs=(points:readonly (readonly [x:number,top:number,bottom:number,few?:number])[],edges:readonly [number,number,number],lift:number,slant:number,colour:Ink)=>clay.of('hair',()=>
     clay.sheet([0,.5,1].map((v,j)=>points.map(([x,t,b,few=0])=>{
       const y=lerp(t,b,v)
-      return clay.vertex(put(on(x,y,lift*(j===1?1:.4))),colour,onHead,(Math.abs(x)+y*slant)*.8,Math.max(edges[j],few))
+      return clay.vertex(put(on(x,y,lift*(j===1?1:.4))),colour,onHead,(Math.abs(x)+(y-.1)*slant)*2.2+.04,Math.max(edges[j],few))
     })),false))
   if(detail)for(const side of [-1,1])clay.of('wet',()=>{
     const x=side*.0312,y=EYES,h=.0066*face.eyes,w=.0139*face.eyes,n=near?12:6
@@ -143,7 +143,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     disc(x-side*.0006,y+.0004,.0061*face.eyes,h*.93,near?10:6,.0042,.0014,ink(look.iris),up=>shade(ink(look.iris),.34-.16*up),onEyes)
     if(near){
       disc(x-side*.0006,y+.0004,.0026,.0026,8,.0058,.0002,ink(0x070606),undefined,onEyes)
-      disc(x+.0017,y+.0019,.0012,.001,6,.0065,0,ink(0xe8eef2))
+      disc(x+.0017,y+.0019,.0012,.001,6,.0074,0,ink(0xe8eef2))
     }
     const segs=near?11:3
     /** An arc over the eye between two heights, in shares of half an open eye. Its top is nearer to the nose. */
@@ -174,7 +174,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     hairs(Array.from({length:k},(_,i):[number,number,number,number]=>{
       const t=i/(k-1),mid=.1292+.0066*Math.sin(Math.PI*(.04+.8*t)),thick=full*(1-.6*t*t)
       return [side*(.0125+.0375*t),mid+thick,mid-thick,near?Math.max(.62-3*t,.9*ease((t-.72)/.28)):0]
-    }).sort((a,b)=>a[0]-b[0]),near?[.6,.1*(1-face.brow),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,.06))
+    }).sort((a,b)=>a[0]-b[0]),near?[.6,.1*(1-face.brow),.56]:[.3,0,.3],lift,1.1,blend(ink(look.browInk),skin,.16))
     if(!hidden)clay.of('skin',()=>ear(side))
   })
   function ear(side:number){
@@ -209,7 +209,11 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   if(near&&old>.12){
     const line=shade(skin,1-.3*old)
     for(const side of [-1,1])fold([[side*.0195,.0775,.0757],[side*.026,.068,.0662],[side*.0305,.055,.0538]].map(([x,t,b]):[number,number,number]=>[x,t,b]).sort((a,b)=>a[0]-b[0]),.0009,.0009,line)
-    if(old>.4)for(const y of [.151,.1615])fold([-.03,-.012,.012,.03].map((x):[number,number,number]=>[x,y+.0006-x*x*2,y-.0006-x*x*2]),.0008,.0008,line)
+    if(old>.3)for(const [k,y] of [.149,.1575,.1665].entries())clay.sheet([1,0,-1].map(v=>Array.from({length:11},(_,i)=>{
+      // The skin around it runs into the line.
+      const u=i/5-1,x=u*(.033-.004*k),at=y-x*x*2.4+.0007*Math.sin(x*130+k*2+look.age)+v*.0021
+      return clay.vertex(put(on(x,at,v?.0002:.001)),shade(tone(x,at,false),v?1:1-.26*old*(1-u*u)),onHead)
+    })),false)
   }
   if(look.beard!=='none'&&look.beard!=='stubble'&&detail)clay.of('hair',beard)
   function beard(){
@@ -225,7 +229,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const u=(2*i/(n-1)-1)*.985,a=Math.abs(u)
       const top=a>.42?lerp(.046,.106,ease((a-.42)/.53)**1.25):.0415-.004*bump(u,0,.2)
       const bottom=full?-.036:-.011,y=lerp(bottom,top,v),edge=Math.sin(Math.PI*Math.min(.97,Math.max(.04,1-v)))**.6
-      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.3+.7*edge)*(1-.6*a*a)
+      const p=surface(look,u*.99,Math.max(y,-.01),false),t=v===1?.0008:thick*(.3+.7*edge)*(1-.9*a*a)
       const q=outward(p,t),hang=Math.min(0,y+.01)
       return clay.vertex(put([q[0]*(1+hang*4),q[1]+hang,q[2]-t*.4-hang*.15]),shade(colour,lerp(1.05,.72,ease((.02-y)/.04))),onHead,u*.09,v===1?.97:v>.8?.6:v>.6&&!full?.3:v===0?1:full?0:.22)
     })),false)
@@ -367,12 +371,12 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         return
       }
       if(divided){
-        const size=h==='long'?.4:h==='waves'?.35:h==='bob'?.235:h==='fringe'?.215:.15,wave=h==='waves'?[.007,2.6] as const:undefined,hangs=long||medium
+        const size=h==='long'?.4:h==='waves'?.35:h==='bob'?.235:h==='fringe'?.215:.135,wave=h==='waves'?[.007,2.6] as const:undefined,hangs=long||medium
         const top=body(.23,0)
         for(const side of [-1,1])for(let k=0;k<9;k++){
           // From the forehead back to the crown. The front ones go round the face.
-          const t=k/8,z=-.066+.1*t,n=k+side*20,back=h==='side'?.75:.12+.2*t
-          add([x0+side*.004,.24,z],[side,.12,(t<.3?back-.2:back)+.12*chance(n)],(size-(t<.2?.03:0))*(1+.09*chance(n,1)),.0165,[top*.55,top+.004,hangs?.016:.007],n,{wave,free:hangs,fall:h==='side'?2:3.5,bare:.12})
+          const t=k/8,z=-.066+.1*t,n=k+side*20,back=h==='side'?.75:.12+.2*t,front=t<.2?h==='side'?.045:.03:0
+          add([x0+side*.004,.24,z],[side,.12,(t<.3?back-.2:back)+.12*chance(n)],(size-front)*(1+.09*chance(n,1)),.0165,[top*.55,top+.004,hangs?.016:.007],n,{wave,free:hangs,fall:h==='side'?2:3.5,bare:.12})
         }
         for(let k=0;k<8;k++){
           const a=Math.PI*(.62+.76*k/7),n=k+60
@@ -384,7 +388,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
           add([Math.sin(a)*.05,.232,-.035],[Math.sin(a)*.8,.1,-1],.094+.006*chance(k),.0165,[.012,.017,.012],k+80,{fall:3,veil:true})
         }else for(const side of [-1,1])for(let k=0;k<3;k++){
           const a=side*(.62+.26*k),y=edge(a)+.02
-          add([Math.sin(a)*.075,y,-Math.cos(a)*.088],[side*.75,-.1,.7],(hangs?size*.62:.07)*(1+.12*chance(k,side)),.012,[.004,.01,hangs?.014:.006],k+90+side*5,{wave,sparse:.3,free:hangs,fall:2.2})
+          add([Math.sin(a)*.075,y,-Math.cos(a)*.088],[side*.75,-.1,.7],(hangs?size*.62:.036)*(1+.12*chance(k,side)),.012,[.004,.01,hangs?.014:.006],k+90+side*5,{wave,sparse:.3,free:hangs,fall:2.2})
         }
         return
       }
@@ -397,7 +401,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
         // On top it goes forward and to one side.
         const ahead=ring<2?.55:.1,way:XYZ=[s+swirl*c*.6+swirl*ahead,.1+lively*(.5+.5*chance(n,4))*Number(ring<3),c-swirl*s*.6-ahead]
         const over=body(y,Math.abs(a))
-        add([s*Math.sin(polar)*.08,y,.012+c*Math.sin(polar)*.09],way,Math.min(size*(1+.22*chance(n,1)),ring>1?(y-low)*1.3+.012:1),free?.016:.0145,
+        add([s*Math.sin(polar)*.08,y,.012+c*Math.sin(polar)*.09],way,Math.min(size*(1+.22*chance(n,1)),ring>1||Math.abs(s)>.6&&c<.3?(y-low)*1.1+.008:1),free?.016:.0145,
           free?[over*.8,over+.004,over*.7]:[over*.8,over+.0015,over*.75+.002+.003*chance(n,6)],n,{fall:free?5:1.6,veil:true})
       }
     }

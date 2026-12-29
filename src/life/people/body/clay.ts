@@ -74,14 +74,15 @@ export function curve(rows:readonly (readonly number[])[]){
 export const UNIT=8192
 
 export interface Form {
-  /** Shares of `UNIT` metres. The fourth value counts tenths of a millimetre across the strands of hair. */
+  /** Shares of `UNIT` metres, and one unused value. */
   position:Int16Array
-  /** The fourth value says how much of the hair is missing here, or how thin the skin is. */
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */
   color:Uint8Array
   /** First bone, second bone, blend in sixteen bits, and room for the row of the person. */
   skin:Uint16Array
+  /** `across` and `thin` of `Clay.vertex`. */
+  grain:Float32Array
   index:Uint16Array
   vertices:number
 }
@@ -101,7 +102,8 @@ export class Clay {
   /** Points with a direction of their own for the light. */
   private readonly combed:[number,XYZ][]=[]
 
-  /** `across` counts metres over the strands of hair. `thin` is the share of hair that is missing, or how much light skin lets through. */
+  /** `across` counts metres over the strands of hair, up to .3, and on skin it is how dark a shave is.
+   * `thin` is the share of hair that is missing, or how much light skin lets through. */
   vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin,across=0,thin=0){
     const o=this.points*3
     at[o]=x;at[o+1]=y;at[o+2]=z
@@ -196,10 +198,8 @@ export class Clay {
         color[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,paint[i*3+j])))*255)
       }
       color[i*4+3]=kinds[i]
-      position[i*4+3]=Math.round(grain[i*2]*10000)
-      normal[i*4+3]=Math.round(grain[i*2+1]*127)
       skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
     }
-    return {position,normal,color,skin,index:faces.slice(0,corners),vertices:n}
+    return {position,normal,color,skin,grain:grain.slice(0,n*2),index:faces.slice(0,corners),vertices:n}
   }
 }

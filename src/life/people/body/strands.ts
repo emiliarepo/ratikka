@@ -57,7 +57,7 @@ export function comber(clay:Clay,skull:Skull,width:number,put:(p:XYZ)=>XYZ,hold:
   function lock({root,way,long,wide,lift,fall,colour,lot,wave,free=false,bare=0,sparse=0,veil=false}:Lock){
     const steps=3,ds=long/(rows-1)/steps
     let [at,normal]=out(root,lift[0],true),dir=unit(way)
-    const start=Math.abs(lot*997%3),cards:number[][]=[]
+    const start=.03+Math.abs(lot*997%.2),cards:number[][]=[]
     for(let j=0;j<rows;j++){
       const t=j/(rows-1)
       if(j)for(let k=0;k<steps;k++){

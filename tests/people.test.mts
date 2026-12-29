@@ -12,7 +12,7 @@ import {suitOf} from '../web/life/people/body/suit.js'
 import {umbrellaOf} from '../web/life/people/umbrella.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
-import {rooms} from '../web/life/people/skin.js'
+import {BONE,rooms} from '../web/life/people/skin.js'
 import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
@@ -36,7 +36,7 @@ function corners(group:Group){
     const {position,skin}=mesh.geometry.attributes as Record<string,BufferAttribute>
     const {data,width}=(mesh.userData.pose as {value:DataTexture}).value.image as {data:Float32Array;width:number}
     for(const v of used(mesh)){
-      const [a,b,t,row]=[skin.getX(v),skin.getY(v),skin.getZ(v)/65535,skin.getW(v)],from=row*width*4
+      const [a,b,t,row]=[skin.getX(v)%BONE,skin.getY(v)%BONE,skin.getZ(v)/65535,skin.getW(v)],from=row*width*4
       const p=[position.getX(v)/UNIT,position.getY(v)/UNIT,position.getZ(v)/UNIT,1]
       const [x,y,z]=[0,1,2].map(r=>p.reduce((n,q,k)=>{
         const at=(bone:number)=>data[from+8+bone*12+r*4+k]
