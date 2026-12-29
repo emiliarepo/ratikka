@@ -1,0 +1,79 @@
+import {Fn,If,abs,float,floor,fract,length,max,min,mix,mod,sin,smoothstep,step,vec2} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {initialLevel} from '../../render/levels.js'
+import {grain,speck} from '../../render/gpu/grain.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+
+/** How the cover of a seat is made. Each kind of vehicle has its own. */
+export const WOOL=0,DASHES=1,TWILL=2,CHECKS=3,CORD=4
+export type Weave=typeof WOOL|typeof DASHES|typeof TWILL|typeof CHECKS|typeof CORD
+
+const one=float(1),THREAD=.0026
+const line=(at:F,half:number,soft:F)=>one.sub(smoothstep(float(half).sub(soft),float(half).add(soft),abs(at)))
+
+/** The shade of a cover around 1. `at` is in metres, across the seat and along the cloth. Its threads are gone
+ * before they could shimmer, then the pattern, and what is left are the places where people sat. `pixel` is the
+ * size of a pixel on it. */
+export const cover=(at:V2,weave:F,pixel:F)=>Fn(()=>{
+  const soft=pixel.mul(.6).toVar()
+  const worn=grain(at.mul(vec2(11,7.3))).sub(.5).mul(.2).add(grain(at.mul(vec2(37,29))).sub(.5).mul(.08))
+  const tone=worn.add(1).toVar(),shown=one.sub(smoothstep(.0035,.0125,pixel)).toVar()
+  If(shown.greaterThan(0),()=>{
+    const pattern=float(0).toVar()
+    If(weave.lessThan(WOOL+.5),()=>{
+      // Pairs of thick yarn, over and under each other. No two are dyed quite alike.
+      const at2=at.div(.0062).toVar(),cell=floor(at2).toVar(),over=mod(cell.x.add(cell.y),2).toVar(),from=abs(fract(at2).sub(.5)).mul(2).toVar()
+      const round=mix(from.x,from.y,over),twist=sin(mix(at.y,at.x,over).add(mix(at.x,at.y,over).mul(.6)).mul(2900)).mul(.05)
+      pattern.assign(round.mul(round).mul(-.42).add(.14).add(speck(cell).sub(.5).mul(.34)).add(over.sub(.5).mul(.13)).add(twist))
+    }).ElseIf(weave.lessThan(DASHES+.5),()=>{
+      const row=floor(at.y.div(.0104)).toVar(),along=fract(at.x.div(.021).add(mod(row,2).mul(.5))).sub(.5).mul(.021)
+      const across=fract(at.y.div(.0104)).sub(.5).mul(.0104)
+      pattern.assign(line(along,.0056,soft).mul(line(across,.0021,soft)).mul(.46).sub(.1))
+    }).ElseIf(weave.lessThan(TWILL+.5),()=>{
+      const slant=at.x.add(at.y.mul(.62)).toVar(),strand=floor(slant.div(.0086)).toVar()
+      const gap=step(.24,fract(at.y.div(.034).add(speck(vec2(strand,5)))))
+      pattern.assign(line(fract(slant.div(.0086)).sub(.5).mul(.0086),.0017,soft).mul(gap).mul(.46).sub(.12))
+    }).ElseIf(weave.lessThan(CHECKS+.5),()=>{
+      const cell=at.div(.0185).toVar(),inner=abs(fract(cell).sub(.5)).mul(.0185).toVar()
+      const square=mod(floor(cell.x).add(floor(cell.y)),2)
+      const thin=max(line(inner.x.sub(.0092),.0011,soft),line(inner.y.sub(.0092),.0011,soft))
+      pattern.assign(square.mul(.2).sub(.1).add(thin.mul(.42)).sub(.05))
+    }).Else(()=>{
+      const rib=abs(fract(at.x.div(.0068)).sub(.5)).mul(2)
+      pattern.assign(rib.mul(rib).mul(-.68).add(.2))
+    })
+    tone.addAssign(pattern.mul(shown))
+    if(!initialLevel.compact){
+      const near=one.sub(smoothstep(.0012,.003,pixel)).toVar()
+      If(near.greaterThan(0),()=>{
+        const t=at.div(THREAD).toVar(),cell=floor(t).toVar(),over=mod(cell.x.add(cell.y),2).toVar(),f=abs(fract(t).sub(.5)).mul(2).toVar()
+        const round=mix(f.x,f.y,over),yarn=speck(mix(vec2(cell.x,3),vec2(cell.y,47),over)).sub(.5).mul(.24)
+        tone.mulAssign(round.mul(round).mul(-.6).add(1.2).add(yarn).sub(1).mul(near).add(1))
+      })
+    }
+  })
+  return max(tone,.2)
+})()
+
+/** The cord sewn into the edge of a cover, with the shade beside it and the seam that holds it. `edge` is the way to the edge. */
+export const piping=(edge:F,along:F,pixel:F)=>Fn(()=>{
+  const soft=pixel.mul(.6).toVar(),off=abs(edge.sub(.016)).toVar()
+  const cord=line(off,.0042,soft).toVar(),shown=one.sub(smoothstep(.0025,.009,pixel)).toVar()
+  const shade=one.sub(smoothstep(.0035,.0125,off)).mul(one.sub(cord)).mul(.5)
+  const stitch=line(edge.sub(.0275),.0008,soft).mul(step(.32,fract(along.div(.0062)))).mul(.3)
+  return cord.mul(off.div(.0042).pow2().mul(-.7).add(.46)).sub(shade).add(stitch).mul(shown).add(1)
+})()
+/** The same for smooth leather cloth, with its fine grain and the creases of use. */
+export const leather=(at:V2,pixel:F)=>{
+  const near=one.sub(smoothstep(.0009,.0026,pixel)),crease=smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5)))
+  return grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14)).sub(crease.mul(.1)).add(1)
+}
+/** Leather drawn down by buttons into soft diamonds. */
+export const buttoned=(at:V2,pixel:F)=>{
+  const across=vec2(at.x.add(at.y),at.x.sub(at.y)).div(.112),from=abs(fract(across).sub(.5)).toVar()
+  const fold=one.sub(smoothstep(0,.13,min(from.x,from.y))),button=one.sub(smoothstep(.055,.085,length(from)))
+  const swell=smoothstep(0,.5,from.x).mul(smoothstep(0,.5,from.y))
+  return leather(at,pixel).mul(swell.mul(.34).add(.88).sub(fold.mul(.34))).add(button.mul(.3))
+}

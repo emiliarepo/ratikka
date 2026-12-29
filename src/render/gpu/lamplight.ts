@@ -48,14 +48,15 @@ export const headGlare=number(1)
 // The roof excludes the street light grid from the interior. Keep the direction and power of nearby overhead lamps for the
 // cab panes. The nearest lamp counts most, so that its light sweeps over the desk. Tail lights ahead are red and low.
 export const cabGlow=four(),cabRed=number()
-export function darkCab(){
+function darkCab(){
   cabGlow.value.set(0,0,0,0)
   cabRed.value=0
 }
+/** The square of the metres from which a street lamp still shines into a car. A pool on the road ends sooner than that. */
+const FAR=900
 export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number,red=false){
   const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
-  // A pool on the road ends sooner than the lamp above it is out of sight.
-  const far=dy<1?reach*reach:900
+  const far=dy<1?reach*reach:FAR
   if(d>=far||power<=0)return
   const w=power*(1-d/far)**2/(d+30)
   if(dy<1){
@@ -67,6 +68,28 @@ export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:n
   v.y+=dy*w*w
   v.z+=dz*w*w
   v.w+=w
+}
+/** The lamp that shines into a saloon. XYZ is the way there from the eye, and W is how much more it gives than the next
+ * one, so that its light has faded wherever another takes over. */
+export const passing=four()
+let second=0
+export function passBy(eye:PerspectiveCamera['position'],x:number,y:number,z:number,power:number){
+  const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
+  if(dy<1||d>=FAR||power<=0)return
+  const w=power*(1-d/FAR)**2/(d+30),v=passing.value,best=v.w+second
+  if(w>best){
+    second=best
+    v.set(dx,dy,dz,w-best)
+  }else if(w>second){
+    second=w
+    v.w=best-w
+  }
+}
+/** Before the lamps around the eye are counted. Those of a tunnel are counted elsewhere. */
+export function darkCar(below=0){
+  if(below<=.99)darkCab()
+  passing.value.set(0,0,0,0)
+  second=0
 }
 
 const passed={x:0,z:0,s:0}

@@ -1,3 +1,4 @@
+import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
@@ -147,7 +148,11 @@ export function sides(
   return [start, end];
 }
 
-const behind: Behind = { seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55] };
+const behind: Behind = {
+  seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55],
+  fittings: { glass: 1.1, ceiling: 2.92, driver: 3.67, strip: [0, 0.076, 1.36], rail: [0.39, 2.743, 1.484], light: 0xffe3b4 },
+  row: [0.427, 0.857, CORD],
+};
 
 export function createValmet(options: Options = {}): Valmet {
   return complete(valmetSteps(options));
