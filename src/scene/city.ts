@@ -1028,6 +1028,7 @@ export class CityView {
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
+    this.hills.follow(p.x,p.z)
     this.skyline.update(ctx)
     if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)
