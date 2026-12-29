@@ -200,7 +200,7 @@ test('clear High daylight separates sun and shade without bleaching open foliage
   const original=materials()
   sample(day,post)
   const lit=({color,intensity}:{color:Color;intensity:number})=>(.2126*color.r+.7152*color.g+.0722*color.b)*intensity
-  assert.ok(lit(sun)>3.5*lit(fill)&&lit(sun)<5*lit(fill),`${lit(sun)/lit(fill)}`)
+  assert.ok(lit(sun)>6*lit(fill)&&lit(sun)<8*lit(fill),`${lit(sun)/lit(fill)}`)
   const {x,y,z}=u.canopyLight.value
   assert.ok(y>x&&y>z)
   const {x:floor,y:range}=u.wallGrain.value
@@ -413,7 +413,7 @@ test('the clear sky grades into a pale horizon with the same clear-air density o
   assert.equal(u.haze.value,haze)
   assert.ok(u.skyTop.value.r<u.skyMid.value.r&&u.skyMid.value.r<u.horizon.value.r)
   // Keep the summer sky pale enough for the sunlit northern horizon.
-  assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.25)
+  assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.2)
   const sky=u.skyMid.value.clone()
   sample({...day,weather:'mist'},post)
   sample(day,{...post,post:false})

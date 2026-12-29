@@ -50,10 +50,10 @@ test('cloud takes the warm side and the rose band away',()=>{
   assert.ok(near.r-near.b<.12)
 })
 
-test('the sun is about four times as strong as the whole sky, and cloud evens them out',()=>{
+test('the sun of a crisp day is about seven times as strong as the whole sky, and cloud evens them out',()=>{
   for(const degrees of [6,10,20,35,52]){
     const {sun,sky,sunPower,skyPower}=beamAt(degrees,{midnight:autumn,grey:0},blankBeam()),ratio=bright(sun)*sunPower/(bright(sky)*skyPower)
-    assert.ok(ratio>3&&ratio<5.5,`${ratio} at ${degrees}`)
+    assert.ok(degrees<18?ratio>3&&ratio<8:ratio>6&&ratio<8,`${ratio} at ${degrees}`)
     assert.ok(sun.r>sun.b&&sky.b>sky.r,'warm sun, cool shade')
     const dull=beamAt(degrees,{midnight:autumn,grey:1},blankBeam())
     assert.ok(dull.sunPower<2*dull.skyPower)
@@ -80,7 +80,7 @@ test('without an eye, paving in the sun keeps its tone from morning to noon',()=
 test('a clear sky is pale at the edge, deeper overhead and brightest around the sun, with clouds above all walls',()=>{
   for(const degrees of [20,35,50]){
     const {top,mid,away,near,close,cloudLight}=at(degrees),blue=({r,b}:Color)=>1-(r/b)**(1/2.2)
-    assert.ok(blue(away)<.15&&blue(mid)>.25&&blue(mid)<.45&&blue(top)<.5,`${degrees}`)
+    assert.ok(blue(away)<.15&&blue(mid)>.35&&blue(mid)<.52&&blue(top)<.5,`${degrees}`)
     assert.ok(bright(away)>bright(top)&&bright(near)>bright(away)&&bright(close)>bright(away))
     assert.ok(bright(cloudLight)>2*bright(away))
   }

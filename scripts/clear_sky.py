@@ -1,13 +1,13 @@
 """Print the rows of a clear day for `DAY` in src/render/daylight.ts: python3 scripts/clear_sky.py
 
-Sunlight is scattered by air, by haze of optical depth 0.15, as over Helsinki in summer, and taken up by ozone, in twelve
+Sunlight is scattered by air, by haze of optical depth 0.07, as over Helsinki on a crisp day, and taken up by ozone, in twelve
 colours of light. All orders of scattering count, the higher ones as if they came from everywhere (Hillaire 2020). The
 rest of the script fits the sky of src/render/sky.ts to the result, to about a sixth of a stop. Needs numpy and scipy.
 """
 import numpy as np
 from scipy.optimize import least_squares
 
-HAZE, LEVEL = .15, 3.6
+HAZE, LEVEL = .07, 2.4
 GROUND, TOP = 6360., 6420.
 LIGHT = np.linspace(405, 685, 12)
 AIR = 13.558e-3 * (550 / LIGHT) ** 4.05
