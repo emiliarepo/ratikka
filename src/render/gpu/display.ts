@@ -657,7 +657,7 @@ export class Display extends WebGPURenderer {
     this.missed=this.missedOwn=0
     this.built.length=0
     this.idle?.step(performance.now())
-    this.sending?.step()
+    this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
     if(this.recorder)this.recorder.repeated=0;

@@ -104,6 +104,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(!boundingSphere)return o.getWorldPosition(at).distanceTo(eye)
     return at.copy(boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye)-boundingSphere.radius
   }
+  /** Does the player reach this within two seconds? */
+  const close=(o:Drawn)=>distance(o)<30+2*(display.sending?.speed??0)
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
@@ -159,7 +161,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     for(const map of missing(display,material)){
       if(painting?.map!==map)painting={map,steps:paintAhead(map)}
       while(!painting.steps.next().done)if(now()>end)return false
-      if(now()>end||on&&end<Infinity&&display.sending?.picture(map))return false
+      if(now()>end||on&&end<Infinity&&display.sending?.picture(map)&&!close(o))return false
       painting=undefined
       display.initTexture(map)
     }
@@ -188,7 +190,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
     if(!working.length||working.some(item=>item.order)||!working.every(({o,material})=>upload(o,material,end))||
-      working.some(({o})=>display.sending?.shape(o,o.geometry)))return
+      working.some(({o})=>display.sending?.shape(o,o.geometry)&&!close(o)))return
     for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
@@ -244,15 +246,16 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     at.setFromMatrixPosition(view.matrixWorld)
     way.setFromMatrixColumn(view.matrixWorld,2)
     if(!before){looks.set(view,{at:at.clone(),way:way.clone()});return true}
-    const far=before.at.distanceTo(at)>JUMP||before.way.dot(way)<TURN
+    const gone=before.at.distanceTo(at),far=gone>JUMP||before.way.dot(way)<TURN
+    if(display.sending&&view===camera&&!far)display.sending.travelled(gone)
     before.at.copy(at)
     before.way.copy(way)
     return far
   }
-  /** A street that arrives is new all at once. Its nearest shapes go to the graphics card first, and the others follow over
-   * the next frames. What must not be a hole goes in any case. */
+  /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole
+   * goes in any case, and so does what the player soon reaches. */
   const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!cut&&!!display.sending?.shape(o,geometry)
-    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&phone?.first?.(o))
+    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||close(o)))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
     if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!waits(o,cut)){

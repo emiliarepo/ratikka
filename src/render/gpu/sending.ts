@@ -8,8 +8,14 @@ import {canvasOf,drawnSize} from '../drawn.js'
 
 /** Bytes that may be on their way at the same time. */
 const WAY=3*2**20
-/** Bytes that one frame may send. A card that is quick to take them gets 60 MB a second at 60 frames, and 30 at 30. */
-const FRAME=2**20
+/** Bytes of a few shapes that may go together. One larger shape goes alone. */
+const TOGETHER=2**20
+/** Bytes a second that a standing player gets, and more for each metre a second. A ride through the centre needs 6 MB a
+ * second at 40 km/h and 9 at 80. */
+const RATE=8*2**20
+const FASTER=.4*2**20
+/** After a start or a jump, which send all at once, new shapes wait no longer than for this many bytes. */
+const DEBT=4*2**20
 
 /** Three's books on what the graphics card holds. `get` opens an empty entry, on which Three fails when the shape goes. */
 export interface Books {
@@ -36,6 +42,12 @@ export class Sending {
   /** Bytes sent in this frame, and those of earlier frames that the card has not confirmed. */
   private frame=0
   private way=0
+  /** Bytes sent ahead of the even stream. */
+  private owed=0
+  private last=0
+  /** Metres a second at which the eye moves. */
+  speed=0
+  private metres=0
   constructor(private readonly books:Books,private readonly arrived:()=>Promise<void>){
     const {_attributes,_textures}=books,{update}=_attributes,{updateTexture}=_textures
     _attributes.update=(list,kind)=>{
@@ -51,8 +63,8 @@ export class Sending {
   }
   /** Must these bytes wait for a later frame? What is large goes when little else is on its way. */
   private waits(bytes:number){
-    const all=this.way+this.frame
-    return bytes>0&&this.frame>0&&this.frame+bytes>FRAME||all>WAY/4&&all+bytes>WAY
+    const all=this.way+this.frame,owed=this.owed+this.frame
+    return bytes>0&&(owed>TOGETHER/2||all>WAY/4&&all+bytes>WAY)
   }
   /** Bytes of this shape that are not on the card yet. */
   bytes(o:Object3D,shape:BufferGeometry){
@@ -63,12 +75,19 @@ export class Sending {
   /** Must this shape wait? One that is on the card already never does. `more` goes with it. */
   shape(o:Object3D,shape:BufferGeometry,more=0){
     const bytes=this.bytes(o,shape)
-    return bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>FRAME)
+    return bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>TOGETHER)
   }
+  /** The eye went this far since its last picture. */
+  travelled(metres:number){this.metres+=metres}
   picture(map:Texture){return this.waits(weight(map))}
   /** Call once a frame, before anything is sent. */
-  step(){
+  step(now:number){
     const {frame}=this
+    const seconds=Math.min(.1,(now-this.last)/1000)
+    if(seconds>0)this.speed+=(this.metres/seconds-this.speed)*Math.min(1,2*seconds)
+    this.metres=0
+    this.owed=Math.max(0,Math.min(DEBT,this.owed+frame)-(RATE+FASTER*this.speed)*seconds)
+    this.last=now
     if(!frame)return
     this.frame=0
     this.way+=frame
