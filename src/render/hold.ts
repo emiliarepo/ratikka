@@ -269,7 +269,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole,
    * and trams, go in any case, and so does what the player soon reaches. */
-  const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!leapt&&!!display.sending?.shape(o,geometry)
+  const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!leapt&&!!display.sending?.shape(o,geometry,0,display.casting)
     &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||phone?.unit?.(o)||close(o)))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
