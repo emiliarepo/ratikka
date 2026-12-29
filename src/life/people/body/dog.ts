@@ -48,7 +48,7 @@ export const breeds:readonly Breed[]=[
       on==='body'?[0,Math.max(bump(z,.2,.09)*ease((y-.48)*20)*ease((x+.05)*20),bump(z,-.07,.07)*ease((y-.47)*20)*ease((.03-x)*20))]:[0,on==='tail'?ease((.56-y)*20):0]},
   // A red spitz with a ruff and a tail that curls over the back.
   {scale:.82,legs:.95,width:1.02,coat:.062,ears:'up',muzzle:.72,jowl:1.12,skull:1.1,trot:.5,pants:true,
-    tail:[[0,0,.034],[.085,.02,.036],[.135,-.04,.036],[.11,-.11,.03],[.05,-.13,.014]],
+    tail:[[0,0,.036],[.072,.012,.042],[.112,-.032,.044],[.095,-.08,.038],[.05,-.092,.018]],
     ground:ink(0xa65c2c),pale:ink(0xd9ae7c),patch:ink(0x8a4722),
     marks:(p,on)=>on==='body'?[Math.max(under(p,.46,.34),ease((-p[2]-.29)*12)*under(p,.6,.5)),ease((p[1]-.55)*20)*.6]:on==='head'?[under(p,.672,.645)*.9,0]:on==='leg'?[under(p,.3,.05)*.5,0]:[ease((p[2]-.3)*12)*.6,0]},
   // A golden retriever.
@@ -80,7 +80,7 @@ export function buildDog(kindOf:number,level:Detail):Form{
   const longer=(z:number)=>z<-.478?-.478+(z+.478)*muzzle:z
   /** A place on the trunk, neck or head, `a` round from the top to the left, with the way out. */
   function skinAt(j:number,a:number,out=0):[at:XYZ,normal:XYZ]{
-    const [z,y,w,over,below,pitch]=spine[j],s=Math.sin(a),c=Math.cos(a),thick=j>15?jowl:j>14?(1+jowl)/2:1,h=(c>0?over:below)*thick,W=w*(j<10?width:j>12&&j<16?skull:thick),cy=Math.cos(pitch),sy=Math.sin(pitch)
+    const [z,y,w,over,below,pitch]=spine[j],s=Math.sin(a),c=Math.cos(a),thick=j>15?jowl:j>14?(1+jowl)/2:1,full=j<13?coat*.32*ease(j/2):0,h=(c>0?over:below)*thick+full,W=w*(j<10?width:j>12&&j<16?skull:thick)+full,cy=Math.cos(pitch),sy=Math.sin(pitch)
     const n=Math.hypot(s/W,c/h),v=c*h+c/h/n*out,x=s*W+s/W/n*out
     return [[x,y+v*cy,longer(z)+v*sy],[s/W/n,c/h/n*cy,c/h/n*sy]]
   }
@@ -110,7 +110,7 @@ export function buildDog(kindOf:number,level:Detail):Form{
     const m=[4,7,9][level],x0=.068*width,x1=.06*width,long=breed.legs
     // Along the leg: which joint and how far to the next, half width, half depth, how far out, and the bones.
     const list=(end?[[0,-.35,.03,.075,-.012,on(0,1,0)],[0,.1,.05,.088,-.004,on(0,1,0)],[0,.55,.046,.074,.004,on(0,1,0)],[1,0,.034,.05,.004,on(0,1,.5)],[1,.4,.026,.034,0,on(0,1,1)],[1,.8,.017,.022,0,on(1,2,0)],[2,0,.016,.022,0,on(1,2,.5)],[2,.35,.0145,.016,0,on(1,2,1)],[2,.72,.0165,.0185,0,on(1,2,1)]]:
-      [[0,-.3,.03,.058,-.012,on(0,1,0)],[0,.25,.046,.066,0,on(0,1,0)],[0,.75,.042,.054,.003,on(0,1,.15)],[1,.08,.031,.038,.002,on(0,1,.6)],[1,.4,.022,.026,0,on(0,1,1)],[1,.8,.0165,.0185,0,on(1,2,0)],[2,0,.0175,.0185,0,on(1,2,.5)],[2,.4,.0155,.0155,0,on(1,2,1)],[2,.72,.0175,.018,0,on(1,2,1)]]) as [0|1|2,number,number,number,number,Skin][]
+      [[0,-.3,.026,.054,-.02,on(0,1,0)],[0,.25,.04,.06,-.003,on(0,1,0)],[0,.75,.038,.051,.002,on(0,1,.15)],[1,.08,.031,.038,.002,on(0,1,.6)],[1,.4,.022,.026,0,on(0,1,1)],[1,.8,.0165,.0185,0,on(1,2,0)],[2,0,.0175,.0185,0,on(1,2,.5)],[2,.4,.0155,.0155,0,on(1,2,1)],[2,.72,.0175,.018,0,on(1,2,1)]]) as [0|1|2,number,number,number,number,Skin][]
     const joints=[top,mid,low,foot],used=level?list:list.filter((_,i)=>[1,3,5,8].includes(i))
     clay.of('fur',()=>{
       const rings=used.map(([j,t,w,deep,out,skin])=>{
@@ -197,21 +197,20 @@ export function buildDog(kindOf:number,level:Detail):Form{
     const side=s?1:-1,on:Skin=[bone.head,bone.ear+s,1],[x,y,z]=EAR,inner=blend(ink(0xa66f62),breed.ground,.35)
     // From the root to the tip: out, up and back from the root, half its width, and which way it faces.
     const list=breed.ears==='up'?[[0,-.012,0,.03],[.006,.02,.002,.0265],[.009,.045,.004,.0165],[.008,.066,.004,.002]]:
-      breed.ears==='folded'?[[0,-.01,0,.028],[.01,.018,-.004,.026],[.022,.026,-.018,.0225],[.03,.008,-.036,.0125],[.031,-.006,-.043,.002]]:
-        [[-.004,-.004,.004,.03],[.016,.004,.004,.035],[.031,-.022,0,.037],[.036,-.06,-.006,.034],[.033,-.098,-.01,.022],[.03,-.116,-.012,.004]]
-    const flat=breed.ears==='up'?.35:0,used=level?list:[list[0],list[Math.floor(list.length/2)],list[list.length-1]]
-    const shape=(k:number,c:(p:XYZ)=>Ink)=>used.map(([out,up,back,w],j)=>[-1,-.4,.4,1].map((u,i)=>{
-      // Across the ear from front to back. An ear that stands is a shell that opens to the front.
-      const p:XYZ=[side*(x+out+(flat?w*u*.75:.004*(1-u*u))+k*.0035),y+up,z+back+(flat?w*(.55-(1-u*u)*.9)+k*.004:w*u)]
+      breed.ears==='folded'?[[-.004,-.014,0,.026],[.004,.02,.004,.026],[.012,.034,-.008,.024],[.017,.02,-.026,.016],[.018,.002,-.035,.002]]:
+        [[-.02,-.004,.004,.026],[.009,.001,.004,.036],[.0235,-.026,0,.039],[.027,-.062,-.006,.036],[.024,-.1,-.01,.023],[.021,-.118,-.012,.004]]
+    // An ear that hangs lies along the head. The others are shells that open to the front, and one kind folds over.
+    const hangs=breed.ears==='down',used=level?list:[list[0],list[Math.floor(list.length/2)],list[list.length-1]]
+    const shape=(c:(p:XYZ)=>Ink)=>used.map(([out,up,back,w],j)=>[-1,-.4,.4,1].map((u,i)=>{
+      const p:XYZ=[side*(x+out+(hangs?.005*(1-u*u):w*u*.75)),y+up,z+back+(hangs?w*u:w*(.55-(1-u*u)*.9))]
       return clay.vertex(p,shade(c(p),j?1:.85),j?on:[bone.head,bone.ear+s,.3],fold(.02*i))
     }))
     clay.of('fur',()=>{
-      const outer=shape(1,p=>breed.ears==='up'?shade(breed.ground,.9):p[1]>0?blend(breed.patch,breed.ground,breed.patch===breed.ground?0:.3):breed.ground)
-      const back=shape(-1,()=>inner)
+      const own=breed.ears==='up'?shade(breed.ground,.9):blend(breed.patch,breed.ground,.15),outer=shape(()=>own),lining=shape(()=>inner)
       const turned=(rows:number[][])=>rows.map(r=>[...r].reverse())
-      const front=(side>0)===!!flat
+      const front=side<0
       clay.sheet(front?turned(outer):outer,false)
-      clay.sheet(front?back:turned(back),false)
+      clay.sheet(front?lining:turned(lining),false)
     })
   }
   function collar(){
