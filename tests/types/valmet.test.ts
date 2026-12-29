@@ -21,12 +21,8 @@ function doorBuffers(car: Valmet) {
 }
 
 export function checkValmet(detail: 'high' | 'low') {
-  const detents: number[] = [];
   const car = createValmet({
     detail, number: 109, line: '13', destination: 'Pasila',
-    onCabSound(kind, value) {
-      if (kind === 'detent') detents.push(value);
-    },
   });
   const vehicle: Vehicle = car;
   try {
@@ -50,7 +46,6 @@ export function checkValmet(detail: 'high' | 'low') {
         throw Error('Expected one upload per changed opening');
     }
     car.update({ doors: 0, traction: 0.5 });
-    if (!detents.includes(3)) throw Error('Missing traction detent');
     if (buffers.some(b => b.position.array.some((x, i) => x !== b.closed[i])))
       throw Error('Door failed to return to the original vertices');
   } finally {
