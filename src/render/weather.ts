@@ -167,6 +167,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   wide:colour(),close:colour(),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
+  /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
+  daylit:number(),
   /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
   bounced:number(),unaided:number(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
@@ -288,7 +290,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -316,6 +318,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
       const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
+      const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       airAt(degrees,skyState,air)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
@@ -510,6 +513,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(lighting?.post)u.air.value*=1-.97*visibility
       streetAir=u.air.value
       const indoors=Math.max(below,platform*night)
+      // An eye used to the lamps of a room does not close for the day outside. Dim what gets in of that instead.
+      const dim=mix(1,metered(light),clearDay*strength*roof)
+      sun.intensity*=dim
+      fill.intensity*=dim
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.
       u.dusk.value=night*(1-indoors)
@@ -523,10 +530,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.open.value.copy(fill.color).multiplyScalar(fill.intensity/pi).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
-      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),clearDay)),strength),ROOM.develop,indoors)
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),daylit)),strength),ROOM.develop,indoors)
       film=lighting?.post?develop:0
       // How much further it opens when all the ground ahead is in the shade.
-      wider=lighting&&!lighting.eye?(metered(light,0)/metered(light)-1)*u.unaided.value*(1-indoors):0
+      wider=lighting&&!lighting.eye?(metered(light,0)/metered(light)-1)*u.unaided.value*(1-Math.max(indoors,roof)):0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }

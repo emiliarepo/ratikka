@@ -194,13 +194,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
-    If(sky.u.clearDay.greaterThan(0),()=>{
+    If(sky.u.daylit.greaterThan(0),()=>{
       const stops=float(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER))
         stops.addAssign(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)))
       })
-      wanted.assign(mix(wanted,pow(exp2(stops.div(METER[0]*METER[1])).div(.28),-.6).clamp(.42,1.25),sky.u.clearDay))
+      wanted.assign(mix(wanted,pow(exp2(stops.div(METER[0]*METER[1])).div(.28),-.6).clamp(.42,1.25),sky.u.daylit))
     })
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
