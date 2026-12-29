@@ -77,13 +77,15 @@ export function finishes(low: boolean) {
     typeof document === "undefined"
       ? undefined
       : document.createElement("canvas");
+  // On a phone as on the other trams, see `finishes` of the Artic.
+  const half = low || initialLevel.compact;
   if (canvas) {
-    canvas.width = low ? 768 : 1536;
-    canvas.height = low ? 512 : 1024;
+    canvas.width = half ? 768 : 1536;
+    canvas.height = half ? 512 : 1024;
   }
   const ctx = canvas?.getContext("2d");
   const map = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
-  if (low) ctx?.scale(0.5, 0.5);
+  if (half) ctx?.scale(0.5, 0.5);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   function label(
@@ -257,6 +259,7 @@ export function finishes(low: boolean) {
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
+    forceSinglePass: true,
     depthWrite: low,
     opacity: low ? 1 : 0.21,
     shininess: 100,
