@@ -354,7 +354,8 @@ export function createGround(u:GroundUniforms){
         If(near.greaterThan(0),()=>{
           // The wear map includes sealed utility cuts. Keep both layers
           // inside carriageway asphalt and clear of the kerb profile.
-          const old=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3)))
+          const age=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3)))
+          const old=mix(age,age.mul(.56).add(.44),dry)
             .mul(one.sub(smoothstep(.01,.35,max(drainage,blend)))).toVar()
           If(id.equal(7).and(old.greaterThan(.01)),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
@@ -422,7 +423,7 @@ export function createGround(u:GroundUniforms){
           seen.rgb.mulAssign(mix(1.13,.11,recess).add(rim.mul(.33)))
           // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
-          if(initialLevel.compact)If(dry.greaterThan(0),()=>{
+          if(initialLevel.compact)If(id.equal(24).and(dry.greaterThan(0)),()=>{
             // One filtered track sample covers both tyre rubber on the
             // crowns and the tar strip at the embedded rail.
             const {mark,tread}=tyrePaths(p,across,down)
@@ -796,7 +797,14 @@ export function createGround(u:GroundUniforms){
       const clean=mix(vec3(light),albedo,select(sett,.68,.81))
       const shoulder=gutter.mul(.37).add(one.sub(curb).mul(.56))
       const wear=dry.mul(select(asphalt,1.14,.68)).add(polish.mul(select(asphalt,.16,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
-      albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
+      // Lanes carry compacted rubber in the wheel paths. Between them
+      // traffic scours the tar off the pale aggregate. Keep changes in
+      // binder age broader and quieter than the tyre tracks.
+      const road=select(id.equal(7),one.sub(water).mul(one.sub(u.night)),0)
+      const rubber=smoothstep(.07,.53,polish)
+      const chips=speck.sub(.5).mul(.29).add(fines.b.sub(.5).mul(.49))
+      const exposed=dry.mul(.33).add(chips).add(.31).sub(rubber.mul(.37)).sub(shoulder)
+      albedo.assign(mix(albedo,clean.mul(max(.28,mix(wear,exposed,road).add(1))),coat))
     })
     // A few centimetres of exposed earth and broken grass tips. Use
     // the same fine grain as the aggregate, leaving kerb stones clean.
