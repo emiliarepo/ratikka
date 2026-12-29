@@ -6,6 +6,8 @@ import {Lights,least,tramLeast,walkLeast,type Driver,type Tram,type Walker} from
 import {hydrate} from '../web/town/ground/spatial.js'
 import {trackFinder} from '../web/town/streets/signals/tracks.js'
 import type {Approach,Signals} from '../web/town/streets/signals/roadside.js'
+import {drawSignals} from '../web/town/streets/signals/posts.js'
+import {Batch} from '../web/render/mesh.js'
 
 // A main road runs east along z=0 and a side street south along x=0. Each has a crossing before the junction.
 const approach=(x:number,z:number,dx:number,dz:number,rank:number):Approach=>({x,y:0,z,dx,dz,half:1.8,rank,heads:[{x,y:0,z,dx,dz}]})
@@ -77,6 +79,24 @@ test('every lamp goes round in one order and keeps each colour for its time, how
   assert.ok(Math.min(...Object.values(greens))>10,JSON.stringify(greens))
 })
 
+test('a sign that drivers read hangs below every signal on its post',()=>{
+  const at={x:0,y:0,z:0},ahead={...at,dx:1,dz:0}
+  // Each point of a drawing, with how far it stands from the middle of the post.
+  const points=(island:boolean,level:number)=>{
+    const m=new Batch()
+    drawSignals({...main,approaches:[{...main.approaches[0],heads:[{...ahead,island}]}],walks:[{...at,dx:0,dz:1}],trams:[{...ahead,railX:0,railZ:-3,shared:true}]},m,level)
+    return Array.from({length:m.p.length/3},(_,i)=>({key:m.p.slice(i*3,i*3+3).join(),y:m.p[i*3+1],out:Math.hypot(m.p[i*3],m.p[i*3+2])}))
+  }
+  for(const level of [0,1]){
+    const plain=points(false,level),known=new Set(plain.map(p=>p.key)),sign=points(true,level).filter(p=>!known.has(p.key))
+    // Whatever is wider than the post up here belongs to a head. The button is far below.
+    const heads=plain.filter(p=>p.out>.1&&p.y>1.3)
+    assert.ok(sign.length>30&&heads.length>30)
+    assert.ok(Math.max(...sign.map(p=>p.y))<Math.min(...heads.map(p=>p.y)),`at level ${level}`)
+    assert.ok(Math.min(...sign.map(p=>p.y))>1.3,'the sign leaves the button free')
+  }
+})
+
 const city='web/city/'
 test('signals stand at every signalled crossing, clear of the trams and of the way across',{skip:!existsSync(city+'paths.rc')},()=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+name+'.rc')).toString())
@@ -92,7 +112,10 @@ test('signals stand at every signalled crossing, clear of the trams and of the w
       for(let n=0;n<tracks.length;n+=4)assert.ok(Math.hypot(tracks[n]-x,tracks[n+1]-z)>2,`${kind} at ${x} ${z} in the way of trams`)
       for(const c of roadside.signals)if(c.half)assert.ok(Math.abs((x-c.x)*c.tx+(z-c.z)*c.tz)>c.width||Math.abs((x-c.x)*c.sx+(z-c.z)*c.sz)>c.half,`${kind} at ${x} ${z} on a crossing`)
     }
-    for(const s of roadside.signals)arrows+=s.trams.length
+    for(const s of roadside.signals){
+      arrows+=s.trams.length
+      for(const h of s.approaches.flatMap(a=>a.heads))if(h.island)assert.ok(s.walks.some(w=>w.x===h.x&&w.z===h.z),'a sign on a post without a head for those on foot')
+    }
   }
   // A few have no street on the map, or no firm ground on either side of them.
   assert.ok(crossings>20&&signals>crossings*.9&&arrows>10,`${signals} of ${crossings} crossings, ${arrows} heads for trams`)

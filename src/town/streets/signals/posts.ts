@@ -5,6 +5,8 @@ import type {Head,Sign,Signals} from './roadside.js'
 const zinc=0x8d9597,pale=0xb9bdb9,black=0x15191a,shade=0x262b2b,white=0xe9e8e2,blue=0x174f9c,red=0xb3241f,amber=0xe9b51d,back=0x858c8d
 /** From the ground to the middle lens of drivers, of those on foot and of a head on an arm. */
 export const HEIGHT={drive:2.88,walk:2.32,arm:5.35,tram:2.8}
+/** How tall the box of a head is. */
+const TALL={drive:.92,walk:.52}
 /** A head of trams on the post of others hangs this far to the side. */
 export const SIDE=.36
 /** From the middle lens to the ones above and below, and from the middle of the post to the glass. */
@@ -44,7 +46,7 @@ function hood(p:LinePose,m:Batch,x:number,y:number,out:number,r:number,length:nu
 }
 function head(p:LinePose,m:Batch,x:number,y:number,level:number,walk:boolean,shell:number,plate:boolean){
   const step=walk?LENS.walk:LENS.drive,r=walk?.095:.105,lenses=walk?[1,-1]:[1,0,-1]
-  const tall=walk?.52:.92,wide=walk?.25:.29,out=walk?LENS.walkOut:LENS.out,deep=.19
+  const tall=walk?TALL.walk:TALL.drive,wide=walk?.25:.29,out=walk?LENS.walkOut:LENS.out,deep=.19
   m.axis(p,x,y,out-.012-deep/2,wide,tall,deep,shell)
   const front=board({...p,x:xyz(p,x)[0],z:xyz(p,x)[2]},m,y,out-.011)
   if(plate){
@@ -107,11 +109,12 @@ export function drawSignals(row:Signals,m:Batch,level:number){
   }
 }
 
-// Blue, with an arrow down to the right.
+// Blue, with an arrow down to the right. Its post also holds a head for those on foot, which looks across the road. The sign
+// hangs below that one, the lowest of all, so that neither hides the other.
 function pass(p:LinePose,m:Batch,sides:number){
-  const face=board(p,m,1.92,.075)
-  face(ring(.3,sides),back,-1)
-  face(ring(.3,sides),white)
+  const r=.3,face=board(p,m,HEIGHT.walk-TALL.walk/2-.04-r,.075)
+  face(ring(r,sides),back,-1)
+  face(ring(r,sides),white)
   face(ring(.275,sides),blue,1)
   face(stroke([-.14,.14],[.07,-.07],.07),white,2)
   face([[.16,-.16],[.13,.06],[-.06,-.13]],white,2)
