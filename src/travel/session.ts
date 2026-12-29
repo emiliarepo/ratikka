@@ -454,6 +454,10 @@ export class Session{
     return !this.walking&&(!this.ride?.run.next||!!this.ride.run.ends)&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
   start(options:StartOptions){
+    if(options.mode==='walk'&&'v' in options&&options.v===1&&isPedestrian(options.point)){
+      const p=options.point,floor=this.ground?.surface(p.x,p.z,p.y)
+      if(floor&&!floor.blocked&&floor.y===p.y)return this.begin(options,{...p})
+    }
     this.begin(options)
   }
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
