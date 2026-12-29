@@ -219,3 +219,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A balcony test expects rails across doors buried in a hillside | `tests/balconies.test.mts` checks the same ground height for the doors and their rails, with a second case where the ground covers every opening. |
 | A tree on a sett separator vanishes because the cell centre is on a cycleway | `tests/test_city_quality_surfaces.py` checks the surveyed trunk before rounding, both texture resolutions, the 30 cm margin and a generated tree at the same verge. |
 | Dark expansion joints cross stone tram beds like sleepers | `tests/roads.test.mts` compares the same rail section on stone, cast paving and grass. |
+| A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |

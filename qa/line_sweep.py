@@ -47,6 +47,28 @@ PLAN = """([lines,step])=>{
   return shots.sort((a,b)=>lines.indexOf(a.key.split('-')[0])-lines.indexOf(b.key.split('-')[0])||a.key.localeCompare(b.key)||a.s-b.s)
 }"""
 
+# The window can face away from the cab. Streaming and shader preparation
+# for the cab alone can leave a bare foundation or windows without walls.
+SETTLE = """async s=>{
+  const {city,camera,display}=s,dir=camera.getWorldDirection(camera.position.clone())
+  const {x,y,z}=camera.position
+  city.hold.end()
+  await city.prepare({x,y,z,tx:dir.x,tz:dir.z},()=>{},true)
+  const deadline=performance.now()+30000
+  let whole=0
+  while(whole<2){
+    city.process(40,true)
+    city.landmarkWork.run(40,1)
+    s.frame(0,{})
+    await display.drawn()
+    const ready=!display.missed&&!city.pending.size&&!city.unready.size&&!city.landmarkWork.jobs.size&&
+      [...city.desired.values()].every(row=>city.active.get(row.key)?.level===row.level)
+    whole=ready?whole+1:0
+    if(city.failed.size||performance.now()>deadline)throw Error('Incomplete street view at '+x+', '+z)
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+  }
+}"""
+
 TAKE = """async ([v,sky,quality])=>{
   const a=window.player,s=a.stage,g=a.game,r=s.routes[v.key],[hour,weather,season]=sky
   a.loading=true;a.playing=false
@@ -74,6 +96,7 @@ TAKE = """async ([v,sky,quality])=>{
     look(eye,{x:t.x,y:t.y+2,z:t.z},68)
   }
   for(let i=0;i<8;i++)s.frame(1/30,{})
+  await ("""+SETTLE+""")(s)
   const gl=s.gl
   if(gl.getError())throw Error('Failed scene '+v.key+' '+v.s)
   const c=s.camera.position
