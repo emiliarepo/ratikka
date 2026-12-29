@@ -7,7 +7,7 @@ const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w
 export const legend={
   open:cell(64,0),shut:cell(128,0),bell:cell(192,0),turn:cell(256,0),lamp:cell(320,0),wiper:cell(384,0),sand:cell(448,0),
   warn:cell(0,64),heat:cell(64,64),speak:cell(128,64),light:cell(192,64),stop:cell(256,64),
-  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,128,160,128),
+  lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,192,288,64),
   gauge:cell(0,384,128,128),holes:cell(128,384,128,128),sheet:cell(256,384,96,128),keypad:cell(352,384,64,128)
 }
 /** What is engraved beside the switches of the trains. */
@@ -148,20 +148,24 @@ export function legends(){
   }
   text('EI SAA',144,164,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
   text('PAINAA.',146,202,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
-  c.fillStyle='#e9e5d6'
-  c.fillRect(224,128,160,128)
-  c.fillStyle='#2a5d57'
-  c.fillRect(224,128,160,20)
-  text('AJOVUORO',232,144,15,'#eef0ea')
-  for(let i=0;i<9;i++){
-    c.fillStyle=i%2?'#dedac9':'#e9e5d6'
-    c.fillRect(224,150+i*12,160,12)
-    const t=332+i*13
-    text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,232,160+i*12,10,'#2b2e30')
-    c.fillStyle='#575b5c'
-    c.fillRect(268,154+i*12,38+i*29%47,3.5)
-    c.fillRect(356,154+i*12,18,3.5)
+  // The running sheet in millimetres: a head, and two columns of times and stops. Its paper is as grey as paper in the shade, or the sun would wash the print out.
+  c.save()
+  c.translate(224,192)
+  c.scale(1.8,64/70)
+  c.fillStyle='#b4b1a5'
+  c.fillRect(0,0,160,70)
+  c.fillStyle='#1f5c60'
+  c.fillRect(0,0,160,13)
+  text('AJOVUORO',5,10.2,10,'#eef0ea')
+  text('12',155,10.2,10,'#eef0ea','right')
+  for(let i=0;i<10;i++){
+    const x=i<5?5:85,y=16+i%5*10.6,t=332+i*13
+    text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,x,y+8,9,'#17191b')
+    c.fillStyle='#4a4e50'
+    c.fillRect(x+23,y+2.4,24+i*29%16,4.6)
+    c.fillRect(x+63,y+2.4,8,4.6)
   }
+  c.restore()
   c.font='14px Arial, sans-serif'
   c.fillStyle='#c9ccc6'
   c.textAlign='center'

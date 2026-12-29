@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Arm} from './arm.js'
 import type {CabMaterial} from './light.js'
+import {heldUpright} from './sight.js'
 import type {CabKit,Control} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
@@ -24,6 +25,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private time?:number
   private arm?:Arm
   private glass?:T.Mesh
+  private tall=false
   constructor(geometry:T.BufferGeometry,material:CabMaterial,private readonly controls:CabKit['controls'],
     /** How many there are of each kind of fitting. */
     readonly fitted:CabKit['fitted']={},private readonly pane?:()=>T.Mesh){
@@ -49,8 +51,29 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     bounds.makeEmpty()
     for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
-  /** Whether the eye is in this cab. Only then does it need the glass and the arm of the driver. */
-  look(inside:boolean){
+  /** In a picture taller than wide the lever stands beside the knees. */
+  private stand(tall:boolean){
+    if(tall===this.tall)return
+    this.tall=tall
+    for(const part of this.parts){
+      if(!part.tall)continue
+      const way=tall?part.tall:part.tall.clone().invert(),{rest:{position,normal},pivot,axis,grip}=part
+      for(let i=0;i<position.length;i+=3){
+        v.fromArray(position,i).applyMatrix4(way).toArray(position,i)
+        v.fromArray(normal,i).transformDirection(way).toArray(normal,i)
+      }
+      part.pivot=pivot&&v.fromArray(pivot).applyMatrix4(way).toArray()
+      part.axis=v.fromArray(axis??[1,0,0]).transformDirection(way).toArray()
+      part.grip=grip&&v.fromArray(grip).applyMatrix4(way).toArray()
+      this.place(part)
+    }
+    this.arm?.removeFromParent()
+    this.arm?.geometry.dispose()
+    this.arm=undefined
+  }
+  /** Whether the eye is in this cab, and in a picture taller than wide. Only then does it need the glass and the arm of the driver. */
+  look(inside:boolean,tall=this.tall){
+    this.stand(tall)
     const lever=this.parts.find(part=>part.grip)
     if(inside&&lever?.grip&&!this.arm)this.add(this.arm=new Arm(this.material,lever,lever.grip))
     if(inside&&lever)this.arm?.follow(lever.value)
@@ -88,28 +111,33 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     if(part.shown===shown&&!moved)return
     part.shown=shown
     part.value=value
-    const {from,to,rest}=part
-    const write=(name:string,change:(i:number)=>void)=>{
-      const attribute=this.attribute(name)
-      for(let i=0;i<to-from;i++){
-        change(i)
-        attribute.setXYZ(from+i,v.x,v.y,v.z)
-      }
-      attribute.addUpdateRange(from*3,(to-from)*3)
-      attribute.needsUpdate=true
+    this.write(part,'color',()=>v.multiplyScalar(1+shown*.9))
+    if(moved)this.place(part)
+  }
+  /** Change the points of a control from how they are at rest. */
+  private write({from,to,fixed,rest}:Part,name:'position'|'normal'|'color',change:()=>void){
+    const attribute=this.attribute(name)
+    for(let i=0;i<to-from;i++){
+      v.fromArray(rest[name],i*3)
+      if(i>=fixed)change()
+      attribute.setXYZ(from+i,v.x,v.y,v.z)
     }
-    write('color',i=>v.fromArray(rest.color,i*3).multiplyScalar(1+shown*.9))
-    if(!moved)return
+    attribute.addUpdateRange(from*3,(to-from)*3)
+    attribute.needsUpdate=true
+  }
+  /** Draw a control where its value has it. */
+  private place(part:Part){
+    const {value}=part
     if(part.pivot){
       const angle=value*(part.swing??0)
       pivot.fromArray(part.pivot)
       axis.fromArray(part.axis??[1,0,0])
-      write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(axis,angle).add(pivot))
-      write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(axis,angle))
+      this.write(part,'position',()=>v.sub(pivot).applyAxisAngle(axis,angle).add(pivot))
+      this.write(part,'normal',()=>v.applyAxisAngle(axis,angle))
       if(part.grip&&this.arm?.visible)this.arm.follow(value)
     }else if(part.travel){
       travel.fromArray(part.travel).multiplyScalar(value)
-      write('position',i=>v.fromArray(rest.position,i*3).add(travel))
+      this.write(part,'position',()=>v.add(travel))
     }
     this.measure(part)
   }
@@ -137,12 +165,14 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   }
 }
 
-let inside:T.Object3D|null=null
-/** Say which vehicle has the eye in its cab. */
-export function lookThrough(car:T.Object3D|null){
-  if(car===inside)return
-  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o instanceof Cab)o.look(on)})
+let inside:T.Object3D|null=null,upright=false
+/** Say which vehicle has the eye in its cab, and how many times as wide as tall the picture is. */
+export function lookThrough(car:T.Object3D|null,aspect=1){
+  const tall=heldUpright(aspect)
+  if(car===inside&&tall===upright)return
+  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o instanceof Cab)o.look(on,tall)})
   inside=car
+  upright=tall
 }
 
 export function instruments(section:DeskSection){

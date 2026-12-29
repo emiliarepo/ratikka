@@ -1,6 +1,7 @@
 import {cabKit,CLOTH,ENAMEL,GRAINED,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from '../desk/kit.js'
 import {surround,type Skin} from '../desk/console.js'
-import {BLACK,METAL,SEAL,knob,mushroom,rim,round,screw} from '../desk/fittings.js'
+import {BLACK,METAL,SEAL,knob,mushroom,rim,round,runningSheet,screw} from '../desk/fittings.js'
+import {paddles} from '../desk/switches.js'
 import {cabMesh} from '../desk/trim.js'
 
 // Everything is measured from the tip of the tram, 4.93 m before the middle of its first body.
@@ -30,6 +31,17 @@ function table(kit:CabKit){
     kit.use(SEAL,RUBBER)
     kit.block(.32,.009,.0012,.0004)
   })
+}
+/** Before the board there is room for the running sheet, and for the switches that nobody needs while driving. */
+function ledge(kit:CabKit){
+  const on=(x:number,z:number,draw:()=>void)=>kit.on([x,1.6345+(.64-z)*.02,z],-Math.PI/2+.02,draw)
+  on(-.13,.587,()=>{
+    kit.use(SEAL,RUBBER)
+    kit.block(.34,.084,.0022,.0006,.004)
+    kit.on([.04,0,.0022],0,()=>runningSheet(kit))
+  })
+  on(.155,.587,()=>paddles(kit,[.3,-.3,.3,-.3]))
+  for(const [i,turn] of [-.7,.5].entries())on(.255+i*.055,.587,()=>knob(kit,turn,.018))
 }
 /** The wall below the corner window, from the table down to the floor. */
 function lining(kit:CabKit,side:number){
@@ -125,6 +137,7 @@ export function valmetCab(){
   surround(kit,wall,front,-WIDTH+.039,WIDTH-.039,[.04,.04,.166,.2])
   kit.both(()=>surround(kit,wall,corner,.074,.694,[.07,.075,.166,.2]))
   table(kit)
+  ledge(kit)
   board(kit)
   keys(kit)
   lever(kit)
