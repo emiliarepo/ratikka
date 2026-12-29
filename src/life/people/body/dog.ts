@@ -34,6 +34,8 @@ export interface Breed {
   /** Share of a stride by which a front paw follows the hind paw of its side: a quarter in a walk, a half in a trot. */
   trot:number
   ground:Ink;pale:Ink;patch:Ink
+  /** Colour of the collar and the lead. */
+  strap:number
   /** Where the pale colour and the patches are, from 0 to 1. */
   marks:(p:XYZ,on:'body'|'head'|'leg'|'tail')=>readonly [pale:number,patch:number]
   pants:boolean
@@ -43,23 +45,23 @@ export const breeds:readonly Breed[]=[
   // A small white dog with tan patches.
   {scale:.6,legs:.86,width:1.06,coat:.012,ears:'folded',muzzle:.8,jowl:1.2,skull:1.02,trot:.5,pants:false,
     tail:[[0,0,.026],[.07,.03,.021],[.14,.055,.016],[.2,.09,.006]],
-    ground:ink(0xd9d2c4),pale:ink(0xe8e3d8),patch:ink(0x8a5230),
+    ground:ink(0xd9d2c4),pale:ink(0xe8e3d8),patch:ink(0x8a5230),strap:0x8f332b,
     marks:([x,y,z],on)=>on==='head'?[bump(x,0,.018)*ease((-.4-z)*9),ease((-.35-z)*30)*(1-ease((-z-.5)*40))]:
       on==='body'?[0,Math.max(bump(z,.2,.09)*ease((y-.48)*20)*ease((x+.05)*20),bump(z,-.07,.07)*ease((y-.47)*20)*ease((.03-x)*20))]:[0,on==='tail'?ease((.56-y)*20):0]},
   // A red spitz with a ruff and a tail that curls over the back.
   {scale:.82,legs:.95,width:1.02,coat:.062,ears:'up',muzzle:.72,jowl:1.12,skull:1.1,trot:.5,pants:true,
     tail:[[0,0,.036],[.072,.012,.042],[.112,-.032,.044],[.095,-.08,.038],[.05,-.092,.018]],
-    ground:ink(0xa65c2c),pale:ink(0xd9ae7c),patch:ink(0x8a4722),
+    ground:ink(0xa65c2c),pale:ink(0xd9ae7c),patch:ink(0x8a4722),strap:0x2f4a68,
     marks:(p,on)=>on==='body'?[Math.max(under(p,.46,.34),ease((-p[2]-.29)*12)*under(p,.6,.5)),ease((p[1]-.55)*20)*.6]:on==='head'?[under(p,.672,.645)*.9,0]:on==='leg'?[under(p,.3,.05)*.5,0]:[ease((p[2]-.3)*12)*.6,0]},
   // A golden retriever.
   {scale:1.02,legs:1,width:1.05,coat:.045,ears:'down',muzzle:.84,jowl:1.45,skull:1.12,trot:.3,pants:true,
     tail:[[0,0,.034],[-.06,.08,.032],[-.1,.17,.026],[-.09,.26,.018],[-.07,.33,.006]],
-    ground:ink(0xb98a54),pale:ink(0xdcbc8c),patch:ink(0xa87643),
+    ground:ink(0xb98a54),pale:ink(0xdcbc8c),patch:ink(0xa87643),strap:0x57402e,
     marks:(p,on)=>on==='body'?[under(p,.45,.33)*.8,ease((p[1]-.54)*20)*.4]:on==='tail'?[.35,0]:on==='leg'?[under(p,.3,.1)*.4,0]:[ease((-p[2]-.5)*12)*.5,0]},
   // A black hound with tan points.
-  {scale:1.06,legs:1.08,width:.92,coat:.01,ears:'down',muzzle:.98,jowl:1.28,skull:1.02,trot:.34,pants:false,
+  {scale:1.06,legs:1.08,width:.92,coat:.01,ears:'down',muzzle:.86,jowl:1.36,skull:1.02,trot:.34,pants:false,
     tail:[[0,0,.026],[-.07,.05,.021],[-.16,.1,.015],[-.23,.17,.005]],
-    ground:ink(0x1d1a19),pale:ink(0x1d1a19),patch:ink(0x8a5530),
+    ground:ink(0x1d1a19),pale:ink(0x1d1a19),patch:ink(0x8a5530),strap:0x7c7466,
     marks:(p,on)=>[0,on==='leg'?under(p,.22,.12):on==='head'?Math.max(under(p,.664,.65)*ease((-.44-p[2])*20),bump(Math.abs(p[0]),.03,.009)*bump(p[1],.738,.009)*ease((-.45-p[2])*60)):bump(Math.abs(p[0]),.05,.03)*ease((-.29-p[2])*30)*under(p,.5,.46)]},
 ]
 export const breedOf=(id:number)=>Math.abs(Math.floor(id))%breeds.length
@@ -202,7 +204,7 @@ export function buildDog(kindOf:number,level:Detail):Form{
     // An ear that hangs lies along the head. The others are shells that open to the front, and one kind folds over.
     const hangs=breed.ears==='down',used=level?list:[list[0],list[Math.floor(list.length/2)],list[list.length-1]]
     const shape=(c:(p:XYZ)=>Ink)=>used.map(([out,up,back,w],j)=>[-1,-.4,.4,1].map((u,i)=>{
-      const p:XYZ=[side*(x+out+(hangs?.005*(1-u*u):w*u*.75)),y+up,z+back+(hangs?w*u:w*(.55-(1-u*u)*.9))]
+      const p:XYZ=[side*(x+out+(hangs?.005*(1-u*u):w*u*.75)),y+up,z+back+(hangs?w*u:w*((1-u*u)*.9-.55))]
       return clay.vertex(p,shade(c(p),j?1:.85),j?on:[bone.head,bone.ear+s,.3],fold(.02*i))
     }))
     clay.of('fur',()=>{
@@ -214,9 +216,9 @@ export function buildDog(kindOf:number,level:Detail):Form{
     })
   }
   function collar(){
-    const red=ink(0xa3271c),n=near?16:10
+    const strap=ink(breed.strap),n=near?16:10
     clay.of('shell',()=>{
-      const ring=(j:number,t:number,out:number,k:number)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n,[p]=skinAt(j,a,out),[q]=skinAt(j+1,a,out);return clay.vertex([0,1,2].map(v=>lerp(p[v],q[v],t)) as unknown as XYZ,shade(red,k),[bone.chest,bone.neck,.9])})
+      const ring=(j:number,t:number,out:number,k:number)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n,[p]=skinAt(j,a,out),[q]=skinAt(j+1,a,out);return clay.vertex([0,1,2].map(v=>lerp(p[v],q[v],t)) as unknown as XYZ,shade(strap,k),[bone.chest,bone.neck,.9])})
       clay.sheet([ring(10,.2,.002,.6),ring(10,.24,.007,1),ring(10,.6,.007,1),ring(10,.64,.002,.6)],true)
     })
   }
@@ -226,7 +228,7 @@ export function buildDog(kindOf:number,level:Detail):Form{
       const l=Math.hypot(...way)||1,[wx,wy,wz]=way.map(v=>v/l),sx=wy*nz-wz*ny,sy=wz*nx-wx*nz,sz=wx*ny-wy*nx,lot=d(),from=.02+lot*.2
       const cards=[0,.5,1].map(t=>[-1,0,1].map(u=>{
         const r=long*t,h=-.002+lift*long*Math.sin(t*2.6)-(u?.3*wide:0),w=wide*u*(1-.55*t)
-        const i=clay.vertex([x+wx*r+sx*w+nx*h,y+wy*r+sy*w+ny*h-fall*long*t*t,z+wz*r+sz*w+nz*h],shade(c,(.82+.36*lot)*lerp(.86,1.1,t)),skin,from+u*wide,t===1?u?.98:.8:t?u?.55:.12:u?.3:0)
+        const i=clay.vertex([x+wx*r+sx*w+nx*h,y+wy*r+sy*w+ny*h-fall*long*t*t,z+wz*r+sz*w+nz*h],shade(c,(.9+.2*lot)*lerp(.92,1.07,t)),skin,from+u*wide,t===1?u?.98:.8:t?u?.55:.12:u?.3:0)
         return clay.comb(i,[nx+sx*u*.35,ny+sy*u*.35,nz+sz*u*.35])
       }))
       clay.sheet(cards,false)
@@ -238,7 +240,8 @@ export function buildDog(kindOf:number,level:Detail):Form{
       for(let j=1;j<14;j++){
         const n=Math.round((j>8&&j<13?15:17)*dense*(j===13?.7:1))
         for(let i=0;i<n;i++){
-          const a=(i+.5*(j%2)+.5*d())*2*Math.PI/n,[p,normal]=skinAt(j,a),low=Math.max(0,-Math.cos(a)),ruff=bump(j,10,1.8),long=(coat*(.55+.95*ruff*(1-.35*Math.cos(a))+.55*low*(j<8?1:.4)+.6*bump(j,2,1.2))+.008)*(j===13?.5:1)
+          const a=(i+.5*(j%2)+.5*d())*2*Math.PI/n,[p,normal]=skinAt(j,a),brow=j===13&&Math.cos(a)>-.1,low=Math.max(0,-Math.cos(a)),ruff=bump(j,10,1.8),long=(coat*(.55+.95*ruff*(1-.35*Math.cos(a))+.55*low*(j<8?1:.4)+.6*bump(j,2,1.2))+.008)*(j===13?.5:1)
+          if(brow)continue
           const [z0,y0]=spine[j],[z1,y1]=spine[Math.max(0,j-1)]
           tuft(p,normal,[0,y1-y0-.012-.03*low,longer(z1)-longer(z0)],Math.max(.026,long*(.85+.5*d())),Math.max(.011,long*.3),coat>.03?.09:.04,.05+.22*low,inks(p,j>11?'head':'body'),spine[j][6],coat>.03&&low>.7)
         }

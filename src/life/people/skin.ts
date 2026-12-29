@@ -46,8 +46,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     // On a phone thin hair is made of dots, like somebody who fades in.
     if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
-    // A raised foot loses the shade at the sole as it leaves the ground.
-    shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
+    // A raised foot loses the shade at the sole as it leaves the ground. Paws are not dark like shoes.
+    shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,smoothstep(0,.14,posed.y)))
     if(detailed){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))

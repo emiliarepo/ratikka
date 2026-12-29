@@ -28,9 +28,12 @@ export class Pet {
   readonly breed:number
   /** Shoulder height as a share of that of the dog in `body/dog.ts`. */
   readonly size:number
+  readonly strap:number
   constructor(private readonly id:number){
     this.breed=breedOf(id)
-    this.size=breeds[this.breed].scale
+    const {scale,strap}=breeds[this.breed]
+    this.size=scale
+    this.strap=strap
   }
   form(level:Detail):Form{return buildDog(this.breed,level)}
   follow({x,y,z,yaw,speed}:StreetPerson,{side,rise,sniff}:Dog,time:number){
@@ -62,15 +65,15 @@ export class Pet {
 
 /** The lead from a hand, in the frame of the person who stands at `owner`, to the collar. */
 export function leads(part:Part){
-  const bar=part(40,({box})=>box(0xb62f1d,0,0,0,1,1,1)),level=new Matrix4(),end=new Vector3()
+  const bar=part(40,({box})=>box(undefined,0,0,0,1,1,1)),level=new Matrix4(),end=new Vector3()
   return (owner:Matrix4,palm:Stance['palms'][number],pet:Pet,far:boolean)=>{
     const {x,y:from,z}=hand.set(...palm).applyMatrix4(owner),to=pet.held(end),steps=far?1:7
     // It hangs in a bow while the dog is near, and is straight when it is not.
-    const dx=(to.x-x)/steps,dz=(to.z-z)/steps,dy=to.y-from,slack=Math.max(.08,1.2-1.15*Math.hypot(to.x-x,dy,to.z-z))
+    const dx=(to.x-x)/steps,dz=(to.z-z)/steps,dy=to.y-from,slack=Math.max(.1,1.45-1.25*Math.hypot(to.x-x,dy,to.z-z))
     let y=from
     for(let i=1;i<=steps;i++){
       const t=i/steps,next=from+dy*t-slack*t*(1-t),up=next-y
-      bar(level,undefined,x+dx*(i-.5),(y+next)/2,z+dz*(i-.5),Math.atan2(-up,dz),Math.atan2(dx,Math.hypot(up,dz)),0,.011,.011,Math.hypot(dx,up,dz)+.003)
+      bar(level,pet.strap,x+dx*(i-.5),(y+next)/2,z+dz*(i-.5),Math.atan2(-up,dz),Math.atan2(dx,Math.hypot(up,dz)),0,.0085,.0085,Math.hypot(dx,up,dz)+.003)
       y=next
     }
   }
