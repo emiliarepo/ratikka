@@ -389,7 +389,7 @@ export function createGround(u:GroundUniforms){
             const oil=smoothstep(.49,.81,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(mix(polish,polish.oneMinus(),dry))
             // Old tar is worn grey by the tyres. It shows by its smooth skin more than by its colour.
             a.mulAssign(mended.mul(.8).add(1).mul(line.mul(-.3).add(1)).mul(oil.mul(-.16).add(1)))
-            look.tar.assign(max(line.mul(.8),clamp(mended.mul(-1.6),0,.5)))
+            look.tar.assign(max(line.mul(.45),clamp(mended.mul(-1.6),0,.5)))
           })
         })
         look.tar.assign(max(look.tar,polish.mul(.58)))
@@ -516,7 +516,7 @@ export function createGround(u:GroundUniforms){
           drawn.assign(vec3(a))
           if(initialLevel.compact)If(dry.greaterThan(0),()=>{
             const tyre=smoothstep(.025,.68,polish)
-            const fleck=speck.sub(.5).mul(.46).add(stain.sub(.5).mul(.53))
+            const fleck=speck.sub(.5).mul(.14).add(stain.sub(.5).mul(.2))
             const binder=vec3(.76,.80,.85).mul(one.add(fleck).sub(tyre.mul(.38)))
             drawn.mulAssign(mix(vec3(1),binder,dry))
           })
@@ -988,11 +988,11 @@ export function createGround(u:GroundUniforms){
     })
     If(asphalt,()=>{
       const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
-      rough.assign(mix(rough,mix(.84,.34,worn),u.cloud.mul(.7).mul(one.sub(water))))
+      rough.assign(mix(rough,mix(.8,.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
     })
     If(look.granite.greaterThan(0),()=>{
       const dry=one.sub(water).mul(one.sub(snow))
-      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(.23)),dry))
+      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(.08)),dry))
     })
     // Slush water stands in the wheel tracks.
     If(look.ice.greaterThan(0),()=>{
@@ -1093,7 +1093,8 @@ export function createGround(u:GroundUniforms){
     // At a shallow angle the wheel tracks catch a narrow patch of sky.
     // Snow between the wheels stays matt.
     const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))
-    const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
+    // Each stone has its own polish. Noise that ignores the stones reads as waves at a shallow angle.
+    const broken=mix(.45,clamp(look.tone,.1,.9),look.granite)
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     // The polish of a dry stone is visible at grazing angles even in open shade.
