@@ -168,6 +168,8 @@ const saloon=seen((sum,light)=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(initialLevel.compact?.36:roofed.oneMinus().mul(.36)))
       sum.addAssign(rgb.mul(.088).mul(daylight))
     })
+    // What a surface is made of also shows in the light that is added to it further down.
+    const skin=float(1).toVar(),shown=initialLevel.compact?rgb:rgb.mul(skin)
     const cloth=threads
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
@@ -195,7 +197,8 @@ const saloon=seen((sum,light)=>{
           const half=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),places[0][1],places[1][1])
           const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
             rim(vec2(near,p.y.sub(1.535)),vec2(.15,.1),.084),rim(vec2(near,p.y.sub(1.1025)),vec2(half,.3025),.07)))
-          sum.mulAssign(leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),1.535,1.1025)))).add(p.z),SEAM,pixel)))
+          skin.assign(leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),1.535,1.1025)))).add(p.z),SEAM,pixel)))
+          sum.mulAssign(skin)
           sum.addAssign(gleam().mul(grazing.mul(grazing).mul(.2).add(.05)))
         }).Else(covered)
       }).Else(()=>{
@@ -223,7 +226,7 @@ const saloon=seen((sum,light)=>{
       })
       sum.mulAssign(ceiling(windows.z,1.5).mul(scuffs(windows.y.sub(.81),.55)))
       if(!initialLevel.compact)If(floor.lessThan(.5),()=>{
-        const skin=moulded(windows.y).toVar()
+        skin.assign(moulded(windows.y))
         sum.mulAssign(skin)
         sum.addAssign(gleam().mul(skin.sub(1).mul(3).add(1)).mul(grazing.mul(.16).add(.03)))
       })
@@ -236,7 +239,7 @@ const saloon=seen((sum,light)=>{
       const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
       // The windows reach low enough to light the floor by day.
       sum.mulAssign(mix(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)),1.5,floor.mul(daylight)))
-      sum.addAssign(rgb.mul(coachLight()))
+      sum.addAssign(shown.mul(coachLight()))
     }
     // Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.
@@ -244,11 +247,11 @@ const saloon=seen((sum,light)=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
       const under=below.mul(smoothstep(.32,.68,abs(p.x)))
       sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      const beams=rgb.mul((initialLevel.compact?evenSun():sunBeam).add(vec3(2.7,2.09,1.42).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
-      // White panels keep their joints in the sun.
+      const beams=shown.mul((initialLevel.compact?evenSun():sunBeam).add(vec3(.45,.35,.24).mul(through(1.13,windows)))).mul(under.oneMinus()).toVar()
+      // White panels keep their joints in the sun. A street lamp only brushes a room that has its own lamps on.
       sum.addAssign(beams.div(beams.mul(.3).add(1)))
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
-      sum.addAssign(rgb.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
+      sum.addAssign(shown.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
