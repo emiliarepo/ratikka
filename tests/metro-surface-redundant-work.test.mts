@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
 import {stopCoords} from '../web/scene/metro-world.js'
+import {setSmallCrowd} from '../web/life/people/budget.js'
 import {Skins} from '../web/life/people/skin.js'
 import {metroPeople} from '../web/life/metro-crowd/bodies.js'
 import {createEscalator,createEscalatorView} from '../web/stations/parts/escalator/index.js'
@@ -97,6 +98,51 @@ test('Skins.send skips DataTexture uploads when pose data is unchanged and uploa
   assert.equal(grownTex.version,g0+1)
 
   skins.dispose()
+})
+
+test('a phone sends the limbs of people whom a camera sees, once, and only when a change would show',()=>{
+  setSmallCrowd(true)
+  const group=new T.Group(),skins=new Skins(group),sent:{row:number;wide:number;tall:number;bytes:number}[]=[]
+  const writeTexture=(to:{origin:number[]},data:Float32Array,_layout:object,[wide,tall]:number[])=>{sent.push({row:to.origin[1],wide,tall,bytes:data.byteLength})}
+  const card:{texture?:object}={},display={backend:{device:{queue:{writeTexture}},get:()=>card}}
+  const ahead=new T.PerspectiveCamera(60,.5,.1,400),behind=ahead.clone()
+  behind.rotation.y=Math.PI
+  const look=(camera:T.Camera)=>{
+    sent.length=0
+    camera.updateMatrixWorld()
+    mesh.onBeforeRender(display as never,new T.Scene(),camera,mesh.geometry,mesh.material,undefined as never)
+    mesh.onAfterRender(display as never,new T.Scene(),camera,mesh.geometry,mesh.material,undefined as never)
+    return sent.map(({row,wide,tall,bytes})=>{
+      assert.equal(bytes,wide*tall*16)
+      return wide===2?'places':`${row}-${row+tall-1}`
+    })
+  }
+  // Rows 0 to 3 stand ahead, 3 to 60 m away, and rows 4 to 7 behind.
+  skins.reserve(8)
+  const {page}=skins.shelves[0].take(true)!,{mesh}=page,far=[3,6,20,60,-3,-6,-20,-60]
+  far.forEach((metres,row)=>{page.rows[row]=row;skins.place(row,0,0,-metres,0,0)})
+  page.finish(new Set(page.rows))
+  const poses=mesh.userData.pose as {value:T.DataTexture},limb=(row:number,by:number)=>{skins.data[skins.bones(row)+3]+=by}
+  try{
+    assert.deepEqual(look(ahead),[],'Three sends a map that is new')
+    card.texture={}
+    const {version}=poses.value
+    assert.deepEqual(look(ahead),['places','0-3'])
+    assert.deepEqual(look(ahead),[],'nobody moved')
+    assert.deepEqual(look(behind),['4-7'])
+    for(let row=0;row<8;row++)limb(row,.004)
+    assert.deepEqual(look(ahead),['0-2'],'4 mm do not show 60 m away')
+    assert.deepEqual(look(ahead),[],'nor does a mirror send them again')
+    limb(3,.01)
+    limb(1,.01)
+    assert.deepEqual(look(ahead),['1-1','3-3'])
+    assert.deepEqual(look(behind),['4-6'])
+    // Somebody out of view who walks off leaves nobody where they stood.
+    skins.hide(5)
+    assert.deepEqual(look(ahead),['places'])
+    assert.equal(skins.send(),false)
+    assert.equal(poses.value.version,version)
+  }finally{setSmallCrowd(false);skins.dispose()}
 })
 
 test('metroPeople skips pose texture upload when standing riders are unchanged between frames',()=>{

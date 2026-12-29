@@ -514,3 +514,56 @@ test('phone sun waits for finished pictures, warms one layer at a time and forge
   assert.equal(seen.shadow.size,36)
   assert.equal(sun.shadow.intensity,1)
 })
+
+test('without a sun a phone gives the memory of both sun maps back, and has them again in the morning',async()=>{
+  const card=createCard()
+  card.plug()
+  const device=await (await navigator.gpu.requestAdapter())!.requestDevice(),maps=new Map<GPUTexture,number>(),{createTexture}=device
+  device.createTexture=description=>{
+    const made=createTexture.call(device,description),{destroy}=made
+    if(description.format==='depth24plus')maps.set(made,(description.size as GPUExtent3DDict).width)
+    made.destroy=()=>{maps.delete(made);destroy.call(made)}
+    return made
+  }
+  const display=new Display(card.canvas,device)
+  await display.init()
+  display.adjust(true)
+  display.setSize(320,180,false)
+  const eye=new PerspectiveCamera(50,16/9,.5,200),scene=new Scene(),sun=new DirectionalLight(0xffffff,2)
+  eye.position.set(0,5,15);eye.lookAt(0,0,0)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const shadows=createShadows(display,sun),house=new Mesh(new BoxGeometry(),new MeshLambertMaterial()),tram=house.clone()
+  for(const o of [house,tram])o.castShadow=o.receiveShadow=true
+  tram.position.x=2
+  shadows.moving.add(tram)
+  scene.add(sun,house,tram)
+  display.drawn=()=>Promise.resolve()
+  const frame=async()=>{
+    display.beginFrame()
+    sun.shadow.intensity=shadows.dark||shadows.starting?0:1
+    display.render(scene,eye)
+    shadows.submitted()
+    await Promise.resolve()
+    assert.deepEqual(card.take().filter(note=>note.includes(GONE)),[])
+    return [...maps.values()].filter(width=>width===256).length
+  }
+  await frame()
+  assert.equal(await frame(),2)
+  shadows.dark=true
+  await frame()
+  assert.equal(await frame(),0,'at dusk')
+  shadows.dark=false
+  await frame()
+  assert.equal(await frame(),2,'at once on a computer')
+  shadows.dark=true
+  await frame()
+  // Whoever waits for the first shadows does not wait all night.
+  shadows.start(()=>{})
+  assert.equal(shadows.starting,false)
+  assert.equal(await frame(),0)
+  shadows.dark=false
+  assert.equal(shadows.starting,true)
+  for(let i=0;i<20&&shadows.starting;i++)await frame()
+  assert.equal(shadows.starting,false)
+  assert.equal(await frame(),2,'in steps on a phone')
+})

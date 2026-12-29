@@ -1,5 +1,6 @@
 import {GRAINED,SMOOTH,type CabKit,type Point} from './kit.js'
 import {panel,sill,type Nose} from './console.js'
+import type {Spot} from './cup.js'
 import {footwell} from './footwell.js'
 
 /** The desk of a train: a shelf for the hands before a panel that leans back under a cowl. */
@@ -75,5 +76,7 @@ export function well(kit:CabKit,nose:Nose,{half,aside=0,shelf,reach,bow=0,top,fo
   }
   /** Draw on the shelf, seen from above: across, and `z` towards the driver. */
   const flat=(x:number,z:number,draw:()=>void)=>kit.on([aside+x,shelf,z],-Math.PI/2,draw)
-  return {place,on,flat,lean,shelf,foot,aside,half,middle:(panel.y-shelf)/Math.cos(lean),hood:[half,top+.02,upper+LIP] as const}
+  /** A cup stands on the shelf here. */
+  const spot=(x:number,z:number):Spot=>({at:[aside+x,shelf,z]})
+  return {place,on,flat,spot,lean,shelf,foot,aside,half,middle:(panel.y-shelf)/Math.cos(lean),hood:[half,top+.02,upper+LIP] as const}
 }

@@ -5,6 +5,7 @@ import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
 import type {EasternScene} from '../stations/metro/admission/scene.js'
 import {createEastTracks} from '../stations/metro/east/tracks.js'
+import {platformOver} from '../stations/parts/platforms/paving.js'
 import type {createBranchLining} from '../stations/metro/east/branch-lining.js'
 import {eastShells,fitEastTile} from '../stations/metro/admission/masks.js'
 import {createMetrosilta} from '../town/bridges/metro/index.js'
@@ -57,6 +58,7 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
@@ -108,6 +110,8 @@ export interface CityParts {
   stations?:readonly NonNullable<StationModule['scenery']>[]
   /** The signals that trams obey. */
   signals?:readonly {x:number;z:number}[]
+  /** Ready-made sheets of leaves. */
+  trees?:PackedSheets
   /** Leaves out what the houses hide. */
   screen?:Pick<Screen,'behind'|'keep'>
 }
@@ -143,6 +147,8 @@ export function layer(scene:T.Object3D,name:string){
 
 /** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
 const NEAR=96
+/** Milliseconds that the menu waits for the picture of the trees once its streets stand. */
+const MENU_TREES=2000
 /** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
 const EARLY=2.5,FARTHEST=384
 /** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
@@ -225,7 +231,7 @@ type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'e
   'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
-export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
+export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,trees,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
   const piers=paths.piers?createPiers(paths.piers):undefined
   if(piers)paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
   if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
@@ -246,7 +252,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   const eastTrack=atlas&&metro?createEastTracks(metro.directions,metro.stations,fine,atlas.westFormation===true,weather.u):undefined
   const eastLining=atlas?.lining()
   yield
-  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u)
+  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u,trees)
   const skyline=makeHorizon(horizon,weather,flora,true,replacements,level.compact)
   yield
   const bridges=yield* bridgeSteps(paths.bridges,weather)
@@ -505,7 +511,8 @@ export class CityView {
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
+      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets))
@@ -957,12 +964,12 @@ export class CityView {
       }
     }finally{this.preparing=false}
     if(deferHorizon){
-      await this.rata?.prepareTracks(p,pause)
+      await Promise.all([this.rata?.prepareTracks(p,pause),this.flora.ready(MENU_TREES)])
       if(this.generation!==generation)return
       if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
       return
     }
-    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
+    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience),this.flora.ready(patience)])
     if(this.generation!==generation)return
     this.layLand(true)
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
