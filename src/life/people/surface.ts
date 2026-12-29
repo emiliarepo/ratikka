@@ -44,7 +44,9 @@ export function surface(){
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
   const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
   const deep=cloth.mul(1).add(denim.mul(.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
-  const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(1.3).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
+  // Inside a bent elbow, knee or hip cloth bunches up, and on the other side it is pulled flat. Legs bend back, all else forward.
+  const inside=smoothstep(-.04,.04,at.z.mul(select(at.y.lessThan(.8),float(1),float(-1))))
+  const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(mix(-.72,1.1,inside)).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
   const share1=smoothstep(-.12,.2,small).toVar(),pleats=smoothstep(-.3,.3,small)
   const crease=(way:V3,warp:F,size:F)=>{
     const phase=dot(p,way).mul(width).add(warp).toVar(),crest=exp(cos(phase).sub(1).mul(1.9)).toVar()
@@ -76,7 +78,7 @@ export function surface(){
   // Pores, the shadow of a shave, and blood that is nowhere spread evenly.
   const pores=small.mul(skin).mul(seen(.0028)).toVar(),shaved=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1).mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
-  const rubbed=denim.mul(lit.mul(.34).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
+  const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
     .add(strand.mul(1.25)).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
