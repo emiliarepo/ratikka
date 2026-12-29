@@ -9,25 +9,40 @@ export interface Look {
   errors:string[];gaps:number[]
   /** Every wait of more than 50 ms: when it began, how long it was and how much of it was script. */
   waits:Wait[]
+  /** Every shader pair that took more than 30 ms, from the order until it was there. */
+  builds:Build[]
   /** The game's own record of this session, and of those before it. */
   now:Report|null;past:Report[]
 }
 /** Milliseconds: since the page opened, of the whole wait, and of the script in the picture before it. */
 export type Wait=[at:number,gap:number,work:number]
-interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[]}}
+export type Build=[at:number,took:number,name:string]
+interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[];builds:Build[]}}
 
 /** Mark this page, and keep its errors and the time between its frames from here on. */
 export function watch(mark:string){
   const at=window as unknown as Marked
   if(at.phoneCheck)return
-  const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],keep=(...all:unknown[])=>{
+  const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],builds:Build[]=[],keep=(...all:unknown[])=>{
     if(errors.length<50)errors.push(all.map(one=>one instanceof Error?one.message:String(one)).join(' ').slice(0,300))
   }
-  at.phoneCheck={mark,errors,gaps,waits}
+  at.phoneCheck={mark,errors,gaps,waits,builds}
   window.addEventListener('error',event=>{if(event.message)keep(event.message,event.filename.split('/').pop()+':'+event.lineno)})
   window.addEventListener('unhandledrejection',event=>keep('unhandled',event.reason))
   const say=console.error.bind(console)
   console.error=(...all:unknown[])=>{keep(...all);say(...all)}
+  const card=globalThis.GPUDevice?.prototype
+  if(card){
+    const order=card.createRenderPipelineAsync
+    card.createRenderPipelineAsync=function(of){
+      const began=performance.now(),name=of.label??'',made=order.call(this,of),done=()=>{
+        const took=Math.round(performance.now()-began)
+        if(took>30&&builds.length<2000)builds.push([Math.round(began),took,name])
+      }
+      made.then(done,done)
+      return made
+    }
+  }
   let last=0,work=0
   // Time what the page does in each picture, too.
   const ask=requestAnimationFrame.bind(window)
@@ -65,7 +80,7 @@ export function look(mark:string,take:boolean):Look{
     menu:shown('#journeys [data-do="trip"]'),riding:shown('#hud'),map:shown('#screen'),saved:shown('#journeys [data-do="continue"]'),
     rate:document.getElementById('rate')?.textContent??'',view:document.getElementById('hud')?.dataset.view??'',
     size:(({width,height})=>width+' × '+height)(document.getElementById('world') as HTMLCanvasElement),
-    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],
+    errors:here&&take?own.errors.splice(0):[],gaps:here&&take?own.gaps.splice(0):[],waits:here&&take?own.waits.splice(0):[],builds:here&&take?own.builds.splice(0):[],
     now:read('trace') as Report|null,past:Array.isArray(past)?past as Report[]:[]}
 }
 
