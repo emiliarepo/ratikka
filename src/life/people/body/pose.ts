@@ -183,7 +183,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const stands=shoes&&[planted(shoes[0]),planted(shoes[1])],feet=climbing&&!stands?[target(-1),target(1)]:null
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
   const hipY=cycling?.959:sitting?seat/h+.108:
-    stands?.961-.014*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
+    // The leg that carries the weight is straight, and the other one is bent.
+    stands?.961+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
   const hipZ=cycling?.17:0
   transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
@@ -281,7 +282,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const forth=s*moving*Math.sin(gait-.3),after=Math.max(0,s*moving*Math.sin(gait-.75))*(load?.25:1)
     // The two never swing alike, and no arm keeps on in the same way.
     const wide=(.32+.12*run)*arms*(1+.25*hurry)*(s===bias?1:.42+.5*((a>>>13)%8)/7)*(.86+.2*Math.sin(time*(.27+.03*(b%4))+s+beat))*(load?.3:1)
-    const swinging=.19+.08*other+(.07+elbows+.4*hurry)*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
+    const swinging=.19+.08*other+(.07+elbows+.18*hurry)*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
     transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
@@ -290,7 +291,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       curl=actor.routine||actor.dog?1.35:.5;share=reach
     }
     else if(s===1&&air.umbrella){
-      goal=[.13*h,(hipY+.305)*h,-.2*h];curl=1.3;palm=.1;elbowOut=.2;share=ease(air.umbrella*2)
+      goal=[.185*h,(hipY+.305)*h,-.19*h];curl=1.3;palm=.1;elbowOut=.3;share=ease(air.umbrella*2)
       stance.umbrella=goal
     }
     else if(aid==='pram'){
