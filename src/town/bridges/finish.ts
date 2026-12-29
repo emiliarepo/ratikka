@@ -67,7 +67,7 @@ function brokenLine(s:F,pixel:F){
   return mix(stripeCoverage(min(d,float(6).sub(d)),3,pixel),.5,smoothstep(1,4,pixel))
 }
 /** Snow lies thinner where people drive and cycle. */
-const thinSnow=(id:F)=>among(id,7,8,13,24,25,31)
+const thinSnow=(id:F)=>among(id,7,8,24,25,31)
 
 const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const {rain,snow,skyMid}=u,grains=texture(u.grains.value)
@@ -115,6 +115,9 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
     else if(kind==='SECONDARY')If(among(id,6,10,11,12,13,19),paved).Else(rolled)
     else rolled()
     if(deck){
+      // A scoured patch can reveal a joint. Deep snow buries it.
+      const drift=patina.mul(.55).add(scatter.mul(.26)).add(speck.mul(.19))
+      const powder=snow.mul(smoothstep(.15,.43,drift)).toVar()
       // Long concrete pours follow the rails through bends. Filter both
       // the transverse seals and the finer brushed finish in the distance.
       const track=strip.equal(1),cycle=strip.equal(2)
@@ -124,7 +127,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       If(track,()=>{
         const pour=(grains.sample(vec2(floor(metres.x.div(5)),step(0,metres.y)).add(.5).div(256)) as unknown as TextureNode).level(float(0)).r
         const age=pour.sub(.5).mul(.17).add(brush.mul(.29)).add(patina.sub(.5).mul(.13))
-        recess.assign(max(seams,middle).mul(near))
+        recess.assign(max(seams,middle).mul(near).mul(one.sub(powder)))
         albedo.mulAssign(vec3(.58,.62,.65).mul(age.mul(near).add(1)).mul(one.sub(recess.mul(.76))))
         moisture.assign(.41)
       }).ElseIf(cycle,()=>{
@@ -132,14 +135,26 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       })
       if(kind==='PAVERS'){
         const joints=stoneJoint(metres,footprint,vec2(.6,.4),float(.017))
-        albedo.mulAssign(one.sub(joints.mul(.71)).mul(patina.sub(.5).mul(.23).add(.86)))
-        recess.assign(joints)
+        albedo.mulAssign(one.sub(joints.mul(.71).mul(one.sub(powder))).mul(patina.sub(.5).mul(.23).add(.86)))
+        recess.assign(joints.mul(one.sub(powder)))
       }
-      const lie=select(cycle,.68,select(track,.81,.92))
+      const lie=select(cycle,.68,select(track,powder.mul(.41).add(.54),.92))
       albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.64).add(.66)),snow.mul(lie)))
     }else{
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
+      const lie=cover.mul(select(thinSnow(id),.12,.66)).toVar()
+      if(kind==='SECONDARY')If(among(id,13,32).and(snow.greaterThan(0)),()=>{
+        // Wind scours patches of the stone and leaves a deeper bank
+        // where the railing slows it. A thinner crust covers the verge.
+        const away=lane.x.add(speck.sub(.5).mul(.35)).add(patina.sub(.5).mul(.85)).toVar()
+        const drift=one.sub(smoothstep(.16,1.1,away))
+        const crust=patina.mul(.48).add(scatter.mul(.22)).add(speck.mul(.2)).add(g.mul(.1))
+        const sheet=smoothstep(.24,.53,crust).mul(.68).add(.24)
+        // The wind sweeps one continuous path across the material seam.
+        const depth=smoothstep(.84,1.94,away).mul(.39).add(.61)
+        lie.assign(mix(sheet.mul(depth),.98,drift))
+      })
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(lie)))
     }
     const line=float(0).toVar()
     if(kind==='PITKA'){

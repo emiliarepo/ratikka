@@ -710,6 +710,13 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
+    if(initialLevel.compact)If(snow.greaterThan(.1).and(scanned.greaterThan(0)).and(reach.lessThan(35)).and(among(id,7,13,22,25)),()=>{
+      const {mark,close}=tyrePaths(p,across,down)
+      const pressure=mark.add(speck.sub(.5).mul(.12)).toVar()
+      const lip=smoothstep(.19,.28,pressure).sub(smoothstep(.31,.39,pressure))
+      const cut=smoothstep(.36,.44,pressure)
+      albedo.mulAssign(one.add(lip.mul(.19).sub(cut.mul(.27)).mul(snow).mul(close)))
+    })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
     if(!initialLevel.compact)If(snow.greaterThan(.1).and(high).and(reach.lessThan(35)).and(among(id,7,8,13,22,24,25)),()=>{
