@@ -34,7 +34,7 @@ export function* runningTrainSteps({line,destination,detail,number}:Service & {n
   return {
     group:train.group,sections,trainDesk,livery:'train' as const,length:room.half*2,fleetNumber:number,inside,repaint:train.repaint,
     seats:seats.map(s=>({...s,z:s.z-centres[s.section],floor:floorAt(s.z),yaw:s.facing===1?0:Math.PI})),
-    driverEye:{section:0,position:new T.Vector3(0,2.48,2.555-lengths[0]/2+deskBack),yaw:0},
+    driverEye:{section:0,position:new T.Vector3(0,2.48,2.555-lengths[0]/2+deskBack),yaw:0,pitch:-.187},
     passengerEye:{section:1,position:new T.Vector3(0,2.19,0),yaw:0},
     update(state:VehicleState & {lamps?:Lamps,direction?:number}={}){
       const {doors,doorSide,night,reverse,lamps='both',direction=1}=state

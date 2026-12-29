@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
 import { dashboard } from './dashboard.js';
-import { shiftCard, wipers } from './cab.js';
+import { wipers, x54Nose } from './cab.js';
+import { articCab, driverSeat } from './console.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -89,16 +90,21 @@ export function* tramSteps({
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
-  materials.paint.userData.deskTip = tip;
   materials.glass.userData.deskTip = tip;
-  if (!low) shiftCard(sections[0].group, tip, materials.paint);
+  const desk = low ? null : articCab(x54Nose, { rake: 0.345, bow: 0.196, width: 1.02 }, 1.65);
+  if (desk) {
+    desk.position.z = tip;
+    sections[0].group.add(desk);
+  }
   const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
   const blades = low ? null : wipers(sections[0].group, tip);
-  if (screen && blades && !classic) {
+  if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
     rear.rotation.y = Math.PI;
     sections[sections.length - 1].group.add(rear);
-    shiftCard(rear, tip, materials.paint);
+    const other = desk.twin();
+    other.position.z = tip;
+    rear.add(other);
     rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }
@@ -125,6 +131,7 @@ export function* tramSteps({
       setService(line, destination);
     }
     screen?.refresh(speed, f, reverse, state);
+    desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
     blades?.refresh(state.weather, state.time);
     setLamps(reverse, night);
     daylight.value = 1 - 0.91 * night;
@@ -138,6 +145,7 @@ export function* tramSteps({
     });
     new Set(Object.values(materials)).forEach((m) => m.dispose());
     map.dispose();
+    desk?.material.dispose();
     screen?.dispose();
     blades?.dispose();
     group.removeFromParent();
@@ -151,7 +159,7 @@ export function* tramSteps({
     fleetNumber,
     update,
     dispose,
-    driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.087 },
+    driverEye: { section: 0, position: new THREE.Vector3(0, driverSeat.y, tip + driverSeat.z), yaw: 0, pitch: driverSeat.pitch },
     passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },
   };
 }

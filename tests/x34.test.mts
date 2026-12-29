@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { createX34, x34Sections } from '../web/vehicles/x34/index.js';
+import { instruments } from '../web/vehicles/desk/parts.js';
 import { saloonCamera } from '../web/vehicles/saloon/camera.js';
 import { Route, routesFrom } from '../web/core/route.js';
 import { valmetLine } from '../web/vehicles/stock.js';
@@ -157,14 +158,16 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
     ray.set(eye.position, eye.getWorldDirection(new T.Vector3()));
     assert.equal(ray.intersectObject(car.group).length, 0, 'obstructed seat ' + j);
   }
-  const lever = car.group.getObjectByName('Master controller');
+  const desk = instruments(car.sections[0]),
+    lever = desk?.parts.find((part) => part.action === 'lever');
   assert.ok(lever);
+  const rest = lever.bounds.clone();
   car.update({ traction: 1 });
-  assert.ok(lever.position.z < 0);
+  assert.ok(lever.bounds.min.z < rest.min.z);
   car.update({ brake: 1 });
-  assert.ok(lever.position.z > 0);
+  assert.ok(lever.bounds.min.z > rest.min.z);
   car.update();
-  close(lever.position.z, 0);
+  assert.ok(lever.bounds.equals(rest));
   car.cabView(eye);
   const head = car.group.getObjectByName('head'),
     wipe = car.group.getObjectByName('Wiper');

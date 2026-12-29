@@ -1,163 +1,126 @@
 import * as T from 'three'
-import {desk} from '../artic/cab.js'
+import type {CabKit,Control} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
 export type DeskAction='power'|'brake'|'bell'|'reverse'|'doors'|'emergency'|'lever'
-interface Target {
-  faces:[T.BufferAttribute,number,number,number][]
+export interface Part extends Control {
   bounds:T.Box3
-}
-interface Vertex {
-  a:{position:T.BufferAttribute,color:T.BufferAttribute,normal:T.BufferAttribute}
-  k:number
-  pos:T.Vector3
-  color:T.Vector3
-  normal:T.Vector3
-}
-export interface Part extends Target {
-  action:DeskAction
-  contains:(local:T.Vector3,point:T.Vector3,id:number|undefined)=>boolean
-  travel?:T.Vector3
   level:number
   value:number
-  vertices:Vertex[]
+  /** What the vehicle itself lights, whoever pressed it, and how bright the control is drawn. */
+  lamp:number
+  shown:number
+  rest:Record<'position'|'normal'|'color',Float32Array>
 }
-const switches:readonly DeskAction[]=['power','brake','bell','reverse','doors']
-const buttons:readonly DeskAction[]=['doors','bell','emergency']
-const wings:readonly DeskAction[]=['power','doors','bell','brake']
+/** Seconds that a hand needs to push the lever most of the way. */
+const PUSH=.11
+const SWING=.35,across=new T.Vector3(1,0,0)
+const v=new T.Vector3(),pivot=new T.Vector3(),travel=new T.Vector3()
 
-// Envelopes only identify vertices in the two indexed batches. Picking uses
-// the triangles themselves, including the raised lettering and moving grip.
-function layout(tip:number){
-  const parts:Part[]=[]
-  function part(action:DeskAction,contains:Part['contains'],travel?:T.Vector3){
-    parts.push({action,contains,travel,level:0,value:0,vertices:[],faces:[],bounds:new T.Box3()})
+/** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
+export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
+  readonly parts:Part[]
+  private time?:number
+  constructor(geometry:T.BufferGeometry,material:T.Material,private readonly controls:CabKit['controls']){
+    super(geometry,material)
+    this.name='Cab interior'
+    this.renderOrder=-3
+    this.parts=controls.map(control=>{
+      const part={...control,level:0,value:0,lamp:0,shown:0,bounds:new T.Box3(),rest:{position:this.copyOf('position',control),normal:this.copyOf('normal',control),color:this.copyOf('color',control)}}
+      this.measure(part)
+      return part
+    })
   }
-  const sin=Math.sin(desk.angle),cos=Math.cos(desk.angle)
-  const press=new T.Vector3(0,-sin,-cos).multiplyScalar(.004)
-  for(const s of [-1,1]){
-    for(const [i,action] of switches.entries()){
-      const x=s*desk.step/2,y=.078-i*.039
-      part(action,p=>Math.abs(p.x-x)<.016&&Math.abs(p.y-y)<.014&&p.z>.011&&p.z<.026,press)
+  private attribute(name:string){
+    const attribute=this.geometry.attributes[name]
+    if(!(attribute instanceof T.BufferAttribute))throw Error('A cab lacks '+name)
+    return attribute
+  }
+  private copyOf(name:string,{from,to}:Control){
+    return Float32Array.from(this.attribute(name).array.subarray(from*3,to*3))
+  }
+  private measure({bounds,from,to}:Part){
+    const position=this.attribute('position')
+    bounds.makeEmpty()
+    for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
+  }
+  /** The other end of the tram. */
+  twin(){
+    return new Cab(this.geometry,this.material,this.controls)
+  }
+  /** The control under a ray in the world, unless something else on the desk covers it. */
+  pick(worldRay:T.Ray):Part|null{
+    const ray=worldRay.clone().applyMatrix4(this.matrixWorld.clone().invert())
+    if(!this.parts.some(part=>ray.intersectsBox(part.bounds)))return null
+    const {index}=this.geometry,position=this.attribute('position'),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
+    let best=Infinity,at=-1
+    for(let i=0;i<(index?.count??0);i+=3){
+      const first=index!.getX(i)
+      a.fromBufferAttribute(position,first)
+      b.fromBufferAttribute(position,index!.getX(i+1))
+      c.fromBufferAttribute(position,index!.getX(i+2))
+      if(!ray.intersectTriangle(a,b,c,true,v))continue
+      const far=v.distanceToSquared(ray.origin)
+      if(far<best){
+        best=far
+        at=first
+      }
     }
-    for(const [i,action] of buttons.entries()){
-      const x=s*(.596+i*.063)
-      part(action,p=>(p.x-x)**2+(p.y+.038)**2<.021**2&&p.z>.007&&p.z<.019,press)
+    return this.parts.find(({from,to})=>at>=from&&at<to)??null
+  }
+  /** Light a control by `level`, and press it or swing it by `value`. */
+  set(part:Part,level:number,value:number){
+    const moved=part.value!==value,shown=Math.max(level,part.lamp)
+    part.level=level
+    if(part.shown===shown&&!moved)return
+    part.shown=shown
+    part.value=value
+    const {from,to,rest}=part
+    const write=(name:string,change:(i:number)=>void)=>{
+      const attribute=this.attribute(name)
+      for(let i=0;i<to-from;i++){
+        change(i)
+        attribute.setXYZ(from+i,v.x,v.y,v.z)
+      }
+      attribute.addUpdateRange(from*3,(to-from)*3)
+      attribute.needsUpdate=true
     }
-    part('reverse',p=>Math.abs(p.x-s*.722)<.022&&Math.abs(p.y-.05)<.033&&p.z>.009&&p.z<.04,press)
-    for(let j=0;j<(s<0?1:3);j++)for(let k=0;k<4;k++){
-      const x=s*(.387+k*.068),z=tip+.99+j*.075
-      part(wings[(j+k)%4],(_,p)=>
-        Math.abs(p.x-x)<.027&&Math.abs(p.z-z)<.026&&p.y>1.199&&p.y<1.226,new T.Vector3(0,-.006,0))
+    write('color',i=>v.fromArray(rest.color,i*3).multiplyScalar(1+shown*.9))
+    if(!moved)return
+    if(part.pivot){
+      pivot.fromArray(part.pivot)
+      write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(across,-value*SWING).add(pivot))
+      write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(across,-value*SWING))
+    }else if(part.travel){
+      travel.fromArray(part.travel).multiplyScalar(value)
+      write('position',i=>v.fromArray(rest.position,i*3).add(travel))
+    }
+    this.measure(part)
+  }
+  /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
+  follow(effort:number,doors:boolean,time?:number){
+    const dt=time===undefined||this.time===undefined?Infinity:Math.abs(time-this.time)
+    this.time=time
+    for(const part of this.parts){
+      if(part.action==='lever'){
+        const next=part.value+(T.MathUtils.clamp(effort,-1,1)-part.value)*-Math.expm1(-dt/PUSH)
+        if(Math.abs(next-part.value)>.002)this.set(part,part.level,Math.abs(next)<.002?0:next)
+      }else if(part.action==='doors'&&part.lamp!==Number(doors)){
+        part.lamp=Number(doors)
+        this.set(part,part.level,part.value)
+      }
     }
   }
-  part('lever',(_,p,id)=>p.x>-.55&&p.x<-.35&&p.z>tip+1.02&&p.z<tip+1.19&&
-    p.y<1.415&&(p.y>1.308||id===4&&p.y>1.22))
-  return parts
 }
 
 export function instruments(section:DeskSection){
-  const tip=-section.length/2,parts=layout(tip)
-  // The aft body already has its half-turn relative to the section.
-  const body=section.group.children.find(o=>o.children.some(m=>m.name==='paint'))
-  if(!body)throw Error('Missing cab paint batch')
-  const matrix=body.matrixWorld
-  const origin=new T.Vector3(0,desk.height,tip+desk.depth)
-  const pivot=new T.Vector3(-.477,1.235,tip+1.161)
-  const x=new T.Vector3(1,0,0),v=new T.Vector3(),local=new T.Vector3()
-  const targets:(Part|Target)[]=[...parts]
-  for(const mesh of body.children){
-    // What is drawn with shut doors shares its buffers with the body.
-    if(mesh.name!=='paint'&&mesh.name!=='glow'||mesh.userData.joined)continue
-    if(!('geometry' in mesh)||!(mesh.geometry instanceof T.BufferGeometry))throw Error('Expected cab geometry')
-    const {attributes,index}:T.BufferGeometry=mesh.geometry
-    const {position,color,normal,surfaceId}=attributes
-    if(!index||!(position instanceof T.BufferAttribute)||!(color instanceof T.BufferAttribute)||
-      !(normal instanceof T.BufferAttribute))throw Error('Expected indexed cab attributes')
-    const a={position,color,normal,surfaceId}
-    const owner:(Part|undefined)[]=[]
-    const shield:Target={faces:[],bounds:new T.Box3()}
-    for(let i=0;i<a.position.count;i++){
-      v.fromBufferAttribute(a.position,i)
-      if(v.y<1.19||v.y>1.55||v.z<tip+.54||v.z>tip+1.2||Math.abs(v.x)>.75)continue
-      if(a.surfaceId&&![3,4].includes(a.surfaceId.getX(i)))continue
-      local.copy(v).sub(origin).applyAxisAngle(x,desk.angle)
-      owner[i]=parts.find(p=>p.contains(local,v,a.surfaceId?.getX(i)))
-    }
-    const used=new Set<number>()
-    for(let i=0;i<index.count;i+=3){
-      const u=index.array[i],p=owner[u]
-      const w=index.array[i+1],t=index.array[i+2]
-      // The lip overhangs the wing consoles. Do not pick through the moulding,
-      // switch bases, or the stationary rubber boot.
-      if(!p){
-        if(a.surfaceId?.getX(u)===3){
-          shield.faces.push([a.position,u,w,t])
-          for(const k of [u,w,t])shield.bounds.expandByPoint(v.fromBufferAttribute(a.position,k))
-        }
-        continue
-      }
-      if(owner[w]!==p||owner[t]!==p)continue
-      p.faces.push([a.position,u,w,t])
-      for(const k of [u,w,t]){
-        if(used.has(k))continue
-        used.add(k)
-        const pos=new T.Vector3().fromBufferAttribute(a.position,k)
-        const color=new T.Vector3().fromBufferAttribute(a.color,k)
-        const normal=new T.Vector3().fromBufferAttribute(a.normal,k)
-        p.vertices.push({a,k,pos,color,normal})
-        p.bounds.expandByPoint(pos)
-      }
-    }
-    if(shield.faces.length)targets.push(shield)
+  const found:Cab[]=[]
+  section.group.traverse(o=>{if(o instanceof Cab)found.push(o)})
+  const [cab]=found
+  return cab&&{
+    parts:cab.parts,
+    pick:(ray:T.Ray)=>cab.pick(ray),
+    // The vehicle moves the lever, for the player and for the timetable alike.
+    update:(part:Part,level:number,value:number)=>cab.set(part,level,part.action==='lever'?part.value:value)
   }
-  const ray=new T.Ray(),inverse=new T.Matrix4(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3()
-  function pick(worldRay:T.Ray):Part|null{
-    ray.copy(worldRay).applyMatrix4(inverse.copy(matrix).invert())
-    let best=Infinity,found:Part|Target|null=null
-    for(const p of targets){
-      if(!('action' in p)&&!found)continue
-      if(!ray.intersectsBox(p.bounds))continue
-      for(const [pos,i,j,k] of p.faces){
-        v.fromBufferAttribute(pos,i)
-        b.fromBufferAttribute(pos,j)
-        c.fromBufferAttribute(pos,k)
-        if(ray.intersectTriangle(v,b,c,false,hit)){
-          const d=hit.distanceToSquared(ray.origin)
-          if(d<best){best=d;found=p}
-        }
-      }
-    }
-    return found&&'action' in found?found:null
-  }
-  function update(p:Part,level:number,value:number){
-    if(p.level===level&&p.value===value)return
-    p.level=level;p.value=value
-    p.bounds.makeEmpty()
-    const angle=-value*.35
-    const ranges=new Map<T.BufferAttribute,{first:number,last:number}>()
-    function write(attribute:T.BufferAttribute,k:number,point:T.Vector3){
-      attribute.setXYZ(k,point.x,point.y,point.z)
-      const span=ranges.get(attribute)
-      if(!span)ranges.set(attribute,{first:k,last:k})
-      else{span.first=Math.min(span.first,k);span.last=Math.max(span.last,k)}
-    }
-    for(const {a,k,pos,color,normal} of p.vertices){
-      v.copy(pos)
-      if(p.travel)v.addScaledVector(p.travel,value)
-      else{
-        v.sub(pivot).applyAxisAngle(x,angle).add(pivot)
-        b.copy(normal).applyAxisAngle(x,angle)
-        write(a.normal,k,b)
-      }
-      p.bounds.expandByPoint(v)
-      write(a.position,k,v)
-      write(a.color,k,b.copy(color).multiplyScalar(1+level*.38))
-    }
-    for(const [attribute,{first,last}] of ranges){
-      attribute.addUpdateRange(first*3,(last-first+1)*3)
-      attribute.needsUpdate=true
-    }
-  }
-  return {parts,pick,update}
 }

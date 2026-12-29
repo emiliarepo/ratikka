@@ -84,11 +84,14 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     const player=stage.fleet.player
     const single=player?.spec?.doubleEnded===false
     const section=game.mode==='drive'&&game.view==='cab'&&!game.paused&&!lens.free&&
-      (!single||player.desk)&&player?.sections.at(!single&&(game.train.direction??1)<0?-1:0)
+      player?.sections.at(!single&&(game.train.direction??1)<0?-1:0)
     if(!player||!section){if(model)clear();return null}
     let next=cache.get(section)
     if(!next){
-      next=player.trainDesk?bind(player.trainDesk):player.desk?bind(player.desk):bind(instruments(section))
+      const desk=player.trainDesk?bind(player.trainDesk):player.desk?bind(player.desk):undefined
+      const own=desk?undefined:instruments(section)
+      next=desk??(own&&bind(own))
+      if(!next)return null
       cache.set(section,next)
     }
     if(model!==next){clear();model=next}

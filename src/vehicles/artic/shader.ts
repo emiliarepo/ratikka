@@ -1,8 +1,7 @@
 import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
-import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
-import {heater,upholstery,pile,moulding,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
+import {heater,upholstery,pile,tread,tramRibs,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -173,31 +172,12 @@ const windowLight=Fn(()=>{
   return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
 })
 const glazingLight=()=>{
-  const old=valmet.greaterThan(.5)
   const p=initialLevel.compact?positionGeometry:place
-  return throughCab(p,daylight,select(old,p.z.add(4.93),p.z.sub(nose)),
-    select(old,.09,.345),select(old,.77,1.08),select(old,2.88,2.55))
+  return throughCab(p,daylight,p.z.add(4.93),float(.09),float(.77),float(2.88))
 }
-// The Valmet surround and controls use the same interpolated vertex light.
-// Share one varying between those branches and the Artic desk.
+// The surround and the controls of the Valmet use the same interpolated vertex light.
 const interpolated=Fn(glazingLight).once()(),detailed=Fn(glazingLight)
 const cabLight=()=>initialLevel.compact?interpolated:detailed()
-const deskLight=Fn(()=>{
-  const p=place,depth=p.z.sub(nose)
-  // The screens sit on a sloping plane. Their bezels cast a short
-  // shadow onto the shelf and catch light from the nearest LCD.
-  const dy=p.y.sub(desk.height),dz=depth.sub(desk.depth)
-  const v=dy.mul(Math.cos(desk.angle)).sub(dz.mul(Math.sin(desk.angle)))
-  const out=dy.mul(Math.sin(desk.angle)).add(dz.mul(Math.cos(desk.angle)))
-  const screenX=abs(p.x).sub(step(desk.step/2,abs(p.x)).mul(desk.step))
-  const screenEdge=length(max(vec2(0),abs(vec2(screenX,v)).sub(vec2(.15,.084))))
-  const spill=smoothstep(.006,.095,screenEdge).oneMinus().mul(smoothstep(.08,.19,abs(out)).oneMinus())
-  const hood=smoothstep(.094,.118,v).mul(one.sub(smoothstep(.113,.129,v)))
-  const shade=one.sub(hood.mul(.84)).mul(smoothstep(-.17,-.05,v).mul(.7).add(.3))
-  const screens=vec3(.13,.74,1.06).mul(spill).mul(daylight.mul(-.87).add(1))
-  return cabLight().mul(shade).add(screens)
-})
-
 // Two diffusers run parallel to the aisle. Integrate their spread across
 // the seats and the arch of the ceiling in the car's own frame.
 const coachLight=Fn(()=>{
@@ -293,45 +273,12 @@ const saloon=seen((sum,light)=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1)))
       sum.assign(mix(sum,rgb.mul(.62).mul(rubber).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
-    if(!initialLevel.compact){
-      const onDesk=surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62)))
-      If(onDesk,()=>{
-        const top=normalWorldGeometry.y.max(0)
-        const glint=smoothstep(.66,.98,top).mul(daylight).mul(smoothstep(.78,1.16,abs(p.x)).oneMinus())
-        sum.mulAssign(.84)
-        sum.addAssign(rgb.mul(deskLight()).mul(moulding))
-        // The curved instrument hood reflects the windscreen, with a
-        // break at each A-pillar. Keep this on the moulding, off the LCDs.
-        const reflected=reflect(positionViewDirection.negate(),normalView)
-        const frame=smoothstep(.55,.93,abs(reflected.x)).oneMinus()
-        const wash=frame.mul(smoothstep(-.1,.69,reflected.y)).mul(glint)
-        // The narrow side windows break up the reflection on curved keys
-        // and the return around the three instrument hoods.
-        const side=abs(reflected.x.add(reflected.y.mul(.17)))
-        const strip=smoothstep(.38,.57,side).mul(one.sub(smoothstep(.64,.82,side)))
-        const shine=strip.mul(smoothstep(-.38,.26,reflected.y)).mul(daylight).mul(grazing.add(.12))
-        sum.addAssign(vec3(.14,.20,.25).mul(shine).mul(moulding))
-        sum.addAssign(vec3(.044,.075,.105).mul(glint).add(vec3(.21,.32,.43).mul(wash)))
-      }).ElseIf(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
-        const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
-        sum.mulAssign(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)))
-        sum.addAssign(rgb.mul(coachLight()))
-      })
-    }
-    // The three screens pick out the rolled lip and the two switch banks.
-    If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62))),()=>{
-      const depth=p.z.sub(nose)
-      const lcd=one.sub(smoothstep(.04,.31,abs(depth.sub(.73))))
-      const halo=cos(p.x.mul(2*Math.PI/desk.step)).mul(.36).add(.64)
-      const upper=smoothstep(1.125,1.205,p.y).mul(one.sub(smoothstep(1.39,1.5,p.y)))
-      const night=one.sub(daylight).mul(upper)
-      const shelf=smoothstep(.06,.8,normalWorldGeometry.y).mul(one.sub(smoothstep(.49,.74,abs(p.x))))
-      sum.addAssign(vec3(.041,.077,.102).mul(halo).mul(lcd).mul(night).mul(shelf))
-      const keys=smoothstep(1.206,1.223,p.y).mul(smoothstep(.93,.99,depth))
-      sum.addAssign(rgb.mul(keys).mul(night).mul(1.28))
-      if(initialLevel.compact)sum.addAssign(rgb.mul(cabLight()))
+    if(!initialLevel.compact)If(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
+      const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
+      sum.mulAssign(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)))
+      sum.addAssign(rgb.mul(coachLight()))
     })
-    // The cab desk has its own windscreen. Seats occlude the sides of
+    // Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.
     If(surface.lessThan(2.5).or(surface.greaterThan(4.5)),()=>{
       const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()

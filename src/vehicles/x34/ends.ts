@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
+import type { Nose } from '../artic/console.js';
 
 export const green = 0x008349,
   yellow = 0xffc239,
@@ -12,22 +13,24 @@ const glass = 0x2c4551;
 const rake = (y: number) => 0.32 + 0.107 * (y - 1.16);
 const bow = (x: number) => 0.156 * x * x;
 
+function face(t: number, y: number, d = 0): T.Vector3Tuple {
+  const turn = Math.max(0, (Math.abs(t) - 1) / 0.4);
+  const x = Math.min(1, Math.abs(t)) + 0.2 * turn * (2 - turn);
+  const depth = y < 1.16 ? Math.max(0.042, 0.32 + (y - 1.16) * 0.8) + Math.max(0, 0.49 - y) * 0.39 : rake(y);
+  const z = depth + bow(x);
+  return [Math.sign(t) * (x * (1 - Math.max(0, y - 3.18) * 0.29) + d * turn), y, z + (1.39 - z) * turn * turn - d * (1 - turn)];
+}
+export const x34Nose: Nose = { at: face, panes: [0.966, 1.102, 1.38], foot: 1.45, side: 1.45, top: 2.64, floor: 0.36 };
+
 // The front crash beam stands proud of the bowed glass. A black waist
 // carries the headlight clusters around the corner into the quarter lights.
 export function end(b: Batch, front: boolean, low: boolean) {
   const dir = front ? 1 : -1;
   const lamp = front ? 'head' : 'tail';
-  function p(t: number, y: number, d = 0): T.Vector3Tuple {
-    const turn = Math.max(0, (Math.abs(t) - 1) / 0.4);
-    const x = Math.min(1, Math.abs(t)) + 0.2 * turn * (2 - turn);
-    const depth = y < 1.16 ? Math.max(0.042, 0.32 + (y - 1.16) * 0.8) + Math.max(0, 0.49 - y) * 0.39 : rake(y);
-    const z = depth + bow(x);
-    return [
-      Math.sign(t) * (x * (1 - Math.max(0, y - 3.18) * 0.29) + d * turn),
-      y,
-      dir * (tip + z + (1.39 - z) * turn * turn - d * (1 - turn)),
-    ];
-  }
+  const p = (t: number, y: number, d = 0): T.Vector3Tuple => {
+    const [x, h, z] = face(t, y, d);
+    return [x, h, dir * (tip + z)];
+  };
   function band(
     color: number,
     y: number,
