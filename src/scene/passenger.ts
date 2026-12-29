@@ -42,10 +42,13 @@ function project(camera:PerspectiveCamera,car:CameraCar,p:Eye,door?:Door){
 
 /** Metres that a passenger at a tram window sits back when the next seat is free. The frame, the poles and the seats around are in the picture then. */
 const BACK=.42
+const windowSeat=({interior:{seats},seat,stock}:Session)=>{
+  const s=seats[seat]
+  return stock!=='sparakoff'&&!isTrain(stock)&&!('fold' in s&&s.fold)&&Math.abs(s.x)>.7
+}
 /** Whether nobody sits where that takes the eye. */
-function roomy({interior:{seats},number,seat,stock}:Session){
+function roomy({interior:{seats},number,seat}:Session){
   const s=seats[seat],next=seat-Math.sign(s.x)
-  if(stock==='sparakoff'||isTrain(stock)||'fold' in s&&s.fold||Math.abs(s.x)<.7)return false
   return !(seats[next]?.section===s.section&&Math.abs(seats[next].z-s.z)<.2&&Math.abs(seats[next].x-s.x)<.6&&occupied(number,next))
 }
 /** How far they turn to the glass from there, in radians. Where a window post would be in the middle of the view, they look past it. */
@@ -58,12 +61,12 @@ function outward({stock,interior:{centres,seats},seat}:Session){
 }
 
 function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
-  const s=g.interior.seats[g.seat],side=Math.sign(s.x),back=roomy(g)?BACK:0
+  const s=g.interior.seats[g.seat],side=Math.sign(s.x),glass=windowSeat(g),back=glass&&roomy(g)?BACK:0
   if(g.stock==='sparakoff'||g.stock==='x34'){
     const {pose}=g.interior,p=pose(null,g.seat)!
     const standing=pose({x:p.x,z:p.z,bearing:0,pitch:0})!
     return {x:p.x-side*back,z:p.z,drop:standing.y-p.y,pitch:p.pitch+pitch,
-      bearing:back?(s.facing===1?0:-Math.PI)+side*s.facing*outward(g)-yaw:-p.yaw-yaw}
+      bearing:glass?(s.facing===1?0:-Math.PI)+side*s.facing*outward(g)-yaw:-p.yaw-yaw}
   }
   const valmet=g.stock==='valmet'
   const native=g.interior.pose(null,g.seat)
