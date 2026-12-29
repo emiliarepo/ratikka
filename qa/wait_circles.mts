@@ -125,6 +125,20 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     if(delay.snapshots)console.log('  HOLD',key,JSON.stringify(delay))
   }
   let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
+  const room=traffic.room
+  let lastAt=-1,lastBy:number|string|undefined
+  Object.assign(traffic,{room:Object.assign(((t,dir)=>{
+    const range=room(t,dir)
+    if(t.key===key&&Math.abs(t.s-game.train.s)<2&&range<60){
+      const by=traffic.blocker(t,dir)
+      if(by!==lastBy||game.clock-lastAt>.9){
+        console.log('  ROOM',key,JSON.stringify([game.clock,t.s,t.speed,range,by,t.uid]))
+        lastAt=game.clock
+        lastBy=by
+      }
+    }
+    return range
+  }) as typeof room,room)})
   const report=reportDelays(game,traffic)
   for(let i=0;game.clock<limit&&game.ride;i++){
     if(!(i%10))loadTiles(city,ground,game.pose.x,game.pose.z)
@@ -137,9 +151,23 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       const behind=Math.max(0,game.clock-run.arrive[stop])
       late=Math.max(late,behind)
       total+=behind
+      console.log('  STATION',key,stop,game.clock.toFixed(1),behind.toFixed(1))
     }
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
+    const [event,cycle,...driving]=[63673,0,1123019138,1548898468,1119896913]
+    if(game.clock>event+31)break
+    if(game.clock>event-55&&game.clock<event+31){
+      const f=traffic.flow,c=f.cars,drivers:Int32Array=f['id']
+      const us=driving.map(id=>{
+        const j=drivers.findIndex((a,k)=>a===id&&c.link[k]>=0)
+        if(j<0)return null
+        const k=c.link[j],pos=f['placed'](j)
+        return [id,k,f['owner'][k],f['source'][k]>=0?f['owner'][f['source'][k]]:-1,c.s[j],c.v[j],...pos,f['pick'][j],f.riderAhead(id),f.delays?.get(id)?.why,f['held'][j],f['owner'][f['before'][j]],f['links'].length[k],f['plans'].get(j)?.turns,f['plans'].get(j)?.start,f['barred'][j],f['turns'][k]?.map((t:number)=>[t,f['owner'][f['goal'][t]],f['tail'][f['goal'][t]],f['claims'].get(t)]),f.delays?.get(id)?.by,f['make'][j],c.half[j],f['ends'](k,c.half[j]),c.ahead[j],Array.from(f['plans'].get(j)?.zones??[]),f['won'][j],f['kind'][k]]
+      })
+      const r=traffic.cycles?.inspect(focus,2000).find((a:{id:number})=>a.id===cycle)
+      console.log('  STEP',key,JSON.stringify([game.clock,us,r]))
+    }
     for(const rider of rows){
       if(rider.kind!=='cycle')continue
       const bike=roadSample(rider).boxes[0]
