@@ -1,5 +1,13 @@
 [
   {
+    "name": "a follower keeps a turn after the driver ahead loses the way out",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.ready(i, k) || !this.crosses(i, rest,",
+    "to": "!this.crosses(i, rest,",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a follower returns a turn when the driver ahead loses the way out"
+  },
+  {
     "name": "a driver waits for room in the queue that needs the driver's own lane",
     "file": "life/traffic/flow/index.js",
     "from": "via < 0 && last >= 0 && turns.length && this.trapped(i, last)",
