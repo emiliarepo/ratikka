@@ -2,7 +2,7 @@ import { footwell, panels } from '../desk/footwell.js';
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import {stockGeometry,type ClassicStock} from '../metro-stock.js'
-import {seatShell} from '../m300/model.js'
+import {seatTrim,seatShell} from '../m300/model.js'
 import {screenCase} from '../metro-screens/index.js'
 import {classicRows} from './geometry.js'
 import {sides,chrome,rubber,charcoal} from './body.js'
@@ -90,7 +90,8 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
   // Keep the slab inside the sloped lower nose and its curved corners.
   const floorFront=front+.06
   box(0x343238,0,1.068,(floorFront+l.partitionZ)/2,3.025,.072,l.partitionZ-floorFront,'glow')
-  box(charcoal,x,l.seatTop-.075,(l.seatZ0+l.seatZ1)/2,.541,.15,.55,'glow')
+  seatTrim(strip,x,(l.seatZ0+l.seatZ1)/2,-1)
+  box(charcoal,x,l.seatTop-.085,(l.seatZ0+l.seatZ1)/2,.541,.13,.55,'glow')
   box(0x29343b,x,1.91,(l.backZ0+l.backZ1)/2,.538,.88,.16,'glow')
   rod(charcoal,[x,1.1,z],[x,1.5,z],.145,'glow')
   const deskZ=z-.744
@@ -125,7 +126,7 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
     box(0x41484c,x+dx,2.133,deskZ+.088,.012,.232,.014,'glow',-.32)
     for(const y of [2.043,2.227]){
       const zz=deskZ+.095-(y-2.133)*.332
-      rod(brass,[x+dx,y,zz],[x+dx,y,zz+.006],.006,'glow')
+      rod(brass,[x+dx,y,zz],[x+dx,y,zz+.006],.006,'glow',6)
     }
   }
   box(modern?0x9ca6a8:0x57534d,x,2.276,deskZ+.018,1.467,.026,.13,'glow')
@@ -155,7 +156,7 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
     const u=x+dx
     for(let n=0;n<3;n++){
       const y=2.178-.053*n,p=deskZ+.092-(y-2.135)*.331
-      rod(brass,[u,y,p],[u,y,p+.01],.021,'glow',14)
+      rod(brass,[u,y,p],[u,y,p+.01],.021,'glow',12)
       rod(colors[(n+j)%5],[u,y,p+.01],[u,y,p+.017],.016,'glow',14)
     }
   }

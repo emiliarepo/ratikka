@@ -137,6 +137,31 @@ export function cabLining({box,rod}:Batch,d:number,back:number,front:number,sill
   }
 }
 
+// The runners sit outside the mat. A dark floor strip under each flange
+// keeps its polished edge visible even in a tunnel.
+export function seatTrim(strip:Batch['strip'],x:number,z:number,dir:number){
+  for(const s of sides){
+    const edge=(u:number,y:number):T.Vector3Tuple[]=>[.56,-.49].map(d=>[x+s*u,y,z+dir*d])
+    const band=(ink:number,u:number,v:number,h:number,k=h)=>strip(ink,edge(u,h),edge(v,k),'glow')
+    band(0x14191c,.276,.374,1.106)
+    band(0x32383d,.293,.308,1.107,1.13)
+    band(0x7f888c,.308,.32,1.13)
+    band(0x171b1f,.32,.341,1.129)
+    band(0x677076,.341,.353,1.13)
+    band(0x252a30,.353,.36,1.13,1.107)
+    // The cushion is just under the eye in portrait. Round the front piping
+    // over the seat pan and inset the seam between the pad and side bolster.
+    const pad=(u:number,h:number):T.Vector3Tuple[]=>[
+      [x+s*u,1.593,z+dir*.276],[x+s*u,h-.006,z+dir*.261],[x+s*u,h,z+dir*.236],[x+s*u,h,z-dir*.205],
+    ]
+    if(s===-dir)strip(0x283344,pad(-.178,1.622),pad(.178,1.622),'glow')
+    strip(0x111921,pad(.178,1.622),pad(.186,1.618),'glow')
+    strip(0x647075,pad(.186,1.618),pad(.189,1.624),'glow')
+    strip(0x354153,pad(.189,1.624),pad(.241,1.625),'glow')
+    strip(0x202935,pad(.241,1.625),pad(.27,1.61),'glow')
+  }
+}
+
 function cab(kit: Batch, d: number, near: boolean) {
   const {box,rod,strip,grid}=kit;
   // The inset screen leans inwards above the lamp apron.
@@ -251,14 +276,14 @@ function cab(kit: Batch, d: number, near: boolean) {
     box(0x101214,-d*x,2.138,d*10.378,.01,.238,.012,'glow',d*.32);
     for(const y of [2.035,2.236]){
       const z=10.372+(y-2.138)*.331;
-      rod(rail,[-d*x,y,d*z],[-d*x,y,d*(z-.009)],.005,'glow',8);
+      rod(rail,[-d*x,y,d*z],[-d*x,y,d*(z-.009)],.005,'glow',7);
     }
   }
   const yellow=0xe6b829,red=0xbe2921;
   for(const [i,tint] of [red,yellow,yellow,red,yellow,yellow,hood,yellow,hood].entries()){
     const x=-d*(.231+i%3*.083),y=2.21-Math.floor(i/3)*.07,z=10.371+(y-2.138)*.331;
-    rod(rail,[x,y,d*z],[x,y,d*(z-.018)],.023,'glow',16);
-    rod(tint,[x,y,d*(z-.018)],[x,y,d*(z-.023)],.018,'glow',16);
+    rod(rail,[x,y,d*z],[x,y,d*(z-.018)],.023,'glow',14);
+    rod(tint,[x,y,d*(z-.018)],[x,y,d*(z-.023)],.018,'glow',14);
     box(0xa6a59b,x,y-.029,d*(z-.019),.04,.002,.003,'glow');
   }
   for(const [i,tint] of [0xe8ecdb,0x68b145,red,yellow].entries())
@@ -267,6 +292,7 @@ function cab(kit: Batch, d: number, near: boolean) {
     rod(rail,[-d*x,2.11,d*10.36],[-d*x,2.11,d*10.349],.033,'glow',16);
     rod(tint,[-d*x,2.11,d*10.349],[-d*x,2.11,d*10.309],.025,'glow',16);
   }
+  seatTrim(strip,0,d*9.23,d);
   box(0x1e2022,d*.277,2.023,d*10.063,.767,.008,.345,'glow');
   for(const x of [.641,.476,.152,-.089])box(trim,d*x,2.029,d*10.06,.002,.002,.305,'glow');
   for(const z of [9.908,10.212])box(trim,d*.277,2.029,d*z,.73,.002,.002,'glow');
@@ -294,7 +320,7 @@ function cab(kit: Batch, d: number, near: boolean) {
   box(0x11151c,-d*.598,2.101,d*10.066,.073,.018,.062,'glow');
   rod(0xe4aa37,[d*.61,1.956,d*9.769],[-d*.12,1.956,d*9.769],.017,'glow',12);
   for(const x of [.61,-.12])rod(0xe4aa37,[d*x,1.956,d*9.769],[d*x,1.981,d*9.81],.017,'glow');
-  box(0x1d2125,0,1.55,d*9.23,.54,.15,.55,'glow');
+  box(0x1d2125,0,1.54,d*9.23,.54,.13,.55,'glow');
   box(0x252930,0,1.91,d*8.95,.55,.88,.16,'glow');
   rod(rubber,[-d*.96,1.91,d*10.981],[d*.31,1.838,d*10.98],.017);
   rod(rubber,[d*.31,1.838,d*10.98],[d*.863,1.79,d*10.98],.012);
