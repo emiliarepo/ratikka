@@ -98,18 +98,23 @@ function platformFixture(side:-1|1){
   return {track,bases,meshes,move}
 }
 
-for(const side of [-1,1] as const)test(`platform on side ${side} faces the lamps along the entire boarding edge`,()=>{
+for(const side of [-1,1] as const)test(`platform on side ${side} faces the lamps and has a pale stone warning strip`,()=>{
   const {track,move}=platformFixture(side)
   move(400)
   const island=track.stops.getObjectByName('island Test')
   assert.ok(island instanceof Mesh&&island.geometry instanceof BufferGeometry)
   const p=island.geometry.getAttribute('position'),n=island.geometry.getAttribute('normal')
-  let tops=0
+  const c=island.geometry.getAttribute('color')
+  let strip=0
   for(let i=0;i<p.count;i++)if(Math.abs(n.getY(i))>.9){
     assert.ok(n.getY(i)>0)
-    tops++
+    const inset=Math.abs(p.getZ(i))-1.35
+    if(inset>.23&&inset<.52&&p.getY(i)>.275){
+      assert.ok(c.getZ(i)>.55&&Math.abs(c.getX(i)-c.getZ(i))<.1,'pale stone in daylight')
+      strip++
+    }
   }
-  assert.ok(tops>0)
+  assert.ok(strip>0)
 })
 
 test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=>{

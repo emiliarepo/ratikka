@@ -161,10 +161,10 @@ function platformMesh(d:TrackPlatform){
     band(.033,.21,0,0,i%3?0xe0dcd2:0xd9d5cf)
     band(.21,.231,0,0,0x756d62)
     if(i>1&&i<n-2){
-      band(.231,.242,0,.006,0xb79a5e)
-      band(.242,.509,.006,.006,0xe3c37c,true)
-      band(.509,.52,.006,0,0xae9156)
-    }else band(.231,.52,0,0,0xd1c4a4)
+      band(.231,.242,0,.006,0xaca99f)
+      band(.242,.509,.006,.006,0xe2dfd7,true)
+      band(.509,.52,.006,0,0xa7a49d)
+    }else band(.231,.52,0,0,0xd1cfc7)
     band(.52,.56,0,0,0xb2aba0)
     const concrete=i%3?0xb5afa5:0xb8b3a8
     const mark=(l:number,r:number)=>{
