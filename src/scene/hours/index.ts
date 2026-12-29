@@ -15,7 +15,7 @@ import {Film,films} from './film.js'
 import {DAY,LENGTH,Pace,TURN} from './pace.js'
 import {lanes} from './roads.js'
 import {Runs} from './runs.js'
-import {compose,Way} from './way.js'
+import {compose,Way,type View} from './way.js'
 import {around} from './window.js'
 
 import type {SkyTime} from '../../render/weather.js'
@@ -25,8 +25,8 @@ import type {Stage} from '../stage.js'
 export interface DayPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&Pick<SkyTime,'season'|'weather'>&{volume:number;effects?:number;muted:boolean}}
 type Settings=Parameters<Bird['update']>[3]
 
-/** Seconds that the picture takes to get home when the player has seen enough. */
-const HOME=2.2
+/** Seconds that the picture takes to get home when the player has seen enough, and the part of the way that it flies then. */
+const HOME=2.5,DESCENT=17
 /** The speed of time at which the first vehicle turns into a streak, and how much later the last one does. */
 const BLUR=14,LATE=12
 const smooth=(x:number)=>{const t=clamp(x,0,1);return t*t*(3-2*t)}
@@ -59,7 +59,7 @@ export class Day extends Bird {
   private gone=0
   /** The timetable at the moment when the journey stopped. */
   private first?:Map<string,ReturnType<Stage['table']['at']>[number]>
-  private homeward?:{at:number;to:number;since:number}
+  private homeward?:{at:number;to:number;since:number;passed:number;from:View}
   private readonly size=new Vector2()
   private readonly over=new AbortController()
   private rest=0
@@ -158,20 +158,32 @@ export class Day extends Bird {
   override scroll(){}
   override update(lens:Parameters<Bird['update']>[0],dt:number,_:Parameters<Bird['update']>[2],settings:Settings){
     this.advance(dt,settings)
-    const v=this.way.at(this.t),{shift,lean,near}=this.from,{eye}=lens
+    const {seen,v}=this.view(),{shift,lean,near}=this.from,{eye}=lens
     // The tilt and the crop of the seat go as the camera leaves it.
-    const held=1-smooth((this.t<LENGTH/2?this.t:LENGTH-this.t)/1.6)
+    const held=1-smooth((seen<LENGTH/2?seen:LENGTH-seen)/1.6)
     eye.position.set(v.x,v.y,v.z)
     eye.rotation.set(v.pitch,-v.yaw,0,'YXZ')
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
-    this.hours.aboard=this.from.inside&&!this.way.outside(this.t)
+    this.hours.aboard=this.from.inside&&!this.way.outside(seen)
     lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
+  }
+  /** Where the camera is, and the moment of its way that belongs to that. */
+  private view():{seen:number;v:View}{
+    const {way,homeward:home}=this
+    if(!home||this.t===home.to)return {seen:this.t,v:way.at(this.t)}
+    // Whoever has seen enough falls straight home, in one turn, whatever the hour does meanwhile.
+    const {from,to,passed}=home,near=to?Math.max(home.at,LENGTH-DESCENT):Math.min(home.at,DESCENT)
+    const seen=near+(to-near)*passed,v=way.at(seen),start=way.at(near),end=way.at(to),left=1-smooth(passed*2.5)
+    for(const k of ['x','y','z'] as const)v[k]+=(from[k]-start[k])*left
+    for(const k of ['yaw','pitch','fov'] as const)v[k]=from[k]+(end[k]-from[k])*passed
+    return {seen,v}
   }
   private advance(dt:number,{reduced}:Settings){
     const {pace,homeward:home}=this,before=this.gone
     if(home){
       home.since+=dt
-      this.t=home.at+(home.to-home.at)*smooth(reduced?1:home.since/HOME)
+      home.passed=smooth(reduced?1:home.since/HOME)
+      this.t=home.at+(home.to-home.at)*home.passed
     }else this.t=Math.min(LENGTH,this.t+dt)
     const {t}=this,gone=this.gone=pace.at(t),rate=dt>0?Math.abs(gone-before)/dt:0
     if(!this.made){
@@ -233,7 +245,7 @@ export class Day extends Bird {
       return void node?.setAttribute('aria-pressed',String(this.reel.wanted))
     }
     // Whatever else is pressed, the camera falls home.
-    if(['day','bird','photo','escape'].includes(a)&&!this.homeward)this.homeward={at:this.t,to:this.t<LENGTH/4?0:LENGTH,since:0}
+    if(['day','bird','photo','escape'].includes(a)&&!this.homeward)this.homeward={at:this.t,to:this.t<LENGTH/4?0:LENGTH,since:0,passed:0,from:this.view().v}
   }
   override async leave(action:string){
     const {stage}=this.player,{x,y,z}=this.from.position,whole=action==='day'
