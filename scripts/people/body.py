@@ -1,0 +1,307 @@
+"""Rest pose in millimetres, using the same joint locations as the street rig."""
+from math import cos, sin, pi
+
+from sculpt import Mesh, bell, lerp, ramp, section
+
+
+# Ground to hip, shoulder, bent ankle and chin, arm angle in the bind pose.
+HIP, SHOULDER, ANKLE, CHIN, SPREAD = 961, 1362, 90, 1483, .3
+# Height, half width, depth in front, depth behind, change in half width.
+TORSO = [
+    (874, 174, 123, 137, 8), (918, 174, 124, 134, 5), (970, 165, 121, 123, 0),
+    (1010, 157, 121, 114, -8), (1070, 151, 124, 107, -18), (1135, 151, 123, 110, -19),
+    (1190, 159, 128, 119, -19), (1250, 171, 135, 125, -17), (1290, 180, 130, 123, -19),
+    (1340, 178, 113, 118, -21), (1380, 164, 95, 106, -22), (1410, 142, 80, 95, -19),
+    (1428, 118, 72, 85, -15), (1444, 90, 63, 77, -10), (1453, 70, 56, 67, -8)
+]
+LEVELS = [874, 878, 884, 900, 906, 918, 937, 963, 991, 1024, 1054, 1093, 1138, 1182, 1227,
+          1250, 1272, 1293, 1316, 1340, 1360, 1380, 1398, 1410, 1420, 1428, 1440, 1453]
+
+
+def jumper(s, z, angle):
+    f, mass = s.feminine, s.weight
+    width, front, back, cut = section(TORSO, z)
+    a = abs((angle+pi) % (2*pi)-pi)
+    u, v = sin(angle), cos(angle)
+    chest = bell(z, 1260, 64)*bell(a, .55, .4)
+    waist = bell(z, 1050, 143)
+    shoulder = ramp(z, 1330, 1453)
+    # A knit sweater hangs away from the abdomen. The ribbed hem brings
+    # the material back in, leaving loose diagonal folds above the hips.
+    folds = 7*bell(z, 921+13*cos(3*angle), 14) - 5*bell(z, 942+22*sin(2*angle), 12)
+    folds += 4*sin(11*angle+z*.007)*bell(z, 1040, 133)
+    folds += 5*bell(z, 1160+90*a, 12)*bell(a, .89, .6)
+    folds -= 4*bell(z, 1178+90*a, 12)*bell(a, .89, .6)
+    folds += 2.8*sin(10*angle+1.8)*bell(z, 1230, 121)
+    folds += 4*bell(z, 878, 4)-4*bell(z, 905, 5)
+    x = u*(width+cut*f+mass*(11+24*waist)+folds)
+    d = v*((front if v > 0 else back)-12*f+mass*(12+19*waist)+folds)
+    d += 24*f*chest + 20*mass*waist*max(0, v)**3
+    d += shoulder*20 - 6*bell(a, pi, .16)*bell(z, 1270, 135)
+    return x, d, z - max(0, v)**2*shoulder*44 + 5*sin(2*angle+.7)*bell(z, 889, 76)
+
+
+def arm(s, side, travel, lateral, depth):
+    joint = 153-21*s.feminine
+    return (side*(joint+sin(SPREAD)*travel+cos(SPREAD)*lateral),
+            depth, SHOULDER-cos(SPREAD)*travel+sin(SPREAD)*lateral)
+
+
+# Distance below the shoulder, half width, depth in front, depth behind.
+SLEEVE = [(108, 61, 69, 67), (167, 58, 65, 60), (215, 54, 60, 56),
+          (261, 51, 53, 53), (311, 49, 49, 56), (359, 52, 55, 53),
+          (414, 49, 53, 48), (500, 42, 48, 42), (528, 42, 46, 40),
+          (540, 36, 39, 38), (566, 34, 39, 36)]
+
+
+def sleeve(mesh, s, side, rim):
+    mesh.mark(f'sleeve {side}')
+    n = len(rim)
+    f = s.feminine
+    # The armhole is nearly vertical. Its upper edge goes over the deltoid
+    # and turns down into the sleeve. The underside runs into the armpit.
+    edge = [mesh.vertices[v] for v in rim]
+    for travel in [14, 28, 44, 60, 79, 96, 108, 137, 165, 190, 218, 243, 264, 278,
+                   291, 301, 312, 324, 336, 351, 372, 398, 432, 469, 493, 508, 522,
+                   532, 539, 544, 559, 565, 566]:
+        row = []
+        for i in range(n):
+            angle = 2*pi*i/n
+            u, v = sin(angle), cos(angle)
+            width, front, back = section(SLEEVE, max(108, travel))
+            fullness = (1-.11*f+.14*s.weight)
+            # Cloth bunches in the elbow crease and sags just above the cuff.
+            fold = 4.5*sin((travel+14*u)/5.7)*bell(travel, 307, 36)*max(0, v)
+            fold += 3.7*sin((travel-13*v)/6)*bell(travel, 510, 25)
+            fold += 2.8*cos(6*angle+travel*.018)*bell(travel, 420, 116)
+            fold += (3*bell(travel, 534, 6)-2*bell(travel, 541, 3))
+            if travel == 566:
+                fold -= 9
+            p = arm(s, side, travel, u*(width*fullness+fold),
+                    v*((front if v > 0 else back)*fullness+fold))
+            if travel < 108:
+                t = travel/108
+                x, y, z = edge[i]
+                dome = sin(pi*t)*ramp(u, -.8, 1)
+                p = (lerp(x, p[0], t)+side*29*dome, lerp(-y, p[1], t)+10*v*sin(pi*t),
+                     lerp(z, p[2], t)+(17-3*f)*dome)
+            row.append(mesh.point(*p))
+        mesh.join(row, rim, True, side < 0)
+        rim = row
+
+
+def sweater(s):
+    mesh = Mesh()
+    mesh.mark('sweater')
+    rows = []
+    n = 40
+    low, high = LEVELS.index(1250), LEVELS.index(1410)
+    for j, z in enumerate(LEVELS):
+        row = {}
+        for i in range(n):
+            offset = abs((i % 20)-10)
+            if low < j < high and offset < 4:
+                continue
+            row[i] = mesh.point(*jumper(s, z, i*2*pi/n))
+        if j:
+            for i in range(n):
+                if low < j <= high and 6 <= i % 20 < 14:
+                    continue
+                a, b = i, (i+1) % n
+                mesh.join([rows[-1][a], rows[-1][b]], [row[a], row[b]])
+        rows.append(row)
+    for side in (-1, 1):
+        # Around the armhole, starting in front at the height of the shoulder.
+        mid = (low+high)//2
+        path = [(6, j) for j in range(mid, high)] + [(i, high) for i in range(6, 14)]
+        path += [(14, j) for j in range(high, low, -1)] + [(i, low) for i in range(14, 6, -1)]
+        path += [(6, j) for j in range(low, mid)]
+        sleeve(mesh, s, side, [rows[j][side*i % n] for i, j in path])
+    mesh.mark('collar')
+    rim = list(rows[-1].values())
+    for lift, inset in [(2, 1), (12, .95), (15, .92), (13, .78), (1, .7)]:
+        row = []
+        for i in range(n):
+            x, d, z = jumper(s, 1453, i*2*pi/n)
+            row.append(mesh.point(x*inset, 20+(d-20)*inset, z+lift))
+        mesh.join(rim, row, True)
+        rim = row
+    return mesh
+
+
+# Each trouser leg meets one half of the waistband. Both inseams end on
+# the same eight edges under the pelvis, so the two legs cannot part there.
+TROUSERS = [
+    (90, 46, 56, 49), (137, 48, 56, 50), (198, 47, 51, 49), (257, 49, 50, 55),
+    (320, 55, 53, 65), (386, 59, 57, 74), (454, 59, 62, 68), (490, 60, 67, 63),
+    (521, 60, 70, 61), (570, 63, 74, 65), (640, 72, 81, 77), (730, 81, 94, 88),
+    (817, 86, 102, 98)
+]
+
+
+def trousers(s):
+    mesh = Mesh()
+    mesh.mark('seat')
+    f, weight = s.feminine, s.weight
+    last = None
+    for z, width, front, back in [(853, 179, 105, 121), (885, 182, 112, 132), (918, 178, 113, 127),
+                                  (947, 172, 112, 121), (980, 161, 111, 112), (1006, 149, 109, 105)]:
+        row = []
+        for i in range(32):
+            a = i*pi/16
+            u, v = sin(a), cos(a)
+            seat = bell(z, 890, 49)
+            x = (width+f*(10*seat-3)+weight*16)*u
+            d = (front if v > 0 else back)*v
+            d += v*(weight*16+6*seat) + 10*bell(u, 0, .13)*max(0, -v)*seat
+            d -= 7*bell(u, 0, .13)*max(0, v)*seat
+            row.append(mesh.point(x, d, z+11*u*u*seat))
+        if last:
+            mesh.join(last, row, True)
+        else:
+            pelvis = row
+        last = row
+    saddle = [mesh.point(0, -123*cos(pi*i/8), 853-45*sin(pi*i/8)) for i in range(1, 8)]
+    for side in (-1, 1):
+        mesh.mark(f'leg {side}')
+        rim = [pelvis[(side*i) % 32] for i in range(17)] + saddle
+        edge = [mesh.vertices[v] for v in rim]
+        for z in [817, 787, 756, 730, 692, 650, 612, 582, 556, 537, 522, 509, 495, 481, 462,
+                  439, 414, 384, 356, 319, 284, 252, 220, 196, 179, 162, 151, 139, 128, 116,
+                  108, 99, 95, 92, 90]:
+            row = []
+            for i in range(24):
+                a = 2*pi*(i-2)/24
+                u, v = sin(a), cos(a)
+                width, front, back = section(TROUSERS, z)
+                # Inside of the knee, patella and the higher outside of the calf.
+                fold = 4*bell(z, 518, 23)*max(0, v)**3
+                fold += 4*bell(z, 553, 32)*bell(u, -.72, .4)
+                fold += 5*bell(z, 354+22*u, 55)*max(0, -v)
+                fold += 4*sin((z+17*u)*.137)*bell(z, 501, 51)*max(0, -v)
+                fold += 4.5*sin((z+18*u+11*v)*.16)*bell(z, 141, 37)
+                fold += 2.2*cos(7*a+.006*z)*bell(z, 260, 167)
+                if z == 90:
+                    fold -= 7
+                change = 1 + .11*weight - .06*f
+                off = 92 - 7*bell(z, 515, 105) + 5*bell(z, 250, 170)
+                x = side*max(.8, off+u*(width*change+fold))
+                d = v*((front if v > 0 else back)*change+fold)
+                d += 11*bell(z, 536, 121)
+                y = z+6*bell(z, 104, 35)*v
+                if z > 730:
+                    p, q, r = edge[i]
+                    t = ramp(z, 738, 861)
+                    x, d, y = lerp(x, p, t), lerp(d, -q, t), lerp(y, r-16, t)
+                row.append(mesh.point(x, d, y))
+            mesh.join(row, rim, True, side < 0)
+            rim = row
+    return mesh
+
+
+def hands(s):
+    mesh = Mesh()
+    scale = lerp(1.02, .91, s.feminine)
+    for side in (-1, 1):
+        def tube(name, rings, sides):
+            mesh.mark(f'{name} {side}')
+            last = None
+            for travel, outward, forward, wide, deep in rings:
+                row = []
+                for i in range(sides):
+                    a = 2*pi*i/sides
+                    u, v = sin(a), cos(a)
+                    x = outward+wide*u
+                    d = forward+deep*v
+                    if name == 'palm':
+                        x -= 7*v*v*bell(travel, 61, 43)
+                        x += 2.2*bell(v, .1, .32)*max(0, -u)
+                    row.append(mesh.point(*arm(s, side, 577+travel*scale, x*scale, d*scale)))
+                if last:
+                    mesh.join(row, last, True, side < 0)
+                else:
+                    cap = mesh.point(*arm(s, side, 577+(travel-3)*scale, outward*scale, forward*scale))
+                    mesh.cap(row, cap, side < 0)
+                last = row
+            cap = mesh.point(*arm(s, side, 577+(travel+2)*scale, outward*scale, forward*scale))
+            mesh.cap(row, cap, side > 0)
+
+        tube('palm', [
+            (-29, 0, 0, 26, 34), (-14, 0, 0, 24, 32), (-3, 0, 0, 22, 30),
+            (6, 0, 0, 21, 31), (16, 0, 0, 21, 35), (27, 0, 1, 22, 40),
+            (39, 0, 1, 21, 43), (55, 1, 0, 18, 45), (67, 1, 0, 17, 44),
+            (76, 1, 1, 16, 43), (82, 0, 2, 13, 39), (87, -2, 4, 9, 32)
+        ], 20)
+        tube('thumb', [
+            (17, -8, 24, 14, 12), (26, -13, 31, 15, 14), (39, -18, 38, 14, 14),
+            (55, -22, 44, 13, 12), (65, -24, 49, 12, 12), (71, -24, 50, 11, 11),
+            (79, -25, 52, 11, 11), (90, -26, 54, 10, 10), (98, -27, 55, 9, 9),
+            (103, -27, 55, 6, 6), (105, -27, 55, 3, 3)
+        ], 12)
+        for k, (depth, root, length, radius) in enumerate([(31, 77, 76, 10), (10, 79, 83, 10),
+                                                           (-11, 76, 78, 9.5), (-30, 71, 66, 8.6)]):
+            rings = []
+            for t, r in [(0, 1), (.12, 1), (.26, .92), (.39, .89), (.46, .97), (.53, .88),
+                         (.67, .81), (.72, .86), (.81, .78), (.92, .74), (.97, .58), (1, .27)]:
+                curl = (6+2*k)*t + (19+4*k)*max(0, t-.39) + 10*max(0, t-.72)
+                x = 1 - 5*(depth/31)**2 - curl
+                rings.append((root+t*length, x, depth*(1+.12*t), radius*r*1.1, radius*r))
+            tube(f'finger{k}', rings, 10)
+    return mesh
+
+
+def shoes(s):
+    mesh = Mesh()
+    scale = 1-.092*s.feminine
+    for side in [-1, 1]:
+        mesh.mark(f'shoe {side}')
+        last = None
+        # Horizontal sections from outsole to ankle. The toe spring lifts
+        # the front edge clear of the ground, ahead of the ball of the foot.
+        for h, toe, heel, radius in [
+            (0, 196, 64, 50), (3, 201, 67, 54), (7, 203, 68, 55), (13, 204, 68, 55),
+            (18, 204, 67, 55), (21, 202, 67, 54), (22, 198, 63, 51), (26, 197, 62, 51),
+            (35, 198, 61, 52), (43, 195, 59, 51), (50, 188, 58, 49), (56, 175, 57, 48),
+            (62, 140, 56, 46), (70, 114, 55, 43), (82, 91, 54, 41), (92, 75, 52, 40),
+            (99, 64, 50, 39), (103, 56, 48, 37), (105, 50, 45, 35), (103, 43, 40, 31),
+            (112, 42, 39, 30), (150, 43, 39, 32)
+        ]:
+            row = []
+            for i in range(28):
+                a = pi*i/14
+                t = (1+cos(a))*.5
+                d = lerp(-heel, toe, t)
+                spring = 12*ramp(d, 125, 210)
+                width = radius*(1-.18*bell(d, 36, 44)-.09*bell(d, -20, 33))
+                u = sin(a)
+                x = (1 if u >= 0 else -1)*abs(u)**.59*width - 7*ramp(d, 153, 200)
+                row.append(mesh.point(side*(92+x*scale), d*scale, h+spring))
+            if last:
+                mesh.join(last, row, True, side < 0)
+            else:
+                mesh.cap(row, mesh.point(side*92, 70, 0), side > 0)
+            last = row
+    return mesh
+
+
+def scarf(s):
+    mesh = Mesh()
+    mesh.mark('scarf')
+    last = None
+    for height, width, depth, roll in [(1394, 77, 92, 0), (1390, 96, 116, 1),
+                                       (1404, 106, 122, 1), (1418, 102, 116, .8),
+                                       (1421, 97, 112, .4), (1429, 99, 114, .3),
+                                       (1444, 98, 115, .2), (1456, 90, 102, 0),
+                                       (1461, 83, 97, -.3), (1458, 73, 82, -.3),
+                                       (1435, 58, 69, -.3)]:
+        row = []
+        for i in range(32):
+            a = i*pi/16
+            front = max(0, cos(a))
+            sag = 13*sin(a+.7)*roll+4*sin(3*a+.3)+front*front*19
+            x = sin(a)*(width-7*s.feminine+5*s.weight)
+            row.append(mesh.point(x, cos(a)*depth+6, height-sag))
+        if last:
+            mesh.join(last, row, True)
+        last = row
+    return mesh

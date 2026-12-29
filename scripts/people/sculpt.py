@@ -82,18 +82,18 @@ Z = [0, 4, 10, 17, 23, 28, 33, 37, 40, 43, 45, 46.5, 47.5, 48.5, 50, 53,
 NOSE = [
     (62,    0,   0,   0,   0,   0,   0,    0),
     (67,  1.4,   1,  .4,  .3,  .4,   0,    0),
-    (70,    5, 3.6, 1.7, 2.1, 2.3,  .6,  -.4),
-    (72.5, 10, 7.5, 3.5, 4.1, 6.9, 2.5,  -.5),
-    (75, 16.8, 14.4, 9.5, 9.9,  11, 5.2,  -.5),
-    (77, 20.5,  19,  15,  14,  13, 6.8,  -.4),
-    (80, 22.8,  22,  18,  15,  12, 6.8,  -.2),
-    (84, 22.6,  21,  17,  12, 8.3, 4.4,   .2),
+    (70,  2.5, 2.1, 1.3, 1.6, 2.1,  .6,  -.4),
+    (72.5, 7,  5.2, 3.2, 4.1, 6.2, 2.3,  -.5),
+    (75, 12.5, 11, 7.2, 8.5,  10, 4.9,  -.5),
+    (77, 17.5, 16.3, 12, 11, 11.6, 6.3,  -.4),
+    (80, 21.3, 20.4, 16, 11.8, 10.1, 5.7,  -.2),
+    (84, 22.4, 21.5, 17, 10, 6.7, 3.7,   .2),
     (89,   19,  18,  14, 8.1, 4.7, 2.6,   .5),
     (95,   16,  15,  11, 6.4, 3.4, 1.7,   .5),
     (101,  13,  12, 8.8, 5.2, 2.8, 1.5,   .4),
-    (106,  11,  10, 7.3,   4,   2,   1,   .3),
-    (111, 8.5, 7.8, 5.8,   3, 1.5,  .8,   .2),
-    (116, 6.5, 5.9, 4.3, 2.6, 1.5,  .7,   .2),
+    (106,  11, 9.5, 6.1, 3.3, 1.8,   1,   .3),
+    (111, 8.5, 6.9, 4.1, 2.4, 1.4,  .8,   .2),
+    (116, 6.5,   5,   3, 1.9, 1.2,  .6,   .2),
     (121, 5.1, 4.5,   3, 1.6,  .8,  .4,    0),
     (126, 3.5,   3,   2,   1,  .4,  .2,    0),
     (130, 1.5, 1.2,  .8,  .4,  .2,   0,    0),
@@ -148,7 +148,7 @@ def skin(s, x, h):
         # Tilt the base under the alae. The nostril is a shallow recess in
         # the underside and its rim continues to the outer wing.
         z += 1.9*f*bell(a, 0, 10)*bell(h, 80, 11)
-        z -= .6*bell(a, 0, 4.5)*bell(h, 71, 5)
+        z += .6*bell(a, 0, 4.5)*bell(h, 71, 5)
         z += 1.1*bell(a, 9, 4.8)*bell(h, 73, 3.7)
         z -= .85*bell(a, 15, 3.9)*bell(h, 76, 4)
     d -= (.8+2.7*age)*bell(a, 20+.35*(70-h), 3+age)*bell(h, 61, 17)
@@ -189,10 +189,14 @@ def skull(mesh, s):
         rear = []
         for i in range(1, 14):
             angle = pi*i/14
-            mastoid = 45*(1-ramp(h, 0, 135))
+            mastoid = 32*(1-ramp(h, 0, 123))
             x = width*cos(angle)
             x *= 1-.22*ramp(-back*sin(angle), 2, 36)*(1-ramp(h, 23, 74))
-            rear.append(mesh.point(x, back*sin(angle), z+mastoid*sin(angle)**1.4))
+            height = z+mastoid*sin(angle)**1.4
+            # Blend the occiput into the nape at the level of the earlobe.
+            nape = section([(0, 42), (44, 58), (67, 69), (78, 76), (94, 88),
+                            (109, 99), (124, 105), (140, 108)], height)[0]
+            rear.append(mesh.point(x, max(back, -nape)*sin(angle), height))
         band = list(row.values())+rear
         if j == 0:
             # Continue the submental plane to the throat, behind the chin.
@@ -333,7 +337,7 @@ def neck(s):
         (-92, 137, -38, 84), (-85, 125, -36, 78), (-78, 116, -34, 73), (-67, 97, -31, 69),
         (-55, 77, -28, 63), (-40, 63, -25, 56), (-25, 55, -22, 52),
         (-10, 51, -19, 49), (5, 48, -16, 48), (22, 47, -14, 48),
-        (37, 53, -9, 51), (55, 55, -8, 54), (77, 54, -8, 51), (99, 47, -8, 42)
+        (37, 53, -9, 51), (55, 55, -8, 50), (77, 54, -8, 49), (99, 47, -8, 42)
     ]:
         ring = []
         for i in range(48):
@@ -342,13 +346,13 @@ def neck(s):
             muscle = bell(a, lerp(.16, 1.74, ramp(z, -91, 64)), .22)*bell(z, -16, 80)
             throat = bell(a, 0, .34)*bell(z, -29, 16)
             clavicle = 10*bell(z, -90+16*sin(2*a), 8)*ramp(a, .04, .52)*(1-ramp(a, 1.22, 1.8))
-            swell = (8-1.4*s.feminine)*muscle + (4-3*s.feminine)*throat + clavicle
+            swell = (6-1.4*s.feminine)*muscle + (2-s.feminine)*throat + clavicle
             size = 1 - .125*s.feminine + .12*s.weight
             x = sin(angle)*(width*size+swell)
             d = centre + cos(angle)*(depth*size+swell)
             d -= ramp(a, 1.6, 2.9)*(9+8*ramp(z, -50, 50))
-            d += ramp(z, -60, 2)*bell(a, 0, .85)*7
-            d -= 4*bell(a, .04, .18)*bell(z, -96, 14)
+            d += ramp(z, -64, 15)*bell(a, 0, .85)*6
+            d -= 2*bell(a, .04, .18)*bell(z, -96, 14)
             d -= 6*bell(a, .75, .24)*bell(z, -60, 10)
             ring.append(mesh.point(x, d, z+15*(1-ramp(z, -84, 21))))
         if last:
