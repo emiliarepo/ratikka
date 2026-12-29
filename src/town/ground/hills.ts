@@ -2,7 +2,7 @@ import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBuf
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {burning} from '../../render/lit-windows.js'
-import {number,steady} from '../../render/gpu/nodes.js'
+import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
@@ -60,7 +60,8 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
   const width=Math.ceil(land.columns/4),height=Math.ceil(land.rows/4)
   const relief=land.regional?new DataTexture(land.hills,width,height,RGFormat):new DataTexture(land.hills,side,side)
   relief.needsUpdate=true
-  const radius=number(),wood=varyingProperty('float','forestCover')
+  /** The place that the real houses and the detailed ground stand around, and how far. */
+  const middle=pair(),radius=number(),wood=varyingProperty('float','forestCover')
   const m=new MeshBasicNodeMaterial({side:DoubleSide})
   m.positionNode=Fn(()=>{
     const offset=positionLocal.xz.div(step)
@@ -73,11 +74,11 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
     const delta=abs(sample.zw.sub(page.add(128)))
     const here=land.regional?sample.x.greaterThan(0):max(delta.x,delta.y).lessThan(.5)
     const xz=cell.mul(step),d=length(xz.sub(cameraPosition.xz)).toVar()
-    const cover=smoothstep(radius.sub(90),radius.add(140),d)
+    const out=length(xz.sub(middle)).toVar(),cover=smoothstep(radius.sub(90),radius.add(140),out)
     wood.assign((land.regional?select(sample.y.lessThan(128),sample.y.div(14).min(1),0):sample.y.div(255)).mul(cover))
     const rise=smoothstep(1200,2600,d).mul(8)
     const y=sample.x.mul(.5).sub(8).add(wood.mul(rise))
-    const base=mix(float(-12),y,smoothstep(radius.sub(490),radius.sub(120),d))
+    const base=mix(float(-12),y,smoothstep(radius.sub(490),radius.sub(120),out))
     return vec3(xz.x,select(here,base,-12),xz.y)
   })()
   const {coverage,horizonMap,patchSize}=terrain
@@ -108,12 +109,15 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
     return piece
   })
   group.add(...pieces)
-  const blocks=districts(land,width,height,radius,u)
+  const blocks=districts(land,width,height,middle,radius,u)
   group.add(...blocks.pieces)
   let seen=0
   return {mesh:group,
-    /** Call for each picture with the place of the eye. */
-    follow(x:number,z:number){for(const piece of pieces)piece.centre(x,z)},
+    /** Call for each picture with the place of the eye, and the one that the city stands around if that is another. */
+    follow(x:number,z:number,around={x,z}){
+      middle.value.set(around.x,around.z)
+      for(const piece of pieces)piece.centre(x,z)
+    },
     update(reach:number,x:number,z:number){
     if(radius.value!==reach)omitCentre(reach)
     radius.value=reach
@@ -127,7 +131,7 @@ const MOST=40000
 
 /** One roof per occupied cell, using its tallest building. The survey
  * takes over again before the eye can distinguish individual windows. */
-function districts(land:FarGround,width:number,height:number,radius:ReturnType<typeof number>,u:Sky){
+function districts(land:FarGround,width:number,height:number,middle:ReturnType<typeof pair>,radius:ReturnType<typeof number>,u:Sky){
   const step=land.step*4,data=land.hills,[west,north]=land.bounds
   // Each strip has a solid foot and a broken top. Adjacent strips overlap
   // across a wood. A roof uses the same vertices with a straight top, and two more behind it.
@@ -146,7 +150,7 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
     const tree=block.w.lessThan(0)
     const nearTree=block.w.lessThan(-64)
-    const show=smoothstep(radius.sub(75),radius.add(90),d).mul(smoothstep(select(nearTree,1740,4300),select(nearTree,2040,5000),d).oneMinus())
+    const show=smoothstep(radius.sub(75),radius.add(90),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,4300),select(nearTree,2040,5000),d).oneMinus())
     // The roof goes on above the front, from one to two.
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
     size.assign(vec2(select(tree,seed.mul(11).add(20),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))

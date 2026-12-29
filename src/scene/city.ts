@@ -595,8 +595,8 @@ export class CityView {
   }
   /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
   private layHills(){
-    const {coarse}=this.lod(),own=this.level.tiles.coarse
-    this.hills.update(this.heart?clamp(Math.floor(this.horizon.reach/100)*100,own,coarse):coarse,this.origin.x,this.origin.z)
+    const {coarse,radius}=this.lod()
+    this.hills.update(this.heart?clamp(Math.floor(this.horizon.reach/100)*100,radius,coarse):coarse,this.origin.x,this.origin.z)
   }
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
@@ -1047,7 +1047,7 @@ export class CityView {
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
-    this.hills.follow(p.x,p.z)
+    this.hills.follow(p.x,p.z,at)
     this.skyline.update(ctx)
     if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)
