@@ -9,7 +9,7 @@ import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
-import {Batch,paint} from '../web/render/mesh.js'
+import {Batch,paint,type Point} from '../web/render/mesh.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 
 // City checks unpack the city in web/city.
@@ -39,6 +39,28 @@ function world(){
 }
 let built:ReturnType<typeof world>|undefined
 const stations=()=>built??=world()
+
+test('walkers go around the lift tower at Kera and the walls and fittings at Pasila',{skip},()=>{
+  const {ground,open}=stations(),c=Math.cos(.233),s=Math.sin(.233)
+  const pasila=(u:number,v:number,y=31.94):Point=>[-700+u*c+v*s,y,-3133-u*s+v*c]
+  function walk([x,y,z]:Point,[u,,v]:Point){
+    open(x,z)
+    const p={x,y,z},n=Math.ceil(Math.hypot(u-x,v-z)/.04)
+    for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
+    return true
+  }
+  const through:string[]=[]
+  const blocked=(name:string,a:Point,b:Point)=>{if(walk(a,b))through.push(name)}
+  blocked('Kera tower post',[-10462.94,26.9,-5240.99],[-10462.17,26.9,-5242.05])
+  assert.ok(walk([-10462.14,26.9,-5240.99],[-10461.37,26.9,-5242.05]))
+  blocked('lockers by tracks 9–11',pasila(-15.6,-120.45),pasila(-15,-120.45))
+  blocked('shop column',pasila(56.48,-105.65),pasila(56.48,-104.79))
+  blocked('ramp wall',pasila(25,-350,21.2),pasila(26.64,-350,21.2))
+  blocked('underpass wall',pasila(23,-369.4,18),pasila(23,-368.63,18))
+  const bottom=pasila(25,-371.8,18),top=pasila(25,-330,24.65)
+  assert.ok(walk(bottom,top)&&walk(top,bottom))
+  assert.deepEqual(through,[])
+})
 
 /** The lifts as they are drawn: the two leaves of every landing door show its floor and its side. */
 function drawnLifts(root:Group){
