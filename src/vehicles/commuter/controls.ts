@@ -169,40 +169,81 @@ function sm4(kit:CabKit,desk:Desk){
   flat(-.3,.845,()=>gooseneck(kit,[-.012,-.03,.13]))
 }
 
-/** What the two newest types share on the shelf: the receiver, twelve small keys, the microphone, and the controller with its keys on the right. */
-function shelf(kit:CabKit,desk:Desk){
-  const {flat}=desk
+/** Lit keys side by side on a black plate, a row at a time. */
+function field(kit:CabKit,rows:readonly (readonly (readonly [colour:number,mark?:Mark])[])[]){
+  const across=rows[0].length,down=rows.length
+  kit.use(BLACK,SMOOTH,.3)
+  kit.block(across*.036+.008,down*.033+.008,.003,.001,.004)
+  for(const [j,row] of rows.entries())for(const [i,[colour,mark]] of row.entries())
+    kit.on([(i-(across-1)/2)*.036,((down-1)/2-j)*.033,.003],0,()=>tile(kit,colour,mark,.028,.024,.45))
+}
+/** The broad padded rest for the arm. */
+function cushion(kit:CabKit,w:number,h:number){
+  kit.use(BLACK,RUBBER,.6)
+  kit.slab(w,h,.045,[[0,0,.5],[0,.012,.9],[.004,.021],[.013,.027]])
+}
+
+/** After two photographs of the desk: a red readout between small keys, lit keys on both sides of the speedometer, two air gauges over two narrow meters, a
+ * screen beside two fields of keys, and the controller in a broad padded rest with its keys behind it. */
+function sm5(kit:CabKit,desk:Desk){
+  const {on,flat}=desk
+  for(const [i,mark] of (['OVET','SEIS','AJO','R'] as const).entries())on(-.206,.212-i*.041,()=>tile(kit,i<3?RED:AMBER,mark,.034,.022,i===2?.9:.4))
+  for(const [i,mark] of (['!','△','MG','P'] as const).entries())on(.018,.212-i*.041,()=>tile(kit,i%3?RED:AMBER,mark,.034,.022,i===3?.9:.4))
+  // The keys of the train protection unit, beside its readout.
+  on(.006,.034,()=>{
+    kit.use(BLACK,SMOOTH)
+    kit.block(.112,.044,.005,.0014,.004)
+    for(const [i,colour] of [RED,GREEN,WHITE,AMBER].entries())kit.on([-.043+i%2*.018,.009-Math.floor(i/2)*.018,.005],0,()=>tile(kit,colour,undefined,.013,.011,.7))
+    kit.use(BLACK,SMOOTH)
+    kit.print(.022,0,.058,.038,.0056,legend.keypad)
+  })
+  on(-.47,.055,()=>tile(kit,RED,'SOS',.036,.024,.6))
+  on(-.42,.055,()=>tile(kit,WHITE,'R',.036,.024))
+  on(-.36,.055,()=>speaker(kit,.05))
+  on(.652,.183,()=>field(kit,[[[AMBER,'P'],[AMBER,'V'],[AMBER,'!']],[[WHITE,'O'],[AMBER,'A'],[WHITE,'L']],[[GREEN,'S'],[RED,'T'],[WHITE,'K']]]))
+  on(.634,.065,()=>field(kit,[[[AMBER,'△'],[WHITE,'M']],[[AMBER,'MG'],[AMBER,'1']],[[RED,'↔'],[AMBER,'2']]]))
+  on(.75,.21,()=>tile(kit,GREEN,'3',.028,.024,.7))
+  on(.75,.13,()=>selector(kit,.4,.019))
+  for(const [u,turn] of [[.722,-.5],[.778,.3]] as const)on(u,.06,()=>selector(kit,turn,.0125))
+  // The left half of the shelf: the receiver, the keys, a rest, and a plate with a knob over four keys.
   flat(-.53,.965,()=>handset(kit,[-.05,-.05,-.02]))
   flat(-.375,.95,()=>keyBlock(kit))
   pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
   flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
-  rests(kit,desk,[-.37],1.062,.13,.09)
-  flat(.19,.9,()=>reverser(kit))
-  flat(.29,1,()=>{
-    quadrant(kit,.1,.2)
-    controller(kit)
+  flat(-.385,1.057,()=>cushion(kit,.2,.1))
+  flat(-.18,1.01,()=>{
+    kit.use(0x35393b,GRAINED,.4)
+    kit.block(.1,.15,.003,.001,.006)
+    kit.on([0,.04,.003],0,()=>knob(kit,-.5,.018))
+    for(const [i,colour] of [GREEN,RED,RED,WHITE].entries())kit.on([-.02+i%2*.04,-.015-Math.floor(i/2)*.032,.003],0,()=>tile(kit,colour,undefined,.03,.024))
   })
-  pair(kit,desk,.4,.93,[undefined,WHITE,'I'],[undefined,RED,'I'])
-  flat(.485,.97,()=>emergency(kit))
-  rests(kit,desk,[.47],1.066,.13,.08)
+  flat(-.025,.985,()=>sheet(kit,.14,.17))
+  // The right half: the controller, and behind it the reverser, a small lever, the lock with its blue tag, three keys and the emergency button.
+  flat(.3,1.02,()=>{
+    cushion(kit,.25,.16)
+    kit.on([0,0,.027],0,()=>{
+      kit.use(SEAL,RUBBER)
+      kit.block(.024,.13,.0016,.0006,.008)
+      kit.use(WHITE,SMOOTH)
+      kit.on([.024,.008,0],0,()=>kit.block(.012,.105,.0014,.0004))
+      kit.use(RED,LAMP,.4)
+      kit.on([.024,-.053,0],0,()=>kit.block(.012,.014,.0016,.0004))
+      controller(kit)
+    })
+  })
+  flat(.15,.895,()=>reverser(kit))
+  flat(.215,.9,()=>paddles(kit,[-.3]))
+  flat(.275,.9,()=>{
+    lock(kit)
+    kit.use(BLUE,SMOOTH)
+    kit.on([.012,-.016,0],0,()=>kit.block(.026,.016,.004,.001,.003))
+  })
+  for(const [i,colour] of [DARK,YELLOW,RED].entries())flat(.345+i*.05,.91+i*.018,()=>tile(kit,colour,undefined,.034,.026,.6))
+  flat(.505,.995,()=>emergency(kit))
 }
 
-/** No photograph from the seat was found. The layout is the one that the game always had. */
-function sm5(kit:CabKit,desk:Desk){
-  const {on,flat}=desk
-  for(const [i,mark] of (['OVET','SEIS','AJO','R'] as const).entries())on(-.206,.212-i*.041,()=>tile(kit,[GREEN,RED,GREEN,AMBER][i],mark,.034,.022,.5))
-  for(const [i,mark] of (['!','△','MG','P'] as const).entries())on(.018,.212-i*.041,()=>tile(kit,[RED,YELLOW,AMBER,WHITE][i],mark,.034,.022,.5))
-  on(-.47,.055,()=>tile(kit,RED,'SOS',.036,.024,.6))
-  on(-.42,.055,()=>tile(kit,WHITE,'R',.036,.024))
-  on(-.36,.055,()=>speaker(kit,.05))
-  const marks:readonly Mark[]=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3']
-  for(const [i,mark] of marks.entries())on(.665+i%3*.04,.218-Math.floor(i/3)*.041,()=>tile(kit,[YELLOW,WHITE,GREEN,RED][(i%3+Math.floor(i/3))%4],mark,.031,.024,.45))
-  for(const [h,turn] of [[.19,.4],[.09,-.5]] as const)on(.82,h,()=>selector(kit,turn,.018))
-  shelf(kit,desk)
-  flat(0,.985,()=>sheet(kit,.14,.17))
-}
-
-/** No photograph from the seat was found either. The blue shelf with its screens is the one that the game always had. */
+/** After the maker's photographs of the same cab for other railways: monitors in black frames with keys, and round lit buttons in steel rings on the
+ * shelf. The blue shelf and the number of the screens are the game's own. */
 function sm7(kit:CabKit,desk:Desk){
   const {on,flat}=desk
   on(.72,.135,()=>{
@@ -214,14 +255,26 @@ function sm7(kit:CabKit,desk:Desk){
     })
   })
   for(let i=-3;i<=3;i++)flat(i*.036,.875,()=>tile(kit,i?DARK:YELLOW,undefined,.03,.026,i?.1:.8))
-  shelf(kit,desk)
-  flat(.045,1,()=>sheet(kit,.12,.14))
+  flat(-.53,.965,()=>handset(kit,[-.05,-.05,-.02]))
+  flat(-.375,.95,()=>keyBlock(kit))
+  pair(kit,desk,-.262,.915,['bell',AMBER,'I'],['doors',GREEN,'II'])
+  flat(-.205,.865,()=>gooseneck(kit,[.03,-.1,.085]))
+  rests(kit,desk,[-.37],1.062,.13,.09)
+  for(const [x,z,colour] of [[-.172,.945,YELLOW],[-.172,.995,RED],[-.172,1.045,YELLOW],[-.228,1.02,AMBER]] as const)flat(x,z,()=>ringed(kit,colour,.0135,.8,METAL))
   flat(-.09,1,()=>{
-    kit.use(BLUE,LAMP,.5)
-    ringed(kit,BLUE,.0125)
+    ringed(kit,BLUE,.0125,.5,METAL)
     kit.use(0x2c4468,ENAMEL)
     word(kit,0,-.027,'VIRVE',.032)
   })
+  flat(.045,1,()=>sheet(kit,.12,.14))
+  flat(.19,.9,()=>reverser(kit))
+  flat(.29,1,()=>{
+    quadrant(kit,.1,.2)
+    controller(kit)
+  })
+  pair(kit,desk,.4,.93,[undefined,WHITE,'I'],[undefined,RED,'I'])
+  flat(.485,.97,()=>emergency(kit))
+  rests(kit,desk,[.47],1.066,.13,.08)
 }
 const layouts:Record<TrainStock,(kit:CabKit,desk:Desk)=>void>={sm2,sm4,sm5,sm7}
 /** The instruments of a train in their frames, and all the switches of its desk. */

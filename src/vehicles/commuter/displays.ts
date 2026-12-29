@@ -103,18 +103,22 @@ const sm5:readonly Instrument[]=[
     text(s.nextStop||'—',192,128,58,white,356,'center',600)
     text(s.metres+' m',192,222,64,amber,340,'center',600)
   }},
-  {u:-.425,h:.17,w:.17,size:[312,176],keys:[0x596065,8,0],paint({rect,text},s){
+  {u:-.432,h:.17,w:.17,size:[312,176],keys:[0x596065,8,0],paint({rect,text},s){
     rect(0,0,312,176,'#16212a')
     text('LINJA   '+s.line,156,36,27,white,290,'center')
     text(s.time,156,94,58,green,290,'center',600)
     rect(16,110,280,1.5,'#3c4a52')
     text(s.nextStop||'—',156,152,34,white,284,'center')
   }},
-  {u:-.262,h:.135,w:.055,size:[88,304],paint({rect,text},s){
-    rect(0,0,88,304,black)
-    text('JKV',44,32,27,white,80,'center')
-    text(s.limit||'—',44,86,46,s.over?red:amber,84,'center',700)
-    for(let i=0;i<13;i++)rect(10,106+i*15,68,10,12-i<Math.ceil(s.kph/16)?red:'#421a1c')
+  // A red readout between two columns of small keys.
+  {u:-.27,h:.135,w:.074,size:[118,304],paint({rect,text},s){
+    rect(0,0,118,304,black)
+    for(const x of [5,97])for(let i=0;i<9;i++)rect(x,44+i*28,16,18,i%3?'#5d1c1a':'#8a2620')
+    text('JKV',59,32,26,white,80,'center')
+    rect(27,42,64,252,'#2a0d0c')
+    text(s.limit||'—',59,86,40,s.over?white:'#ff5a40',60,'center',700)
+    text(s.time.slice(0,5),59,116,21,'#ff5a40',58,'center')
+    for(let i=0;i<10;i++)rect(33,130+i*16,52,10,9-i<Math.ceil(s.kph/20)?red:'#4d1a18')
   }},
   {u:-.095,h:.148,w:.165,size:[256,256],dial:[[128,128,118]],paint(pen,s){
     pen.rect(0,0,256,256,black)
@@ -136,12 +140,11 @@ const sm5:readonly Instrument[]=[
       for(let j=0;j<10;j++)rect(22+i*112,128-j*10,68,7,j<on?i?amber:green:dim)
     }
   }},
-  {u:-.075,h:.034,w:.25,size:[400,48],paint({rect,text,ring},s){
-    rect(0,0,400,48,black)
-    text(state(s),16,36,34,s.open?amber:green,260,'left',600)
-    for(let i=0;i<3;i++)ring(300+i*36,24,5,0,2*Math.PI,10,i===1?amber:dim)
+  {u:-.135,h:.034,w:.15,size:[240,48],paint({rect,text},s){
+    rect(0,0,240,48,black)
+    text(state(s),120,36,32,s.open?amber:green,228,'center',600)
   }},
-  {u:.475,h:.135,w:.24,size:[440,264],keys:[0x596065,10,6],paint(pen,s){
+  {u:.45,h:.135,w:.22,size:[440,264],keys:[0x596065,10,6],paint(pen,s){
     const {rect,text}=pen
     rect(0,0,440,264,'#c7d4d7')
     text('JUNAN TILA',220,42,26,black,400,'center')
