@@ -2,7 +2,8 @@ import {cabKit,CLOTH,GRAINED,SMOOTH,STEEL} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose} from '../desk/console.js'
 import {BLACK,GREY,METAL,cup,handset,ignition,key,knob,lever,mushroom,round,slip} from '../desk/fittings.js'
 import {legend} from '../desk/legends.js'
-import {cabMesh,type Opening} from '../desk/trim.js'
+import {cabMesh} from '../desk/trim.js'
+import type {Opening} from '../desk/light.js'
 
 /** The cab of an Artic. It ends at `back`, in metres from the tip. */
 export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hood'>,back:number){

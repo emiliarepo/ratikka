@@ -43,5 +43,5 @@ export function sm2Cab(){
     kit.on([-.4,1.75,front(.22,1.75,.058)[2]],0,()=>slip(kit,.062,.037,legend.slip))
   })
   oldWings(kit,desk)
-  return cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek+ASIDE,1.57,.77]})
+  return cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:[desk.cheek,1.57,.77],aside:ASIDE})
 }

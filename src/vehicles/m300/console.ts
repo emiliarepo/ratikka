@@ -46,5 +46,5 @@ export function metroCab(stock:MetroStock){
   kit.on([cab.cabX,0,(cab.seatZ0+cab.seatZ1)/2-tip-1.5],0,()=>seat(kit,nose.floor))
   if(stock==='M100')kit.on([cab.cabX,0,0],0,()=>chrome(kit,metroPanel))
   wings(kit,desk)
-  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek+Math.abs(cab.cabX),1.57,.77]})
+  return cabMesh(kit,{rake:slope,bow:0,width:half,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77],aside:cab.cabX})
 }

@@ -20,8 +20,9 @@ const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.
 export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
   readonly parts:Part[]
   private time?:number
-  constructor(geometry:T.BufferGeometry,material:T.Material,private readonly controls:CabKit['controls']){
+  constructor(geometry:T.BufferGeometry,material:T.Material,private readonly controls:CabKit['controls'],private readonly pane?:T.Mesh){
     super(geometry,material)
+    if(pane)this.add(pane)
     this.name='Cab interior'
     this.renderOrder=-3
     this.parts=controls.map(control=>{
@@ -45,7 +46,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
   }
   /** The other end of the tram. */
   twin(){
-    return new Cab(this.geometry,this.material,this.controls)
+    return new Cab(this.geometry,this.material,this.controls,this.pane?.clone())
   }
   /** The control under a ray in the world, unless something else on the desk covers it. */
   pick(worldRay:T.Ray):Part|null{

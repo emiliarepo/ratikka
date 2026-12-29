@@ -4,7 +4,7 @@ import {floorBelow,reflectFloor,drawReflection,spread,type PolishedHall} from '.
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {windowSun,shopPlane,mirrorNormal,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {streetSun,windowSun,shopPlane,mirrorNormal,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import type {ShopLight} from '../optics/lamps.js'
 import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
@@ -152,9 +152,14 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     return result
   }
 
+  const noShadow=streetSun.map.value
   function update(ctx:Frame,quality:Level['rainlight']=1,defer=false,pedestrians?:readonly T.Object3D[]){
     tick++
     windowSun.value=sky.u.sunBright.value*(1-sky.u.mist.value)
+    const {shadow}=sky.sun,depth=shadow.map?.depthTexture,known=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
+    streetSun.map.value=known?depth:noShadow
+    streetSun.clip.value=shadow.matrix
+    streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}

@@ -140,7 +140,8 @@ export function valmetCab(){
   for(const [x,y] of lamps)kit.on(onBoard(x+64,y+36.5,0),-fascia.lean,()=>
     kit.slab(.0735,.0445,.005,[[0,0,.5],[0,.0066],[.0008,.0078],[.0034,.008],[.004,.0066]],true))
   for(const side of [1,-1])lining(kit,side)
-  const cab=cabMesh(kit,{rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[fascia.half+.02,1.8,.44]})
+  const cab=cabMesh(kit,{rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[fascia.half+.02,1.8,.44],
+    blade:{x:-.087,y:1.68,radius:0,from:.314,to:1.064,most:.85}})
   cab.position.z=tip
   return cab
 }
