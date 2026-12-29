@@ -67,6 +67,28 @@ test('walkers go around the lift tower at Kera and the walls and fittings at Pas
   assert.deepEqual(through,[])
 })
 
+test('the sloping handrails at Pohjois-Haaga keep walkers on the stairs and leave both landings open',{skip},()=>{
+  const s=.393,c=Math.sqrt(1-s*s)
+  for(const side of [-1,1]){
+    const at=(across:number,along:number,y:number):Point=>{
+      const r=side*10.6+across
+      return [-3453.93+c*r+s*along,y,-6747.62+s*r-c*along]
+    }
+    const foot=at(0,.4,22.94),head=at(0,16,28.81)
+    assert.ok(walk(foot,head)&&walk(head,foot))
+    assert.ok(walk(head,at(-side*1.9,16,28.81)))
+    for(const edge of [-1,1]){
+      assert.ok(walk(foot,at(edge*1.9,.4,22.94)))
+      assert.ok(!walk(at(edge*.9,1.2,22.94),at(edge*1.9,1.2,22.94)))
+    }
+  }
+})
+
+test('there is room to turn between consecutive flights at Kera',{skip},()=>{
+  assert.ok(walk([-10452.45,27.334,-5209.525],[-10453.507,27.334,-5209.113]))
+  assert.ok(walk([-10454.12,33.755,-5213.805],[-10455.176,33.755,-5213.393]))
+})
+
 test('walkers keep clear of the stair frames and can pass between the legs under the stairs',{skip},()=>{
   assert.ok(!walk([-7234.43,9.42,-5514.46],[-7233.38,9.42,-5514.33]),'Leppävaara stair frame')
   assert.ok(!walk([-7222.79,9.4,-5516.7],[-7222.93,9.4,-5515.57]),'Leppävaara support')
