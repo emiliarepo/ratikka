@@ -1,7 +1,7 @@
 import {BLOCK,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
 import {Bird,Event,Water} from './nature.js'
 import {Breath,Steps,Talk} from './people.js'
-import {EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
+import {EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
 import {Hall,Shell,cabin,street} from './room.js'
 import {Tram} from './tram.js'
@@ -102,7 +102,7 @@ export class Engine{
   private readonly openLeft=new Float32Array(BLOCK)
   private readonly openRight=new Float32Array(BLOCK)
   private readonly nowhere=new Float32Array(BLOCK)
-  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,wiper:-1}
+  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,wiper:-1,sweep:1}
   private readonly ear:readonly [Low,Low]
   private volume=0
   private heard=1e-4
@@ -170,10 +170,17 @@ export class Engine{
       else if(what===FOOT)this.slots[a]?.foot(b,c,d,w[W.rain])
       else if(what===OWN_FOOT)this.shoes.land(b,c,d,w[W.rain])
       else if(what===TRAM_BELL)this.bell()
+      else if(what===NOTCH)this.notch(a)
       else if(what===BIKE_BELL){if(a<0)this.bike.bell();else this.slots[a]?.ring()}
     }
   }
   private readonly running=new Float64Array(TRAMS).fill(NaN)
+  /** The middle holds the lever fast, and the ends stop it. */
+  private notch(at:number){
+    const {hits,noise}=this,firm=at===0?1:.5,f=noise.between(.92,1.08)
+    hits.add({hz:1500*f,q:2.4,level:db(66)*firm*noise.between(.8,1.1),seconds:.03,attack:.0012})
+    hits.add({hz:(at?430:310)*f,end:260,level:db(63)*firm,seconds:.05,attack:.002})
+  }
   private bell(){
     if(this.moves[0])this.trams[0].bell()
     else for(const [hz,level,seconds] of [[712,1,2.8],[1093,.6,1.9],[1851,.4,1.1]])this.hits.add({hz,level:db(82)*level,seconds,attack:.001})
@@ -253,6 +260,7 @@ export class Engine{
     air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.speed=w[W.speed]
     air.inside=Math.round(w[W.inside])
     air.wiper=this.wiper
+    air.sweep=this.now[W.sweep]
     if(this.wiper>=0)this.wiper+=dt
     weather.open(air)
     hall.to(w[W.tail],w[W.dull])

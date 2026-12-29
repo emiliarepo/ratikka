@@ -1,7 +1,7 @@
 import {BLOCK,Band,Low,ease} from './dsp.js'
 import {WALLS,WALL_AT} from './packet.js'
 
-const SOUND=343,HEAD=.0875
+const SOUND=343,HEAD=.0875,JUMP=6
 /** One sound at a place. What it says now is heard once it has travelled here, which also bends the pitch of whatever passes. */
 export class Voice{
   /** What comes straight here, before anybody turns it to a side. */
@@ -15,6 +15,7 @@ export class Voice{
   private near=NaN
   private nearer=0
   private lag=0
+  private last=0
   private loud=0
   private readonly air:Band
   private readonly shade:readonly [Low,Low]
@@ -36,18 +37,21 @@ export class Voice{
   reset(){
     this.line.fill(0)
     this.near=NaN
-    this.loud=0
+    this.loud=this.last=0
     this.filtered=0
     for(const w of this.walls){w.lag=NaN;w.loud=0}
   }
   /** `turned` puts it to its side here, and otherwise the browser does that with `straight`. */
-  run(input:Float32Array,left:Float32Array,right:Float32Array,echoLeft:Float32Array,echoRight:Float32Array,send:Float32Array,now:ArrayLike<number>,echoes:number,wanted:boolean,turned:boolean,spread:number,open:number){
+  run(input:Float32Array,left:Float32Array,right:Float32Array,echoLeft:Float32Array,echoRight:Float32Array,send:Float32Array,now:ArrayLike<number>,echoes:number,sounds:boolean,turned:boolean,spread:number,open:number){
     const {line,mask,rate,straight}=this,dt=BLOCK/rate,most=mask-BLOCK-4
-    for(let i=0;i<BLOCK;i++)line[this.at+i&mask]=input[i]
+    // Whoever falls silent at once leaves a step in the air, so the last sample fades.
+    for(let i=0;i<BLOCK;i++)line[this.at+i&mask]=this.last=sounds?input[i]:this.last*.985
     const {x,y,z}=this,far=Math.sqrt(x*x+y*y+z*z)
-    if(!(Math.abs(far-this.near)<30)){this.near=this.nearer=far;this.lag=Math.min(most,far/SOUND*rate);this.loud=0}
-    const k=ease(dt,.035)
-    this.near+=(far-this.near)*k
+    // Nothing in a street jumps this far. The view changed, so the sound ends here and begins again over there.
+    const jumps=!(Math.abs(far-this.near)<JUMP)
+    if(jumps&&!(this.loud>1e-4)){this.near=this.nearer=far;this.lag=Math.min(most,far/SOUND*rate);this.shown=0}
+    const wanted=sounds&&!(Math.abs(far-this.near)>=JUMP),k=ease(dt,.035)
+    if(wanted)this.near+=(far-this.near)*k
     this.nearer+=(this.near-this.nearer)*k
     const lag=Math.min(most,Math.max(2,this.nearer/SOUND*rate)),from=this.lag
     this.lag=lag

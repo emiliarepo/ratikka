@@ -1,6 +1,6 @@
 import type {Hit} from './engine/dsp.js'
 
-export type Antic='whistle'|'ticket'|'launch'|'splash'|'thump'|'sweep'|'sand'|'radio'|'engine'|'warning'|'loyly'|'gull'|'tap'|'gulp'
+export type Antic='whistle'|'ticket'|'launch'|'splash'|'thump'|'sweep'|'sand'|'radio'|'engine'|'warning'|'loyly'|'gull'|'tap'|'gulp'|'key'
 
 const tone=(hz:number,level:number,seconds:number,delay=0,end=hz,attack=.004):Hit=>({hz,level,seconds,delay,end,attack})
 /** A band of noise. */
@@ -25,6 +25,8 @@ export function antic(kind:Antic,seconds:number,random:()=>number):Hit[]{
   if(kind==='gull')return [[0,.62,1130],[.68,.3,1390],[1.02,.27,1370],[1.33,.27,1330],[1.66,.3,1260],[2.02,.34,1160]].flatMap(([at,long,top])=>
     [tone(top*.8,.12,long,at,top,.05),tone(top*1.6,.05,long*.9,at,top*2,.05),rush(top*2.4,.16,long*.7,at,3.2,top*2.9,.04)])
   if(kind==='tap')return [0,.21,.34].flatMap(at=>[tone(1900,.13,.05,at,1500),rush(3700,.3,.035,at,1.4)])
+  // A key of the desk goes down and comes up again.
+  if(kind==='key')return [0,.11+random()*.03].flatMap((at,i)=>[rush(1900-i*350,.05,.022,at,2,1500,.0012),tone(520+random()*60,.016,.03,at,380,.002)])
   if(kind==='gulp')return [tone(240,.24,.2,0,105,.02),tone(160,.2,.24,.24,330,.03)]
   return [...Array.from({length:Math.ceil(seconds*5)},(_,i)=>rush(2300+random()*500,.3,.17,i*.2,.8,1500,.05)),rush(210,.12,seconds,0,2.5,90,.1)]
 }

@@ -27,6 +27,7 @@ export class Steps{
   private readonly grains:Float64Array
   private n=0
   private scuffs=new Float64Array(8)
+  private side=1
   constructor(private readonly rate:number,private readonly noise:Noise,private readonly most=90){
     this.heel=new Modes(rate,3)
     this.shoe=new Modes(rate,3)
@@ -41,13 +42,14 @@ export class Steps{
   land(floor:number,run:number,force=1,wet=0){
     const c=contacts[floors[floor]],{noise}=this,f=force*(1+.8*run)*noise.between(.8,1.15),roll=.105*(1-.65*run)*noise.between(.85,1.15)
     this.heel.set([[88+noise.next()*9,3,1],[166+noise.next()*18,3.4,.6]])
-    const ring=c.ring*noise.between(.9,1.12)
+    // One shoe is more worn than the other, and nobody walks like a clock.
+    const ring=c.ring*noise.between(.9,1.12)*(1+.07*(this.side=-this.side)),late=noise.share()*.022
     this.shoe.set([[ring,5,1],[ring*2.37,7,.45],[ring*.46,4,.5]])
-    this.thuds.add(0,c.heel*f,.011)
-    this.thuds.add(roll,.5*c.heel*f,.013)
-    this.knocks.add(.001,c.knock*f,.0011)
-    this.knocks.add(roll,.42*c.knock*f,.0014)
-    this.scuff(roll,.075,c.sole*f*(1+.5*wet))
+    this.thuds.add(late,c.heel*f,.011)
+    this.thuds.add(late+roll,.5*c.heel*f,.013)
+    this.knocks.add(late+.001,c.knock*f*noise.between(.6,1.1),.0011)
+    this.knocks.add(late+roll,.42*c.knock*f*noise.between(.4,1.3),.0014)
+    this.scuff(late+roll,.075,c.sole*f*(1+.5*wet))
     this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f)
     const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet))
     for(let i=0;i<count&&this.n<this.most;i++){

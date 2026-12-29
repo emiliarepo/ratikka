@@ -1,6 +1,6 @@
 import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
-import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {wheels} from './engine/road.js'
 import {machines} from './engine/tram.js'
@@ -31,6 +31,9 @@ export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,br
   })
 }
 
+/** Clicks of the lever from its middle to either end. */
+const NOTCHES=5
+
 /** Puts one step of the game into a row of numbers, and gives every sound a place among the few that there are. */
 export class Packer{
   readonly packet=new Float32Array(PACKET)
@@ -41,6 +44,8 @@ export class Packer{
   private readonly random=seeded(612)
   private named=0
   private effort=0
+  private lever=0
+  private notch=0
   private hits=0
   private count=0
   private readonly rank:{sound:Placed;loud:number}[]=[]
@@ -83,8 +88,17 @@ export class Packer{
       ids[at]=id
     }
   }
+  /** The lever before the driver follows the effort as a hand would push it, and clicks from notch to notch. */
+  private handle(own:Placed|undefined,step:number){
+    if(!own||!step)return
+    this.lever+=((own.brake?-own.brake:own.power??0)-this.lever)*(1-Math.exp(-step/.11))
+    // Whoever rests between two notches stays in the one before.
+    if(Math.abs(this.lever*NOTCHES-this.notch)<.7)return
+    this.notch=Math.round(this.lever*NOTCHES)
+    this.event(NOTCH,this.notch)
+  }
   pack(frame:SoundFrame):Float32Array{
-    const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',time=0,volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
+    const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
     const inside=view==='cab'?2:view==='saloon'?1:0,walk=view==='walk',step=dt>0&&dt<.5?dt:0,shell=shellOf(view,doors)
     const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
     packet.fill(0)
@@ -100,7 +114,9 @@ export class Packer{
     packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)
     packet[W.leaves]=room.leaves
     packet[W.speed]=inside?speed:cycling?.speed??0
-    packet[W.wiper]=view==='cab'&&(weather==='rain'||weather==='snow')?time%(weather==='rain'?1.65:2.55):-1
+    const wiper=view==='cab'?frame.wiper:undefined
+    packet[W.wiper]=wiper?.at??-1
+    packet[W.sweep]=wiper?.sweep??1
     packet[W.tail]=room.tail
     packet[W.echo]=room.echo*(1-.45*snow)
     packet[W.dull]=room.dull*(1-.4*snow)
@@ -118,6 +134,7 @@ export class Packer{
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
     for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    this.handle(view==='cab'?placed.find(sound=>sound.machine===0&&!sound.other):undefined,step)
     this.place(placed)
     for(let i=0;i<this.voices;i++){
       const sound=this.held[i],o=VOICE_AT+i*VOICE

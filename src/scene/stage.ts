@@ -1526,7 +1526,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
       work:yard.sound(),train:farTrains.sound}),
       rave,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      lying:lying.value,city:dry?.2:trafficBed})
+      lying:lying.value,city:dry?.2:trafficBed,wiper:optics.wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   resize()

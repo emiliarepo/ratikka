@@ -86,6 +86,7 @@ class Truck{
   private readonly knocks:Knocks
   private readonly smooth:Low
   private readonly hum:Low
+  private readonly chip:Band
   private readonly rough:Drift
   private readonly patch:Drift
   private readonly steel:Band
@@ -101,6 +102,7 @@ class Truck{
     this.knocks=new Knocks(rate,24)
     this.smooth=new Low(rate)
     this.hum=new Low(rate,40)
+    this.chip=new Band(rate)
     this.rough=new Drift(noise,1)
     this.patch=new Drift(noise,1)
     this.steel=new Band(rate,2600,.5)
@@ -115,7 +117,7 @@ class Truck{
     const {knocks,noise}=this,f=Math.min(1.3,force*4.3)
     knocks.add(delay,3*f,.0068)
     knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
-    knocks.add(delay+.0007,2.4*f*noise.between(.6,1.3),.00028)
+    knocks.add(delay+.0007,1.5*f*noise.between(.6,1.3),.0006)
   }
   render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
@@ -136,12 +138,14 @@ class Truck{
     const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
     this.steel.to(2100+130*v,.45)
+    // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
+    this.chip.to(500+110*v,.6)
     for(let i=0;i<push.length;i++){
       const w=noise.next(),x=this.smooth.run(w)
       level+=step
-      push[i]=(x-this.hum.run(x))*level*3
       // Sand, chips and dents. Most are small, and a few crack.
-      if(noise.chance(grit))push[i]+=level*noise.next()*Math.min(34,3/(noise.share()+.03))
+      const dent=noise.chance(grit)?noise.next()*Math.min(22,3/(noise.share()+.03)):0
+      push[i]=level*((x-this.hum.run(x))*3+7*this.chip.low(dent))
       out[i]+=level*.36*this.steel.run(w)
     }
     this.knock.fill(0)
@@ -185,18 +189,19 @@ class Song{
   private next(nature:Nature,hard:number,dry:number,v:number){
     const {noise}=this,fast=ramp(v,4.5,12),level=26*Math.log10(Math.max(.2,v/9))
     this.left=noise.between(1.2,3+.55*v)
-    const sings=noise.chance(hard*dry*(.14+.7*fast))
+    // It never sings two stretches of rail in a row: nobody can bear that for long.
+    const sings=!this.wanted&&noise.chance(hard*dry*(.2+.75*fast))
     if(sings&&this.loud<.01){
       const i=Math.floor(noise.share()**1.5*nature.squeal.length)
       this.hz=nature.squeal[i]*noise.between(.975,1.025)
       // A wheel that sticks and slips makes overtones. Some of them are pulled to a mode of their own.
       for(let k=0;k<PARTIALS;k++){
         this.ratio[k]=k&&noise.chance(.3)?(k+1)*noise.between(.96,1.05):k+1
-        this.share[k]=db(-5*k+noise.between(-5,3)+100)
+        this.share[k]=db(-5*k+noise.between(-5,3)+100)/(1+(this.hz*(k+1)/4200)**3)
       }
     }
     this.wanted=sings?db(noise.between(88,100)+level):0
-    this.flange=noise.chance(hard*(.25+.75*dry)*(.35+.5*fast))?db(noise.between(83,94)+level*.8):0
+    this.flange=noise.chance(hard*(.25+.75*dry)*(.35+.5*fast))?db(noise.between(81,91)+level*.8):0
     if(this.hiss<1e-4){
       this.rub.to(noise.between(5000,7000),noise.between(4,9))
       this.edge.to(noise.between(7200,10200),noise.between(3,7))
@@ -249,6 +254,8 @@ export class Tram{
   private readonly arc:Band
   private readonly pump:Band
   private readonly idle:Drift
+  private readonly wander:Drift
+  private readonly jitter:Drift
   private readonly shake:Knocks
   private readonly panels:Modes
   private readonly jolt=new Float32Array(BLOCK)
@@ -285,6 +292,8 @@ export class Tram{
     this.arc=new Band(rate,3600,.8)
     this.pump=new Band(rate,420,1.1)
     this.idle=new Drift(noise,.4)
+    this.wander=new Drift(noise,.9)
+    this.jitter=new Drift(noise,45)
     this.shake=new Knocks(rate,24)
     this.panels=new Modes(rate,6)
     this.panels.set([[146,9,.6],[262,11,.5],[705,16,.4],[1340,22,.38],[2230,26,.3],[3150,30,.2]])
@@ -397,7 +406,7 @@ export class Tram{
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
     }
     this.blade%=6
-    this.compressor(body,nature,m,v,dt)
+    this.compressor(body,nature,m,v,dt,lazy)
     this.valves(body,middle,m,v,dt)
     this.hits.run(body)
     this.jolt.fill(0)
@@ -424,7 +433,9 @@ export class Tram{
         this.stage=stage
       }
       if(this.gap>0){this.gap-=dt;now=was+(pull*.25-was)*ease(dt,.012)}
-      const pulses=stage?drive.steps[stage-1][0]:0,hz=pulses?pulses*turn:drive.free
+      const pulses=stage?drive.steps[stage-1][0]:0,loose=1+.02*this.wander.step(dt)+.012*this.jitter.step(dt)
+      // It climbs a little as the car gathers speed. A pitch that stands still for seconds wears an ear out.
+      const hz=pulses?pulses*turn:drive.free*(.8+.2*Math.min(1,turn/drive.until))*loose
       const sing=(hz:number)=>.35+1/(1+((hz-drive.body)/(drive.body*.28))**2)
       const loud=db(drive.level)*(m.far?1.2:1),a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.8,c=loud*sing(hz)*.35
       const slope=(now-was)/BLOCK,buzz=drive.buzz*loud*.5
@@ -461,16 +472,16 @@ export class Tram{
     }
   }
   /** It fills the tank at stops, until there is enough for the next doors and brakes. */
-  private compressor(out:Float32Array,nature:Nature,m:Motion,v:number,dt:number){
+  private compressor(out:Float32Array,nature:Nature,m:Motion,v:number,dt:number,lazy:number){
     this.charge=Math.max(0,this.charge-dt*.0035)
     if(this.pumping?this.charge>1:this.charge<.56&&v<.05&&this.stopped*dt>1.1)this.pumping=this.pumping?0:1
     if(this.pumping)this.charge+=dt*.055
     this.speedup+=(this.pumping-this.speedup)*ease(dt,this.pumping?.35:.5)
     if(this.speedup<.01)return
-    const step=nature.pump*(.25+.75*this.speedup)/this.rate,loud=db(60)*this.speedup*(m.far?.6:1)
+    const step=nature.pump*(.25+.75*this.speedup)*(1+.03*lazy)/this.rate,loud=db(60)*this.speedup*(m.far?.6:1)
     for(let i=0;i<BLOCK;i++){
       const p=this.stroke+=step,u=p-Math.floor(p),kick=Math.exp(-u*7)*Math.min(1,u*30)
-      out[i]+=loud*(.07*wave(p)+.16*wave(2*p)+.3*wave(4*p+.1)+.3*wave(7*p)+13*kick*this.pump.run(this.noise.next()))
+      out[i]+=loud*(.05*wave(p)+.1*wave(2*p)+.2*wave(4*p+.1)+.2*wave(7*p)+15*kick*this.pump.run(this.noise.next()))
     }
     this.stroke%=1
   }

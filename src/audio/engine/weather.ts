@@ -7,8 +7,8 @@ export interface Air {
   speed:number
   /** Where the ears are: 0 outside, 1 in a saloon, 2 behind a windscreen. */
   inside:number
-  /** Seconds into the sweep of the wipers, or less than none. */
-  wiper:number
+  /** Seconds since the wiper left its rest, or less than none, and how many it needs out and back. */
+  wiper:number;sweep:number
 }
 /** One ear of the open air. The two never hear the same drop. */
 class Side{
@@ -27,7 +27,7 @@ class Side{
   private readonly blow:Drift
   private readonly flicker:Drift
   private readonly traffic:Drift
-  private drop=0
+  private readonly drop:Low
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.splash=new Band(rate,3400,.7)
     this.patter=new Band(rate,1250,.9)
@@ -44,6 +44,7 @@ class Side{
     this.blow=new Drift(noise,.31)
     this.flicker=new Drift(noise,1.3)
     this.traffic=new Drift(noise,.17)
+    this.drop=new Low(rate,2600)
   }
   render(out:Float32Array,{rain,wind,snow,city,leaves}:Air){
     const {noise,rate}=this,dt=BLOCK/rate
@@ -54,15 +55,15 @@ class Side{
     this.gap.to(400+470*blow,16)
     const low=db(82)*blow**1.6*2.4,mid=db(80)*blow**1.8*1.6,whistle=db(74)*Math.max(0,blow-.34)**2*9,rustle=db(76)*leaves*blow**1.4*1.7
     const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*(1-.5*snow)*pass
-    const chance=Math.min(.12,1150*rain/rate),thick=db(57)*rain,near=db(78)*Math.sqrt(rain),foliage=db(74)*leaves*rain
+    const chance=Math.min(.12,1500*rain/rate),thick=db(57)*rain,near=db(78)*Math.sqrt(rain),foliage=db(74)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
       let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
       if(whistle>0)s+=whistle*this.gap.run(x)
       if(rain>0){
         // Most drops are small and far away. Now and then a heavy one falls close by.
-        this.drop=noise.chance(chance)?(noise.share()**4*2.4+.05)*(noise.share()<.5?-1:1):0
-        s+=near*(1.5*this.splash.run(this.drop)+1.7*this.patter.run(this.drop))+thick*this.sheet.run(x)*1.2+foliage*2*this.leaf.run(this.drop)
+        const drop=3*this.drop.run(noise.chance(chance)?(noise.share()**4*1.9+.08)*(noise.share()<.5?-1:1):0)
+        s+=near*(1.5*this.splash.run(drop)+1.7*this.patter.run(drop))+thick*this.sheet.run(x)*1.2+foliage*2*this.leaf.run(drop)
       }
       out[i]=s
     }
@@ -79,8 +80,15 @@ export class Weather{
   private readonly rush:readonly [Low,Low]
   private readonly rubber:Band
   private readonly motor:Low
+  private readonly soft:readonly [Low,Low]
   private phase=0
   private rub=0
+  private half=0
+  private grip=1
+  private tone=1
+  private flop=0
+  private readonly water:Drift
+  private readonly lip:Band
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.sides=[new Side(rate,noise),new Side(rate,noise)]
     const both=<X>(make:()=>X):readonly [X,X]=>[make(),make()]
@@ -90,7 +98,10 @@ export class Weather{
     for(const [i,m] of this.glass.entries())m.set([[890-i*25,6,.8],[1480+i*40,7,1],[2650,8,.6],[4300,7,.35]])
     this.rush=both(()=>new Low(rate,260))
     this.rubber=new Band(rate,1150,1.2)
+    this.water=new Drift(noise,7)
+    this.lip=new Band(rate,330,1.6)
     this.motor=new Low(rate,900)
+    this.soft=both(()=>new Low(rate,1100))
   }
   /** What everybody in the street hears. */
   open(air:Air){
@@ -98,28 +109,42 @@ export class Weather{
     this.sides[1].render(this.right,air)
   }
   /** Drops on the roof and the windscreen right above, the wipers, and the air that a fast car pushes away. */
-  sheltered(left:Float32Array,right:Float32Array,{rain,snow,speed,inside,wiper}:Air){
+  sheltered(left:Float32Array,right:Float32Array,{rain,speed,inside,wiper,sweep}:Air){
     const {noise,rate,push}=this,v=Math.abs(speed),cab=inside===2
     const rush=db(60)*(v/14)**2.2*2.6
     for(let ear=0;ear<2;ear++){
-      const out=ear?right:left,low=this.rush[ear]
+      const out=ear?right:left,low=this.rush[ear],soft=this.soft[ear]
       if(rush>1e-6){low.to(150+22*v);for(let i=0;i<BLOCK;i++)out[i]+=rush*low.run(noise.next())}
       if(rain<=0)continue
       // A moving car runs into more of them.
-      const chance=Math.min(.1,rain*(190+v*(cab?16:7))/rate)
-      for(let i=0;i<BLOCK;i++)push[i]=noise.chance(chance)?(noise.share()**3*2.2+.08)*(noise.share()<.5?-1:1):0
+      const chance=Math.min(.1,rain*(420+v*(cab?30:14))/rate)
+      // A drop is soft. It takes a moment to flatten, or it would tick.
+      for(let i=0;i<BLOCK;i++)push[i]=4*soft.run(noise.chance(chance)?(noise.share()**4*1.7+.08)*(noise.share()<.5?-1:1):0)
       this.tin[ear].run(push,out,db(cab?69:74)*2)
       this.glass[ear].run(push,out,db(cab?74:67)*2)
     }
-    if(!cab||wiper<0)return
-    // One sweep out and back, with a knock where the blade turns.
-    const u=wiper/1.52,sweep=u<1?Math.abs(Math.sin(2*Math.PI*u)):0,was=this.rub
-    this.rub+=(sweep-this.rub)*ease(BLOCK/rate,.02)
-    this.rubber.to(620+800*sweep,1.3)
-    const loud=db(snow?63:60)*2,whirr=db(48)*(u<1?1:0),slope=(this.rub-was)/BLOCK
+    if(cab)this.wipe(left,right,wiper<0?1:wiper/sweep,rain>0?60:63)
+  }
+  /** One sweep out and back. No two are alike, for the water under the rubber changes. */
+  private wipe(left:Float32Array,right:Float32Array,u:number,level:number){
+    const {noise,rate}=this,dt=BLOCK/rate,half=u>=1?0:u<.5?1:2
+    if(half!==this.half){
+      // The rubber turns over where the blade turns back.
+      if(this.half)this.flop=noise.between(.4,1)
+      this.half=half
+      this.grip=noise.between(.4,1.1)
+      this.tone=noise.between(.78,1.25)
+    }
+    const speed=half?Math.abs(Math.sin(2*Math.PI*u)):0,was=this.rub
+    if(!half&&was<1e-4&&this.flop<1e-3)return
+    this.rub+=(speed*this.grip*(1+.6*this.water.step(dt))-was)*ease(dt,.02)
+    this.rubber.to((620+800*speed)*this.tone,1.3)
+    const loud=db(level)*2,whirr=db(47)*(half?1:0),slope=(this.rub-was)/BLOCK,fall=Math.exp(-1/(rate*.016)),turn=(58+9*speed)/rate
     let e=was
     for(let i=0;i<BLOCK;i++){
-      const x=loud*(e+=slope)*this.rubber.run(noise.next())+this.motor.run(whirr*(.12*wave(this.phase+=64/rate)+.5*wave(this.phase*3)+.4*wave(this.phase*7)))
+      this.flop*=fall
+      const x=loud*((e+=slope)*this.rubber.run(noise.next())+1.5*this.flop*this.lip.run(noise.next()))+
+        this.motor.run(whirr*(.12*wave(this.phase+=turn)+.5*wave(this.phase*3)+.4*wave(this.phase*7)))
       left[i]+=x
       right[i]+=x*.8
     }

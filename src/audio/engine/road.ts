@@ -64,7 +64,7 @@ export class Road{
       // Every third car and nearly half of the buses drink no fuel.
       const quiet=this.kind==='car'?t.seed%10<4:this.kind==='bus'?t.seed%10<6:this.kind==='van'&&t.seed%10<2
       if(quiet)this.motor(v,t)
-      else this.engine(v,t,dt)
+      else this.engine(v,t,dt,slow)
       if(this.kind==='sf50'||this.kind==='harja'||this.kind==='ananas')this.tool(slow)
     }
     const fast=v>1.4
@@ -101,12 +101,12 @@ export class Road{
       this.cobbles.run(push,out,db(92)*heavy*t.setts*Math.min(1.6,(v/8)**1.2)*3.4*(1-.7*t.snow))
     }
   }
-  private engine(v:number,t:Trip,dt:number){
+  private engine(v:number,t:Trip,dt:number,slow:number){
     const {out,noise,rate,big,push}=this,idle=big?10.5:13.2,most=big?26:41
     // Each gear takes the engine through the same climb.
     let ratio=big?9:7.2
     while(v*ratio>most*.86&&ratio>1.6)ratio*=.68
-    const goal=Math.max(idle*(1+(t.seed%7-3)*.012),v*ratio*(1+.12*t.power))
+    const goal=Math.max(idle*(1+(t.seed%7-3)*.012),v*ratio*(1+.12*t.power))*(1+.05*slow)
     this.rev+=(goal-this.rev)*ease(dt,.18)
     const firing=this.rev*(big?3:2)/rate,load=.4+.6*Math.max(t.power,ramp(this.rev,idle*1.1,most)*.6)
     const knock=db(big?90:t.seed%10<8?76:82)*load*1.4

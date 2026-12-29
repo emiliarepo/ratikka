@@ -252,5 +252,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const passes=[visibility,measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
+  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
 }

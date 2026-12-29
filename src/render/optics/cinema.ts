@@ -265,8 +265,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     run.y=(run.y+dt*.34*(1+pace/STALL))%256
   }
 
+  let wipes=false
   // Follow the wiper the vehicle already draws.
-  function follow(c:Cabin,time:number,snowing:boolean){
+  function follow(c:Cabin,time:number,weather:CinemaFrame['weather']){
+    const snowing=weather==='snow',falls=snowing||weather==='rain'
     if(c.car!==car){
       car=c.car
       arm=['Wipers','Wiper','Valmet wiper arm','wiper'].map(name=>c.car.getObjectByName(name)).find(Boolean)
@@ -280,6 +282,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     /** `every` and `sweep` are the seconds of a round and of its moving part. */
     const round=(every:number,sweep:number,kind:number)=>{
       blade.set(time%every,sweep,0,kind)
+      wipes=falls
       rounds.set(every,Math.floor(time/every)%128)
     }
     if(arm.name==='Wipers'){
@@ -306,7 +309,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     rounds.x=every
     blade.set(at,every,middle,3)
     // A stopped blade clears nothing.
-    if(Math.abs(time-moved)>=.4)bladeArm.w=0
+    wipes=Math.abs(time-moved)<.4
+    if(!wipes)bladeArm.w=0
   }
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera,on:boolean,blur:boolean){
     u.aspect.value=camera.aspect
@@ -351,11 +355,15 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       carUp.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       cameraWorld.copy(camera.matrixWorld)
       flow(c,dt)
-      if(c.front)follow(c,ctx.time,ctx.weather==='snow')
+      if(c.front)follow(c,ctx.time,ctx.weather)
       pane.z=c.wide?1.6:TRAM_SIDE
       pane.w=eye.y-c.y
     }
     return !cut
   }
-  return {update}
+  return {
+    update,
+    /** The blade before the driver, if it moves. */
+    get wiper(){return blade.w&&wipes?{at:blade.x,sweep:blade.y}:undefined}
+  }
 }

@@ -68,6 +68,8 @@ export interface SoundFrame {
   distance?:number
   hour?:number
   wind?:number
+  /** The wiper before the driver, if it moves: seconds since it left its rest, and how many it takes out and back. */
+  wiper?:{at:number;sweep:number}
   volume?:number
   muted?:boolean
   city?:number
