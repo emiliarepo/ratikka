@@ -88,6 +88,8 @@ export interface Wet {
   grain:F;tone:F;recess:F;near:F
   /** Submerged fraction and remaining slope of scanned paving. */
   flood?:F;lean?:V2
+  /** Share that a thin skin of water covers, where `standing` found it. Then the noise below decides nothing, and `dry` is dark already. */
+  skin?:F
   /** How much of its water this place still holds. A street that dries as a whole goes by the rain. */
   held?:F
 }
@@ -166,7 +168,7 @@ function crowns(grains:TextureNode,p:V2,view:V3,time:F,footprint:F){
 }
 
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean,held=u.rain}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean,held=u.rain,skin}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
@@ -178,8 +180,8 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
     .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(held).mul(.42)).toVar()
-  const pool=max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road))).toVar()
-  const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
+  const pool=(skin?flood:max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road)))).toVar()
+  const film=max(flood,skin??smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
   const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
   const warp=fleck.mul(vec2(.012,.087)).mul(grit).toVar()
@@ -236,7 +238,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     // By day the angle decides. Still water is a mirror towards the horizon only. The round top of a stone leans every way and shares a
     // broken part of that shine, and the joint between two stones is the darkest place.
     const level=one.sub(clamp(ray.y,0,1)),tilt=lean?dot(lean,view.xz).mul(-.8).mul(one.sub(pool)):0
-    const top=clamp(level.add(tilt),0,1).pow3().mul(.42).add(.035).mul(mix(.4,1,film)).mul(tile.mul(.6).add(.7))
+    const top=clamp(level.add(tilt),0,1).pow3().mul(.42).add(.035).mul(mix(skin?.12:.4,1,film)).mul(tile.mul(.6).add(.7))
     const bright=mix(top,level.pow(5).mul(.98).add(.02),pool).mul(one.sub(recess.mul(near).mul(.9)))
     shine.assign(mix(bright,shine,night))
     glitter=glitter.mul(night.mul(.7).add(.3))
@@ -244,9 +246,9 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
     // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Among many stones some always lean towards the eye.
     const edge=one.sub(clamp(dot(view,facet),0,1)).toVar(),glance=pow(edge,mix(5,3.8,grit))
-    shine.assign(glance.mul(grit.mul(-.3).add(.96)).add(.03).add(night.mul(.1)).mul(mix(.3,1,film)).mul(one.sub(joint.mul(.84))))
+    shine.assign(glance.mul(grit.mul(-.3).add(.96)).add(.03).add(night.mul(.1)).mul(mix(skin?.07:.3,1,film)).mul(one.sub(joint.mul(.84))))
   })
-  const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
+  const wet=mix(skin?dry.mul(one.sub(flood.mul(.12))):dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)

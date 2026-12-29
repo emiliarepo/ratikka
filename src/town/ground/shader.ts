@@ -15,6 +15,7 @@ import {underLamps} from '../../render/gpu/lamplight.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
+import {standing} from './standing.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -54,7 +55,7 @@ const hold=(name:string)=>property('float',name)
 const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
   granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),ice:hold('groundIce'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
-  soaked:hold('groundSoaked'),dried:hold('groundDried'),held:hold('groundHeld'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
+  soaked:hold('groundSoaked'),dried:hold('groundDried'),held:hold('groundHeld'),skin:hold('groundSkin'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
@@ -226,6 +227,7 @@ export function createGround(u:GroundUniforms){
     look.flood.assign(0)
     look.dried.assign(0)
     look.held.assign(rain)
+    if(!initialLevel.compact)look.skin.assign(0)
     moisture.assign(0)
     look.tone.assign(.5)
     look.recess.assign(0)
@@ -511,6 +513,8 @@ export function createGround(u:GroundUniforms){
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
             const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(3.25).add(MEAN).max(.035)
             seen.rgb.assign(vec3(mix(MEAN,grey,visible)))
+            // Only the grains count as height. The broad hollows of the scan would come back every 80 cm.
+            if(!initialLevel.compact)seen.w.assign(chips.w.sub(mean.w).mul(visible).mul(.5).add(.5))
             lean.assign(scanSlope(layer,at,x,y).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
           })
           // Cracks, tar and mended places stay from before.
@@ -528,28 +532,41 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.93,1))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
         If(water.greaterThan(0),()=>{
-          // After rain a street dries in patches: first where tyres carry the water off, then on high stones and below
-          // the trees, and last in the joints and along the kerb. Below a roof it never got wet.
-          const {mark,close,lee}=tyrePaths(p,across,down)
-          const tyre=smoothstep(.15,.6,mark).mul(close),shade=lee.add(speck.sub(.5).mul(.16)).toVar()
-          const late=patina.sub(.5).mul(.7).add(speck.sub(.5).mul(.3)).sub(seen.w.sub(.6).mul(.4)).add(recess.mul(.2)).add(max(gutter,drainage).mul(.3)).sub(tyre.mul(.58)).add(.74)
-          const from=mix(late.clamp(.1,.95),1.1,u.falling).sub(shade.mul(mix(.3,1.05,u.falling)))
-          look.dried.assign(max(smoothstep(-.05,.05,one.sub(rain).sub(from)),smoothstep(.68,.8,shade)).mul(detail))
-          // Until a place has dried it holds nearly all of its water, and is darker.
-          look.held.assign(mix(rain,max(rain,.9),detail))
-          albedo.mulAssign(one.sub(smoothstep(0,.35,one.sub(rain)).mul(water).mul(one.sub(look.dried)).mul(one.sub(snow)).mul(detail).mul(.5)))
-          const level=look.held.mul(.68).add(patina.sub(.5).mul(.42))
-          const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
-          If(asphalt,()=>{
-            // The camber sheds water. Wear only biases where the broader
-            // hollows fill, so a tyre path can dry out between two pools.
-            const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
-            const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
-            const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
-            const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
-            depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
-          })
-          look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail).mul(one.sub(look.dried)))
+          if(initialLevel.compact){
+            // After rain a street dries in patches: first where tyres carry the water off, then on high stones and below
+            // the trees, and last in the joints and along the kerb. Below a roof it never got wet.
+            const {mark,close,lee}=tyrePaths(p,across,down)
+            const tyre=smoothstep(.15,.6,mark).mul(close),shade=lee.add(speck.sub(.5).mul(.16)).toVar()
+            const late=patina.sub(.5).mul(.7).add(speck.sub(.5).mul(.3)).sub(seen.w.sub(.6).mul(.4)).add(recess.mul(.2)).add(max(gutter,drainage).mul(.3)).sub(tyre.mul(.58)).add(.74)
+            const from=mix(late.clamp(.1,.95),1.1,u.falling).sub(shade.mul(mix(.3,1.05,u.falling)))
+            look.dried.assign(max(smoothstep(-.05,.05,one.sub(rain).sub(from)),smoothstep(.68,.8,shade)).mul(detail))
+            // Until a place has dried it holds nearly all of its water, and is darker.
+            look.held.assign(mix(rain,max(rain,.9),detail))
+            albedo.mulAssign(one.sub(smoothstep(0,.35,one.sub(rain)).mul(water).mul(one.sub(look.dried)).mul(one.sub(snow)).mul(detail).mul(.5)))
+            const level=look.held.mul(.68).add(patina.sub(.5).mul(.42))
+            const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
+            If(asphalt,()=>{
+              // The camber sheds water. Wear only biases where the broader
+              // hollows fill, so a tyre path can dry out between two pools.
+              const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
+              const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
+              const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
+              const low=max(polish.sqrt().mul(.21),max(gutter,drainage).mul(.49))
+              depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
+            })
+            look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail).mul(one.sub(look.dried)))
+          }else{
+            const {mark,close,lee}=tyrePaths(p,across,down),snowless=one.sub(snow).mul(detail).toVar()
+            // Millimetres: a sett stands far out of its joint, a slab a little, and the grains of asphalt hardly at all.
+            const stone=select(asphalt,seen.w.sub(.5).mul(5),seen.w.sub(.68).mul(select(slab,7,20)).sub(recess.mul(4)))
+            const stands=standing({p:q,grown,stone,mark:mark.mul(close),gutter:max(gutter,drainage),steep:smoothstep(.012,.05,length(normalLocal.xz)),
+              lee:lee.add(speck.sub(.5).mul(.16)),rain,falling:u.falling})
+            look.flood.assign(stands.pool.mul(snowless))
+            look.skin.assign(stands.skin.mul(snowless))
+            look.dried.assign(one.sub(stands.damp).mul(detail))
+            // Wet through, stone and tar swallow more than half of the light. Rain on the rest of the ground is counted further down.
+            albedo.mulAssign(mix(1,mix(1,.42,stands.damp).div(rain.mul(.28).oneMinus()),snowless))
+          }
         })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
@@ -947,7 +964,7 @@ export function createGround(u:GroundUniforms){
         .Else(finish(.86,.06))
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
         const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(one.sub(look.dried))
-        const damp=max(look.flood,max(select(asphalt,0,puddle),wet.mul(.85))).toVar()
+        const damp=max(look.flood,max(initialLevel.compact?select(asphalt,0,puddle):look.skin.mul(.6),wet.mul(.85))).toVar()
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))
       })
@@ -1080,7 +1097,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.compact?{}:{skin:look.skin}})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

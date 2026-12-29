@@ -38,6 +38,8 @@ const worn=Fn(()=>{
       const relief=scanSlope(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT]))
       leans.assign(relief.mul(water).mul(.47))
       wear.assign(smoothstep(.42,.73,rub.add(grit.w.sub(.5).mul(.28))))
+      // It stands above the road and drinks nothing, so it is dry long before the asphalt.
+      water.mulAssign(smoothstep(.5,.85,surfaceWater.add(rub.sub(.6).mul(.35))))
     }
     If(stony,()=>{
       // Paint does not reach the joints, and wheels rub it off the highest stones first.
