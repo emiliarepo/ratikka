@@ -1,4 +1,4 @@
-import { WOOL } from '../saloon/fabric.js';
+import { HIDE } from '../saloon/fabric.js';
 import { initialLevel } from '../../render/levels.js';
 import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
@@ -7,13 +7,14 @@ import type { Palette } from './livery.js';
 import { tramMaterials } from './shader.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
+import { places } from './seat.js';
 import { dress, painted } from '../../render/dress.js';
 import { positionGeometry, select } from 'three/tsl';
 
 const saloonBehind: Behind = {
   seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55],
   fittings: { glass: 1.15, ceiling: 2.66, driver: 2.87, strip: [0.565, 0.063, 2.2], rail: [0.412, 2.383, 1.66], light: 0xfff0d2 },
-  row: [0.495, 0.926, WOOL],
+  row: [places[0][0], places[1][0], HIDE],
 };
 
 // Shared by all trams, like every shader of theirs.

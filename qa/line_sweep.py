@@ -15,7 +15,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
-from qa.immersion import open_game
+from qa.immersion import graphics_step, open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 LINES = '12 11 13 1 1T 2 3 4 5 5T 6 7 8 9 10 15 I P'.split()
@@ -149,7 +149,7 @@ def main():
         return sheets(args.out, [s for s in json.loads(plan.read_text()) if s['key'].split('-')[0] in args.lines])
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, 960)
+        page = open_game(browser, url, errors, 960, level=graphics_step(args.quality))
         if not plan.exists():
             plan.write_text(json.dumps(page.evaluate(PLAN, [LINES, args.step])))
         shots = [(i, s) for i, s in enumerate(json.loads(plan.read_text())) if s['key'].split('-')[0] in args.lines]

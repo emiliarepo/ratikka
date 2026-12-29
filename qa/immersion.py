@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, keep_step, start_on
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 
@@ -226,13 +226,19 @@ def motion(args, errors):
         if not web:
             continue
         with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
-            page = open_game(browser, url, errors, 960)
+            page = open_game(browser, url, errors, 960, level=graphics_step(args.quality))
             for drive in DRIVES:
                 for hz in (15, 60):
                     print(label, *drive, hz, page.evaluate(MOTION, [*drive, hz, args.quality]), flush=True)
 
 
+def graphics_step(quality, phone=False):
+    """The graphics step, counted from zero, of --quality 0 to 3."""
+    return 1 if phone or quality == 0 else quality+2
+
+
 def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
+    """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
@@ -240,12 +246,13 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     if level is not None:
-        page.add_init_script("localStorage.setItem('ratikka.v1.preferences'," + json.dumps(json.dumps(dict(graphics=level))) + ")")
+        start_on(page, level)
     expose_player(page)
     install(page)
     # Open a live stage without the QA changes to door admission.
     page.goto(url + '/?stage' if phone else url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
+    keep_step(page)
     return page
 
 
@@ -253,7 +260,7 @@ def cost(args, errors):
     rows = {}
     for label, web in (('old', args.against), ('new', args.web), ('new', args.web), ('old', args.against)):
         with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
-            page = open_game(browser, url, errors, args.width, 2)
+            page = open_game(browser, url, errors, args.width, 2, level=graphics_step(args.quality))
             for name in args.names or ('cab-noon', 'square-noon', 'street-rain-night', 'shore-noon'):
                 page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, .2])
                 rows.setdefault((name, label), []).append(page.evaluate(COST, 80))
@@ -292,7 +299,7 @@ def main():
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, phone=args.phone)
+        page = open_game(browser, url, errors, args.width, phone=args.phone, level=graphics_step(quality, args.phone))
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
