@@ -25,7 +25,10 @@ function ride(pilot:Pilot,{hz=60,speed=9,seconds=20,from=60,radius=25,meetings=[
   coffee.along=16
   car.loads.add(coffee)
   for(let i=0;i<seconds*hz;i++){
-    clock.add(1/hz,dt=>cab.step(dt,pilot(cab)))
+    clock.add(1/hz,dt=>{
+      cab.step(dt,pilot(cab))
+      cab.scorecard.sample(dt,cab,route)
+    })
     car.advance(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/hz)
   }
   return coffee
