@@ -28,7 +28,9 @@ export interface Street {
   at(s:number):Section
 }
 // Kerb distances run left and right of the drawn line, in the direction of travel.
-export interface Section {x:number;z:number;nx:number;nz:number;left:number;right:number;y?:number}
+export interface Section {x:number;z:number;nx:number;nz:number;left:number;right:number;y?:number
+  /** Metres from the kerb to the middle of the footway, where it is known. */
+  walk?:number}
 
 function triples(flat:unknown):[number,number,number][]{
   if(flat===undefined)return []
@@ -93,6 +95,14 @@ export function readStreets(rows:unknown):Street[]{
   if(rows===undefined)return []
   if(!list(rows))throw Error('Bad RC streets')
   return rows.map(readStreet)
+}
+const known=new WeakMap<object,readonly Street[]>()
+/** The streets of a tile, read once. */
+export function streetsOf(rows:unknown):readonly Street[]{
+  if(!list(rows))return []
+  let streets=known.get(rows)
+  if(!streets)known.set(rows,streets=readStreets(rows))
+  return streets
 }
 
 export interface Barrier {kind:number;height:number;points:[number,number,number?][]}
