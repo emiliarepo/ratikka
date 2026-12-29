@@ -77,7 +77,7 @@ export function cabinet(kit:CabKit,from:number,to:number,floor:number,colour:num
   kit.use(BLACK,RUBBER)
   kit.on([(from+to)/2,1.332,.47],-Math.PI/2+.24,()=>kit.block(to-from-.12,.15,.004,.001,.02))
 }
-function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
+export function sill(kit:CabKit,{at,panes,foot}:Nose,sweep:(x:number)=>number){
   const n=28,rows=[0,.2,.72,.74,.78,.9,.92,.96,1]
   kit.use(BLACK,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{

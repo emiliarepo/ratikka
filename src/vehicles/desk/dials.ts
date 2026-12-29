@@ -23,7 +23,7 @@ export function chrome(kit:CabKit,{y,z,lean,w,step}:Panel){
 export function dials(parent:Object3D,tip:Vector3Tuple,panel:Panel,top:number){
   const {c,rect,text,ring,show,copy,dispose}=screens(parent,tip,panel,true)
   const angle=(part:number)=>Math.PI*(.75+1.5*Math.min(1,Math.max(0,part)))
-  function gauge([x,y,r]:readonly [number,number,number],reading:number,max:number,unit:string){
+  function gauge([x,y,r]:readonly [number,number,number],reading:number,max:number,unit:string,digits=''){
     for(let i=0;i<=25;i++){
       const a=angle(i/25),long=i%5?.07:.14
       ring(x,y,r*(.88-long/2),a-.012,a+.012,r*long,ivory)
@@ -39,6 +39,9 @@ export function dials(parent:Object3D,tip:Vector3Tuple,panel:Panel,top:number){
     c.arc(x,y,r*.11,0,2*Math.PI)
     c.fillStyle='#2a2c2b'
     c.fill()
+    if(!digits)return
+    rect(x-.27*r,y+.17*r,.54*r,.29*r,'#050606')
+    text(reading,x,y+.42*r,.32*r,digits,.5*r,'center',700)
   }
   function refresh(speed:number,open:number,state:VehicleState,status=''){
     const {limit=0,traction=0,brake=0,night=0,nextStop='',distance=0,clock=0}=state,kph=Math.round(Math.abs(speed)*3.6)
@@ -48,14 +51,26 @@ export function dials(parent:Object3D,tip:Vector3Tuple,panel:Panel,top:number){
       rect(0,0,WIDE,HIGH,black)
       gauge(places[0],5-1.6*pressed,10,'bar')
       gauge(places[1],3.8*pressed,10,'bar')
-      gauge(places[2],kph,top,'km/h')
+      gauge(places[2],kph,top,'km/h',on[3]?red:amber)
+      if(limit>0){
+        ring(748,44,29,0,2*Math.PI,7,red)
+        c.fillStyle='#e8d98a'
+        c.fill()
+        text(limit,748,56,32,black,46,'center',700)
+      }
       if(status){
         rect(812,12,376,168,'#17150d')
         text(nextStop,1000,56,40,amber,356,'center',600)
         text(metres+' m',828,110,36,amber,170)
         text(time,1172,110,36,amber,150,'right')
-        text(status,828,162,30,open>0?red:amber,230)
-        text(limit,1172,164,40,on[3]?red:amber,90,'right',700)
+        text(status,828,162,30,open>0?red:amber,170)
+        // The four cars, with their brakes below.
+        for(let i=0;i<4;i++){
+          const x=1016+i*40
+          rect(x,136,35,20,amber)
+          for(const u of [4,14,24])rect(x+u,140,7,8,'#17150d')
+          rect(x,160,35,5,pressed?red:green)
+        }
         return
       }
       for(const [i,label] of ['OVET','SEIS','AJO','JKV','MG','R'].entries()){

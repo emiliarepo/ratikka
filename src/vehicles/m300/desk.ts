@@ -32,7 +32,7 @@ export function buildDesk(lead:Group,tail:Group,stock:MetroStock){
   return {
     update({speed,limit,distance,doors,power,brake,clock,stop,ready}:DeskState,line:string,destination:string,night:number){
       const status=doors>0?'OVET AUKI':!ready?'SEIS':Math.abs(speed)*3.6>=.5?'AJOSSA':'VALMIS'
-      screen??=stock==='M100'?dials(cab,[cabX,0,0],metroPanel,100):dashboard(cab,[cabX,0,0],metroPanel,{},'',[3,3,3,3],100)
+      screen??=stock==='M100'?dials(cab,[cabX,0,0],metroPanel,100):dashboard(cab,[cabX,0,0],metroPanel,{},'',[3,3,3,3],100,{name:stock,volts:'750 V'})
       screen.refresh(speed,doors,{line,destination,limit:Math.round(limit*3.6),distance,clock,nextStop:stop,traction:power,brake,night},status)
       cab.follow(brake>0?-brake:power,doors>0,clock)
     },
