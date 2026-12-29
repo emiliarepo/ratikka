@@ -430,6 +430,21 @@ test('every coast line platform has a sign with the number of its own track',()=
   assert.deepEqual(all,before)
 })
 
+test('a commuter train stopping farther along the same edge uses the long-distance track number',()=>{
+  const line=(name:string,x:number,track:string,s:number,side:1|-1)=>({
+    vehicle:'sm5',line:name,length:4000,passing:true,far:name==='IC',points:straight(x,0,-2),
+    stops:[stop('Helsinki','1',42,1),stop('Tikkurila',track,s,side),stop('Kerava','1',3958,1)]})
+  const routes={'R-0':line('R',0,'4',2000,-1),'N33-0':line('IC',.1,'3',2035,-1)}
+  const signs=()=>signedBerths({routes}).filter(b=>b.name==='Tikkurila')
+  assert.deepEqual(signs().map(b=>[b.track,b.calls.map(c=>c.line)]),[['3',['IC','R']],['3',['R','IC']]])
+  assert.equal(routes['R-0'].stops[1].platform,'4')
+  // On the adjacent line, or at the other platform face, the original numbers must stand.
+  for(const [x,side] of [[5,-1],[0,1]] as const){
+    routes['R-0']=line('R',x,'4',2000,side)
+    assert.deepEqual(signs().map(b=>b.track),['3','4'])
+  }
+})
+
 test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{
   const line=(line:string,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,-2),speed:Array<number>(count).fill(80),...more})
   const calls=(ends:string)=>[stop('Helsinki','3',42,1),stop('Ilmala','4',2000,1,'H7'),stop(ends,'1',3958,1,'H8')]
