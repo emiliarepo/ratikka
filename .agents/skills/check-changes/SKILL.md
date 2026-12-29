@@ -131,6 +131,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A fork reports the driver still leaving the approach | `tests/crossing-order-protocol.test.mts` checks the driver and lane in both insertion orders and both directions through the fork. |
 | Two drivers must agree who goes first even at different stop lines | `tests/crossing-order-protocol.test.mts` checks both orders and 144 pairs of gaps, including ties within a centimetre. |
 | A full exit cannot send a driver back into the queue that needs their lane | The same test follows both cars off the crossing in 384 starting positions and speeds plus 24 approaches with a tram. |
+| A follower reserves an ordinary turn after the leader loses the exit | `tests/crossing-order-protocol.test.mts` takes the exit away in 64 starts without rails. A follower still able to stop gives up the turn. |
 | A follower cannot keep the turn the driver ahead needs after losing an exit | `tests/crossing-order-protocol.test.mts` unloads the first driver's exit after both get permission and checks both cars clear the tracks. |
 | A stopped driver denied the exit cannot hold up its owner at the merge | `tests/crossing-order-protocol.test.mts` checks 1,440 starts near the ends of two or three lanes. Both cars must clear without touching or standing together for 20 s. |
 | A driver who reserved a crossing has the same priority at the merge | `tests/one-network.test.mts` checks that the two drivers clear without contact at 15 and 60 Hz. The evening 6-0 reaches the queue at clock 60823. |
