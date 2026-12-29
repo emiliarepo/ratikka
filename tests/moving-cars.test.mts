@@ -2,7 +2,8 @@ import {lookOf} from '../web/life/people/body/look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {seed} from '../web/life/people/kit.js'
+import {bodyOf,coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {bus,busGlass,riders} from '../web/vehicles/cars/heavy.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
@@ -12,6 +13,8 @@ import type {Way} from '../web/life/traffic/flow/map.js'
 import {build} from '../web/life/traffic/flow/net.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {createTraffic} from '../web/life/traffic/index.js'
+import {createHold,shapeKey} from '../web/render/hold.js'
+import {Sending,type Books} from '../web/render/gpu/sending.js'
 
 type Point=[number,number,number]
 
@@ -286,5 +289,115 @@ test('buses share one rider batch at each hour and fill up for both peaks',()=>{
   const night=count(23),noon=count(12),peak=count(8)
   assert(night<noon&&noon<peak)
   assert.equal(peak,count(16))
+  fleet.dispose()
+})
+
+const kinds=[...coachworks.map((_,i)=>i),'van','lorry','artic','bus'] as const
+/** One of each kind of vehicle, this many metres ahead. */
+function traffic(metres:number){
+  return kinds.map((kind,i)=>{
+    let id=100+i
+    while(typeof kind==='number'&&bodyOf(seed(id+311)>>>9)!==kind)id+=kinds.length
+    return car({id,type:typeof kind==='number'?'car':kind,x:i*4-20,z:-metres,d:metres**2})
+  })
+}
+const seen=(fleet:Fleet)=>fleet.group.children.filter(m=>m.visible).map(m=>m.name)
+
+test('a car whose body, glass or wheels cannot be drawn yet keeps its light shape, and one without that is not there',()=>{
+  let lacks:(name:string)=>boolean
+  const fleet=createFleet(undefined,parts=>!parts.some(m=>lacks(m.name)))
+  for(const a of traffic(12))for(const missing of [/ close$/,/^windows$/,/ wheels$/]){
+    lacks=()=>false
+    show(fleet,0,a,1)
+    const round=seen(fleet)
+    assert.ok(round.some(name=>/ close$/.test(name))&&round.some(name=>/ wheels$/.test(name)),round.join())
+    lacks=name=>missing.test(name)
+    show(fleet,1,a,1)
+    const light=seen(fleet)
+    assert.ok(light.some(name=>/^(car \d|van|lorry|artic|bus|tractor)$/.test(name)),light.join())
+    assert.deepEqual(light.filter(name=>/ close$|^windows$| wheels$|^saloon$|^riders$/.test(name)),[])
+    lacks=()=>true
+    show(fleet,2,a,1)
+    assert.deepEqual(seen(fleet),[],'no lamps, wheels or shade on their own')
+    assert.equal(fleet.pools.length,0)
+  }
+  fleet.dispose()
+})
+
+test('all vehicles of a street share one shader for each material, however many there are',()=>{
+  const fleet=createFleet(),places=new Map<T.Material,Set<number>>()
+  fleet.reset(0)
+  for(let id=0;id<400;id++)fleet.add(car({id,type:['car','van','bus','lorry','artic'][id%5],d:id%2?144:9000}),eye,1)
+  fleet.flush()
+  for(const m of fleet.group.children)if(m instanceof T.InstancedMesh){
+    assert.ok(m.count<=m.instanceMatrix.count)
+    const material=m.material as T.Material
+    places.set(material,(places.get(material)??new Set()).add(m.instanceMatrix.count))
+  }
+  for(const [{type},counts] of places)assert.equal(counts.size,1,`${type} has crowds of ${[...counts].join()}`)
+  assert.equal(row(fleet,'^(car \\d+|van|bus|lorry|artic)( close| far)?$|^trailer close$').length,400)
+  fleet.dispose()
+})
+
+/** A renderer that builds a shader in ten pictures, one for each number of places as Three does, and on a phone lets shapes
+ * wait while a street arrives. */
+function slowly(phone:boolean){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),card=new Set<object>(),shaders=new Map<string,number>()
+  const books:Books={_attributes:{has:of=>card.has(of),update(of){card.add(of)}},_textures:{has:()=>false,get:()=>({}),updateTexture(){return undefined}},_geometries:{updateForRender(){}}}
+  const sending=phone?new Sending(books,()=>Promise.resolve()):undefined
+  let picture=0,drawn:T.InstancedMesh[]=[]
+  const shader=(o:T.InstancedMesh)=>[(o.material as T.Material).uuid,shapeKey(o),o.instanceMatrix.count].join(' ')
+  const sendShape=(g:T.BufferGeometry)=>{for(const list of [...Object.values(g.attributes),...g.index?[g.index]:[]])if(!card.has(list))books._attributes.update(list,1);return 0}
+  const display={
+    api:'WebGPU',missed:0,preparing:false,patient:false,sending,sendShape,getRenderTarget:()=>null,makeshift(){},holds:()=>true,initTexture(){},
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.InstancedMesh[]){
+      for(const o of shapes)if(!shaders.has(shader(o)))shaders.set(shader(o),picture+10)
+      return {ready:Promise.resolve(),dropped:()=>false,get done(){return shapes.every(o=>shaders.get(shader(o))!<=picture)}}
+    },
+    renderObject(o:T.InstancedMesh){
+      if(!shaders.has(shader(o)))shaders.set(shader(o),display.patient?picture+10:picture)
+      if(shaders.get(shader(o))!>picture)return
+      sendShape(o.geometry)
+      drawn.push(o)
+    },
+    render(root:T.Scene,view:T.Camera){
+      root.traverseVisible(o=>{if(o instanceof T.InstancedMesh)(display.renderObject as (...all:unknown[])=>void)(o,root,view,o.geometry,o.material)})
+    },
+  }
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,()=>false,phone?undefined:(_,easy)=>easy,()=>picture*16,phone?{standIn:()=>undefined}:undefined)
+  return {scene,hold,async picture(){
+    // The card confirms what it was sent.
+    await new Promise(setImmediate)
+    drawn=[]
+    picture++
+    sending?.step(picture*16)
+    // A street arrives.
+    if(picture<60)books._attributes.update(new T.BufferAttribute(new Uint8Array(6e5),1),1)
+    display.render(scene,camera)
+    return drawn
+  }}
+}
+for(const phone of [true,false])test(`cars come into a ${phone?'phone':'computer'}'s first pictures whole or not at all`,async()=>{
+  const {scene,hold,picture}=slowly(phone),fleet=createFleet(undefined,parts=>hold.able(parts)),cars=traffic(100)
+  scene.add(fleet.group)
+  // A van further down the street is there from the start, and its light shape has as many places as there are wheels.
+  show(fleet,0,car({type:'van',d:4900}))
+  await picture()
+  hold.begin(phone?0:undefined)
+  let whole=0
+  for(let i=0;i<240;i++){
+    const metres=Math.max(8,45-i*.4)
+    fleet.reset(i/60)
+    for(const a of cars)fleet.add({...a,z:-metres,d:metres**2},eye,0)
+    fleet.flush()
+    const drawn=await picture(),wanted=fleet.group.children.filter(m=>m.visible&&/ close$|^windows$| wheels$|^(car \d|van|bus|lorry|artic|tractor)$/.test(m.name))
+    assert.deepEqual(wanted.filter(m=>!drawn.some(o=>o===m)).map(m=>m.name),[],`left out of picture ${i}`)
+    // Also in the picture in which it changes its shape, a car is there once. The tractor belongs to its trailer.
+    const bodies=drawn.filter(m=>/^(car \d|van|bus|lorry|artic|trailer)( close| far)?$/.test(m.name)).reduce((sum,m)=>sum+m.count,0)
+    assert.equal(bodies,cars.length,`${bodies} bodies for ${cars.length} cars in picture ${i}`)
+    if(wanted.some(m=>/ close$/.test(m.name)))whole++
+  }
+  assert.ok(whole>100,`round bodies in ${whole} pictures`)
+  assert.equal(seen(fleet).filter(name=>/ close$/.test(name)).length,coachworks.length+5)
   fleet.dispose()
 })
