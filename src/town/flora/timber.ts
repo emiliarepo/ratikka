@@ -14,12 +14,15 @@ export const PIXEL=.00062
 export const sparing=()=>initialLevel.deep?1:1.5
 const TALL=15
 
+/** The needles of a conifer: how long and how thick, how many on a stretch of shoot, and at which angle they stand off it. */
+export interface Needles {long:number;thick:number;apart:number;angle:number;from:number}
+
 /** A bare tree with all its twigs, and two copies for further away with less of them. They share their vertices.
  *
  * Every vertex is a point on the middle line of a stem. `normal` points out of round wood and along flat wood. `grain`
  * holds the radius, the rank of the twig among those that thin out, how far it is from the root of its stem, and where
  * it lies around the stem: from -.9 to .9 on round wood, and -1 or 1 on the edges of flat wood. */
-export function timber(stems:readonly Stem[],seed:number):BufferGeometry[]{
+export function timber(stems:readonly Stem[],seed:number,needles?:Needles):BufferGeometry[]{
   const position:number[]=[],normal:number[]=[],grain:number[]=[],index:[number[],number[],number[]]=[[],[],[]]
   const r=random(seed),axis=new Vector3(),right=new Vector3(),side=new Vector3(),n=new Vector3()
   const least=RINGS.map(d=>d*PIXEL*(LINE[0]+LINE[1]*d)/TALL)
@@ -79,6 +82,32 @@ export function timber(stems:readonly Stem[],seed:number):BufferGeometry[]{
         const a=first+2*Math.round(k*pieces/parts),b=first+2*Math.round((k+1)*pieces/parts)
         quad(to,a,b,a+1,b+1)
       }
+    }
+  }
+  if(needles)for(const {points,order} of stems){
+    const last=points.length-1
+    if(order<3&&order!==2)continue
+    let length=0
+    for(let i=1;i<=last;i++)length+=points[i].distanceTo(points[i-1])
+    // The older wood has lost its needles. The bud at the end has a brush of them.
+    const worn=Math.min(length,needles.from),many=Math.round(worn/needles.apart)
+    for(let k=0;k<many;k++){
+      const back=worn*(1-Math.sqrt(1-k/many)*.999),t=1-back/length,at=Math.min(last-1,Math.floor(t*last)),f=t*last-at
+      const root=points[at].clone().lerp(points[at+1],f)
+      axis.copy(points[at+1]).sub(points[at]).normalize()
+      right.set(0,1,0).addScaledVector(axis,-axis.y)
+      if(right.lengthSq()<.02)right.set(0,0,1)
+      right.normalize()
+      side.crossVectors(axis,right)
+      const a=k*2.4+r(),open=needles.angle*(.55+.6*r())*(back<needles.long*.6?.7:1)
+      n.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a)).multiplyScalar(Math.sin(open)).addScaledVector(axis,Math.cos(open))
+      n.y+=.18
+      n.normalize()
+      const tip=root.clone().addScaledVector(n,needles.long*(.75+.45*r())),rank=r(),first=count
+      vertex(root,n,needles.thick,rank,0,-2)
+      vertex(root,n,needles.thick,rank,0,2)
+      vertex(tip,n,needles.thick*.3,rank,1,2)
+      for(const [ring,to] of index.entries())if(needles.thick>=rank*.8*least[ring])to.push(first,first+2,first+1)
     }
   }
   const shared={position:new Float32BufferAttribute(position,3),normal:new Float32BufferAttribute(normal,3),grain:new Float32BufferAttribute(grain,4)}
