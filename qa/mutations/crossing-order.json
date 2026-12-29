@@ -32,6 +32,14 @@
     "fails": "the driver who reserved the exit gets through the merge"
   },
   {
+    "name": "a driver waits for room in the queue that needs the driver's own lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "via < 0 && first >= 0 && this.pick[first] === this.owner[a] && this.tail[a] === i",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
     "name": "a driver checks for riders only at the first turn before crossing the tracks",
     "file": "life/traffic/flow/index.js",
     "from": "this.blocked(i, u, false, begin + rest + h + (lane ? 0 : setback))",

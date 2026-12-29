@@ -141,6 +141,10 @@ device. Ship this client together with the city containing the access rules and 
   and pedestrians. Check their paths from the original approach, including
   the distance to the later turn. A driver may wait before the first
   crossing even when the receiving lane beyond the last turn is empty.
+- A route back into a full queue cannot clear if the first driver in
+  that queue needs the lane we occupy. Before asking the queue to wait,
+  try the legal turns out of the loop. Each route needs its own free
+  exit and tram gap from the original approach.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.

@@ -1004,7 +1004,7 @@ export class Flow{
   // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
   // and never to wait on them: the way is free as far as the first place where all of it can stand.
   // Looks along a lane from a distance on, or from its end into a turn.
-  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false):boolean{
+  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false,via=-1):boolean{
     const had=this.plans.get(i)
     let arcs=had?.start===t?had.round:round
     const went=arcs
@@ -1029,6 +1029,7 @@ export class Flow{
       if(n)pass(b,true)
       if(n||!lane){
         let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        if(n&&via>=0&&this.source[via]===b)u=via
         // A long vehicle may need several short arcs before it can
         // stand clear of the tracks. A second lap creates no new room.
         // Plan again via the first legal exit, checking its queue too.
@@ -1095,7 +1096,21 @@ export class Flow{
         if(b===a){
           const u=c.ahead[i]
           if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
-        }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i,'no room beyond crossing',b,this.tail[b])}
+        }else if(this.full(i,b,Math.max(0,end-begin),true)){
+          // Going round the block cannot free a queue whose first driver
+          // needs our lane. Try a way out before asking anyone to wait.
+          // Check the whole alternative, including the tram gap, from here.
+          const first=this.head[b]
+          if(via<0&&first>=0&&this.pick[first]===this.owner[a]&&this.tail[a]===i){
+            for(const turn of turns)for(const exit of this.turns[this.source[turn]]){
+              const next=this.goal[exit]
+              if(next===a||turns.some(w=>this.goal[w]===next)||!this.allows(exit,this.make[i])||this.dead(this.owner[next]))continue
+              if(this.crosses(i,rest,at,t,round,leaveRing,exit))return true
+            }
+          }
+          this.want(i,[t,...turns])
+          return this.deny(i,'no room beyond crossing',b,this.tail[b])
+        }
         break
       }
       if(n===5)return this.deny(i,'no stopping place within six links',b)
@@ -1165,6 +1180,7 @@ export class Flow{
       turns.unshift(...had.turns.filter(u=>!turns.includes(u)))
     }
     this.drop(i)
+    if(via>=0&&this.source[via]===c.link[i])this.pick[i]=this.owner[this.goal[via]]
     this.plans.set(i,{start:t,zones,turns,behind,holds,round:went,firm})
     for(const u of turns){this.claims.set(u,i);this.users[u]++}
     return true

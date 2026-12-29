@@ -243,6 +243,41 @@ test('a stopped driver returns a turn that the cyclist needs another car to clea
 
 // The fronts of two stopped cars can be different distances from the stop
 // lines. They must agree on who is first, however the slots were assigned.
+test('a driver takes an exit before the crossing leads back into the queue behind',()=>{
+  for(const size of [20,22,24])for(const ring of [false,true]){
+    const corners=[[0,0],[size,0],[size,size],[0,size]]
+    const roads=corners.map((p,j)=>({...main([...p,...corners[(j+1)%4]]),ring,speed:7}))
+    roads.push(main([-900,0,0,0]),main([size,-900,size,0]),
+      {...main([size,size,size,900]),rank:1,daily:100},{...main([0,size,-900,size]),rank:1,daily:100})
+    // Keep the four corners separate around the platform. On ordinary
+    // streets the lanes run four metres inside the square.
+    const block=build(roads,[-1000,-1000,1000,1000],true,[{track:'1-0',side:1,width:3,start:0,end:size,
+      points:corners.map(([x,z])=>[x,10,z,1,0])}])
+    const a=ring?0:4,b=size-a,side=b-a
+    for(const end of [13,14])for(const reverse of [false,true])for(const approaching of [false,true]){
+      const flow=new Flow(block,flat,undefined,0)
+      flow.tracks=new Tracks([{key:'1-0',x:[a,a,b,b],z:[a+4,b,b,end],y:[10,10,10,10],s:[0,side-4,2*side-4,2*side-4+b-end]}])
+      flow.advance(at,0,0)
+      const lane=ring?0:32,length=flow.links.length[flow['lanes'].get(lane)!]
+      const starts=[[lane+8,7,.5],[lane,1007,length-4.85]]
+      for(const [k,id,s] of reverse?starts.reverse():starts)assert.ok(flow.accept(2*k,id,'car',s,0))
+      const scene=JSON.stringify({size,ring,end,reverse,approaching})
+      let stopped=0
+      for(let i=1;i<=360;i++){
+        const tram={key:'1-0',s:i*.6,speed:6,top:6,half:6}
+        flow.advance(at+i/10,0,0,[],approaching?[tram]:[])
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,2)
+        assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]),scene)
+        if(approaching&&tram.s-tram.half<2*side-4)assert.ok(cars.find(c=>c.id===7)!.z<b,scene)
+        if(cars.some(c=>c.id===7&&(c.z>size+5||c.x< -5))&&cars.find(c=>c.id===1007)!.z>a+5)break
+        stopped=cars.every(c=>c.speed<.05)?stopped+1:0
+        assert.ok(stopped<200&&i<360,scene)
+      }
+    }
+  }
+})
+
 test('equally patient drivers compare their noses from the same stop lines',()=>{
   const junction=build([way([-900,0,0,0,900,0],4),way([0,-900,0,0,0,900],4)],[-1000,-1000,1000,1000])
   const gaps=[0,.05,.25,.5,.75,1,1.25,1.5,2]

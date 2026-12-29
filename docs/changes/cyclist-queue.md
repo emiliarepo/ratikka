@@ -1,1 +1,1 @@
-Drivers leave the tracks clear when a cyclist blocks the exit and let other cars through when that clears the cyclist’s path.
+Drivers leave the tracks clear for cyclists, give up turns they cannot use and take another exit when their route leads back into the queue behind them.
