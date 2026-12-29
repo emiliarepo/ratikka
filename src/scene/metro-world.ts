@@ -29,6 +29,7 @@ import {createExchange} from '../life/metro-exchange/index.js'
 import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
 import {M300_WIDTH} from '../vehicles/m300/geometry.js'
+import {lookThrough} from '../vehicles/desk/parts.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
 import {MetroJourney} from '../travel/metro/journey.js'
@@ -403,6 +404,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed,shade):1
+    lookThrough(own&&view==='cab'?own.model.group:null)
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)

@@ -35,5 +35,5 @@ export function sm2Cab(){
     kit.on([0,2.43,z],0,()=>visor(kit,.42))
   })
   trainControls('sm2',kit,desk)
-  return {desk,cab:cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:desk.hood})}
+  return {desk,cab:cabMesh(kit,{rake:.06,bow:.05,width:1.3,foot:frame.sill+.036,top:frame.lintel-.036,side:frame.sill+.036,hood:desk.hood,aside:desk.aside})}
 }
