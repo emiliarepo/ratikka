@@ -32,8 +32,8 @@ function rests(kit:CabKit,desk:Desk,xs:readonly number[],z:number,w=.13,h=.1){
  * receiver, and paddles on the right. */
 function sm2(kit:CabKit,desk:Desk){
   for(const s of [-1,1]){
-    desk.on(s*.315,.125,()=>lampField(kit,6,3,s<0?[2]:[2,10]))
-    for(const h of [.17,.075])desk.on(s*.198,h,()=>ringed(kit,s*h===.17?RED:0x4a1712,.0125,s*h===.17?.9:.2,METAL))
+    desk.on(s*.315,.15,()=>lampField(kit,6,3,s<0?[2]:[2,10]))
+    for(const up of [1,0])desk.on(s*.198,.1+up*.095,()=>ringed(kit,s*up===1?RED:0x4a1712,.0125,s*up===1?.9:.2,METAL))
   }
   desk.flat(0,.985,()=>{
     kit.use(0x6f7c82,STEEL,.6)
@@ -53,7 +53,7 @@ function sm2(kit:CabKit,desk:Desk){
   desk.flat(.345,1.04,()=>paddles(kit,[.3,-.3,.3]))
   desk.flat(.47,1.0,()=>paddles(kit,[-.3,.3,.3,-.3]))
   desk.flat(-.155,.87,()=>gooseneck(kit,[.015,-.09,.085]))
-  desk.on(-.46,.13,()=>slip(kit,.062,.037,legend.slip))
+  desk.on(-.46,.155,()=>slip(kit,.062,.037,legend.slip))
 }
 
 /** After the photograph from the seat: two screens between amber keys, the round speedometer, a loudspeaker, two air gauges over two rows of buttons, a

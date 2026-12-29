@@ -68,7 +68,11 @@ Check a change with `tests/springs.test.mts`.
 
 Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle.
 
-The desk takes the lowest fifth of a wide picture. The X54 driver's eye is at (0, 1.9, −2.87) with the view tilted down 0.05 radians and a 66° vertical field of view. A tall phone sees too much roof from there. `sight.ts` raises the eye by up to 28 cm, moves it back over the headrest, tilts it down until all instruments fit the width, and ends the picture at the upper edge of the windscreen. Give a new cab its line in `sights`, and `tests/sight.test.mts` checks that nothing hangs into the picture. The material of a phone has no mirrors, so it takes more plain daylight.
+Share the parts, not the layouts. Every type has its own desk after photographs of it, in the `controls.ts` or `console.ts` of the vehicle. The desk of a train is a `well()`: a shelf, a leaning panel and a cowl over it. The switches on it come from `switches.ts`. What a desk once had must not get lost, so each part counts itself, and `tests/desks.test.mts` has the list for every type. Add to it what you add to a desk.
+
+The desk of a tram takes the lowest fifth of a wide picture, and that of a train up to half. Behind every desk, on every screen, there must be at least as much street or track as in the version before. When a new desk or frame takes some of it, move the seat and the desk nearer to the glass, or lean the eye forward or down in `sights`, before you make the desk smaller. The X54 driver's eye is at (0, 1.9, −2.87) with the view tilted down 0.05 radians and a 66° vertical field of view. A tall phone sees too much roof from there. `sight.ts` raises the eye by up to 28 cm, moves it back over the headrest, tilts it down until all instruments fit the width, and ends the picture at the upper edge of the windscreen. Give a new cab its line in `sights`, and `tests/sight.test.mts` checks that nothing hangs into the picture. The material of a phone has no mirrors, so it takes more plain daylight.
+
+In a tunnel the screens, the passing lamps and a small reading light over the driver keep the shapes of the desk readable, and the corners stay dark. By day the picture is exposed for the street alone. What is nearer than 2.4 m belongs to the own car and does not count, else a dark desk would wash the street out.
 
 Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
@@ -94,6 +98,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ## Known gaps
 
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
+- No photograph from the seat of an M200 was found. Its desk is an estimate, and only the horseshoe of round buttons is taken over from earlier versions of the game.
 - The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
 - In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
@@ -132,7 +137,14 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ### M300
 
 - [Kaupunkiliikenne’s fleet data and photograph](https://kaupunkiliikenne.fi/liikennointi/metrolla/metrokalusto/) give the 88.22 m length, 3.2 m width, 3.7 m height and 228 seats. The photograph guided the orange shell, raked windscreen, black lamp apron and two-line display. [Raitio’s M300 technical table](https://www.raitio.org/vanhasivusto/metro/kalusto/m300/m300.htm) gives 22 m driving cars, 22.11 m intermediate cars, 15.7 m bogie centres, 2 m axle spacing and 850 mm new wheels.
-- [HKL’s M300 brochure](https://www.hel.fi/static/hkl/m300_v2.pdf#page=2) and [interior photographs](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) informed the orange seating, handrails, lighting and desk. The seat layout is an approximation with 192 seats between the doors, 32 at intermediate car ends and four beside the driving-car gangways. The instruments are an original gameplay layout. The controller pivots with traction and braking. The other switches are decorative. The floor height of 1.1 m, 1.3 m clear door width, 7 m door pitch, eye heights, nose profile and joint clearances are modelling estimates. The open leaves project about 8 cm beyond the closed body. The bellows use overlapping ends aligned between neighbouring cars.
+- [HKL’s M300 brochure](https://www.hel.fi/static/hkl/m300_v2.pdf#page=2) and [interior photographs](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) informed the orange seating, handrails, lighting and desk. The seat layout is an approximation with 192 seats between the doors, 32 at intermediate car ends and four beside the driving-car gangways. The screens show an original gameplay layout. The controller pivots with traction and braking. Most other switches are decorative. The floor height of 1.1 m, 1.3 m clear door width, 7 m door pitch, eye heights, nose profile and joint clearances are modelling estimates. The open leaves project about 8 cm beyond the closed body. The bellows use overlapping ends aligned between neighbouring cars.
+
+### Metro desks
+
+We only looked at these pictures. None of them is stored.
+
+- **M300.** Photographs and drawings in the city's documents ([1](https://ahjojulkaisu.hel.fi/4932F60B-4224-C8FD-8EFB-685790E00000.pdf), [2](https://ahjojulkaisu.hel.fi/33E289DE-B6EF-C31E-8C97-685792B00000.pdf)) show the field of buttons with its groups, the ball of the controller between two cheeks, nine more buttons beside the screens, the tablet and the pale cowl. The words on the switches are partly guessed.
+- **M100.** A [photograph of the cab](https://www.raitio.org/vanhasivusto/metro/kalusto/m100/m100.htm) shows the black desk, paddles on steel plates, a field of amber lamps, ringed buttons, the controller on a grey box, the microphone and the loudspeaker. The coloured square keys and the round gauges over the cabinet are the game's own.
 
 ### M300 cab door
 

@@ -41,7 +41,7 @@ const names=(cars:readonly number[])=>cars.length===2?'BA':'BCDA'
 
 const sm2:readonly Instrument[]=[
   // The strip of signal lamps over the two dials of the pressure and the speed.
-  {u:0,h:.226,w:.36,size:[480,44],dial:[],paint({rect,text},s){
+  {u:0,h:.248,w:.36,size:[480,44],dial:[],paint({rect,text},s){
     rect(0,0,480,44,black)
     for(const [i,label] of ['OVET','SEIS','AJO','JKV','MG','R'].entries()){
       const on=[s.open,s.effort<0,s.effort>0,s.over,false,false][i]
@@ -49,11 +49,11 @@ const sm2:readonly Instrument[]=[
       text(label,42+i*79,30,21,on?black:'#a79f88',66,'center',600)
     }
   }},
-  {u:-.082,h:.108,w:.165,size:[256,256],dial:[[128,128,118]],paint(pen,s){
+  {u:-.082,h:.134,w:.165,size:[256,256],dial:[[128,128,118]],paint(pen,s){
     pen.rect(0,0,256,256,black)
     gauge(pen,[128,128,118],s.kph,150,'km/h',{digits:s.over?red:amber,steps:5})
   }},
-  {u:.092,h:.108,w:.14,size:[208,208],dial:[[104,104,94]],paint(pen,s){
+  {u:.092,h:.134,w:.14,size:[208,208],dial:[[104,104,94]],paint(pen,s){
     pen.rect(0,0,208,208,black)
     gauge(pen,[104,104,94],5+.08*Math.min(0,s.effort),10,'bar')
   }}

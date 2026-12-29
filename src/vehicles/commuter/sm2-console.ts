@@ -28,7 +28,7 @@ export function sm2Cab(){
   kit.sheet(2,2,(i,j)=>[(i*2-1)*(side+.02),ceiling,j?back:0,.8])
   cabinet(kit,-side,ASIDE-.8,floor,SHELF)
   const nose:Nose={at:(x,y)=>front(x,y,.06),panes:[side-.02,side,side],foot:frame.sill+.02,side:frame.sill,top:frame.lintel,floor}
-  const desk=well(kit,nose,{...trainWell,half:.84,aside:ASIDE,cowl:0x5a564b,inside:SHELF,edge:0x3c2f27})
+  const desk=well(kit,nose,{...trainWell,shelf:1.395,top:1.655,half:.84,aside:ASIDE,cowl:0x5a564b,inside:SHELF,edge:0x3c2f27})
   kit.on([ASIDE,0,0],0,()=>{
     seat(kit,floor)
     const z=front(1.04,2.36,.09)[2]
