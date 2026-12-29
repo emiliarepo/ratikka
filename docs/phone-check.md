@@ -23,6 +23,9 @@ node qa/phone.mjs --device UDID --runs 3
 | `fast` | A minute at 8×, then back |
 | `map` | Opens and closes the map five times during the ride |
 | `reload` | Reloads in the middle of a ride and continues it |
+| `outside` | Line 12 from the outside on a winter night: a minute at 4× while a finger turns and tilts the view |
+
+The `outside` part is the heaviest ride for the graphics memory. Safari ends the graphics of a page at about 300 MB, and the picture then stays black. Use it for changes to shapes, pictures, shaders or the sharpness.
 
 After each run, even a failed one, the driver asks Safari to open `about:blank`, waits two seconds and closes the session. This gives WebKit time to let go of the game before the next run.
 
@@ -70,6 +73,13 @@ The middle of all rounds comes first, then the fastest and the slowest. A differ
 | `session lost` | Safari or the cable gave up. That can be a crash of Safari itself. The run ends. |
 | `errors on the page` | The step went well, but something complained. See `log.txt`. |
 
+`log.txt` also lists for each step:
+
+- every change of the size of the picture
+- the most that the page asked the graphics card to hold, by kind. Shaders and the browser's own needs are not in it.
+- the shaders that took longest, with the length of their code in the corner and the pixel part. A Mac makes the same ones, so the length tells which it is.
+- the longest waits, and how much of each was script. A long wait without script is nearly always a shader.
+
 The table also has frames a second, the slowest frame in twenty and the longest gap. `log.txt` says whether the page drew with WebGPU or WebGL 2. A report about memory gives what the page held when it was ended.
 
 ## What this cannot show
@@ -77,6 +87,6 @@ The table also has frames a second, the slowest frame in twenty and the longest 
 - **Heat.** The parts are short, and the cable charges the phone. A long ride in the hand gets hotter and slower.
 - **Other tabs and apps.** Automation opens a clean window alone. Players have other tabs open, which leaves less memory.
 - **Old saves, settings and caches.** Every run starts with empty site data and loads the city anew.
-- **Touch.** It presses buttons, but does not drag, pinch or drive. It does not turn the phone, lock it or switch apps.
+- **Touch.** It presses buttons and turns the view in `outside`, but does not pinch or drive. It does not turn the phone, lock it or switch apps.
 - **Errors before the page has loaded.** Those of the game are in its record, but others are missed.
 - **Sound.** Nobody listens.

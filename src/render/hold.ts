@@ -40,8 +40,10 @@ export function missing(display:Pick<Display,'holds'>,material:T.Material){
   return maps
 }
 
-/** An eye that moves this many metres, or turns by more than 30 degrees, from one picture to the next has jumped. */
-const JUMP=15,TURN=Math.cos(Math.PI/6)
+/** An eye that moves this many metres, or turns by more than this angle, from one picture to the next has jumped. */
+const JUMP=15,TURN=Math.PI/6
+/** Seconds. After a longer picture a tram at 4x is far ahead and a finger has turned the view, and nobody has jumped. */
+const SHORT=.05
 
 /** Metres within which a computer also gets pictures ready ahead. */
 const NEARBY=150
@@ -250,21 +252,25 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const draw=display.renderObject,render=display.render
   // A phone takes shapes off its graphics card that were out of view. When the player turns round, bring them back
   // a few at a time. Three draws the nearest first, so what waits for the next frame is far away.
-  const looks=new WeakMap<T.Camera,{at:T.Vector3;way:T.Vector3}>(),way=new T.Vector3()
+  const looks=new WeakMap<T.Camera,{at:T.Vector3;way:T.Vector3;when:number}>(),way=new T.Vector3()
   /** Has this eye jumped since its last picture? */
   function strayed(view:T.Camera){
     const before=looks.get(view)
     at.setFromMatrixPosition(view.matrixWorld)
     way.setFromMatrixColumn(view.matrixWorld,2)
-    return !before||before.at.distanceTo(at)>JUMP||before.way.dot(way)<TURN
+    if(!before)return true
+    const seconds=(now()-before.when)/1000
+    return before.at.distanceTo(at)>JUMP+2*(display.sending?.speed??0)*seconds||
+      before.way.angleTo(way)>TURN*(display.sending?Math.max(1,seconds/SHORT):1)
   }
   /** The same, for a picture that is drawn now. Then all of it is new, and a gap would show more than a longer frame. */
   function jumped(view:T.Camera){
     const before=looks.get(view),far=strayed(view)
-    if(!before){looks.set(view,{at:at.clone(),way:way.clone()});return true}
+    if(!before){looks.set(view,{at:at.clone(),way:way.clone(),when:now()});return true}
     if(display.sending&&view===camera&&!far)display.sending.travelled(before.at.distanceTo(at))
     before.at.copy(at)
     before.way.copy(way)
+    before.when=now()
     return far
   }
   /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole,
