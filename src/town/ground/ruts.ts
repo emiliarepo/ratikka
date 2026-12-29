@@ -140,10 +140,11 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
       if(m<-.035||m>l+.035||side>1.12)continue
       const offset=(v*SIDE+u)*2+1
       if(winter){
-        // The flange clears a furrow either side of the crown. Keep
-        // footprints in green and retain any deeper road wheel mark.
+        // The flange clears a furrow either side of the crown. A faint
+        // pressure across the whole bed keeps prints out of the gauge,
+        // well below the threshold for a visible wheel track.
         const pressure=fade(1-Math.abs(side-.5)/.39)
-        data[offset-1]=Math.max(data[offset-1],Math.round(230*pressure))
+        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure))
         continue
       }
       if(surface===1){

@@ -169,6 +169,8 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
   const pressure=(n:number)=>ruts.image.data![2*(256*512+256+n)]
   for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
   for(const n of [-5,-1,0,4])assert.ok(pressure(n)<16)
+  for(let n=-4;n<4;n++)assert.ok(pressure(n)/255>.021,'no loose powder between the rails')
+  assert.equal(pressure(5),0)
 })
 
 test('a grass bed keeps two worn shoulders without the joints of a paved track',()=>{

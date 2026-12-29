@@ -241,7 +241,7 @@ export function createGround(u:GroundUniforms){
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
-    const packed=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
+    const packed=float(0).toVar(),powder=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -529,9 +529,17 @@ export function createGround(u:GroundUniforms){
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
-        const pavement=select(among(id,7,8,13,22,24,25),0,1)
+        const pavement=select(among(id,7,8,13,22,24,25),0,1).toVar()
         const lain=mix(...COVERED,pavement).toVar()
-        If(detail.greaterThan(0),()=>{lain.assign(snowCover(p,across,down,{pavement}))})
+        If(detail.greaterThan(0),()=>{
+          const paths=tyrePaths(p,across,down)
+          // A footway can cross the same setts used for a carriageway.
+          // Let its worn edges run on until they meet wheels or rails.
+          const walked=smoothstep(.01,.17,paths.tread).mul(one.sub(smoothstep(.03,.24,paths.mark)))
+          pavement.assign(select(id.equal(22),walked,pavement))
+          powder.assign(one.sub(smoothstep(.002,.021,max(paths.tread,paths.mark))))
+          lain.assign(snowCover(p,across,down,{pavement},paths))
+        })
         // Wheels sweep the tops of the setts, not their joints.
         If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
         const bank=max(drainage,clamp(occlusion.mul(4),0,1)).mul(pavement)
@@ -746,31 +754,30 @@ export function createGround(u:GroundUniforms){
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
-    If(lies.greaterThan(.38).and(reach.lessThan(18)).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
+    If(lies.greaterThan(.74).and(powder.greaterThan(0)).and(reach.lessThan(15)).and(among(id,6,10,11,12,16,19,23)),()=>{
       const wide=max(length(across),length(down)).toVar()
       const steps=(direction:V2,pitch:number)=>{
         const along=dot(p,direction).toVar()
-        const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.49)).mul(.46))
+        const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.27)).mul(.12))
         const lane=floor(side.div(pitch)).toVar()
-        const walk=along.div(.65).add(lane.mul(.61))
+        // A 30 × 11 cm sole, 70 cm between steps and 17 cm across.
+        const walk=along.div(.7).add(lane.mul(.61))
         const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
         const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
-        const v=fract(walk).sub(.5).mul(.65).add(seed.sub(.5).mul(.105))
-        const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.12).add(.104))).add(seed.sub(.5).mul(.055))
-        const toe=length(vec2(u,v.sub(.055).mul(.56))).sub(.058)
-        const heel=length(vec2(u,v.add(.086).mul(.81))).sub(.045)
-        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.032)
-        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.48).add(.005)
+        const v=fract(walk).sub(.5).mul(.7).add(seed.sub(.5).mul(.05))
+        const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.07).add(.085)))
+        const toe=length(vec2(u,v.sub(.05).mul(.55))).sub(.055)
+        const heel=length(vec2(u,v.add(.1).mul(.82))).sub(.041)
+        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.029)
+        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.42).add(.007)
         const cut=one.sub(smoothstep(aa.negate(),aa,d))
         const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
-        return lip.mul(.3).sub(cut.mul(.72)).mul(seed.mul(.47).add(.71))
+        return lip.mul(.17).sub(cut.mul(.23)).mul(seed.mul(.38).add(.61))
       }
-      // Single trails cross quiet streets. Tyres erase them first.
-      const crossed=steps(vec2(.8,.6),3.1)
-      const walked=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),5.4))
-      const dents=select(id.equal(7),crossed.mul(lies),walked)
-      const trail=one.sub(smoothstep(.08,.27,wide)).mul(one.sub(smoothstep(11,18,reach)))
-      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.38,.62,lies))).clamp(.24,1.31))
+      const crossed=steps(vec2(.8,.6),4.8)
+      const dents=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),8.6))
+      const trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.74,.91,lies)).mul(powder)))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.
