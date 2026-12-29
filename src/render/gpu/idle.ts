@@ -15,6 +15,8 @@ const LOOK=3
 const SHARE=4
 /** Seconds between two looks for such shapes. */
 const PAUSE=5
+/** Milliseconds of a frame for shapes that leave. A street has a hundred, and all at once they stop a phone for a moment. */
+const LEAVE=2
 
 /** What a phone has built ahead or once passed would stay on its graphics card
  * until the city lets go of it, and phones close a page that takes too much. This
@@ -32,7 +34,7 @@ export class Idle {
   private spent=0
   /** Frames in which all that comes back may come at once. */
   private hurry=0
-  constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void){}
+  constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void,private readonly now=()=>performance.now()){}
 
   /** These are drawn or made ready now. Shadows and mirrors have an eye of their own and give none. */
   drawn(list:readonly {geometry:BufferGeometry}[],eye?:{matrixWorld:{elements:ArrayLike<number>}}){
@@ -63,16 +65,17 @@ export class Idle {
     if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
     this.before=now
     if(this.clock<this.due)return
-    this.due=this.clock+LOOK
-    this.release(REST)
+    // Go on in the next frame when there is more.
+    if(this.release(REST,LEAVE))this.due=this.clock+LOOK
   }
   /** Nothing will be drawn for a while. The first picture after that has it all again. */
   rest(){
     this.release()
     this.hurry=2
   }
-  /** Take off what was not drawn for this many seconds, or is far behind. All of it without a number. */
-  release(rest=0){
+  /** Take off what was not drawn for this many seconds, or is far behind. All of it without a number.
+   * Stops after so many milliseconds, and says whether it is done. */
+  release(rest=0,longest=Infinity){
     const {held,three:{_geometries}}=this,old:BufferGeometry[]=[],used=new Set<object>()
     const lists=({attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[]].map((a:BufferAttribute|InterleavedBufferAttribute)=>'data' in a?a.data:a)
     for(const [shape,{at,x,z}] of held){
@@ -80,13 +83,16 @@ export class Idle {
       else if(at<=this.clock-rest||Math.hypot(x-this.x,z-this.z)>PASSED)old.push(shape)
       else for(const list of lists(shape))used.add(list)
     }
+    const until=this.now()+longest
     for(const shape of old){
       // The parts of a tram share their numbers.
       if(lists(shape).some(list=>used.has(list)))continue
       held.delete(shape)
       this.away.add(shape)
       this.letGo(shape)
+      if(this.now()>=until)return false
     }
+    return true
   }
 }
 
