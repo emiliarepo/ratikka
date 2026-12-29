@@ -136,3 +136,20 @@ test('Drive shows and restores a platform within the wider docking window',()=>{
   assert.equal(resumed.interaction(),'exit')
   assert.equal(resumed.train.s,383)
 })
+
+for(const hz of [15,60])test(hz+' Hz: walking against a tram keeps both feet on the platform across Continue',()=>{
+  const edge=game().interior.halfWidth+.21
+  const floor=(x:number,z:number)=>({x,z,y:z>=edge ? .3 : 0})
+  const g=new Session(routes,table,{
+    spawn:floor,
+    surface:(x,z)=>({...floor(x,z),kind:z>=edge?'platform':'asphalt',blocked:false}),
+    move(p,dx,dz){Object.assign(p,floor(p.x+dx,p.z+dz));return true}
+  })
+  g.start({mode:'walk',key,time:105,point:{x:28,z:edge+.1,bearing:0}})
+  for(let i=0;i<hz;i++)g.advance(1/hz,{forward:1})
+  const save=snapshot(g)
+  assert.ok(save.mode==='walk'&&save.point.z>=edge)
+  g.start(save)
+  assert.equal(save.point.y,g.walker?.y)
+  assert.equal(save.point.y,.3)
+})
