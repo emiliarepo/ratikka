@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import {Batch,group,paint,type Point} from '../../../render/mesh.js'
 import {angle,doorLine,east,landing,portico,south,wingEnd} from './ground.js'
 import {colonnade} from './portico.js'
@@ -130,7 +131,7 @@ export function createEduskunta(quality=1){
   lantern(stone,glass,detail)
   colonnade(stone,glass,warm,detail)
   stairs(stone,detail)
-  const granite=paint(),windows=paint(),lights=paint()
+  const granite=paint(),windows=cityGlass(paint()),lights=cityGlass(paint())
   stone.add(root,granite,'Arkadianmäki · graniitti',true)
   glass.add(root,windows,'Eduskuntatalo · lasi')
   warm.add(root,lights,'Eduskuntatalo · valot')

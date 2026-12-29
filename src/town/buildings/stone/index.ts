@@ -282,7 +282,7 @@ function bayGlass(material:T.Material){
 }
 
 export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>,sky?:SkyUniforms){
-  const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays()
+  const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays(sky)
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry()
@@ -312,5 +312,5 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
     return root
   }
   function dispose(){cube.dispose();material.dispose();builder.plaster.dispose();shops.dispose()}
-  return {makeTile,update:shops.update,dispose}
+  return {makeTile,update(){},dispose}
 }

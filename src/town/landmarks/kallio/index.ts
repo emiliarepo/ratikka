@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import {group,paint} from '../../../render/mesh.js'
 import {east,south,yaw} from './ground.js'
 import {Stonework} from './masonry.js'
@@ -10,7 +11,7 @@ export const replacedIds=['b740965']
 
 export function createKallio(){
   const root=group('Kallion kirkko')
-  const m=new Stonework(),rock=paint(),glass=paint()
+  const m=new Stonework(),rock=paint(),glass=cityGlass(paint())
   terrace(m)
   nave(m)
   tower(m)
