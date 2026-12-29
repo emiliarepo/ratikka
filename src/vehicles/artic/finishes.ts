@@ -1,4 +1,5 @@
 import { HIDE } from '../saloon/fabric.js';
+import { initialLevel } from '../../render/levels.js';
 import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
@@ -46,12 +47,14 @@ export function finishes(
   stableGlazing = false, behind = saloonBehind,
 ) {
   const canvas = document.createElement('canvas');
-  canvas.width = low ? 512 : 1024;
-  canvas.height = low ? 256 : 512;
+  // A phone shows a metre of a sign on 550 pixels only when it is less than two metres away.
+  const half = low || initialLevel.compact;
+  canvas.width = half ? 512 : 1024;
+  canvas.height = half ? 256 : 512;
   const context = canvas.getContext('2d');
   if (!context) throw Error('Cannot draw tram markings without a 2D context');
   const c = context;
-  if (low) c.scale(0.5, 0.5);
+  if (half) c.scale(0.5, 0.5);
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   const text = (s: string | number, x: number, y: number, px: number, w: number, color = 'white') => {
