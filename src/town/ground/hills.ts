@@ -1,10 +1,11 @@
-import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,Mesh,RGFormat} from 'three'
+import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,RGFormat} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Discard,Fn,abs,attribute,cameraPosition,float,floor,fract,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
+import {WEDGES,Wedge,wedgeOf} from './wedges.js'
 
 /** One grid beyond the individual ground patches. Snap it to the survey,
  * so the distant banks stay still as the eye moves. */
@@ -13,31 +14,44 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
   // Sample the nearby islands every 32 metres, the middle distance
   // every 64 and the outer districts every 128.
   const at=(i:number)=>Math.sign(i)*step*(Math.abs(i)+Math.max(0,Math.abs(i)-48)+(land.regional?2*Math.max(0,Math.abs(i)-64):0))
-  const p=new Float32Array(n*n*3),indices=new Uint16Array((n-1)**2*6)
+  const p=new Float32Array(n*n*3)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=j*n+i
     p[k*3]=at(i-half)
     p[k*3+2]=at(j-half)
   }
-  const g=new BufferGeometry()
-  g.setAttribute('position',new BufferAttribute(p,3))
-  g.setIndex(new BufferAttribute(indices,1))
-  // A detailed patch extends at most 408 m from its centre, and is
-  // drawn out to reach + 410 m. Keep 96 m for the snapped grid origin
-  // (under 46 m), camera travel before reselection (34 m) and rounding.
-  function omitCentre(reach:number){
-    const inner=Math.max(0,reach-96)**2
-    let t=0
+  const places=new BufferAttribute(p,3)
+  /** The two triangles before a point, and the piece of the cake that each belongs to. */
+  function triangles(each:(corners:readonly [number,number,number],wedge:number)=>void,omit=0){
     for(let j=1;j<n;j++)for(let i=1;i<n;i++){
       const k=j*n+i
       const x=Math.max(Math.abs(p[k*3]),Math.abs(p[(k-1)*3]))
       const z=Math.max(Math.abs(p[k*3+2]),Math.abs(p[(k-n)*3+2]))
-      if(x*x+z*z<inner)continue
-      indices[t++]=k-n-1;indices[t++]=k-1;indices[t++]=k-n
-      indices[t++]=k-n;indices[t++]=k-1;indices[t++]=k
+      if(x*x+z*z<omit)continue
+      const wedge=wedgeOf(p[k*3]+p[(k-1)*3],p[k*3+2]+p[(k-n)*3+2])
+      each([k-n-1,k-1,k-n],wedge)
+      each([k-n,k-1,k],wedge)
     }
-    g.setDrawRange(0,t)
-    g.index!.needsUpdate=true
+  }
+  const sizes=new Array<number>(WEDGES).fill(0)
+  triangles((_,wedge)=>{sizes[wedge]+=3})
+  // A detailed patch extends at most 408 m from its centre, and is
+  // drawn out to reach + 410 m. Keep 96 m for the snapped grid origin
+  // (under 46 m), camera travel before reselection (34 m) and rounding.
+  function omitCentre(reach:number){
+    const used=new Array<number>(WEDGES).fill(0)
+    for(const piece of pieces)piece.forget()
+    triangles((corners,wedge)=>{
+      const piece=pieces[wedge],index=piece.geometry.index!
+      for(const k of corners){
+        index.setX(used[wedge]++,k)
+        piece.hold(p[k*3],p[k*3+2])
+      }
+    },Math.max(0,reach-96)**2)
+    for(const [i,{geometry}] of pieces.entries()){
+      geometry.setDrawRange(0,used[i])
+      geometry.index!.needsUpdate=true
+    }
   }
   const side=land.wrap/4
   const width=Math.ceil(land.columns/4),height=Math.ceil(land.rows/4)
@@ -79,16 +93,25 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
     const bank=smoothstep(.15,4,positionWorld.y)
     return mix(tint,vec3(.65,.72,.76),u.snow.mul(.74)).mul(bank.mul(.62).add(.38)).mul(float(1).sub(u.night.mul(.97)))
   })()
-  const mesh=new Mesh(g,steady(m,relief,coverage,horizonMap))
-  mesh.frustumCulled=false
-  mesh.renderOrder=11 // Let the detailed ground write depth first.
-  mesh.name='Kaukoranta'
-  const group=new Group()
-  group.add(mesh)
+  const paint=steady(m,relief,coverage,horizonMap),group=new Group()
+  const pieces=sizes.map((size,i)=>{
+    const g=new BufferGeometry()
+    g.setAttribute('position',places)
+    g.setIndex(new BufferAttribute(new Uint16Array(size),1))
+    // The shader snaps the grid to the survey.
+    const piece=new Wedge(g,paint,i,step*1.5)
+    piece.renderOrder=11 // Let the detailed ground write depth first.
+    piece.name='Kaukoranta'
+    return piece
+  })
+  group.add(...pieces)
   const blocks=districts(land,width,height,radius,u)
-  group.add(blocks.mesh)
+  group.add(...blocks.pieces)
   let seen=0
-  return {mesh:group,update(reach:number,x:number,z:number){
+  return {mesh:group,
+    /** Call for each picture with the place of the eye. */
+    follow(x:number,z:number){for(const piece of pieces)piece.centre(x,z)},
+    update(reach:number,x:number,z:number){
     if(radius.value!==reach)omitCentre(reach)
     radius.value=reach
     blocks.update(x,z)
@@ -96,17 +119,23 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
   }}
 }
 
+/** Blocks around the eye. */
+const MOST=40000
+
 /** One roof per occupied cell, using its tallest building. The survey
  * takes over again before the eye can distinguish individual windows. */
 function districts(land:FarGround,width:number,height:number,radius:ReturnType<typeof number>,u:Pick<SkyUniforms,'night'|'snow'>){
   const step=land.step*4,data=land.hills,[west,north]=land.bounds
   // Each strip has a solid foot and a broken top. Adjacent strips overlap
   // across a wood. A roof uses the same vertices with a straight top.
-  const g=new InstancedBufferGeometry()
-  g.setIndex([0,2,1,1,2,3])
-  g.setAttribute('position',new BufferAttribute(new Float32Array([-.5,0,0,-.5,1,0,.5,0,0,.5,1,0]),3))
-  const sites=new InstancedBufferAttribute(new Float32Array(40000*4),4)
-  g.setAttribute('block',sites)
+  function room(count:number){
+    const g=new InstancedBufferGeometry()
+    // Not shared. The graphics card lets go of all that a shape has when it grows.
+    g.setIndex([0,2,1,1,2,3])
+    g.setAttribute('position',new BufferAttribute(new Float32Array([-.5,0,0,-.5,1,0,.5,0,0,.5,1,0]),3))
+    g.setAttribute('block',new InstancedBufferAttribute(new Float32Array(count*4),4))
+    return g
+  }
   const m=new MeshBasicNodeMaterial({side:DoubleSide}),block=attribute<'vec4'>('block','vec4')
   const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette')
   m.positionNode=Fn(()=>{
@@ -137,38 +166,60 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
     const paint=select(tree,shade.mul(random.mul(.4).add(.82)),roof)
     return mix(paint,vec3(.54,.57,.60),u.snow.mul(.68)).mul(float(1).sub(u.night.mul(.97)))
   })()
-  const mesh=new Mesh(g,steady(m))
-  mesh.frustumCulled=false
-  mesh.renderOrder=12
-  mesh.name='Kaupunkikuva'
+  const paint=steady(m)
+  const pieces=Array.from({length:WEDGES},(_,i)=>{
+    // A block is up to 31 m wide.
+    const piece=new Wedge(room(0),paint,i,20)
+    piece.renderOrder=12
+    piece.name='Kaupunkikuva'
+    return piece
+  })
   let a=Infinity,b=Infinity,last=-1,previous=0
-  return {mesh,update(x:number,z:number){
+  return {pieces,update(x:number,z:number){
     if(Math.abs(x-a)<128&&Math.abs(z-b)<128&&last===land.arrivals&&previous===radius.value)return
     a=x;b=z;last=land.arrivals;previous=radius.value
     let n=0
+    const sites=pieces.map(():number[]=>[])
+    const add=(u:number,y:number,v:number,kind:number)=>{
+      const wedge=wedgeOf(u-x,v-z)
+      n++
+      sites[wedge].push(u,y,v,kind)
+    }
     const i=Math.round((x-west)/step),j=Math.round((z-north)/step)
     if(land.regional)for(let r=Math.max(0,j-164);r<=Math.min(height-1,j+164);r++)for(let c=Math.max(0,i-164);c<=Math.min(width-1,i+164);c++){
       const k=(r*width+c)*2
       const d=(c-i)**2+(r-j)**2
-      if(d>164**2||d*step*step<(radius.value-280)**2||n>=sites.count)continue
+      if(d>164**2||d*step*step<(radius.value-280)**2||n>=MOST)continue
       if(data[k+1]<=128){
-        if(data[k+1]>=8&&((r^c)&1))sites.setXYZW(n++,west+c*step,data[k]*.5-8,north+r*step,-data[k+1]-3)
+        if(data[k+1]>=8&&((r^c)&1))add(west+c*step,data[k]*.5-8,north+r*step,-data[k+1]-3)
         continue
       }
-      sites.setXYZW(n++,west+c*step,data[k]*.5-8,north+r*step,data[k+1]-128)
+      add(west+c*step,data[k]*.5-8,north+r*step,data[k+1]-128)
     }
     const low=Math.max(0,radius.value-280)**2
     for(let r=Math.max(0,j*4-280);r<Math.min(land.rows,j*4+280);r+=2)for(let c=Math.max(0,i*4-280);c<Math.min(land.columns,i*4+280);c+=2){
       const u=west+c*land.step,v=north+r*land.step,d=(x-u)**2+(z-v)**2
-      if(d<low||d>2240**2||n>=sites.count)continue
+      if(d<low||d>2240**2||n>=MOST)continue
       const p=land.wrap,k=((v/land.step%p+p)%p)*p+(u/land.step%p+p)%p
       if(land.picture[k]!==2)continue
       const h=land.height(c,r)
       if(h===undefined||h<=0)continue
       const seed=((c*1877^r*4937)>>>1)%113
-      sites.setXYZW(n++,u+seed%7-3,h*.01,v+seed%11-5,-76-seed%11)
+      add(u+seed%7-3,h*.01,v+seed%11-5,-76-seed%11)
     }
-    g.instanceCount=n
-    sites.needsUpdate=true
+    for(const [k,piece] of pieces.entries()){
+      const list=sites[k],count=list.length/4
+      piece.forget()
+      piece.centre(x,z)
+      for(let i=0;i<list.length;i+=4)piece.hold(list[i]-x,list[i+2]-z)
+      if(count>piece.geometry.attributes.block.count){
+        piece.geometry.dispose()
+        piece.geometry=room(Math.ceil(count*1.2))
+      }
+      const {block}=piece.geometry.attributes as {block:InstancedBufferAttribute}
+      block.array.set(list)
+      block.needsUpdate=true
+      piece.geometry.instanceCount=count
+    }
   }}
 }

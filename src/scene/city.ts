@@ -997,6 +997,7 @@ export class CityView {
     this.fast=fast
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
+    this.hills.follow(p.x,p.z)
     this.eastLining?.update(p)
     if(this.unready.size)this.settle()
     let selected=false
