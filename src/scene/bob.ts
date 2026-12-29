@@ -10,12 +10,12 @@ const still:BobOffset={y:0,side:0,ahead:0,pitch:0,roll:0,fov:0}
 /** Head movement of the steps that `gait` takes. `bearing` is where the eyes look. */
 export function headBob(gait:Gait,bearing:number,reduced:boolean,scale=1,breathing=true):BobOffset{
   if(reduced)return still
-  const {cycle,effort:e,run,speed,facing,time,trunk,tired,breath}=gait,p=2*Math.PI*cycle
+  const {cycle,effort:e,run,speed,facing,time,trunk,tired,breath,idle}=gait,p=2*Math.PI*cycle
   // The upper body in the frame of the eyes. It is late at a start and goes on at a stop.
   const c=Math.cos(bearing),s=Math.sin(bearing),ahead=trunk.x*s-trunk.z*c,late=trunk.x*c+trunk.z*s
   // The way the body goes against the eyes. It leans a little into a step aside.
   const aside=clamp(speed/walkSpeed,0,1)*-Math.sin(facing+bearing)*e
-  const sigh=breathing?Math.sin(breath)*(1-.7*e):0,weight=breathing?waves(9,time*.3)*(1-e):0
+  const sigh=breathing?Math.sin(breath)*(1-.7*e):0,weight=breathing?waves(9,time*.3)*idle*idle*(1-e):0
   return {
     y:scale*(gait.bounce+sigh*mix(.0035,.01,tired)),
     // Over the foot that stands.

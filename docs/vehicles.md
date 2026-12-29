@@ -60,7 +60,7 @@ The track places every body of a car, as it does for doors, boarding, collision 
 
 A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
 
-`Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body, so they cost one more draw, and only while the player is inside.
+`Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
 
 Check a change with `tests/springs.test.mts`.
 

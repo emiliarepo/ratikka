@@ -48,6 +48,8 @@ interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 // A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
 // has needed for FORGET seconds is dropped.
 const DETAIL=100,LEAD=45,FORGET=5
+/** Metres from the middle of another car within which its hand straps show. */
+const STRAPS=22
 // So many at most are made ahead behind the eye. At a terminus a whole row can stand there.
 const UNSEEN=3
 const detailKey=(route:Route,stock:Stock,entry:SessionTraffic)=>'high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
@@ -446,6 +448,7 @@ export class Fleet{
       }
       if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
         train.pose(entry.s,entry,ctx,undefined,dist<this.sprung**2?'moving':'rigid')
+        train.springs.hang(dist<STRAPS**2)
         train.posed=true
       }else train.place(entry.s,entry)
       if(detail==='high')this.addPassengers(train)

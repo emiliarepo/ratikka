@@ -81,6 +81,8 @@ export class Gait{
   time=0
   /** Metres that the upper body is off its place over the hips, on the map. It stays back at a start and goes on at a stop. */
   readonly trunk={x:0,z:0}
+  /** From 0 to 1 over eight seconds of standing. */
+  idle=0
   /** From rested to out of breath, and where the breathing is, as an angle. */
   tired=0
   breath=0
@@ -150,7 +152,7 @@ export class Gait{
     this.crouch.set(0)
     this.knees.set(0)
     this.edge.set(0)
-    this.trunk.x=this.trunk.z=this.tx=this.tz=this.tired=this.seen=0
+    this.trunk.x=this.trunk.z=this.tx=this.tz=this.tired=this.breath=this.idle=this.seen=0
     for(const [i,f] of this.feet.entries()){
       const rest=this.rest(i)
       Object.assign(f,rest,{y:floor?.(rest.x,rest.z,p.y)??p.y,yaw:this.facing,pitch:0,swinging:false,shift:0})
@@ -186,6 +188,7 @@ export class Gait{
     this.run=damp(this.run,clamp((speed-walkSpeed)/(runSpeed-walkSpeed),0,1),10,dt)
     this.tired=this.run>.4?damp(this.tired,1,1/PUFF,dt):damp(this.tired,0,1/REST,dt)
     this.breath+=mix(1.45,4.3,this.tired)*dt
+    this.idle=speed>.05?damp(this.idle,0,8,dt):Math.min(1,this.idle+dt/8)
     if(walking){this.dx=vx/speed;this.dz=vz/speed}
     // The body turns the short way to where it goes.
     const goal=walking?Math.atan2(-vx,-vz):gaze
