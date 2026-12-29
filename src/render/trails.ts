@@ -32,7 +32,7 @@ function strips(count:number,u:Light){
   mesh.add(glow)
   return {g,mesh,least,
     /** `along` is the way it runs at this end, and `half` its real width to each side. */
-    lay(place:V3,along:V3,half:number){
+    lay(place:V3,along:V3,half:F){
       const eye=cameraPosition.sub(place).toVar(),away=eye.length().toVar(),across=normalize(cross(along,eye)).toVar(),side=positionGeometry.y
       const width=max(half,away.mul(pixel).mul(least)).toVar(),thick=away.mul(u.haze)
       mesh.material.positionNode=glow.material.positionNode=place.add(across.mul(side.mul(REACH).mul(width)))
@@ -41,7 +41,7 @@ function strips(count:number,u:Light){
         core:float(1).sub(smoothstep(.6,1.35,d)),
         halo:exp(d.mul(-1.05)).mul(float(1).sub(smoothstep(REACH*.55,REACH,d))),
         /** How much of the drawn width is real. */
-        real:varying(float(half).div(width)),
+        real:varying(half.div(width)),
         /** 1 where it runs towards the eye, and -1 away from it. */
         facing:varying(along.dot(eye.div(away)) as unknown as F),
         /** What the air leaves of it. A streak right before the eye would only be a bar across the picture. */
@@ -80,8 +80,10 @@ export function createTrails(exposure:Exposure,u:Light){
   // Both strips that meet at a place turn there in the same way, so no gap opens between them.
   const bearing=end.greaterThan(.5).select(b.w,a.w) as unknown as F
   const along=vec3(sin(bearing),0,cos(bearing).negate()).toVar()
-  const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,1.25)
-  const kept=varying(mix(at(lights,ends.x).xy,at(lights,ends.y).xy,end)),kind=varying(ends.z)
+  // The tracks of a station lie side by side. Narrower streaks leave the gaps between them open.
+  const rail=ends.z.sub(2).abs().lessThan(.5).select(float(1),float(0)).toVar()
+  const {core,halo:wide,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end).add(vec3(0,1.7,0)) as unknown as V3,along as unknown as V3,mix(1.25,.7,rail) as unknown as F)
+  const kept=varying(mix(at(lights,ends.x).xy,at(lights,ends.y).xy,end)),kind=varying(ends.z),halo=wide.mul(varying(mix(1,.4,rail)))
   // A place that is often lit gets bright, but never without end. Only the brightest ones burn out to white.
   const filled=(x:F,share=1)=>float(1).sub(exp(x.mul(gain).mul(share).negate())),streak=filled(kept.x).mul(.9).add(filled(kept.y).mul(.45)),hot=filled(max(kept.x,kept.y),.12)
   const pick=(row:readonly (readonly [number,number,number])[])=>row.slice(1).reduce((c,tint,i)=>
@@ -117,7 +119,7 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   /** The cars of this hour as a share of the busiest one, and the metres that the stream has moved. */
   const share=number(0),moved=number(0)
   const a=attribute<'vec4'>('begin','vec4'),b=attribute<'vec4'>('finish','vec4'),cars=attribute<'vec2'>('flow','vec2'),end=positionGeometry.x
-  const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end) as unknown as V3,normalize(b.xyz.sub(a.xyz)) as unknown as V3,1.5)
+  const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end) as unknown as V3,normalize(b.xyz.sub(a.xyz)) as unknown as V3,float(1.5))
   const s=varying(mix(a.w,b.w,end)),busy=varying(cars.x),seed=varying(cars.y)
   // Few cars come one by one, and many flow together.
   const wave=(long:number,speed:number)=>{

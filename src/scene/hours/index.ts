@@ -27,6 +27,8 @@ type Settings=Parameters<Bird['update']>[3]
 
 /** Seconds that the picture takes to get home when the player has seen enough, and the part of the way that it flies then. */
 const HOME=2.5,DESCENT=17
+/** From high above the camera sees this many times as far, takes in so much more light of the lamps, and looks at a place so many metres ahead. */
+const OVER={sight:2.4,shutter:3.2,ahead:1000}
 /** The speed of time at which the first vehicle turns into a streak, and how much later the last one does. */
 const BLUR=14,LATE=12
 const smooth=(x:number)=>{const t=clamp(x,0,1);return t*t*(3-2*t)}
@@ -165,6 +167,8 @@ export class Day extends Bird {
     eye.rotation.set(v.pitch,-v.yaw,0,'YXZ')
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(lean,held))
     this.hours.aboard=this.from.inside&&!this.way.outside(seen)
+    const up=smooth((v.y-this.from.position.y-30)/230)
+    this.light.over=up?{x:v.x+Math.sin(v.yaw)*OVER.ahead*up,z:v.z-Math.cos(v.yaw)*OVER.ahead*up,sight:1+(OVER.sight-1)*up,shutter:1+(OVER.shutter-1)*up}:undefined
     lens.frame(v.fov,shift[0]*held,shift[1]*held,this.hours.aboard||!this.from.inside&&held?near:.3)
   }
   /** Where the camera is, and the moment of its way that belongs to that. */

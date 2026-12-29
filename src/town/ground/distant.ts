@@ -19,7 +19,7 @@ import type {RegisterFacts} from '../buildings/residential/typology.js'
 import type {Sky} from '../../render/weather.js'
 import {complete,type Work} from '../../core/works.js'
 
-type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'|'awake'>}
+type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'|'awake'|'shutter'>}
 type Proxy='paanu'|'pier'
 type Mesh=T.Mesh<T.BufferGeometry,LitMaterial>
 export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
@@ -85,7 +85,7 @@ class SkylineMaterial extends LitMaterial {
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function createSkyline({skyMid,night,snow,awake}:WeatherUniforms['u']){
+function createSkyline({skyMid,night,snow,awake,shutter}:WeatherUniforms['u']){
   const stand=new T.DataTexture(new Uint8Array(4),1,1)
   stand.needsUpdate=true
   const table=ownTexture<SkylineMaterial>(stand,m=>m.openings),paletted=ownNumber<SkylineMaterial>(m=>+m.paletted)
@@ -113,7 +113,7 @@ function createSkyline({skyMid,night,snow,awake}:WeatherUniforms['u']){
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
       paint.assign(mix(paint,mix(vec3(.085,.146,.204),skyMid,.32),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(smoothstep(.72,.86,home)).mul(glass)))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
       paint.assign(mix(paint,mix(paint,skyMid,.14),float(1).sub(snow)))
       paint.assign(mix(paint,vec3(.73,.803,.86),snow.mul(.86)))

@@ -20,6 +20,15 @@ import {airAt,beamAt,blankAir,blankBeam,streetDome,streetSun} from './daylight.j
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
+/** A look over the whole city from high above. */
+export interface Overlook {
+  /** The middle of what it shows. */
+  x:number
+  z:number
+  /** How many times as far as in the street one sees through the air, and how much more light of lamps the camera takes in at night. */
+  sight:number
+  shutter:number
+}
 export interface SkyTime {
   time:number
   hour:number
@@ -38,6 +47,7 @@ export interface SkyTime {
   platform?:number
   /** Physical cover closes reflections before the eye adapts to a lit hall or a tunnel. */
   roof?:number
+  over?:Overlook
 }
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
@@ -166,6 +176,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   wallGrain:pair(.96,.086),
   /** The share of the lamps in homes and in offices that burn at this hour. */
   awake:pair(1,1),
+  /** How much more light of lamps the picture gets than one of the street. */
+  shutter:number(1),
   canopyLight:triple(1.34,1.36,1.38),
   high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
 })
@@ -209,7 +221,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   water.position.y=SEA
   water.renderOrder=5000
   scene.add(sky,water,sun,sun.target,fill)
-  let last='',streetHaze=0
+  let last='',streetHaze=0,streetAir=0
   const mirrorCamera=new T.PerspectiveCamera()
   MIRRORS.add(mirrorCamera)
   let sharp=false,small=false
@@ -259,7 +271,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0,roof=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0,roof=0,over}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -510,6 +522,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // The ground mist pass ends at 2.6 km. On a clear day leave
       // distance scattering to the continuous fog shared by all surfaces.
       if(lighting?.post)u.air.value*=1-.97*visibility
+      streetAir=u.air.value
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.
@@ -532,7 +545,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.
     const above=Math.max(0,camera.position.y-35)
-    fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)
+    const sight=over?.sight??1
+    fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)/sight
+    u.air.value=streetAir/sight
+    u.shutter.value=mix(1,over?.shutter??1,u.night.value)
     u.wind.value=wind
     const d=u.sunDir.value
     const aim=sun.target.position

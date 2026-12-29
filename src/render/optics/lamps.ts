@@ -15,7 +15,7 @@ import {cabGlow,overhead,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/
 import {createDistantLamps} from './distant-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
@@ -438,7 +438,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
-    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
+    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,ctx.over)
   }
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */

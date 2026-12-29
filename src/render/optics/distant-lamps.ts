@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
+import type {Overlook} from '../weather.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
 import {createLampDots} from './lamp-dots.js'
 import type {Lamp,LightCity} from './lamps.js'
@@ -48,21 +49,22 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
     }
   }
   const near=sheet(far.near,far.near.half*.075),wide=sheet(far.wide,200)
-  let dotted=-1,x0=0,z0=0
+  let dotted=-1,x0=0,z0=0,all=false
   return {dots:dots.mesh,
-    /** Call it in every frame. `night` is 0 by day and under ground. */
-    update({x,z}:{x:number;z:number},night:number){
-      far.level.value=dots.night.value=night
+    /** Call it in every frame. `night` is 0 by day and under ground. A look `over` the city shows a dot for every lamp, as the posts are too thin. */
+    update(eye:{x:number;z:number},night:number,over?:Overlook){
+      const {x,z}=over??eye
+      far.level.value=dots.night.value=night*(over?.shutter??1)
       dots.mesh.visible=night>0
       if(!night)return
       // The list of all lamps may come later than the first street.
       const changed=(city.changed??0)*2+Number(!!city.places)
       near(x,z,changed)
       wide(x,z,changed)
-      if(dotted===changed&&Math.hypot(x-x0,z-z0)<48)return
-      dotted=changed;x0=x;z0=z
+      if(dotted===changed&&all===!!over&&Math.hypot(x-x0,z-z0)<48)return
+      dotted=changed;x0=x;z0=z;all=!!over
       dots.begin()
-      for(const [lamp,alone] of around(x,z,sight))if(alone&&Math.hypot(lamp[0]-x,lamp[2]-z)<sight)dots.add(lamp)
+      for(const [lamp,alone] of around(x,z,sight))if((alone||all)&&Math.hypot(lamp[0]-x,lamp[2]-z)<sight)dots.add(lamp)
       dots.end()
     },
     off(){far.level.value=0;dots.mesh.visible=false},
