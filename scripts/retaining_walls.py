@@ -672,6 +672,19 @@ class Stage:
         ends = surfaces({**paths, 'crossings': [c for c in paths['crossings'] if c.get('source') != 'stair']})
         self.landings = sh.STRtree(self.ways.landings(sh.STRtree([shape for shape, _ in ends])))
 
+        # A footway on a railway span can run under another bridge. Keep the
+        # last step onto it when trimming the bank below the higher bridge.
+        tips = []
+        for span in paths.get('rata', {}).get('spans', []):
+            if not span.get('id'):
+                continue
+            deck = sh.Polygon(np.asarray(span['points'])[:, ::2])
+            for n in self.bridges.tree.query(deck, predicate='covers'):
+                for tip in self.bridges.tree.geometries[n].boundary.geoms:
+                    if self.ways.tree.query(tip, predicate='touches').size:
+                        tips.append(tip.buffer(self.bridges.half[n]))
+        self.rail_landings = sh.STRtree(tips)
+
     def around(self):
         """What counts for the tiles near it, and all else that this knows, which counts for every tile."""
         layers, rest = [], []
@@ -778,6 +791,7 @@ class Stage:
                 near &= ~burn(solid)
             if kept:
                 near &= ~burn(kept)
+            near &= ~burn(self.rail_landings.geometries[self.rail_landings.query(area)])
             spans = []
             for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]:
                 # Rounded edges can cross. Keep both lobes when clipping the footprint to this window.

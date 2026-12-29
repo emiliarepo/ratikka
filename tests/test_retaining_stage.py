@@ -594,6 +594,26 @@ def test_paving_under_a_rail_crossing_preserves_only_the_mapped_path(stage):
     assert ground[70, 65] == ground[45, 55] == 16
 
 
+def test_a_footway_keeps_its_last_step_onto_a_railway_span(stage):
+    city = stage/'city'
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[40:71, 54:57] = h[40:71, 64:67] = 1600
+    tile['hPlanes'] = fold(h)
+    (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
+    paths = rw.read(city/'paths.rc')
+    span = dict(id='w1', points=[[50, 16, 69], [70, 16, 69], [70, 16, 85], [50, 16, 85]])
+    paths['rata'] = dict(lines=[dict(points=[[48, 16, 0], [48, 16, 150]])], spans=[span])
+    paths['crossings'] = [dict(way='w2', source='road', axis=[30, 70, 1, 0, 60, 23, 23, 0],
+                               outline=[[30, 55], [90, 55], [90, 85], [30, 85]])]
+    (city/'paths.rc').write_bytes(rw.packed(paths))
+    ways = rw.Ways([sh.LineString([(x, 40), (x, 69.8)]) for x in (55, 65)], [1., 1.])
+    bridges = rw.Ways([sh.LineString([(65, 69.8), (65, 84)])], [1.])
+    ground = rw.Stage(city, ways=ways, bridges=bridges).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
+    assert ground[70, 65] == 16
+    assert ground[70, 55] == ground[71, 65] == 10
+
+
 def test_a_folded_deck_outline_still_covers_both_sides_of_the_crossing(stage):
     city = stage/'city'
     paths = rw.read(city/'paths.rc')
