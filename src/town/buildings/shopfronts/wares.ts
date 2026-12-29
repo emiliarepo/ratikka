@@ -77,7 +77,7 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial,
         box(x,1.17,.23,.105,.23,.094,c)
       }
       break
-    case 'pot':plants.leaves(m);break
+    case 'pot':plants(false).leaves(m);break
     case 'board':boards(false).chalk(m);break
     case 'bike':
       // Each one gets its colour from the pool.

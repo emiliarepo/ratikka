@@ -116,11 +116,11 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
         bounds.radius=3+d*.055
         if(!clip.intersectsSphere(bounds))continue
         const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,compact):undefined
-        const look=kind+(grows??written??'')+(written&&compact?' small':'')
+        const own=grows??written,look=own?kind+own+compact:kind
         let mesh=batches.get(look)
         if(!mesh){
           mesh=wares(kind,Math.max(pavementBudget.full.count,pavementBudget.full.marks),kind==='scuff'||kind==='joint'||kind==='stain'?wear:material,
-            grows?plants[grows]:written&&boards(compact)[written])
+            grows?plants(compact)[grows]:written&&boards(compact)[written])
           mesh.castShadow=!compact&&!flat.has(kind)
           batches.set(look,mesh)
           group.add(mesh)

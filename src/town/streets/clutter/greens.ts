@@ -38,26 +38,27 @@ function triangle(m:Batch,a:Point,b:Point,c:Point,ink:Ink,tip=ink){
 }
 
 /** A pot with a rolled rim, full of soil to a hand below it. */
-function pot(m:Batch,body:number,rim:number,foot=.175,wide=.235,high=.37){
+function pot(m:Batch,sides:number,body:number,rim:number,foot=.175,wide=.235,high=.37){
   const plain=(c:number)=>()=>c as Ink
-  turned(m,[[foot,0,plain(mixedDown(body))],[wide,high,plain(body)]],12)
-  turned(m,[[wide+.004,high-.008,plain(mixedDown(rim))],[wide+.042,high+.002,plain(rim)],[wide+.046,high+.062,plain(rim)],[wide+.018,high+.074,plain(rim)],[wide,high+.03,plain(mixedDown(rim))]],12)
-  turned(m,[[wide+.002,high+.036,plain(0x33291f)],[.001,high+.05,plain(0x4a3b2b)]],12)
+  turned(m,[[foot,0,plain(mixedDown(body))],[wide,high,plain(body)]],sides)
+  turned(m,[[wide+.004,high-.008,plain(mixedDown(rim))],[wide+.042,high+.002,plain(rim)],[wide+.046,high+.062,plain(rim)],[wide+.018,high+.074,plain(rim)],[wide,high+.03,plain(mixedDown(rim))]],sides)
+  turned(m,[[wide+.002,high+.036,plain(0x33291f)],[.001,high+.05,plain(0x4a3b2b)]],sides)
   return high+.04
 }
 /** The colour of something in its own shadow, as a plain number. */
 const mixedDown=(c:number)=>shade.set(c).multiplyScalar(.62).getHex()
 
 /** Leaves that rise from the middle and bend over, thinner than a finger. */
-function blades(m:Batch,y:number,count:number,tall:number,reach:number,wide:number,low:number,high:number){
+function blades(m:Batch,y:number,count:number,tall:number,reach:number,wide:number,low:number,high:number,hang=.2){
   for(let i=0;i<count;i++){
-    const a=i*2.4+dice(i)*.6,out=reach*(.3+.7*dice(i+31)),up=tall*(1-.45*dice(i+31)**2)*(.82+.3*dice(i+7)),w=wide*(.75+.5*dice(i+3))
+    const a=i*2.4+dice(i)*.6,far=dice(i+31),out=reach*(.25+.75*far),up=tall*(1-.3*far)*(.82+.3*dice(i+7)),w=wide*(.75+.5*dice(i+3))
     const c=Math.cos(a),s=Math.sin(a),root=.03+.1*dice(i+17)
     const at=(r:number,h:number,side:number):Point=>[c*r-s*side,y+h,s*r+c*side]
     const j=m.p.length/3,dark=mixed(low,high,.05+.2*dice(i+5)),mid=mixed(low,high,.45+.3*dice(i+9)),bend=root+Math.max(0,out-root)*.5
     m.vertex(at(root,-.02,-w*.7),dark);m.vertex(at(root,-.02,w*.7),dark)
     m.vertex(at(bend,up*.74,w),mid);m.vertex(at(bend,up*.74,-w),mid)
-    m.vertex(at(out,up*(.8+.2*dice(i+23)),0),mixed(low,high,.75+.25*dice(i+2)))
+    // The longer ones hang over.
+    m.vertex(at(out,up*(1-hang*far*(.6+.4*dice(i+23))),0),mixed(low,high,.75+.25*dice(i+2)))
     m.i.push(j,j+1,j+2,j,j+2,j+3,j+3,j+2,j+4)
   }
 }
@@ -72,18 +73,19 @@ function sprouts(m:Batch,x:number,y:number,r:number,squash:number,count:number,s
   }
 }
 
-export const plants:Record<Plant,Draw>={
+/** `few` spends no more on a pot than eight flat sides and six boxes once did. */
+export const plants=(few:boolean):Record<Plant,Draw>=>({
   ball(m){
-    const soil=pot(m,0x93503c,0xb06a4b),r=.245,y=soil+.205
+    const soil=pot(m,12,0x93503c,0xb06a4b),r=.245,y=soil+.205
     const leaf=(v:number)=>(i:number)=>mixed(0x14260f,0x4d6f2c,Math.max(0,.1+.62*v+.34*(dice(i+v*97)-.5)))
     turned(m,[[.12,soil-.01,leaf(0)],...[-.62,-.15,.35,.74].map((v):Ring=>[r*Math.sqrt(1-v*v),y+v*r,leaf(.5+v*.5)]),[.012,y+r,leaf(1)]],8,.12)
     sprouts(m,0,y,r,1,96,.05,0x1f3a14,0x6d8f3c)
   },
   leaves(m){
-    blades(m,pot(m,0x4b575c,0x5c696d,.17,.225,.4),36,.58,.31,.0105,0x23401f,0x86a550)
+    blades(m,pot(m,few?10:12,0x4b575c,0x5c696d,.17,.225,.4),few?36:44,.6,.36,few?.013:.0105,0x23401f,0x86a550,.55)
   },
   bloom(m){
-    const soil=pot(m,0x7c827f,0x8e9592,.215,.25,.27),leaf=(v:number)=>(i:number)=>mixed(0x1c3416,0x55802f,v+.3*(dice(i+v*50)-.5))
+    const soil=pot(m,12,0x7c827f,0x8e9592,.215,.25,.27),leaf=(v:number)=>(i:number)=>mixed(0x1c3416,0x55802f,v+.3*(dice(i+v*50)-.5))
     turned(m,[[.262,soil+.005,leaf(.1)],[.255,soil+.075,leaf(.45)],[.15,soil+.15,leaf(.7)],[.01,soil+.17,leaf(.8)]],8,.16)
     sprouts(m,0,soil+.012,.215,.78,30,.05,0x2c4a1b,0x6d9440)
     for(let i=0;i<19;i++){
@@ -97,20 +99,21 @@ export const plants:Record<Plant,Draw>={
     }
   },
   twigs(m){
-    const soil=pot(m,0x93503c,0xb06a4b)
+    const soil=pot(m,few?10:12,0x93503c,0xb06a4b)
     turned(m,[[.232,soil+.004,()=>0xdfe5ea],[.17,soil+.035,()=>0xeef2f5],[.01,soil+.05,()=>0xf2f5f7]],9,.1)
     blades(m,soil,16,.2,.3,.024,0x16261a,0x3c5a3c)
-    blades(m,soil,11,.62,.17,.0045,0x3d2a20,0x7a5844)
+    blades(m,soil,few?8:11,.62,.17,.0045,0x3d2a20,0x7a5844)
   }
-}
+})
 
 /** A board that opens like an A. One reads both sides walking along the wall. `few` leaves out the small letters. */
 const leaning=(s:number,y:number,z:number,lift=0):Point=>[s*(.262-y*.225+lift),y,z]
-function stand(m:Batch,ink:number,low:number,thick:number){
+function stand(m:Batch,ink:number,low:number,thick:number,few=false){
   for(const s of [-1,1]){
     for(const t of [-1,1])m.beam(leaning(s,-.11,t*.275),leaning(s,1.03,t*.275),thick,thick,ink)
-    for(const y of [low,1.0])m.beam(leaning(s,y,-.275),leaning(s,y,.275),thick,thick,ink)
+    for(const y of few?[1]:[low,1])m.beam(leaning(s,y,-.275),leaning(s,y,.275),thick,thick,ink)
   }
+  if(few)return
   // The strap that keeps the sides from sliding apart.
   m.beam(leaning(-1,.24,.24),leaning(1,.24,.24),.012,.012,0x2a2d2c)
 }
@@ -134,7 +137,7 @@ export const boardOf=(seed:number,few=false):Board=>few||seed%5<3?'chalk':'poste
 export const boards=(few:boolean):Record<Board,Draw>=>({
   chalk(m){
     const chalk=0xe8e6dc,warm=0xe9b95e
-    stand(m,0x9b6d42,.2,few?.05:.036)
+    stand(m,0x9b6d42,.2,few?.05:.036,few)
     for(const s of [-1,1]){
       m.quad(leaning(s,.2,-.27),leaning(s,.2,.27),leaning(s,1,.27),leaning(s,1,-.27),0x232a28)
       if(few){
