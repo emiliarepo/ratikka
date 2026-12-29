@@ -1,0 +1,202 @@
+import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
+
+export const calls=['gull','sparrow','crow','magpie','pigeon','tit','goose','duck','blackbird'] as const
+export type Call=typeof calls[number]
+/** One note: where it starts and ends, its highest point, how long, how rough and how rich. */
+interface Note {at:number;long:number;from:number;top:number;to:number;level:number;rough:number;rich:number}
+/** Calls that come out a little different each time. */
+function notes(call:Call,n:Noise):Note[]{
+  const list:Note[]=[],k=n.between(.93,1.08)
+  const add=(at:number,long:number,from:number,top:number,to:number,level=1,rough=0,rich=0)=>list.push({at,long,from:from*k,top:top*k,to:to*k,level,rough,rich})
+  if(call==='gull'){
+    // The long call: one drawn note, then a laugh that slows down. Or just a mew.
+    if(n.chance(.45)){
+      add(0,.55,690,1010,760,.8,.1,.8)
+      for(let i=0,at=.68,m=4+Math.floor(n.share()*5);i<m;i++){add(at,.2+i*.012,820,1290-i*22,900,1-.06*i,.12,.9);at+=.25+i*.018}
+    }else for(let i=0,at=0;i<1+Math.floor(n.share()*3);i++){add(at,.46,780,1120,700,.7,.05,.6);at+=.62+n.share()*.5}
+  }else if(call==='sparrow')for(let i=0,at=0,m=3+Math.floor(n.share()*9);i<m;i++){
+    const f=n.between(3300,4700);add(at,n.between(.045,.085),f,f*1.32,f*.8,n.between(.5,1),.1,.15);at+=n.between(.12,.42)
+  }else if(call==='crow')for(let i=0,at=0,m=2+Math.floor(n.share()*3);i<m;i++){add(at,.27,480,610,470,1,.75,1);at+=.44}
+  else if(call==='magpie')for(let i=0,at=0,m=5+Math.floor(n.share()*7);i<m;i++){add(at,.055,1500,2100,1300,.8,.9,.7);at+=.092}
+  else if(call==='pigeon')for(let i=0,at=0;i<2+Math.floor(n.share()*2);i++){add(at,.32,265,330,280,.7,.25,.1);add(at+.42,.7,300,390,285,1,.3,.1);at+=1.5}
+  else if(call==='tit')for(let i=0,at=0,m=4+Math.floor(n.share()*4);i<m;i++){add(at,.11,4600,4700,4550,1);add(at+.17,.15,3350,3420,3300,.8);at+=.41}
+  else if(call==='goose')for(let i=0,at=0,m=1+Math.floor(n.share()*3);i<m;i++){add(at,.13,360,430,380,.8,.5,1);add(at+.15,.24,560,680,520,1,.45,1);at+=.75}
+  else if(call==='duck')for(let i=0,at=0,m=3+Math.floor(n.share()*4);i<m;i++){add(at,.15,420,520,360,1-.12*i,.7,1);at+=.22}
+  else for(let i=0,at=0,m=4+Math.floor(n.share()*5);i<m;i++){
+    // A blackbird: slow flutes, and a quick twitter at the end.
+    const f=n.between(1700,2700);add(at,n.between(.14,.34),f,f*n.between(.9,1.25),f*n.between(.8,1.15),1,.02,.05);at+=n.between(.2,.42)
+    if(i===m-1)for(let j=0;j<5;j++){add(at,.04,n.between(4200,6800),7000,4300,.35);at+=.055}
+  }
+  return list
+}
+const loudness:Record<Call,number>={gull:87,sparrow:71,crow:82,magpie:78,pigeon:62,tit:74,goose:80,duck:76,blackbird:78}
+
+/** A bird that calls when it feels like it. */
+export class Bird{
+  readonly out=new Float32Array(BLOCK)
+  private song:Note[]=[]
+  private at=0
+  private rest=2
+  private phase=0
+  private readonly grit:Low
+  constructor(private readonly rate:number,private readonly noise:Noise){this.grit=new Low(rate,180)}
+  reset(){this.song=[];this.rest=this.noise.between(.3,6)}
+  /** `soon` is how eager it is, from 0 to 1. */
+  render(type:number,soon:number){
+    const {out,noise,rate}=this,call=calls[type],dt=BLOCK/rate
+    out.fill(0)
+    if(!this.song.length){
+      this.rest-=dt*soon
+      if(this.rest>0)return out
+      this.song=notes(call,noise)
+      this.at=0
+    }
+    const from=this.at,to=this.at+=dt
+    let done=true
+    for(const {at,long,from:a,top,to:b,level,rough,rich} of this.song){
+      if(to<=at){done=false;continue}
+      if(from>=at+long)continue
+      done=false
+      const loud=db(loudness[call])*level*1.6
+      let p=this.phase
+      for(let i=0;i<BLOCK;i++){
+        const u=(from+i/rate-at)/long
+        if(u<=0||u>=1)continue
+        const hz=u<.35?a+(top-a)*Math.sin(u/.35*Math.PI/2):top+(b-top)*((u-.35)/.65)**1.6
+        const g=this.grit.run(noise.next())*rough*5,e=Math.min(1,u*9)*Math.min(1,(1-u)*4)
+        p+=hz*(1+.05*g)/rate
+        out[i]+=loud*e*(1+g)*(wave(p)+rich*(.75*wave(2*p+.1)+.6*wave(3*p)+.35*wave(4*p+.3)+.2*wave(5*p)))/(1+rich)
+      }
+      this.phase=p%1
+    }
+    if(done){
+      this.song=[]
+      this.rest=noise.between(3,8)+noise.share()**2*26
+    }
+    return out
+  }
+}
+
+/** Bubbles that close in water, each with a pitch that rises as it shrinks. */
+class Bubbles{
+  private readonly b=new Float64Array(14*4)
+  constructor(private readonly rate:number,private readonly noise:Noise){}
+  add(low:number,high:number,level:number){
+    const {b,noise}=this
+    for(let j=0;j<b.length;j+=4)if(b[j+1]<.004){
+      const hz=low*(high/low)**noise.share()
+      b[j]=hz/this.rate
+      b[j+1]=1
+      b[j+2]=noise.share()
+      b[j+3]=level
+      return
+    }
+  }
+  run(out:Float32Array){
+    const {b}=this
+    for(let j=0;j<b.length;j+=4){
+      let e=b[j+1],p=b[j+2],hz=b[j]
+      if(e<.004)continue
+      // Small ones are higher and die sooner.
+      const fall=Math.exp(-(.02+hz*.9)*hz*3),level=b[j+3]
+      for(let i=0;i<out.length;i++){out[i]+=level*e*wave(p+=hz);e*=fall;hz*=1.00006}
+      b[j]=hz
+      b[j+1]=e
+      b[j+2]=p%1
+    }
+  }
+}
+
+/** Water: waves against a quay, or a gutter in the rain. */
+export class Water{
+  readonly out=new Float32Array(BLOCK)
+  private readonly bubbles:Bubbles
+  private readonly wash:Band
+  private readonly slap:Band
+  private readonly swell:Drift
+  private readonly small:Drift
+  private last=0
+  constructor(private readonly rate:number,private readonly noise:Noise){
+    this.bubbles=new Bubbles(rate,noise)
+    this.wash=new Band(rate,700,.6)
+    this.slap=new Band(rate,240,1)
+    this.swell=new Drift(noise,.42)
+    this.small=new Drift(noise,1.9)
+  }
+  shore(wind:number){
+    const {out,noise,rate}=this,dt=BLOCK/rate
+    // A wave comes in, breaks on the stone and runs out between the gaps.
+    const s=.5+.5*this.swell.step(dt),k=.5+.5*this.small.step(dt),a=(s*s*.8+.25*k*k)*(.6+wind),up=Math.max(0,a-this.last)
+    this.last+=(a-this.last)*ease(dt,.25)
+    this.wash.to(480+900*a,.55)
+    const loud=db(76)
+    for(let i=0;i<BLOCK;i++)out[i]=loud*(a*1.5*this.wash.run(noise.next())+2.6*up*this.slap.run(noise.next()))
+    if(noise.chance(dt*(4+40*up)))this.bubbles.add(380,1700,loud*noise.between(.15,.7)*(.3+a))
+    this.bubbles.run(out)
+    return out
+  }
+  gutter(rain:number,seed:number){
+    const {out,noise,rate}=this,dt=BLOCK/rate,k=1+.3*this.small.step(dt),loud=db(72)*Math.sqrt(rain)*k
+    this.wash.to(2100+seed%5*260,.7)
+    this.slap.to(520+seed%7*40,2.5)
+    for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]=loud*(.8*this.wash.run(x)+.6*this.slap.run(noise.next()))}
+    for(let i=0;i<3;i++)if(noise.chance(dt*36*rain))this.bubbles.add(620,3400,loud*noise.between(.2,.9))
+    this.bubbles.run(out)
+    return out
+  }
+}
+
+/** What happens once and somewhere else: a siren, a tower, a door. */
+export class Event{
+  readonly out=new Float32Array(BLOCK)
+  private readonly hits:Hits
+  private phase=0
+  private turn=0
+  private due=0
+  private left=0
+  constructor(private readonly rate:number,private readonly noise:Noise){this.hits=new Hits(rate,noise,28)}
+  reset(){this.hits.clear();this.due=0;this.left=-1;this.turn=0}
+  /** It wails up and down, and hurries before a crossing. */
+  siren(hurry:number){
+    const {out,rate}=this,dt=BLOCK/rate
+    this.turn=(this.turn+dt*(hurry>.5?1/.42:1/4.6))%1
+    const u=this.turn,sweep=u<.42?u/.42:1-(u-.42)/.58,step=(640+860*sweep**.8)/rate,loud=db(115)
+    for(let i=0;i<BLOCK;i++){
+      const p=this.phase+=step
+      out[i]=loud*(wave(p)+.5*wave(2*p)+.42*wave(3*p)+.2*wave(5*p))*.55
+    }
+    this.phase%=1
+    return out
+  }
+  /** A bell in a tower: the hum, the prime, a minor third, a fifth and the note it is known by. */
+  church(strokes:number,pitch:number){
+    const {out,hits,noise}=this
+    out.fill(0)
+    if(this.left<0)this.left=strokes
+    this.due-=BLOCK/this.rate
+    if(this.left>0&&this.due<=0){
+      this.left--
+      this.due=2.55+noise.next()*.02
+      const loud=db(119)*noise.between(.88,1)
+      for(const [ratio,level,seconds] of [[.5,.5,9],[1,.75,6.5],[1.2,.8,5],[1.503,.4,3.4],[2,1,4],[2.52,.3,1.8],[3.01,.36,1.6],[4.16,.24,1]])
+        hits.add({hz:pitch*ratio*(1+noise.next()*.0004),level:loud*level,seconds,attack:.004})
+    }
+    hits.run(out)
+    return out
+  }
+  /** A heavy front door falls shut, once in a while. */
+  door(){
+    const {out,hits,noise}=this
+    out.fill(0)
+    if(this.left<0){
+      this.left=0
+      const f=noise.between(.85,1.2),creak=noise.chance(.5)
+      if(creak)for(let i=0;i<7;i++)hits.add({hz:noise.between(620,760)*f,level:db(74),seconds:.05,delay:i*.075+noise.share()*.02,attack:.004})
+      hits.add({hz:92*f,end:58*f,level:db(100),seconds:.24,delay:.9,attack:.003})
+      hits.add({hz:410*f,q:1.4,level:db(98),seconds:.12,delay:.9,attack:.001})
+      hits.add({hz:1900*f,q:3,level:db(88),seconds:.05,delay:.96,attack:.001})
+    }
+    hits.run(out)
+    return out
+  }
+}

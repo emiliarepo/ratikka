@@ -1,6 +1,7 @@
 import {BufferGeometry,Float32BufferAttribute,Matrix4} from 'three'
 import {dice} from './body/dice.js'
 import {ageOf} from './body/look.js'
+import {mannerOf} from './body/manner.js'
 import {pi,sides,transform,V,type Part} from './kit.js'
 
 /** What somebody walks with, or sits in. */
@@ -20,7 +21,7 @@ export function owner(aid:'pram'|'chair',from:number){
   return id
 }
 /** How fast somebody walks next to an ordinary adult. */
-export const paceOf=(id:number)=>{const age=ageOf(id);return age>=72?.72:age>=64?.86:age<10?.88:1}
+export const paceOf=(id:number)=>{const age=ageOf(id);return (age>=72?.78:age>=64?.9:age<10?.9:1)*mannerOf(id,age).pace}
 
 /** Metres from the person to the handle of a pram, and its height. */
 export const HANDLE=[.17,1.0,-.44] as const

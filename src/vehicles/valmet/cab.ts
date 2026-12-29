@@ -6,7 +6,6 @@ import { dark, seal, lining } from './panels.js';
 import { batch, type Batch } from '../artic/geometry.js';
 import { bank, dials, fascia, lamps, onBoard, tip, valmetCab } from './console.js';
 
-export type CabSound = Parameters<typeof controller>[2];
 type Desk = ReturnType<typeof controller>;
 type DisplayState = Omit<Parameters<Desk['read']>[0], 'doorSide'> & {
   doors: number;
@@ -15,7 +14,7 @@ type DisplayState = Omit<Parameters<Desk['read']>[0], 'doorSide'> & {
   nextStop?: string;
 };
 
-export function cab(b: Batch, group: T.Group, materials: Materials, number: number, sound?: CabSound): {
+export function cab(b: Batch, group: T.Group, materials: Materials, number: number): {
   desk: Desk;
   draw(state: DisplayState): boolean;
 } {
@@ -57,7 +56,7 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   map.colorSpace = T.SRGBColorSpace;
   materials.instruments = new T.MeshBasicMaterial({ map, toneMapped: false });
   const board = batch(group, { ...materials, print: materials.instruments });
-  const desk = controller(shape, group, sound);
+  const desk = controller(shape, group);
   const on = (x: number, y: number, up: number): T.Vector3Tuple => {
     const [u, v, z] = onBoard(x, y, up);
     return [u, v, tip + z];
@@ -88,14 +87,14 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   let last = '', lastLight = -1;
   legends(c, label);
   function draw(state: DisplayState) {
-    const { effort, reverse, locked, wiping, mode } = desk.read(state);
+    const { effort, reverse, locked, wiping } = desk.read(state);
     const speed = Math.round(Math.abs(state.speed ?? 0) * 18) / 5,
       open = state.doors > 0,
       clock = Math.floor((state.clock ?? 0) / 60),
       stop = state.nextStop ?? 'HELSINKI';
     const percent = Math.round(effort * 100);
     const light = Math.round(32 * T.MathUtils.smoothstep(state.night ?? 0, 0, .48)) / 32;
-    const key = [light, speed, open, clock, stop, reverse, locked, percent, wiping, mode, state.emergency].join('/');
+    const key = [light, speed, open, clock, stop, reverse, locked, percent, wiping, state.wipers, state.emergency].join('/');
     if (last === key) return wiping;
     last = key;
     reflection.visible = light > 0;
@@ -253,7 +252,7 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
       [reverse ? 'PER' : 'AJO', true, reverse ? '#ff9352' : '#9ce68b'],
       [state.emergency ? 'HÄTÄ' : 'JARRU', effort < 0, '#ff7052'],
       ['VETO', effort > 0, '#b1e989'],
-      [mode === 'auto' ? 'AUTO' : 'PYYHIN', wiping, '#9ccde9'],
+      [state.wipers === undefined ? 'AUTO' : 'PYYHIN', wiping, '#9ccde9'],
       ['VALMIS', !locked && !state.emergency, '#e4dbac'],
     ];
     for (const [i, [name, on, color]] of signals.entries()) {

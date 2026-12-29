@@ -113,3 +113,11 @@ test('a run carries the body as high as standing, and does not begin with a squa
     assert.ok(Math.min(...rise)>-.06,`${Math.min(...rise)}`)
   }
 })
+test('somebody who stops at a kerb puts both feet down and leaves them there',()=>{
+  for(let edge=0;edge<.6;edge+=.03){
+    // The way that a second and a half of walking takes, and a kerb somewhere under the feet.
+    const {seen:far}=walk(60,[[1.5,forward],[1,{}]]),end=far[far.length-1].z
+    const {seen}=walk(60,[[1.5,forward],[4,{}]],{floor:(_,z)=>z<end-.3+edge?.12:0})
+    assert.equal(seen.slice(-120).filter(s=>s.landed).length,0,`kerb at ${edge.toFixed(2)}`)
+  }
+})

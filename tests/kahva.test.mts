@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createValmet } from '../web/vehicles/valmet/index.js';
-import type { CabSound } from '../web/vehicles/valmet/cab.js';
 import { createDesk, type DeskCommand, type DeskSurfaceStage } from '../web/vehicles/desk/index.js';
 
 const noop = () => {};
@@ -18,9 +17,9 @@ const context = new Proxy(
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>context})},configurable:true});
 
 function fixture() {
-  const sounds:Parameters<NonNullable<CabSound>>[] = [],
+  const sounds:string[] = [],
     actions:DeskCommand[] = [];
-  const car = createValmet({ onCabSound: (...args) => sounds.push(args) });
+  const car = createValmet();
   const camera = new T.PerspectiveCamera(66, 1.6, 0.07, 8000);
   car.group.position.set(182, 6, -430);
   car.sections[0].group.rotation.set(0.022, 0.48, 0, 'YXZ');
@@ -37,7 +36,7 @@ function fixture() {
   };
   const game:DeskSurfaceStage['game'] = { mode: 'drive', view: 'cab', paused:false, train: { direction: -1 } };
   const desk = createDesk(
-    { game, camera, lens: {free:null}, display: { domElement: canvas }, fleet: { player: car } },
+    { game, camera, lens: {free:null}, display: { domElement: canvas }, fleet: { player: car }, sound: { antic: (kind) => sounds.push(kind) } },
     (a) => actions.push(a),
   );
   const cabDesk=car.desk;
@@ -84,11 +83,8 @@ test('single cab on a turned and graded A section, held axes and release on paus
     if (name === 'doors' || name === 'bell') assert.ok(part(name).bounds.max.y < rest - 0.003);
     desk.up(e);
   }
-  assert.deepEqual(actions, ['doors', 'bell', 'reverse']);
-  assert.deepEqual(
-    sounds.map((s) => s[1]),
-    ['doors', 'bell', 'reverse', 'wiper'],
-  );
+  assert.deepEqual(actions, ['doors', 'bell', 'reverse', 'wiper']);
+  assert.deepEqual(sounds, ['key', 'key', 'key', 'key']);
   const e = event('lever');
   assert.ok(desk.down(e));
   desk.move({ ...e, clientY: e.clientY - 150 });
@@ -135,8 +131,8 @@ test('changing light repaints the dials once, then a moving needle reuses the sc
   car.dispose();
 });
 
-test('effective effort, displayed side, interlock, reverse, sound edges and cached instruments', () => {
-  const { car, part, sounds, camera } = fixture();
+test('effective effort, displayed side, interlock, reverse and cached instruments', () => {
+  const { car, part, camera } = fixture();
   const print=car.group.getObjectByName('print');
   assert.ok(print instanceof T.Mesh);
   const material:unknown=print.material;
@@ -162,7 +158,6 @@ test('effective effort, displayed side, interlock, reverse, sound edges and cach
   const version = map.version;
   car.update(state);
   assert.equal(map.version, version);
-  assert.deepEqual(sounds, [['detent', 3]]);
   car.update({ ...state, doorSide: 1 });
   assert.equal(part('lever').value, 0);
   assert.equal(ink.get('OVET'), '#151d16');
@@ -182,14 +177,15 @@ test('effective effort, displayed side, interlock, reverse, sound edges and cach
 
 test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
   function run(hz:number) {
-    const { car, part, cabDesk } = fixture();
+    const { car, part } = fixture();
     const arm = car.group.getObjectByName('Valmet wiper arm');
     assert.ok(arm);
     const trace:number[][] = [];
     for (let i = 0; i <= hz * 5; i++) {
       const time = i / hz;
-      if ([1, 2, 3].includes(time)) cabDesk.press(part('wiper'));
-      car.update({ time, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
+      // The wipers follow the rain until the player switches them off, and later on.
+      const wipers = time < 1 ? undefined : time >= 2 && time < 3;
+      car.update({ time, wipers, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
       if (i % (hz / 15) === 0) trace.push([arm.rotation.z, part('lever').value]);
     }
     car.dispose();
