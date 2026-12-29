@@ -14,13 +14,23 @@ export function screenCorners(stock:MetroStock,side:number,door:number){
   return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]):T.Vector3Tuple=>
     [side*(across+u*WIDE/2),Y+v*HIGH/2,door+side*(along+.035)])
 }
-/** The case of one screen beside a door. It is lit towards the seats and has a grey back. */
+/** The picture faces the seats. The removable back faces the doorway. */
 export function screenCase({box,strip}:Batch,stock:MetroStock,side:number,door:number){
   const {across,along}=middle(stock),z=door+side*along,x=side*across
-  box(0x24282b,x,Y,z,.4,.69,.05,'glow')
-  box(0xa9abaa,x,Y,z-side*.03,.4,.69,.01,'glow')
-  const row=(y:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*WIDE/2,Y+y,z+side*.027])
-  strip(0x2d6f9e,row(-HIGH/2),row(HIGH/2),'glow')
+  box(0x292e31,x,Y,z,.4,.69,.058,'glow')
+  const panel=(colour:number,w:number,h:number,y:number,d:number)=>{
+    const row=(v:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*w/2,Y+y+v,z+side*d])
+    strip(colour,row(-h/2),row(h/2),'glow')
+  }
+  panel(0x2d6f9e,WIDE,HIGH,0,.031)
+  // The charcoal rim of the case shows through around the service panel.
+  panel(0x9ca3a5,.372,.656,0,-.031)
+  for(const y of [.205,.231,.257])panel(0x343b3e,.25,.012,y,-.033)
+  // Fold a steel strap from the back into the door post.
+  const post=door+side*(stock==='M300'?.93:.762)
+  const bracket=(y:number):T.Vector3Tuple[]=>[
+    [x-side*.072,Y+y,z-side*.034],[x+side*.128,Y+y,z-side*.034],[side*1.445,Y+y,post]]
+  strip(0x565e62,bracket(-.064),bracket(.037),'glow')
 }
 
 const WIDTH=432,HEIGHT=768,BAND=214
