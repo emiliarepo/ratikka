@@ -6,12 +6,12 @@ import type {Object3D} from 'three'
 // A phone that runs out of memory loses the whole picture, so these only ever go down.
 type Costs=Record<string,readonly [number,number,number,number]>
 const inside:Costs={
-  x54:[124.1,5141,4596,173],x34:[72.1,3595,4596,171],valmet:[61.8,3132,5296,171],sparakoff:[46.5,2672,8070,111],
+  x54:[124.1,5141,3060,173],x34:[72.1,3595,3060,171],valmet:[61.8,3132,3760,171],sparakoff:[46.5,2672,3462,111],
   M300:[159.4,8625,3774,183],M200:[160.2,8579,3861,183],M100:[175.1,8804,3206,183],
   sm2:[91.7,6454,6080,125],sm4:[96.9,6901,6431,125],sm5:[119.8,8797,7814,125],sm7:[125.9,10079,7104,125]}
 // The street sees no driver's cab.
 const outside:Costs={
-  x54:[86.3,4453,2672,151],x34:[53.1,2907,2672,149],valmet:[51.6,2759,4272,153],sparakoff:[33.5,2191,6146,89],
+  x54:[86.3,4453,1136,151],x34:[53.1,2907,1136,149],valmet:[51.6,2759,2736,153],sparakoff:[33.5,2191,1538,89],
   M300:[117.7,7849,2750,164],M200:[129.3,7997,2837,164],M100:[125.6,7885,2182,164]}
 
 const noop=()=>{},brush:object=new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:1})},{get:(own,key)=>Reflect.get(own,key)??noop,set:()=>true})
