@@ -5,7 +5,7 @@ import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,c
 import type {Display} from './gpu/display.js'
 import {SheenMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
-import {cabGlow,overhead,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
+import {cabGlow,lampPool,overhead,mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
@@ -67,7 +67,7 @@ export function addLamplight(light:Pick<Light,'indirectDiffuse'>,at:V3,n:V3,shar
     })
     beyond.shine(at,n,length(at.xz.sub(seat)),edge.oneMinus(),more=>{all.addAssign(more)})
     if(soft)all.divAssign(max(all.r,all.g).mul(soft).add(1))
-    light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(all))
+    light.indirectDiffuse.addAssign(lampPool(diffuseColor.rgb.mul(all).toVar(),false))
   })
 }
 /** The lamplight in the air at a place, for the drops of rain. */
