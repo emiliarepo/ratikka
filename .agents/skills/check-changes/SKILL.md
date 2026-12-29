@@ -114,6 +114,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
+| People who walk together rush to a new place, sink into the splits and spin round, or walk through a post | `tests/company.test.mts` limits the speed to the side, the turn, the drop of the hips and the distance to posts, at 15 and 60 Hz |
 | A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
 | The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |
 | A preserved station tile keeps the approaches of its new bridges | `tests/test_stage_region.py` joins two facing decks and leaves a lower crossing, a doorway and a tram bed alone |
