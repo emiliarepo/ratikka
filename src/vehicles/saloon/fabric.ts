@@ -1,4 +1,4 @@
-import {Fn,If,abs,float,floor,fract,length,max,min,mix,mod,sin,smoothstep,step,vec2} from 'three/tsl'
+import {Fn,If,abs,float,floor,fract,length,max,min,mix,mod,smoothstep,step,vec2} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
@@ -7,8 +7,8 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 
 /** How the cover of a seat is made. Each kind of vehicle has its own. */
-export const WOOL=0,DASHES=1,TWILL=2,CHECKS=3,CORD=4
-export type Weave=typeof WOOL|typeof DASHES|typeof TWILL|typeof CHECKS|typeof CORD
+export const HIDE=0,DASHES=1,TWILL=2,CHECKS=3,CORD=4
+export type Weave=typeof HIDE|typeof DASHES|typeof TWILL|typeof CHECKS|typeof CORD
 
 const one=float(1),THREAD=.0026
 const line=(at:F,half:number,soft:F)=>one.sub(smoothstep(float(half).sub(soft),float(half).add(soft),abs(at)))
@@ -22,12 +22,7 @@ export const cover=(at:V2,weave:F,pixel:F)=>Fn(()=>{
   const tone=worn.add(1).toVar(),shown=one.sub(smoothstep(.0035,.0125,pixel)).toVar()
   If(shown.greaterThan(0),()=>{
     const pattern=float(0).toVar()
-    If(weave.lessThan(WOOL+.5),()=>{
-      // Pairs of thick yarn, over and under each other. No two are dyed quite alike.
-      const at2=at.div(.0062).toVar(),cell=floor(at2).toVar(),over=mod(cell.x.add(cell.y),2).toVar(),from=abs(fract(at2).sub(.5)).mul(2).toVar()
-      const round=mix(from.x,from.y,over),twist=sin(mix(at.y,at.x,over).add(mix(at.x,at.y,over).mul(.6)).mul(2900)).mul(.05)
-      pattern.assign(round.mul(round).mul(-.42).add(.14).add(speck(cell).sub(.5).mul(.34)).add(over.sub(.5).mul(.13)).add(twist))
-    }).ElseIf(weave.lessThan(DASHES+.5),()=>{
+    If(weave.lessThan(DASHES+.5),()=>{
       const row=floor(at.y.div(.0104)).toVar(),along=fract(at.x.div(.021).add(mod(row,2).mul(.5))).sub(.5).mul(.021)
       const across=fract(at.y.div(.0104)).sub(.5).mul(.0104)
       pattern.assign(line(along,.0056,soft).mul(line(across,.0021,soft)).mul(.46).sub(.1))
@@ -66,10 +61,17 @@ export const piping=(edge:F,along:F,pixel:F)=>Fn(()=>{
   return cord.mul(off.div(.0042).pow2().mul(-.7).add(.46)).sub(shade).add(stitch).mul(shown).add(1)
 })()
 /** The same for smooth leather cloth, with its fine grain and the creases of use. */
-export const leather=(at:V2,pixel:F)=>{
+export const leather=(at:V2,pixel:F,creased=.1)=>{
   const near=one.sub(smoothstep(.0009,.0026,pixel)),crease=smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5)))
-  return grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14)).sub(crease.mul(.1)).add(1)
+  return grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14)).sub(crease.mul(creased)).add(1)
 }
+/** A seam `inset` metres from the round edge of a pad, drawn into the leather, with a row of stitches beside it. */
+export const stitched=(edge:F,along:F,inset:number,pixel:F)=>Fn(()=>{
+  const soft=pixel.mul(.6).toVar(),off=edge.sub(inset).toVar(),shown=one.sub(smoothstep(.002,.0075,pixel)).toVar()
+  const fold=line(off,.001,soft).mul(.42).add(one.sub(smoothstep(.001,.015,abs(off))).mul(.15))
+  const thread=line(off.sub(.0052),.0008,soft).mul(step(.3,fract(along.div(.0066))))
+  return thread.mul(.3).sub(fold).mul(shown).add(1)
+})()
 /** Leather drawn down by buttons into soft diamonds. */
 export const buttoned=(at:V2,pixel:F)=>{
   const across=vec2(at.x.add(at.y),at.x.sub(at.y)).div(.112),from=abs(fract(across).sub(.5)).toVar()

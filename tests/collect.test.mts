@@ -49,3 +49,19 @@ test('a phone looks through everything at intervals, one time after the other, a
   await new Promise(done=>setTimeout(done))
   assert.deepEqual([asked,turns.length],[1,1])
 })
+
+test('a sweep waits for the tram to stand, but not for ever',async()=>{
+  const turns:[()=>void,number][]=[],next=async()=>{const [work,ms]=turns.shift()!;work();await new Promise(done=>setTimeout(done));return ms}
+  let calm=false,asked=0
+  sweep(20000,()=>{asked++;return Promise.resolve()},(work,ms)=>{turns.push([work,ms])},()=>false,()=>calm)
+  assert.equal(await next(),20000)
+  assert.equal(await next(),500)
+  assert.equal(asked,0)
+  calm=true
+  await next()
+  assert.equal(asked,1)
+  calm=false
+  let ms=await next()
+  while(asked<2)ms+=await next()
+  assert.equal(ms,30000)
+})
