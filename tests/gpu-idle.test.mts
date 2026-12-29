@@ -27,6 +27,24 @@ test('what was built ahead and is not drawn for half a minute leaves the card, a
   assert.ok(card.has(corner))
 })
 
+test('streets far behind leave the card sooner, but not those that a turn of the eye brings back',()=>{
+  const {card,idle}=setup(),own=new BoxGeometry(),passed=new BoxGeometry(),beside=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  for(const shape of [own,passed,beside])card.add(shape)
+  let now=0
+  // 48 metres a second is four times the speed of a tram.
+  const ride=(from:number,to:number,shapes:BufferGeometry[])=>{for(let x=from;x<to;x+=.8){
+    eye.matrixWorld.elements[12]=x
+    idle.step(now+=1000/60)
+    idle.drawn(shapes.map(geometry=>({geometry})),eye)
+  }}
+  ride(0,300,[own,passed,beside])
+  ride(300,600,[own])
+  assert.equal(card.size,3)
+  ride(600,610,[own,beside])
+  ride(610,900,[own])
+  assert.deepEqual([card.has(own),card.has(passed),card.has(beside)],[true,false,true])
+})
+
 test('a page that was away does not lose what it showed',()=>{
   const {card,wait,run}=setup(),street=new BoxGeometry(),corner=new BoxGeometry()
   run(1,[street,corner])

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute,Color,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
-import {float,property,vec3} from 'three/tsl'
+import {float,property,texture,vec3} from 'three/tsl'
 import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour,needleShade,needleShare} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -135,7 +135,7 @@ test('snow on pines and spruces stays white, and only the needles are green in t
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
-  const atlas=new DataTexture(),u=floraUniforms()
+  const atlas=texture(new DataTexture()),u=floraUniforms()
   const near=floraMaterial(atlas,0,u,'out'),far=floraMaterial(atlas,2,u,'in')
   assert.equal(floraMaterial(atlas,0,u,'shrub').maskNode,null)
   assert.equal(near.maskNode,null)
@@ -193,7 +193,7 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
 })
 
 test('High detail has single leaves in its shader, and turning it off takes them out again',()=>{
-  const leaves=floraMaterial(new DataTexture(),0,floraUniforms()),paint=leaves.colorNode
+  const leaves=floraMaterial(texture(new DataTexture()),0,floraUniforms()),paint=leaves.colorNode
   const off=()=>{
     assert.equal(leaves.alphaTestNode,null)
     assert.equal(leaves.alphaTest,.38)
