@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from 'three'
+import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {lookOf} from '../web/life/people/body/look.js'
@@ -82,6 +83,25 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
         const ray=new Ray(point(v),new Vector3(0,0,1).transformDirection(head)),hit=new Vector3()
         assert.ok(whites.some(i=>ray.intersectTriangle(point(index[i]),point(index[i+1]),point(index[i+2]),false,hit)&&ray.origin.distanceTo(hit)<.002))
       }
+    }
+  }
+})
+
+test('the waistband stays inside the winter coat through a stride',()=>{
+  for(const id of [144,184,301]){
+    const look=lookOf(id,'winter'),form=sculpt(model,look)
+    assert.ok(form)
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT,stuff=form.color[i*4+3]
+      body[i]=Number(y>.59&&y<1.28)
+      under[i]=Number((stuff===stuffs.denim||stuff===stuffs.cloth)&&y>(look.top==='coat'?.831:.929))
+    }
+    for(const t of [0,.25,.5,.75]){
+      const {through,holes}=faults({form,under,body},look,{id,pose:'walk',speed:1.4},t)
+      assert.equal(through,0)
+      // Allow one isolated 6 mm sample per view at a silhouette edge.
+      assert.ok(holes<=8)
     }
   }
 })

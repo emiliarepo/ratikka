@@ -154,11 +154,19 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       if(padded)colour=shade(colour,1-.36*bump(Math.sin((y+.015)*32),0,.22))
       if(z<-.05&&Math.abs(x)<.004)colour=shade(top,.35)
       if(group==='collar')colour=shade(top,.72)
+      if(group==='lining')colour=shade(top,.58)
     }
     clay.vertex([x,y,z],colour,bone)
   })
   part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y
+    if(!seated){
+      // A coat hem follows the stride. Taper the covered waist inside it
+      // before the two legs start pulling in opposite directions.
+      const tucked=ease((y-(coat?.729:.83))/(coat?.119:.085))
+      x*=1-(.16+.045*form)*tucked
+      z*=1-(.21+.08*form)*tucked
+    }
     if(seated&&y>.75){
       // The seam slackens underneath the pelvis and the seat flattens the back.
       z=sitBack(y,z,Math.max(0,Math.min(1,(down-.05)/.1)))
@@ -178,8 +186,11 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
   })
   part('shoes','hard',(x,y,z)=>{
-    const leather=ink(look.shoeInk)
-    clay.vertex([x,y,z],y<.023?shade(leather,.37):leather,inShoe(Math.sign(x),z))
+    const leather=ink(look.shoeInk),side=Math.sign(x)
+    // The part above the ankle is the sock. It turns with the shin.
+    const sock=ease((y-.102)/.026)
+    const bone:Skin=sock?[limb(side,'foot'),limb(side,'shin'),sock]:inShoe(side,z)
+    clay.vertex([x,y,z],sock?shade(bottom,.53):y<.023?shade(leather,.37):leather,bone)
   })
   if(look.scarf!==undefined)part('scarf','knit',(x,y,z)=>clay.vertex([x,y,z],shade(ink(look.scarf!),.93+.09*Math.sin(y*173)),[bones.torso,bones.neck,.38]))
   // A spherical iris and one small reflection follow the gaze bone.

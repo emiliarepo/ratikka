@@ -117,6 +117,17 @@ def sweater(s):
         path += [(14, j) for j in range(high, low, -1)] + [(i, low) for i in range(14, 6, -1)]
         path += [(6, j) for j in range(low, mid)]
         sleeve(mesh, s, side, [rows[j][side*i % n] for i, j in path])
+    # Roll the cut edge back inside the garment. This part faces inwards
+    # and follows the same legs as the outside when the hem swings.
+    mesh.mark('lining')
+    rim = list(rows[0].values())
+    for z, inset in [(874, .975), (881, .94), (900, .94), (918, .91), (953, .84), (984, .72)]:
+        row = []
+        for i in range(n):
+            x, d, h = jumper(s, z, i*2*pi/n)
+            row.append(mesh.point(x*inset, d*inset, h))
+        mesh.join(row, rim, True)
+        rim = row
     mesh.mark('collar')
     rim = list(rows[-1].values())
     for lift, inset in [(2, 1), (12, .95), (15, .92), (13, .78), (1, .7)]:
