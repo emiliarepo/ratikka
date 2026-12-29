@@ -1090,6 +1090,11 @@ def meet_paving(stage, tile):
     for n in stage.bridges.tree.query(area, predicate='intersects'):
         line = stage.bridges.tree.geometries[n]
         shapes.extend(sh.Point(line.coords[end]).buffer(stage.bridges.half[n]+STAIR) for end in (0, -1))
+        if not stage.decks.query(line, predicate='intersects').size:
+            shapes.append(line.buffer(stage.bridges.half[n]))
+    # The first fit reserves the tread. Keep it through the last fit as well:
+    # pulling a corner into the wall can remove a whole stride from the edge.
+    shapes.extend(way.buffer(half+FRONT) for way, half, _ in stage.ways.corridors(area, stage.ways.widest+FRONT))
     shapes.extend(stage.landings.geometries[n].buffer(1.5) for n in stage.landings.query(area, predicate='intersects'))
     shapes.extend(sh.Polygon(q[0]).buffer(1) for b in tile['buildings'] for q in b.get('rings') or () if len(q[0]) > 2)
     fixed = (burned(shapes, i, k) | stage.ways.stair_beds(i, k))[HALO:-HALO, HALO:-HALO]
