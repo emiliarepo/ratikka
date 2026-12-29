@@ -228,7 +228,7 @@ function sm5(kit:CabKit,desk:Desk){
       kit.on([.024,.008,0],0,()=>kit.block(.012,.105,.0014,.0004))
       kit.use(RED,LAMP,.4)
       kit.on([.024,-.053,0],0,()=>kit.block(.012,.014,.0016,.0004))
-      controller(kit)
+      kit.on([0,-.02,0],0,()=>controller(kit))
     })
   })
   flat(.15,.895,()=>reverser(kit))
