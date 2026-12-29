@@ -1008,7 +1008,7 @@ export class Flow{
     const went=arcs
     const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
     const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
-    let stuck=false,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
+    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
     // Whoever drives on the track already needs no more than the way to the next junction at once.
     const lane=t<0,mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
     // On the approach take the first crossing once, then only those so close
@@ -1056,7 +1056,7 @@ export class Flow{
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.
         const other=this.left[b]
-        stuck||=other>=0&&other!==i&&this.parting(other,b,u)>=0
+        if(other>=0&&other!==i&&this.parting(other,b,u)>=0)blockedLane=b
         if(n){
           const queue=b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a]
           // A vehicle already turning into this lane will be ahead of
@@ -1085,7 +1085,10 @@ export class Flow{
         pass(b,false)
       }
       if(!row.length&&!joins.length)return true
-      if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i,'departing driver',b,this.left[b])}
+      if(blockedLane>=0){
+        if(n)this.want(i,[t,...turns])
+        return this.deny(i,'departing driver',blockedLane,this.left[blockedLane])
+      }
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
       if(!mine)end=Math.max(end,along)
