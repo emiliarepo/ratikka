@@ -93,18 +93,47 @@ class Block:
         return raster[z, x]
 
 
+def buried_platforms(ways, land):
+    """Where the walk through a stop takes the height of the bridge overhead in the survey."""
+    def at_grade(f):
+        return (main_surface(f) and not f.g.is_ring and f.g.length >= 1.6 and f.get('area') != 'yes' and
+                not f.get('indoor') and f.get('covered') != 'yes' and f.get('layer', '0') == '0' and
+                f.get('level', '0') in ('0', '0.0'))
+
+    def connected(p):
+        return any(f.get('highway') in PATHS and at_grade(f) and f.g.boundary.intersects(p) for f in ways.near(p))
+
+    platforms, bridges = set(), set()
+    for stop in ways:
+        if stop.get('highway') != 'platform' or not at_grade(stop):
+            continue
+        over = [f for f in ways.near(stop.g) if f.get('highway') and f.get('bridge') not in (None, 'no')
+                and f.g.crosses(stop.g)]
+        if not over:
+            continue
+        ends = sh.get_coordinates(stop.g)[[0, -1]]
+        if not all(map(connected, sh.points(ends))):
+            continue
+        crossings = sh.get_coordinates(sh.intersection(stop.g, [f.g for f in over]))
+        if land.height(crossings).max() > land.height(ends).max() + HEAP:
+            platforms.add(stop.id)
+            bridges.update(f.id for f in over)
+    return platforms, bridges
+
+
 class Sections:
     """Cross sections of the streets of a block, about 1.5 m apart, each with its place in the shared solution."""
     def __init__(self, block):
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
+        platforms = []
         count = 0
         self.lanes = {}
         self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
-            if not road and kind not in PATHS:
+            if not road and kind not in PATHS and f.id not in city.buried_platforms:
                 continue
             # A bridge joins the streets at its ends, but lies on no ground.
             deck = not tunnel and f.get('bridge') not in (None, 'no') and not f.g.is_ring
@@ -121,6 +150,8 @@ class Sections:
             u /= np.maximum(.05, np.hypot(*u.T))[:, None]
             half = width(f, f.get('highway'))/2
             ids = np.arange(count, count+n)
+            if kind == 'platform':
+                platforms.append(slice(count, count+n))
             count += n
             for end in (0, -1):
                 key = tuple(np.rint(p[end]*100).astype(int))
@@ -143,6 +174,9 @@ class Sections:
         self.survey(city.land, inside)
         self.known &= ~self.deck
         self.weight[self.deck] = 0
+        # A platform under a bridge takes its level from the paths at either end.
+        for stop in platforms:
+            self.weight[stop] = self.fall[stop] = 0
         self.terraces(block)
         self.under(block.ways)
         self.over(block)
@@ -670,6 +704,7 @@ def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
     tunnel_mouths.extend(city)
+    city.buried_platforms, city.land.platform_bridges = buried_platforms(city.ways, city.land)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,

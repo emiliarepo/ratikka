@@ -6,7 +6,7 @@ import pytest
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from compiler import graded_streets, terrain, underpasses
+from compiler import graded_streets, road_decks, terrain, underpasses
 from compiler.geo import Feature, Layer
 
 R = 48
@@ -145,6 +145,37 @@ def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
     ground = np.where(abs(AXIS) < 5, 11., 6.)
     h, _ = lay(ground, STREET, way('bridge', [(0, -46), (0, 46)], highway='residential', bridge='yes', layer='1'))
     assert h[R, 5:-5] == pytest.approx(6, abs=.1)
+
+
+def test_a_platform_between_two_paths_passes_below_the_bridge(lay, monkeypatch):
+    ground = np.where(abs(AXIS) < 16, 11., 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform', public_transport='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19, 0), (46, 0)], highway='footway')
+    h, city = lay(ground, platform, bridge, west, east)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Keep every survey section when clearance no longer forces a crest.
+    points = np.array([(x, z, 11.-.01*z) for x in (-1, 0, 1) for z in range(-45, 46, 2)])
+    scan = road_decks.bridge_scan
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    shape = bridge.g.buffer(4, cap_style='flat')
+    slab = [bridge], bridge.g, shape, np.array([0., 92.]), np.array([11., 11.]), shape
+    along, y, *_ = next(road_decks.profiles([slab], city.ways, city.land))
+    assert len(along) == 5
+    assert y == pytest.approx(11.46-.01*along, abs=.1)
+    assert max(abs(np.diff(np.diff(y)/np.diff(along)))) < .03
+
+
+@pytest.mark.parametrize('rise, connected', [(5., False), (1., True)])
+def test_a_platform_keeps_its_own_terrace_without_two_entrances_or_a_false_crest(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 16, 6.+rise, 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19 if connected else 21, 0), (46, 0)], highway='footway')
+    h, _ = lay(ground, platform, bridge, west, east)
+    assert at(h, 0, 0) == 6.+rise
 
 
 def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):
