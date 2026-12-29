@@ -17,6 +17,7 @@ import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {standing} from './standing.js'
 import {SETTS as STONE_DEPTH,carve,sightline,stepUp} from '../../render/relief.js'
+import {sole,trails,trampled} from './soles.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -287,7 +288,7 @@ export function createGround(u:GroundUniforms){
     const albedo=base.toVar(),recess=float(0).toVar()
     // How far a crack in asphalt gapes, and which way its sides lean.
     const crack=initialLevel.compact?null:{gape:float(0).toVar(),lean:vec2(0).toVar()}
-    const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
+    const met=deep?p.toVar():null,packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -631,7 +632,10 @@ export function createGround(u:GroundUniforms){
         const lain=streetSnow(albedo,{p,across,down,reach,detail,high,snow,falling:u.falling,pavement:select(among(id,7,8,13,22,24,25),0,1),shared:id.equal(22),own:id.equal(25),
           joint:select(sett,recess,0),bank:max(drainage,clamp(occlusion.mul(4),0,1)),speck,grain:g,grit:fines.r,
           sight:deep?{run,sun:u.sunDir,bright:sunBright}:undefined})
-        if(deep)look.sunlit.assign(lain.sunlit)
+        if(met){
+          look.sunlit.assign(lain.sunlit)
+          met.assign(lain.seen)
+        }
         look.ice.assign(lain.ice)
         look.drift.assign(lain.shade)
         powder.assign(lain.powder)
@@ -838,25 +842,32 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
+    const walked=among(id,6,10,11,12,16,19,23)
+    if(met)If(lies.greaterThan(.3).and(reach.lessThan(14)).and(walked),()=>{
+      const blur=max(length(across),length(down)).mul(.5).max(.007).toVar(),clear=smoothstep(8,14,reach).oneMinus().toVar()
+      const dice=(cell:V2)=>as4(texture(u.grains.value,floor(cell).add(.5).div(256)).level(float(0))).xyz
+      // Metres that a sole goes down: deep in powder, and hardly at all where a crowd has packed it.
+      const pressed=(at:V2)=>trails(at,dice,blur).mul(powder).mul(.03).add(trampled(at,dice,blur).mul(powder.oneMinus()).mul(.011))
+      const step=blur.mul(1.4).toVar(),depth=pressed(met).toVar()
+      look.lean.addAssign(vec2(pressed(met.add(vec2(step,0))),pressed(met.add(vec2(0,step)))).sub(depth).div(step).clamp(-1.5,1.5).mul(clear))
+      look.drift.mulAssign(one.sub(depth.mul(14).mul(clear)))
+    })
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
-    If(lies.greaterThan(.74).and(powder.greaterThan(0)).and(reach.lessThan(15)).and(among(id,6,10,11,12,16,19,23)),()=>{
+    else If(lies.greaterThan(.74).and(powder.greaterThan(0)).and(reach.lessThan(15)).and(walked),()=>{
       const wide=max(length(across),length(down)).toVar()
       const steps=(direction:V2,pitch:number)=>{
         const along=dot(p,direction).toVar()
         const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.27)).mul(.12))
         const lane=floor(side.div(pitch)).toVar()
-        // A 30 × 11 cm sole, 70 cm between steps and 17 cm across.
+        // 70 cm between steps and 17 cm across.
         const walk=along.div(.7).add(lane.mul(.61))
         const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
         const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
         const v=fract(walk).sub(.5).mul(.7).add(seed.sub(.5).mul(.05))
         const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.07).add(.085)))
-        const toe=length(vec2(u,v.sub(.05).mul(.55))).sub(.055)
-        const heel=length(vec2(u,v.add(.1).mul(.82))).sub(.041)
-        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.029)
-        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.42).add(.007)
+        const d=sole(u,v,foot).toVar(),aa=wide.mul(.42).add(.007)
         const cut=one.sub(smoothstep(aa.negate(),aa,d))
         const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
         return lip.mul(.17).sub(cut.mul(.23)).mul(seed.mul(.38).add(.61))

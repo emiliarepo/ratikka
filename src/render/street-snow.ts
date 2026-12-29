@@ -66,7 +66,7 @@ function thinSnow(albedo:VarNode<'vec3',V3>,{p,across,down,detail,snow,falling,p
   // either side white. Use the same footprint the paint sees.
   const path=smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17))).oneMinus().mul(walk).mul(lies).mul(detail)
   albedo.assign(mix(albedo,vec3(.36,.295,.222).mul(grit.mul(.88).add(.45)),path.mul(.76)))
-  return {cover,ice,shade,sunlit:float(1),slope:slope.mul(lies),powder,dirt,
+  return {cover,ice,shade,sunlit:float(1),seen:p,slope:slope.mul(lies),powder,dirt,
     /** Snow that lies thick and clean enough to light up by itself. */
     packed:cover.mul(dirt.mul(max(soiled,kerb).mul(.45).add(.1)).oneMinus()),
     /** How much of its own relief the surface below keeps. */
@@ -110,7 +110,9 @@ function thickSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail,high,sn
   albedo.assign(mix(albedo,mix(white,tone,max(driven,walk.mul(low))),cover))
   // Grit lies on the trodden path. The snow on either side stays white.
   albedo.assign(mix(albedo,vec3(.2,.17,.14),smoothstep(.52,.74,grit).mul(.5).add(.08).mul(low).mul(walk).mul(lies).mul(detail)))
-  return {cover,ice,shade,sunlit,slope:slope.mul(lies),powder:mix(smoothstep(.002,.021,max(here.tread,here.mark)).oneMinus(),low.oneMinus(),walk),dirt:driven,
+  return {cover,ice,shade,sunlit,
+    /** The place that the eye really meets. */
+    seen,slope:slope.mul(lies),powder:mix(smoothstep(.002,.021,max(here.tread,here.mark)).oneMinus(),low.oneMinus(),walk),dirt:driven,
     packed:cover.mul(driven.mul(max(lie.dirt,heap).mul(.6).add(.1)).oneMinus()),
     bare:cover.mul(mix(.97,.77,walk)).oneMinus()}
 }
