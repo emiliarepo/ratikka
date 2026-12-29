@@ -109,17 +109,17 @@ export function memoryKill(text:string){
 }
 
 /** The longest waits of a step, and what the game itself says about the slowest pictures. */
-export function waited({waits=[],facts}:Pick<Step,'waits'|'facts'>){
+export function waited({waits=[],sizes=[],facts}:Pick<Step,'waits'|'sizes'|'facts'>){
   const long=[...waits].sort((a,b)=>b[1]-a[1]).slice(0,12).sort((a,b)=>a[0]-b[0])
-  return [...long.map(([at,gap,work])=>`waited ${gap} ms at ${(at/1000).toFixed(1)} s, ${work} of it script`),
+  return [...sizes,...long.map(([at,gap,work])=>`waited ${gap} ms at ${(at/1000).toFixed(1)} s, ${work} of it script`),
     ...['slow frames','slowest frames'].flatMap(name=>facts?.[name]?[name+': '+String(facts[name])]:[])]
 }
-interface Step {waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
+interface Step {sizes?:string[];waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
 export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3,settle:6}){
   const steps:Step[]=[],heard=new Set<string>()
-  let mark='',opened:string|undefined,marks=0,last:Report|null=null
+  let mark='',opened:string|undefined,marks=0,sizes:string[]=[],size='',last:Report|null=null
   const lines=(all:readonly (Report|null)[])=>all.flatMap(one=>one?[...one.steps,...one.ended==='open'?[]:['ended: '+one.ended]].map(line=>[one.opened,line] as const):[])
     .filter(([when,line])=>!heard.has(when+line)&&heard.add(when+line)).map(([,line])=>line)
   const see=async(take=false)=>{
@@ -128,6 +128,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
       // Safari can answer with nothing while the page is very busy.
       if(!at)throw new DriverError('empty answer','')
       if(at.here&&at.now){opened=at.now.opened;last=at.now}
+      if(at.here&&at.size!==size)sizes.push(`picture ${size=at.size} ${((Date.now()-began)/1000).toFixed(0)} s into the step`)
       return at
     }catch(fault){
       if(!(fault instanceof DriverError)||GONE.has(fault.code))throw fault
@@ -149,8 +150,8 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
       await sleep(at.loading?200:700)
     }
   }
-  const stay=async(seconds:number)=>{
-    for(const end=Date.now()+seconds*1000;Date.now()<end;await sleep(Math.min(5000,Math.max(0,end-Date.now()))))alive(await see())
+  const stay=async(seconds:number,every=5000)=>{
+    for(const end=Date.now()+seconds*1000;Date.now()<end;await sleep(Math.min(every,Math.max(0,end-Date.now()))))alive(await see())
   }
   const arrive=async(go:()=>Promise<unknown>)=>{
     mark='page '+ ++marks
@@ -194,10 +195,12 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     }
     throw new Trouble('speed '+want+'× did not come')
   }
-  let lost=false,ready=false
+  let lost=false,ready=false,began=Date.now()
   const step=async(name:string,run:()=>Promise<unknown>)=>{
     if(lost)return false
     const own:Step={name,verdict:'ok',pace:undefined,errors:[],lines:[],about:''}
+    sizes=own.sizes=[]
+    began=Date.now()
     try{await run()}
     catch(fault){
       lost=fault instanceof DriverError&&GONE.has(fault.code)
@@ -236,7 +239,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     if(part==='outside'){
       ready=false
       if(await step('start line 12 outside',night)){
-        await step('outside at 4x',async()=>{await see(true);await session.run(turnView,times.ride);await stay(times.ride)})
+        await step('outside at 4x',async()=>{await see(true);await session.run(turnView,times.ride);await stay(times.ride,1000)})
         ready=false
       }
     }

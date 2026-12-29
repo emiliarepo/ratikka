@@ -74,7 +74,7 @@ test('pace and table',()=>{
 
 /** A phone that is only a script: it answers as Safari would, and `strike` can take its page away. */
 async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void;trace(line:string):void})=>void){
-  let state:Look={here:true,url:'',graphics:'webgpu',loading:false,problem:'',menu:true,riding:false,map:false,saved:true,view:'',waits:[],rate:'1×',errors:[],gaps:[16,17],now:null,past:[]}
+  let state:Look={here:true,url:'',graphics:'webgpu',loading:false,problem:'',menu:true,riding:false,map:false,saved:true,view:'',size:'',waits:[],rate:'1×',errors:[],gaps:[16,17],now:null,past:[]}
   let mark='',pages=0,gone=false
   const page=()=>{
     state={...state,problem:'',menu:true,riding:false,map:false,rate:'1×',past:state.now?[state.now,...state.past]:[],now:report('page '+ ++pages,'open',['0.1 page opened'])}
