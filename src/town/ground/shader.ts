@@ -639,8 +639,9 @@ export function createGround(u:GroundUniforms){
     })
     // The existing track-bed map follows the actual rail curves and
     // excludes bridge spans. Its green channel holds footprints in snow.
-    If(id.lessThan(1.5).and(reach.lessThan(initialLevel.deep?62:25)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
-      const close=one.sub(smoothstep(14,initialLevel.deep?62:25,reach)).toVar()
+    const vergeGrass=id.lessThan(1.5).or(id.equal(3))
+    If(vergeGrass.and(reach.lessThan(initialLevel.deep?62:28)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
+      const close=one.sub(smoothstep(16,initialLevel.deep?62:28,reach)).toVar()
       // Warp each repeat over several metres. A half-size footprint
       // keeps the cut ends visible from a grazing cab angle.
       const uv=q.add(mineral.gb.mul(.63)).div(LAWN_METRES)
@@ -658,7 +659,12 @@ export function createGround(u:GroundUniforms){
       const shoulder=smoothstep(.24,.79,tread.add(speck.sub(.5).mul(.085))).mul(painted)
       const wornEdge=vec3(.105,.078,.043).mul(light)
       const summer=mix(stripe,wornEdge,shoulder.mul(.84))
-      albedo.assign(mix(albedo,summer,close.mul(one.sub(autumn)).mul(select(id.equal(1),.92,.61))))
+      // Planting beds have dark mulch between the plants. Only the
+      // taller clumps rise through it, in groups rather than single tips.
+      const soil=vec3(.076,.047,.029).mul(light)
+      const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
+      const growth=select(id.equal(3),bed,summer)
+      albedo.assign(mix(albedo,growth,close.mul(one.sub(autumn)).mul(select(id.equal(0),.61,.92))))
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
@@ -798,11 +804,11 @@ export function createGround(u:GroundUniforms){
       albedo.assign(mix(albedo,clean.mul(max(.28,wear.add(1))),coat))
     })
     // The turf thins to straw and exposed earth where feet cut the
-    // corner. Keep that wear on the verge, clear of the paved side.
+    // corner. Only broken tips cross onto the path.
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
-      const edge=turf.add(speck.sub(.5).mul(.3)).add(fines.r.sub(.5).mul(.19))
-      const fringe=smoothstep(.09,.42,edge).mul(select(id.lessThan(1.5),1,0))
-      const soil=mix(vec3(.21,.158,.066),vec3(.053,.038,.023),smoothstep(.29,.53,edge))
+      const edge=turf.add(speck.sub(.5).mul(.24)).add(fines.r.sub(.5).mul(.18))
+      const fringe=select(vergeGrass,smoothstep(.06,.39,edge),smoothstep(.47,.6,edge))
+      const soil=mix(vec3(.205,.159,.059),vec3(.045,.029,.018),smoothstep(.24,.48,edge))
       albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels

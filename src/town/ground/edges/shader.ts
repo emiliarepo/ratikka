@@ -6,11 +6,11 @@ import {among} from '../../../render/gpu/nodes.js'
 type F=Node<'float'>
 type Four=Node<'vec4'>
 
-/** Only bare ground and meadow can fray against a hard path. Keep the
- * granite kerb and the two edges of a raised strip clear. */
+/** The low cover between shrubs also meets the street, often in
+ * narrow planting beds. Leave raised strips and the kerb stone clear. */
 export function verge(a:F,b:F){
-  const path=max(a,b)
-  return min(a,b).lessThan(1.5).and(path.greaterThanEqual(6).and(path.lessThanEqual(11))
+  const path=max(a,b),green=min(a,b)
+  return green.lessThan(1.5).or(green.equal(3)).and(path.greaterThanEqual(6).and(path.lessThanEqual(11))
     .or(among(path,13,19)).or(path.greaterThanEqual(22).and(path.lessThanEqual(25))))
 }
 
