@@ -64,7 +64,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'|'api'|'behind'|'sheets'|'sending'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -159,8 +159,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     for(const map of missing(display,material)){
       if(painting?.map!==map)painting={map,steps:paintAhead(map)}
       while(!painting.steps.next().done)if(now()>end)return false
+      if(now()>end||on&&end<Infinity&&display.sending?.picture(map))return false
       painting=undefined
-      if(now()>end)return false
       display.initTexture(map)
     }
     return true
@@ -187,7 +187,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
-    if(!working.length||working.some(item=>item.order)||!working.every(({o,material})=>upload(o,material,end)))return
+    if(!working.length||working.some(item=>item.order)||!working.every(({o,material})=>upload(o,material,end))||
+      working.some(({o})=>display.sending?.shape(o,o.geometry)))return
     for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
@@ -243,6 +244,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     before.way.copy(way)
     return far
   }
+  /** A street that arrives is new all at once. Its nearest shapes go to the graphics card first, and the others follow over
+   * the next frames. What must not be a hole goes in any case. */
+  const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!cut&&!!display.sending?.shape(o,geometry)
+    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&phone?.first?.(o))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
     if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!waits(o,cut)){
@@ -257,6 +262,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const show=()=>{draw.apply(display,args)}
     const [object,root,from,geometry,material]=args
     // The sun's map draws the city in a material of its own.
+    if(root===scene&&!display.preparing&&travels(object,geometry)){
+      display.missed++
+      return
+    }
     if(root!==scene||root.overrideMaterial)return show()
     if(from===camera&&display.behind?.hides(object))return
     if(display.preparing)return show()
