@@ -8,8 +8,7 @@ type Numbers=BufferAttribute['array']
 type Kind=new(buffer:ArrayBufferLike|number,at?:number,length?:number)=>Numbers
 type Holder=BufferAttribute|InterleavedBuffer
 
-/** Shorter lists are not worth the trouble. */
-const LEAST=8192,RUN=64,LITERAL=128
+const LOADING=8192,SMALL=2048,RUN=64,LITERAL=128
 /** Where a word was last seen, counted on from list to list. So what earlier lists left behind is too low to count, and the
  * table need not be cleared for each of the thousands of lists. */
 const seen=new Int32Array(65536),scratch=new Uint8Array(1<<20)
@@ -97,17 +96,17 @@ function step(list:Numbers,by:1|-1){
   else for(let i=QUAD;i<list.length;i++)list[i]+=list[i-QUAD]
 }
 
-/** Somebody read these again, and would each time. */
-const woken=new WeakSet<Holder>()
+/** Lists that were read again, or saved too little to try again during the ride. */
+const keepOpen=new WeakSet<Holder>()
 
 /** Pack a list without loss. It stays the same object, and the first look at its numbers brings them back.
  * Nobody else may hold `array` and write to it later. */
-export function chill(list:Holder,corners=false){
+export function chill(list:Holder,corners=false,least=LOADING){
   if(isPacked(list))return
   const {array}=list,{length,byteLength:bytes}=array
   // Differences of fractions would be rounded.
   const index=corners&&(array instanceof Uint32Array||array instanceof Uint16Array)
-  if(bytes<LEAST||array.byteOffset||array.buffer.byteLength!==bytes)return
+  if(bytes<least||array.byteOffset||array.buffer.byteLength!==bytes)return
   const Kind=array.constructor as Kind,whole=bytes+3>>2<<2
   let words:Uint32Array
   if(index||whole!==bytes){
@@ -117,8 +116,12 @@ export function chill(list:Holder,corners=false){
     words=new Uint32Array(copy.buffer)
   }else words=new Uint32Array(array.buffer)
   const packed=pack(words)
-  if(!packed)return
-  woken.delete(list)
+  // After Three asks for the type, the accessor and its state can cost about 1.4 kB.
+  if(!packed||bytes<LOADING&&bytes-packed.byteLength<1536){
+    if(bytes<LOADING)keepOpen.add(list)
+    return
+  }
+  keepOpen.delete(list)
   let hollow:Numbers|undefined,lent:Numbers|undefined
   const install=(value:Numbers)=>{
     Object.defineProperty(list,'array',{value,writable:true,configurable:true,enumerable:true})
@@ -137,7 +140,7 @@ export function chill(list:Holder,corners=false){
       const {buffer}=unpack(packed,whole/4),value=new Kind(whole===bytes?buffer:buffer.slice(0,bytes))
       if(index)step(value,1)
       if(lending)return lent=value
-      woken.add(list)
+      keepOpen.add(list)
       return install(value)
     },
     set(value:Numbers){
@@ -151,6 +154,8 @@ export function chill(list:Holder,corners=false){
  * it was packed stays open, unless those who read it are `done`, as when a place has just been built. */
 export function* chillShapes(root:Object3D,done=false):Work{
   const rest=[root]
+  // Save the thousands of shorter lists for spare time during the ride.
+  const least=done?LOADING:SMALL
   let work=0
   while(rest.length){
     const o=rest.pop()!
@@ -162,12 +167,13 @@ export function* chillShapes(root:Object3D,done=false):Work{
       const held:Holder='data' in list?(list as InterleavedBufferAttribute).data:list
       // Three raises the version of normals that it works out for a new shape.
       const fresh=!held.version||held===attributes.normal&&held.version===1&&!(attributes.position as BufferAttribute).version
-      if(held.usage!==StaticDrawUsage||!fresh||!done&&woken.has(held)||isPacked(held)||held.array.byteLength<LEAST)continue
+      if(held.usage!==StaticDrawUsage||!fresh||!done&&keepOpen.has(held)||isPacked(held)||held.array.byteLength<least)continue
+      const small=held.array.byteLength<LOADING
       // The view must not wake a distant shape to learn where it is.
       if(!geometry.boundingSphere&&attributes.position)geometry.computeBoundingSphere()
       if(!geometry.boundingBox&&attributes.position)geometry.computeBoundingBox()
-      chill(held,corners)
-      if((work+=held.count)<20000)continue
+      chill(held,corners,least)
+      if(!small&&(work+=held.count)<20000)continue
       work=0
       yield
     }
