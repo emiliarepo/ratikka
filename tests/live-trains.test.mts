@@ -155,6 +155,7 @@ test('a sign for a whole track shows long-distance trains from it, and no others
   await new Promise(done=>setTimeout(done,5))
   const platform={name:'Helsinki',track:'8',calls:[{key:'N-0',index:0,line:'IC',to:['Rovaniemi','Rovaniemi']}],whole:true} as const
   assert.deepEqual(boards(platform,clock,3).map(d=>[d.line,d.to[0],d.track,d.scheduled-clock]),[['IC 47','Oulu','8',240]])
+  assert.deepEqual(boards({...platform,track:'7',liveTrack:'8'},clock,3).map(d=>d.track),['8'])
   assert.deepEqual(boards({...platform,track:'1'},clock,3).map(d=>[d.line,d.to[0]]),[['I','Lentoasema']])
 })
 

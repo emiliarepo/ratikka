@@ -14,6 +14,8 @@ export interface Call {
 /** A platform whose sign shows its next trains. */
 export interface Platform {
   name:string,track:string,calls:readonly Call[]
+  /** The timetable's original track when the simulated train uses a different one. */
+  liveTrack?:string
   /** The sign shows every train from this track, and not only one line. */
   whole?:boolean
 }
@@ -85,12 +87,31 @@ const northern=(a:Berth,b:Berth)=>a.at(0).z-b.at(0).z
  * The timetable often names two tracks, such as "2-3", because it only knows the island. The sign needs the one
  * where the train stands: the number of another line on the same track, or else the next free number of the two.
  */
-function nameTracks(berths:readonly Berth[]){
+function nameTracks(berths:readonly Berth[],routes:Record<string,unknown>){
   for(const berth of berths.filter(b=>b.track.includes('-')).sort(northern)){
     const {x,z}=berth.at(0),here=berths.filter(b=>b.name===berth.name&&!b.track.includes('-'))
     const same=here.find(b=>acrossFrom(b.at(0),x,z)<2)
     const [first,second]=berth.track.split('-')
     berth.track=same?.track??(here.some(b=>b.track===first)?second:first)
+  }
+  // Long-distance routes are fitted to numbered tracks. Shorter trains can stop farther
+  // along that same platform edge even when their timetable names the next island.
+  const numbered=berths.filter(b=>{
+    const route=routes[b.key]
+    return record(route)&&route.far===true
+  })
+  for(const berth of berths){
+    if(!berth.whole||numbered.includes(berth))continue
+    const p=berth.at(0)
+    const same=numbered.find(b=>{
+      if(b.name!==berth.name)return false
+      const q=b.at(0)
+      return berth.side*b.side*(p.tx*q.tx+p.tz*q.tz)>0&&acrossFrom(p,q.x,q.z)<2&&acrossFrom(q,p.x,p.z)<2
+    })
+    if(same&&same.track!==berth.track){
+      berth.liveTrack=berth.track
+      berth.track=same.track
+    }
   }
 }
 
@@ -134,7 +155,7 @@ export function signedBerths(paths:unknown){
     })
   }
   for(const b of berths)if(names.has(b.name))b.whole=true
-  nameTracks(berths)
+  nameTracks(berths,all)
   // Long and short trains can stop at two places of one track. Both signs show the trains of both.
   const own=berths.map(b=>b.calls)
   berths.forEach((b,i)=>{
