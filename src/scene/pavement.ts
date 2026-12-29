@@ -5,6 +5,7 @@ import {pavementBudget} from '../render/levels.js'
 import {genericParts} from '../town/landmarks/replacements.js'
 import {paint} from '../render/mesh.js'
 import {contactShade} from '../render/dress.js'
+import {boardOf,boards,plantOf,plants} from '../town/streets/clutter/greens.js'
 import {clutter} from '../town/streets/clutter/index.js'
 import {frontage,pavementSites,flat,footprintOf,sizes,type Piece,type Site,type Stop} from '../town/buildings/shopfronts/pavement.js'
 import {wares} from '../town/buildings/shopfronts/wares.js'
@@ -20,13 +21,13 @@ const faint=new Set<Piece>(['gum','stain','scraps'])
 const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4}
 const looks:Partial<Record<Piece,readonly number[]>>={
   scooter:[0xffffff,0x9fd6cf,0xf0a878,0xb9c4e8],bike:[0x9c4a34,0x4a7274,0x4a5d7a,0x3a4346,0xd8d4c4,0x43573a,0xb8923f],
-  board:[0xffffff,0xe0b4a4,0xb9b3ad],rail:[0xffffff,0xd9d3cb],crate:[0xffffff,0xddd2c4]}
+  board:[0xffffff,0xeee6da,0xd6d1ca],rail:[0xffffff,0xd9d3cb],crate:[0xffffff,0xddd2c4]}
 const plain=[0xffffff,0xe9e6df,0xd5d6d3] as const
 const looksOf=(kind:Piece)=>looks[kind==='fallen'?'scooter':kind]??plain
 
 /** One pool around the eye, shared by every tile and both sides of the street. */
 export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,market?:Markets){
-  const group=new T.Group(),material=paint(),batches=new Map<Piece,ReturnType<typeof wares>>()
+  const group=new T.Group(),material=paint(),batches=new Map<string,ReturnType<typeof wares>>()
   const racks=createRacks(group,material,city.ground)
   const wear=paint({transparent:true,opacity:.18,depthWrite:false})
   group.name='Jalkakäytävä'
@@ -67,7 +68,8 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
     const focal=camera.projectionMatrix.elements[5]*.5
     const distance=(s:Site)=>(s.x-x)**2+(s.z-z)**2
     const visible:Site[]=[],bodies:Solid[]=[]
-    const seen=({kind}:Site)=>!(snow&&buried.has(kind)||compact&&faint.has(kind))
+    const plant=(s:Site)=>plantOf(s.seed,season,compact)
+    const seen=(s:Site)=>!(snow&&buried.has(s.kind)||compact&&faint.has(s.kind)||s.kind==='pot'&&!plant(s))
     for(const {tile,props,level,hidden} of city.active.values()){
       if(!props||level>1)continue
       const gap=Math.max(Math.abs(x-tile.x-96),Math.abs(z-tile.z-96))-96
@@ -113,11 +115,14 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
         bounds.center.set(x,y+.5,z)
         bounds.radius=3+d*.055
         if(!clip.intersectsSphere(bounds))continue
-        let mesh=batches.get(kind)
+        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact):undefined
+        const own=grows??written,look=own?kind+own+compact:kind
+        let mesh=batches.get(look)
         if(!mesh){
-          mesh=wares(kind,Math.max(pavementBudget.full.count,pavementBudget.full.marks),kind==='scuff'||kind==='joint'||kind==='stain'?wear:material)
+          mesh=wares(kind,Math.max(pavementBudget.full.count,pavementBudget.full.marks),kind==='scuff'||kind==='joint'||kind==='stain'?wear:material,
+            grows?plants(compact)[grows]:written&&boards(compact)[written])
           mesh.castShadow=!compact&&!flat.has(kind)
-          batches.set(kind,mesh)
+          batches.set(look,mesh)
           group.add(mesh)
         }
         // A post keeps its width, so what is stuck on it does too.
