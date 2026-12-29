@@ -51,7 +51,7 @@ const surface=Fn(()=>{
   If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
   got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
   // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
-  If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.16,.9,.82),vec3(1.02,.99,.97),smoothstep(0,.5,dot(got,vec3(.4)))))})
+  If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.12,.93,.87),vec3(1.02,.99,.98),smoothstep(0,.5,dot(got,vec3(.4)))))})
   // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
   const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
   const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()

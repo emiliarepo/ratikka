@@ -106,7 +106,7 @@ function weave():Net{
 }
 function hand(kit:CabKit){
   const {points,faces}=net??=weave()
-  kit.use(0xb07a60,SKIN,.25)
+  kit.use(0xa98069,SKIN,.25)
   const first=points.map(at=>kit.vertex(at))[0]
   for(const [a,b,c] of faces)kit.face(first+a,first+b,first+c)
 }
@@ -132,7 +132,7 @@ function sleeve(kit:CabKit){
       const [t,r,shade=1]=rows[j],{middle,side,top}=rings[j],a=i*2*Math.PI/n
       const fold=folds*Math.min(1,t*12)*(Math.sin(t*66+Math.sin(a*2+t*11)*1.7+a)*.6+Math.sin(t*37-a*2)*.4),far=r*(1+fold)
       // It is flatter over the wrist.
-      at.copy(middle).addScaledVector(side,-far*Math.cos(a)*(1+.17*Math.max(0,1-t*5))).addScaledVector(top,far*Math.sin(a))
+      at.copy(middle).addScaledVector(side,far*Math.cos(a)*(1+.17*Math.max(0,1-t*5))).addScaledVector(top,far*Math.sin(a))
       return [at.x,at.y,at.z,shade*(1+fold*2.2)]
     },true)
   }
