@@ -460,14 +460,18 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const shade=lid*(season==='winter'?.24:1)
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
-        u.horizon.value.multiplyScalar(1+.98*shade)
-        u.sunside.value.multiplyScalar(1+.98*shade)
-        u.skyMid.value.multiplyScalar(1+.69*shade)
-        // White cloud light lifts the zenith without deepening its blue.
-        const zenith=u.skyTop.value
-        zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
-        u.cloudLight.value.multiplyScalar(1+.85*shade)
-        u.cloudShade.value.multiplyScalar(1+.54*shade)
+        // Clouds with a body have light and heavy parts of their own. Flat ones are only a white sheet.
+        if(clouds)u.cloudShade.value.multiplyScalar(1-.35*shade)
+        else{
+          u.horizon.value.multiplyScalar(1+.98*shade)
+          u.sunside.value.multiplyScalar(1+.98*shade)
+          u.skyMid.value.multiplyScalar(1+.69*shade)
+          // White cloud light lifts the zenith without deepening its blue.
+          const zenith=u.skyTop.value
+          zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
+          u.cloudLight.value.multiplyScalar(1+.85*shade)
+          u.cloudShade.value.multiplyScalar(1+.54*shade)
+        }
       }
       // Nearby air takes its colour from the open sky. Only the far shore
       // reaches the much brighter horizon, even when looking into the sun.

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Scene,Vector3} from 'three'
 import {createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
-import {levels as presets} from '../web/render/levels.js'
-import {skyUniforms} from '../web/render/weather.js'
+import {initialLevel,levels as presets,startGraphics} from '../web/render/levels.js'
+import {createSky,skyUniforms} from '../web/render/weather.js'
 import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
 import type {Display} from '../web/render/gpu/display.js'
 
@@ -155,6 +155,18 @@ test('a smaller level never draws a larger sky, or draws it faster',()=>{
     assert.ok(skies[i-1].across<=skies[i].across)
     assert.ok(texels(skies[i-1])<=texels(skies[i]))
   }
+})
+
+test('a level without clouds of its own keeps no picture of them, and nothing mirrors them',()=>{
+  const before=presets.indexOf(initialLevel)
+  const display={api:'WebGPU',toneMappingExposure:0,shadowMap:{enabled:true},getRenderTarget:()=>null,setRenderTarget(){},render(){}} as unknown as Display
+  try{
+    for(const [index,level] of presets.entries()){
+      startGraphics(index)
+      const {clouds,u}=createSky(new Scene(),display),real=!!level.sky
+      assert.deepEqual([!!clouds,!!u.clouds.value,!!u.mirrored.value],[real,real,real])
+    }
+  }finally{startGraphics(before)}
 })
 
 test('only one of the last pass and the walls takes the sun away',()=>{

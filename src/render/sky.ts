@@ -64,8 +64,8 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     }
     const {sunny,open,share}=clouds.look(up)
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus()))
-    // Far clouds take the colour of the air in front of them.
-    const near=exp(clouds.away(up).div(-26000)),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
+    const near=exp(clouds.away(up).negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
   })
   return out
