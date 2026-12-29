@@ -29,23 +29,30 @@ def hair(s):
         line = 188+6*bell(theta, .42, .16)-29*bell(r, .86, .36)*(1-f)
         line -= f*18*bell(theta, -.74, .44)
         side = 117+25*bell(r, 1.57, .22)
-        bob = (92+13*cos(3*theta))*ramp(r, 1.12, 1.43) + 22*temple
+        bob = (169+7*cos(3*theta))*ramp(r, 1.04, 1.31) + 6*temple
         return lerp(line, side, temple) - 42*behind - f*bob + 2*sin(13*theta)+1.4*cos(21*theta)
 
     mesh.mark('roots')
     last = None
-    for t in (0, .23, .42, .62, .83, 1, 1.02):
+    for t in (0, .23, .42, .54, .62, .73, .83, .91, 1, 1.02):
         row = []
         for i in range(40):
             angle = i*pi/20-pi
-            h = lerp(228, max(102, hairline(angle)+2), t**1.6)
-            row.append(mesh.point(*scalp(s, angle, h, 5 if t <= 1 else -6)))
+            h = lerp(228, hairline(angle)+3, t**1.6)
+            lift = 5+3*f if t <= 1 else -6
+            x, d, z = scalp(s, angle, max(106, h), lift)
+            if h < 106:
+                fall = 106-h
+                d -= fall*(.1*f-.38*(1-f))
+                x *= 1+.067*sin(fall/32)
+                z = h
+            row.append(mesh.point(x, d, z))
         if last:
             mesh.join(row, last, True)
         else:
             mesh.cap(row, mesh.point(0, -4, 234))
         last = row
-    mesh.cap(last, mesh.point(0, -5, 151), flip=True)
+    mesh.cap(last, mesh.point(0, -48, 129-139*f), flip=True)
     mesh.mark('locks')
     for layer, count in [(0, 32), (1, 23)]:
         for i in range(count):
@@ -93,7 +100,7 @@ def brows(s):
             u = i/13
             a = (12+40*u)*side
             mid = 128+5*sin(2.94*u+.03)-3.4*u+side*u+1.6*s.feminine + .5*sin(12*u+side)
-            radius = (3.1-s.feminine*.92)*(1-.83*u**2)*(.6+.4*ramp(u, 0, .13))
+            radius = (2.65-s.feminine*.68)*(1-.96*u**1.6)*(.32+.68*ramp(u, 0, .15))
             row = []
             for v in [-1, 0, 1]:
                 x, d, z = skin(s, a, mid+v*radius)

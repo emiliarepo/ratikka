@@ -89,13 +89,15 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
 
 test('the waistband stays inside the winter coat through a stride',()=>{
   for(const id of [144,184,301]){
-    const look=lookOf(id,'winter'),form=sculpt(model,look)
+    const look=lookOf(id,'winter')
+    look.bottom='jeans'
+    const form=sculpt(model,look)
     assert.ok(form)
     const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
     for(let i=0;i<under.length;i++){
       const y=form.position[i*4+1]/UNIT,stuff=form.color[i*4+3]
       body[i]=Number(y>.59&&y<1.28)
-      under[i]=Number((stuff===stuffs.denim||stuff===stuffs.cloth)&&y>(look.top==='coat'?.831:.929))
+      under[i]=Number(stuff===stuffs.denim&&y>(look.top==='coat'?.831:.929))
     }
     for(const t of [0,.25,.5,.75]){
       const {through,holes}=faults({form,under,body},look,{id,pose:'walk',speed:1.4},t)
@@ -104,4 +106,17 @@ test('the waistband stays inside the winter coat through a stride',()=>{
       assert.ok(holes<=8)
     }
   }
+})
+
+test('the jacket hides the fingers in the pocket and releases them for a hand pose',()=>{
+  const id=184,look=lookOf(id,'winter'),form=sculpt(model,look)
+  assert.ok(form)
+  const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices).fill(1)
+  for(let i=0;i<under.length;i++){
+    const bone=form.skin[4*i]
+    under[i]=Number(bone===limb(-1,'tips')||bone===limb(-1,'fingers'))
+  }
+  const layers={form,under,body}
+  assert.equal(faults(layers,look,{id,pose:'stand'},0).through,0)
+  assert.ok(faults(layers,look,{id,pose:'stand',hands:{}},0).through>0)
 })

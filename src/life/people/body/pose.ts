@@ -164,7 +164,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const weight=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
   const turned=(footing?.lean??0)+aside/h
-  const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*(.044+.007*(b%3)+.004*sway)+turned
+  const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
@@ -195,7 +195,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
-  const wring=(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+(heed&&!sitting?.24*heed[0]*heed[2]:0),slant=.01*sway*idle-tilt*.45-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
+  const wring=(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+(heed&&!sitting?.24*heed[0]*heed[2]:0),slant=.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
     // A heavy walker rolls over the foot that stands, a sore leg makes the body dip, and one bag pulls the other shoulder up.
     +.05*(rock-1)*moving*Math.sin(gait-1.88)-.09*limp*moving*Math.max(0,Math.sign(limp)*Math.cos(gait))+(laden?.05*(Number(!!hands?.right)-Number(!!hands?.left)):0)
   transform(scaleOnly,shift,hipY,hipZ,lean,wring,slant,1,1,1,torso)
@@ -209,7 +209,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
-  const free=.05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold,around=lerp(.16,.41,idle)*glance
+  const free=.05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold,around=lerp(.16,fit?.22:.41,idle)*glance
   const window=rider&&still&&b%3===0?-(actor.windowSide??0)*(.74+.12*glance):0
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
@@ -223,7 +223,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
   put(out,at,bones.neck,neck,0,HIP+.505,-.01)
   // Eyes jump from one thing to the next, and blink every few seconds.
-  const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=.2*Math.sin(jump*12.9898+beat)*(texting?.25:1)
+  const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=(fit?.057:.2)*Math.sin(jump*12.9898+beat)*(texting?.25:1)
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
@@ -286,6 +286,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const swinging=.19+.08*other+(.07+elbows+.18*hurry)*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
     transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
+    let pocket=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
     if(goal){
       // Things of an errand and a lead have a handle.
@@ -343,7 +344,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(!load&&!robe&&!officer&&!costume&&!cycling&&(idle||deep)){
       share=deep?1:idle
       const way=deep&&outer?s===bias||(a>>>9)%3?2:6:b%7
-      if((way===2||way===5&&s===bias)&&outer){goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h];palm=.2;curl=.95;elbowOut=.2;elbowBack=1}
+      if(fit&&look.top==='jacket'&&idle&&s===bias&&!actor.dog&&!aid&&!hands&&!grip&&!air.umbrella){
+        // The wrist meets the slant of the welt. The fingers go underneath.
+        bar.set(s*.112*look.girth,.035,-.086).applyMatrix4(torso)
+        goal=[bar.x,bar.y,bar.z];palm=.32;curl=.68;elbowOut=.63;elbowBack=.52;pocket=share
+      }
+      else if((way===2||way===5&&s===bias)&&outer){goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h];palm=.2;curl=.95;elbowOut=.2;elbowBack=1}
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
     }
@@ -369,7 +375,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const over=(o:0|8)=>f[o]*to(0)+f[o+1]*to(1)+f[o+2]*to(2)
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
-    transform(fore[i],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
+    transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
     if(load||actor.dog){
       const {elements:e}=hand[i],held=stance.palms[i]
       for(let k=0;k<3;k++)held[k]=e[12+k]-e[k]*s*FIST[0]-e[4+k]*FIST[1]*palmed

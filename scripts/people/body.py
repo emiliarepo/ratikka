@@ -33,6 +33,7 @@ def jumper(s, z, angle):
     folds += 5*bell(z, 1160+90*a, 12)*bell(a, .89, .6)
     folds -= 4*bell(z, 1178+90*a, 12)*bell(a, .89, .6)
     folds += 2.8*sin(10*angle+1.8)*bell(z, 1230, 121)
+    folds += 6*bell(z, 1050+43*u, 24)*abs(u)-5*bell(z, 1026+43*u, 20)*abs(u)
     folds += 4*bell(z, 878, 4)-4*bell(z, 905, 5)
     x = u*(width+cut*f+mass*(11+24*waist)+folds)
     d = v*((front if v > 0 else back)-12*f+mass*(12+19*waist)+folds)
@@ -83,8 +84,8 @@ def sleeve(mesh, s, side, rim):
                 t = travel/108
                 x, y, z = edge[i]
                 dome = sin(pi*t)*ramp(u, -.8, 1)
-                p = (lerp(x, p[0], t)+side*29*dome, lerp(-y, p[1], t)+10*v*sin(pi*t),
-                     lerp(z, p[2], t)+(17-3*f)*dome)
+                p = (lerp(x, p[0], t)+side*25*dome, lerp(-y, p[1], t)+10*v*sin(pi*t),
+                     lerp(z, p[2], t)+(9-3*f)*dome)
             row.append(mesh.point(*p))
         mesh.join(row, rim, True, side < 0)
         rim = row
@@ -137,6 +138,70 @@ def sweater(s):
             row.append(mesh.point(x*inset, 20+(d-20)*inset, z+lift))
         mesh.join(rim, row, True)
         rim = row
+    # Relax both sides of the stitched armhole together, keeping the
+    # shoulder line lower than the base of the collar.
+    neighbours = {}
+    for face in mesh.faces:
+        for i, j in zip(face, face[1:]+face[:1]):
+            neighbours.setdefault(i, set()).add(j)
+            neighbours.setdefault(j, set()).add(i)
+    for _ in range(5):
+        old = mesh.vertices.copy()
+        for i, (x, y, z) in enumerate(old):
+            tension = .62*ramp(abs(x), 65, 110)*ramp(z, 1160, 1250)*(1-ramp(z, 1410, 1440))
+            if tension:
+                ring = neighbours[i]
+                mesh.vertices[i] = tuple(lerp(value, sum(old[j][k] for j in ring)/len(ring), tension)
+                                         for k, value in enumerate(old[i]))
+    return mesh
+
+
+def facing(s):
+    """Jacket facing, knitted inner layer and the two slanted pocket welts."""
+    mesh = Mesh()
+
+    def cloth(side, angle, z, lift):
+        x, d, h = jumper(s, z, side*angle)
+        return mesh.point(x+side*lift*sin(angle), d+lift*cos(angle), h)
+
+    for side in (-1, 1):
+        mesh.mark(f'front {side}')
+        last = None
+        for z in LEVELS:
+            # Turn the two sides out from the slider to meet the collar.
+            opened = ramp(z, 1150, 1440)
+            a = .008+opened*.49
+            roll = 12+10*opened
+            row = [cloth(side, angle, z, lift) for angle, lift in [
+                (0, 4), (a*.5, 5), (a, 4), (a, roll-3), (a+.027, roll+1),
+                (a+.05, roll), (a+.066, roll-2), (a+.1, roll+1), (a+.15, roll-1),
+                (a+.24, -2)
+            ]]
+            if last:
+                mesh.join(last, row, flip=side < 0)
+            last = row
+
+        mesh.mark(f'welt {side}')
+        last = None
+        for z in [969, 974, 982, 998, 1019, 1040, 1061, 1082, 1104, 1116, 1121, 1127]:
+            a = .48+.51*(1127-z)/158
+            # Return both lips into the body of the coat so that a grazing
+            # view of the pocket cannot see under the outer strip.
+            row = [cloth(side, a+offset, z, -3 if z in (969, 1127) else lift)
+                   for offset, lift in [(-.12, -6), (-.095, 3), (-.046, 7),
+                                        (.008, 16), (.076, 5), (.102, -7)]]
+            if last:
+                mesh.join(last, row, flip=side < 0)
+            last = row
+
+    mesh.mark('slider')
+    last = None
+    for z, width, lift in [(1116, .031, 19), (1119, .034, 20), (1140, .029, 20),
+                           (1147, .049, 18), (1154, .041, 16)]:
+        row = [cloth(1, a*width, z, lift-3*a*a) for a in [-1, 0, 1]]
+        if last:
+            mesh.join(last, row)
+        last = row
     return mesh
 
 
@@ -299,11 +364,11 @@ def scarf(s):
     mesh = Mesh()
     mesh.mark('scarf')
     last = None
-    for height, width, depth, roll in [(1394, 77, 92, 0), (1390, 96, 116, 1),
-                                       (1404, 106, 122, 1), (1418, 102, 116, .8),
+    for height, width, depth, roll in [(1394, 80, 94, 0), (1383, 104, 119, 1),
+                                       (1404, 114, 132, 1), (1418, 107, 125, .8),
                                        (1421, 97, 112, .4), (1429, 99, 114, .3),
-                                       (1444, 98, 115, .2), (1456, 90, 102, 0),
-                                       (1461, 83, 97, -.3), (1458, 73, 82, -.3),
+                                       (1450, 108, 121, -.48), (1460, 95, 109, -.52),
+                                       (1467, 85, 97, -.3), (1464, 73, 82, -.3),
                                        (1435, 58, 69, -.3)]:
         row = []
         for i in range(32):
@@ -314,5 +379,26 @@ def scarf(s):
             row.append(mesh.point(x, cos(a)*depth+6, height-sag))
         if last:
             mesh.join(last, row, True)
+        last = row
+    mesh.mark('end')
+    last = None
+    # The loose end falls across the jacket opening. Fold its edges back
+    # towards the chest and make the stitched border a separate row.
+    for z in [1113, 1117, 1124, 1132, 1142, 1150, 1170, 1206, 1248, 1285,
+              1318, 1350, 1370, 1390, 1406, 1422, 1432]:
+        row = []
+        t = (1432-z)/319
+        for i in range(16):
+            a = i*pi/8
+            u, v = sin(a), cos(a)
+            x = 33+30*t+11*sin(t*4.8)+u*(37+8*t)
+            d = section([(1113, 159), (1199, 161), (1257, 166), (1314, 151),
+                         (1350, 137), (1390, 130), (1406, 116), (1432, 79)], z)[0]
+            d += 7*v+5*sin(6*u+.81*t)+4*sin(t*14+u)-10*u
+            row.append(mesh.point(x, d, z+u*12*t+sin(11*u+1)*1.6*t))
+        if last:
+            mesh.join(last, row, True)
+        else:
+            mesh.cap(row, mesh.point(62, 157, z), flip=True)
         last = row
     return mesh

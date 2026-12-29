@@ -3,6 +3,7 @@
 Blender -b --factory-startup -t 2 -P scripts/people/pack.py -- web/people.mesh
 """
 from dataclasses import fields
+from math import ceil
 from pathlib import Path
 from struct import pack
 import sys
@@ -10,7 +11,7 @@ import sys
 import bpy
 
 sys.path.insert(0, str(Path(__file__).parent))
-from body import hands, scarf, shoes, sweater, trousers
+from body import facing, hands, scarf, shoes, sweater, trousers
 from groom import beanie, brows, hair
 from sculpt import Shape, head, neck
 from study import model
@@ -43,12 +44,12 @@ def encode(make):
         delta = [c for point, base in zip(poses[field.name].data, data.vertices)
                  for c in xyz(point.co-base.co)]
         largest = max(map(abs, delta))
-        scale = min(255, int(127/largest)) if largest else 0
-        if largest > 127:
+        extent = ceil(largest)
+        if extent > 255:
             raise ValueError(f'{make.__name__} {field.name} offset {largest}')
-        part.extend(pack('<B', scale))
-        if scale:
-            part.extend(pack(f'<{len(delta)}b', *(round(v*scale) for v in delta)))
+        part.extend(pack('<B', extent))
+        if extent:
+            part.extend(pack(f'<{len(delta)}b', *(round(v*127/extent) for v in delta)))
     for triangle in data.loop_triangles:
         a, b, c = triangle.vertices
         part.extend(pack('<HHH', a, c, b))
@@ -58,8 +59,8 @@ def encode(make):
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out = Path(sys.argv[sys.argv.index('--')+1])
-    payload = bytearray(b'RAT1')
-    for make in [head, neck, brows, hair, beanie, sweater, trousers, hands, shoes, scarf]:
+    payload = bytearray(b'RAT2')
+    for make in [head, neck, brows, hair, beanie, sweater, facing, trousers, hands, shoes, scarf]:
         payload.extend(encode(make))
     out.write_bytes(payload)
     print(out, len(payload), 'bytes')

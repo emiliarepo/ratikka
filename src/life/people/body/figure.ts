@@ -64,7 +64,7 @@ function skinAt(x:number,y:number,z=0):Skin{
 }
 const legSkin=(side:number,t:number):Skin=>t<.3?joint(t-.05,.1,bones.pelvis,limb(side,'hip'),limb(side,'thigh')):
   joint(t-THIGH,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin'))
-const armSkin=(side:number,t:number):Skin=>t<.18?joint(t-.045,.085,bones.torso,limb(side,'shoulder'),limb(side,'upper')):
+export const armSkin=(side:number,t:number):Skin=>t<.18?joint(t-.045,.085,bones.torso,limb(side,'shoulder'),limb(side,'upper')):
   t<.5?joint(t-UPPER,.055,limb(side,'upper'),limb(side,'elbow'),limb(side,'fore')):[limb(side,'fore'),limb(side,'hand'),ease((t-.53)/.06)*.7]
 
 interface Cut {ease:number;hem:number;sleeve:number;cuff:number;quilt:number;collar:'none'|'shirt'|'high'|'hood'|'lapel'|'round';front:'none'|'zip'|'buttons'}
@@ -89,9 +89,9 @@ const cuts:Record<Look['top'],Cut>={
 export interface Omit {head?:boolean;hands?:boolean;feet?:boolean;bag?:boolean}
 
 /** How much cloth is crumpled along a sleeve, a leg and the trunk: where it bends, where it gathers and where it is pulled. */
-const sleeveFolds=(t:number)=>.12+.95*bump(t,UPPER,.075)+.75*bump(t,.53,.045)+.55*bump(t,.08,.06)
+export const sleeveFolds=(t:number)=>.12+.95*bump(t,UPPER,.075)+.75*bump(t,.53,.045)+.55*bump(t,.08,.06)
 const legFolds=(t:number)=>.07+.6*bump(t,.12,.06)+.75*bump(t,THIGH+.01,.07)+1.1*bump(t,.8,.065)
-const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(Math.sin(a)))+.75*bump(y,.31,.09)*Math.abs(Math.sin(a))**3+.25*bump(y,-.05,.05)
+export const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(Math.sin(a)))+.75*bump(y,.31,.09)*Math.abs(Math.sin(a))**3+.25*bump(y,-.05,.05)
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */

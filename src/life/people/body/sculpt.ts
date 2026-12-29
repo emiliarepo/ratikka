@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,limb,reserveClay,sculptRoom,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {SPREAD,shoulderOf} from './figure.js'
+import {armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
 
@@ -19,14 +19,14 @@ export function unpack(bytes:ArrayBuffer):Model {
   const byte=()=>view.getUint8(at++)
   const word=()=>{const v=view.getUint16(at,true);at+=2;return v}
   const string=(length=byte())=>{const s=decoder.decode(new Uint8Array(bytes,at,length));at+=length;return s}
-  if(string(4)!=='RAT1')throw Error('Unknown passenger mesh')
+  if(string(4)!=='RAT2')throw Error('Unknown passenger mesh')
   while(at<bytes.byteLength){
     const name=string(),count=word(),faces=word()
     const groups=Array.from({length:word()},()=>({name:string(),start:word()}))
     const rest=new Int16Array(count*3),triangles=new Uint16Array(faces*3),keys:Part['keys']=[]
     for(let i=0;i<rest.length;i++)rest[i]=word()
     for(let axis=0;axis<6;axis++){
-      const scale=byte()
+      const scale=byte()/127
       if(!scale)continue
       keys.push({axis,scale,offset:new Int8Array(bytes,at,rest.length)})
       at+=rest.length
@@ -58,7 +58,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const {rest,keys,triangles,groups}=part,points=new Float32Array(rest.length)
     for(let i=0;i<rest.length;i++)points[i]=rest[i]/16
     for(const {axis,scale,offset} of keys){
-      const amount=axes[axis]/scale
+      const amount=axes[axis]*scale
       for(let i=0;i<rest.length;i++)points[i]+=amount*offset[i]
     }
     clay.of(stuff,()=>{
@@ -74,7 +74,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     base+=rest.length/3
   }
   const up=(x:number,y:number,z:number):XYZ=>[x,headPivot[1]+y,headPivot[2]+z]
-  const rose=blend(skin,ink(0xb3473d),.12)
+  const rose=blend(skin,ink(0xd85b51),.21)
+  const lip=blend(ink(0x753936),ink(0xdf7067),Math.min(1,skin[0]*1.3))
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),p=up(x,y,z),ear=group.startsWith('ear')
     if(group.startsWith('globe')){
@@ -83,28 +84,31 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.51:i<30?.94:.8),onHead))
       return
     }
-    const lips=bump(a,0,.022)*bump(y,.047,.006)
+    const lips=(1-ease((a-.012)/.014))*bump(y,.047+.0016*ease(a/.023),.006)
     const cheeks=bump(a,.043,.022)*bump(y,.078,.022)
     const nose=bump(a,0,.015)*bump(y,.08,.012)
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(skin,rose,ear?.85:Math.max(nose,cheeks))
-    const colour=blend(flush,ink(0x9c4845),lips*.57)
-    const value=1-.23*orbit-.18*ease((.04-y)/.038)-.32*bump(a,.01,.006)*bump(y,.073,.003)
+    const colour=blend(flush,lip,lips*.75)
+    const value=1.055-.11*orbit-.1*ease((.04-y)/.038)-.17*bump(a,.01,.005)*bump(y,.073,.003)
     let paint=shade(colour,z<-.034?value:.86),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
       if(upper&&layer>=3)bone=layer===3?[bones.head,gazing.lids,.32]:onLids
-      if(layer===5)paint=upper?shade(ink(look.browInk),.26):shade(rose,.7)
-      if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.58),.43)
+      if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(rose,.85)
+      if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
     }
-    clay.vertex(p,paint,bone)
+    clay.vertex(p,paint,bone,0,ear?.78:nose*.42)
   })
-  part('brows','hair',(x,y,z)=>clay.vertex(up(x,y,z),ink(look.browInk),onHead))
+  part('brows','hair',(x,y,z,_,i)=>{
+    const fade=ease((Math.abs(x)-.038)/.014)
+    clay.vertex(up(x,y,z),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
+  })
   if(look.hair!=='bald')part('hair','hair',(x,y,z,group,i)=>{
-    const tuck=look.hat==='beanie'?1-.16*ease((y-.096)/.055):1
-    const p=up(x*tuck,y*tuck,z*tuck),colour=shade(hair,group==='roots'?.55:.89+.15*Math.sin(Math.floor(i/27)*12))
+    const tuck=look.hat==='beanie'?1-.12*ease((y-.134)/.043):1
+    const p=up(x*tuck,y,z*tuck),colour=shade(hair,group==='roots'?.55:.89+.15*Math.sin(Math.floor(i/27)*12))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
-    const v=clay.vertex(p,colour,root,i%3*.006,group==='locks'?.17:0)
+    const v=clay.vertex(p,colour,root,group==='locks'?i%3*.006:i%40*.009,group==='locks'?.18:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])
   })
   if(look.hat==='beanie')part('beanie','knit',(x,y,z)=>clay.vertex(up(x,y,z),shade(ink(look.hatInk),y<.162?.81:1),onHead))
@@ -123,16 +127,22 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const half=(1-share)*Math.SQRT1_2
     return Math.min(z,(.106-half*(.961-y))/(half+share))
   }
-  part('sweater',padded?'shell':coat?'wool':'knit',(x,y,z,group)=>{
+  const jacket=look.top==='jacket'||padded
+  const knit=ink(look.second),teeth=blend(knit,ink(0x838182),.64)
+  const garment=(x:number,y:number,z:number,group:string,i:number)=>{
+    let crease=0,hang=0
     const side=Math.sign(x),sleeve=group.startsWith('sleeve')
     let bone=upper,colour=top
     if(sleeve){
       const t=armDistance(x,y)
-      bone=t<.18?joint(t-.045,.085,bones.torso,limb(side,'shoulder'),limb(side,'upper')):
-        t<.50?joint(t-.31,.055,limb(side,'upper'),limb(side,'elbow'),limb(side,'fore')):
-        [limb(side,'fore'),limb(side,'hand'),ease((t-.53)/.06)*.7]
+      const arm=armSkin(side,t)
+      // The first row belongs to the stitched armhole. Ease the sleeve
+      // onto the arm over the next rows, especially under the armpit.
+      const along=ease((i/32+.75)/5)
+      bone=i<160?[bones.torso,arm[1],along*(arm[0]===bones.torso?arm[2]:.5+.5*arm[2])]:arm
+      crease=.052*sleeveFolds(t)
       if(t>.54)colour=shade(top,.64)
-      const add=padded?.16*(1-.5*ease((t-.50)/.04)):.04
+      const add=along*(padded?.15*(1-.5*ease((t-.50)/.04)):.07)
       x+=add*(x-side*(jointAt+t*Math.sin(SPREAD)));z*=1+add
       if(padded)colour=shade(colour,1-.34*bump(Math.sin(t*35),0,.19))
     }else{
@@ -152,12 +162,27 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       else if(y<.94)bone=joint(.91-y,.082,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
       else bone=joint(y-.961,.11,bones.pelvis,bones.waist,bones.torso)
       if(padded)colour=shade(colour,1-.36*bump(Math.sin((y+.015)*32),0,.22))
-      if(z<-.05&&Math.abs(x)<.004)colour=shade(top,.35)
+      const angle=Math.atan2(x,-z)
+      crease=.061*trunkFolds(angle,y-.961)
+      hang=ease((.94-y)/.28)*.55
+      colour=shade(colour,1-.28*bump(y,1.25,.094)*Math.sin(angle)**4-.16*bump(y,.892,.023))
+      if(group.startsWith('front')){
+        const k=i%10
+        crease=0
+        if(k<=2)colour=shade(knit,[.86,.75,.49][k])
+        else if(k===4||k===5)colour=shade(teeth,k===4?.96:.61)
+        else colour=shade(top,k===3||k===6?.44:k===7?1.55:1)
+      }
+      if(group.startsWith('welt'))colour=shade(top,[.55,.79,.16,1.62,.92,.6][i%6])
+      if(group==='slider')colour=ink(i%3===1?0xb7b4af:0x787777)
       if(group==='collar')colour=shade(top,.72)
       if(group==='lining')colour=shade(top,.58)
     }
-    clay.vertex([x,y,z],colour,bone)
-  })
+    const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
+    clay.vertex([x,y,z],shade(colour,sheen),bone,crease,hang)
+  }
+  part('sweater',jacket?'shell':'cloth',garment)
+  if(jacket)part('facing','cloth',garment)
   part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y
     if(!seated){
@@ -175,7 +200,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
-    clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone)
+    clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone,.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07))
   })
   const gloves=look.gloves!==undefined
   part('hands',gloves?'knit':'skin',(x,y,z,group)=>{
@@ -192,20 +217,29 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const bone:Skin=sock?[limb(side,'foot'),limb(side,'shin'),sock]:inShoe(side,z)
     clay.vertex([x,y,z],sock?shade(bottom,.53):y<.023?shade(leather,.37):leather,bone)
   })
-  if(look.scarf!==undefined)part('scarf','knit',(x,y,z)=>clay.vertex([x,y,z],shade(ink(look.scarf!),.93+.09*Math.sin(y*173)),[bones.torso,bones.neck,.38]))
+  if(look.scarf!==undefined){
+    const scarf=ink(look.scarf)
+    part('scarf','knit',(x,y,z,group,i)=>{
+      const end=group==='end',row=Math.floor((i-1)/16)
+      const colour=end&&(row===2||row===4)?blend(scarf,knit,.65):scarf
+      const weight=end?.38*ease((y-1.355)/.07):.38
+      if(end)z+=.013*ease((1.39-y)/.12)+.009*ease((1.23-y)/.096)
+      clay.vertex([x,y,z],shade(colour,.97+.13*Math.sin(y*173)),[bones.torso,bones.neck,weight],.024,end?.27:0)
+    })
+  }
   // A spherical iris and one small reflection follow the gaze bone.
   for(const [x,y,z] of eyes)clay.of('wet',()=>{
     const side=Math.sign(x),bone:Skin=[gazing.eyes,bones.head,0]
     const disc=(cx:number,cy:number,r:number,d:number,ink0:Ink,n:number)=>{
       const put=(u:number,v:number)=>{
-        const dx=cx+u-side*.0006,dy=cy+v+.0007
+        const dx=cx+u-side*.00035,dy=cy+v+.00022
         const height=z+.31*side*dx+19*dx*dx+28*dy*dy-d
         return clay.vertex([x+dx,y+dy,height],shade(ink0,1-.42*ease(dy/.005)),bone)
       }
       const c=put(0,0),ring=Array.from({length:n},(_,i)=>put(r*Math.sin(2*Math.PI*i/n),r*Math.cos(2*Math.PI*i/n)))
       for(let i=0;i<n;i++)clay.face(c,ring[i],ring[(i+1)%n])
     }
-    disc(0,0,.0058,.00088,shade(ink(look.iris),.44),16)
+    disc(0,0,.00615,.00088,shade(ink(look.iris),.44),16)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
     disc(.0015,.0011,.0007,.00143,ink(0xc3cdd5),6)
   })
