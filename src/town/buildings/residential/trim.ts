@@ -155,7 +155,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
 
 // Cut the casing back to a zinc sill where the wall cannot take a full surround.
 // The doors and shopfronts have their own thresholds and glazing.
-export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number})=>void){
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number})=>boolean){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -164,20 +164,25 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
     for(const shop of row.shops)reserved=Math.max(reserved,shop.y+3.68)
     for(const door of row.doors)reserved=Math.max(reserved,door.y+2.7)
   }
+  /** Whether a shop or its door stands in front. */
+  const taken=(x:number,z:number,bottom:number,half:number)=>streetRows(fronts).some(({wall:[a,c,u,v],shops,doors})=>{
+    const l=Math.hypot(u-a,v-c),along=((x-a)*(u-a)+(z-c)*(v-c))/l
+    return Math.abs((x-a)*(v-c)-(z-c)*(u-a))<l*1.35&&(shops.some(s=>Math.abs(along-s.x)<s.width/2+half&&bottom<s.y+3.4)||doors.some(d=>Math.abs(along-d.x)<.85+half&&bottom<d.y+2.6))
+  })
   for(const wall of painted.walls){
-    if(!wall.upright)continue
     for(const opening of wall.openings){
-      const {left,right,top,bottom,door,balcony,cellar}=opening,w=right-left,h=top-bottom
+      const {left,right,top,bottom,door,balcony,cellar}=opening,w=right-left,h=top-bottom,at=wall.at((left+right)/2,bottom)
+      const own=!!modelled&&!door&&!balcony&&!cellar&&!taken(at.x,at.z,bottom,w/2)&&wall.covers(left+.03,right-.03,bottom+.03,top-.03)&&modelled(wall,opening,painted)
+      if(!wall.upright)continue
       // The ground floor of a furnished frontage belongs to its shop kit.
       // Keep thresholds, balcony doors and the mouths of loggias open.
       if(door||balcony||cellar||w<.65||h<.75||w>3.9||h>4.5||
         bottom-h*.07<reserved||h>painted.storey*.87)continue
       if(!wall.covers(left-.06,right+.06,bottom-.055,bottom+.01))continue
-      const {x,z}=wall.at((left+right)/2,bottom)
-      if(surrounds&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
+      const {x,z}=at
+      if(surrounds&&(own||!modelled)&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
         wall.covers(left-w*.09,right+w*.09,bottom-h*.065,top+h*.061)){
         frame(surrounds,x,z,wall.dx,wall.dz)(0,bottom,0,w,h,.235,0xbfb8ab)
-        modelled?.(wall,opening,painted)
       }else frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
     }
   }

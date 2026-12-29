@@ -21,7 +21,7 @@ type V4=Node<'vec4'>
 const one=float(1)
 
 /** Metres from the camera within which a window is a model. The shader of the wall paints the others. */
-export const REACH=45
+export const REACH=60
 /** How the numbers of one window reach the shaders, four at a time. */
 export const LANES=['grow','bay','coat','trim'] as const
 export type Lane=typeof LANES[number]

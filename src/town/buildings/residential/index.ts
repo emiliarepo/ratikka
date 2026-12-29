@@ -343,14 +343,16 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   return {makeTile,steps,update,dispose}
 }
 
-/** Takes down the windows of a house that have a model. Its arched ones stay as the wall paints them. */
+/** Takes down the windows of a house that have a model, and says of each whether it does. */
 function joiner(b:Building,models:Unit[]){
   const age=typeof b.kind==='string'?ageOf(b.kind,finite(b.year)?b.year:null):undefined
   if(!age||!finite(b.seed))return
   const seed=b.seed%251
   return (wall:PaintedWall,opening:Opening,{levels,paint}:{levels:number;paint:number})=>{
     const row=opening.bay?.[1]??0,arched=(age==='jugend'||age==='classic')&&row===0||age==='jugend'&&row===levels-1
-    models.push(...unitsFor(wall,opening,age,arched,seed,paint))
+    const found=[...unitsFor(wall,opening,age,arched,seed,paint)]
+    models.push(...found)
+    return found.length>0
   }
 }
 

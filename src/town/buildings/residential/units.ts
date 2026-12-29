@@ -49,7 +49,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11
-const ROOM=640
+const ROOM=900
 
 /** The dice of the wall's shader: the red of the grain picture at whole numbers. */
 const dice=(x:number,y:number)=>{
@@ -123,18 +123,18 @@ export function standing(shape:BufferGeometry,material:Material,stands:readonly 
   return mesh
 }
 
-/** The units for an opening. There are none where the wall has something of its own: a stair window or a pane without bars. */
+/** The units for an opening, none for one of an odd size. They lean with the wall. */
 export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,paint:number):Generator<Unit>{
-  if(!bay||bay[2]>=(arched?.07:.25)&&bay[2]<=(arched?2:.8))return
-  const {dx,dz}=wall,h=top-bottom,old=age==='jugend'||age==='classic'||age==='timber',shade=seed%11
+  if(!bay)return
+  const {dx,dz}=wall,h=top-bottom,old=age==='jugend'||age==='classic'||age==='timber',shade=seed%11,round=arched&&bay[2]<.07
   const coat=shade<5?creams[old?0:1]:shade<7?brown:shade<9?green:grey,trim=old?moulded(paint):new Color(paint)
   // A pair of casements has a pier of the wall between them.
   const middle=(left+right)/2,pier=.041*wall.pitch
   for(const [from,to] of bay[2]>.8?[[left,middle-pier],[middle+pier,right]]:[[left,right]]){
-    const w=to-from,{x,z}=wall.at((from+to)/2,bottom)
-    if(w<.55||w>3.3||h<.9||h>2.8)continue
-    yield {part:'window-'+age+(arched?'-arched':''),matrix:new Matrix4().set(dx,0,-dz,x,0,1,0,bottom,dz,0,dx,z,0,0,0,1),middle:new Vector3(x,bottom+h/2,z),reach:REACH,size:[w,h],
-      bay:[bay[0],bay[1],seed,wall.room],coat,trim,opening:arched?'arched':'square'}
+    const w=to-from,{x,z}=wall.at((from+to)/2,bottom),over=wall.at((from+to)/2,top),u=(over.x-x)/h,v=(over.z-z)/h
+    if(w<.45||w>3.6||h<.55||h>4||Math.hypot(u,v)>.08)continue
+    yield {part:'window-'+age+(round?'-arched':''),matrix:new Matrix4().set(dx,u,-dz,x,0,1,0,bottom,dz,v,dx,z,0,0,0,1),middle:new Vector3(x+u*h/2,bottom+h/2,z+v*h/2),reach:REACH,size:[w,h],
+      bay:[bay[0],bay[1],seed,wall.room],coat,trim,opening:round?'arched':'square'}
   }
 }
 
