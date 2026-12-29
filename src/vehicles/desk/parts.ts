@@ -46,10 +46,10 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private copyOf(name:string,{from,to}:Control){
     return Float32Array.from(this.attribute(name).array.subarray(from*3,to*3))
   }
-  private measure({bounds,from,to}:Part){
+  private measure({bounds,from,to,fixed}:Part){
     const position=this.attribute('position')
     bounds.makeEmpty()
-    for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
+    for(let i=from+fixed;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
   }
   /** In a picture taller than wide the lever stands beside the knees. */
   private stand(tall:boolean){
@@ -102,7 +102,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
         at=first
       }
     }
-    return this.parts.find(({from,to})=>at>=from&&at<to)??null
+    return this.parts.find(({from,to,fixed})=>at>=from+fixed&&at<to)??null
   }
   /** Light a control by `level`, and press it or swing it by `value`. */
   set(part:Part,level:number,value:number){

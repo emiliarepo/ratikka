@@ -119,7 +119,7 @@ export function runningSheet(kit:Kit,w=.16,h=.07){
   kit.use(0xa9a69b,CLOTH)
   kit.block(w+.002,h+.002,.0012,.0004,.0015)
   kit.print(0,0,w,h,.0014,legend.card)
-  kit.use(METAL,STEEL)
+  kit.use(0x3b3f42,STEEL)
   kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
 }
 /** Two strips of tape hold a slip of paper that will not lie flat. */
