@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple,triple} from '../../render/gpu/nodes.js'
@@ -95,7 +96,9 @@ export function daylight(from:V3,n:V3){
   const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
-  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(.1)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
+  // By day the walls, the seat and the driver hand on enough to show the faces that look away from every pane. A phone adds this itself.
+  const around=initialLevel.compact?.1:mix(.1,.3,skyLight)
+  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(around)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
 }
 /** The screens light what is near them, most of all at night. */
 export function screenLight(from:V3,n:V3){
