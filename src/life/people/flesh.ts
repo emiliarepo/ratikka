@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {cross,dFdx,dFdy,diffuseColor,dot,float,max,normalView,normalize,positionView,positionViewDirection,sqrt,varyingProperty,vec3} from 'three/tsl'
+import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,normalView,normalize,positionView,positionViewDirection,sqrt,varyingProperty,vec3} from 'three/tsl'
 import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
@@ -17,10 +17,10 @@ export class FleshLight extends ShapedSheen {
     super.direct(input,builder)
     const {lightDirection:to,lightColor,reflectedLight}=input,{skin,hair,strand}=this.of
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
-    const soft=vec3(.27,.1,.05).mul(skin).add(hair.mul(.3)).toVar()
-    const past=max(facing.add(soft),0).div(soft.add(1)).pow(1.4).sub(lit)
+    // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
+    const soft=vec3(1.15,.36,.16).mul(skin).add(hair.mul(.7)).mul(exp(lit.mul(-4.5))).mul(lit)
     const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(vec3(.55,.13,.06))
-    reflectedLight.directDiffuse.addAssign(max(past,vec3(0)).mul(soft.x.greaterThan(0).select(1,0)).add(through).mul(lightColor).mul(diffuseColor.rgb).mul(1/Math.PI))
+    reflectedLight.directDiffuse.addAssign(soft.add(through).mul(lightColor).mul(diffuseColor.rgb).mul(1/Math.PI))
     // The way of the strands is where their number stays the same.
     const n=normalView,x=dFdx(positionView),y=dFdy(positionView),slope=cross(y,n).mul(dFdx(strands.x)).add(cross(n,x).mul(dFdy(strands.x)))
     const way=normalize(cross(n,slope).add(vec3(0,1e-9,0))),half=normalize(to.add(positionViewDirection))
@@ -28,7 +28,7 @@ export class FleshLight extends ShapedSheen {
       const along=dot(normalize(way.add(n.mul(shift))),half)
       return sqrt(max(along.mul(along).oneMinus(),0)).pow(power)
     }
-    const near=band(strand.mul(.22).sub(.16),110).mul(.075),deep=diffuseColor.rgb.mul(band(strand.mul(.3).add(.06),26)).mul(.42)
+    const near=band(strand.mul(.22).sub(.16),110).mul(.075),deep=diffuseColor.rgb.mul(band(strand.mul(.3).add(.06),26)).mul(.32)
     reflectedLight.directSpecular.addAssign(deep.add(near).mul(lightColor).mul(hair).mul(max(facing.add(.25),0)).mul(strand.mul(.9).add(.4)).mul(float(1/Math.PI)))
   }
 }
