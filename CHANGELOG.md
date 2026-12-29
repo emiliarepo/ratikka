@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.5.1 · 2026-12-29
+
+- On an iPhone the game uses less graphics memory in busy streets, and the picture answers sooner to what you do.
+- On clear days, small wisps of cloud drift across a bluer sky.
+- At noon, light reflected from tall buildings brings out the road and shopfronts in narrow streets.
+- Dry roads show pale wheel paths, darker patches, sealed cracks and grit along the kerb.
+- Grass wears down to straw and earth along streets and park paths, and planting beds have soil between the plants.
+- Tram stops have staggered paving with a darker row of stone beside the warning ribs, and the pale arc in tram windows is gone.
+
 ## 3.5.0 · 2026-12-29
 
 - On phones, the street ahead loads in an even stream instead of in bursts, so a new street needs less memory at once.
