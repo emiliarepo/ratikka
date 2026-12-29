@@ -136,15 +136,15 @@ export function railFinish(){
       colour.assign(vec3(0))
       part(seam,seal)
       part(bed,contact)
-      part(mix(oxide,vec3(.134,.13,.119),.64),lip)
-      part(vec3(.126,.133,.137),strip(459,466))
+      part(mix(oxide,vec3(.092,.078,.064),.64),lip)
+      part(vec3(.1,.092,.083),strip(459,466))
       // Sand and brake dust lie in the groove, and turn to dark mud in the rain.
       part(mix(vec3(.021,.016,.012),vec3(.052,.041,.03),grit.mul(rust)).mul(one.sub(wet.mul(.62))),strip(468,500))
-      part(vec3(.115,.111,.105),bevel)
+      part(vec3(.066,.053,.043),bevel)
       part(steel.mul(mix(.62,1,use)),band)
-      part(mix(vec3(.112,.083,.061),vec3(.205,.176,.146),rust.mul(.6).add(grit.mul(.4))),crown.sub(band).max(0))
-      part(vec3(.17,.158,.143),strip(506,510).mul(detail))
-      part(vec3(.108,.081,.06),strip(559,563).mul(detail))
+      part(mix(vec3(.062,.044,.032),vec3(.118,.093,.072),rust.mul(.6).add(grit.mul(.4))),crown.sub(band).max(0))
+      part(vec3(.1,.088,.076),strip(506,510).mul(detail))
+      part(vec3(.07,.05,.037),strip(559,563).mul(detail))
       colour.mulAssign(one.sub(wet.mul(float(.28).sub(band.mul(.22)))))
       part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
       // Even at a grazing angle the running face catches a ribbon of
@@ -152,7 +152,7 @@ export function railFinish(){
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
       if(!initialLevel.compact)ribbon.assign(band.mul(mix(.45,1,use)).mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)))
-      const far=vec3(.052,.043,.036).add(vec3(.07,.055,.042).mul(crown)).add(vec3(.36,.355,.34).mul(band))
+      const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(band.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
