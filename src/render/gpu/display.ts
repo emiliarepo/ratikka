@@ -12,6 +12,7 @@ import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
+import {FrameQueue} from './queue.js'
 import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
@@ -375,6 +376,16 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** On a phone, the frames that its card has not finished yet. */
+  queue:FrameQueue|undefined
+  override setDrawingBufferSize(width:number,height:number,ratio:number){
+    super.setDrawingBufferSize(width,height,ratio)
+    this.queue?.owe()
+  }
+  override setSize(width:number,height:number,style?:boolean){
+    super.setSize(width,height,style)
+    this.queue?.owe()
+  }
   /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
   withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
     const previous=this.culling.keep,previousSkip=this.culling.skipBranch
@@ -638,6 +649,7 @@ export class Display extends WebGPURenderer {
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    if(lowMemory&&!backend.gl)this.queue=new FrameQueue(()=>this.drawn())
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,
