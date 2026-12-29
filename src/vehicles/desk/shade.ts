@@ -63,10 +63,11 @@ export function createDeskShade(display:Display,seated:()=>{cab:Object3D;shapes:
   map.value=target.depthTexture
   shadeEdition.value++
   return ()=>{
-    const {cab,shapes}=seated()??{},sun=windowSun.value>.1,lamp=!sun&&cabGlow.value.w>.015
-    bySun.value=Number(sun&&!!cab)
-    byLamp.value=Number(lamp&&!!cab)
-    if(!cab||!sun&&!lamp)return
+    const driven=seated(),sun=windowSun.value>.1,lamp=!sun&&cabGlow.value.w>.015
+    bySun.value=Number(sun&&!!driven)
+    byLamp.value=Number(lamp&&!!driven)
+    if(!driven||!sun&&!lamp)return
+    const {cab,shapes}=driven
     if(sun)way.copy(tones.sunDir.value)
     else way.set(cabGlow.value.x,cabGlow.value.y,cabGlow.value.z)
     const {spread:wide,most:far}=sun?SUN:LAMP
