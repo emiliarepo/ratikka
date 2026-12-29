@@ -62,8 +62,8 @@ const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{
 }
 // Keys, zips and buckles scratch the shells. Between the scratches they are dull or rubbed smooth.
 const rubbed=grain(vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).mul(vec2(4.1,6.7))).sub(.5)
-export const moulding=one.add(scratches(.061,.3).add(scratches(.034,7.7).mul(.7)).mul(one.sub(smoothstep(.0009,.004,pixel))).mul(.3)
-  .add(rubbed.mul(.13)).add(fleck.mul(.15)).mul(visible))
+export const scratched=scratches(.061,.3).add(scratches(.034,7.7).mul(.7)).mul(one.sub(smoothstep(.0009,.004,pixel))).mul(visible)
+export const moulding=one.add(scratched.mul(.3)).add(rubbed.mul(.13).add(fleck.mul(.15)).mul(visible))
 const lines=p.y.add(p.x.mul(.17)).add(p.z.mul(.19))
 // Satin steel. The grain is 3 mm long and fades before it could read as ribs.
 export const brushing=one.add(sin(lines.mul(2100)).mul(.04).mul(one.sub(smoothstep(.0005,.0013,pixel))))

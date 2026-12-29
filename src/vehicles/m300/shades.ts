@@ -1,7 +1,7 @@
 import {mirror,place,seatInk,sight,wall} from '../saloon/glass.js'
 import {lampCover} from '../saloon/beams.js'
 import {evenRows,windowFrom} from '../saloon/window.js'
-import {ceiling as panels,heater,moulding,brushing,scuffs,tread,paneLight} from '../saloon/wear.js'
+import {ceiling as panels,heater,moulding,brushing,scratched,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
@@ -82,10 +82,12 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const edge=smoothstep(.015,.22,reflected.z.sub(.54).abs()).oneMinus()
   const metal=wall.mul(select(steel.greaterThan(.1),brushing,1)).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(steel))
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
-  // Years of coats have dulled the shells. A lamp is a haze in which the scratches glint, and the edges have gone pale.
-  const haze=lamp.mul(smoothstep(0,.62,strip).oneMinus()).mul(moulding.sub(1).mul(3.6).add(1)).mul(.085)
-  const rubbed=smoothstep(2.118,2.153,y).max(smoothstep(.535,.56,x).oneMinus().mul(facing.x.abs().oneMinus())).mul(grain(vec2(spot.z.add(spot.x).mul(23),y.mul(31))).mul(.8).add(.2))
-  const shell=mix(wall.mul(moulding),wall.mul(.62).add(vec3(.27,.17,.13)),rubbed.mul(.55)).add(haze).add(edge.mul(.03))
+  // Years of coats have dulled the shells. A lamp is only a haze on them, scratches show pale, and the edges have worn down.
+  const haze=lamp.mul(smoothstep(0,.62,strip).oneMinus()).mul(.085)
+  const cloudy=grain(vec2(spot.z.add(spot.x).mul(5.3),y.mul(7.1))),chafed=grain(vec2(spot.z.add(spot.x).mul(31),y.mul(43)))
+  const edges=smoothstep(2.112,2.15,y).max(smoothstep(.535,.565,x).oneMinus().mul(facing.x.abs().oneMinus())).mul(chafed.mul(.9).add(.35)).clamp(0,1)
+  const pale=scratched.mul(.2).add(cloudy.mul(.06)).add(edges.mul(.42))
+  const shell=mix(wall.mul(moulding),vec3(.86,.44,.31).mul(wall.r),pale).add(haze).add(edge.mul(.03))
   const polished=mix(metal,shell,seat)
   const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
