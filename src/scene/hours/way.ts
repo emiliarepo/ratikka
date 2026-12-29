@@ -150,7 +150,7 @@ export class Way {
     // The gaze goes out first, then down into the street, and comes up again with the horizon.
     const turned=smoother((since-OUT*.6)/(UP*.86-OUT*.6)),leave=out?smoother(since/(OUT*1.2)):0
     const before=eye.yaw+wrap((out?.yaw??eye.yaw)-eye.yaw)*leave
-    const level=this.own?eye.pitch:mix(-.285,-.255,drift),down=-.62*far*hill(lift,.05,.93)
+    const level=this.own?eye.pitch:mix(-.215,-.185,drift),down=-.62*far*hill(lift,.05,.93)
     return {
       x:eye.x+(out?.dx??0)*step+aside.x*beside**.625+sx*drawn-sz*over,
       y:eye.y+height+14*Math.sin(Math.PI*drift)*wide,

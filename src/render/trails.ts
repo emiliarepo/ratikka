@@ -13,7 +13,7 @@ const ROW=256
 /** How far the glow of a streak reaches, in half widths. */
 const REACH=6
 /** The lit windows and the paint of a tram, the light rail, a train and the Metro. */
-const SALOONS=[[1,.52,.13],[.16,.95,.62],[.55,.45,1],[1,.34,.06]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.55,.26,.72],[1,.30,.04]] as const
+const SALOONS=[[1,.52,.13],[.16,.95,.62],[.55,.45,1],[1,.34,.06]] as const,LIVERIES=[[.10,.62,.26],[.05,.62,.58],[.42,.22,.56],[1,.30,.04]] as const
 
 /** A strip of light along a road or a track, seen from afar. It is never thinner than a point of the picture, and pays for that with its strength. */
 function strips(count:number,u:Light){
@@ -21,16 +21,21 @@ function strips(count:number,u:Light){
   g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3))
   g.setIndex([0,1,2,0,2,3])
   g.instanceCount=count
-  const pixel=number(.001),least=number(.62),amount=number(0),material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,fog:false})
-  Object.assign(material,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
-  const mesh=new T.Mesh(g,material)
-  Object.assign(mesh,{frustumCulled:false,renderOrder:6000})
-  return {g,material,mesh,amount,least,
+  const pixel=number(.001),least=number(.62),amount=number(0),risen=number(0)
+  const sheet=(depthTest:boolean)=>{
+    const material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,depthTest,side:T.DoubleSide,fog:false}),mesh=new T.Mesh(g,material)
+    Object.assign(material,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+    return Object.assign(mesh,{frustumCulled:false,renderOrder:6000})
+  }
+  // From high above the houses hide most streets. What shines in them still shows as a glow over the roofs.
+  const mesh=sheet(true),glow=sheet(false)
+  mesh.add(glow)
+  return {g,mesh,least,
     /** `along` is the way it runs at this end, and `half` its real width to each side. */
     lay(place:V3,along:V3,half:number){
       const eye=cameraPosition.sub(place).toVar(),away=eye.length().toVar(),across=normalize(cross(along,eye)).toVar(),side=positionGeometry.y
       const width=max(half,away.mul(pixel).mul(least)).toVar(),thick=away.mul(u.haze)
-      material.positionNode=place.add(across.mul(side.mul(REACH).mul(width)))
+      mesh.material.positionNode=glow.material.positionNode=place.add(across.mul(side.mul(REACH).mul(width)))
       const d=varying(side.mul(REACH)).abs()
       return {
         core:float(1).sub(smoothstep(.6,1.35,d)),
@@ -42,12 +47,19 @@ function strips(count:number,u:Light){
         clear:varying(exp(thick.mul(thick).negate())),
       }
     },
+    /** `lit` is added to the picture, and `cover` hides what is behind. `over` is what rises out of a street. */
+    paint(lit:V3,cover:F,over:V3){
+      mesh.material.colorNode=vec4(lit.mul(amount),cover.mul(amount)) as unknown as Node<'vec4'>
+      glow.material.colorNode=vec4(over.mul(amount).mul(risen),0) as unknown as Node<'vec4'>
+    },
     look(camera:T.PerspectiveCamera,height:number,strength:number){
       pixel.value=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,height)
       amount.value=strength
+      risen.value=T.MathUtils.smoothstep(camera.position.y,90,280)
       mesh.visible=strength>.001
+      glow.visible=risen.value>0
     },
-    dispose(){g.dispose();material.dispose()}}
+    dispose(){g.dispose();mesh.material.dispose();glow.material.dispose()}}
 }
 
 /** The streaks that vehicles leave on their tracks, for a camera with an open shutter. */
@@ -75,10 +87,11 @@ export function createTrails(exposure:Exposure,u:Light){
     mix(c,vec3(...tint),kind.sub(i+1).abs().lessThan(.5).select(float(1),float(0))) as unknown as V3,vec3(...row[0]) as unknown as V3)
   const ahead=smoothstep(.05,.8,facing),behind=smoothstep(.05,.8,facing.negate())
   const lamps=pick(SALOONS).mul(float(1).sub(behind.mul(.55))).add(vec3(1,.84,.58).mul(ahead).mul(.8)).add(vec3(1,.05,.02).mul(behind).mul(.9))
-  const lit=lamps.mul(streak).mul(core.add(halo.mul(.5))).mul(u.night.mul(1.7).add(.04)).mul(mix(float(1),real,.55)).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(3.2))
-  const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(1.1).add(u.skyMid.mul(.7)))
-  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.85).mul(real).mul(float(1).sub(u.night)).mul(strip.amount).mul(clear)
-  strip.material.colorNode=vec4(lit.mul(strip.amount).mul(clear).add(body.mul(cover)),cover) as unknown as Node<'vec4'>
+  const shine=lamps.mul(streak).mul(u.night.mul(1.7).add(.04)).mul(mix(float(1),real,.55)).mul(clear).toVar()
+  const lit=shine.mul(core.add(halo.mul(.5))).add(vec3(1,.9,.75).mul(hot).mul(core).mul(u.night).mul(clear).mul(1.2))
+  const body=pick(LIVERIES).mul(u.sunlight.mul(u.sunBright).mul(.8).add(u.skyMid.mul(.7)))
+  const cover=filled(max(kept.x,kept.y.mul(.8)),2.4).mul(core).mul(.7).mul(real).mul(float(1).sub(u.night)).mul(clear)
+  strip.paint(lit.add(body.mul(cover)) as unknown as V3,cover,shine.mul(halo.mul(.38).add(core.mul(.22))) as unknown as V3)
   strip.mesh.name='Trails'
   return {mesh:strip.mesh,gain,least:strip.least,
     /** Show what the shutter has kept. */
@@ -97,12 +110,12 @@ export interface Lanes {count:number;from:Float32Array;to:Float32Array;flow:Floa
 /** The cars on all roads as a stream of light. No car is known by itself, only how many pass and where to. */
 export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   const strip=strips(count,u)
-  strip.g.setAttribute('from',new T.InstancedBufferAttribute(from,4))
-  strip.g.setAttribute('to',new T.InstancedBufferAttribute(to,4))
+  strip.g.setAttribute('begin',new T.InstancedBufferAttribute(from,4))
+  strip.g.setAttribute('finish',new T.InstancedBufferAttribute(to,4))
   strip.g.setAttribute('flow',new T.InstancedBufferAttribute(flow,2))
   /** The cars of this hour as a share of the busiest one, and the metres that the stream has moved. */
   const share=number(0),moved=number(0)
-  const a=attribute<'vec4'>('from','vec4'),b=attribute<'vec4'>('to','vec4'),cars=attribute<'vec2'>('flow','vec2'),end=positionGeometry.x
+  const a=attribute<'vec4'>('begin','vec4'),b=attribute<'vec4'>('finish','vec4'),cars=attribute<'vec2'>('flow','vec2'),end=positionGeometry.x
   const {core,halo,real,facing,clear}=strip.lay(mix(a.xyz,b.xyz,end) as unknown as V3,normalize(b.xyz.sub(a.xyz)) as unknown as V3,1.5)
   const s=varying(mix(a.w,b.w,end)),busy=varying(cars.x),seed=varying(cars.y)
   // Few cars come one by one, and many flow together.
@@ -115,8 +128,8 @@ export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
   const waves=wave(170,1).mul(.62).add(wave(61,1.35).mul(.38)),stream=mix(waves.mul(.9).add(.55),smoothstep(.52,.86,waves).mul(2.1),lone)
   const strength=float(1).sub(exp(many.mul(-2.4))).mul(stream)
   const ahead=smoothstep(-.12,.3,facing),lamps=mix(vec3(1,.075,.03).mul(.95),vec3(1,.86,.62).mul(1.25),ahead)
-  const lit=lamps.mul(strength).mul(core.add(halo.mul(.26))).mul(u.night.mul(2.8).add(.02)).mul(mix(float(1),real,.6))
-  strip.material.colorNode=vec4(lit.mul(strip.amount).mul(clear),0) as unknown as Node<'vec4'>
+  const shine=lamps.mul(strength).mul(u.night.mul(2.8).add(.02)).mul(mix(float(1),real,.6)).mul(clear).toVar()
+  strip.paint(shine.mul(core.add(halo.mul(.26))) as unknown as V3,float(0),shine.mul(halo.mul(.13).add(core.mul(.1))) as unknown as V3)
   strip.mesh.name='Road light'
   return {mesh:strip.mesh,least:strip.least,share,
     /** `metres` that the stream has moved on, and the `cars` of the hour from 0 to 1. */

@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
+import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene} from 'three'
+import {colour,number} from '../web/render/gpu/nodes.js'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {createRoadLight,createTrails} from '../web/render/trails.js'
 import {Exposure} from '../web/core/exposure.js'
 import {DAY,LENGTH,Pace} from '../web/scene/hours/pace.js'
 import {lanes} from '../web/scene/hours/roads.js'
@@ -115,4 +118,24 @@ test('cars keep to the right, and bridges carry their light over the water',()=>
   // East is to the right on the map, and whoever drives there keeps to the south side.
   assert.ok(from[2]>0&&to[0]>from[0]&&from[14]<0&&to[12]<from[12])
   assert.ok(flow[0]>flow[4])
+})
+
+test('a graphics card can draw the trails and the roads',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const {WebGPURenderer}=await import('three/webgpu'),display=new WebGPURenderer({canvas:card.canvas})
+  await display.init()
+  const u={night:number(.5),sunBright:number(1),haze:number(0),sunlight:colour(),skyMid:colour()}
+  const e=new Exposure(),scene=new Scene(),camera=new PerspectiveCamera(50,1,.1,5000)
+  e.lay(1200,0,straight(0))
+  e.open()
+  camera.position.set(20,300,0)
+  camera.lookAt(0,0,-300)
+  const trails=createTrails(e,u),roads=createRoadLight({count:1,from:new Float32Array([0,0,0,0]),to:new Float32Array([0,0,-300,300]),flow:new Float32Array([1,0])},u)
+  trails.show(camera,720)
+  roads.show(camera,720,1,0,.5)
+  scene.add(trails.mesh,roads.mesh)
+  try{display.render(scene,camera)}
+  finally{for(const part of [trails,roads,display])part.dispose()}
 })
