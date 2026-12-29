@@ -178,6 +178,31 @@ def test_a_platform_keeps_its_own_terrace_without_two_entrances_or_a_false_crest
     assert at(h, 0, 0) == 6.+rise
 
 
+def test_a_bridleway_and_the_path_under_the_road_take_their_level_from_the_open_ends(lay):
+    ground = np.where(abs(AXIS) < 5, 12., 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    horse = way('horse', [(-44, 0), (0, 0), (44, 0)], highway='bridleway')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    branch = way('branch', [(-44, 12), (44, 12)], highway='path')
+    lower = [way(str(z), [(x, z), (1, z)], highway='cycleway') for x, z in ((-44, -22), (44, 23))]
+    h, _ = lay(ground, bridge, horse, trail, branch, *lower)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Even on the narrow trail, the corners of the metre cells underfoot must be clear.
+    assert h[R-22:R+24, R:R+3] == pytest.approx(6., abs=.1)
+    assert h[R+11:R+14, R-4:R+5] == pytest.approx(6., abs=.1)
+
+
+@pytest.mark.parametrize('rise, connected', [(6., False), (1., True)])
+def test_a_trail_under_a_bridge_keeps_its_survey_without_a_second_exit_or_steep_approach(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 5, 6.+rise, 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    west = way('west', [(-44, -22), (1, -22)], highway='footway')
+    east = way('east', [(1 if connected else 2, 23), (44, 23)], highway='cycleway')
+    h, _ = lay(ground, bridge, trail, west, east)
+    assert at(h, 1, 0) == pytest.approx(6.+rise, abs=.1)
+
+
 def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):
     # The survey shows an old plateau here. The streets on both sides now run 3 m lower.
     strip = np.where(((AXIS == 0) | (AXIS == 1))[:, None], 9., np.full(len(AXIS), 6.))
