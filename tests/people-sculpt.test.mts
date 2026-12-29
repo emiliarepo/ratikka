@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Ray,Vector3} from 'three'
+import {readFileSync} from 'node:fs'
+import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
+import {lookOf} from '../web/life/people/body/look.js'
+import {poseSize,strike} from '../web/life/people/body/pose.js'
+import {UNIT,boneCount,bones,gazing,limb,sculptRoom,stuffs,type XYZ} from '../web/life/people/body/clay.js'
+
+const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
+const model=unpack(Uint8Array.from(data).buffer)
+
+test('each close jacket and coat fits the page and keeps its accessories',()=>{
+  for(const id of [37,107,144,162,184,301]){
+    const look=lookOf(id,'winter')
+    const body=sculpt(model,look)
+    assert.ok(body)
+    assert.ok(body.vertices<=sculptRoom.vertices&&body.index.length<=sculptRoom.faces*3)
+    assert.ok(body.fit&&body.fit.lap>.06&&body.fit.lap<.15)
+    assert.equal(body.skin.length,body.vertices*4)
+    for(let i=0;i<body.skin.length;i+=4){
+      assert.ok(body.skin[i]<boneCount&&body.skin[i+1]<boneCount)
+    }
+    assert.ok(body.index.every(v=>v<body.vertices))
+  }
+  // An outfit for which the new surface has no geometry keeps the ordinary shape.
+  assert.equal(sculpt(model,lookOf(124,'winter')),undefined)
+  assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('shoes rest on the floor, palms meet the thighs and fabric stops at the seat',()=>{
+  for(const id of [144,184]){
+    const look=lookOf(id,'winter'),body=sculpt(model,look,true)
+    assert.ok(body?.fit)
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},look:[.04,0],windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
+    for(const side of [-1,1]){
+      const fingers:XYZ[]=[],legs:XYZ[]=[]
+      let sole=Infinity,seat=Infinity
+      for(let i=0;i<body.skin.length;i+=4){
+        const bone=body.skin[i],other=body.skin[i+1],t=body.skin[i+2]/65535
+        const world=(r:number)=>{
+          const at=(k:number)=>b[bone*12+r*4+k]*(1-t)+b[other*12+r*4+k]*t
+          return at(3)+(body.position[i]*at(0)+body.position[i+1]*at(1)+body.position[i+2]*at(2))/UNIT
+        }
+        const x=world(0),y=world(1),z=world(2)
+        if(bone===limb(side,'hand')||bone===limb(side,'fingers'))fingers.push([x,y,z])
+        if(bone===limb(side,'thigh'))legs.push([x,y,z])
+        if(bone===limb(side,'foot'))sole=Math.min(sole,y)
+        if(x*side>.05&&x*side<.11&&Math.abs(z)<.08)seat=Math.min(seat,y)
+      }
+      assert.ok(Math.abs(sole)<.001)
+      assert.ok(Math.abs(seat-.45)<.012)
+      assert.ok(fingers.some(([x,y,z])=>legs.some(([u,v,w])=>Math.hypot(u-x,v-y,w-z)<.015)))
+    }
+  }
+})
+
+test('both irises stay in front of the whites during a sideways glance',()=>{
+  for(const id of [144,184]){
+    const look=lookOf(id,'winter'),body=sculpt(model,look)
+    assert.ok(body?.fit)
+    const {index,skin,position,color}=body,b=new Float32Array(poseSize)
+    const point=(v:number)=>{
+      const i=v*4,j=skin[i]*12
+      const axis=(row:number)=>b[row+3]+(position[i]*b[row]+position[i+1]*b[row+1]+position[i+2]*b[row+2])/UNIT
+      return new Vector3(axis(j),axis(j+4),axis(j+8))
+    }
+    const irises=new Map<number,number>(),whites:number[]=[]
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]
+      if(color[4*v+3]!==stuffs.wet)continue
+      if(skin[4*v]===gazing.eyes)irises.set(v,(irises.get(v)??0)+1)
+      if(skin[4*v]===bones.head)whites.push(i)
+    }
+    // The iris is the widest of the three fans on each eye.
+    const centres=[...irises].filter(([,n])=>n===Math.max(...irises.values()))
+    assert.equal(centres.length,2)
+    for(const turn of [-.25,0,.25]){
+      const {head}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',heed:[0,0,1,turn]},look,20,0,b,0,undefined,undefined,body.fit)
+      for(const [v] of centres){
+        const ray=new Ray(point(v),new Vector3(0,0,1).transformDirection(head)),hit=new Vector3()
+        assert.ok(whites.some(i=>ray.intersectTriangle(point(index[i]),point(index[i+1]),point(index[i+2]),false,hit)&&ray.origin.distanceTo(hit)<.002))
+      }
+    }
+  }
+})

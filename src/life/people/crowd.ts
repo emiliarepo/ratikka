@@ -33,11 +33,21 @@ const COMPLETE=3,PLAIN=24
 /** Without a jump of the camera, people farther than this many metres are made one by one. */
 const SOON=60
 
+type Sculptor=(look:Look,seated:boolean)=>Form|undefined
+let sculpt:Sculptor|undefined,loading:Promise<void>|undefined
+export function prepareSculptor(){
+  if(!initialLevel.deep||smallCrowd()||typeof document==='undefined')return
+  return loading??=import('./body/sculpt.js').then(m=>m.loadSculptor()).then(make=>{sculpt=make}).catch(()=>{
+    // Keep the ordinary faces if the optional model cannot be fetched.
+  })
+}
+
 interface Drawn {
   row:number;level:Detail;slot:Slot;seen:number
   /** The half step that is still to come, or -1. */
   owner:number
   make:(level:Detail)=>Form
+  pending?:boolean
 }
 interface Leashed extends Drawn {pet:Pet}
 interface Body extends Drawn {
@@ -159,17 +169,18 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     return false
   }
   function build(row:number,level:Detail,make:Drawn['make']){
-    const shelf=skins.shelves[level]
+    const form=make(level),shelf=skins.shelves[form.fit?3:level]
     let slot=shelf.take(false)
     // Rather take the place of somebody who left than ask for more memory.
-    if(!slot)search:for(const list of drawn)for(const [other,body] of list)if(body.level===level&&body.seen<round-1){
+    if(!slot)search:for(const list of drawn)for(const [other,body] of list)if(body.level===level&&body.seen<round-1&&!!body.slot.fit===!!form.fit){
       skins.hide(body.row)
       forget(list,other,body)
       slot=shelf.take(false)
       break search
     }
     slot??=shelf.take(true)!
-    slot.page.write(slot.at,row,make(level))
+    if(form.fit)slot.fit=form.fit
+    slot.page.write(slot.at,row,form)
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
@@ -264,8 +275,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
-    const make=(level:Detail)=>form(`${id} ${level} ${quality} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s'),quality))
+    const detailed=quality==='portrait'&&initialLevel.deep&&season==='winter'&&!person.cityBike&&!wears&&!person.singing
+    const make=(level:Detail)=>{
+      const close=level===2&&detailed?sculpt:undefined
+      return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
+    }
     const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
+    if(detailed&&!sculpt){body.pending=true;void prepareSculptor()}
     bodies.set(id,body)
     show(person,body,time,distance)
   }
@@ -293,7 +309,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       footing=stepping(gait,y,body.footing)
       if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
     }
-    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time)),size=look.head
+    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time),body.slot.fit),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
     if(!person.aboard&&pose!=='sit'&&!person.sill){
@@ -355,13 +371,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
           else if(person.dog)unleash(id,person,person.dog,entry.time,first)
         }else waiting=true
         made=true
-      }else if(body&&body.level!==level){
+      }else if(body&&(body.level!==level||level===2&&body.pending&&sculpt)){
         const change=()=>{
           free(body)
+          if(sculpt)body.pending=false
           body.level=level
           body.slot=build(body.row,level,body.make)
         }
-        if(level>body.level){if(!up&&available(level))up=change}
+        if(level>=body.level){if(!up&&(level===body.level||available(level)))up=change}
         else down=change
       }
       entry.person=undefined
@@ -398,7 +415,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
         // Close by, the legs move on over the shoes, which stay where they are.
         if(walker){
           const {x,y,z,yaw}=walker,[u,v,w,c,s]=rest,at={...walker,x:x+u,y:y+v,z:z+w,yaw:yaw+Math.atan2(s,c)}
-          strike(at,body.look,body.time,body.distance,skins.data,skins.bones(row),stepping(body.gait,at.y,body.footing),weather(walker,body,body.time))
+          strike(at,body.look,body.time,body.distance,skins.data,skins.bones(row),stepping(body.gait,at.y,body.footing),weather(walker,body,body.time),body.slot.fit)
         }
         moved=true
       }

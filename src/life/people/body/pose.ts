@@ -5,7 +5,7 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb} from './clay.js'
+import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,type Fit} from './clay.js'
 import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {EYES,headPivot} from './head.js'
@@ -142,7 +142,7 @@ const bar=new Vector3(),face=new Vector3(),high=new Vector3(),level3=new Vector3
 export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null,hold?.x??0,hold?.y??0,hold?.z??0,climb,hold?.yaw??0,0,1,1,1,out)
 
 /** Pose one person in their own frame, in metres, facing negative z. */
-export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number,footing=actor.footing,air=mild):Stance{
+export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number,footing=actor.footing,air=mild,fit?:Fit):Stance{
   const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,officer,checking,robe,hands,talks=0,reach=1,look:gaze,heed,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71,own=(b>>>9)%16/15,other=(a>>>9)%16/15
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
@@ -224,9 +224,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,bones.neck,neck,0,HIP+.505,-.01)
   // Eyes jump from one thing to the next, and blink every few seconds.
   const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=.2*Math.sin(jump*12.9898+beat)*(texting?.25:1)
-  // The irises slide round the face, whose front is an arc of six centimetres about this point.
-  const eyeY=EYES*look.head,arcZ=-.02*look.head
-  transform(head,0,eyeY-(texting?.0021*calm:0),arcZ,0,.17*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  // The sculpted eyes follow a shallower arc. Keep the centre of each iris
+  // just ahead of the cornea as the gaze shifts to either side.
+  const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
+  transform(head,0,eyeY-(texting?.0021*calm:0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
@@ -321,6 +322,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const top=look.bag==='crossbody'?.173:.215
       goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
       palm=1.28;curl=.42;elbowOut=.16
+    }else if(sitting&&fit){
+      // In the seat the thigh can slope down or up with the height of the
+      // passenger. Rest the centre of the palm above that particular leg.
+      bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.018).applyMatrix4(thigh[i])
+      goal=[bar.x,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}

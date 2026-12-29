@@ -7,12 +7,12 @@ import {sendRows} from '../../render/gpu/uploads.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
-import {shadowGrain} from '../../render/levels.js'
+import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
+import {boneCount,drape,sculptRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -174,7 +174,7 @@ class Page {
     this.mesh.geometry.setDrawRange(0,(last+1)*this.room.faces*3)
   }
 }
-export interface Slot {page:Page;at:number}
+export interface Slot {page:Page;at:number;fit?:Fit}
 /** All bodies at one level of detail. */
 class Shelf {
   readonly pages:Page[]=[]
@@ -211,7 +211,10 @@ export class Skins {
     // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
-    this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
+    // Only a model that needs the extra space opens a page on the fourth
+    // shelf. Ordinary close passengers keep their smaller draw ranges.
+    const sizes=initialLevel.deep&&!smallCrowd()?[...rooms,{...sculptRoom,pages:[3,4,4],few:rooms[2].few}]:rooms
+    this.shelves=sizes.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
