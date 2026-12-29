@@ -228,9 +228,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   let last='',streetHaze=0,streetAir=0,exposure=1,film=0,wider=0
   const mirrorCamera=new T.PerspectiveCamera()
   MIRRORS.add(mirrorCamera)
-  let sharp=false,small=false
+  let sharp=false,small=false,moon=.085
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
-  function sharpen(on:boolean,reflections:boolean){
+  function sharpen(on:boolean,reflections:boolean,moonlight:boolean){
+    // It comes in low, so in a street without shadows it would shine through the houses.
+    moon=moonlight?.085:0
     small=!reflections
     sharp=on
     if(!reflections)mirror.setSize(1,1)
@@ -356,7 +358,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.rim.value.set(air.band*(1-mist),air.reach,air.climb)
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
-      sun.intensity=bright*mix(3.26,2.27,low)+.085*night
+      sun.intensity=bright*mix(3.26,2.27,low)+moon*night
       fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0xadbfdf),amber).lerp(color(0x779ada),night)
       fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
       // Diffuse, cool fill in open shade. Keep the warm sea at low sun angles.

@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
@@ -76,6 +76,16 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
   const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).toVar()
   sum.assign(mix(sum,mirrored(ray,share,.03,.85),share))
+})
+/** The same for phones. `kind` is 0 for plastic, 1 for enamel, 2 for a pane or a lamp and 3 for skin and cloth. */
+export const plainPaint=(kind:F,metal:F)=>seen((sum,{indirectSpecular})=>{
+  const person=step(2.5,kind).toVar(),pane=step(1.5,kind).sub(person).toVar(),enamel=step(.5,kind).sub(pane).sub(person)
+  const {ray,away,steep}=seenAt(mix(normalView,normalFlat,pane))
+  sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(person))
+  const share=steep.mul(.09).add(.008).add(steep.mul(away).mul(.88).add(.065).mul(enamel)).add(steep.mul(.69).add(.07).mul(pane))
+    .mul(person.oneMinus()).mul(openSky)
+  sum.assign(mix(sum,surroundings(ray,.03),share))
 })
 /** Glass to see through. It adds nothing of its own but the street that it mirrors, and holds back the light from behind.
  * `through` is how much of that gets out. Curved glass needs normals that are those of the pane alone. */

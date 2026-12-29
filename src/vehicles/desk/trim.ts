@@ -6,6 +6,7 @@ import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {Steam} from './steam.js'
 import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {cabPane} from './pane.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -94,8 +95,9 @@ const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=su
 export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
   const material=new CabMaterial(opening)
   material.colorNode=desk
-  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,kit.fitted,eye,kit.resting,kit.loosened,()=>{
-    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),pane=initialLevel.compact?undefined:cabPane(opening)
+  const {controls,fitted,resting,loosened,shifted}=kit
+  return new Cab(kit.build(),steady(material,streetSun.edition),{controls,fitted,resting,loosened,shifted},eye,()=>{
+    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
     arm.name='Arms'
@@ -103,9 +105,11 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
     arm.frustumCulled=false
     material.addEventListener('dispose',()=>{
       skin.dispose()
-      pane?.geometry.dispose()
-      pane?.material.dispose()
+      for(const {geometry,material} of seen){
+        geometry.dispose()
+        material.dispose()
+      }
     })
-    return pane?[arm,pane]:[arm]
+    return [arm,...seen]
   })
 }
