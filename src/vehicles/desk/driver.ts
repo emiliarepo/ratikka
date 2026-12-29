@@ -176,8 +176,9 @@ class Driver{
       errand.since=0
       errand.from=part.value
     }else errand.since+=dt
-    const {since,from}=errand,down=part.pivot?TURNED:DOWN,until=down+(part.pivot?.03:HELD)
-    if(part.action==='emergency'&&this.pulled)errand.since=Math.min(since,until)
+    const down=part.pivot?TURNED:DOWN,until=down+(part.pivot?.03:HELD)
+    if(part.action==='emergency'&&this.pulled)errand.since=Math.min(errand.since,until)
+    const {since,from}=errand
     cab.push(part,since<until?Math.min(1,since/down):part.pivot?1:Math.max(0,1-(since-until)/UP),from)
     if(since<until+(part.pivot?0:UP))return
     this.leave(part)
