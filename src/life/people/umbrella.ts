@@ -4,9 +4,9 @@ import {seed,V,type Part} from './kit.js'
 
 const inks=[0x1b1d22,0x1b1d22,0x1b1d22,0x222b3d,0x222b3d,0x5a1f26,0x2f4338,0x59626b,0xc3a23d,0x9c3d4f]
 /** Who carries an umbrella. Nobody opens one over a child, a raincoat or a costume. */
-export const umbrellaOf=(id:number,{age,top,suit}:Look)=>age>15&&top!=='raincoat'&&top!=='work'&&!suit&&seed(id+3067)%100<44
+export const umbrellaOf=(id:number,{age,top,hat,suit}:Look)=>age>15&&top!=='raincoat'&&top!=='work'&&hat!=='hood'&&!suit&&seed(id+3067)%100<58
 
-const RIBS=8,HANDLE=.8
+const RIBS=8,HANDLE=.69
 /** Cloth between eight ribs, seen from above and from below. */
 function canopy(){
   const at:number[]=[],index:number[]=[],rows=[[.02,.17],[.27,.135],[.42,.06],[.5,-.03]]

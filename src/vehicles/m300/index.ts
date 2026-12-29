@@ -4,6 +4,7 @@ import {stockGeometry,type MetroStock} from '../metro-stock.js';
 import * as T from 'three';
 import {complete,type Finished} from '../../core/works.js';
 import {keepDry} from '../../render/dry.js';
+import {driverSeat} from '../desk/console.js';
 import { buildDesk, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
 import { buildCar, buildGangway } from './model.js';
@@ -95,11 +96,10 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const i = Math.floor(index / 3);
     return point(i, (m300Side(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
   }
-  let instruments: ReturnType<typeof buildDesk> | undefined;
-  function desk(state: DeskState) {
-    if (!near) return;
-    instruments ??= buildDesk(cars[3].body, materials,stock);
-    instruments.update(state);
+  const cabs = near ? buildDesk(cars[3].body, cars[0].body, stock) : undefined;
+  /** What the driver sees. `darkness` is how dark it is around the screens. */
+  function desk(state: DeskState, darkness = 0) {
+    cabs?.update(state, line, fi, darkness);
   }
   let lighting: ReturnType<typeof saloonLighting> | undefined;
   function saloonLight(darkness: number) {
@@ -113,7 +113,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   function dispose() {
     lighting?.dispose();
-    instruments?.dispose();
+    cabs?.dispose();
     const geometries = new Set<T.BufferGeometry>();
     group.traverse((object) => {
       if (object instanceof T.Mesh) geometries.add(object.geometry);
@@ -126,7 +126,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   return {
     group,geometry,
-    driverEye:{position:new T.Vector3(cab.cabX,cab.cabY,cab.cabZ),yaw:0,pitch:-.12},
+    driverEye:{position:new T.Vector3(cab.cabX,cab.cabY,cab.cabZ),yaw:0,pitch:driverSeat.pitch},
     passengerEye:{position:seat('left'),yaw:.47,pitch:-.09},
     /** Car bodies from the leading cab. */
     sections:cars.map(car=>({group:car.body})).reverse(),

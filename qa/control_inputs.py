@@ -112,13 +112,12 @@ def exercise(browser, url):
       const {sections}=app.stage.fleet.player
       for(const section of [sections[0],sections.at(-1)]){
         const model=instruments(section)
-        const lever=model.parts.find(p=>p.action==='lever')
-        if(!lever.faces.length)throw Error('Missing lever triangles')
-        const {a,k,pos}=lever.vertices[0]
-        model.update(lever,1,1)
-        if(pos.clone().fromBufferAttribute(a.position,k).distanceTo(pos)<.00001)throw Error('Lever did not move')
-        model.update(lever,0,0)
-        if(!pos.clone().fromBufferAttribute(a.position,k).equals(pos))throw Error('Lever did not return')
+        const {array}=section.group.getObjectByName('Cab interior').geometry.attributes.position
+        const key=model.parts.find(p=>p.action==='doors'),places=()=>array.slice(key.from*3,key.to*3).join(),rest=places()
+        model.update(key,1,1)
+        if(places()===rest)throw Error('The key did not move')
+        model.update(key,0,0)
+        if(places()!==rest)throw Error('The key did not return')
       }
       app.game.mode='drive';app.game.view='cab'
       for(const direction of [1,-1]){

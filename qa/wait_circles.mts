@@ -77,9 +77,9 @@ function cabCars(game:Session,ground:ReturnType<typeof load>['ground'],cars:read
   const {stock,train,route}=game,{parts}=trainBody(route,train.s,stock,train.flip)
   const reverse=train.direction===-1,back=reverse!==!!train.flip
   const p=parts[back?parts.length-1:0],sign=back?-1:1,tx=-Math.sin(p.yaw)*sign,tz=-Math.cos(p.yaw)*sign
-  const eye=stock==='x34'?x34Spec.driver:stock==='valmet'?valmetSpec.driver:{y:1.816,z:-2.962}
+  const eye=stock==='x34'?x34Spec.driver:stock==='valmet'?valmetSpec.driver:{y:1.9,z:-2.87}
   const x=p.x-tx*eye.z,z=p.z-tz*eye.z,y=p.y+eye.y
-  const pitch=p.pitch*sign-(stock==='x34'?.283:stock==='valmet'?.17:.087)
+  const pitch=p.pitch*sign-(stock==='valmet'?.08:.05)
   const c=Math.cos(pitch),s=Math.sin(pitch),vertical=Math.tan(33*Math.PI/180)
   let count=0
   next:for(const a of cars){

@@ -79,6 +79,11 @@ TAKE = """async ([v,quality])=>{
     // One body gets its closer shape in each update.
     run(40)
   }
+  // The street around a new eye fades in over more than half a second of real time.
+  for(let i=0;i<400&&(i<4||s.city.changingStreets);i++){
+    s.frame(1e-3,{})
+    await new Promise(requestAnimationFrame)
+  }
   const {render:drawn}=s.display.info,{triangles}=drawn
   if(s.gl.getError()||s.city.failed.size)throw Error('Failed scene')
   return {calls:drawn.drawCalls??drawn.calls,triangles,seen,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
