@@ -4,6 +4,7 @@ import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeome
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
+import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
@@ -51,13 +52,18 @@ export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[
 const SHARE=5
 const shades=new WeakMap<Form,Uint16Array>()
 
+/** Metres around the middle of a person that hold all of them, however they stand. */
+const SIZE=1.6
+const view=new T.Frustum(),clip=new T.Matrix4(),around=new T.Sphere()
+
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
   readonly mesh:T.Mesh<T.BufferGeometry,T.Material>
   readonly rows:number[]
   /** Triangles for the shadow of one person. Their list follows that of all bodies. */
   private readonly shade:number
-  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode){
+  /** `ball` puts a person in a ball and says whether they are shown at all. */
+  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean){
     const {vertices,faces}=room,geometry=new T.BufferGeometry()
     const add=(name:string,array:T.TypedArray,normalized=false)=>
       geometry.setAttribute(name,new T.BufferAttribute(array,4,normalized).setUsage(T.DynamicDrawUsage))
@@ -72,11 +78,27 @@ class Page {
     this.mesh.receiveShadow=true
     this.mesh.userData.pose=poses
     this.rows=Array.from({length:size},()=>-1)
+    const whole=geometry.drawRange,part={start:0,count:0}
+    let casting=false
     if(this.shade){
-      const whole=geometry.drawRange
-      this.mesh.onBeforeShadow=()=>{geometry.drawRange={start:size*faces*3,count:whole.count/faces*this.shade}}
-      this.mesh.onAfterShadow=()=>{geometry.drawRange=whole}
+      this.mesh.onBeforeShadow=()=>{casting=true;geometry.drawRange={start:size*faces*3,count:whole.count/faces*this.shade}}
+      this.mesh.onAfterShadow=()=>{casting=false;geometry.drawRange=whole}
     }
+    // Each camera draws from the first to the last person whom it can see. In a cab most of them sit behind it.
+    this.mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+      if(casting)return
+      frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+      let first=0,end=0
+      for(let i=0;i<whole.count/faces/3;i++){
+        if(this.rows[i]<0||!ball(this.rows[i],around)||!view.intersectsSphere(around.applyMatrix4(this.mesh.matrixWorld)))continue
+        if(!end)first=i
+        end=i+1
+      }
+      part.start=first*faces*3
+      part.count=(end-first)*faces*3
+      geometry.drawRange=part
+    }
+    this.mesh.onAfterRender=()=>{if(!casting)geometry.drawRange=whole}
   }
   /** Name the corners of one person's triangles, and the same one for the rest of their room. */
   private list(slot:number,body:ArrayLike<number>,shade:ArrayLike<number>){
@@ -151,7 +173,7 @@ export class Skins {
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
-      const page=new Page(room,size,this.material,this.poses)
+      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball))
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
       return page
@@ -181,6 +203,12 @@ export class Skins {
     const o=row*ROW*4,{data}=this,cos=data[o+4],sin=data[o+5]
     data[o]+=x;data[o+1]+=y;data[o+2]+=z
     data[o+4]=cos*c-sin*s;data[o+5]=sin*c+cos*s
+  }
+  private ball(row:number,ball:T.Sphere){
+    const o=row*ROW*4,{data}=this,size=data[o+3]
+    ball.center.set(data[o],data[o+1]+.9*size,data[o+2])
+    ball.radius=SIZE*size
+    return size>0
   }
   hide(row:number){this.data[row*ROW*4+3]=0}
   /** Upload the pose texture only when at least one float changed since the last send (or after resize). */
