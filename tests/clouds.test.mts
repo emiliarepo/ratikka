@@ -53,6 +53,17 @@ test('clouds drift by the clock alone, also where one picture takes over from an
   assert.ok(turns>3)
 })
 
+test('fast clouds are drawn faster, so that no picture of them moves far',()=>{
+  const {clouds,u}=setup(),{now}=clouds
+  let far=0
+  for(let i=0;i<600;i++){
+    u.cloudPhase.value+=260/60/9
+    clouds.update(eye,1)
+    if(i>100)far=Math.max(far,now.young.value.length())
+  }
+  assert.ok(far<130,`${far} m`)
+})
+
 test('a new weather redraws the sky at once, and a clear sky costs nothing',()=>{
   const {clouds,u,work}=setup()
   clouds.update(eye,1)
