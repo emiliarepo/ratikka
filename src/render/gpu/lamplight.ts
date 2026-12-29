@@ -1,7 +1,7 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
-  normalView,normalWorld,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+  metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
 import {flag,four,number,pair,triple} from './nodes.js'
@@ -202,6 +202,11 @@ export class Lamplight {
         .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
       this.where(p,first=>{
         const before=sum.toVar()
+        // A lamp has a luminous face, not a single point. Widen its reflection
+        // on polished metal without changing the sun or the reflected sky.
+        const finish=builder.material&&'metalness' in builder.material?
+          {metal:smoothstep(.15,.72,metalness).toVar(),rough:roughness.toVar(),shine:shine.toVar()}:null
+        if(finish)roughness.assign(max(roughness,finish.metal.mul(.43)))
         this.each(first,MOST,(place,light)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
@@ -228,6 +233,13 @@ export class Lamplight {
             })
           })
         })
+        if(finish){
+          roughness.assign(finish.rough)
+          // Limit the combined glint to a quarter of linear white, preserving its hue.
+          const glint=shine.sub(finish.shine).toVar()
+          const peak=max(glint.r,max(glint.g,glint.b))
+          shine.assign(mix(shine,finish.shine.add(glint.div(peak.mul(4).add(1))),finish.metal))
+        }
         // Snow and white paint keep their shape right under a lamp.
         const more=sum.sub(before).toVar()
         sum.assign(before.add(lampPool(more,true)))
