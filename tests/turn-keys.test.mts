@@ -36,3 +36,17 @@ test('the view from a seat eases too',()=>{
   assert.equal(looks.length,30)
   assert.ok(looks[0]<0&&looks[0]>looks[29])
 })
+
+test('two presses on one pedal keep it down until both are released',()=>{
+  const {input}=player()
+  let pressed=true
+  const button={dataset:{hold:'brake'},classList:{remove(){pressed=false}}}
+  input.holds.set(5,button)
+  input.holds.set('Enter',button)
+  input.release(5)
+  assert.equal(pressed,true)
+  assert.equal(input.sample(1/60).brake,1)
+  input.release('Enter')
+  assert.equal(pressed,false)
+  assert.equal(input.sample(1/60).brake,0)
+})

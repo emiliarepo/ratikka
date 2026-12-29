@@ -13,7 +13,7 @@ export function frame(app:ControlPlayer,now:number,dt:number){
   session.advance(dt,journey)
   const desk=createDesk(app.stage,(command:DeskCommand)=>app.action(command))
   desk.sample(axes)
-  input.release({pointerId:1})
+  input.release(1)
   const key:string|undefined=input.keyFor('transfer')
   return {key,lift:axes.lift,turn:axes.turn,slow:axes.slow}
 }
