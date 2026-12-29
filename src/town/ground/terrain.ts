@@ -12,6 +12,7 @@ import {waterline} from './bank.js'
 import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
 import {carve,type Sheet} from './carve.js'
+import {levelled} from './level.js'
 import {readHoles,type Box,type Solid} from './holes.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -121,11 +122,11 @@ export function walled({h,shift}:Pick<HeightField,'h'|'shift'>,step:number){
   }
   return cells
 }
-/** Draw these cells of a coarse near mesh with triangles of one metre. */
-function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.BufferGeometry){
+/** Draw these cells of a near mesh with triangles of one metre. `others` are the triangles of all the rest. */
+function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.BufferGeometry,others:readonly number[]){
   const side=192/step,width=side+1,{h,shift}=tile
-  const position=g.attributes.position.array,normal=g.attributes.normal.array,index=g.index!.array
-  const pos:number[]=[],norm:number[]=[],faces:number[]=[],made=new Map<number,number>(),first=position.length/3
+  const position=g.attributes.position.array,normal=g.attributes.normal.array
+  const pos:number[]=[],norm:number[]=[],faces=[...others],made=new Map<number,number>(),first=position.length/3
   const corner=(x:number,z:number)=>x/step+z/step*width
   function vertex(x:number,z:number){
     const i=Math.floor(x/step),k=Math.floor(z/step),u=x%step,v=z%step
@@ -149,7 +150,6 @@ function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.Buffe
     made.set(n,at)
     return at
   }
-  for(let p=0;p<index.length;p+=6)if(p>=6*side*side||!cells.has(p/6))for(let q=0;q<6;q++)faces.push(index[p+q])
   for(const cell of cells){
     const i=cell%side*step,k=Math.floor(cell/side)*step
     for(let z=k;z<k+step;z++)for(let x=i;x<i+step;x++){
@@ -171,17 +171,33 @@ function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.Buffe
       }
     }
   }
-  const joined=(a:ArrayLike<number>,b:number[])=>{
+  const joined=(name:string,a:ArrayLike<number>,b:number[])=>{
+    if(!b.length)return
     const all=new Float32Array(a.length+b.length)
     all.set(a)
     all.set(b,a.length)
-    return new T.BufferAttribute(all,3)
+    g.setAttribute(name,new T.BufferAttribute(all,3))
   }
-  g.setAttribute('position',joined(position,pos))
-  g.setAttribute('normal',joined(normal,norm))
+  joined('position',position,pos)
+  joined('normal',normal,norm)
   const ball=g.boundingSphere!,p=new T.Vector3()
   for(let i=0;i<pos.length;i+=3)ball.radius=Math.max(ball.radius,p.fromArray(pos,i).distanceTo(ball.center))
-  g.setIndex(new T.BufferAttribute(first+pos.length/3>65535?new Uint32Array(faces):new Uint16Array(faces),1))
+  return faces
+}
+/** Keep only the points that these triangles use. */
+function trim(g:T.BufferGeometry,faces:number[]){
+  const {position,normal}=g.attributes,names=new Int32Array(position.count).fill(-1),used:number[]=[]
+  for(let i=0;i<faces.length;i++){
+    const v=faces[i]
+    if(names[v]<0){names[v]=used.length;used.push(v)}
+    faces[i]=names[v]
+  }
+  for(const [name,{array}] of [['position',position],['normal',normal]] as const){
+    const own=new Float32Array(3*used.length)
+    for(let i=0;i<used.length;i++)for(let k=0;k<3;k++)own[3*i+k]=array[3*used[i]+k]
+    g.setAttribute(name,new T.BufferAttribute(own,3))
+  }
+  g.setIndex(new T.BufferAttribute(used.length>65535?new Uint32Array(faces):new Uint16Array(faces),1))
 }
 /** Light the points beside a wall as the ground they belong to: leave the drop of the wall out of the slope. */
 function wallNormal(h:ArrayLike<number>,x:number,z:number):[number,number,number]{
@@ -479,7 +495,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     patch.laid?.shape.dispose()
     patch.laid=patch.laying=undefined
   }
-  function nearGeometry(tile:NearTile,level:TerrainLevel){
+  function* nearGeometry(tile:NearTile,level:TerrainLevel):Work<T.BufferGeometry>{
     const nearStep=[1,2,4][level]
     const span=SIZE/nearStep
     const i=tile.x/SIZE,k=tile.z/SIZE
@@ -492,10 +508,16 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
     const g=geometry(tile,nearStep,span,span,false,0,0,boundary,step)
-    if(nearStep>1||tile.shift?.split){
-      const cells=walled(tile,nearStep)
-      if(cells.size)refine(tile,nearStep,cells,g)
-    }
+    yield
+    const walls=walled(tile,nearStep),index=g.index!.array
+    yield
+    const faces=yield* levelled({position:g.attributes.position.array as Float32Array,normal:g.attributes.normal.array,side:span+1},walls)
+    // The skirts stay as they are.
+    for(let i=6*span*span;i<index.length;i++)faces.push(index[i])
+    const all=refine(tile,nearStep,walls,g,faces)
+    yield
+    trim(g,all)
+    yield
     return g
   }
   const opened=new WeakMap<object,Opened>()
@@ -509,7 +531,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       yield
       // Coarser triangles can cross the track beyond the retaining wall.
       for(const level of forced?[0] as const:[0,1,2] as const){
-        const g=nearGeometry(tile,level),sheet=sheetOf(g)
+        const g=yield* nearGeometry(tile,level),sheet=sheetOf(g)
         yield
         if(!level)Object.assign(made,yield* nearHoles(cuts,areaOf(g)))
         const cut=yield* carve(sheet,made.holes)
@@ -527,8 +549,13 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     const {solids,rest}=yield* readHoles(cuts,area)
     return {holes:solids,rest}
   }
+  /** The ground of a near tile before `create` needs it, unless its openings are cut and it is ready. */
+  function* shape(tile:NearTile,level:TerrainLevel):Work<T.BufferGeometry|undefined>{
+    const {forced,levels}=opened.get(tile)??(yield* cutTile(tile)),drawn=forced?0:level
+    return levels[drawn]?undefined:yield* nearGeometry(tile,drawn)
+  }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:NearTile,level:TerrainLevel,retained?:TerrainMesh['material']){
+  function create(tile:NearTile,level:TerrainLevel,retained?:TerrainMesh['material'],made?:T.BufferGeometry){
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
     const bed=tile.bedrock,{cuts,forced,rest,holes,levels}=opened.get(tile)??complete(cutTile(tile))
@@ -551,7 +578,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     }
     if(forced)level=0
     // Every mesh gets buffers of its own, because the old one of a tile is dropped after the new one is made.
-    const open=levels[level],laid=open?new T.BufferGeometry():nearGeometry(tile,level)
+    const open=levels[level],laid=open?new T.BufferGeometry():made??complete(nearGeometry(tile,level))
     if(open){
       use(laid,sheetOf(open.shape))
       // Only the shape that is drawn keeps the numbers, so that they can rest.
@@ -634,5 +661,5 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       }
     }
   }
-  return {entrances,distant,coverage,horizonMap,patchSize:stride*step,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
+  return {entrances,distant,coverage,horizonMap,patchSize:stride*step,create,shape,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
 }
