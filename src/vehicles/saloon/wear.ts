@@ -1,5 +1,6 @@
 import {abs,cos,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
   reflect,sin,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 
@@ -40,7 +41,7 @@ const salt=smoothstep(.78,1.18,edge).sub(smoothstep(1.18,1.48,edge))
 const print=salt.mul(1.28).sub(one.sub(smoothstep(.8,1.15,edge)).mul(.34))
 const wet=lying.mul(smoothstep(.05,1.05,across)).mul(smoothstep(.29,.81,seed))
 // While it rains the same soles leave dark water, which shines against the light. They dry long before the street does.
-const water=smoothstep(.45,1,surfaceWater).mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
+const water=(initialLevel.compact?surfaceWater:smoothstep(.45,1,surfaceWater)).mul(smoothstep(.02,.6,across)).mul(smoothstep(.17,.6,seed)).mul(one.sub(smoothstep(.8,1.22,edge)))
 const sand=step(.982,speck(floor(p.xz.mul(265)))).mul(lying).mul(.62).mul(finely)
 const dirt=wet.mul(print.add(chips.mul(.46)).add(wash.mul(.55))).add(sand)
 
