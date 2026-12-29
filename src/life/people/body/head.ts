@@ -194,7 +194,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     for(const side of [-1,1])fold([[side*.0195,.0775,.0757],[side*.026,.068,.0662],[side*.0305,.055,.0538]].map(([x,t,b]):[number,number,number]=>[x,t,b]).sort((a,b)=>a[0]-b[0]),.0009,.0009,line)
     if(old>.4)for(const y of [.151,.1615])fold([-.03,-.012,.012,.03].map((x):[number,number,number]=>[x,y+.0006-x*x*2,y-.0006-x*x*2]),.0008,.0008,line)
   }
-  if(look.beard!=='none'&&look.beard!=='stubble'&&detail)clay.of('hair',beard)
+  if(look.beard!=='none'&&look.beard!=='stubble'&&detail)clay.of(look.beard==='short'?'stubble':'hair',beard)
   function beard(){
     const full=look.beard==='full',colour=ink(look.browInk),n=near?13:7
     const lip=Array.from({length:near?7:3},(_,i):[number,number,number]=>{
@@ -218,7 +218,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   // Directions for hair and hats, evenly spread from the front round to the front.
   const many=near?32:detail?16:8,turns=Array.from({length:many},(_,i)=>{const a=i*2*Math.PI/many;return a>Math.PI+1e-6?a-2*Math.PI:a})
   const rim=turns.map(a=>towards(a,face.width))
-  clay.of('hair',hair)
+  clay.of(look.hair==='buzz'?'stubble':'hair',hair)
   clay.of('cloth',hats)
   clay.of('hard',glasses)
 
@@ -282,6 +282,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       // Each lock has a shaded root and a broad highlight over the curve.
       const crest=bump(v,.37+.12*Math.cos(turns[i]),.19)
       const c=shade(blend(grey,before,left),Math.max(.18,.66+.31*lock(i)+.63*crest-.43*parting(turns[i])*Number(!free)))
+      // Clippers leave it shorter at the sides and the neck, and the skin shows through where it ends.
+      if(h==='buzz')return blend(shade(before,.82+.1*lock(i,Math.round(v*6))),skin,.1+.2*ease((Math.abs(turns[i])-.7)/.8)*v+.5*ease((v-.82)/.18))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
@@ -302,7 +304,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     }
     const thick=(a:number,v:number,y:number,i:number)=>{
       const top=ease((y-.12)/.09),far=Math.abs(a),tuft=lock(i,1)
-      let t=h==='buzz'?.0032:h==='undercut'?.0035+.024*top*(1-.25*wave(a,1,0))+.004*tuft*top:
+      let t=h==='buzz'?.0032+.0035*top:h==='undercut'?.0035+.024*top*(1-.25*wave(a,1,0))+.004*tuft*top:
         h==='short'?.008+.011*top+.0035*tuft+.004*top*wave(a,2,0):h==='receding'?.007+.005*top+.002*tuft:
         h==='side'?.008+.016*top*(1+.5*Math.sin(a*Math.sign(part)+.9))+.003*tuft:
         h==='curls'?.021+.008*top+.009*lock(i,Math.round(v*9)):
