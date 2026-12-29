@@ -1,6 +1,6 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import type {Texture} from 'three'
-import {If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -17,6 +17,13 @@ const clear=(size:number,pixel:F)=>one.sub(smoothstep(size*.3,size*.95,pixel))
 const MICA=.15,QUARTZ=.42
 const turned=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
+/** A read that is left out where nothing of it would show. */
+const shown=(share:F,read:()=>V4)=>Fn(()=>{
+  const out=vec4(0).toVar()
+  If(share.greaterThan(0),()=>{out.assign(read())})
+  return out
+})()
+
 /** Which crystal a place belongs to, for crystals of `size` metres that grew into each other: two random numbers of its own. */
 function crystal(grains:Grains,p:V2,size:number){
   const q=p.div(size).toVar(),from=floor(q.sub(.5)).toVar(),best=float(9).toVar(),own=vec2(0).toVar()
@@ -31,7 +38,7 @@ function crystal(grains:Grains,p:V2,size:number){
  * Only somebody who stands at the wall can tell the crystals. `dressed` is 1 for a face worked with a chisel, 0 for a sawn one. */
 export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
   const fine=clear(.0042,pixel).toVar(),middle=clear(.013,pixel).toVar()
-  const a=grains(p.mul(330)).sub(.5).toVar(),b=grains(turned(p).mul(150)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
+  const a=shown(fine,()=>grains(p.mul(330)).sub(.5)).toVar(),b=shown(middle,()=>grains(turned(p).mul(150)).sub(.5)).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
   const spar=float(1).toVar(),mica=float(0).toVar(),pink=float(0).toVar()
   If(fine.greaterThan(0),()=>{
     const own=crystal(grains,turned(p),.0043)
@@ -49,7 +56,7 @@ export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
 /** Lime plaster: sand under the float, the long sweeps of the trowel, and hairline cracks where it has settled. */
 export function plaster(grains:Grains,p:V2,pixel:F,age:F):Face{
   const sand=clear(.006,pixel).toVar(),sweep=clear(.3,pixel).toVar()
-  const a=grains(p.mul(230)).sub(.5).toVar(),b=grains(turned(p).mul(vec2(3.1,5.3))).sub(.5).toVar(),c=grains(p.mul(.83).add(7)).sub(.5).toVar()
+  const a=shown(sand,()=>grains(p.mul(230)).sub(.5)).toVar(),b=grains(turned(p).mul(vec2(3.1,5.3))).sub(.5).toVar(),c=grains(p.mul(.83).add(7)).sub(.5).toVar()
   // A crack runs along the middle value of a slow field, bent by a faster one. It keeps its shade when it gets thinner than a pixel.
   const path=abs(c.x.add(b.x.mul(.17))).div(.55),wide=pixel.mul(.8).add(.0011)
   const crack=one.sub(smoothstep(wide.mul(.4),wide,path)).mul(float(.0011).div(wide)).mul(smoothstep(.04,.19,c.y)).mul(age).toVar()
@@ -61,7 +68,7 @@ export function plaster(grains:Grains,p:V2,pixel:F,age:F):Face{
 /** Cast concrete: pores, the grain of the form and pale lime that has come out of it. */
 export function concrete(grains:Grains,p:V2,pixel:F):Face{
   const fine=clear(.012,pixel).toVar()
-  const a=grains(p.mul(95)).sub(.5).toVar(),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5).toVar()
+  const a=shown(fine,()=>grains(p.mul(95)).sub(.5)).toVar(),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5).toVar()
   const pores=smoothstep(.29,.42,a.x).mul(fine)
   return {paint:vec3(b.x.mul(.13).add(a.y.mul(.12).mul(fine)).add(1).mul(one.sub(pores.mul(.4)))),lean:a.zw.mul(.42).mul(fine).add(b.zw.mul(.05)),rough:float(.86)}
 }
@@ -90,7 +97,7 @@ interface Weather {
 /** Where water and wheels leave their marks: spray and salt in the lowest metre, soot run down from the eaves,
  * and algae on the side that never dries. */
 export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
-  const a=grains(p.mul(vec2(3.3,.21))).toVar(),b=grains(p.mul(vec2(1.7,2.9)).add(11)).toVar()
+  const a=grains(p.mul(vec2(3.3,.21))).toVar(),b=shown(max(float(1.3).sub(foot),n.z.negate().sub(.1)),()=>grains(p.mul(vec2(1.7,2.9)).add(11))).toVar()
   const low=foot.add(b.x.sub(.5).mul(.55)).toVar()
   const spray=one.sub(smoothstep(.02,.75,low)).mul(b.y.mul(.5).add(.5)),salt=smoothstep(.3,.5,low).mul(one.sub(smoothstep(.5,.95,low))).mul(smoothstep(.45,.8,b.z))
   const run=smoothstep(.5,.84,a.x.mul(.65).add(a.y.mul(.35))).mul(exp(max(0,head).mul(-.55)).mul(.85).add(.06))
