@@ -25,12 +25,15 @@ export function screenCase({box,strip}:Batch,stock:MetroStock,side:number,door:n
   panel(0x2d6f9e,WIDE,HIGH,0,.031)
   // The charcoal rim of the case shows through around the service panel.
   panel(0x9ca3a5,.372,.656,0,-.031)
-  for(const y of [.205,.231,.257])panel(0x343b3e,.25,.012,y,-.033)
-  // Fold a steel strap from the back into the door post.
-  const post=door+side*(stock==='M300'?.93:.762)
+  for(const y of [.224,.254])panel(0x343b3e,.25,.015,y,-.033)
+  // Fold a steel strap from the back into the door post. Its top
+  // flange meets the service panel along the full width of the strap.
+  const post=door+side*(stock==='M300'?.93:.748)
+  const span=(y:number,d:number):T.Vector3Tuple[]=>[-.068,.19].map(u=>[x+side*u,Y+y,z-side*d])
   const bracket=(y:number):T.Vector3Tuple[]=>[
-    [x-side*.072,Y+y,z-side*.034],[x+side*.128,Y+y,z-side*.034],[side*1.445,Y+y,post]]
-  strip(0x565e62,bracket(-.064),bracket(.037),'glow')
+    ...span(y,.069),[side*1.445,Y+y,post]]
+  strip(0x4c5459,bracket(-.054),bracket(.019),'glow')
+  strip(0xc1c5c6,span(.019,.069),span(.038,.031),'glow')
 }
 
 const WIDTH=432,HEIGHT=768,BAND=214
