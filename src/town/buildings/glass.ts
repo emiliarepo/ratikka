@@ -105,6 +105,6 @@ export function drapes({at,half,high,own,shop,office,pixel}:Opening){
 export function opposite(u:SkyUniforms,ray:V3,n:V3,up:F){
   const rise=ray.y.div(max(.2,length(ray.xz))),roof=float(16).sub(up).div(18)
   const sun=max(0,dot(n,u.sunDir).negate()).mul(u.sunBright)
-  const houses=u.skyMid.mul(.34).add(u.sunlight.mul(sun).mul(.8)).mul(vec3(.5,.45,.38))
-  return mix(houses,skyAt(u,ray),smoothstep(roof.sub(.09),roof.add(.17),rise))
+  const houses=tones.skyMid.mul(.34).add(u.sunlight.mul(sun).mul(.8)).mul(vec3(.5,.45,.38))
+  return mix(houses,skyAt(tones,ray),smoothstep(roof.sub(.09),roof.add(.17),rise))
 }

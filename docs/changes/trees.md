@@ -1,0 +1,1 @@
+Trees have real branches with sky between them, light shines through their leaves, and no two in a row are the same. Pines and spruces are a warm grey-green, and a gust moves the twigs before the boughs.

@@ -1,6 +1,7 @@
-import {Euler,MathUtils,Matrix4,Quaternion,Vector3,type Object3D} from 'three'
+import {Euler,MathUtils,Matrix4,Quaternion,Vector3,type Object3D,type PerspectiveCamera} from 'three'
 import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
+import {heldUpright} from './sight.js'
 import {Limb,grasps,tipOf,type Grasp} from './reach.js'
 
 const {clamp,lerp}=MathUtils
@@ -47,15 +48,20 @@ class Driver{
   private value=NaN
   private speed=0
   private pulled=false
+  private tall=false
+  private camera?:PerspectiveCamera
   /** The switch that the player pointed at. */
   wanted?:Part
 
-  sit(cab?:Cab){
-    if(cab===this.cab)return
+  sit(cab?:Cab,camera?:PerspectiveCamera){
+    const tall=heldUpright(camera?.aspect??1)
+    this.camera=camera
+    if(cab===this.cab&&tall===this.tall)return
     for(const {errands} of this.hands)for(const {part} of errands.splice(0))this.leave(part)
-    this.cab?.look(false)
+    this.cab?.look(false,false)
     this.cab=cab
-    cab?.look(true)
+    this.tall=tall
+    cab?.look(true,tall)
     this.value=NaN
     if(!cab)for(const {hand,elbow} of armsAt)hand.value.y=elbow.value.y=-9
     else this.right=(this.lever?.grip?.[0]??-1)>cab.seat[0]
@@ -67,7 +73,14 @@ class Driver{
     part.due=undefined
     if(due!==undefined)this.cab?.set(part,part.level,due)
   }
-  /** Send a hand to a switch. The free one goes, or the one on the lever if that is much nearer and nothing moves. */
+  /** Whether the player can see a place in the cab. */
+  private sees(place:Vector3){
+    const {cab,camera}=this
+    if(!cab||!camera)return false
+    const {x,y,z}=cab.localToWorld(at.copy(place)).project(camera)
+    return Math.max(Math.abs(x),Math.abs(y))<.97&&Math.abs(z)<1
+  }
+  /** Send a hand to a switch, to one in the picture if there is any. The free one goes, or the one on the lever if that is much nearer and nothing moves. */
   press(action:Deed){
     const {cab,wanted}=this
     this.wanted=undefined
@@ -77,7 +90,7 @@ class Driver{
       // Another hand keeps a wheel, and the lever of a train that brakes in an emergency needs none.
       const holds=(i===1)===this.right&&action!=='emergency'&&cab.rest?.on!=='wheel'
       if(holds&&this.speed>.1)continue
-      const {top,into}=topOf(part),far=top.distanceTo(shoulder)+(holds?.3:0)+errands.length*.2
+      const {top,into}=topOf(part),far=top.distanceTo(shoulder)+(holds?.3:0)+(this.sees(top)?0:.7)+errands.length*.2
       if(far>=least)continue
       least=far
       best={hand:i,errand:{part,top,into,since:-1,from:0}}
@@ -171,7 +184,6 @@ class Driver{
     errands.shift()
     this.send(i)
   }
-  /** `eye` is where the player looks from, in the world. */
   live(eye:Vector3,dt:number,speed:number){
     const {cab,lever}=this
     if(!cab)return
@@ -211,17 +223,18 @@ export const driver=new Driver()
 
 const local=new Vector3()
 let car:Object3D|null=null,cabs:Cab[]=[]
-/** Say which vehicle has the eye in one of its cabs, how fast it goes, and how long the last picture was ago. */
-export function lookThrough(next:Object3D|null,eye?:Vector3,dt=0,speed=0){
+/** Say which vehicle has the camera in one of its cabs, how fast it goes, and how long the last picture was ago. */
+export function lookThrough(next:Object3D|null,camera?:PerspectiveCamera,dt=0,speed=0){
   if(next!==car){
     car=next
     cabs=[]
     car?.traverse(o=>{if(o instanceof Cab)cabs.push(o)})
   }
-  if(!car||!eye)return driver.sit()
+  if(!car||!camera)return driver.sit()
+  const eye=camera.position
   // A vehicle has a cab at each end. The eye is in the one where it is behind the desk.
   const far=(cab:Cab)=>cab.worldToLocal(local.copy(eye)).distanceToSquared(side.fromArray(cab.seat))
   for(const cab of cabs)cab.updateWorldMatrix(true,false)
-  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined)
+  driver.sit(cabs.length?cabs.reduce((a,b)=>far(b)<far(a)?b:a):undefined,camera)
   driver.live(eye,dt,speed)
 }

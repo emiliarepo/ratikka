@@ -113,6 +113,15 @@ export function cup(kit:Kit){
     kit.turned([[.0362,.0985,.6],[.0378,.1],[.0382,.1025],[.0374,.1045],[.0352,.1055],[.0346,.112],[.0336,.1132],[.0322,.113],[.0312,.1098],[.0003,.1094]])
   })
 }
+/** The sheet with the times of the shift, under a clip. */
+export function runningSheet(kit:Kit,w=.16,h=.07){
+  kit.fit('sheet')
+  kit.use(0xa9a69b,CLOTH)
+  kit.block(w+.002,h+.002,.0012,.0004,.0015)
+  kit.print(0,0,w,h,.0014,legend.card)
+  kit.use(0x3b3f42,STEEL)
+  kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
+}
 /** Two strips of tape hold a slip of paper that will not lie flat. */
 export function slip(kit:Kit,w:number,h:number,region:Region){
   kit.fit('slip')

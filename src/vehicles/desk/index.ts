@@ -49,7 +49,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     press?:(part:P)=>void
   }){
     return {
-      bell:desk.parts.find(part=>part.action==='bell'),
+      bells:desk.parts.filter(part=>part.action==='bell'),
       pick(ray:Ray,press:boolean){
         const part=desk.pick(ray)??null
         if(part&&press)desk.press?.(part)
@@ -151,7 +151,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     // The key goes down for the keyboard too.
     if(rang!==game.lastBellTime){
       rang=game.lastBellTime
-      if(rang!==undefined&&model.bell&&![...lit.keys()].some(part=>part.action==='bell'))lit.set(model.bell,now+160)
+      if(rang!==undefined&&![...lit.keys()].some(part=>part.action==='bell'))for(const bell of model.bells)lit.set(bell,now+160)
     }
     for(const {part,value} of held.values()){
       if(!lit.has(part))lit.set(part,now)

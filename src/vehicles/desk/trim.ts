@@ -36,7 +36,11 @@ function surface(at:V3,facing:V3){
     const base=mix(attribute<'vec3'>('color','vec3'),sign.rgb,sign.a).toVar()
     const lit:F=isKind(LAMP).select(worn,0)
     const glow=base.mul(lit).mul(mix(.2,.55,dusk))
-    if(initialLevel.compact)return base.mul(plain.xyz).add(vec3(tones.horizon).mul(plain.w)).add(glow)
+    if(initialLevel.compact){
+      // That much light would wash out paper, skin and white keys. Above a middle grey it has less and less of an effect.
+      const got=base.mul(plain.xyz).toVar(),bright=dot(got,vec3(.3,.5,.2)).sub(.3).max(0).toVar()
+      return got.mul(bright.div(bright.mul(2).add(1)).add(.3).div(bright.add(.3))).add(vec3(tones.horizon).mul(plain.w)).add(glow)
+    }
     const n=normalize(normal).toVar(),view=normalize(eye.sub(p)).toVar()
     // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
     const laid=select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy)).mul(780).toVar()

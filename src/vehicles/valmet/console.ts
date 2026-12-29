@@ -1,6 +1,7 @@
 import {cabKit,CLOTH,ENAMEL,GRAINED,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from '../desk/kit.js'
 import {surround,type Skin} from '../desk/console.js'
-import {BLACK,METAL,SEAL,knob,mushroom,rim,round,screw} from '../desk/fittings.js'
+import {BLACK,METAL,SEAL,knob,mushroom,rim,round,runningSheet,screw} from '../desk/fittings.js'
+import {paddles,speaker} from '../desk/switches.js'
 import {cabMesh} from '../desk/trim.js'
 
 // Everything is measured from the tip of the tram, 4.93 m before the middle of its first body.
@@ -31,6 +32,29 @@ function table(kit:CabKit){
     kit.block(.32,.009,.0012,.0004)
   })
 }
+/** Before the board there is room for the running sheet, and for the switches that nobody needs while driving. */
+function ledge(kit:CabKit){
+  const on=(x:number,z:number,draw:()=>void)=>kit.on([x,1.6345+(.64-z)*.02,z],-Math.PI/2+.02,draw)
+  on(-.13,.587,()=>{
+    kit.use(SEAL,RUBBER)
+    kit.block(.34,.084,.0022,.0006,.004)
+    kit.on([.04,0,.0022],0,()=>runningSheet(kit))
+  })
+  on(.155,.587,()=>paddles(kit,[.3,-.3,.3,-.3]))
+  for(const [i,turn] of [-.7,.5].entries())on(.255+i*.055,.587,()=>knob(kit,turn,.018))
+}
+/** Below the edge of the table the heater blows on the knees, beside the loudspeaker of the radio. */
+function heater(kit:CabKit){
+  const on=(x:number,draw:()=>void)=>kit.on([x,1.5,.6654],.033,draw)
+  on(-.08,()=>{
+    kit.use(BLACK,ENAMEL)
+    kit.block(.37,.13,.004,.0012,.008)
+    kit.use(0x6d756a,ENAMEL,.3)
+    for(let i=0;i<5;i++)kit.on([0,-.048+i*.024,.004],.5,()=>kit.block(.345,.0135,.004,.0012))
+    for(const s of [-1,1])kit.on([s*.179,.054,.004],0,()=>screw(kit))
+  })
+  on(.225,()=>speaker(kit,.12))
+}
 /** The wall below the corner window, from the table down to the floor. */
 function lining(kit:CabKit,side:number){
   kit.use(PAINT,ENAMEL)
@@ -52,7 +76,7 @@ function board(kit:CabKit){
   const top=y+Math.cos(lean)*(h/2+.018),back=z-Math.sin(lean)*(h/2+.018)
   kit.sheet(9,6,(i,j)=>{
     const u=i/4-1,a=j/5*1.5,end=Math.abs(u)>.99?.012:0
-    return [x+u*(half+.022),top+.014*Math.sin(a*2.1)-end+.004,back+.085-.15*j/5,j===0?.5:1,j===1?.4:0]
+    return [x+u*(half+.022),top+.014*Math.sin(a*2.1)-end+.004,back+.05-.115*j/5,j===0?.5:1,j===1?.4:0]
   })
 }
 /** A place on the board of the instruments, in the pixels of its drawing and in metres above it. */
@@ -125,6 +149,8 @@ export function valmetCab(){
   surround(kit,wall,front,-WIDTH+.039,WIDTH-.039,[.04,.04,.166,.2])
   kit.both(()=>surround(kit,wall,corner,.074,.694,[.07,.075,.166,.2]))
   table(kit)
+  ledge(kit)
+  heater(kit)
   board(kit)
   keys(kit)
   lever(kit)

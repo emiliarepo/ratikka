@@ -14,7 +14,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
-import {LAWN_METRES,WEAR_METRES,wearTexture} from './wear.js'
+import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -81,6 +81,16 @@ export function createGround(u:GroundUniforms){
   const perimeter=(p:V2,noise=(p:V2,scale:number)=>grown(p,scale))=>{
     const variation=noise(p,.012).mul(.35).add(.82)
     return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p,.08).mul(.36).add(.78))
+  }
+  /** `trodden` of the wear rules, for a place in metres. */
+  function trodden(p:V2,dim:V2){
+    const paved=(places:typeof RING)=>places.reduce((sum,[x,z])=>{
+      const at=p.add(vec2(x,z)).sub(origin.xy).mul(origin.z).add(1)
+      return sum.add(select(among(material(ivec2(clamp(at,vec2(0),dim.sub(1)))).toVar(),...PATHS),1,0))
+    },float(0) as F)
+    const share=paved(RING.slice(0,SIDES)).toVar()
+    If(share.greaterThan(1.5),()=>{share.addAssign(paved(RING.slice(SIDES)))}).Else(()=>{share.assign(0)})
+    return share.div(RING.length)
   }
   function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
     const g=p.div(size).toVar(),dd=pixel.div(size).toVar()
@@ -269,7 +279,10 @@ export function createGround(u:GroundUniforms){
         albedo.assign(base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)))
         albedo.mulAssign(m.sub(.5).mul(.16).add(turf.sub(.5).mul(.28)).mul(near).add(1))
       }).Else(()=>{
-        albedo.assign(mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain))
+        // Under the trees moss and blueberry share the floor with brown needles.
+        const litter=smoothstep(.36,.66,patina.mul(.6).add(speck.mul(.4)))
+        const bed=select(id.equal(2),mix(vec3(.086,.118,.034),vec3(.142,.102,.057),litter),base).toVar()
+        albedo.assign(mix(bed.mul(vec3(.77,.84,.71)),bed.mul(vec3(1.33,1.15,.88)),stain))
         albedo.mulAssign(mix(.80,1.17,m).mul(mix(1,mix(.72,1.26,turf),near)))
       })
       const dry=smoothstep(.35,.76,m.mul(.48).add(patina.mul(.32)).add(speck.mul(.20)))
@@ -281,7 +294,7 @@ export function createGround(u:GroundUniforms){
         const tuft=grown(q,4.7,patina.mul(.8)).sub(.5).toVar()
         const tips=fines.b.sub(fines.g).mul(one.sub(smoothstep(4,16,reach)))
         const blades=turf.sub(.5).mul(.29).add(tuft.mul(.36)).add(tips.mul(.6))
-        albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
+        albedo.mulAssign(vec3(.66,.70,.47).mul(blades.mul(near).add(1)))
         look.lean.assign(vec2(tuft.add(tips),turf.sub(.5)).mul(.64).mul(near).mul(one.sub(snow)))
       })
       if(!initialLevel.compact)If(high.and(among(id,2,3)),()=>{
@@ -676,57 +689,70 @@ export function createGround(u:GroundUniforms){
       }).Else(()=>{
         // Leave bare soil at the path edge.
         albedo.assign(mix(albedo,earth,margin.mul(close)))
-        If(autumn.greaterThan(0),()=>{
-          const patch=q.mul(8.3).toVar(),seed=pickAt(patch)
-          const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
-          const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
-          const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
-          const aa=footprint.mul(4.2).max(.008),fade=close.mul(one.sub(smoothstep(.009,.025,footprint)))
-          const fallen=abs(v.x).mul(.65).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
-          const litter=one.sub(smoothstep(float(.19).sub(aa),aa.add(.19),fallen)).mul(smoothstep(.78,.96,seed.b)).mul(autumn)
-          albedo.assign(mix(albedo,vec3(.49,.21,.036).mul(select(v.y.greaterThan(0),1,.59)),litter.mul(fade)))
-        })
       })
     })
     // The existing track-bed map follows the actual rail curves and
     // excludes bridge spans. Its green channel holds footprints in snow.
     const vergeGrass=id.lessThan(1.5).or(id.equal(3))
-    If(vergeGrass.and(reach.lessThan(initialLevel.deep?62:28)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
-      const close=one.sub(smoothstep(16,initialLevel.deep?62:28,reach)).toVar()
+    const lawnReach=initialLevel.deep?62:28,trod=float(0).toVar()
+    If(vergeGrass.and(reach.lessThan(lawnReach)).and(snow.lessThan(.01)).and(initialLevel.compact?autumn.lessThan(1):true),()=>{
+      const close=one.sub(smoothstep(16,lawnReach,reach)).toVar()
       // Warp each repeat over several metres. A half-size footprint
       // keeps the cut ends visible from a grazing cab angle.
       const uv=q.add(mineral.gb.mul(.63)).div(LAWN_METRES)
       const lawn=as4((worn.sample(uv) as unknown as TextureNode)
         .grad(across.mul(.52/LAWN_METRES),down.mul(.52/LAWN_METRES))).ba.toVar()
       const light=lawn.x.sub(.51).mul(1.56).add(1).toVar()
-      // The thinner patches are fresh green. Only the lightest blade
-      // tips turn yellow, except among the shrubs on a mulched bed.
-      const lush=smoothstep(.29,.7,grown(p,1.43).mul(.56).add(stain.mul(.28)).add(speck.mul(.16))).toVar()
-      const fresh=mix(vec3(.085,.19,.038),vec3(.184,.244,.056),smoothstep(.59,.83,lawn.x))
-      const cut=mix(select(id.equal(3),vec3(.245,.218,.073),fresh),vec3(.039,.118,.043),lush)
-      const green=mix(cut,vec3(.102,.224,.036),lawn.y.mul(lush)).mul(light)
+      // Rises dry out over tens of metres, and tufts of a stronger grass
+      // stand out over one or two. Clover keeps to the moist places.
+      const lush=smoothstep(.29,.7,grown(p,1.43).mul(.5).add(stain.mul(.34)).add(speck.mul(.16))).toVar()
+      const parched=smoothstep(.44,.74,scatter.mul(.52).add(patina.mul(.33)).add(speck.mul(.15))).toVar()
+      const fresh=mix(vec3(.093,.137,.035),vec3(.152,.178,.052),smoothstep(.59,.83,lawn.x))
+      const cut=mix(select(id.equal(3),vec3(.205,.184,.073),fresh),vec3(.058,.094,.027),lush)
+      const dry=mix(cut,vec3(.225,.192,.086),parched.mul(mix(.62,.2,lush)))
+      const green=mix(dry,vec3(.071,.128,.041),lawn.y.mul(one.sub(parched))).mul(light).toVar()
       const {tread,mark}=tyrePaths(p,across,down)
       const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
-      // Cloud softens the blade highlights. Keep their yellow-green
-      // colour in daylight without tinting mulch or the worn shoulder.
-      const cloud=smoothstep(.66,.93,u.cloud).mul(smoothstep(.31,.65,u.sunDir.y))
-      const stripe=green.mul(vec3(.26,.1,-.02).mul(cloud).add(one.add(mark.mul(.13).mul(painted))))
+      const stripe=green.mul(one.add(mark.mul(.13).mul(painted)))
       const shoulder=smoothstep(.24,.79,tread.add(speck.sub(.5).mul(.085))).mul(painted)
-      const wornEdge=vec3(.105,.078,.043).mul(light)
-      const summer=mix(stripe,wornEdge,shoulder.mul(.84))
+      const summer=mix(stripe,vec3(.105,.078,.043).mul(light),shoulder.mul(.84)).toVar()
+      if(!initialLevel.compact){
+        // Whoever turns a corner cuts it, and wears the grass inside it down to earth.
+        // Broken edges come from asking a little to one side.
+        const aside=mineral.gb.sub(.5).mul(1.5).add(vec2(speck,fines.b).sub(.5).mul(.7))
+        trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)))
+        const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),fines.r.mul(.6).add(patina.mul(.4)))
+        summer.assign(mix(summer,vec3(.196,.166,.078).mul(light),smoothstep(0,.6,trod).mul(.8)))
+        summer.assign(mix(summer,earth,smoothstep(.46,.86,trod.add(fines.b.sub(.5).mul(.3)))))
+      }
       // Planting beds have dark mulch between the plants. Only the
       // taller clumps rise through it, in groups rather than single tips.
       const soil=vec3(.076,.047,.029).mul(light)
       const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
-      const growth=select(id.equal(3),bed,summer)
-      albedo.assign(mix(albedo,growth,close.mul(one.sub(autumn)).mul(select(id.equal(0),.61,.92))))
+      const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),vec3(1.06,.9,.86),autumn))
+      albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),.61,.92))))
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
     If(id.equal(1).and(reach.lessThan(initialLevel.deep?148:85)).and(snow.lessThan(.01)),()=>{
       const row=dot(p,vec2(1.48,.67)).add(stain.mul(.63))
-      const bent=sin(row).mul(.13).add(stain.sub(.5).mul(.39))
+      const bent=sin(row).mul(.075).add(stain.sub(.5).mul(.39))
       albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,initialLevel.deep?148:85,reach)))))
+    })
+    // Fallen leaves gather in drifts, thinner on the paths, where feet and brooms move them.
+    If(autumn.greaterThan(0).and(snow.lessThan(.01)).and(vegetation.or(id.equal(9))).and(reach.lessThan(initialLevel.compact?10:90)),()=>{
+      const drift=smoothstep(.36,.72,scatter.mul(.34).add(patina.mul(.4)).add(speck.mul(.26))).mul(select(id.equal(9),.3,1)).toVar()
+      const patch=q.mul(8.3).toVar(),seed=as4(grains.load(ivec2(fract(floor(patch).div(256)).mul(256)))).rgb.toVar()
+      const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
+      const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
+      const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
+      const aa=footprint.mul(4.2).max(.008),single=one.sub(smoothstep(.011,.032,footprint))
+      const fallen=abs(v.x).mul(.62).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
+      const leaf=one.sub(smoothstep(float(.24).sub(aa),aa.add(.24),fallen)).mul(smoothstep(-.06,.06,drift.mul(.62).add(.05).sub(seed.b.sub(.2))))
+      // Linden and birch turn yellow, maple and rowan rust. Old leaves are brown.
+      const hue=mix(mix(vec3(.47,.31,.045),vec3(.36,.135,.03),smoothstep(.45,.62,seed.g)),vec3(.17,.092,.044),smoothstep(.66,.8,seed.r)).mul(select(v.y.greaterThan(0),1.1,.72))
+      const cover=mix(drift.mul(.3),leaf,single).mul(one.sub(smoothstep(initialLevel.compact?6:55,initialLevel.compact?10:90,reach)))
+      albedo.assign(mix(albedo,mix(vec3(.32,.185,.04),hue,single),cover.mul(autumn)))
     })
     If(vegetation.and(snow.greaterThan(0)).and(reach.lessThan(46)),()=>{
       const {mark,close}=tyrePaths(p,across,down)
@@ -844,12 +870,12 @@ export function createGround(u:GroundUniforms){
       const exposed=dry.mul(.36).add(chips).add(.13).add(grit.mul(1.6)).sub(shoulder)
       albedo.assign(mix(albedo,clean.mul(max(.28,mix(wear,exposed,road).add(1))),coat))
     })
-    // The turf thins to straw and exposed earth where feet cut the
-    // corner. Only broken tips cross onto the path.
+    // A mown lawn ends in a cut edge a hand wide, with the earth bare beside the paving.
+    // Where feet leave the path the straw reaches further in. Only broken tips cross onto it.
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
-      const edge=turf.add(speck.sub(.5).mul(.24)).add(fines.r.sub(.5).mul(.18))
-      const fringe=select(vergeGrass,smoothstep(.06,.39,edge),smoothstep(.47,.6,edge))
-      const soil=mix(vec3(.205,.159,.059),vec3(.045,.029,.018),smoothstep(.24,.48,edge))
+      const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
+      const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
+      const soil=mix(vec3(.172,.143,.063),vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
       albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels
@@ -1074,7 +1100,7 @@ export function createGround(u:GroundUniforms){
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
     const low=u.horizon.mul(above.w)
-    const open=mix(initialLevel.compact?skyMid:mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.bounced.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
+    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.bounced.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
