@@ -39,19 +39,20 @@ export const sm5Trim:Trim={cushion:0x8e2436,cushionSide:0x75202e,fabric:0x43424a
   floor:0x686b72,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
   rails:[-.095,.546],screens:[-.2,.68],passage:[-.344,.783],strips:false,light:0xfff1da,shelves:false}
 
-// Each pad is a closed outline, front face first, swept across the seat and rounded off at both sides.
+// Each pad is a closed outline, front face first, swept across the seat and rounded off at both sides. A phone makes do with the points of `few`.
 type Outline=readonly (readonly [depth:number,height:number])[]
-interface Pad {outline:Outline,half:number,front:number,ink:'cushion'|'fabric'|'headrest',side:'cushionSide'|'fabric'|'headrestEdge',cup:number}
+interface Pad {outline:Outline,few:readonly number[],half:number,front:number,ink:'cushion'|'fabric'|'headrest',side:'cushionSide'|'fabric'|'headrestEdge',cup:number}
 const pads:readonly Pad[]=[
-  {ink:'cushion',side:'cushionSide',half:.219,front:6,cup:.011,
+  {ink:'cushion',side:'cushionSide',half:.219,front:6,cup:.011,few:[0,2,4,6,8],
     outline:[[-.232,.412],[-.25,.44],[-.247,.474],[-.222,.497],[-.17,.505],[-.02,.489],[.13,.476],[.176,.452],[.176,.412]]},
-  {ink:'fabric',side:'fabric',half:.219,front:6,cup:.017,
+  {ink:'fabric',side:'fabric',half:.219,front:6,cup:.017,few:[0,1,3,5,7,9,11],
     outline:[[.142,.462],[.118,.52],[.121,.62],[.114,.76],[.142,.94],[.163,1.09],[.186,1.135],[.224,1.14],[.248,1.11],[.262,1.0],[.232,.6],[.198,.42]]},
-  {ink:'headrest',side:'headrestEdge',half:.177,front:5,cup:.004,
+  {ink:'headrest',side:'headrestEdge',half:.177,front:5,cup:.004,few:[0,1,3,5,6,8],
     outline:[[.15,1.022],[.13,1.06],[.129,1.15],[.14,1.24],[.166,1.279],[.206,1.286],[.25,1.262],[.26,1.15],[.252,1.03],[.206,1.01]]}
 ]
 const across=initialLevel.compact?[-1,0,1]:[-1,-.93,-.5,0,.5,.93,1]
-const swept=pads.map(({outline,half,front,cup,...inks})=>{
+const swept=pads.map(({outline:whole,few,half,front:last,cup,...inks})=>{
+  const kept=initialLevel.compact?few:whole.map((_,j)=>j),outline=kept.map(j=>whole[j]),front=kept.filter(j=>j<=last).length-1
   const n=outline.length,turn=(i:number)=>outline[(i+n)%n]
   let length=0
   const along=outline.map(([v,h],j)=>{
