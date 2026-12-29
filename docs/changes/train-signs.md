@@ -1,1 +1,1 @@
-The first commuter train of a visit no longer holds up the picture while its signs are painted.
+The game draws the arrows on commuter train door buttons without waiting for a special font.

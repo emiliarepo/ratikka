@@ -1,12 +1,11 @@
 import {el} from './art.js'
 
 let clear:ReturnType<typeof setTimeout>|undefined
-/** A line someone says, in the captions' own place. It takes the place of a notice. */
+/** A line someone says, in the captions' own place. */
 export function caption(text:string,seconds=4){
-  const node=el('speech-caption'),notice=el('notice')
+  const node=el('speech-caption')
   if(!node)return
   clearTimeout(clear)
-  if(notice)notice.hidden=true
   // Each language keeps to its own line when both do not fit on one.
   node.replaceChildren(...text.split(' · ').flatMap((part,i,all)=>{
     const span=document.createElement('span')

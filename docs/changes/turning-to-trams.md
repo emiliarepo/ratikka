@@ -1,1 +1,1 @@
-A nearby tram that comes into view as you turn round, change the view or ride through a bend no longer makes the picture stutter.
+When you’re on foot, the game prepares nearby trams behind you so the view is less likely to stutter when you turn round.
