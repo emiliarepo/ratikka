@@ -43,17 +43,17 @@ Boarding, sitting down and taking the controls move the view in at most 0.7 seco
 
 ## X54 driver's desk
 
-In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the grip and drag up for power or down for braking. Releasing it returns the command to neutral. **V** restores the forward view.
+In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the lever and drag up for power or down for braking. Releasing it returns the lever to the middle. **V** restores the forward view.
 
 | Control | Action | Keyboard |
 | --- | --- | --- |
-| Plus and minus between the screens | Hold for power or braking | W / S |
-| Amber key or round amber button | Ring bell | B |
-| Blue key or outer rocker | Change ends when stopped with the doors closed | R |
-| Green key or round green button | Toggle doors | Space |
-| Round red button | Hold for emergency braking | F |
+| Lever on the left | Drag up for power, down to brake | W / S |
+| Key with a bell | Ring bell | B |
+| Key with two arrows | Change ends when stopped with the doors closed | R |
+| Green and white door keys | Toggle doors | Space |
+| Red button on a yellow plate | Hold for emergency braking | F |
 
-The wing keys repeat power, doors, bell and brake, starting at the inside of the forward row. Each successive row starts one action later so amber always rings the bell. These assignments are game shortcuts. The existing controls and touch pedals remain available. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
+The bell has a key on both wings of the desk. The lever and the bell key also move when you drive with the keyboard, a gamepad or the touch pedals, and the door keys stay lit while a door is open. The other trams have the same controls in places of their own. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
 
 ## Gamepad
 
@@ -100,6 +100,14 @@ Choose **Photo** in Pause or press **N**. The journey pauses and the camera flie
 Press **Space**, **A** on a gamepad or the camera button to save a PNG without the interface. **Share** appears where the browser can share image files. **H** or the crossed eye hides the controls. Press **H** again or tap the picture to bring them back. **N**, **Esc** or **Return to journey** resumes the trip.
 
 Photo mode is not available inside the Metro.
+
+## A day in a minute
+
+Choose **A day in a minute** in Pause or in Photo mode. The camera leaves through the window, rises over the roofs and shows the next 24 hours in 68 seconds. From Photo mode it starts and ends with your picture, in its season and weather. The journey stands still, and you are back in the same seat at the same second.
+
+**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the day as a video with the line, the stop and the date. It appears on computers whose browser can write films.
+
+It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
 
 ## How the flying camera works
 

@@ -290,7 +290,7 @@ export function* valmetSteps({
     section: 0,
     position: new T.Vector3(driver.x, driver.y, driver.z),
     yaw: 0,
-    pitch: -0.17,
+    pitch: -0.08,
   };
   const orientation = new T.Quaternion();
   return {

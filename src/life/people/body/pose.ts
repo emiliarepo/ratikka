@@ -5,10 +5,10 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {BALL,boneCount,bones,drape,ease,lerp,limb} from './clay.js'
+import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb} from './clay.js'
 import {ANKLE,FORE,SHOULDER,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
-import {headPivot} from './head.js'
+import {EYES,headPivot} from './head.js'
 import type {Look} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
 
@@ -33,10 +33,12 @@ export interface Stance {
   umbrella:Goal|null
   /** Pedal angle of a cyclist. */
   gait:number
+  /** How far the right hand swings a bag to the front, in metres. */
+  carry:number
 }
 
 const pair=()=>[new Matrix4(),new Matrix4()] as const
-const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4()
+const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4(),eyes=new Matrix4()
 const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),toe=pair(),tail=pair(),relaxed=pair()
 const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),baseRaw=new Matrix4(),baseScaled=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
 let poseGen=0,baseGen=-1,pelvisGen=-1,torsoGen=-1,headGen=-1,foreGen=-1,footGen=-1
@@ -83,7 +85,7 @@ const stance:Stance={
     }
     return worldFoot
   },
-  phone:null,stick:null,umbrella:null,gait:0,
+  phone:null,stick:null,umbrella:null,gait:0,carry:0,
 }
 
 /** Write `pose` times a shift by minus the joint, as three rows. */
@@ -209,12 +211,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,bones.torso,torso,0,HIP,0)
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
   put(out,at,bones.neck,neck,0,HIP+.505,-.01)
+  // Eyes jump from one thing to the next, and blink every few seconds.
+  const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=.2*Math.sin(jump*12.9898+beat)*(texting?.25:1)
+  // The irises slide round the face, whose front is an arc of six centimetres about this point.
+  const eyeY=EYES*look.head,arcZ=-.02*look.head
+  transform(head,0,eyeY-(texting?.0021*calm:0),arcZ,0,.17*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
+  const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
+  transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
+  put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),outer=look.top!=='tee'&&look.top!=='dress'
   // Some keep their hands in their pockets on the way, and more of them in warm clothes.
   const deep=walking&&!run&&(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?5:3)+(look.gloves===undefined?3*air.cold:0)
   stance.phone=stance.stick=stance.umbrella=null
+  stance.carry=.055*moving*Math.sin(gait-.3)
   for(const s of sides){
     const i=s<0?0:1,on=limbs[i],step=s*swing
     const lift=stride*Math.max(0,-s*Math.cos(gait))
@@ -256,11 +268,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // Arms hang, swing, hold on or reach for a point.
     // They swing against the leg, forward more than back, and the forearm follows the upper arm.
     const forth=s*moving*Math.sin(gait-.3),after=Math.max(0,s*moving*Math.sin(gait-.75)),wide=(.24+.2*own+.12*run)*(1-.4*old)*(s===bias?1:.82)
-    const swinging=.22+.08*other+.1*stride+1.15*ease(run*1.6)+(.3+.25*own)*after+.045*sway*idle+.056*s*bias
+    const swinging=.19+.08*other+.07*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
     transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
-    let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
-    if(goal){curl=.35;share=reach}
+    let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.3,curl=.36+.12*other+.8*run,share=1,elbowOut=sitting?.22:.45
+    if(goal){
+      curl=.35;share=reach
+      // Bags swing a little with the arms.
+      if(actor.routine==='shopping'){goal=[goal[0],goal[1],goal[2]-s*stance.carry];curl=1.3}
+    }
     else if(s===1&&air.umbrella){
       goal=[.13*h,(hipY+.305)*h,-.2*h];curl=1.3;palm=.1;elbowOut=.2;share=ease(air.umbrella*2)
       stance.umbrella=goal

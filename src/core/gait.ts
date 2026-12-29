@@ -355,11 +355,12 @@ export class Gait{
     f.pitch=from.pitch*(1-smooth((u-.08)/.52))+STRIKE*this.effort*(1-this.run)*smooth((u-.45)/.42)
     f.bend=Math.max(0,-from.pitch)*(1-smooth(u*3))
     // The foot leaves with the body, or the leg would be too short for it.
-    const e=mix(smooth(u),u,mix(.45,.85,this.run)),lift=mix(.02,mix(.065,.2,this.run),this.effort)*this.size
+    const e=mix(smooth(u),u,mix(.45,.85,this.run)),lift=mix(.02,mix(.085,.2,this.run),this.effort)*this.size
     f.x=mix(from.x,goal.x,e);f.z=mix(from.z,goal.z,e)
     // Up first and then over, or over and then down.
     const climb=goal.y>from.y?smooth(u*1.7):smooth(u*2.2-1.2)
-    f.y=mix(from.y,goal.y,climb)+lift*Math.sin(Math.PI*Math.min(1,u)**.85)
+    // Highest early on, while the knee folds, and low again well before the heel lands.
+    f.y=mix(from.y,goal.y,climb)+lift*Math.sin(Math.PI*mix(Math.min(1,u*(1.2-.2*u)),Math.min(1,u)**.85,this.run))
     this.roll(f,this.facing)
     // The edge of a tread between the two is in the way of the heel or the toe, which rise before they reach it.
     if(floor&&Math.abs(goal.y-from.y)>.05)f.clear=damp(f.clear,this.under(f,f.y,floor,.16)-f.y,24,dt)

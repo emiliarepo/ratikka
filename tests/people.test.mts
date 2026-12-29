@@ -168,7 +168,8 @@ test('a crowd takes a few draws, and nobody is drawn twice while the detail chan
   life.update({time:3,people:people.slice(0,5),eye:null})
   assert.equal(new Set(corners(life.group).map(p=>p.row)).size,5)
   const shade=life.group.getObjectByName('Foot shadows')?.children[0]
-  assert.ok(shade instanceof InstancedMesh&&shade.visible&&shade.count===5)
+  assert.ok(shade instanceof InstancedMesh&&shade.visible)
+  assert.equal(shade.count,15,'one soft shade for each body and one for each shoe')
   life.update({time:3.1})
   assert.equal(shade.count,0)
   assert.equal(shade.visible,false)

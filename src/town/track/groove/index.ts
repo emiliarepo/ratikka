@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {steelReflection} from '../../../render/rainlight/shaders.js'
 import {addLamplight} from '../../../render/lamplight.js'
@@ -34,7 +34,8 @@ const section = [
 
 // Batch has one independent vertex per face corner. Reuse its RGB slot for
 // transverse mm, chainage and a negative tag. Leave indices and normals alone.
-export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean){
+// `use` says from 0 to 1 how many trams polish the rail, and hides behind the point of the tag of the top.
+export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean, use=1){
   for(const sign of [-1,1]){
     const phase=sign<0?37:0
     const face=(l:number,r:number,y:number,h:number,tag:number)=>{
@@ -52,7 +53,7 @@ export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:nu
         if(ink)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
         else face(l,r,y,h,-3)
       }
-    }else for(const [l,r,y,h] of section)face(l,r,y,h,l===r?-2:-1)
+    }else for(const [l,r,y,h] of section)face(l,r,y,h,l===r?-2:-1.4+.4*use)
   }
 }
 
@@ -84,7 +85,7 @@ export function railFinish(){
     const width=max(1.6,fwidth(x)).toVar()
     // Convolve each long band with a pixel footprint, including across
     // separate bevel triangles. Fade fine scratches through the mip chain.
-    const strip=(left:number,right:number)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
+    const strip=(left:number|F,right:number|F)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
     const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
     gloss.assign(1)
     if(!initialLevel.compact)ribbon.assign(0)
@@ -108,6 +109,9 @@ export function railFinish(){
     }).ElseIf(ink.b.lessThan(0),()=>{
       const rust=seen.sample(vec2(x.mul(.036),s.mul(1.7)).div(128)).r.toVar()
       const score=seen.sample(vec2(x.mul(.42),s.mul(2.7)).div(128)).r
+      // Wheels keep a band of the head bright, with a ragged edge. Beside it dust and rust stay on the steel.
+      const use=ink.b.add(1.4).mul(2.5).clamp().toVar(),ragged=rust.sub(.5).mul(5)
+      const band=strip(ragged.sub(use.mul(5)).add(519),ragged.mul(.6).add(use.mul(8)).add(540)).toVar()
       const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
       // Sealing compound laps over the ballast shoulder in a ragged bead.
       // Measure from either pavement edge, keeping all wear off the running crown.
@@ -120,7 +124,7 @@ export function railFinish(){
       const facing=abs(dot(positionViewDirection,normalView)).toVar()
       const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
       const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
-      const steel=mix(vec3(.135,.145,.151),vec3(.57,.61,.64),wear)
+      const steel=mix(vec3(.15,.143,.134),vec3(.58,.575,.555),wear)
         .mul(detail.mul(score.sub(.5).mul(.12).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1))
       const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
       const groove=one.sub(smoothstep(0,width.add(5),abs(border))).mul(detail).toVar()
@@ -132,26 +136,25 @@ export function railFinish(){
       colour.assign(vec3(0))
       part(seam,seal)
       part(bed,contact)
-      part(mix(oxide,vec3(.134,.13,.119),.64),lip)
-      part(vec3(.126,.133,.137),strip(459,466))
-      part(vec3(.003,.002,.002),strip(468,500))
-      part(vec3(.005,.004,.003),strip(477,493))
-      part(vec3(.115,.111,.105),bevel)
-      // A sliver of polished steel turns into the dark groove. The outer shoulder
-      // picks up rust and water, leaving the central ribbon bright after rain.
-      part(steel,crown)
-      part(vec3(.26,.29,.31),strip(506,511).mul(detail))
-      part(vec3(.095,.108,.122),strip(559,563).mul(detail))
-      colour.mulAssign(one.sub(wet.mul(float(.28).sub(crown.mul(.22)))))
+      part(mix(oxide,vec3(.092,.078,.064),.64),lip)
+      part(vec3(.1,.092,.083),strip(459,466))
+      // Sand and brake dust lie in the groove, and turn to dark mud in the rain.
+      part(mix(vec3(.021,.016,.012),vec3(.052,.041,.03),grit.mul(rust)).mul(one.sub(wet.mul(.62))),strip(468,500))
+      part(vec3(.066,.053,.043),bevel)
+      part(steel.mul(mix(.62,1,use)),band)
+      part(mix(vec3(.062,.044,.032),vec3(.118,.093,.072),rust.mul(.6).add(grit.mul(.4))),crown.sub(band).max(0))
+      part(vec3(.1,.088,.076),strip(506,510).mul(detail))
+      part(vec3(.07,.05,.037),strip(559,563).mul(detail))
+      colour.mulAssign(one.sub(wet.mul(float(.28).sub(band.mul(.22)))))
       part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
       // Even at a grazing angle the running face catches a ribbon of
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
-      if(!initialLevel.compact)ribbon.assign(crown.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)))
-      const far=vec3(.041,.038,.036).add(vec3(.41,.44,.47).mul(crown))
+      if(!initialLevel.compact)ribbon.assign(band.mul(mix(.45,1,use)).mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)))
+      const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
-      gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
+      gloss.assign(band.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
     return colour
   })()
@@ -162,7 +165,9 @@ export function railFinish(){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
       const glancing=smoothstep(.04,.57,ray.y).oneMinus()
-      const sheen=steelReflection(ray).mul(glancing.mul(1.38).add(.24))
+      // Fine scratches scatter the sky, so the steel shines pale and never as blue as the sky itself.
+      const seen=steelReflection(ray),pale=mix(seen,luminance(seen).mul(vec3(1.03,1,.95)),.74)
+      const sheen=pale.mul(glancing.mul(.92).add(.2))
       light.indirectSpecular.addAssign(sheen.mul(ribbon))
     }
   })

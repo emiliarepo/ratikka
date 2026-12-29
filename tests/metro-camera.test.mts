@@ -7,6 +7,9 @@ import {metroSight} from '../web/scene/metro-world.js'
 import type {MetroJourney} from '../web/travel/metro/journey.js'
 import type {ClearGround} from '../web/scene/clearance.js'
 
+const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing})},configurable:true})
+
 test('The metro view shows what is close, whatever the view before it cut away',()=>{
   const journey={walking:true,person:{x:0,y:0,z:0,bearing:0,pitch:0}}
   // The menu's street picture leaves the shared camera like this.
@@ -38,22 +41,22 @@ test('A Metro journey from the menu is not drawn off centre',()=>{
   assert.equal(camera.projectionMatrix.elements[9],0)
 })
 
-test('all three classic Metro screens fit an upright phone',()=>{
+test('all three Metro screens fit an upright phone',()=>{
   const journey={walking:false,train:{}} as unknown as MetroJourney
-  for(const stock of ['M100','M200'] as const){
+  for(const stock of ['M100','M200','M300'] as const){
     const model=createMetroTrain({stock})
     model.desk({speed:0,limit:70,distance:0,doors:0,power:0,brake:1,clock:0,stop:'Kamppi',ready:true})
     const camera=new PerspectiveCamera()
     const eyes=metroSight(journey,camera,{} as ClearGround,{fov:66})
     eyes.choose('cab')
-    const panel=model.group.getObjectByName(stock+' instruments')
+    const panel=model.group.getObjectByName('Driver display')
     assert.ok(panel instanceof Mesh)
     const points=panel.geometry.getAttribute('position')
     for(const width of [360,390,430]){
       Object.assign(globalThis,{innerWidth:width,innerHeight:844})
       eyes.frame({model} as Car,1/60,false)
       camera.updateMatrixWorld()
-      // The first three quads are the route, speed and auxiliary displays.
+      // The route, the speed and the doors.
       for(let i=0;i<12;i++){
         const point=panel.localToWorld(new Vector3().fromBufferAttribute(points,i)).project(camera)
         assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1,stock+' at '+width+'px, corner '+i+' at '+point.toArray())

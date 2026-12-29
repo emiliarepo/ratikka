@@ -20,15 +20,16 @@ export function glider(c: BaseAudioContext) {
 interface Tuning {
   /** Length of the noise loop. */
   seconds: number;
-  /** How slowly a running voice changes pitch. */
+  /** How slowly a running voice changes pitch, and the pitch it wakes up with. */
   slide: number;
+  rest?: number;
   /** Rise of a single hit in seconds, and the share of it spent on the way to its last pitch. */
   attack: number;
   bend: number;
 }
 
-/** Oscillators and filtered noise, which the sounds of the Metro are made of. */
-export function createVoices(c: AudioContext, random: () => number, { seconds, slide, attack, bend }: Tuning) {
+/** Oscillators and filtered noise, which the sounds of the Metro and of a day from above are made of. */
+export function createVoices(c: AudioContext, random: () => number, { seconds, slide, rest, attack, bend }: Tuning) {
   const noise = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
@@ -86,7 +87,7 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
       p.connect(out);
       sink = p;
     }
-    const { pitch, level } = source(sink, q, c.currentTime);
+    const { pitch, level } = source(sink, q, c.currentTime, rest);
     return (hz: number, volume: number) => {
       glide(pitch, hz, slide);
       glide(level, volume);

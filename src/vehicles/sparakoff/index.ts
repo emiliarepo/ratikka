@@ -11,7 +11,9 @@ import {
   wood,
   type Point,
 } from "./kit.js";
-import { saloon, cab } from "./inside.js";
+import { dials } from "../desk/dials.js";
+import { cabPlace, pubCab, pubPanel } from "./console.js";
+import { saloon } from "./inside.js";
 import type { Service, Vehicle } from "../artic/index.js";
 import type { Route } from "../../core/route.js";
 import { sparakoffSpec as spec, sparakoffSections, steps, seatLayout } from "./spec.js";
@@ -543,10 +545,14 @@ export function createTram({
   w.rod(black, [0, 0, 0], [0, 0.624, 0], 0.012);
   w.box(black, 0, 0.61, -0.012, 0.025, 0.66, 0.021);
   w.finish();
-  const needle = hinge("needle", -0.045, 1.673, -6.359);
   const seats = low ? [] : saloon(kit);
-  if (!low) cab(kit, batch(needle, m));
   kit.finish();
+  const desk = low ? undefined : pubCab(),
+    instruments = desk && dials(desk, [spec.driver.x, 0, 0], pubPanel, 50);
+  if (desk) {
+    desk.position.set(...cabPlace);
+    body.add(desk);
+  }
   function update({
     speed = 0,
     doors = 0,
@@ -558,6 +564,7 @@ export function createTram({
     time = 0,
     wireHeight = 5.5,
     destination,
+    ...state
   }: State = {}) {
     for (const { g, t } of leaves)
       g.rotation.y = t * unit(doorSide === 1 ? doors : 0) * 1.535;
@@ -572,7 +579,7 @@ export function createTram({
     wiper.rotation.z = period
       ? 1.07 * Math.cos((time * 2 * pi) / period)
       : 1.07;
-    needle.rotation.z = 2.24 - 4.48 * unit((Math.abs(speed) * 3.6) / 60);
+    instruments?.refresh(speed, doors, { ...state, night });
     m.head.color.setHex(reverse ? 0xff293a : 0xfff9cd);
     m.tail.color.setHex(reverse ? 0xfff9cd : 0xff293a);
     lamps.value = unit(night);
@@ -588,6 +595,8 @@ export function createTram({
     });
     for (const material of Object.values(m)) material.dispose();
     map.dispose();
+    desk?.material.dispose();
+    instruments?.dispose();
     group.removeFromParent();
   }
   update();

@@ -257,13 +257,11 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
   for(const seat of seats)if(seat.section===i)chair(b,seat.x,floorAt(seat.z),seat.z-centre,seat.facing,trim)
   if(end){
     const at=(d:number)=>end*(half-d)
-    box(0,2.178,at(cabDepth-.01),3.12,2.15,.1,trim.strips?trim.partition:ivory)
+    box(0,2.25,at(cabDepth-.01),3.12,2.3,.1,trim.strips?trim.partition:ivory)
     box(0,2.157,at(cabDepth+.056),.906,2.083,.05,steel)
     box(0,2.157,at(cabDepth+.086),.835,2.018,.024,0xd2cfc3)
     for(let j=0;j<8;j++)box(0,2.883+j*.021,at(cabDepth+.103),.57,.013,.012,edging)
     box(.318,2.04,at(cabDepth+.132),.107,.023,.078,steel)
-    box(0,3.167,at(cabDepth/2-.005),3.107,.12,cabDepth-.01,shadow)
-    box(0,3.02,at(.72),2.41,.2,1.44,shadow)
     box(0,1.06,at(cabDepth/2-.005),3.13,.114,cabDepth-.02,edging)
   }
   // Carry the luminaire colour through the city lighting at night.

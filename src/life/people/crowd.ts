@@ -3,7 +3,7 @@ import {dogs} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import {ease,type Form} from './body/clay.js'
-import {buildFigure,type Detail} from './body/figure.js'
+import {ANKLE,buildFigure,type Detail} from './body/figure.js'
 import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike,type Air} from './body/pose.js'
@@ -255,14 +255,22 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time)),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
-    if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
+    if(!person.aboard&&pose!=='sit'&&!person.sill){
+      const under=shade??=footShade()
+      under(standing(person),undefined,0,.026,0,0,0,0,.62,1,.62)
+      // Close by, each shoe darkens the ground it comes down on.
+      if(body.level)for(const {elements:e} of at.foot){
+        const near=1-(e[13]-y-ANKLE*look.height)/.13
+        if(near>.25)under(transform(null,e[12],y,e[14],0,yaw,0,1,1,1,ground),undefined,0,.028,-.055,0,0,0,.13*Math.min(1,near),1,.2*Math.min(1,near))
+      }
+    }
     if(person.cityBike==='pushing'){
       const base=standing(person).multiply(frame.makeTranslation(.47,0,-.12))
       ;(hireBike??=bicycles(part,true))(base,0xffc400,0)
     }else if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
-    if(person.routine)(props??=errands(part))(standing(person),person,time)
+    if(person.routine)(props??=errands(part))(standing(person),person,time,at.carry)
     if(person.dog)(dog??=dogs(part,shade??=footShade()))(standing(person),id,person.dog,distance,!person.speed,body.level===0)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)

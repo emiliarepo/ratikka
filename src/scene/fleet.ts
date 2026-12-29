@@ -118,7 +118,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
   return {...tram,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
     get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
 }
-export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
+export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false){
   if('cabView' in tram){
     const room=interior(tram.stock)
     if(view==='cab')return tram.cabView(eye,look)
@@ -136,11 +136,10 @@ export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=fal
   const car=tram.sections[idx].group
   if(view==='aisle')tmp.set(0,1.941,-.15)
   else tmp.copy(position.position)
-  if(cab)tmp.y+=lift
   if(turn&&cab)tmp.z*=-1
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
-  const pitch=view==='aisle'?-.09:cab?(isTrain(tram.stock)?-.187:-.087):-.055
-  bodyEye(eye,car,tmp,yaw+look.yaw,pitch+look.pitch-lift*1.35)
+  const pitch=view==='aisle'?-.09:cab?tram.driverEye.pitch:-.055
+  bodyEye(eye,car,tmp,yaw+look.yaw,pitch+look.pitch)
 }
 
 export class Fleet{

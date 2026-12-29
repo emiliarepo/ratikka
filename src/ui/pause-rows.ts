@@ -4,7 +4,7 @@ type PauseDisplay={kind:'shortcuts';touch:boolean}|{kind:'labeled'}
 type PauseRows=Readonly<{
   display:PauseDisplay
   changeTrip:boolean
-  choices?:Readonly<{seats:boolean;takeControls:boolean;bird:boolean}>
+  choices?:Readonly<{seats:boolean;takeControls:boolean;bird:boolean;day?:boolean}>
   diagram?:boolean
   home?:'plain'
 }>
@@ -21,6 +21,7 @@ export function pauseNavigation({display,changeTrip,choices,diagram,home}:PauseR
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
     (choices?.bird?'<div class="pair">'+row('bird','Bird','bird','G')+row('photo','Photo','lens','N')+'</div>':'')+
+    (choices?.day?row('day','A day in a minute','clock'):'')+
     (display.kind==='shortcuts'?row('notebook','Spotter’s notebook','notebook'):'')+
     row('help','Controls','key')+
     row('home',home==='plain'?'Return to menu':'Save and return to menu','alight')+

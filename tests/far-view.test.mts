@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import {BoxGeometry,Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Scene,Vector3} from 'three'
 import {freezeStaticSubtree,markStaticLayer,staticBoundsOf,staticLayerOf,syncStaticLayer} from '../web/render/gpu/still.js'
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {colour,number,pair} from '../web/render/gpu/nodes.js'
 import {FarGround,SQUARE,readLand,type Land} from '../web/town/ground/far-ground.js'
 import {SkylineSquares,readSkyline} from '../web/town/ground/skyline-squares.js'
 import {createScreen} from '../web/render/screen.js'
@@ -31,7 +31,7 @@ function skyline(tiles:Tiles){
     ...parts.map(p=>Buffer.from(p.trees.buffer)),...parts.map(p=>p.houses)]))).buffer
 }
 const unzipped=async(bytes:ArrayBuffer)=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
+const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
   {makeTile(items){planted.push(items);return new Group()}},true,new Set(),mobile)
 async function quietly(run:()=>Promise<void>){
   const {warn}=console
@@ -201,6 +201,19 @@ test('a slow skyline leaves the first view usable and appears where the player i
   await h.ready()
   h.pump(Infinity)
   assert.equal(h.root.children.length,1)
+})
+
+test('the skyline knows how far it stands without a gap',async()=>{
+  const h=distant(new SkylineSquares(new Set(['0_0','1_0']),async id=>id==='0_0'?
+    skyline({'1_0':{houses:[house('a',200)]},'4_0':{houses:[house('b',780)]}}):skyline({'8_0':{houses:[house('c',1540)]}})))
+  h.update(0,96,new Set(),1700)
+  assert.equal(h.reach,0,'nothing has loaded')
+  await h.ready()
+  const reached=[h.reach]
+  while(h.pump(Infinity,1))reached.push(h.reach)
+  assert.deepEqual(reached,[...reached].sort((a,b)=>a-b))
+  assert.equal(reached.length,4)
+  assert.ok(reached[0]<200&&reached[1]>300&&reached[1]<780&&reached[3]===1700,String(reached))
 })
 
 test('a damaged square leaves a gap without stopping the game or the lights',()=>quietly(async()=>{

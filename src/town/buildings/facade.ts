@@ -17,6 +17,7 @@ import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {ashlar,concrete,cut,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {HOME,SHOP,drapes,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
+import {burning,occupied} from '../../render/lit-windows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -82,12 +83,14 @@ export function glint(toSun:F,pixel:F){
   const close=one.sub(smoothstep(.05,.36,pixel)).toVar()
   return pow(toSun,mix(18,56,close)).mul(mix(.38,.92,close)).add(pow(toSun,150).mul(.95).mul(close))
 }
-interface Room {shop:Yes;office:Yes;room:F;glassID:F;night:F;trading:F}
-/** Which rooms burn a lamp, and how brightly. `night` is what a lamp counts for beside the street. */
-export function dressing({shop,office,room,glassID,night,trading}:Room){
-  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).toVar()
+interface Room {shop:Yes;office:Yes;room:F;glassID:F;night:F;trading:F;awake:V2}
+/** Which rooms burn a lamp, and how brightly. `night` is what a lamp counts for beside the street, and `awake` the share of
+ * homes and of offices where somebody is up. */
+export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
+  const on=select(shop,1,select(office,occupied(glassID,awake.y),burning(glassID,night,awake.x))).toVar()
+  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).mul(on).toVar()
   const lit=lamp.mul(night).mul(select(shop,trading,1)).mul(room.mul(.37).add(.42)).toVar()
-  return {lamp,lit}
+  return {lamp,lit,on}
 }
 
 /** The walls and roofs of ordinary houses. One shader draws them all.
@@ -199,7 +202,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const glass=select(shop,vec3(.05,.047,.04),vec3(.028,.03,.032)).mul(shelf.mul(.8).add(.6))
           const pane=inner.mul(one.sub(mullion)).toVar()
           const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.69,hash(cell.add(seed))).mul(.25))
-          glow.assign(reflected.mul(gloss).add(vec3(1,.82,.55).mul(lampShare(u,SHOP)).mul(lit)).mul(pane))
+          glow.assign(reflected.mul(gloss).add(vec3(1,.82,.55).mul(lampShare(u,SHOP).mul(u.shutter)).mul(lit)).mul(pane))
           wall.assign(mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane))
         })
       })
@@ -931,9 +934,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
           const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
           // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
-          const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(shop.or(office),SHOP,HOME)).toVar()
+          const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
           const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
-          const {lamp,lit}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop)})
+          const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
           const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
             own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
           const drape=(deep?mix(hung.share,.24,far):hung.share).toVar(),cloth=hung.paint.toVar()
@@ -958,7 +961,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const view=streetRoom(vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),ang.mul(select(ground,1,.54)),fullRow,cell.x,
               office.or(ground.and(historic.or(funz))),max(pixel.x,pixel.y),ground.not(),glassID)
             inside.assign(mix(view.day,inside,roomFade))
-            lamps.assign(mix(view.lamps.mul(lamplit),lamps,roomFade))
+            lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
           })
           lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),drape))
           const dust=grime(at,noise(metres.mul(vec2(6.1,9.7)).add(seed)),noise(vec2(metres.x.mul(17),metres.y.mul(.8)).add(glassID.mul(31)))).mul(one.sub(fade)).toVar()

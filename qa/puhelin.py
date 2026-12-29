@@ -43,11 +43,11 @@ with serve(ROOT/version) as url,sync_playwright() as pw:
               .filter(b=>b.getClientRects().length).every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)""")
             coords=js("""const T=await import('three'),{instruments}=await import('./vehicles/desk/parts.js')
               const section=s.fleet.player.sections[0],parts=instruments(section)
-              const body=section.group.children.find(o=>o.children.some(m=>m.name==='paint'))
+              const cab=section.group.getObjectByName('Cab interior')
               const ray=new T.Raycaster(),out=[]
               for(const part of parts.parts){
                 if(part.action!=='doors')continue
-                const v=part.bounds.getCenter(new T.Vector3()).applyMatrix4(body.matrixWorld).project(s.camera)
+                const v=part.bounds.getCenter(new T.Vector3()).applyMatrix4(cab.matrixWorld).project(s.camera)
                 ray.setFromCamera(v,s.camera)
                 const x=(v.x+1)*innerWidth/2,y=(1-v.y)*innerHeight/2
                 if(parts.pick(ray.ray)===part&&document.elementFromPoint(x,y)?.id==='world')out.push([x,y])

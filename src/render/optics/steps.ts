@@ -20,7 +20,7 @@ export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
-  towardsSun:number(),
+  towardsSun:number(),distantEnd:number(900),
   /** Is the air in the grid of mist.ts? */
   misty:number(),
   /** The size of a metre in the depth maps of the sun, for `softSun`. */
@@ -217,7 +217,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
-      const threshold=mix(mix(1.1,1.8,sky.clearDay),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
+      const threshold=mix(mix(1.1,1.8,sky.daylit),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
     const d=pixel.mul(vec2(1,-1))
@@ -289,20 +289,25 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return select(sea,.15,luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus())
   })
   const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
-    const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
+    const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
     If(film.greaterThan(0).and(aboard),()=>{
       const on=paneAt(p).toVar()
       glass.assign(on.z)
       If(cinema.wetGlass.greaterThan(0),()=>{
-        drop.assign(raindrops(on.xy,on.xy.fwidth()))
-        drop.z.mulAssign(glass.mul(cinema.wetGlass))
+        drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
+        drop.zw.mulAssign(glass)
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
-        const bend=smoothstep(.03,.85,drop.z)
-        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(bend).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
+        const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
+        // The film behind a blade pulls the street into fine lines.
+        bend.y.addAssign(drop.w.sub(.4).mul(drop.w).mul(.012))
+        uv.assign(clamp(place.sub(bend),pixel,one.sub(pixel)))
         // A bead beside the frame still looks out at the street.
-        If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+        If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{
+          uv.assign(clamp(place.sub(bend.mul(.3)),pixel,one.sub(pixel)))
+          If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+        })
       })
     })
     const fx=vec3(0).toVar()
@@ -318,7 +323,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
     const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     If(u.distant.greaterThan(0).and(z.lessThan(170).or(clouded)),()=>{
       sunny.assign(sunShare(p,z))
@@ -343,7 +348,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       near.divAssign(total)
       // On a clear day the grid of bounced light has most of this already.
-      const day=sky.clearDay,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
+      const day=sky.daylit,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)
       c.mulAssign(one.sub(min(mix(.72,.5,day),near.a.mul(mix(2.66,1.4,day))).mul(one.sub(max(direct,sunny)))))
       c.addAssign(near.rgb.mul(mix(2.25,.7,day)).mul(c).div(c.add(mix(.24,1,day))))
     })
@@ -361,7 +366,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
-      If(cinema.wetGlass.greaterThan(0),()=>{c.assign(beaded(c,drop))})
+      If(cinema.wetGlass.greaterThan(0),()=>{
+        // Lamps break up in the drops and shine through the film.
+        const lamps=look(picture('glow'),uv).rgb.mul(dusk).toVar()
+        c.addAssign(lamps.add(airTint.mul(.10)).mul(drop.w).mul(.55))
+        c.assign(beaded(c,drop,lamps.mul(1.3)))
+      })
       c.addAssign(glare(place,glass))
     })
     If(high.greaterThan(0),()=>{
