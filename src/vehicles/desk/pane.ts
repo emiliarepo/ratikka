@@ -1,10 +1,10 @@
-import {AddEquation,BufferGeometry,CustomBlending,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor,type Object3D} from 'three'
+import {AddEquation,BufferGeometry,CustomBlending,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,acos,atan,dot,exp,float,fwidth,length,max,min,mix,normalize,pow,reflect,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {openSky} from '../../render/gpu/lit.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
-import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {CabMaterial,aside,eye,hood,lamp,lampLight,pane,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
 
 const one=float(1)
@@ -82,11 +82,13 @@ function mirrored(view:V3):V3{
 
 const glass=Fn(()=>{
   const view=normalize(p.sub(eye)).toVar(),light=mirrored(view).toVar()
-  const bright=windowSun.mul(openSky).toVar()
-  If(bright.greaterThan(.02),()=>{
-    const seen:F=against(sun,view).toVar()
-    If(seen.greaterThan(.0005),()=>{light.addAssign(sunLight().mul(windowSun).mul(seen).mul(streetShade(eye)))})
-  }).Else(()=>{light.addAssign(lampLight().mul(against(lamp,view)).mul(.3))})
+  // The sun by day, and the nearest street lamp by night.
+  const day=step(.02,windowSun.mul(openSky)).toVar(),seen:F=against(mix(lamp,sun,day),view).toVar()
+  If(seen.greaterThan(.0005),()=>{
+    const direct=windowSun.toVar()
+    If(day.greaterThan(.5),()=>{direct.mulAssign(streetShade(eye))})
+    light.addAssign(mix(lampLight().mul(.3),sunLight().mul(direct),day).mul(seen))
+  })
   return light
 })
 
@@ -104,16 +106,9 @@ export function cabPane(opening:Opening){
   material.colorNode=glass()
   Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
     blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
-  const mesh=new Mesh(geometry,steady(material))
+  const mesh=new Mesh(geometry,steady(material,streetSun.edition))
   mesh.name='Cab pane'
   mesh.renderOrder=9500
   mesh.visible=false
   return mesh
-}
-let inside:Object3D|null=null
-/** Say which vehicle has the eye in its cab. Only there does the glass show what it mirrors. */
-export function lookThrough(car:Object3D|null){
-  if(car===inside)return
-  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o.name==='Cab pane')o.visible=on})
-  inside=car
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Arm} from './arm.js'
 import type {CabKit,Control} from './kit.js'
 
 export interface DeskSection {length:number,group:T.Object3D}
@@ -20,6 +21,7 @@ const v=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.
 export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
   readonly parts:Part[]
   private time?:number
+  private arm?:Arm
   constructor(geometry:T.BufferGeometry,material:T.Material,private readonly controls:CabKit['controls'],private readonly pane?:T.Mesh){
     super(geometry,material)
     if(pane)this.add(pane)
@@ -43,6 +45,13 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
     const position=this.attribute('position')
     bounds.makeEmpty()
     for(let i=from;i<to;i++)bounds.expandByPoint(v.fromBufferAttribute(position,i))
+  }
+  /** Whether the eye is in this cab. Only then are the glass and the arm of the driver drawn. */
+  look(inside:boolean){
+    const lever=this.parts.find(part=>part.grip)
+    if(inside&&lever?.grip&&!this.arm)this.add(this.arm=new Arm(this.material,lever,lever.grip))
+    if(inside&&lever)this.arm?.follow(lever.value)
+    for(const thing of [this.pane,this.arm])if(thing)thing.visible=inside
   }
   /** The other end of the tram. */
   twin(){
@@ -93,6 +102,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
       axis.fromArray(part.axis??[1,0,0])
       write('position',i=>v.fromArray(rest.position,i*3).sub(pivot).applyAxisAngle(axis,angle).add(pivot))
       write('normal',i=>v.fromArray(rest.normal,i*3).applyAxisAngle(axis,angle))
+      if(part.grip&&this.arm?.visible)this.arm.follow(value)
     }else if(part.travel){
       travel.fromArray(part.travel).multiplyScalar(value)
       write('position',i=>v.fromArray(rest.position,i*3).add(travel))
@@ -121,6 +131,14 @@ export class Cab extends T.Mesh<T.BufferGeometry,T.Material> {
       }
     }
   }
+}
+
+let inside:T.Object3D|null=null
+/** Say which vehicle has the eye in its cab. */
+export function lookThrough(car:T.Object3D|null){
+  if(car===inside)return
+  for(const [from,on] of [[inside,false],[car,true]] as const)from?.traverse(o=>{if(o instanceof Cab)o.look(on)})
+  inside=car
 }
 
 export function instruments(section:DeskSection){

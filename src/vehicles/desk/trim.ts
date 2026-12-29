@@ -7,7 +7,7 @@ import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {CabMaterial,beam,daylight,eye,lamp,lampLight,leaves,place,screenLight,shaded,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening} from './light.js'
 import {cabPane} from './pane.js'
-import {skyAt,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,STEEL,type CabKit} from './kit.js'
 import {legends} from './legends.js'
 import {Cab} from './parts.js'
@@ -70,5 +70,5 @@ export function cabMesh(kit:CabKit,opening:Opening){
     pane?.geometry.dispose()
     pane?.material.dispose()
   })
-  return new Cab(kit.build(),steady(material),kit.controls,pane)
+  return new Cab(kit.build(),steady(material,streetSun.edition),kit.controls,pane)
 }

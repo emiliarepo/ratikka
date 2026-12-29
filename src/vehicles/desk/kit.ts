@@ -10,7 +10,7 @@ export type Region=readonly [number,number,number,number]
 /** What a part of a cab is made of. The shader of `trim` reads the number. */
 export const GRAINED=0,SMOOTH=1,RUBBER=2,ENAMEL=3,STEEL=4,LAMP=5,CLOTH=6,SKIN=7,GLASS=8
 /** Vertices from one number up to another that move and light up together. */
-export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point}
+export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it. */grip?:Point}
 export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
@@ -41,14 +41,18 @@ export function cabKit(){
     draw()
     frames.pop()
   }
-  /** Draw on the right as given, and as in a mirror on the left. Print would read backwards. */
-  function both(draw:()=>void){
-    draw()
+  /** Draw the left as the right. Print would read backwards. */
+  function mirror(draw:()=>void){
     frames.push(new T.Matrix4().makeScale(-1,1,1).premultiply(frames[frames.length-1]))
     mirrored=!mirrored
     draw()
     mirrored=!mirrored
     frames.pop()
+  }
+  /** Draw on the right as given, and as in a mirror on the left. */
+  function both(draw:()=>void){
+    draw()
+    mirror(draw)
   }
   function face(a:number,b:number,c:number){
     if(mirrored)index.push(a,c,b)
@@ -111,12 +115,12 @@ export function cabKit(){
     face(a,a+2,a+3)
   }
   /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way. */
-  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number}|{travel:Point},draw:()=>void){
+  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point}|{travel:Point},draw:()=>void){
     const from=count()
     draw()
     const frame=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(frame).toArray()
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(frame).multiplyScalar(Math.hypot(...way)).toArray()
-    controls.push({action,from,to:count(),...'pivot' in motion?{pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing}:{travel:turned(motion.travel)}})
+    controls.push({action,from,to:count(),...'pivot' in motion?{pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
   }
   function build(){
     const g=new T.BufferGeometry()
@@ -128,5 +132,5 @@ export function cabKit(){
     g.computeVertexNormals()
     return g
   }
-  return {use,on,both,sheet,turned,slab,block,tube,print,control,controls,build}
+  return {use,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,build}
 }

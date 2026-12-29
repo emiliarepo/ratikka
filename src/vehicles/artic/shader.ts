@@ -37,7 +37,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
   const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
-    sum.assign(vec3(.064,.103,.119).add(paneLight))
+    sum.assign(mix(vec3(tones.horizon).mul(.15),vec3(.064,.103,.119),step(1,abs(place.x))).add(paneLight))
     a.assign(.14)
   }).Else(()=>{
     const rim=pow(one.sub(clamp(facing,0,1)),3).toVar()

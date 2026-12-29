@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,cameraPosition,dot,float,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
-import {cabGlow} from '../../render/gpu/lamplight.js'
+import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple} from '../../render/gpu/nodes.js'
 import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -11,6 +11,7 @@ export type V3=Node<'vec3'>
 const one=float(1)
 /** How much day there is in the sky, from 0 at night to 1. */
 export const skyLight=smoothstep(.04,.44,tones.skyMid.b)
+const lampColour=vec3(1,.78,.52),dusk=one.sub(smoothstep(.17,.36,windowSun.mul(openSky)))
 /** The openings of a cab, in metres from its tip: the windscreen leans back by `rake` and bows by `bow` towards its ends. */
 export interface Opening {rake:number;bow:number;width:number;foot:number;top:number;side:number
   /** Half the width of the hood over the screens, its height and its depth, and how far its middle is to the right. */
@@ -79,18 +80,18 @@ export function daylight(from:V3,n:V3){
   const front=opening(vec3(0,rim.x.add(rim.y).mul(.5),pane.x.mul(.95)),2.2)
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
-  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight))
+  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
   const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
-  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(.1)).mul(mix(.05,1,openSky))
+  return mix(street,above,up).mul(front.mul(3.9).add(sides.mul(2.1)).add(.1)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
 }
 /** The screens light what is near them, most of all at night. */
 export function screenLight(from:V3,n:V3){
   const way=vec3(from.x.clamp(aside.sub(hood.x),aside.add(hood.x)),1.47,.79).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()
   return vec3(.0031,.0035,.004).mul(dot(n,ray).max(0)).mul(dot(ray,vec3(0,-.456,-.89)).max(0)).div(far.add(.012))
 }
-export const lampLight=()=>vec3(3.4,2.05,1.02).mul(cabGlow.w.min(1)).mul(one.sub(smoothstep(.17,.36,windowSun)))
+export const lampLight=()=>lampColour.mul(cabGlow.w.mul(1.25).min(4)).mul(dusk)
 /** Times `windowSun`, where the street lets the sun through. */
 export const sunLight=()=>vec3(6.4,4.9,3.1).mul(openSky)
 /** Houses, masts and trees shade the desk too. Two metres towards the sun a ray has left the vehicle. */

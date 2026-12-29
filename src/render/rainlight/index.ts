@@ -156,8 +156,12 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
   function update(ctx:Frame,quality:Level['rainlight']=1,defer=false,pedestrians?:readonly T.Object3D[]){
     tick++
     windowSun.value=sky.u.sunBright.value*(1-sky.u.mist.value)
-    const {shadow}=sky.sun,depth=shadow.map?.depthTexture,known=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
-    streetSun.map.value=known?depth:noShadow
+    const {shadow}=sky.sun,depth=shadow.map?.depthTexture
+    // A cab is drawn before the shadows of its picture, so it must leave a map alone that this picture will make anew.
+    const known=display.shadowMap.enabled&&!display.shadowMap.needsUpdate&&shadow.intensity>0&&shadow.map?.width===shadow.mapSize.x&&depth?.compareFunction!=null
+    const map=known?depth:noShadow
+    if(map!==streetSun.map.value)streetSun.edition.value++
+    streetSun.map.value=map
     streetSun.clip.value=shadow.matrix
     streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)

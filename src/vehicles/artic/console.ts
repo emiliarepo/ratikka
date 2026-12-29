@@ -43,7 +43,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.use(BLACK,GRAINED)
     kit.print(0,0,.032,.1,.0006,legend.scale)
   })
-  kit.on(desk.place(-.612,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.125)),.1)
+  kit.on(desk.place(-.612,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125]},()=>lever(kit,.125)),.1)
   kit.on([-.88,1.36,.6],0,()=>cup(kit),.7)
   // The shift card lies on the ledge below the screens.
   kit.on([-.24,1.3425,.907],-Math.PI/2+.1,()=>{

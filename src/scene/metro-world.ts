@@ -28,7 +28,8 @@ import {createExchange} from '../life/metro-exchange/index.js'
 import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
 import {M300_WIDTH} from '../vehicles/m300/geometry.js'
-import {lookThrough} from '../vehicles/desk/pane.js'
+import {tunnelLamps} from '../render/gpu/lamplight.js'
+import {lookThrough} from '../vehicles/desk/parts.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
 import {MetroJourney} from '../travel/metro/journey.js'
@@ -409,6 +410,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     network.roof=1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     shade=1-light
+    if(own&&view==='cab'){
+      const s=own.frame.s+42,{tx,tz}=j.route.pose(s)
+      tunnelLamps(s,tx,tz,light)
+    }
     for(const car of near)if(car===own)fleet.darken(car,trains==='high'&&view==='saloon'?1-light:0)
       else car.model.saloonLight(0)
     stations.animate(j.clock)

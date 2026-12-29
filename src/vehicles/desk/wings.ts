@@ -22,7 +22,7 @@ export function wings(kit:CabKit,{on,place,aside,width}:Bench){
   on(-.835,.22,()=>knob(kit,-.7))
   if(width>1.05)on(-.95,.5,()=>handset(kit,[-.05,-.05,-.02]))
   // The right wing has the controller, the direction and the emergency brake.
-  kit.on(place(.65,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35},()=>lever(kit,.13)),-.1)
+  kit.on(place(.65,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.13]},()=>lever(kit,.13)),-.1)
   on(.59,.5,()=>{
     kit.use(BLACK,GRAINED)
     kit.print(0,0,.032,.1,.0006,legend.scale)
