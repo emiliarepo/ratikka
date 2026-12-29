@@ -92,8 +92,8 @@ python3 scripts/sync_city_r2.py --prepared-v3 .local/regional-v3
 ```
 
 Both commands must print
-`d26b435347f473330814302ae0c31ca260e4cac8d019515f0109562de5f527cb`
-for the 28 December candidate. The first copies only public files, compares
+`8989dc353ae55e235a2b5cd121e049d09e97cb515620ee47dcc69192d1cce22b`
+for the 29 December candidate. The first copies only public files, compares
 all compact tiles byte for byte and decodes each with the client. The second
 rechecks every file against the inventory and rejects staged symlinks.
 Neither command needs credentials. For staging after qualification, repeat the V3 check with `--upload "$REV"` and the R2 credentials below. Only the exact reviewed digest is accepted. The uploader writes the inventory last.

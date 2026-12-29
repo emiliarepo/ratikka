@@ -343,3 +343,33 @@ def test_a_low_mound_between_two_streets_goes_and_a_terrace_stays(lay, height, s
     assert (at(h, 0, 0) > 6+height-.3) == stays
     if not stays:
         assert at(h, 0, 0) == pytest.approx(6, abs=.15)
+
+
+def test_street_blend_starts_each_point_with_its_own_samples():
+    # A single section gets its full height even beside a point with several contributors.
+    level = graded_streets.blend(np.array([101., 100., 100.4, 12., 98.]),
+                                  np.array([1., 1., .25, 0., 1.]), np.array([0, 1, 4]))
+    np.testing.assert_allclose(level, [101., 100.08, 98.])
+
+
+def test_street_drop_stops_before_writing(lay, monkeypatch):
+    fit = graded_streets.fit
+
+    def drop(*args):
+        cells, h, *rest = fit(*args)
+        h[cells == R*len(AXIS)+R] = 1.04
+        return cells, h, *rest
+
+    monkeypatch.setattr(graded_streets, 'fit', drop)
+
+    def surveys(shape, transform):
+        assert shape == (1, 1)
+        return np.full(shape, 101.38), np.full(shape, 101.77)
+
+    monkeypatch.setattr(terrain, 'surveys', surveys)
+    with pytest.raises(ValueError, match='street.*0, 0.*1.04.*101.38.*101.77'):
+        lay(101.3, STREET)
+    # A newer survey can show a cutting still missing from the older one.
+    monkeypatch.setattr(terrain, 'surveys', lambda shape, transform: (np.full(shape, 101.), np.ones(shape)))
+    h, _ = lay(101.3, STREET)
+    assert at(h, 0, 0) == pytest.approx(1.04)

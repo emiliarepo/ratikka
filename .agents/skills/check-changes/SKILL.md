@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A reused railway bridge keeps the street below it open | `tests/test_rail_passages.py` checks the lower street, the high bank and the track bed beyond the span. `tests/test_retaining_stage.py` checks the last step onto the bridge under a higher road. |
 | Quay paths stay dry across tile edges | `tests/test_retaining_stage.py` checks both packed edges and leaves steps and a raised path alone. `tests/test_relief.py` keeps natural shores unchanged. |
 | An earlier crossing replaces the tram check but leaves its later turn granted | `tests/crossing-order-protocol.test.mts` delays a driver between two tram decisions, then checks the moving tram’s path and the other driver’s progress. |
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
@@ -216,7 +217,11 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Paving covers the stairs although the walk succeeds | `tests/ring-ways.test.mts` checks the fitted ground across both Huopalahti flights and between them. The station ground test checks for gaps at the top and retaining edges inside the turn. |
 | The tram stop wall stripe dips with the ceiling, and the platform covers the last steps | `tests/jokeri-sites.test.mts` checks the stripe under a change in roof height. `tests/ring-ways.test.mts` walks both central stairs and the two approaches to the street at Huopalahti in both directions. |
 | A short climb at a station exit is too steep for a ramp | `tests/coast-stations.test.mts` checks the grade of each ramp. Walk the west stairs and cycle path both ways at 15 and 60 Hz with `tests/ring-ways.test.mts` and the client. |
+| A short return disappears at a corner or leaves a tooth in the pavement | `tests/test_retaining.py` checks both directions, missing survey data, an ordinary wall and new peaks and dips. Walk both sides and both approaches to any stair beside the wall. |
 | A hillside buries windows or the only usable door | `tests/openings.test.mts` checks a rising street above a courtyard, an unchanged level wall and a landing wide enough for a single door. Compare usable thresholds by bay in the packed city. |
 | A balcony test expects rails across doors buried in a hillside | `tests/balconies.test.mts` checks the same ground height for the doors and their rails, with a second case where the ground covers every opening. |
+| A wall stretches paving across the drop or carries a rail above nearly level ground | `tests/test_retaining.py` checks the area on each side and the height held at the face. `tests/tiles.test.mts` compares the walk with the rendered cut at all three detail levels. The street scan draws the replacement faces too. |
 | A tree on a sett separator vanishes because the cell centre is on a cycleway | `tests/test_city_quality_surfaces.py` checks the surveyed trunk before rounding, both texture resolutions, the 30 cm margin and a generated tree at the same verge. |
 | Dark expansion joints cross stone tram beds like sleepers | `tests/roads.test.mts` compares the same rail section on stone, cast paving and grass. |
+| A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |
+| A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |

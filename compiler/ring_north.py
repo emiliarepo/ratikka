@@ -315,6 +315,9 @@ def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
     samples = np.vstack(branches)
     tree = cKDTree(samples[:, ::2])
     viaducts = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(5) for span in spans if span.get('viaduct')]
+    # extend reuses existing spans instead of adding a viaduct. Keep the street below
+    # those spans too, but still cut away high ground at their approaches.
+    existing = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(5) for span in spans if span.get('id')]
     cells = set()
     for dx in (-8, 8):
         for dz in (-8, 8):
@@ -334,8 +337,12 @@ def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
         distance, idx = tree.query(np.stack((x,z), axis=-1), distance_upper_bound=8)
         target = samples[idx.clip(max=len(samples)-1), 1]-.385
         weight = np.clip((REACH-distance)/4, 0, 1)*np.clip((-3480-z)/8, 0, 1)
+        tile_box = sh.box(x.min(), z.min(), x.max(), z.max())
+        for deck in existing:
+            if deck.intersects(tile_box):
+                weight[sh.contains_xy(deck, x, z) & (h < target)] = 0
         for deck in viaducts:
-            if deck.intersects(sh.box(x.min(), z.min(), x.max(), z.max())):
+            if deck.intersects(tile_box):
                 weight[sh.contains_xy(deck, x, z)] = 0
         keep_cover(tunnels, x, z, h, weight)
         h += weight*(target-h)

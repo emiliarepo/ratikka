@@ -92,6 +92,8 @@ python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
 python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
 ```
 
+The `8989dc35` package kept seven western tiles from `d26b4353` because fitting paths to the ground cut pits up to 100 m deep.
+
 The `d26b4353` package used the in-build restoration passes and kept one tile from `99ebf5af`. Levelling the parking aisle at Malminkartano left a 2.32 m step on the adjoining driveway. For this package only, `tiles/-23_-50.rc` and its inventory hash came from the released city. All eight neighbouring tiles matched the release. Both centre walks passed again, and all 19,262 tiles met at their edges.
 
 ### Lay only the ground of the whole region
@@ -109,6 +111,8 @@ With `--streets .local/streets.bin` the first run stops when the streets are sol
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
 ## The regional city
+
+Before switching to the first map with yard stairs, release the client that accepts a wall and a stair way as the two sources (`w…`, `w…`). Version 3.4.0 rejects the entire tile when the first source is a wall. Keep its map available to older clients. The new reader also accepts the existing municipal stair and way pairs (`s…`, `w…`).
 
 The published city covers the whole Metro, the Ring Rail loop, the coast line to Kauklahti, the main line north and long-distance trains. It starts from the central list followed by `,15`.
 

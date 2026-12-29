@@ -108,25 +108,31 @@ def survey_weight(x):
     return (.22+.63*smooth((x-3100)/650)).astype('float32')
 
 
-def dem(ways, sea):
-    """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
-    old streets and prefer the newer model on rapidly developing Laajasalo."""
-    mml = np.full(GRID,np.nan,dtype='float32')
+def surveys(shape, transform):
+    """Both elevation surveys on a whole lattice or a small window of it."""
+    mml = np.full(shape,np.nan,dtype='float32')
     from .geo import FULL,JOKERI
     sheets = (read(GEODATA/'manifest.json')['dem'] if JOKERI else
               [f'nls/2m/L4133{t}.tif' for t in ('ABCDEFGH' if FULL else 'ABCDEF')])
     for sheet in sheets:
         with rasterio.open(CACHE/sheet) as src:
-            reproject(rasterio.band(src,1),mml,dst_transform=PROJECTED,dst_crs=3879,
+            reproject(rasterio.band(src,1),mml,dst_transform=transform,dst_crs=3879,
                       resampling=Resampling.bilinear,init_dest_nodata=False,num_threads=2)
     if not np.all(np.isfinite(mml)):
         raise ValueError(f'{np.count_nonzero(~np.isfinite(mml))} missing MML elevations')
     with rasterio.open(GEODATA/'helsinki/raw/terrain.tif') as src:
-        city = np.zeros(GRID,dtype=np.float32)
-        reproject(rasterio.band(src,1),city,dst_transform=PROJECTED,dst_crs=3879,
+        city = np.zeros(shape,dtype=np.float32)
+        reproject(rasterio.band(src,1),city,dst_transform=transform,dst_crs=3879,
                   resampling=Resampling.bilinear,num_threads=2)
         missing = (city<-100) | ~np.isfinite(city)
         city[missing] = mml[missing]
+    return city, mml
+
+
+def dem(ways, sea):
+    """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
+    old streets and prefer the newer model on rapidly developing Laajasalo."""
+    city, mml = surveys(GRID, PROJECTED)
     repair_outliers(city, mml)
     city = apply_lidar_1m(city)
     from .ajotie import hallituskatu
