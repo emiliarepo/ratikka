@@ -133,11 +133,12 @@ export function flanks(kit:CabKit,{at,panes,side,top,floor}:Nose,back:number,ink
     }),.011,6)
   })
 }
-/** The edge of the roof, and a blind that is pulled down a hand's breadth. A phone leaves both out for the sky. */
+/** The edge of the roof, and a blind that is pulled down a hand's breadth. A phone ends its picture at the
+ * glass, so it has no blind, and an edge only where the windscreen is so low that a phone held sideways sees over it. */
 export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceiling=top+.034){
-  if(initialLevel.compact)return
-  const n=16,edge=panes[0]
-  const rows=[[top-.035,.012,.5],[top-.03,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
+  if(initialLevel.compact&&top-driverSeat.y>.55)return
+  const n=16,edge=panes[0],lip=initialLevel.compact?0:.035
+  const rows=[[top-lip,.012,.5],[top-lip+.005,.03,.9],[top+.012,.052,1],[top+.028,.09,.9],[Math.min(top+.05,ceiling-.012),.2,.8],[ceiling-.012,.27,.8],[ceiling,.285,.7],[ceiling,back,.6]]
   kit.use(ink,GRAINED)
   kit.sheet(n+1,rows.length,(i,j)=>{
     const [y,off,shade]=rows[j],[x,,z]=at((i/n*2-1)*(edge+.05),y)
@@ -145,9 +146,10 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   })
   kit.use(SEAL,RUBBER)
   kit.tube(Array.from({length:9},(_,i)=>{
-    const [x,y,z]=at((i/8*2-1)*edge,top-.032)
+    const [x,y,z]=at((i/8*2-1)*edge,top-lip+.003)
     return [x,y,z+.014]
   }),.011,6,2)
+  if(initialLevel.compact)return
   // Below a low window frame the blind stays up.
   const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)

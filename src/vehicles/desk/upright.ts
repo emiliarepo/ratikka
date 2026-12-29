@@ -8,7 +8,7 @@ export type Sight=readonly [half:number,up:number,glass:number]
 export const sights:Record<Stock|MetroStock,Sight>={
   x54:[.45,.67,.98],x34:[.45,.74,1.02],valmet:[.35,.47,.8],sparakoff:[.41,.54,1.4],
   sm2:[.41,.47,1.37],sm4:[.5,.66,.72],sm5:[.5,.74,1.04],sm7:[.5,.76,1.04],
-  M100:[.48,.5,1],M200:[.48,.29,1.34],M300:[.48,.67,1.12]
+  M100:[.48,.5,1.05],M200:[.48,.29,1.34],M300:[.48,.67,1.12]
 }
 const down=driverSeat.y-panel.y,ahead=driverSeat.z-panel.z,degrees=180/Math.PI
 /** The view from a cab in a picture taller than wide. The eye rises, moves back over the headrest
