@@ -18,6 +18,8 @@ const PAUSE=5
 /** Milliseconds of a frame for shapes that leave. A street has a hundred, and all at once they stop a phone for a moment. */
 const LEAVE=2
 
+interface Eye {matrixWorld:{elements:ArrayLike<number>}}
+
 /** What a phone has built ahead or once passed would stay on its graphics card
  * until the city lets go of it, and phones close a page that takes too much. This
  * takes shapes off the card that have not been drawn for a while. The numbers stay
@@ -36,9 +38,13 @@ export class Idle {
   private hurry=0
   constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void,private readonly now=()=>performance.now()){}
 
-  /** These are drawn or made ready now. Shadows and mirrors have an eye of their own and give none. */
-  drawn(list:readonly {geometry:BufferGeometry}[],eye?:{matrixWorld:{elements:ArrayLike<number>}}){
-    if(eye){
+  /** The player's camera. Only this one tells where the player is. Mirrors have another, and the one that puts the finished
+   * picture on the screen stands in the middle of the map. */
+  eye:Eye|undefined
+
+  /** These are drawn or made ready now. */
+  drawn(list:readonly {geometry:BufferGeometry}[],eye?:Eye){
+    if(eye&&eye===this.eye){
       this.x=eye.matrixWorld.elements[12]
       this.z=eye.matrixWorld.elements[14]
     }
