@@ -4,10 +4,11 @@ import {paintedWalls,type PaintedWall} from '../index.js'
 import {streetRows,type StreetRow} from '../shopfronts/model.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {finite} from '../../../core/rc.js'
-import {sashFlag} from '../stone/survey.js'
+import {measured} from '../stone/survey.js'
 import type {Finish} from './dress.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Instance} from './place.js'
+import type {Fitter} from './units.js'
 
 /** A round tube: the matrix stretches a cylinder one metre wide and high. */
 export type Tubes=Instance[]
@@ -36,7 +37,7 @@ function tube(tubes:Tubes,a:Point,b:Point,radius:number,color:number){
 export function drained(b:Building,styled?:{finish:Finish & {kind?:string;postwar?:boolean};roof?:unknown}){
   const {year,ratu,landmark,base,top}=b
   if(landmark||!(Number(top)-Number(base)>3.4))return false
-  if(finite(ratu)&&sashFlag({ratu,year:finite(year)?year:null,landmark:null})===2)return false
+  if(finite(ratu)&&measured({ratu,year:finite(year)?year:null,landmark:null}))return false
   if(!styled)return OLD.has(b.kind)||finite(year)&&year>0&&year<1960
   const {type,kind,postwar}=styled.finish
   return type!=='outbuilding'&&(!!styled.roof||type==='block'&&kind==='apartment'&&!postwar)
@@ -75,7 +76,7 @@ function shopHere(rows:readonly StreetRow[],x:number,z:number){
  * balconies and gateways, because only a whole strip of plain wall carries one. `placed` holds those of the tile,
  * so that two houses in a row do not hang their pipes side by side. `from` is where the trim of this house starts. */
 export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fronts:unknown,
-  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][],compact=false){
+  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][],compact=false,fitter?:Fitter){
   const cx=tile.x+96,cz=tile.z+96
   const tone=[zinc,black,brown,zinc,cream,zinc,black][b.seed%7]
   if(roof&&!compact)gutters(roof.shape,cx,cz,tone,tubes)
@@ -101,6 +102,21 @@ export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fr
       }
       // Pitched roofs reach out past the wall, so the pipe bends back under them.
       const reach=roof?Math.max(OUT,roof.overhang-.02):OUT,bend=roof?top-.3-reach*.5:top-.12
+      if(fitter){
+        const {fit}=fitter,part=(name:string,y:number,high:number,range:number)=>fit(name,[x,y,z,dx,dz],[1,high],{reach:range,coat:tone,round:true})
+        const street=levels>2,joint=low+(street?1.6:.34),head=roof?bend:top-.4,n=Math.max(1,Math.round((head-joint)/3.1))
+        const foot=part(street?'shoe':'foot',low,street?1.6:.34,36)
+        if(street)tube(foot,at(OUT,low+.24),at(OUT,joint),RADIUS+.012,iron)
+        tube(foot,at(OUT,low+.26),at(OUT+.17,low+.1),RADIUS+(street?.012:0),street?iron:tone)
+        for(let i=0;i<n;i++){
+          const from=joint+(head-joint)*i/n,to=joint+(head-joint)*(i+1)/n,length=part('pipe',from,to-from,30)
+          tube(length,at(OUT,from),at(OUT,to),RADIUS,tone)
+          tube(length,at(OUT,from+.4),at(OUT,from+.45),RADIUS+.022,tone)
+        }
+        if(roof)tube(tubes,at(reach,top-.02),at(OUT,bend),RADIUS,tone)
+        else tube(part('hopper',top-.4,.33,36),at(OUT,top-.36),at(OUT,top-.1),.1,tone)
+        continue
+      }
       if(roof)tube(tubes,at(reach,top-.02),at(OUT,bend),RADIUS,tone)
       else tube(tubes,at(OUT,top-.36),at(OUT,top-.1),.1,tone)
       // The lowest part is iron on a street, where cars and ploughs pass.

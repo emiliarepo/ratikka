@@ -5,6 +5,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
 import {initialLevel} from '../../../render/levels.js'
+import {modelled} from '../../../render/models.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
 import {survey,type SurveyBuilding} from './survey.js'
@@ -36,7 +37,7 @@ function surveyed(value:Building):value is KivitaloBuilding {
 const brass=0xbb9258,iron=0x32383b,granite=0x716860,cream=0xede4cf
 // Phones draw no shadow under a sill, so its underside is painted dark there.
 const zinc=initialLevel.compact?iron:0x848b8d,dark=initialLevel.compact?.34:.74
-const sides=[-1,1]
+const sides=[-1,1],models=modelled()
 
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
 // one unit cube and a single material, including sloping and splayed pieces.
@@ -173,6 +174,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     const floor=y0+h*j,sill=floor+.225*h,head=floor+h*(classic?(style===3?.812:.777):jugend?.824:office?.871:.766)
     if(head>H-.09||sill-.23<cap)continue
     if(!admitted[j])continue
+    // Windows with models bring their own trim.
+    if(models&&!(oriel&&j<endFloor))continue
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){

@@ -155,8 +155,9 @@ def arc(centre, radius, start, end, steps):
 
 
 #: What a face is made of. The game has a paint for each name.
-NAMES = ('plaster', 'wood', 'sheet', 'outer', 'inner', 'white', 'cloth', 'leaf', 'pot', 'iron', 'putty', 'room', 'glow', 'door', 'brass', 'stone')
-PLASTER, WOOD, METAL, OUTER, INNER, WHITE, CLOTH, LEAF, POT, IRON, PUTTY, ROOM, GLOW, DOOR, BRASS, STONE = range(16)
+NAMES = ('plaster', 'wood', 'sheet', 'outer', 'inner', 'white', 'cloth', 'leaf', 'pot', 'iron', 'putty', 'room', 'glow', 'door', 'brass', 'stone', 'bulb',
+         'frame', 'oak', 'linen', 'ink', 'cream', 'red', 'teal', 'goods', 'canvas')
+PLASTER, WOOD, METAL, OUTER, INNER, WHITE, CLOTH, LEAF, POT, IRON, PUTTY, ROOM, GLOW, DOOR, BRASS, STONE, BULB, FRAME, OAK, LINEN, INK, CREAM, RED, TEAL, GOODS, CANVAS = range(26)
 
 
 def solid(shape, wanted):

@@ -5,6 +5,7 @@ import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
 import {clearance,frame,LAMP,type Instance} from './place.js'
 import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
+import {ageOf,doorPaint,type Fitter} from './units.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
@@ -14,8 +15,8 @@ const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
 
 /** Steps, surrounds and canopies at the street doors of a house, and the frames, gates and lamps of its gateways.
  * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
-export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number,plates?:Plate[]){
-  const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind)
+export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number,plates?:Plate[],fitter?:Fitter){
+  const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind),age=fitter&&typeof b.kind==='string'?ageOf(b.kind,typeof b.year==='number'?b.year:null):undefined
   for(const {ceiling,mouths,length} of gateways(b.tri,b.base)){
     // One gate for each passage, at the end on the street.
     const score=mouths.map(front),best=Math.max(...score),street=best<2?-1:score.indexOf(best)
@@ -48,10 +49,19 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
         plates.push([x+dx*u-dz*.092,y,z+dz*u+dx*.092,dx,dz,number])
       }
     }
+    if(fitter&&age){
+      if(w>1.2&&top-bottom>1.9&&top-bottom<3.4)fitter.fit('door-'+age,[x,bottom,z,dx,dz],[w,top-bottom],{coat:doorPaint(b.seed),trim:stone,bay:[0,0,b.seed%251,wall.room],opening:'square'})
+      const side=w/2+(old?.52:.3),pole=-(w/2+(old?.6:.4)),low=ground+2.75
+      if(wall.covers((left+right)/2+pole-.1,(left+right)/2+pole+.1,low-.1,low+.2))fitter.fit('flag',[x+dx*pole,low,z+dz*pole,dx,dz],[1,1],{reach:16})
+      if(old&&!wall.covers(left-.24,right+.24,bottom+.1,top+.42))continue
+      frame(fitter.fit('lamp-'+(age==='jugend'?age:old?'classic':'functional'),[x+dx*side,top-.24,z+dz*side,dx,dz],[1,1],{reach:36}),x,z,dx,dz)(side,top-.35,.1,.14,.24,.16,LAMP)
+    }
     if(old){
       // A stone surround with a small ledge above.
       const foot=Math.min(bottom,ground),tall=top+.12-foot
       if(!wall.covers(left-.24,right+.24,bottom+.1,top+.42))continue
+      const parts=fitter&&age&&w>1.2?fitter.fit(age==='jugend'?'surround-jugend':'surround-classic',[x,foot,z,dx,dz],[w,top-foot],{reach:40,trim:stone,deep:1.3}):solids
+      const box=frame(parts,x,z,dx,dz)
       for(const side of [-1,1])box(side*(w/2+.12),foot+tall/2,.05,.22,tall,.12,stone)
       box(0,top+.18,.06,w+.5,.2,.14,stone)
       box(0,top+.31,.12,w+.66,.07,.26,stone)
@@ -59,7 +69,7 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
       box(0,top+.2,.5,w+.5,.09,1,sheet)
       box(0,top+.145,.5,w+.4,.03,.9,concrete)
     }
-    box(w/2+.3,top-.35,.1,.14,.24,.16,LAMP)
+    if(!fitter||!age)box(w/2+.3,top-.35,.1,.14,.24,.16,LAMP)
   }
 
   function outside({x,z,dx,dz}:Mouth,d=1.2){return localSurface(tile,cx+x-dz*d,cz+z+dx*d)}

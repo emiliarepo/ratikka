@@ -1,16 +1,17 @@
 import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,dot,float,fract,fwidth,int,ivec2,floor,length,max,mix,normalWorldGeometry,normalize,positionGeometry,positionWorld,
+import {Fn,If,abs,attribute,cameraPosition,dot,float,fract,fwidth,int,ivec2,floor,length,max,min,mix,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,
   referenceAttribute,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
-import type {SkyUniforms} from '../../../render/weather.js'
+import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {dressing,glint,masonryLight} from '../facade.js'
-import {HOME,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
+import {HOME,SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
 import {plaster,type Grains} from '../masonry.js'
+import {shopMirror} from '../shopfronts/pane.js'
 import {streetRoom} from '../shopfronts/room.js'
 
 type F=Node<'float'>
@@ -20,7 +21,7 @@ type V4=Node<'vec4'>
 const one=float(1)
 
 /** Metres from the camera within which a window is a model. The shader of the wall paints the others. */
-export const REACH=25
+export const REACH=45
 /** How the numbers of one window reach the shaders, four at a time. */
 export const LANES=['grow','bay','coat','trim'] as const
 export type Lane=typeof LANES[number]
@@ -32,18 +33,32 @@ export function lanes(geometry:BufferGeometry,room:number){
 }
 const lane=(name:Lane)=>attribute<'vec4'>(name,'vec4')
 
+/** Where a simple shape is that stands for a model: gone while the camera is close, except for its shadow. That lies a little
+ * inside the model, which would be dark otherwise. `stand` has the middle of the part and its reach, negative for round shapes. */
+export function yields(ready:F,camera:V3){
+  const stand=attribute<'vec4'>('stand','vec4'),matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+  const side=(i:number)=>length((matrix as unknown as {element(i:number):V4}).element(i).xyz)
+  const size=vec3(side(0),side(1),side(2)),smaller=min(vec3(.05).div(size),.3).oneMinus()
+  const back=vec3(0,0,step(0,stand.w).mul(-.03).div(size.z))
+  return {positionNode:select(ready.greaterThan(0).and(length(camera.sub(stand.xyz)).lessThan(abs(stand.w))),stand.xyz,positionLocal),
+    castShadowPositionNode:matrix.mul(vec4(positionGeometry.mul(smaller).add(back),1)).xyz}
+}
+
 /** What each material of the model is made of: its colour, and how rough and how much of a metal it is.
  * Colours of 0 come from the house. */
 const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:number]>>={
   plaster:[0,0,0,.9],wood:[0,0,0,.42],putty:[0,0,0,.62],sheet:[.36,.39,.41,.42],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
-  leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],door:[.13,.055,.022,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
+  leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],bulb:[1,.74,.42,.5],
+  frame:[0,0,0,.3],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
 }
 /** What stands behind the glass, where little of the day arrives and the lamp of the room does. */
 const INDOORS:ReadonlySet<string>=new Set(['white','cloth','leaf','pot','glow'])
-const COAT:ReadonlySet<string>=new Set(['wood','putty'])
+const COAT:ReadonlySet<string>=new Set(['wood','putty','door','frame'])
+/** What has the second colour of its unit. */
+const TRIM:ReadonlySet<string>=new Set(['plaster','goods','canvas'])
 
-/** `camera` is where the parts were chosen for. */
-export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[]){
+/** `camera` is where the parts were chosen for. `shut` is the share of shops that are closed, for the fronts of shops. */
+export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],shut?:F){
   const seen=texture(grains),grit:Grains=p=>seen.sample(p.div(256)) as unknown as V4
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
@@ -68,9 +83,11 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
-  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(only('plaster'),trim,select(only('cloth'),vec3(1,.96,.86).mul(lane('coat').a),row.rgb)))) as unknown as V3
-  const flags=varying(vec4(select(is(INDOORS),1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,0))) as unknown as V4
-  const finish=varying(vec2(row.a,select(only('sheet'),.55,select(only('brass'),.9,select(only('iron'),.3,0))))) as unknown as V2
+  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),vec3(1,.96,.86).mul(lane('coat').a),row.rgb)))) as unknown as V3
+  // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane.
+  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(.3)) as unknown as F
+  const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
+  const finish=varying(vec2(row.a,select(only('sheet'),.55,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))))) as unknown as V2
   const open=varying(baked.xy) as unknown as V2,n=normalWorldGeometry
 
   const solid=new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)})
@@ -89,19 +106,25 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     out.mulAssign(cloud.z.sub(.5).mul(.12).add(1))
     // What looks up holds dust and soot.
     out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.5).add(.1)).mul(one.sub(inside))))
-    return out.mul(mix(1,.16,inside))
+    return out.mul(mix(1,shut?.3:.16,inside))
   })()
   solid.roughnessNode=finish.x
   solid.metalnessNode=finish.y
   solid.aoNode=open.x.mul(open.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
-    If(flags.x.greaterThan(.5),()=>{
+    if(shut)If(flags.x.greaterThan(.5),()=>{
+      const seen=own.mul(beam).mul(open.x.mul(open.x)).toVar(),trading=mix(1,closedLight,step(bay.y.add(.004),shut))
+      out.assign(seen.mul(seen.mul(2).add(.25)).mul(vec3(1.86,1.47,.99)).mul(trading).mul(lampShare(u,SHOP)))
+    })
+    else If(flags.x.greaterThan(.5),()=>{
       const {tint,lit,night,on}=tenant(),warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint)
       // Cloth and leaves stand against the lamp of the room, so only a little of it comes through or round them.
       out.assign(select(flags.w.greaterThan(.5),own.mul(night.mul(2.1).add(.12)),own.mul(warmth).mul(lit).mul(.5)))
       out.mulAssign(select(flags.w.greaterThan(.5),mix(.25,1,on),1))
     })
+    // The lamp over a door burns all night.
+    If(flags.w.greaterThan(.2).and(flags.w.lessThan(.6)),()=>{out.assign(own.mul(lampShare(u,HOME).mul(1.9).add(.1)))})
     return out
   })()
 
@@ -126,9 +149,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   pane.outputNode=Fn(()=>{
     const {v}=across(),who=address.add(step(0,local.x)).add(floor(local.z.mul(-20)).mul(3)).toVar(),dice=vec3(hash(who),hash(who.add(27)),hash(who.add(53))).toVar()
     const corner=vec2(local.x.div(grown.x),local.y.div(grown.y).mul(2).sub(1)).clamp(-1,1).toVar(),flat=vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)
-    const by=lean({at:corner,own:dice,old:one,metres:flat}).toVar(),away=thrown(v,n,by).toVar()
+    const by=lean({at:corner,own:dice,old:shut?float(.12):one,metres:flat}).toVar(),away=thrown(v,n,by).toVar()
     const inner=second,gloss=twoPanes(facing(v,n)).mul(.62).toVar()
-    const mirrored=houseView(positionWorld,away,skyAt(tones,away),tones.sunDir).toVar(),pixels=fwidth(flat)
+    const mirrored=(shut?shopMirror(away,n,by.mul(1.3)):houseView(positionWorld,away,skyAt(tones,away),tones.sunDir)).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)

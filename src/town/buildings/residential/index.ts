@@ -20,8 +20,8 @@ import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
 import {ordinary,type Opening,type PaintedWall} from '../index.js'
-import {ageOf,unitsFor,type Unit,type createUnits} from './units.js'
-import {REACH} from './joinery.js'
+import {ageOf,createFitter,standing,unitsFor,type Unit,type createUnits} from './units.js'
+import {REACH,yields} from './joinery.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
 import {entrances} from './entrances.js'
 import {houseNumbers,type Plate} from './numbers.js'
@@ -191,14 +191,17 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const cast=grains&&carved(grains)
   const flashing=flashingGeometry(),trim=Object.assign(sillMaterial(),cast)
-  const surround=city.mobile?undefined:windowSurround(),casing=units?Object.assign(sillMaterial(units),cast):trim
+  const surround=city.mobile?undefined:windowSurround(),casing=units?Object.assign(sillMaterial(units&&{ready:units.ready.windows,eye:units.eye}),cast):trim
+  // Smooth from close by.
+  const drain=units?new T.CylinderGeometry(.5,.5,1,14,1,true):pipe
   const night=number(),glass=glazing(night),numbers=grains&&!city.mobile?houseNumbers(night):undefined
   // Red over 1 marks a light. On balcony linings the pool of light
   // fades out towards the corners of each box face.
   const pool=uv().sub(.5)
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
-  const finish=dressed(new T.MeshLambertMaterial(),{...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)})
+  const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}
+  const finish=dressed(new T.MeshLambertMaterial(),look),yielding=units&&dressed(new T.MeshLambertMaterial(),{...look,...yields(units.ready.fronts,units.eye)})
   const color=new T.Color()
   let winter=false
   const seasonal=new Set<()=>void>()
@@ -206,14 +209,15 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
-    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],models:Unit[]=[]
+    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],fitter=units&&createFitter()
     let refresh:(()=>void)|undefined
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const homes=b.decorationCut?undefined:flats
-      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length
+      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length,standsLo=fitter?.stands.length
+      const kit=b.decorationCut?undefined:fitter
       const mapped=record(fronts)?fronts[b.id]:undefined
       const extra=mapped||!fronts?undefined:generatedRows(tile,b)
       const rows=extra?.length?extra:mapped
@@ -244,21 +248,22 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
-        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows)
+        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows,kit)
       }
       const shell=styled?.finish??b
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
          typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
          sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
-        windowSills(shell,tile,rows,frames,surround&&!city.mobile&&(city.level?.passes??0)>=2?surrounds:undefined,units&&joiner(b,models))
+        windowSills(shell,tile,rows,frames,surround&&!city.mobile&&(city.level?.passes??0)>=2?surrounds:undefined,fitter&&joiner(b,fitter.units))
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
-        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates)
+        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates,kit)
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
-        hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes)
+        hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes,kit)
       // Last, so that the pipes keep off the trim of their own house.
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
-          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,solids,lo,tubes,pipes,city.mobile)
+          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,
+          kit?[...solids.slice(lo),...kit.stands.slice(standsLo).flatMap(s=>s.boxes)]:solids,kit?0:lo,tubes,pipes,city.mobile,kit)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
@@ -271,14 +276,15 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       }
       yield
     }
-    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length)return null
+    const held=fitter?.stands.filter(s=>s.boxes.length)??[]
+    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
     const builtForWinter=winter
     for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
-      const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
+      const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?drain:opaque?cube:plane
       const material=batch===frames?trim:batch===surrounds?casing:opaque?finish:glass
       const homes=batch===solids&&flats.length>0
       const extra=homes?furnish(flats,builtForWinter):[]
@@ -308,17 +314,20 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       group.add(mesh)
       yield
     }
+    const stands=yielding?[false,true].flatMap(round=>standing(round?drain:cube,yielding,held.filter(s=>s.round===round))??[]):[]
+    if(stands.length)group.add(...stands)
     const digits=plates.length?numbers?.mesh(plates):undefined
     if(digits)group.add(digits)
-    if(models.length)units?.offer(tile.key,models)
+    if(fitter?.units.length)units?.offer(tile.key,fitter.units)
     if(refresh){
       if(winter!==builtForWinter)refresh()
       seasonal.add(refresh)
     }
     group.userData.dispose=()=>{
       if(refresh)seasonal.delete(refresh)
-      units?.drop(tile.key,models)
+      if(fitter)units?.drop(tile.key,fitter.units)
       meshes.forEach(m=>m.dispose())
+      for(const stand of stands){stand.geometry.dispose();stand.dispose()}
       digits?.geometry.dispose()
     }
     return group
@@ -330,7 +339,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       for(const refresh of seasonal)refresh()
     }
   }
-  function dispose(){seasonal.clear();surround?.dispose();numbers?.dispose();for(const item of [cube,plane,pipe,finish,glass,flashing,trim,casing])item.dispose()}
+  function dispose(){seasonal.clear();surround?.dispose();numbers?.dispose();yielding?.dispose();for(const item of [cube,plane,pipe,drain,finish,glass,flashing,trim,casing])item.dispose()}
   return {makeTile,steps,update,dispose}
 }
 
@@ -394,7 +403,7 @@ function windowSurround(){
 }
 
 /** With `modelled`, a casing makes room for the model of its window as soon as there is one. */
-function sillMaterial(modelled?:Pick<ReturnType<typeof createUnits>,'ready'|'eye'>){
+function sillMaterial(modelled?:{readonly ready:Node<'float'>;readonly eye:Node<'vec3'>}){
   const m=new MeshLambertNodeMaterial({vertexColors:true})
   m.positionNode=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>

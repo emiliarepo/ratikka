@@ -1,9 +1,11 @@
+import type {Color} from 'three'
 import {streetRows} from '../shopfronts/model.js'
 import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
 import type {FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
+import {moulded,type Fitter} from './units.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -31,21 +33,36 @@ export function clearRuns(wall:Pick<PaintedWall,'openings'>,left:number,right:nu
   return runs
 }
 
+/** How far the end of a moulding reaches past the end of its wall for each metre that it stands out, so that it meets that of the
+ * next wall. It is next to nothing where there is none, and 0 where the wall goes straight on. */
+function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right',y:number){
+  const end=wall.at(side==='left'?wall.lo:wall.hi,y)
+  for(const next of walls){
+    if(next===wall)continue
+    const at=next.at(side==='left'?next.hi:next.lo,y)
+    if(Math.hypot(at.x-end.x,at.z-end.z)>.12)continue
+    const [a,c]=side==='left'?[next,wall]:[wall,next],turn=Math.atan2(a.dz*c.dx-a.dx*c.dz,a.dx*c.dx+a.dz*c.dz)
+    if(Math.abs(turn)<.04)return 0
+    return turn>0&&turn<2.4?Math.tan(turn/2):.01
+  }
+  return .01
+}
+
 // District plinths, courses and corner strips. They follow the floors and
 // bays that the shell paints, so none of them crosses a window or a door.
-export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,solids:Instance[],spec:FacadeSpec,fronts?:unknown){
+export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,batch:Instance[],spec:FacadeSpec,fronts?:unknown,fitter?:Fitter){
   if(b.landmark||b.top-b.base<6)return
   const cx=tile.x+96,cz=tile.z+96,{profile}=spec
   const {planes,edges}=layout(b)
-  for(const {box,y,w,rise} of eaves(planes.values(),edges,solids,cx,cz))
+  for(const {box,y,w,rise} of eaves(planes.values(),edges,batch,cx,cz))
     box(0,y+profile.roof.copingHeight*.38,0,w+.03,profile.roof.copingHeight,profile.roof.copingDepth,spec.roofColor,rise)
 
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
   if(!painted)return
-  const {storey,levels}=painted
+  const {storey,levels}=painted,plaster=moulded(painted.paint)
   for(const wall of painted.walls){
     if(wall.hi-wall.lo<3.2)continue
-    const strip=(left:number,right:number,bottom:number,top:number,out:number,depth:number,color:number,foot=bottom)=>{
+    const strip=(left:number,right:number,bottom:number,top:number,out:number,depth:number,color:number,foot=bottom,solids=batch)=>{
       if(!wall.covers(left,right,bottom,top))return
       const {x,z}=wall.at((left+right)/2,(bottom+top)/2),{dx,dz}=wall
       if(!inside(b,x+dz*.28,z-dx*.28)||inside(b,x-dz*.28,z+dx*.28))return
@@ -54,42 +71,72 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     // A storey measured from the downhill side can run into the street
     // uphill. Keep the whole course above grade, except the plinth itself.
     let grade:number|undefined
-    const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
-      if(foot===undefined){
-        if(grade===undefined){
-          grade=-Infinity
-          const n=Math.ceil(wall.hi-wall.lo)
-          for(let i=0;i<=n;i++){
-            const {x,z}=wall.at(wall.lo+(wall.hi-wall.lo)*i/n,bottom)
-            grade=Math.max(grade,localSurface(tile,x-wall.dz*.16,z+wall.dx*.16).y)
-          }
-        }
-        if(bottom<grade+.12)return
+    const footing=()=>{
+      if(grade!==undefined)return grade
+      grade=-Infinity
+      const n=Math.ceil(wall.hi-wall.lo)
+      for(let i=0;i<=n;i++){
+        const {x,z}=wall.at(wall.lo+(wall.hi-wall.lo)*i/n,b.base)
+        grade=Math.max(grade,localSurface(tile,x-wall.dz*.16,z+wall.dx*.16).y)
       }
+      return grade
+    }
+    const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
+      if(foot===undefined&&bottom<footing()+.12)return
       for(const [left,right] of clearRuns(wall,wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
     }
+    /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
+    const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
+      for(const [from,to] of clearRuns(wall,wall.lo+.04,wall.hi-.04,y,y+high)){
+        const left=from<wall.lo+.05?wall.lo:from,right=to>wall.hi-.05?wall.hi:to,n=Math.max(1,Math.round((right-left)/2)),long=(right-left)/n
+        const spot=(u:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,wall.dx,wall.dz] as const},middle=spot((left+right)/2)
+        if(!wall.covers(from,to,y,y+high)||!inside(b,middle[0]+wall.dz*.28,middle[2]-wall.dx*.28)||inside(b,middle[0]-wall.dz*.28,middle[2]+wall.dx*.28))continue
+        for(let i=0;i<n;i++)simple(left+i*long,left+(i+1)*long,fit(part,spot(left+(i+.5)*long),[long,high],{reach,trim,deep}))
+        for(const [side,u,end] of [['left',left,left===wall.lo],['right',right,right===wall.hi]] as const){
+          const wide=end?mitre(painted.walls,wall,side,y):.01
+          if(wide)fit(part+'-'+side,spot(u),[long,high],{reach,trim,deep,wide})
+        }
+      }
+    }
+    const kit=near&&wall.upright?fitter:undefined
     if(profile.plinth.enabled&&wall.bottom<b.base+.2){
       // Stop under the shop windows and leave gaps for the doors.
       const sills=wall.openings.map(o=>o.bottom-b.base).filter(y=>y>.25)
       const height=Math.min(profile.plinth.height,...sills.map(y=>y-.05))
       // Project only the coping. A solid slab down to the ground would
       // cover the block joints and damp course painted on the wall.
-      if(height>.08)band(b.base+.08,b.base+height,profile.plinth.depth/2+.02,profile.plinth.depth,spec.plinthColor,b.base+height-.075)
+      const {depth}=profile.plinth
+      if(height>.08){
+        if(kit)mould(kit,'plinth',b.base+height,.05,spec.plinthColor,30,(l,r,solids)=>strip(l,r,b.base+.08,b.base+height,depth/2+.02,depth,spec.plinthColor,b.base+height-.075,solids),(depth+.02)/.05)
+        else band(b.base+.08,b.base+height,depth/2+.02,depth,spec.plinthColor,b.base+height-.075)
+      }
     }
     if(spec.stringCourse&&levels>=2){
       const belt=b.base+storey
-      band(belt-.09,belt+.09,.065,.09,spec.slabColor)
-      if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,spec.trimColor)
+      if(kit){
+        if(belt-.09>=footing()+.12)mould(kit,'course',belt-.08,.165,plaster,40,(l,r,solids)=>strip(l,r,belt-.09,belt+.09,.065,.09,spec.slabColor,undefined,solids))
+      }else{
+        band(belt-.09,belt+.09,.065,.09,spec.slabColor)
+        if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,spec.trimColor)
+      }
     }
     if(near&&levels>=3&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic')){
       const eave=b.base+levels*storey
-      band(eave-.51,eave-.41,.045,.10,spec.trimColor)
-      band(eave-.41,eave-.27,.078,.165,spec.slabColor)
-      band(eave-.27,eave-.13,.15,.31,spec.trimColor)
-      band(eave-.13,eave-.055,.2,.41,spec.trimColor)
+      const steps=[[-.51,-.41,.045,.1,spec.trimColor],[-.41,-.27,.078,.165,spec.slabColor],[-.27,-.13,.15,.31,spec.trimColor],[-.13,-.055,.2,.41,spec.trimColor]] as const
+      if(kit){
+        const [part,high]=b.kind==='jugend'?['jugend',.42] as const:['classic',.5] as const
+        mould(kit,part,eave-.055-high,high,plaster,60,(l,r,solids)=>{for(const [low,top,out,depth,color] of steps)strip(l,r,eave+low,eave+top,out,depth,color,undefined,solids)})
+      }else for(const [low,top,out,depth,color] of steps)band(eave+low,eave+top,out,depth,color)
     }
     if(spec.ribbonBands)for(let j=1;j<levels;j++)
       band(b.base+storey*j-.17,b.base+storey*j+.17,.055,.07,spec.trimColor)
+
+    // An iron grate for the air of the cellar, below some of the windows.
+    if(kit&&levels>1&&spec.plinthColor)for(let i=b.seed%3;i<wall.spans;i+=3){
+      const u=wall.lo+(i+.5)*wall.pitch,{x,z}=wall.at(u,b.base),y=Math.max(b.base+.28,localSurface(tile,x-wall.dz*.3,z+wall.dx*.3).y+.24)
+      if(y<b.base+.6&&wall.covers(u-.15,u+.15,y-.1,y+.1)&&!wall.openings.some(o=>o.left<u+.2&&o.right>u-.2&&o.bottom<y+.14))
+        kit.fit('vent',[x,y,z,wall.dx,wall.dz],[1,1],{reach:14,out:.03})
+    }
 
     if(!near||levels<2||wall.spans<3||wall.pitch<2.2||wall.pitch>4.5||!wall.upright)continue
     const low=b.base+storey+.12,high=b.base+storey*levels-.18
