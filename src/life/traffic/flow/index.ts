@@ -614,7 +614,6 @@ export class Flow{
     if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+room(v,c.v[ahead]))return false
     if(behind>=0&&s-c.s[behind]<c.half[behind]+room(c.v[behind],v))return false
     if(this.bodies.length){
-      // Somebody of the other layer can be there already.
       const p=this.rear
       pose(this.links,link,s,p,0)
       if(this.bodies.some(o=>{
@@ -1009,24 +1008,20 @@ export class Flow{
     const went=arcs
     const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
     const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
-    let run=false,stuck=false,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
+    let stuck=false,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
     // Whoever drives on the track already needs no more than the way to the next junction at once.
-    const mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
+    const lane=t<0,mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
+    // On the approach take the first crossing once, then only those so close
+    // that the whole vehicle cannot stand between them.
     const pass=(k:number,all:boolean)=>{
-      for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&(all||begin+zone.from<Math.max(begin,end,along)+2*h+spare)){
+      for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&
+        (all||lane&&!seen.size||begin+zone.from<Math.max(begin,end,along)+2*h+spare)){
         seen.add(zone)
-        if(zone.along){run=true;along=Math.max(along,begin+zone.to);joins.push({zone,to:begin+zone.from})}
+        if(zone.along){along=Math.max(along,begin+zone.to);joins.push({zone,to:begin+zone.from})}
         else{row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)}
       }
     }
-    const lane=t<0
     pass(a,!lane)
-    if(lane&&!row.length){const zone=over(a).find(z=>z.from>at-1);if(!zone)return true
-      if(zone.along){
-        run=true;along=zone.to-at;seen.add(zone);joins.push({zone,to:zone.from-at})
-      }else{seen.add(zone);row.push({zone,to:zone.to-at});end=zone.to-at}
-      pass(a,false)
-    }
     for(let n=0;n<6;n++){
       // Whoever finds no place on a lane drives over all the tracks on it.
       if(n)pass(b,true)
@@ -1086,7 +1081,7 @@ export class Flow{
         arcs=this.circle(b)?arcs+1:0
         pass(b,false)
       }
-      if(!row.length&&!run)return true
+      if(!row.length&&!joins.length)return true
       if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i,'departing driver',b,this.left[b])}
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
@@ -1398,7 +1393,7 @@ export class Flow{
     }
     return !this.blocked(i,t)
   }
-  // Whether a pedestrian or a car of the other layer is in the way of a turn. The permit over the tracks looks after trams.
+  // Whether a pedestrian or cyclist is in the way of a turn. The permit over the tracks looks after trams.
   private blocked(i:number,t:number,recheck=false){
     if(this.inTunnel(t))return false
     const l=this.links,p=l.first[t],n=l.count[t]
@@ -1571,7 +1566,7 @@ export class Flow{
     }else{
       cur=this.goalOf(i)
       if(cur<0){
-        // The way on is not loaded, or it ends at a tram street. Out of sight
+        // The next road is missing or still loading. Out of sight
         // the car simply leaves. In sight it waits there like any other queue.
         // A crossing can start well before the end of a shared lane.
         // If the far road loads as we approach, we still need room to stop.
@@ -1795,7 +1790,7 @@ export class Flow{
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
   }
-  /** The first of the people, trams and vehicles of the other traffic layer on a car's way. Leaves how far it is and how fast it goes. */
+  /** The first pedestrian, tram or cyclist in a driver’s way. Leaves how far it is and how fast it goes. */
   private meets(i:number,driving=false){
     if(this.inTunnel(this.cars.link[i]))return
     const c=this.cars,l=this.links,k=c.link[i]

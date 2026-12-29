@@ -177,7 +177,6 @@ export function joins(net:Net,angle:number,e:number,f:number){
   // Between the two sides of a divided road there is no room to turn back.
   return Math.abs(angle)<(into===5&&out===5?.7:into===5?.9:out===5?1.15:apart?1.9:2.25)
 }
-// Whether a section ends on the tracks of a street, where no other road carries on from it.
 // Sections a driver can take from the end of this one: section and direction in turn.
 export function exits(net:Net,e:number,against:boolean,bus=false){
   const node=against?net.from[e]:net.to[e],[x,z]=heading(net,e,!against),s=against?-1:1,result:number[]=[]
