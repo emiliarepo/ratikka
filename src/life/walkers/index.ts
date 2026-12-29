@@ -709,9 +709,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const {errand}=a
       act(person,errand)
       for(let n=0;n<errand.friends;n++){
-        // Side by side, or one behind the other where there is no room.
+        // Side by side, a little behind, or in single file where a wall or somebody else leaves no room.
         const sled=errand.routine==='pulkka'
-        const slots=sled?[[-1.14,0]] as const:n?errand.stage?[[-.97,-.29],[-1.7,.1]] as const:[[-.12,-.84],[-1.02,-.31]] as const:[[-.16,.87],[-.95,.22]] as const
+        const slots=sled?[[-1.14,0]] as const:n?errand.stage?[[-.97,-.29],[-1.7,.1]] as const:[[-.12,-.84],[-1.02,-.31],[-1.1,0]] as const:[[-.16,.87],[-.95,.22],[-1.9,0]] as const
         const place=(along:number,side:number)=>ground.surface(person.x+dx*along-dz*side,person.z+dz*along+dx*side)
         const fits=([along,side]:readonly [number,number],reach=0)=>{
           const foot=place(along+reach,side)
@@ -723,10 +723,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         // The ground beside somebody changes slowly, so companions look for room a few times a second.
         if(!was||!(clock<taken.look)){
           taken.look=clock+.24
-          const good=(i:number)=>i<slots.length&&fits(slots[i])&&(sled||fits(slots[i],1.4))
           taken.fits=fits(slots[taken.at])
           if(clock>taken.until||!taken.fits){
-            const at=good(0)?0:good(1)?1:-1
+            const free=slots.findIndex(slot=>fits(slot)&&(sled||fits(slot,1.4))),at=free<0&&was?slots.length-1:free
             if(at>=0&&at!==taken.at)Object.assign(taken,{at,until:clock+3,fits:true})
           }
         }
