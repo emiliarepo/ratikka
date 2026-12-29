@@ -61,12 +61,18 @@ export class Session{
     return await this.ask('POST','/execute/sync',{script:`return (${code.toString()})(...arguments)`,args},30000) as R
   }
   /** Press by script. On iOS 26 the driver's own click puts a finger down and never lifts it. */
-  async press(find:string){
+  async press(find:string,tries=3):Promise<void>{
     const found=await this.run((find:string)=>{
       const one=[...document.querySelectorAll<HTMLElement>(find)].find(one=>one.getClientRects().length)
       one?.click()
       return !!one
-    },find)
+    },find).catch(async(fault:unknown)=>{
+      // Safari sometimes answers with an error that says nothing while the page is very busy.
+      if(!(fault instanceof DriverError)||fault.code!=='unknown error'||tries<1)throw fault
+      await sleep(1000)
+      return undefined
+    })
+    if(found===undefined)return this.press(find,tries-1)
     if(!found)throw new DriverError('no such element',find)
   }
   async picture(){return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
