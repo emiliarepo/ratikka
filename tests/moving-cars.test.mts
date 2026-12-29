@@ -392,6 +392,9 @@ for(const phone of [true,false])test(`cars come into a ${phone?'phone':'computer
     fleet.flush()
     const drawn=await picture(),wanted=fleet.group.children.filter(m=>m.visible&&/ close$|^windows$| wheels$|^(car \d|van|bus|lorry|artic|tractor)$/.test(m.name))
     assert.deepEqual(wanted.filter(m=>!drawn.some(o=>o===m)).map(m=>m.name),[],`left out of picture ${i}`)
+    // Also in the picture in which it changes its shape, a car is there once. The tractor belongs to its trailer.
+    const bodies=drawn.filter(m=>/^(car \d|van|bus|lorry|artic|trailer)( close| far)?$/.test(m.name)).reduce((sum,m)=>sum+m.count,0)
+    assert.equal(bodies,cars.length,`${bodies} bodies for ${cars.length} cars in picture ${i}`)
     if(wanted.some(m=>/ close$/.test(m.name)))whole++
   }
   assert.ok(whole>100,`round bodies in ${whole} pictures`)
