@@ -57,7 +57,7 @@ export class Bird extends Flight{
   wasHidden:boolean
   returnPoint:Vector3
   node:HTMLElement
-  help:HTMLElement
+  help:HTMLElement|null
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
   declare hours?:Hours
@@ -71,12 +71,10 @@ export class Bird extends Flight{
     this.node.id='bird'
     this.node.innerHTML=controls
     document.body.append(this.node)
-    const help=this.node.querySelector('aside')
-    if(!help)throw Error('Missing flight help')
-    this.help=help
-    this.help.hidden=true
+    this.help=this.node.querySelector('aside')
+    if(this.help)this.help.hidden=true
     this.dismiss=e=>{
-      if(!(e.target instanceof Element)||!e.target.closest('[data-do="guide"],aside form'))this.help.hidden=true
+      if(this.help&&!(e.target instanceof Element&&e.target.closest('[data-do="guide"],aside form')))this.help.hidden=true
     }
     if(app.settings.touch)document.addEventListener('pointerdown',this.dismiss,true)
     requireNode('notice').hidden=true
@@ -121,7 +119,7 @@ export class Bird extends Flight{
       this.node.hidden=app.hidden=!app.hidden
       app.input.draw()
     }else if(a==='guide'){
-      this.help.hidden=!this.help.hidden
+      if(this.help)this.help.hidden=!this.help.hidden
     }else if(a==='pace'){
       this.speed=nextSpeed[this.speed]
       const pace=this.control('pace')
