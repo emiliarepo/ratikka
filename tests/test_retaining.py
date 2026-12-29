@@ -546,3 +546,90 @@ def test_levelling_paving_does_not_make_a_new_metre_high_edge():
     h[29, 31] = 11.14
     tuck_corners([wall], h, np.zeros_like(h), np.zeros_like(h), FREE, ~FREE)
     assert h[29, 32] == 10.15
+
+
+def test_surveyed_return_keeps_its_corner_only_with_both_shelves():
+    from compiler.retaining import WET, held
+
+    # A two-metre bank spread over ten metres. Only the middle run
+    # is sharp enough to find without looking at both shelves.
+    h = 10+2*np.clip((np.minimum(x-32, 29-z)+2)/10, 0, 1)
+    line = np.array([[35, 20], [32, 20], [32, 29], [35, 29]])
+    assert not list(held(h, line, FREE))
+    for direction in (line, line[::-1]):
+        (wall,) = held(h, direction, FREE, [])
+        assert np.allclose(wall[[0, -1], :2], [[32, 20], [35, 29]])
+        assert np.allclose(wall[:, 2:], [10, 10.8])
+        assert not list(held(h, direction, FREE & (z < 24), []))
+        assert not list(held(np.where(z < 18, WET, h), direction, FREE, []))
+        assert not list(held(np.full_like(h, 10.), direction, FREE, []))
+
+
+def test_a_long_supported_wall_stays_identical():
+    from compiler.retaining import held
+
+    extra = []
+    ordinary, = held(step(0), LINE, FREE)
+    candidate, = held(step(0), LINE, FREE, extra)
+    assert not extra and np.array_equal(candidate, ordinary)
+
+
+def test_a_new_peak_or_dip_outside_the_masonry_keeps_the_old_tile():
+    from scripts.compact_tiles import put_heights
+    from scripts.retaining_walls import clear_return
+
+    def tile(delta):
+        t = {'i': 0, 'k': 0, 'hPlanes': None}
+        h = np.full((193, 193), 800, '<i2')
+        h[50, 50] += delta
+        put_heights(t, h)
+        return t
+
+    assert clear_return(Ways(), tile(0), tile(5))
+    for delta in (-90, 90):
+        assert not clear_return(Ways(), tile(0), tile(delta))
+        assert clear_return(Ways(), tile(delta), tile(0))
+
+
+def test_yard_stair_needs_a_return_two_landings_and_a_clear_flight():
+    from types import SimpleNamespace
+    from scripts.compact_tiles import put_heights
+    from scripts.retaining_walls import yard_steps
+
+    stair = sh.LineString([(50, 50), (50, 54)])
+    wall = sh.LineString([(52, 50), (52, 54), (52.8, 54)])
+    ways = Ways([stair], [1.8], [wall], stairs=[0])
+    ways.uphill[0] = 20
+    ways.wall_ids[0] = 10
+    empty = sh.STRtree([])
+    stage = SimpleNamespace(ways=ways, decks=empty, berths=empty, rails=empty, landings=empty)
+
+    def fitted(top):
+        row = [0, [v for a, b in wall.coords for v in (a, b, 10-SUNK, 12+LIP)]]
+        tile = {'i': 0, 'k': 0, 'hPlanes': None, 'plants': [], 'props': [], 'retaining': [row]}
+        h = np.full((193, 193), 1000, '<i2')
+        h[55:] = top
+        put_heights(tile, h)
+        yard_steps(stage, tile)
+        return tile.get('steps', [])
+
+    flight, = fitted(1200)
+    assert flight['source'] == ['w10', 'w20']
+    assert flight['axis'] == [50, 50, 50, 54, 3.7, 10, 12, 12]
+    assert not fitted(1000)
+    stage.rails = sh.STRtree([sh.LineString([(48, 52), (53, 52)])])
+    assert not fitted(1200)
+    stage.rails = empty
+    ways.uphill[0] = 0
+    assert not fitted(1200)
+
+
+def test_opposing_returns_preserve_an_unmapped_climb():
+    from scripts.retaining_walls import staggered_walk
+
+    wall = np.array([[10, 10], [13, 10], [13, 14], [16, 14]])
+    assert staggered_walk(wall, z*.2, (0, 0))
+    assert staggered_walk(wall[::-1], z*.2, (0, 0))
+    assert not staggered_walk(wall, z*.8, (0, 0))
+    wall[-1, 0] = 10
+    assert not staggered_walk(wall, z*.2, (0, 0))
