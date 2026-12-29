@@ -1,6 +1,6 @@
 import {LinearMipmapLinearFilter,RepeatWrapping,type Texture} from 'three'
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,dot,equirectDirection,equirectUV,float,max,mix,positionWorld,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,dot,equirectDirection,equirectUV,exp,float,luminance,max,mix,positionWorld,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 import {initialLevel} from './levels.js'
@@ -19,7 +19,9 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
   const {gradient,glow}=createAir(u,grains)
   const draw=new Pass('Sky in the street',Fn(()=>{
     const d=equirectDirection(place).toVar()
-    const sky=gradient(d).add(glow(max(0,float(1).sub(dot(d,u.sunDir)))))
+    // The filter before the lens darkens the upper sky in the picture, not the light that falls on the street.
+    const held=mix(vec3(1),u.held,float(1).sub(exp(max(0,d.y).mul(-5.7))))
+    const sky=gradient(d).div(held).add(glow(max(0,float(1).sub(dot(d,u.sunDir)))))
     const ground=u.horizon.mul(mix(.13,.4,u.snow))
     return vec4(mix(ground,sky,smoothstep(-.05,.14,d.y)),1)
   })())
@@ -35,12 +37,14 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     const around=display.surroundings
     if(around){
       // A dull surface mirrors a wide part of what stands before it. In a street that is houses and paving, not the open sky.
-      const share=smoothstep(.12,.42,rough).mul(around.share).toVar()
+      // Only a clear sky is bright and blue enough to need it.
+      const share=smoothstep(.12,.42,rough).mul(around.share).mul(u.clearDay).toVar()
       If(share.greaterThan(0),()=>{
         const seen=around.at(positionWorld,way)
         colour.assign(mix(colour,colour.mul(seen.w.oneMinus()).add(seen.rgb.div(Math.PI)),share))
       })
-    }
+    // Without the grid nobody knows what stands there, only that it is not as blue as the open sky.
+    }else colour.assign(mix(colour,vec3(luminance(colour)),smoothstep(.12,.42,rough).mul(u.unaided).mul(.7)))
     return colour
   })()
   function update(){

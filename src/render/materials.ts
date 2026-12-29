@@ -54,7 +54,7 @@ export function tyrePaths(p:V2,x:V2,y:V2){
   const marks=rutAt(p)
   // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
   const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
-  return {mark:marks.r,tread:marks.g,close}
+  return {mark:marks.r,tread:marks.g,lee:marks.b,close}
 }
 /** The share of the ground that `snowCover` leaves white: ploughed carriageways, and pavements. */
 export const COVERED=[.86,.9] as const
