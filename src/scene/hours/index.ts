@@ -250,8 +250,9 @@ export class Day extends Bird {
       stage.sound.suspend()?.catch(()=>{})
       return whole?undefined:this.before.leave(action)
     }
-    await super.leave(action)
-    // The camera is in its seat already, so the lens goes on from where it was.
+    const left=super.leave(action)
+    // The camera is in its seat already, so this very picture goes on from the last one.
     if(whole)stage.lens.cut=false
+    await left
   }
 }
