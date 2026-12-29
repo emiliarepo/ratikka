@@ -49,10 +49,12 @@ const NEARBY=150
 interface Wanted {
   o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
   near:number;seen:boolean;first:boolean;order?:Order;patience:number;follow?:boolean
+  /** It belongs to what the player soon reaches. */
+  soon?:boolean
 }
 
-/** What is seen now goes first, then the ground, then what is near. */
-const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
+/** What the player soon reaches goes first, then what is seen now, the ground, and what is near. */
+const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
 
 /** Leaves a shape out of the picture while its shader compiles and its pictures
  * are uploaded, so that the first sight of a new material does not stop a phone.
@@ -105,8 +107,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(!boundingSphere)return o.getWorldPosition(at).distanceTo(eye)
     return at.copy(boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye)-boundingSphere.radius
   }
-  /** Does the player reach this within two seconds? */
-  const close=(o:Drawn)=>distance(o)<30+2*(display.sending?.speed??0)
+  /** Does the player reach this within three seconds? */
+  const close=(o:Drawn)=>distance(o)<30+3*(display.sending?.speed??0)
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
@@ -157,12 +159,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   // Paint and upload in different frames. Small pictures can share one.
   let painting:{map:T.Texture;steps:Steps}|undefined
-  function upload(o:Drawn,material:T.Material,end:number){
+  function upload(o:Drawn,material:T.Material,end:number,hurry=true){
     display.sheets?.meet(o,camera)
     for(const map of missing(display,material)){
       if(painting?.map!==map)painting={map,steps:paintAhead(map)}
       while(!painting.steps.next().done)if(now()>end)return false
-      if(now()>end||on&&end<Infinity&&display.sending?.picture(map)&&!close(o))return false
+      if(now()>end||on&&!hurry&&display.sending?.picture(map))return false
       painting=undefined
       display.initTexture(map)
     }
@@ -190,8 +192,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
-    if(!working.length||working.some(item=>item.order)||!working.every(({o,material})=>upload(o,material,end))||
-      working.some(({o})=>display.sending?.shape(o,o.geometry)&&!close(o)))return
+    if(!working.length||working.some(item=>item.order))return
+    // One that is needed soon takes the others with it.
+    const hurry=working.some(item=>item.soon||close(item.o))
+    if(!working.every(({o,material})=>upload(o,material,end,hurry))||!hurry&&working.some(({o})=>display.sending?.shape(o,o.geometry)))return
     for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
@@ -223,7 +227,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(!attached(item.o))continue
       if(finish(item,end))continue
       // Those that are ordered together also travel together.
-      if(on&&phone&&working.length&&display.sending?.shape(item.o,item.o.geometry,working.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
+      if(on&&phone&&working.length&&!item.soon&&!close(item.o)&&display.sending?.shape(item.o,item.o.geometry,working.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
         queue.push(item)
         break
       }
@@ -386,28 +390,31 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     /** Whether all of these can be drawn without a wait. Asks for the others. */
     ready(objects:readonly T.Object3D[]){
       if(!on||after>0)return true
-      const items:Wanted[]=[]
-      let ready=true
+      const items:Wanted[]=[],earlier:Wanted[]=[]
+      // A street changes its form as a whole, so one near part takes the others with it.
+      let ready=true,near=false
       for(const root of objects)root.traverse(o=>{
         if(!drawable(o))return
         const key=shapeKey(o)
+        near||=!!display.sending&&close(o)
         for(const material of [o.material].flat()){
           if(known.get(material)?.has(key)||items.some(item=>item.material===material&&item.key===key))continue
           const item=asked(material,key)
-          if(item){item.seen=true;ready=false}
+          if(item){item.seen=true;earlier.push(item);ready=false}
           else items.push(wanted(o,material,key,true))
         }
       })
+      if(near)for(const item of [...items,...earlier])item.soon=true
       if(!items.length)return ready
       // Small pictures come along. Painted ones take their turn. On a phone so does all that would not travel together.
       let bytes=0
       const some=items.filter(({o,material})=>{
-        if(missing(display,material).length||display.sending?.shape(o,o.geometry,bytes))return false
+        if(missing(display,material).length||!near&&display.sending?.shape(o,o.geometry,bytes))return false
         bytes+=display.sending?.bytes(o,o.geometry)??0
         return true
       })
       start(some)
-      if(display.sending){
+      if(display.sending&&!near){
         working.push(...some)
         queue.push(...items.filter(item=>!some.includes(item)))
       }else working.push(...items)
