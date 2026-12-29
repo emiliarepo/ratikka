@@ -67,15 +67,16 @@ class Driver{
     part.due=undefined
     if(due!==undefined)this.cab?.set(part,part.level,due)
   }
-  /** Send a hand to a switch. The free one goes, or the one on the lever if that is nearer and nothing moves. */
+  /** Send a hand to a switch. The free one goes, or the one on the lever if that is much nearer and nothing moves. */
   press(action:Deed){
     const {cab,wanted}=this
     this.wanted=undefined
     if(!cab)return
     let best:{hand:number;errand:Errand}|undefined,least=Infinity
     for(const part of wanted?.action===action?[wanted]:cab.parts)if(part.action===action)for(const [i,{shoulder,errands}] of this.hands.entries()){
-      const holds=(i===1)===this.right
-      if(holds&&this.speed>.1&&action!=='emergency')continue
+      // Another hand keeps a wheel, and the lever of a train that brakes in an emergency needs none.
+      const holds=(i===1)===this.right&&action!=='emergency'&&cab.rest?.on!=='wheel'
+      if(holds&&this.speed>.1)continue
       const {top,into}=topOf(part),far=top.distanceTo(shoulder)+(holds?.3:0)+errands.length*.2
       if(far>=least)continue
       least=far

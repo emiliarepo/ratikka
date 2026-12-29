@@ -1,5 +1,5 @@
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {BONES,FINGERS,FOREARM,HIGHER,LOWER,PALM,THUMB,UPPER,bones,digits,lean,thumb,wrist} from './arm.js'
+import {BONES,FINGERS,FOREARM,HIGHER,INTO,LOWER,PALM,THUMB,TRUNK,UPPER,bones,digits,lean,thumb,wrist} from './arm.js'
 
 /** How a hand is held: for each finger the bends at the knuckle, in the middle and near the tip, and how far it leans to the thumb, all in radians. Then the
  * ways of the three bones of the thumb. */
@@ -119,6 +119,10 @@ export class Limb{
     const higher=other.copy(body).sub(elbow).normalize(),rest=v.set(wrist[0],wrist[1]-LOWER,wrist[2])
     bend.premultiply(q2.setFromUnitVectors(lower,higher))
     bones[first+UPPER].makeRotationFromQuaternion(bend).setPosition(rest.applyQuaternion(bend).negate().add(elbow))
+    // The sleeve goes on into the jacket, under the head and behind it.
+    const jacket=v.copy(shoulder).add(TORSO).sub(body),long=jacket.length()
+    bend.premultiply(q2.setFromUnitVectors(higher,jacket.divideScalar(long)))
+    bones[first+TRUNK].makeRotationFromQuaternion(bend).scale(w.set(1,long/INTO,1)).setPosition(v.set(wrist[0],(wrist[1]-LOWER-HIGHER)*long/INTO,wrist[2]).applyQuaternion(bend).negate().add(body))
     if(s<0){
       for(let i=first;i<first+BONES;i++){
         const e=bones[i].elements
@@ -128,6 +132,8 @@ export class Limb{
     }
   }
 }
+/** From the left shoulder to where its sleeve ends. */
+const TORSO=new Vector3(.09,.04,.29)
 const w0=new Vector3(),hand=new Vector3(),start=new Vector3(),reach=new Vector3(),out=new Vector3(),spare=new Vector3(),other=new Vector3(),q2=new Quaternion()
 
 /** Where in a hand held like this a finger or the thumb ends. */

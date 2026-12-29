@@ -6,9 +6,9 @@ import {CLOTH,SKIN,SMOOTH,cabKit,type CabKit} from './kit.js'
 
 export type P=[x:number,y:number,z:number]
 /** The bones of an arm by their numbers. A finger and the thumb have three each, from the hand to the tip. */
-export const PALM=0,FINGERS=1,THUMB=13,FOREARM=16,UPPER=17,BONES=18
-/** Metres from the wrist to the elbow and from there to the shoulder. */
-export const LOWER=.265,HIGHER=.3
+export const PALM=0,FINGERS=1,THUMB=13,FOREARM=16,UPPER=17,TRUNK=18,BONES=19
+/** Metres from the wrist to the elbow, from there to the shoulder, and from the shoulder into the jacket. */
+export const LOWER=.265,HIGHER=.3,INTO=.3
 // A left hand that lies flat, palm down: x to the right, y ahead and z up, from the middle of what the hand would hold.
 /** Each finger by its knuckle, how thick it is and how long its three bones are. */
 export const fingers:readonly (readonly [knuckle:P,thick:number,bones:P])[]=[
@@ -153,11 +153,14 @@ function sleeve(kit:CabKit){
   kit.use(0x1b2433,CLOTH)
   const rows:(readonly [number,number,number?])[]=[[.004,.036,.3],[-.009,.0372,.6],[-.014,.0392],[-.01,.0408,1.1],[.007,.0412],[.03,.041,.92],[.034,.0402,.7],[.038,.0412]]
   for(let i=1;i<=40;i++)rows.push([.038+i/40*.962,.0412+Math.min(1,i/24)*.019])
-  tube([...rows,[1,.03,.6],[1,.0004,.5]],.05)
+  for(let i=1;i<=9;i++)rows.push([1+i/9*INTO/long,.0602+.018*i/9])
+  tube([...rows,[1+INTO/long,.03,.6],[1+INTO/long,.0004,.5]],.05)
 }
 
 /** The two bones that carry a point of the arm, and how much of it hangs on the second. */
 function carried(x:number,y:number,z:number):readonly [number,number,number]{
+  const shoulder=wrist[1]-LOWER-HIGHER
+  if(y<shoulder+HIGHER/2)return [UPPER,TRUNK,smooth(shoulder+.06,shoulder-.06,y)]
   if(y<(wrist[1]*2-LOWER)/2)return [FOREARM,UPPER,smooth(wrist[1]-LOWER+.06,wrist[1]-LOWER-.06,y)]
   if(y<-.07)return [PALM,FOREARM,smooth(-.07,-.125,y)]
   const at=v.set(x,y,z)
