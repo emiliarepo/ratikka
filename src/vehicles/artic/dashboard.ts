@@ -18,7 +18,9 @@ const cover = Fn(() => {
   const window = smoothstep(.22, .39, across).mul(smoothstep(.44, .47, across).oneMinus().add(smoothstep(.49, .53, across)));
   const sky = smoothstep(-.4, .26, eye.y).mul(window);
   const light = vec3(.08, .125, .17).mul(sky).add(vec3(.008, .015, .023).mul(window));
-  return panel.add(light.add(.059).mul(float(1).sub(panel)).mul(tones.skyMid.min(1)).mul(windowSun.add(1))).mul(edge.mul(-.55).add(1));
+  // The screens keep their own brightness, so the sky of a clear day may not outshine them.
+  const above = tones.skyMid.div(max(1, tones.skyMid.b.mul(2.2)));
+  return panel.add(light.add(.059).mul(float(1).sub(panel)).mul(above).mul(windowSun.add(1))).mul(edge.mul(-.55).add(1));
 })();
 
 export function dashboard(parent: THREE.Group, tip: number, line: string, destination: string, fleetNumber: number) {
