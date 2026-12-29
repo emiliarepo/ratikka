@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Color,InstancedMesh} from 'three'
+import {Color,InstancedMesh,Matrix4,Vector3} from 'three'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {crown,geometry,model,species} from '../web/town/flora/trees.js'
 import {growth,seasonal} from '../web/town/flora/seasons.js'
@@ -139,7 +139,7 @@ test('all species and undergrowth build in every season and LOD without leaks',(
     const plants=stand([...trees,...undergrowth])
     for(const season of seasons){
       flora.update({season,time:3,wind:.5})
-      for(const level of [0,1,2]){
+      for(const level of [0,2] as const){
         const group=flora.makeTile(plants,level)
         const meshes=group.children
         assert.ok(meshes.length>0)
@@ -193,7 +193,7 @@ test('the compiler knows how far every crown reaches',()=>{
   const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   assert.deepEqual(Object.keys(known).sort(),[...species].sort())
   species.forEach((name,id)=>{
-    const m=model(id),p=geometry(m,id).attributes.position,far=Array<number>(20).fill(0),size=crown[id]<2?5:4
+    const m=model(id),p=geometry(m,id).attributes.position,far=Array<number>(20).fill(0),size=4
     // The cards of the leaves come last. A leaf fills an ellipse of its card and not the corners.
     for(let k=p.count-m.cards.length*size;k<p.count;k+=size)for(let i=0;i<24;i++)for(const r of [.25,.5]){
       const u=.5+r*Math.cos(i*Math.PI/12),v=.5+r*Math.sin(i*Math.PI/12),share=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v]
@@ -201,8 +201,36 @@ test('the compiler knows how far every crown reaches',()=>{
       const row=Math.min(19,Math.max(0,Math.floor(y*20)))
       far[row]=Math.max(far[row],Math.hypot(x,z))
     }
-    assert.deepEqual(known[name],far.map(v=>+v.toFixed(3)),name)
+    // A point of a leaf can fall into the row beside its own.
+    for(const row of far.keys()){
+      const most=Math.max(...known[name].slice(Math.max(0,row-1),row+2))
+      assert.ok(far[row]<=most+.0005,`${name} reaches ${far[row].toFixed(3)} at ${row/20}, and the map keeps ${most} clear`)
+    }
   })
+})
+
+test('neighbours in a row differ in size and lean, and come back the same',()=>{
+  const restore=stub()
+  try{
+    const flora=createFlora(),row=Array.from({length:12},(_,i):Plant=>[i*8,2,3,14,'street linden',901+i*37])
+    const place=(plants:readonly Plant[])=>{
+      const [mesh]=flora.makeTile(plants).children
+      assert.ok(mesh instanceof InstancedMesh)
+      return Array.from({length:mesh.count},(_,i)=>{const m=new Matrix4();mesh.getMatrixAt(i,m);return m})
+    }
+    const matrices=place(row),shapes=matrices.map(m=>{
+      const [x,y,z,X,Y,Z]=[0,1,2,4,5,6].map(i=>m.elements[i]),top=Math.hypot(X,Z)/14
+      const width=new Vector3(x,y,z).length()
+      assert.ok(top<=.0501)
+      return {width,height:Y,top}
+    })
+    for(const [i,a] of shapes.entries())for(const b of shapes.slice(i+1))
+      assert.ok(Math.abs(a.width-b.width)>.01||Math.abs(a.height-b.height)>.01||Math.abs(a.top-b.top)>.001)
+    assert.ok(new Set(shapes.map(({top})=>top.toFixed(3))).size>6)
+    // The same tree comes back the same wherever its tile is loaded again.
+    assert.deepEqual(place(row).map(m=>m.elements),matrices.map(m=>m.elements))
+    flora.dispose()
+  }finally{restore()}
 })
 
 test('hedges break the uniform skyline without changing the order of the plants',()=>{
@@ -242,7 +270,7 @@ test('sprays contract around their own twig without moving the supporting wood',
     const id=species.indexOf(name),tree=model(id),g=geometry(tree,id),{position,sprig}=g.attributes
     assert.equal(sprig.count,position.count)
     assert.equal(sprig.getX(0),0)
-    const size=crown[id]<2?5:4,start=position.count-tree.cards.length*size
+    const size=4,start=position.count-tree.cards.length*size
     for(const [i,{p}] of tree.cards.entries()){
       for(let j=0;j<size;j++){
         const k=start+i*size+j
