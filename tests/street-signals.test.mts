@@ -51,9 +51,9 @@ const city='.local/stage/city/'
 test('signals stand at every signalled crossing, clear of the trams and of the way across',{skip:!existsSync(city+'paths.rc')},()=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+name+'.rc')).toString())
   const {routes}=read('paths') as {routes:Parameters<typeof trackFinder>[0]},find=trackFinder(routes,192)
-  let crossings=0,signals=0,trams=0
+  let crossings=0,signals=0,arrows=0
   for(const [i,k] of [[-2,-1],[-1,-1],[0,-2],[1,-3]]){
-    const tracks=find(i*192,k*192),{roadside,crosswalks,props}=hydrate(read(`tiles/${i}_${k}`),false,tracks)
+    const trams=find(i*192,k*192),{tracks}=trams,{roadside,crosswalks,props}=hydrate(read(`tiles/${i}_${k}`),false,trams)
     assert.ok(roadside&&crosswalks)
     const marked=new Set(Object.entries(crosswalks).flatMap(([id,row])=>Array.isArray(row)&&row[2]===true?[id]:[]))
     crossings+=props.filter(([kind,,,,,,id])=>kind==='zebra'&&marked.has(id)).length
@@ -62,8 +62,8 @@ test('signals stand at every signalled crossing, clear of the trams and of the w
       for(let n=0;n<tracks.length;n+=4)assert.ok(Math.hypot(tracks[n]-x,tracks[n+1]-z)>2,`${kind} at ${x} ${z} in the way of trams`)
       for(const c of roadside.signals)if(c.half)assert.ok(Math.abs((x-c.x)*c.tx+(z-c.z)*c.tz)>c.width||Math.abs((x-c.x)*c.sx+(z-c.z)*c.sz)>c.half,`${kind} at ${x} ${z} on a crossing`)
     }
-    for(const s of roadside.signals)trams+=s.trams.length
+    for(const s of roadside.signals)arrows+=s.trams.length
   }
   // A few have no firm ground beside them where a post could stand.
-  assert.ok(crossings>20&&signals>crossings*.85&&trams>10,`${signals} of ${crossings} crossings, ${trams} heads for trams`)
+  assert.ok(crossings>20&&signals>crossings*.85&&arrows>10,`${signals} of ${crossings} crossings, ${arrows} heads for trams`)
 })

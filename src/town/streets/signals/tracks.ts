@@ -4,14 +4,20 @@ import {Points,type RouteData} from '../../../core/route.js'
 const STEP=1.5
 /** How far past the edge of a tile a track still matters to it. */
 const EDGE=16
+/** Signals that trams really obey have their junction to themselves within this many metres. */
+export const REAL=45
 
-/** Finds the tracks of the tram lines in a square of the map, as rows of x, z and the way that trams run there. */
-export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length'|'points'>>>,size:number){
+/** What belongs to the trams in and round a tile: tracks as rows of x, z and the way that trams run there, and the
+ * signals that they obey as rows of x and z. */
+export interface TramWays {tracks:Float32Array;heads:Float32Array}
+
+export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length'|'points'>>>,size:number,
+  signals:readonly {x:number;z:number}[]=[]){
   const lines=Object.entries(routes).filter(([key])=>/^\d/.test(key)).map(([,{length,points}])=>{
     const all=Points.of(points)
     return {points:all,step:length/(all.length-1)}
   })
-  return (x:number,z:number)=>{
+  return (x:number,z:number):TramWays=>{
     const rows:number[]=[],seen=new Set<string>(),reach=size/2+EDGE,cx=x+size/2,cz=z+size/2
     for(const {points,step} of lines){
       const next=Math.max(1,Math.round(STEP/step)),last=points.length-1-next
@@ -25,6 +31,7 @@ export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length
         i+=next
       }
     }
-    return Float32Array.from(rows)
+    const heads=signals.filter(h=>Math.max(Math.abs(h.x-cx),Math.abs(h.z-cz))<reach+REAL).flatMap(h=>[h.x,h.z])
+    return {tracks:Float32Array.from(rows),heads:Float32Array.from(heads)}
   }
 }

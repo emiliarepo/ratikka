@@ -2,6 +2,7 @@ import {list,numbers,record} from '../../../core/rc.js'
 import {DECK,LINK,ONEWAY,readStreets,type Section,type Street} from '../roads/record.js'
 import {lanes} from '../roads/layout.js'
 import type {Tile,localSurface} from '../../ground/spatial.js'
+import {REAL,type TramWays} from './tracks.js'
 
 /** Whoever looks at a face goes this way. The face itself points against them. */
 interface Way {dx:number;dz:number}
@@ -43,6 +44,11 @@ function onto(street:Street,x:number,z:number){
   for(let q=0;q<street.length+4;q+=4)look(q)
   for(let step=2;step>.2;step/=2){const from=s;look(from-step);look(from+step)}
   return {s,gap:Math.sqrt(best)}
+}
+/** Whether any row of so many numbers passes. */
+function some(rows:Float32Array,width:number,test:(x:number,z:number)=>boolean){
+  for(let i=0;i<rows.length;i+=width)if(test(rows[i],rows[i+1]))return true
+  return false
 }
 const seedOf=(x:number,z:number)=>(Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663))>>>0
 
@@ -115,7 +121,7 @@ function junctions(street:Street,streets:readonly Street[]){
 /** Signals and signs beside the streets of a tile, from the crossings, lanes and stop lines that the map knows.
  * Every post stands on firm ground, clear of the trams, of parked cars and of the way over each crossing. The
  * tracks come from a trackFinder, as the map only has those that no line uses. */
-export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike<number>=[]):Roadside{
+export function roadside(tile:Field,surface:typeof localSurface,{tracks,heads}:TramWays={tracks:new Float32Array(),heads:new Float32Array()}):Roadside{
   const streets=readStreets(tile.streets),out:Roadside={signals:[],signs:[]}
   if(!streets.length)return out
   const all=zebras(tile,streets),rails:number[]=[]
@@ -123,7 +129,7 @@ export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike
     for(let i=0;i<row[1].length;i+=3){const p=row[1][i];if(numbers(p))rails.push(p[0],p[2])}
   }
   const offTrack=(x:number,z:number,far=TRACK)=>{
-    for(let i=0;i<tracks.length;i+=4)if((tracks[i]-x)**2+(tracks[i+1]-z)**2<far*far)return false
+    if(some(tracks,4,(u,v)=>(u-x)**2+(v-z)**2<far*far))return false
     for(let i=0;i<rails.length;i+=2)if((rails[i]-x)**2+(rails[i+1]-z)**2<far*far)return false
     return true
   }
@@ -131,7 +137,7 @@ export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike
   /** The height of a place where a post can stand. */
   function stand(x:number,z:number,apart=.6){
     const foot=surface(tile,x,z)
-    if(!firm.has(foot.id)||foot.blocked||Math.max(tile.x-x,x-tile.x-192,tile.z-z,z-tile.z-192)>1.5)return
+    if(some(heads,2,(u,v)=>Math.hypot(u-x,v-z)<.9)||!firm.has(foot.id)||foot.blocked||Math.max(tile.x-x,x-tile.x-192,tile.z-z,z-tile.z-192)>1.5)return
     if(posts.some(p=>Math.hypot(p.x-x,p.z-z)<apart)||!offTrack(x,z))return
     if(all.some(c=>Math.abs((x-c.x)*c.tx+(z-c.z)*c.tz)<c.width+.2&&Math.abs((x-c.x)*c.sx+(z-c.z)*c.sz)<c.half+1.8))return
     for(const [kind,u,,v,yaw] of tile.props){
@@ -208,7 +214,7 @@ export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike
     out.signals.push(signals)
   }
 
-  tramHeads(out.signals,tracks,post)
+  tramHeads(out.signals,tracks,(x,z)=>!some(heads,2,(u,v)=>Math.hypot(u-x,v-z)<REAL),post)
 
   // Traffic can also stop where nobody walks across.
   for(const street of streets)if(!(street.flags&DECK))for(const [kind,s,sign] of street.marks){
@@ -251,13 +257,13 @@ export function roadside(tile:Field,surface:typeof localSurface,tracks:ArrayLike
 
 /** Most tracks lie between two carriageways, and people walk over them from one crossing to the next. So the signal of
  * the trams belongs to a crossing whose line meets their track. */
-function tramHeads(rows:readonly Signals[],tracks:ArrayLike<number>,
+function tramHeads(rows:readonly Signals[],tracks:Float32Array,free:(x:number,z:number)=>boolean,
   post:(x:number,z:number,ox:number,oz:number,way:Way,most?:number)=>(Place&Way)|undefined){
   const lines:(Way&{c:Signals;railX:number;railZ:number})[]=[]
   for(const c of rows)for(let i=0;i<tracks.length;i+=4){
     const u=tracks[i]-c.x,v=tracks[i+1]-c.z,dx=tracks[i+2],dz=tracks[i+3],on=c.width+1.1+u*dx+v*dz
     // The sample just before the stop line, moved up to it.
-    if(on>0||on<-1.6||Math.abs(dx*c.tx+dz*c.tz)<.9||Math.abs(v*dx-u*dz)>c.half+13)continue
+    if(!free(tracks[i],tracks[i+1])||on>0||on<-1.6||Math.abs(dx*c.tx+dz*c.tz)<.9||Math.abs(v*dx-u*dz)>c.half+13)continue
     lines.push({c,dx,dz,railX:tracks[i]-dx*on,railZ:tracks[i+1]-dz*on})
   }
   lines.forEach((a,i)=>{

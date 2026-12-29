@@ -20,6 +20,7 @@ import {namesOf} from '../../core/cells.js'
 import {isTucked} from '../../core/tuck.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {roadside,type Roadside} from '../streets/signals/roadside.js'
+import type {TramWays} from '../streets/signals/tracks.js'
 import type {Polygon,WallTile} from '../buildings/walls.js'
 import type {Mesh} from '../../core/triangles.js'
 
@@ -203,8 +204,8 @@ function readSurface(raw:unknown,rows:unknown):Shift|undefined{
   return shift
 }
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then.
- * Posts beside the road stay clear of the `tracks` of the tram lines. */
-export function hydrate(tile:unknown,open=false,tracks?:Float32Array):Tile {
+ * Posts beside the road stay clear of the `trams`. */
+export function hydrate(tile:unknown,open=false,trams?:TramWays):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
   if(!finite(i)||!finite(k)||!Number.isSafeInteger(i)||!Number.isSafeInteger(k)||
@@ -226,7 +227,7 @@ export function hydrate(tile:unknown,open=false,tracks?:Float32Array):Tile {
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed})
-  const beside=roadside(hydrated,localSurface,tracks),posts=new Map<string,Prop>()
+  const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
   const post=(kind:string,{x,y,z}:{x:number;y:number;z:number})=>{
     const id=kind+' '+x.toFixed(1)+' '+z.toFixed(1)
     posts.set(id,[kind,x,y,z,0,1,id])
