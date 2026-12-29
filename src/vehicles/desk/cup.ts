@@ -39,7 +39,7 @@ const drops:readonly (readonly [side:number,after:number,x:number,y:number,r:num
 /** Coffee lies over the running sheet too, which is this thick. */
 const OVER=.0028
 function spills(kit:Kit,wide:number,room:number){
-  const n=initialLevel.compact?9:14
+  const n=14
   kit.use(0x2c1a0e,SMOOTH,.35)
   const at=(x:number,y:number,draw:()=>void,side?:number,after=0)=>kit.on([x,y*room,OVER],0,()=>kit.stain(draw,side,after))
   // It runs down the holder and round its foot, but not all the way.
@@ -59,11 +59,13 @@ export function coffee(kit:Kit,{foot,full,wide,draw}:Vessel,spot:Spot,tall?:Spot
   const flat=({at,slope=0,turn=0}:Spot)=>[at,slope-Math.PI/2,turn] as const,upright=({at,turn=0}:Spot)=>[at,0,turn] as const,pot=foot+.0045
   const [ground,tilt,turn]=flat(spot)
   kit.fit('cup')
-  kit.on(ground,tilt,()=>kit.shift(tall&&kit.frame(...flat(tall)),()=>spills(kit,pot+.003,room)),turn)
+  // A phone does without the drops, for they would be there in every cab from the start.
+  if(!initialLevel.compact)kit.on(ground,tilt,()=>kit.shift(tall&&kit.frame(...flat(tall)),()=>spills(kit,pot+.003,room)),turn)
   kit.on(ground,0,()=>kit.shift(tall&&kit.frame(...upright(tall)),()=>kit.on([0,0,0],-Math.PI/2,()=>{
     // The holder goes down into the desk, however much that slopes.
     kit.use(SEAL,RUBBER,.3)
-    kit.turned([[pot,-.026,.5],[pot,.021],[pot-.0008,.0245],[pot-.0025,.0255],[pot-.004,.024,.7],[pot-.0045,.008,.3]])
+    kit.turned(initialLevel.compact?[[pot,-.026,.5],[pot,.021],[pot-.0025,.0255],[pot-.0045,.012,.3]]:
+      [[pot,-.026,.5],[pot,.021],[pot-.0008,.0245],[pot-.0025,.0255],[pot-.004,.024,.7],[pot-.0045,.008,.3]])
     kit.on([0,0,.007],0,()=>{
       draw(kit)
       const rings=initialLevel.compact?[.9,.5,.006]:[.9,.78,.64,.5,.36,.23,.11,.006]

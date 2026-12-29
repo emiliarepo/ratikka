@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import type {TrainStock} from '../train-type.js'
 import {coffee,mug,paperCup,type Vessel} from '../desk/cup.js'
 import {BLACK,METAL,SEAL,bezel,handset,knob,mushroom,rim,screw,slip} from '../desk/fittings.js'
@@ -304,6 +305,8 @@ export function trainControls(stock:TrainStock,kit:CabKit,desk:Desk){
     })
   }
   layouts[stock](kit,desk)
+  // Of the trains, a phone has a cup only in the Sm2.
+  if(initialLevel.compact&&stock!=='sm2')return
   const [vessel,wide,tall]=cups[stock]
   coffee(kit,vessel,desk.spot(...wide),tall&&desk.spot(...tall),.8)
 }
