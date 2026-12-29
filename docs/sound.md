@@ -67,6 +67,8 @@ Every source has the level that it has in real life. `db(94)` stands for about 9
 | Cab, standing and at 45 km/h | 52 and 68 |
 | Heavy rain in the street | 61 |
 
+The engine bends what goes above 0.6 of full scale and lets nothing past 0.98. Inside a car the bell, the doors and the joints together reach 0.88, also when somebody rings as fast as the button allows. The bell hangs outside, so whoever sits inside hears it 6 dB softer. There is no horn.
+
 [`tests/street-sound.test.mts`](../tests/street-sound.test.mts) runs the engine in Node: every vehicle starts and stops without clipping, a passing car changes sides, and the ears meet the same joints as the springs. `python3 qa/turn.py browser .venv/bin/python -m qa.audio` plays the same through a real browser, for a computer and a phone, at 15 and 60 steps a second. `python -m qa.flaws FILE.wav` looks in any recording for what an ear would mind: clicks, crackle, a hiss that ducks after loud moments, tones that stand still for over a second and patterns that come again after 1 to 20 seconds. For the sound of a whole ride use [`qa.ride`](../qa/ride.py) with `--sound-only`.
 
 Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 50 kB, or 20 kB compressed.

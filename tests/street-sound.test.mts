@@ -38,6 +38,26 @@ test('every vehicle starts, runs and stops without clipping or a broken number',
     assert.ok(level(left,4,5)>level(left,0,.3)+8,stock)
   }
 })
+test('the bell, the doors and the joints together stay below full scale on every step',()=>{
+  for(const [i,stock] of machines.entries())for(const view of ['cab','saloon','exterior'] as const){
+    const hz=i%2?15:60,light=view!=='saloon',engine=new Engine(RATE,light),packer=new Packer(light?10:16)
+    let steps=0,rung=0,peak=0,bent=0
+    for(let b=0;b<1.5*RATE/128;b++){
+      const now=b*128/RATE
+      for(;steps/hz<=now;steps++){
+        const frame:SoundFrame={stock,view,distance:1.5,dt:1/hz,time:now,speed:9,traction:1,doors:Math.abs(now%2-1)}
+        engine.take(packer.pack({...frame,placed:ownTram(frame).map(part=>({...part,knocks:steps%8?undefined:[.15,0]}))}))
+        // Nobody can ring it faster.
+        if(now>=rung){engine.take(packer.ring(false));rung=now+.28}
+      }
+      engine.render()
+      for(const ear of [engine.left,engine.right,...light?[]:engine.straight])for(const v of ear){peak=Math.max(peak,Math.abs(v));if(Math.abs(v)>.6)bent++}
+    }
+    assert.ok(peak<(view==='exterior'?.985:.93),`${stock} ${view} ${peak}`)
+    // Above .6 the signal is bent. That is for the first moment of a strike right beside the ears.
+    assert.ok(bent<1.5*RATE*2*.01,`${stock} ${view} ${bent}`)
+  }
+})
 test('a place goes on when a tram in it gives way to a car of the same number',()=>{
   const {left}=hear(2,t=>({view:'walk',placed:t<1?undefined:[car(3,4,9)]}))
   assert.ok(level(left,1.5,2)>-60)
