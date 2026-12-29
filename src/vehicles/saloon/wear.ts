@@ -1,5 +1,5 @@
-import {abs,dot,float,floor,fract,fwidth,length,max,min,mix,normalLocal,normalView,positionGeometry,positionView,positionViewDirection,
-  reflect,sin,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {abs,dot,float,floor,fract,fwidth,length,max,min,mix,modelViewMatrix,normalViewGeometry,normalView,positionGeometry,positionView,positionViewDirection,
+  reflect,sin,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import {lying} from '../../render/materials.js'
 import {grain,speck,speckAt} from '../../render/gpu/grain.js'
 
@@ -73,6 +73,8 @@ export const railLight=vec3(.86,.89,.92).mul(max(0,strip.mul(.21).add(rim.mul(.1
 // Local metres below the window. A recessed joint on each service panel,
 // countersunk fasteners and a bank of louvres clear of the skirting.
 export function heater(bottom:number,height:number,pitch:number){
+  // How far the surface faces the aisle, turned back from what the eye sees.
+  const inward=vec4(normalViewGeometry,0).mul(modelViewMatrix).x
   const y=p.y.sub(bottom),z=abs(fract(p.z.div(pitch)).sub(.5)).mul(pitch)
   const joint=one.sub(smoothstep(.002,.009,z))
   const cap=length(vec2(z.sub(.032),abs(y.sub(height*.5)).sub(height*.5-.046)))
@@ -83,5 +85,5 @@ export function heater(bottom:number,height:number,pitch:number){
   const slot=smoothstep(-.4,.15,sin(y.mul(260))).mul(.73).add(.13)
   const resolved=one.sub(smoothstep(.004,.016,pixel))
   return one.sub(joint.mul(.54).add(screw.mul(.78)).mul(resolved)
-    .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(normalLocal.x)))
+    .add(bank.mul(mix(.44,slot,resolved))).mul(visible).mul(abs(inward)))
 }

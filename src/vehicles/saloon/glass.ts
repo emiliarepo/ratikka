@@ -26,7 +26,7 @@ const seat=ownTriple<Own>(m=>m.room.seat),wall=ownTriple<Own>(m=>m.room.wall)
 const heights=ownTriple<Own>(m=>m.room.heights),lamps=ownNumber<Own>(m=>m.room.lamps)
 const place=varying(positionGeometry)
 // The model is only moved and turned, so the way back needs no matrix of its own.
-const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
+const sight=vec4(positionView,0).mul(modelViewMatrix).xyz
 
 const plan=uniform(0,'float').onObjectUpdate(({object})=>Number(object?.parent?.userData.seating??0))
 const fleet=ownNumber<Own>(m=>m.room.fleet)
