@@ -183,6 +183,8 @@ export function createFleet(glide?:Glide){
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
   const gloom=contactShade(1.32)
+  // On Ultra optics/bodies.ts knows what a car hides from the road.
+  const boxed=initialLevel.passes===3
   const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   patch.setAttribute('color',new T.Float32BufferAttribute([0,0,.85,1,0,.85,0,1,.85,1,1,.85],3))
   // Further away the open space under a body is all in the dark.
@@ -251,7 +253,7 @@ export function createFleet(glide?:Glide){
       if(close){
         roll(axles[shape],a,a.yaw,pitch,close.metres,type==='artic'?0:close.steer)
       }
-      if(!level)shade(gloomy[shape],a,a.yaw,pitch,!!close)
+      if(!level&&!(boxed&&close))shade(gloomy[shape],a,a.yaw,pitch,!!close)
       if(type==='bus'){
         const lit=T.MathUtils.smoothstep(night,.12,.4)
         if(close){
@@ -271,7 +273,7 @@ export function createFleet(glide?:Glide){
         if(close){
           roll(pulled,pin,a.yaw+bend,pitch,close.metres,close.steer)
         }
-        if(!level)shade(gloomy[TRACTOR],pin,a.yaw+bend,pitch,!!close)
+        if(!level&&!(boxed&&close))shade(gloomy[TRACTOR],pin,a.yaw+bend,pitch,!!close)
         // The headlights turn with the tractor, the tail lights stay on the trailer.
         if(front||close){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)

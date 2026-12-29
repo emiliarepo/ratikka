@@ -280,6 +280,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     parked.userData.dispose=parked.dispose
     root.add(parked)
     root.userData.approach=parked.approach
+    root.userData.parked=parked.standing
   }
   yield
   const spans=initialLevel.detail===2&&tile.lamps?new WireRibbons():undefined

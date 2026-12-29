@@ -51,7 +51,8 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const roll=(level?0:Math.atan2(b+d-a-c,4*half))+(((h>>>11)&31)/31-.5)*.009
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
       .setPosition(x,level?y:(a+b)/2+grade*front,z)
-    if(shade){
+    // On Ultra optics/bodies.ts knows what a car hides from the road.
+    if(shade&&initialLevel.passes!==3){
       footprint(shade,at,w+.59,l+.66,.74)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
@@ -116,5 +117,5 @@ export function parkedCars(tile:Tile,shade?:Batch){
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
+  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
 }

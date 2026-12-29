@@ -8,6 +8,7 @@ import {localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
@@ -31,7 +32,7 @@ function drawsLight(display:Display){
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
-export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity,
+export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
   roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
@@ -61,9 +62,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass})
+  const bodies=createBodies(city)
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU')
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies)
   const visibility=new Pass('Visible sun',steps.visibility,T.NormalBlending)
   visibility.material.transparent=true
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
@@ -75,9 +77,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
-      const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2)
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
-        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3))})
+      const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2),whole=tier===3&&!!bounce
+      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(whole?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
+        gather:new Pass('Bounce',whole?steps.surround(g.reach):steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,whole))})
     }
     return own
   }
@@ -204,6 +206,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
       const continuous=cinema.update(ctx,camera,film,smear)
+      if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
