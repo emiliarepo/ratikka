@@ -19,6 +19,8 @@ const SCALE=[0,2,4,7,9],ROOT=146.83
 const note=(step:number)=>ROOT*2**(Math.floor(step/5)+SCALE[(step%5+5)%5]/12)
 /** The tones of a bell above the one that is heard, with their strength and how long they ring. */
 const BELL=[[.5,.6,1],[1,1,.72],[1.19,.42,.6],[1.5,.3,.45],[2,.5,.34],[2.74,.2,.2],[3.01,.12,.15]] as const
+/** The whole of it, so that it stands a little above the sound of a quiet street. */
+const LOUD=.6
 /** So many departures are heard in a second. At rush hour they shimmer, and the first trams of the morning come alone. */
 const MOST=15
 
@@ -53,7 +55,7 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
   return {
     frame({height,pace,hour:now,light,busy,departures,volume}:DayFrame){
       const t=c.currentTime,air=unit(height)
-      glide(master.gain,unit(volume),.05)
+      glide(master.gain,LOUD*unit(volume),.05)
       const gust=.62+.24*Math.sin(t*.47)+.14*Math.sin(t*1.13+1)
       windL(260+190*gust+240*pace,air*(.05+.1*gust+.05*pace))
       windR(420-120*gust+300*pace,air*(.05+.09*(1.2-gust)+.05*pace))
@@ -67,7 +69,7 @@ export function createDaySound(c:AudioContext,out:AudioNode=c.destination){
         b(hz*1.0015*(warm&&light>.5?2:1),own*.8)
       }
       glide(hum.cutoff,170+1500*busy**1.6,.25)
-      drones.forEach((play,i)=>play(air*pace*busy*[.1,.1,.055,.03][i]))
+      drones.forEach((play,i)=>play(air*pace*busy*[.032,.032,.02,.014][i]))
       room=Math.min(4,room+(t-last)*MOST)
       last=t
       const few=1/Math.sqrt(1+departures.length)
