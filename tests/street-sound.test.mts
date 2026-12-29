@@ -279,14 +279,14 @@ test('rain in the open swells and eases, and single drops fall near',()=>{
 })
 test('under a roof the bright drops near the ears go, and each roof drums in its own way',()=>{
   const open=rainy(5,.9),share=(x:Float32Array)=>level(bright(x))-level(x)
-  const [stone,glass,cloth]=(['stone','glass','cloth'] as const).map(drum=>rainy(5,.9,{roof:1,drum}))
-  for(const x of [stone,glass,cloth])assert.ok(level(bright(x))<level(bright(open))-3)
+  const [stone,glass,cloth,metal]=(['stone','glass','cloth','metal'] as const).map(drum=>rainy(5,.9,{roof:1,drum}))
+  for(const x of [stone,glass,cloth,metal])assert.ok(level(bright(x))<level(bright(open))-3)
   assert.ok(level(stone)<level(open)-1.5)
-  assert.ok(level(glass)>level(stone)+3&&level(cloth)>level(stone)+3)
+  assert.ok(level(glass)>level(stone)+3&&level(cloth)>level(stone)+3&&level(metal)>level(stone)+3)
   assert.ok(share(glass)>share(cloth)+3)
 })
 test('rain on foot never crackles, light or heavy, in the open or under a roof',()=>{
-  for(const [fall,room] of [[.06,{}],[.15,{}],[.9,{}],[.9,{tin:1}],[.15,{roof:1,drum:'cloth'}],[.15,{roof:1,drum:'glass'}],[.3,{roof:1,drum:'stone'}]] as const){
+  for(const [fall,room] of [[.06,{}],[.15,{}],[.9,{}],[.9,{tin:1}],[.15,{roof:1,drum:'cloth'}],[.15,{roof:1,drum:'glass'}],[.15,{roof:1,drum:'metal'}],[.3,{roof:1,drum:'stone'}]] as const){
     const of=spiky(rainy(4,fall,room))
     assert.ok(of<10,`${fall} ${JSON.stringify(room)} ${of}`)
   }
