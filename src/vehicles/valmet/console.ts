@@ -76,7 +76,7 @@ function board(kit:CabKit){
   const top=y+Math.cos(lean)*(h/2+.018),back=z-Math.sin(lean)*(h/2+.018)
   kit.sheet(9,6,(i,j)=>{
     const u=i/4-1,a=j/5*1.5,end=Math.abs(u)>.99?.012:0
-    return [x+u*(half+.022),top+.014*Math.sin(a*2.1)-end+.004,back+.085-.15*j/5,j===0?.5:1,j===1?.4:0]
+    return [x+u*(half+.022),top+.014*Math.sin(a*2.1)-end+.004,back+.05-.115*j/5,j===0?.5:1,j===1?.4:0]
   })
 }
 /** A place on the board of the instruments, in the pixels of its drawing and in metres above it. */

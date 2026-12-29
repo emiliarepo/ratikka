@@ -203,16 +203,17 @@ export function legends(){
     c.arc(192+x,448+y,2.6,0,2*Math.PI)
     c.fill()
   }
-  // A sheet of the timetable and the keys of a telephone.
-  c.fillStyle='#ebe8dc'
+  // A sheet of the timetable on the same grey paper, and the keys of a telephone.
+  c.fillStyle='#b4b1a5'
   c.fillRect(256,384,96,128)
-  c.fillStyle='#3a4048'
-  c.fillRect(262,391,50,5)
-  for(let i=0;i<15;i++){
-    c.fillStyle=i%5===4?'#8d3a30':'#767b80'
-    c.fillRect(262,403+i*6.6,20+i*17%24,2)
-    c.fillRect(312,403+i*6.6,12,2)
-    c.fillRect(332,403+i*6.6,12,2)
+  c.fillStyle='#1f3c52'
+  c.fillRect(262,390,50,7)
+  for(let i=0;i<12;i++){
+    const y=402+i*8.8
+    c.fillStyle=i%4===3?'#7a2a20':'#26292b'
+    c.fillRect(262,y,22+i*17%24,4.4)
+    c.fillRect(314,y,13,4.4)
+    c.fillRect(333,y,13,4.4)
   }
   c.fillStyle='#8fa7a0'
   c.fillRect(358,390,52,40)
