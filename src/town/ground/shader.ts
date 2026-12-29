@@ -968,12 +968,14 @@ export function createGround(u:GroundUniforms){
     })
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
-    const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
+    // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
+    // then stays pale, or granite beside snow turns black.
+    const contact=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)).toVar()
     // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
     // The foot of a wall sees less sky, but no less sun.
-    look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
+    look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
