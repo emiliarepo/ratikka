@@ -280,6 +280,10 @@ class FilteringPipeline extends StandardDrawingPipeline {
 }
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
+/** Frames that a phone's card may still have to finish when the next one starts. For each it keeps the corners of the whole
+ * picture, which are up to 100 MB. */
+const FRAMES=1
+
 export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
   /** On a phone, what stands behind the houses. */
@@ -375,6 +379,19 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  private limited=false
+  private waiting=0
+  private sent=0
+  /** Is the card too far behind for another frame? One that says nothing for a quarter of a second holds nobody up. */
+  behindhand(now:number){return this.waiting>=FRAMES&&now-this.sent<250}
+  /** Call after each frame. */
+  handOver(now:number){
+    if(!this.limited)return
+    this.waiting++
+    this.sent=now
+    const done=()=>{this.waiting--}
+    void this.drawn().then(done,done)
+  }
   /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
   withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
     const previous=this.culling.keep,previousSkip=this.culling.skipBranch
@@ -638,6 +655,7 @@ export class Display extends WebGPURenderer {
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    this.limited=lowMemory&&!backend.gl
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,
