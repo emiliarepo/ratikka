@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {float,ivec2,select,step,vec2} from 'three/tsl'
+import {float,ivec2,select,step} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import {number,pair} from '../gpu/nodes.js'
@@ -43,9 +43,7 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
   /** 1 under the open sky and 0 below a roof. Places beyond the map count as open. */
   function open(p:Node<'vec3'>){
     const at=p.xz.sub(middle).div(2*HALF).add(.5).toVar()
-    // Rows of a picture count from the top with WebGPU and from the bottom with WebGL 2.
-    const row=display.api==='WebGPU'?at.y:float(1).sub(at.y)
-    const d=(pictureNode(depth).load(ivec2(vec2(at.x,row).mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar()
+    const d=(pictureNode(depth).load(ivec2(at.mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar()
     const down=reversed?float(1).sub(d):d,roof=top.sub(down.mul(UP+DOWN))
     const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
     return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)).and(p.y.lessThan(roof)),0,1) as unknown as Node<'float'>
