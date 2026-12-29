@@ -187,3 +187,16 @@ def test_register_is_checked_and_ordered():
     assert rows == [[1, 'Valaisinpylväs', 3., 2.], [2, 'Valaisinpylväs', 1., 2.]]
     with pytest.raises(ValueError, match='truncated'):
         normalize(dict(features=[feature(2, 1.)], numberMatched=2))
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+def test_move_a_pole_out_of_a_stop_roof_but_keep_the_next_pole(tmp_path, side):
+    city(tmp_path, ways=())
+    points = [[100., 5., 50+i, 0., 1.] for i in range(101)]
+    paths = dict(routes={'2-0': dict(length=100., points=points)},
+                 platforms=[dict(track='2-0', s=55., width=3.66, side=side, points=points)])
+    street = streetlamps.City(tmp_path, ['0_0'], paths)
+    p, _ = street.pole(100-side*4.1, 105.)
+    assert (100-p[0])*side > 1.35+3.66+.15
+    q, _ = street.pole(100-side*7, 105.)
+    np.testing.assert_array_equal(q, [100-side*7, 105.])

@@ -181,6 +181,54 @@ def quay_walks(h, paint, paths, on_ground, x0, z0):
     return out
 
 
+def lawn_banks(h, paint, free):
+    """Round steep runs in a grass bank beside a path. Keep a metre of untouched verge."""
+    from .layout import ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, GRASS, PAVE
+    path = np.isin(paint, (ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, PAVE))
+    if not path.any() or not (paint == GRASS).any():
+        return h
+    lawn = minimum_filter((paint == GRASS) & free, 3)
+    grade = np.hypot(*np.gradient(h))
+    # A row of steep triangles casts a checkerboard. Leave isolated bumps and cliffs alone.
+    bank = lawn & (grade > .70) & (maximum_filter(grade, 3) < 1.1) & maximum_filter(path, 11)
+    if not bank.any():
+        return h
+    bank &= uniform_filter(bank.astype(float), 9)*81 > 4.5
+    if not bank.any():
+        return h
+    weight = gaussian_filter(maximum_filter(bank, 5).astype(float), 1)
+    delta = np.clip(gaussian_filter(h, 1.35)-h, -.2, .2)
+    # Do not let the blur reach flat grass on the other side of a path.
+    return h + delta*np.minimum(1, weight*1.3)*lawn*(maximum_filter(grade, 5) > .25)
+
+
+def quay_apron(h, paint, quays, x0, z0):
+    """Bed the pavement 3 cm under the 13 cm rear lip. Leave the water and roads alone."""
+    from .layout import GRAVEL, PAVE, QUAY, SETT, SOIL, STONE, WATER
+    if not quays:
+        return h
+    ends = np.array(sorted((a[:3], b[:3]) for _, _, a, b, *_ in quays))
+    edges = sh.linestrings(ends[:, :, ::2])
+    apron = np.isin(paint, (PAVE, QUAY, SETT, STONE, GRAVEL, SOIL))
+    # Paint samples cell centres. The last dry vertex can already carry the next water cell.
+    rim = (paint == WATER) & maximum_filter(apron, 3)
+    z, x = np.nonzero((apron | rim) & (h > SEA))
+    points = sh.points(x+x0, z+z0)
+    (at, seg), distance = sh.STRtree(edges).query_nearest(points, max_distance=2.8,
+                                                        return_distance=True, all_matches=False)
+    if not len(at):
+        return h
+    t = sh.line_locate_point(edges[seg], points[at], normalized=True)
+    top = ends[seg, 0, 1]*(1-t)+ends[seg, 1, 1]*t
+    cells = z[at], x[at]
+    target = top-.16
+    # The rear strip reaches 1.62 m inland. Blend back into the survey beyond it.
+    delta = target-h[cells]
+    out = h.copy()
+    out[cells] += np.where(abs(delta) < .35, delta*smooth((2.8-distance)/1.18), 0)
+    return out
+
+
 def batters(h, free, solid=None, rising=None, paved=None):
     """Relax one-cell cliffs in soft ground into even slopes between fixed edges.
 

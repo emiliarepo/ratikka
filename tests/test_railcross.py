@@ -124,3 +124,15 @@ def test_long_paver_record_retains_grass_at_both_sides_of_crossings_and_skips_ke
     assert [patch.g.covers(sh.Point(x,0)) for x in (-82,-20,0,10,37,43,60,82)]==[1,1,0,1,0,0,1,1]
     assert not patch.g.covers(sh.Point(-20,2))
     assert patch.g.equals(city.grass_beds.by_id[patch.id].g)
+
+
+def test_photographed_grass_stops_at_the_paved_crossing():
+    from compiler.railcross import photographed_beds
+    track = Feature('rail', sh.LineString([(-752, -7030), (-687, -6920)]), {'railway': 'light_rail'})
+    beds = list(photographed_beds(Layer([track])))
+    assert len(beds) == 2
+    for p in [(-747, -7030), (-689, -6923)]:
+        assert any(b.get('material') == GRASS and b.g.covers(sh.Point(p)) for b in beds)
+    assert not any(b.g.covers(sh.Point(-702, -6947)) for b in beds)
+    track.p['bridge'] = 'yes'
+    assert not list(photographed_beds(Layer([track])))

@@ -41,7 +41,7 @@ from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.retaining import GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, tuck_corners, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
-from compiler.relief import quay_walks  # noqa: E402
+from compiler.relief import lawn_banks, quay_apron, quay_walks  # noqa: E402
 from compiler.steps import ground_way  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -715,12 +715,14 @@ class Stage:
         houses = [(sh.Polygon(poly[0]).buffer(0), b['base']) for b in tile['buildings'] for poly in b.get('rings') or ()
                   if len(poly[0]) > 2]
         solid = [shape for shape, _ in houses]
-        # Quays draw their own masonry.
-        solid += [sh.LineString([(a[0], a[2]), (b[0], b[2])]).buffer(2.5) for _, _, a, b, *_ in tile.get('quays') or ()]
         # A stair is drawn on the ground it was fitted to.
         solid += [sh.LineString([s['axis'][:2], s['axis'][2:4]]).buffer(s['axis'][4]/2, cap_style='flat').buffer(STAIR)
                   for s in tile.get('steps') or ()]
-        return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid, houses
+        # Quay masonry excludes new retaining walls, but its own apron can meet it.
+        quays = tile.get('quays') or ()
+        protected = solid.copy()
+        solid += [sh.LineString([(a[0], a[2]), (b[0], b[2])]).buffer(2.5) for _, _, a, b, *_ in quays]
+        return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid, houses, quays, protected
 
     def over(self, wall, reach, low=1):
         """Points of a wall near a deck that carries on from its top, with the height of the deck there."""
@@ -757,7 +759,7 @@ class Stage:
         """Heights in metres, paint and the points that a wall may use, for a tile with a rim from its neighbours."""
         h = np.full((SIZE, SIZE), WET)
         paint = np.zeros(h.shape, 'u1')
-        solid, kept, houses = [], [], []
+        solid, kept, houses, quays, protected = [], [], [], [], []
         for b in (-1, 0, 1):
             for a in (-1, 0, 1):
                 if (i+a, k+b) in self.keep:
@@ -773,6 +775,8 @@ class Stage:
                 paint[z0:z1, x0:x1] = found[1][z0-z:z1-z, x0-x:x1-x]
                 solid += found[2]
                 houses += found[3]
+                quays.extend(found[4])
+                protected.extend(found[5])
         if (i, k) in self.keep:
             return h/100, paint, np.zeros_like(h, bool)
         x, z = i*T-HALO, k*T-HALO
@@ -784,6 +788,12 @@ class Stage:
 
         def burn(shapes):
             return burned(shapes, i, k)
+        if quays:
+            protected.extend(kept)
+            for tree in (self.decks, self.berths, self.rails, self.landings):
+                protected.extend(tree.geometries[n] for n in tree.query(area, predicate='intersects'))
+            apron = quay_apron(h/100, paint, quays, x, z)
+            h = np.where(burn(protected), h, apron*100)
         cut = [self.rails.geometries[n].buffer(CUT-TRACKSIDE) for n in self.rails.query(area, predicate='dwithin', distance=CUT)]
         if cut:
             near = burn(cut) & ~maximum_filter(h == WET, 15)
@@ -822,7 +832,7 @@ class Stage:
         if solid:
             free &= ~burn(solid)
         free &= ~burn([self.landings.geometries[n] for n in self.landings.query(area, predicate='intersects')])
-        return h/100, paint, free
+        return lawn_banks(h/100, paint, free), paint, free
 
 
 def burned(shapes, i, k):

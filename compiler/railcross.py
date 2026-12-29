@@ -1,9 +1,12 @@
 """Resolve line 12 crossing strips before rasterising the shared city ground."""
+import json
+from pathlib import Path
+
 import numpy as np
 import shapely as sh
 
 from . import paving
-from .geo import Feature, Layer, parts, area_only
+from .geo import Feature, Layer, parts, area_only, xz
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, GRASS, ROAD, ROAD_WIDTH,
                      main_surface, width)
 
@@ -85,6 +88,16 @@ def surveyed_bed(city, track, footprint, radius):
     return paving.bed(footprint.difference(sh.union_all(clipped))) if clipped else footprint
 
 
+def photographed_beds(tracks):
+    """Grass reservations missing from the street inventory, between paved crossings."""
+    source = Path(__file__).with_name('overrides')/'grass_beds.json'
+    for row in json.loads(source.read_text()):
+        shape = sh.Polygon(xz(row['outline']))
+        if any(at_grade(t) and t.g.intersects(shape) for t in tracks.near(shape)):
+            # Below mapped ways and municipal paving. Also clip the fallback track bed.
+            yield Feature(row['id'], shape, dict(material=GRASS, priority=5))
+
+
 def resolve(city):
     """YLRE records both beds and independent crossings as Ajorata, muu."""
     from .tram_strip import resolve_reservations
@@ -126,6 +139,9 @@ def resolve(city):
                     continue
             mat=cycle_finish(city,w,f) if kind=='cycleway' else ASPHALT_WALK
             paths.append(Feature(f'{f.id}-{w.id}',g,dict(material=mat,priority=15,path=True)))
+    for bed in photographed_beds(city.tracks):
+        green.append(bed)
+        paths.append(bed)
     city.grass_beds=Layer(green)
     city.counts['grass_beds']=len(green)
     city.counts['rail_crossing_strips']=sum(bool(p.get('path')) for p in paths)
