@@ -41,7 +41,7 @@ function eyes(){
   return {all,order}
 }
 
-type Resident={slot:number;solid?:{buffer:GPUBuffer;starts:Uint32Array};used:number}
+type Resident={slot:number;cuts?:number[];solid?:{buffer:GPUBuffer;starts:Uint32Array};used:number}
 class Scanner{
   private readonly resident=new Map<string,Resident>()
   private readonly free=Array.from({length:ROOM},(_,i)=>i)
@@ -77,6 +77,12 @@ class Scanner{
     }
     const solid=clock('build',()=>this.scene.solids(tile))
     const row:Resident={slot,used:this.batch}
+    // Offsets in the ground index buffer, which groups cells by 24 m block.
+    if(tile.shift?.split)row.cuts=Array.from(tile.shift.split.keys(),n=>{
+      const x=Math.floor(n/2)%SIZE,z=Math.floor(n/(2*SIZE))
+      const block=Math.floor(x/BLOCK)+BLOCKS*Math.floor(z/BLOCK)
+      return 6*(block*BLOCK*BLOCK+z%BLOCK*BLOCK+x%BLOCK)+3*(n%2)
+    }).sort((a,b)=>a-b)
     clock('upload',()=>{
       this.gpu.setGround(row.slot,tile.x,tile.z,this.scene.ground(tile))
       if(solid)row.solid={buffer:this.gpu.triangles(solid.data),starts:solid.starts}
@@ -116,7 +122,15 @@ class Scanner{
           if(!near(a,b))continue
           const from=a
           while(a<end&&near(a+1,b))a++
-          land.push({slice,from:(from+BLOCKS*b)*BLOCK*BLOCK*6,count:(a-from+1)*BLOCK*BLOCK*6,slot:row.slot})
+          let first=(from+BLOCKS*b)*BLOCK*BLOCK*6
+          const last=(a+1+BLOCKS*b)*BLOCK*BLOCK*6
+          if(row.cuts)for(const cut of row.cuts){
+            if(cut<first)continue
+            if(cut>=last)break
+            if(cut>first)land.push({slice,from:first,count:cut-first,slot:row.slot})
+            first=cut+3
+          }
+          if(first<last)land.push({slice,from:first,count:last-first,slot:row.slot})
           if(!solid)continue
           const start=solid.starts[from+BLOCKS*b],count=solid.starts[a+BLOCKS*b+1]-start
           if(count)rest.push({slice,from:start,count,slot:row.slot,buffer:solid.buffer})

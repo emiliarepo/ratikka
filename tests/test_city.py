@@ -52,3 +52,18 @@ def test_compiled_city():
     assert sum(len(keys['12-'+d]['stops']) for d in '01')==25
     assert report['runs']>0
     assert report['cells']>25
+
+
+def test_audit_counts_only_finished_tiles_in_the_manifest(tmp_path, monkeypatch):
+    import json
+    from compiler import bake
+    from compiler.geo import pack
+
+    monkeypatch.setattr(bake, 'OUT', tmp_path)
+    for name in ('1_0', '2_0', 'stale'):
+        pack(tmp_path/f'tiles/{name}.rc', dict(props=[]))
+    pack(tmp_path/'tiles/1_0.rc', dict(props=[['light', 1, 2, 3]]))
+    meta = dict(cells=['1_0', '2_0'], counts={})
+    bake.write_audit(meta, {}, [])
+    audit = json.loads((tmp_path/'audit.json').read_text())
+    assert audit['bytes'] == sum(len((tmp_path/f'tiles/{key}.rc').read_bytes()) for key in meta['cells'])

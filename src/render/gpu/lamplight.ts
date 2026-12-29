@@ -24,8 +24,14 @@ const POWER=2.8,STREAK=.36
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5
-/** How early pale surfaces stop getting brighter. */
-const SHOULDER=.9
+/** Keep the old response through middle grey. Above it, roll off the
+ * reflected lamp light as a whole, keeping its hue and the sky light.
+ * The grid already softens the sum of overlapping lamps on dark surfaces. */
+export function lampPool(more:V3,grid:boolean){
+  const peak=max(more.r,max(more.g,more.b)).toVar()
+  const shoulder=max(peak.sub(.18),0).mul(1.7)
+  return more.div(shoulder.add(grid?peak.mul(.9).add(1):1))
+}
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
 /** Add this too for the window of a vehicle: two whole turns. */
@@ -224,13 +230,13 @@ export class Lamplight {
         })
         // Snow and white paint keep their shape right under a lamp.
         const more=sum.sub(before).toVar()
-        sum.assign(before.add(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1))))
+        sum.assign(before.add(lampPool(more,true)))
         this.streaks(dot(normalView,up))
       },inside.not())
       const away=distance(p.xz,this.eye.xz).toVar()
       this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
         const more=diffuseColor.rgb.mul(light).div(Math.PI).toVar()
-        sum.addAssign(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1)))
+        sum.addAssign(lampPool(more,true))
       })
     },'void' as never)()
   }

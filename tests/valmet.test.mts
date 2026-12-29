@@ -47,6 +47,21 @@ test('MLNRV II dimensions, deck and capacity', () => {
   car.dispose();
 });
 
+test('the cab floor beside the mat stays dark all the way to the desk', () => {
+  const car = createValmet();
+  const cab = car.sections[0].group;
+  cab.updateWorldMatrix(true, true);
+  for (const x of [-.49, .49]) {
+    const origin = cab.localToWorld(new T.Vector3(x, 1.05, -4.29));
+    const ray = new T.Raycaster(origin, new T.Vector3(0, -1, 0), 0, .15);
+    const [floor] = ray.intersectObject(cab);
+    assert.ok(floor?.face && floor.object instanceof T.Mesh);
+    const colour = new T.Color().fromBufferAttribute(floor.object.geometry.attributes.color, floor.face.a);
+    assert.ok(Math.max(colour.r, colour.g, colour.b) < .1);
+  }
+  car.dispose();
+});
+
 test('the first stair rail stays on the passenger side of the cab', () => {
   const car = createValmet();
   const front = spec.doors[0];

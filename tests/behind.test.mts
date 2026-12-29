@@ -83,7 +83,8 @@ test('the ground hides a hall below the street, but not the stairs that come up 
 
 test('from a vehicle in the street a hall deep below it is left out, also near by, and a shallow one is not',()=>{
   const {camera,behind,thing}=street(),hall=thing(10,3),passage=thing(12,3)
-  hall.position.y=-8
+  // Their tops are 3.6 m below the street, as in the hall of Helsingin yliopisto, and 1.5 m.
+  hall.position.y=-5.1
   passage.position.y=-3
   for(const o of [hall,passage])o.updateMatrixWorld()
   behind.begin(camera,true,true)

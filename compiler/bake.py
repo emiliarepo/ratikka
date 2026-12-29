@@ -20,9 +20,10 @@ from .korkeus import checked_grades
 from .height_owners import AUTHORED,OPENING,STREET,TRACK
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
                   cells,inside,STRIP,xz,BOUND,SOUTH,FULL,JOKERI)
-from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER,GROUND,GRASS,WOOD,SHRUB,FLOWERS,SOIL
+from .layout import City,MATERIALS,WATER,GROUND,GRASS,WOOD,SHRUB,FLOWERS,SOIL
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
+from .paving import blocks_plant
 from .space import Space
 from . import robust
 from .spread import spread
@@ -123,11 +124,8 @@ def horizon(space,buildings,crowns):
     Image.fromarray(rgb).save(OUT/'map.webp',quality=84)
 
 
-PAVED_PLANT_EXCLUDED = (ROAD, TRAM, CYCLE)
-
-
-def filter_paved_plants(plants, surface, i, k, factor):
-    """Drop plants whose final packed ground cell is carriageway, tramway or cycleway."""
+def filter_paved_plants(plants, surface, i, k, factor, city=None):
+    """Use the final cell for generated plants. Recheck mapped trees on a partial bake."""
     inner = surface[1:-1, 1:-1]
     span = T * factor
     kept = []
@@ -135,7 +133,7 @@ def filter_paved_plants(plants, surface, i, k, factor):
         x, _, z = plant[0], plant[1], plant[2]
         c = int(np.clip((x - i * T) * factor, 0, span - 1))
         r = int(np.clip((z - k * T) * factor, 0, span - 1))
-        if int(inner[r, c]) not in PAVED_PLANT_EXCLUDED:
+        if not blocks_plant(int(inner[r, c]), plant, city):
             kept.append(plant)
     return kept
 
@@ -321,6 +319,14 @@ def fit_decks(city,paths,cells,folder):
     repair(paths,cells,folder,city.ways,city.streets,city.land.sea)
 
 
+def write_audit(meta, report, edits):
+    # The station, lamp and kerb passes can all repack a tile.
+    total = sum((OUT/'tiles'/f'{key}.rc').stat().st_size for key in meta['cells'])
+    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],faults=robust.faults,
+                                         edits=edits,bytes=total)))
+    return total
+
+
 def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
     if hsy_cache and Path(hsy_cache).resolve().is_relative_to(OUT.resolve()):
         raise ValueError('Keep the HSY cache outside the compiled city')
@@ -416,10 +422,7 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
     paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
     if JOKERI and '-16_-29' in meta['cells']:
         from .jokeri_station import fit_tile
-        station_file=OUT/'tiles/-16_-29.rc'
-        before=station_file.stat().st_size
-        fit_tile(paths,station_file)
-        total+=station_file.stat().st_size-before
+        fit_tile(paths,OUT/'tiles/-16_-29.rc')
     fit_decks(city,paths,meta['cells'],OUT)
     from . import streetlamps
     if streetlamps.SOURCE.is_file():
@@ -439,8 +442,7 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
     meta['counts']=dict(city.counts)
     write(OUT/'city.json',compact(meta))
     info('Faults',len(robust.faults),*(f"{f['kind']} {f['step']} {f['at']}" for f in robust.faults))
-    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],faults=robust.faults,
-                                         edits=city.issues,bytes=total)))
+    total=write_audit(meta,report,city.issues)
     info('Complete',len(meta['cells']),'cells',round(total/1e6,2),'MB',city.counts['plants'],'plantings')
 
 

@@ -268,7 +268,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }
   }
   /** Draw both pictures anew in the next frame. */
-  function again(){street.last=pane.last=-100}
+  function again(){lastQuality=undefined}
   function dispose(){
     street.probe.target.dispose()
     pane.probe.target.dispose()

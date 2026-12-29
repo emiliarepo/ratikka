@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,attribute,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,positionLocal,positionViewDirection,select,smoothstep,step,
   texture,varying,vec2,vec3} from 'three/tsl'
 import {studyWeather,type DeckUniforms} from '../finish.js'
+import {SNOW} from '../../../render/materials.js'
 import {fitting} from '../../../render/lamplight.js'
 import {dress,painted} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
@@ -96,7 +97,7 @@ const pavingOf=({grains:{value:noise},rain,snow,skyMid}:DeckUniforms)=>Fn(()=>{
     const wet=rain.mul(one.sub(snow)).toVar(),grazing=one.sub(abs(dot(normalView,positionViewDirection)))
     stone.mulAssign(one.sub(wet.mul(.27)))
     inlay(skyMid,wet.mul(stain.mul(.14).add(.13)).mul(grazing))
-    inlay(vec3(.79,.83,.88),snow.mul(cover).mul(smoothstep(-.43,.17,stain.add(wear.mul(.28)))))
+    inlay(vec3(...SNOW),snow.mul(cover).mul(smoothstep(-.43,.17,stain.add(wear.mul(.28)))))
   })
   return stone
 })()

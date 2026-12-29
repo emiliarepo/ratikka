@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
 import { createTrack, type TrackPaths } from '../web/town/track/index.js';
 import { PANE, WINDSCREEN } from '../web/vehicles/saloon/glass.js';
 import { centres, seats } from '../web/vehicles/saloon/layout.js';
+import { createX34 } from '../web/vehicles/x34/index.js';
 import { createTram } from '../web/vehicles/artic/index.js';
 import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/scene/fleet.js';
 
@@ -17,6 +18,22 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{
     }),
   }),
 }});
+
+test('both Artics leave room for boots above the raised footboard and the rubber mat', () => {
+  for (const [car, floor] of [[createX34(), .36], [createTram(), .46]] as const) {
+    const {group, length} = car.sections[0];
+    group.updateWorldMatrix(true, true);
+    for (const x of [-.11, .11]) {
+      for (const [back, low, high] of [[1.02, .08, .12], [1.18, .004, .012]]) {
+        const origin = group.localToWorld(new Vector3(x, 1.25, back - length / 2));
+        const [hit] = new Raycaster(origin, new Vector3(0, -1, 0), 0, 1).intersectObject(group);
+        const rise = 1.25 - hit.distance - floor;
+        assert.ok(rise > low && rise < high, `at ${back} m from the nose, found ${rise} m above floor`);
+      }
+    }
+    car.dispose();
+  }
+});
 
 test('X54 saloon, door sides, cab displays and service atlas', () => {
   const car = createTram();
@@ -102,7 +119,7 @@ for (const detail of ['high', 'low'] as const) {
         }
       });
       const high = detail === 'high';
-      assert.deepEqual([draws, triangles, car.seats.length], high ? [82, 102336, 68] : [14, 16492, 0]);
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [82, 102048, 68] : [14, 16492, 0]);
       // Saloon and cab panes share the paint draw, with different views through the glass.
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, PANE, WINDSCREEN]));
       if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
