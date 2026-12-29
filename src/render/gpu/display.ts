@@ -282,7 +282,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 /** Frames that a phone's card may still have to finish when the next one starts. For each it keeps the corners of the whole
  * picture, which are up to 100 MB. */
-const FRAMES=1
+const FRAMES=3
 
 export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
