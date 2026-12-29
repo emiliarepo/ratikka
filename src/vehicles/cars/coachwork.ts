@@ -480,7 +480,7 @@ export function coachwork(car:Coachwork,driven=false){
     m.pair([line(-.007),line(.007)],dark)
   }
   // The gaps round the bonnet, and where the bumpers meet the body.
-  const shut=sections.filter(([,,,,,[,,z]],i)=>z>-l+.02&&z<foot&&i%2===1)
+  const shut=sections.filter(([,,,,,[,,z]])=>z>-l+.02&&z<foot)
   m.pair([-.0055,.0055].map(d=>shut.map(([,,,,,[x,y,z]]):P=>[x+d-.012,y+.009,z])),dark)
   for(const s of [-1,1]){
     for(const z of doors.slice(1)){
