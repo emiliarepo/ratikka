@@ -56,6 +56,8 @@ export class Day extends Bird {
   private readonly clouds:number
   private stream=0
   private gone=0
+  /** The timetable at the moment when the journey stopped. */
+  private first?:Map<string,ReturnType<Stage['table']['at']>[number]>
   private homeward?:{at:number;to:number;since:number}
   private readonly size=new Vector2()
   private readonly over=new AbortController()
@@ -209,7 +211,7 @@ export class Day extends Bird {
     shown.mode=stays('own')?game.mode:'walk'
     // In the light of another hour the timetable has other vehicles, so these only wait for time to blur them.
     if(this.apart){shown.traffic=game.traffic.filter(({uid})=>stays(uid));return}
-    const now=new Map(stage.table.at(this.pace.service(gone)).map(t=>[t.uid,t])),then=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
+    const now=new Map(stage.table.at(this.pace.service(gone)).map(t=>[t.uid,t])),then=this.first??=new Map(stage.table.at(game.clock).map(t=>[t.uid,t]))
     // Whoever is late or early at first keeps to the timetable a minute later.
     const kept=Math.exp(-Math.abs(seconds)/60)
     shown.traffic=game.traffic.filter(({uid})=>stays(uid)).map(t=>{
