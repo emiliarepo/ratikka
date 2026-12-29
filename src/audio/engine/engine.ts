@@ -127,7 +127,7 @@ export class Engine{
     this.weather=new Weather(rate,new Noise(4177))
     this.hall=new Hall(rate,street)
     this.room=new Hall(rate,cabin)
-    this.room.to(.16,3200)
+    this.room.to(.07,3200)
     this.shell=new Shell(rate)
     this.ear=[new Low(rate,260),new Low(rate,260)]
   }

@@ -43,7 +43,11 @@ Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare h
 
 In the cab the lever clicks from notch to notch as it follows the effort, and the keys click under a finger. The wiper is heard where the blade is on the glass, which [the picture](../src/render/optics/cinema.ts) knows for each vehicle, and no two sweeps are alike.
 
-The current of the motors is switched at a pitch that climbs a little and wavers while the tram starts. A real one may stand still, but a pure tone that stands for seconds wears an ear out. From a certain speed the pitch follows the motor in steps, as traction inverters do. Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
+The current of the motors is switched at a pitch that climbs a little and wavers while the tram starts. A real one may stand still, but a pure tone that stands for seconds wears an ear out. From a certain speed the pitch follows the motor in steps, as traction inverters do. These steps lead back through the same pitches again and again, so they say nothing about the speed and fade out between 16 and 31 km/h. Teeth and motor slots take over. They climb and fall with the wheels and reach the car through its steel. A test plays each kind at 25 and 38 km/h and looks for the same peaks 1.5 times as high.
+
+Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
+
+A car is so small that its echoes come back within 3 to 10 ms. If their lengths share a step, they agree on one pitch and the car sings it over everything. Ours once did at 1600 Hz. The lengths in [`cabin`](../src/audio/engine/room.ts) come from a search for the most even echo, and a test keeps any pitch of it within 8 dB of its neighbours.
 
 ### Traffic, weather and people
 
