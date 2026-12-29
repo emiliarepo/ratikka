@@ -140,6 +140,21 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
+    const [event,cycle,...driving]=key==='2-1'?[27759,12000203,1470848046]:
+      key==='4-0'?[30155,12000204,1440124776]:
+      key==='2-0'?[29254,0,1931534531,1869355791]:[Infinity,0]
+    if(game.clock>event+3&&key!=='2-0')break
+    if(game.clock>event-55&&game.clock<event+3){
+      const f=traffic.flow,c=f.cars,drivers:Int32Array=f['id']
+      const us=driving.map(id=>{
+        const j=drivers.findIndex((a,k)=>a===id&&c.link[k]>=0)
+        if(j<0)return null
+        const k=c.link[j],pos=f['placed'](j)
+        return [id,k,f['owner'][k],f['source'][k]>=0?f['owner'][f['source'][k]]:-1,c.s[j],c.v[j],...pos,f['pick'][j],f.riderAhead(id),f.delays?.get(id)?.why,f['held'][j],f['plans'].get(j)?.turns]
+      })
+      const r=traffic.cycles?.inspect(focus,2000).find((a:{id:number})=>a.id===cycle)
+      console.log('  STEP',key,JSON.stringify([game.clock,us,r]))
+    }
     for(const rider of rows){
       if(rider.kind!=='cycle')continue
       const bike=roadSample(rider).boxes[0]
