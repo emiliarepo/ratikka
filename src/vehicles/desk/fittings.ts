@@ -99,20 +99,21 @@ export function handset(kit:Kit,end:Point){
   kit.use(SEAL,RUBBER)
   kit.tube(path,.0017,5,1)
 }
-/** Paper that is held at its upper edge, over the middle of the frame. */
-export function paper(kit:Kit,w:number,h:number,[left,bottom,right,top]:Region){
+/** Two sheets of paper that are held at their upper edge, over the middle of the frame. A phone has only the first. */
+export function pages(kit:Kit,w:number,h:number,...prints:readonly Region[]){
   const n=initialLevel.compact?2:7
   kit.use(0xa9a69b,CLOTH)
-  kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
+  for(const [left,bottom,right,top] of initialLevel.compact?prints.slice(0,1):prints)
+    kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
 }
 /** The sheet with the times of the shift, under a clip. */
 export function runningSheet(kit:Kit,w=.16,h=.07){
   kit.fit('sheet')
   kit.use(0xa9a69b,CLOTH)
   kit.block(w+.002,h+.002,.0012,.0004,.0015)
-  kit.on([0,h/2,.0014],0,()=>paper(kit,w,h,legend.card))
+  kit.on([0,h/2,.0022],0,()=>pages(kit,w,h,legend.card,legend.nextCard))
   kit.use(0x3b3f42,STEEL)
-  kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
+  kit.on([0,h/2-.003,.0022],0,()=>kit.block(.036,.009,.0028,.0009))
 }
 /** Two strips of tape hold a slip of paper that will not lie flat. */
 export function slip(kit:Kit,w:number,h:number,region:Region){

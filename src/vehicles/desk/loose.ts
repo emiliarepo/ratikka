@@ -106,10 +106,12 @@ class Hanging extends Thing{
 }
 /** A blind that hangs into the picture from its roll. Its bar knocks against the frame of the window, one end and then the other. */
 class Blind extends Thing{
+  private readonly wide:number
   private readonly long:number
   private readonly ends=RATTLE.map(rate=>({rate,off:0,speed:0}))
   constructor(loose:Loose,rest:Rest){
     super(loose,rest)
+    this.wide=Math.abs(at.fromArray(rest.position).applyMatrix4(this.back).x)
     this.long=reachOf(rest,this.back)
   }
   override push(dt:number,forward:number,_right:number,up:number){
@@ -127,7 +129,7 @@ class Blind extends Thing{
     return Math.abs(a.off)+Math.abs(b.off)<STILL?0:a.off+2*b.off
   }
   bend(place:Vector3){
-    const [a,b]=this.ends,side=clamp(.5+(place.x-at.setFromMatrixPosition(this.frame).x)/WIDE,0,1)
+    const [a,b]=this.ends,side=clamp(.5+(place.x-at.setFromMatrixPosition(this.frame).x)/this.wide/2,0,1)
     place.z+=(a.off+(b.off-a.off)*side)*(at.y-place.y)/this.long
   }
 }
@@ -243,7 +245,7 @@ export class LooseThings implements Load{
   /** The pages of the running sheet, from the top of the pile, and how far the first one is on its way below the others. */
   readonly pages:Paper[]
   leafed=0
-  private leafing=false
+  leafing=false
   constructor(loose:readonly Loose[],copy:(name:keyof Rest,of:Loose)=>Float32Array){
     this.things=loose.map(one=>thingOf(one,{position:copy('position',one),normal:copy('normal',one),color:copy('color',one)}))
     this.pages=this.things.filter(thing=>thing instanceof Paper)

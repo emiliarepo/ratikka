@@ -79,8 +79,12 @@ function surface(at:V3,facing:V3,limb=false){
     const direct=beam(p,n,sun).mul(windowSun).mul(smoothstep(.026,.044,pastArm(p,sun)).oneMinus().mul(arm).oneMinus()).toVar()
     If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
     got.addAssign(lampLight().mul(beam(p,n,lamp)).mul(smoothstep(.02,.055,pastArm(p,lamp)).oneMinus().mul(arm).oneMinus()))
-    // Light goes a little way into skin and comes out red, most of all where the skin turns away from it.
-    If(isKind(SKIN),()=>{got.mulAssign(mix(vec3(1.05,.97,.94),vec3(1.01,1,.99),smoothstep(0,.5,dot(got,vec3(.4)))))})
+    // Light goes a little way into skin and comes out red, most of all where the skin turns away from it. Eyes that are used to street lamps
+    // see little of their colour on a hand.
+    If(isKind(SKIN),()=>{
+      got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))),dusk.mul(.62)).mul(dusk.mul(-.3).add(1)))
+      got.mulAssign(mix(vec3(1.05,.97,.94),vec3(1.01,1,.99),smoothstep(0,.5,dot(got,vec3(.4)))))
+    })
     // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
     const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
     const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()

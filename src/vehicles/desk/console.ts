@@ -218,11 +218,14 @@ export function header(kit:CabKit,{at,panes,top}:Nose,back:number,ink=GREY,ceili
   const w=.9,z=at(edge*.86,top-.13)[2]+.03,low=top-(top-driverSeat.y<.68?.075:.208)
   kit.use(BLACK,SMOOTH)
   kit.tube([[-w-.03,top-.045,z],[w+.03,top-.045,z]],.021,14)
-  kit.use(0x34383b,CLOTH,1)
-  kit.sheet(2,4,(i,j)=>[(i*2-1)*w,low+(top-.045-low)*j/3,z+.016-.05*(1-j/3),.7+.3*j/3])
-  kit.use(BLACK,SMOOTH,.6)
-  kit.tube([[-w,low,z-.034],[w,low,z-.034]],.0075,8)
-  kit.on([0,low-.012,z-.03],0,()=>kit.slab(.07,.02,.005,[[0,-.003],[0,.003],[.002,.005]]))
+  kit.on([0,top-.045,z],0,()=>kit.loose('blind',()=>{
+    const long=top-.045-low
+    kit.use(0x34383b,CLOTH,1)
+    kit.sheet(2,4,(i,j)=>[(i*2-1)*w,long*(j/3-1),.016-.05*(1-j/3),.7+.3*j/3])
+    kit.use(BLACK,SMOOTH,.6)
+    kit.tube([[-w,-long,-.034],[w,-long,-.034]],.0075,8)
+    kit.on([0,-long-.012,-.03],0,()=>kit.slab(.07,.02,.005,[[0,-.003],[0,.003],[.002,.005]]))
+  }))
   kit.both(()=>kit.on([w+.032,top-.045,z],0,()=>kit.block(.012,.055,.03,.002)))
   kit.on([w+.018,top-.05,z+.022],0,()=>cord(kit,Math.min(.36,top-1.93)))
 }
