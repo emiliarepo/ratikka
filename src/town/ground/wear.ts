@@ -76,7 +76,7 @@ export function wearPicture(){
         data[i+1]=128+tone
         data[i]*=.15
       }
-      data[i]=Math.max(data[i],Math.max(0,1-Math.abs(d)/1.75)*229)
+      data[i]=Math.max(data[i],Math.max(0,1-Math.abs(d)/1.1)*200)
     }
   }
   for(let i=0;i<8;i++)crack(rand()*SIDE,rand()*SIDE,rand()*TURN,150+rand()*260,.55,4)
@@ -85,7 +85,7 @@ export function wearPicture(){
   // channels as the smaller cracks, including at the texture boundary.
   for(let i=0;i<8;i++){
     const width=i%2?17+rand()*19:49+rand()*31
-    mend(rand()*SIDE,rand()*SIDE,width,9+rand()*13,rand()*TURN,(rand()<.65?-1:.7)*(42+rand()*29))
+    mend(rand()*SIDE,rand()*SIDE,width,9+rand()*13,rand()*TURN,(rand()<.65?-1:.7)*(26+rand()*20))
   }
   return data
 }
