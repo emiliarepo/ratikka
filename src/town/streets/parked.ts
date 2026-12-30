@@ -2,7 +2,7 @@ import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 
-import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
+import {coachGlass,coachwork,coachworks,parkedLook} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {register} from '../../vehicles/cars/plates.js'
 import {blanket,blanketSnow} from '../../vehicles/cars/blanket.js'
@@ -37,7 +37,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
     if(type!=='parked_car'||tile.emptyBays?.has(id))continue
-    const h=hash(id),shape=bodyOf(h),{w,l,axles}=coachworks[shape]
+    const h=hash(id),{shape,paint:dye}=parkedLook(cx,cz,h),{w,l,axles}=coachworks[shape]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.
     const halfWidth=w+.045 // arch flare and handles
@@ -65,7 +65,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:register(new T.Color(carColours[(h>>>4)%carColours.length]),h,axles),x,z,near:false}
+    const row=rows.get(shape),car={at,color:register(new T.Color(dye),h,axles),x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
