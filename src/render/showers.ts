@@ -110,7 +110,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
           alpha.mulAssign(select(u.greaterThan(u0).and(u.lessThan(u1)).and(v.greaterThan(v0)).and(v.lessThan(v1)).and(at.y.lessThan(top)),0,1))
       }
       // Somebody in the street sees fewer single drops close by, and beyond them a grey veil.
-      alpha.mulAssign(mix(1,select(wide.greaterThan(.5),.55,step(.45,fract(seed.x.mul(7.31).add(seed.z.mul(3.17))))),outside.mul(flakes.oneMinus())))
+      alpha.mulAssign(mix(1,select(wide.greaterThan(.5),.8,step(.6,fract(seed.x.mul(7.31).add(seed.z.mul(3.17))))),outside.mul(flakes.oneMinus())))
       // Lamps light the drops around them.
       lit.assign(vec3(0))
       const sight=p.div(range).toVar()
@@ -126,14 +126,18 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // A flake right before the eye is out of focus: wide, soft and faint.
       // So is a drop, for somebody in the street.
       blurred.assign(max(one.sub(smoothstep(1.6,7,range)).mul(flakes),close))
-      alpha.mulAssign(mix(1,.16,blurred))
+      alpha.mulAssign(mix(1,mix(.3,.16,flakes),blurred))
       // Sheets of rain drift down the street with the gusts.
       alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
       const calm=drip.oneMinus(),trail=cameraViewMatrix.mul(vec4(vec3(wind.x.mul(light).mul(calm),fall.negate(),wind.y.mul(light).mul(calm)).sub(carry).mul(mix(HELD,FLAKE,flakes)),0)).xyz.negate().toVar()
       // Rain looks parallel from a place in the street, all leaned over to one side by the wind.
-      trail.z.mulAssign(outside.mul(flakes.oneMinus()).mul(-.9).add(1))
-      trail.mulAssign(outside.mul(flakes.oneMinus()).mul(close.mul(.9).add(.5)).add(1))
+      If(outside.mul(flakes.oneMinus()).greaterThan(0),()=>{
+        const breeze=length(wind).mul(light)
+        trail.x.addAssign(select(trail.x.lessThan(0),breeze.mul(-HELD),breeze.mul(HELD)).mul(.75))
+        trail.z.mulAssign(.1)
+      })
+      trail.mulAssign(outside.mul(flakes.oneMinus()).mul(close.mul(1.6).add(1.1)).add(1))
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
       // Right before the eye a long streak would cross the whole picture.
       const long=length(path).toVar(),kept=min(1,range.mul(outside.mul(.2).add(.09)).div(max(long,.0001))).toVar()
@@ -141,7 +145,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       long.mulAssign(kept)
       const along=path.add(cameraViewMatrix.mul(vec4(0,.0001,0,0)).xyz).normalize().toVar(),aside=cross(along,back).toVar()
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
-      const thick=mix(min(heavy.mul(.0052).add(.0034).mul(drip.mul(.6).add(1)).mul(close.mul(3.4).add(1)),range.mul(close.mul(.007).add(.0016))),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
+      const thick=mix(min(heavy.mul(.0052).add(.0034).mul(drip.mul(.6).add(1)).mul(close.mul(4.5).add(1)),range.mul(close.mul(.009).add(.0016))),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
       alpha.divAssign(grown.pow(mix(.45,.35,flakes)))
       thick.mulAssign(grown)
       slim.assign(thick.div(long.add(thick)))
@@ -162,10 +166,10 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     const off=vec2(across.x,max(0,abs(across.y).sub(.5).add(slim.mul(.5))).div(max(slim,.001))).toVar()
     const v=shown.mul(one.sub(smoothstep(mix(mix(.05,.15,flakes),0,blurred),.5,length(off)))).toVar()
     // A falling drop trembles, which leaves its streak in beads.
-    v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(flakes.oneMinus()).add(1))
-    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes))
+    v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(flakes.oneMinus()).mul(outside.oneMinus()).add(1))
+    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night).mul(outside.mul(-.42).add(1)),phone?1:.92,flakes))
     const tint=mix(air,mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),flakes)
-    return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(1.7,.9,flakes))),cover)
+    return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(outside.mul(-1.05).add(1.7),.9,flakes))),cover)
   })()
   mat.fragmentNode=streak()
   let above:NodeMaterial|undefined
