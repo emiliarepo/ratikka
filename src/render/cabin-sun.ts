@@ -9,7 +9,7 @@ import {streetSun,tones} from './rainlight/shaders.js'
 type V3=Node<'vec3'>
 
 /** The car that the eye sits in: the part of it around the eye, half its width and its height in metres, and who rides in it. */
-export interface Cabin {car:Object3D;body:Object3D;half:number;height:number;eye:Vector3;riders:Object3D}
+export interface Cabin {car:Object3D;body:Object3D;half:number;height:number;eye:Vector3;riders:Object3D;/** What swings or rolls in it. */loose?:readonly Object3D[]}
 
 /** Points of the map along the car and across it, and metres of the car on both sides of the eye. */
 const WIDE=4096,HIGH=1024,AROUND=10
@@ -109,7 +109,7 @@ export function createCabinSun(display:Display){
       inside.clip.value.copy(clip)
       inside.known.value=1
       const {children}=scene,{autoClear}=display
-      scene.children=[caster,cabin.riders]
+      scene.children=[caster,cabin.riders,...cabin.loose??[]]
       display.autoClear=true
       display.setRenderTarget(target)
       try{display.withKeep(o=>!(o instanceof Mesh&&o.material instanceof Material&&o.material.transparent),()=>display.render(scene,camera))}
