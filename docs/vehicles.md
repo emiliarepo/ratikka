@@ -93,7 +93,7 @@ Check a change with `tests/springs.test.mts`.
 
 [`scripts/models/cars.py`](../scripts/models/cars.py) cuts eight bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars` writes `web/models/cars.bin`. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
 
-- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
+- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
 - `STYLES` gives each body its own shoulder line, windows, lamps, grille, wheels and stance. Its `size` moves the plain sizes by a few centimetres for the eye alone.
 - The file holds one side of a body as `N-half`, and the game mirrors it.
 - [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.

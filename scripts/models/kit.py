@@ -487,7 +487,7 @@ def _pack(corners, tree, reach):
 
 def save(parts, out, script, around=None, reach=.5, beside=None):
     """Write the family. `around` gives shapes for the name of a part that only throw shade on it, and `beside` has a list of them
-    for each of its levels."""
+    for each of its levels. What is marked as `thin` lies on a panel like paint, so it throws none."""
     materials, header, sections, triangles = [], [], [[] for _ in range(6)], {}
     points = corners = 0
     for name, levels in parts.items():
@@ -500,7 +500,8 @@ def save(parts, out, script, around=None, reach=.5, beside=None):
             data[3] = np.array([materials.index(n) for n in names])[data[3]]
             bm = bmesh.new()
             for o in (*level, *(around(name) if around else ()), *(beside[name][k] if beside and name in beside else ())):
-                bm.from_mesh(o.data)
+                if not o.get('thin'):
+                    bm.from_mesh(o.data)
             made.append(_pack(data, BVHTree.FromBMesh(bm), reach))
             bm.free()
         everything = np.concatenate([m[0] for m in made])

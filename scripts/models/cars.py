@@ -60,8 +60,16 @@ BESIDE = {}
 RIGHT, LEFT = set(), set()
 
 
+def thin(o):
+    """A strip that lies on the paint. It would darken the whole panel under it."""
+    o['thin'] = True
+    return o
+
+
 def mirrored(o):
     twin = kit.mirrored(o)
+    if o.get('thin'):
+        thin(twin)
     RIGHT.add(o.name)
     LEFT.add(twin.name)
     return twin
@@ -416,7 +424,7 @@ class Car:
         s, near = self.skin, self.level.near
         f = face
         kind = f['kind']
-        self.hollow(s.lower, f['lamp'], .06 if kind in ('van', 'old') else .035, 'chrome' if self.old else 'gloss', self.body)
+        self.hollow(s.lower, f['lamp'], .06 if self.old else .022, 'chrome' if self.old else 'gloss', self.body, 'chrome' if self.old else 'alloy')
         self.panel(s.lower, f['lamp'], 'clear', out=-.001, bevel=0, depth=0, into=self.glass)
         from mathutils import Vector
         steps = 20 if near else 8
@@ -432,10 +440,10 @@ class Car:
             (u, v0), (_, v1) = place(share, .16), place(share, .74)
             v, high = (v0+v1)/2, min(.03, (v1-v0)/2)
             wide = min(.034, high*1.5)
-            for k, deep, name in ((1.22, .024, 'mirror'), (1, .018, 'lens')):
+            for k, deep, name in ((1.22, .013, 'mirror'), (1, .006, 'lens')):
                 skin = lambda a, b, deep=deep: self.sunk(s.lower, a, b, deep)
                 block = [(u+k*wide*x, v+k*high*q, .3*high) for x, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                o = plate(skin, rounded(block, 3 if near else 1), name, bevel=0, depth=.008, bends=([], []))
+                o = plate(skin, rounded(block, 3 if near else 1), name, bevel=0, depth=.006, bends=([], []))
                 self.body += [o, mirrored(o)]
         # The line of daylight. Each face carries it in another place.
         name, thick = 'amber' if self.old else 'drl', .011
@@ -453,7 +461,7 @@ class Car:
         if kind == 'electric':
             # One thin line of light from lamp to lamp.
             line = [[self.sunk(s.lower, u, f['y']+k, -.002) for u in span(-f['a']+.01, f['a']-.01, .08)] for k in (-.006, .006)]
-            self.body.append(sheet(line, 'drl'))
+            self.body.append(thin(sheet(line, 'drl')))
         if f['grille']:
             self.hollow(s.lower, f['grille'], .035, 'void', self.body, both=False)
             us = [p[0] for p in f['grille']]
@@ -496,6 +504,7 @@ class Car:
             # A reflector low at each corner.
             v = s.clear+(.27 if self.van or self.clad else .17)
             o = sheet([[self.sunk(s.lower, u, v+k, -.002) for u in span(b+.02, b+.2, .06)] for k in (-.012, .012)], 'red')
+            thin(o)
             self.body += [o, mirrored(o)]
         if kind in RUNS:
             # The red goes on over the lid, as a line in a dark band.
@@ -505,7 +514,7 @@ class Car:
             v = y+between(shape, 1, .5)
             for wide, name, out in ((.019, 'gloss', .002), (.007, 'glow', .0035)):
                 line = us if name == 'gloss' or run is None else us[:-1]+[stop-.012]
-                o = sheet([[self.sunk(s.lower, u, v+q+(.005 if name == 'glow' else 0), -out) for u in line] for q in (-wide, wide)], name)
+                o = thin(sheet([[self.sunk(s.lower, u, v+q+(.005 if name == 'glow' else 0), -out) for u in line] for q in (-wide, wide)], name))
                 self.body += [o, mirrored(o)]
         # Plates stand upright on the bumper and in the well of the lid.
         for y, end in ((s.clear+(.4 if self.van or self.clad else .285), -1), (self.number(), 1)):
@@ -756,6 +765,10 @@ class Car:
             around = [top[j+a][i+b] for a in (-1, 0, 1) for b in (-1, 0, 1) if (j+a, i+b) in near]
             filled = max(top[j][i], sum(around)/len(around))
             x, z = xs[i], zs[j]
+            if s.rails_:
+                # It lies over the rails as well.
+                full += .8*math.exp(-((abs(x)-s.w+.29)/.08)**2) if s.front+.1 < z < s.back else 0
+                filled += .03*math.exp(-((abs(x)-s.w+.29)/.08)**2) if s.front+.1 < z < s.back else 0
             depth[j, i] = (x+.012*uneven(z, x), filled+(.004 if count < 4 else mix(.022, .062, clamp(full*1.6-.6))+.009*uneven(x*1.3, z)), z+.012*uneven(x+2, z))
         # The rim runs smoothly: each of its corners moves to the middle of its neighbours, and lies on what is under it there.
         rim = {}
