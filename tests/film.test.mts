@@ -80,10 +80,10 @@ test('on a clear day shade is a little blue next to the sun, and cream plaster k
   const [red,,blue]=steps([.605,.557,.474]),[r,g,b]=steps([.12,.124,.125])
   assert.ok(Math.abs(red-blue)<12,`${red} and ${blue}`)
   assert.ok(b-r>4&&b-r<18&&b-g>3,`${[r,g,b]}`)
-  // Cream walls in the shade, measured on a north side at noon, low and high up. They are grey or a little blue, and never mint.
+  // Cream walls in the shade, measured on a north side at noon, low and high up. They stay grey or cream, and never turn to mint.
   for(const wall of [[.153,.157,.13],[.219,.226,.193],[.276,.28,.234]]){
     const [r,g,b]=steps(wall)
-    assert.ok(g-Math.min(r,b)<=3,`${wall} becomes ${[r,g,b]}`)
+    assert.ok(g-r<=3&&g>=b-3,`${wall} becomes ${[r,g,b]}`)
   }
   const plaster=steps([1.42,1.3,.97])
   assert.ok(plaster[0]>220&&plaster[0]<244,String(plaster[0]))
