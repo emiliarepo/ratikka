@@ -98,6 +98,17 @@ def imports(src):
 WORLD = re.compile(r'\b(?:[a-zA-Z_$][\w$]*\.)?[xz]\s*(?:[<>]=?\s*|\.(?:less|greater)Than(?:Equal)?\(\s*)-?\s*\d{3,}\b')
 
 
+ADDON = re.compile(r"""['"]three/addons/([^'"]+)['"]""")
+SHIPPED = re.compile(r'const addons=new Set\(\[(.*?)\]\)')
+
+
+def missing_addons(src, vendor):
+    """Imports of parts of Three that the game does not ship. Node finds them, so tests pass, and no browser gets past the start."""
+    shipped = set(re.findall(r"'([^']+)'", SHIPPED.search(vendor)[1]))
+    return [(path.relative_to(src).as_posix(), name) for path in sorted(src.rglob('*.ts'))
+            for name in ADDON.findall(path.read_text()) if name not in shipped]
+
+
 def coordinate_rules(src):
     for folder in ('render', 'audio', 'scene'):
         for path in (src/folder).rglob('*.ts'):
@@ -121,6 +132,8 @@ def check(src, exceptions):
 
 
 if __name__ == '__main__':
-    problems = check(ROOT/'src', EXCEPTIONS)
+    problems = check(ROOT/'src', EXCEPTIONS) + [
+        f'src/{path} imports three/addons/{name}, which the game does not ship. Do without it, or add it to scripts/vendor.mts.'
+        for path, name in missing_addons(ROOT/'src', (ROOT/'scripts/vendor.mts').read_text())]
     print('\n'.join(problems) or f'Every folder of src/ imports in order: {", ".join(ORDER)}.')
     sys.exit(bool(problems))

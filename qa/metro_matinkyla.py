@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 
 from compiler.metro_west_extension import compile_west_extension
-from qa.browser import ROOT, chromium, hardware, serve
+from qa.browser import ROOT, chromium, hardware, link, serve
 from qa.metro_planner import launch_metro, select_metro
 from scripts.package_site import pinned_html
 
@@ -59,16 +59,16 @@ def western_city(local=ROOT / '.local', matinkyla=None, kivenlahti=None, *, terr
         web = ROOT / 'web'
         for path in web.iterdir():
             if path.name not in {'city', 'trunk', 'index.html', 'matinkyla.json', 'kivenlahti.json'} and not path.name.startswith('.'):
-                (root / path.name).symlink_to(path)
+                link(root / path.name, path)
         html = (web / 'index.html').read_bytes()
         if terrain is None:
             releases = root / 'city' / 'r'
             releases.mkdir(parents=True)
-            (releases / REVISION).symlink_to(city)
+            link(releases / REVISION, city)
             html = pinned_html(html, 'aeeddbe6', REVISION)
         else:
-            (root / 'city').symlink_to(terrain)
-            (root / 'trunk').symlink_to(city)
+            link(root / 'city', terrain)
+            link(root / 'trunk', city)
         (root / 'index.html').write_bytes(html)
         (root / 'matinkyla.json').write_bytes(inner)
         if outer is not None:

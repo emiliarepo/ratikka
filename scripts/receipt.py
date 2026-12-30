@@ -40,6 +40,8 @@ def snapshot(cache, city):
         inputs += ['kerbside/kerbside.json', 'kerbside/utilities.json']
         if (cache / 'kerbside/parking.json').is_file():
             inputs.append('kerbside/parking.json')
+        if (cache / 'kerbside/verges.json').is_file():
+            inputs.append('kerbside/verges.json')
     if '2-0' in routes:
         inputs += ['etela/helsinki/manifest.json','etela/osm/manifest.json','etela/osm/features.jsonl']
     if '5-0' in routes:

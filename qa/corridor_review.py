@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw
 
-from browser import ROOT, OUT, chromium, serve
+from browser import ROOT, OUT, chromium, link, serve
 
 
 CAPTURE = """async ({key,site,hz})=>{
@@ -116,8 +116,8 @@ def capture(args, jobs):
     with TemporaryDirectory() as temp, chromium() as client:
         for path in (ROOT/'web').iterdir():
             if path.name != 'city':
-                (Path(temp)/path.name).symlink_to(path)
-        (Path(temp)/'city').symlink_to(args.city.resolve())
+                link(Path(temp)/path.name, path)
+        link(Path(temp)/'city', args.city.resolve())
         with serve(temp) as url, (out/'frames.jsonl').open('w') as log:
             page = client.new_page(viewport=dict(width=800, height=450))
             page.on('pageerror', lambda e: errors.append(str(e)))
