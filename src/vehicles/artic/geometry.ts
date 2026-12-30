@@ -16,6 +16,8 @@ interface Buffer {
   /** Triangles that are drawn after all the others. */
   last: number[];
   uv: number[];
+  /** Points that know their normal, and that normal or its opposite. */
+  bent: [at: number, normal: THREE.Vector3Tuple][];
   color: THREE.Color;
   hasLivery: boolean;
 }
@@ -53,7 +55,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
-      b = { p: [], c: [], i: [], last: [], uv: [], color: rgb(color), hasLivery: false };
+      b = { p: [], c: [], i: [], last: [], uv: [], bent: [], color: rgb(color), hasLivery: false };
       buffers.set(type, b);
     } else b.color = rgb(color);
     return b;
@@ -120,19 +122,33 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       if (i) order.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
   }
-  // Shared grid vertices give rounded forms continuous normals within the paint batch.
-  function grid(color: number, columns: number, rows: number, sample: Sample, loop = false) {
-    const b = buffer(color, 'paint'),
-      base = b.p.length / 3;
+  // Shared grid vertices give rounded forms continuous normals within the paint batch. A ring of a `loop` that closes to a line
+  // shares them across that line too, or a hard edge would run down the middle of a cushion. Where long and short triangles meet
+  // on a curve, their mean is off and shows as a fold: `bend` gives the normal of the curve itself.
+  function grid(
+    color: number, columns: number, rows: number, sample: Sample, loop = false,
+    bend?: (column: number, row: number) => THREE.Vector3Tuple | undefined,
+  ) {
+    const b = buffer(color, 'paint');
+    let below: number[] = [];
     for (let j = 0; j < rows; j++) {
+      const met = new Map<string, number>(), row: number[] = [];
       for (let i = 0; i < columns; i++) {
-        const [x, y, z, shade] = sample(i, j);
-        point(b, x, y, z, 0, 0, shade);
-        if (!j || (!i && !loop)) continue;
-        const end = base + j * columns + i,
-          start = i ? end - 1 : end + columns - 1;
-        b.i.push(start - columns, end - columns, start, start, end - columns, end);
+        const [x, y, z, shade] = sample(i, j), spot = loop ? [x, y, z].map(v => Math.round(v * 1e5)).join() : String(i);
+        let at = met.get(spot);
+        if (at === undefined) {
+          met.set(spot, (at = b.p.length / 3));
+          point(b, x, y, z, 0, 0, shade);
+          const normal = bend?.(i, j);
+          if (normal) b.bent.push([at, normal]);
+        }
+        row.push(at);
       }
+      if (j) for (let i = loop ? 0 : 1; i < columns; i++) {
+        const last = (i || columns) - 1;
+        b.i.push(below[last], below[i], row[last], row[last], below[i], row[i]);
+      }
+      below = row;
     }
   }
   function finish() {
@@ -155,6 +171,11 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       }
       yield;
       g.computeVertexNormals();
+      const { normal } = g.attributes;
+      for (const [at, bent] of b.bent) {
+        const way = vertex.fromBufferAttribute(normal, at).dot(start.fromArray(bent).normalize()) < 0 ? -1 : 1;
+        normal.setXYZ(at, way * start.x, way * start.y, way * start.z);
+      }
       const mesh = new THREE.Mesh(g, material);
       mesh.name = type;
       // The opaque cab and body hide much of the street. Write their
