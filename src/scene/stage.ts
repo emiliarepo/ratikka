@@ -12,7 +12,7 @@ import {chillShapes} from '../render/cold.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
 import {Spells,rime} from '../render/frost.js'
 import {packStationLighting} from '../render/packed.js'
-import {works as builder} from '../core/works.js'
+import {works as builder,type Work} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -119,7 +119,8 @@ import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
 import {createRain} from '../render/rain/index.js'
 import {farView} from './far-view.js'
-import {Neighbours} from './street.js'
+import {Neighbours,wildlifeLines} from './street.js'
+import {wildlifeSteps} from '../life/wildlife/index.js'
 import type {TrafficData} from '../life/traffic/index.js'
 import {clearSky,createMidnight,homesOf,homesUp} from './midnight/index.js'
 import {budgetOf} from './midnight/fire.js'
@@ -227,7 +228,7 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>,planning?:()=>boolean){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>,planning?:()=>boolean,cautious=false){
   deferAdverts(true)
   try{
   // Do not keep a GPU context resident while large mobile startup bundles
@@ -292,6 +293,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // boundaries check for new input before continuing the very same build.
   let idle=launch&&planning?plannerSteps(launch,planning):undefined
   if(launch)void launch.then(()=>{idle=undefined})
+  /** Work through these steps, with a pause between them in the planner. */
+  async function inSteps<T>(steps:Work<T>){
+    for(;;){
+      const step=steps.next()
+      if(step.done)return step.value
+      if(idle)await idle()
+    }
+  }
+  /** After a heavy part of the build, let go of what it left behind before the next. Once somebody rides, nothing waits. */
+  const settleDown=async()=>{
+    if(!idle)return
+    await tidy()
+    if(idle)await idle()
+  }
   const start=idle?.()??launch
   const atPlanner=<T>(read:()=>Promise<T>)=>start?start.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
@@ -531,13 +546,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[]),signals:signals.heads,trees:packedSheets(display)}
   const steps=cityFoundations(options)
   if(idle)await idle()
-  let foundation=steps.next()
-  while(!foundation.done){
-    if(idle)await idle()
-    foundation=steps.next()
-  }
-  if(launch)await launch
-  const city=new CityView(options,foundation.value)
+  const foundation=await inSteps(steps)
+  // Where Safari has closed the game before, the rest waits until the journey is chosen, and the page holds less meanwhile.
+  if(cautious&&launch)await launch
+  const city=new CityView(options,foundation)
   void city.flora.load(opening?.season??settings.season)
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
@@ -565,6 +577,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.45)
   await nextPaint()
   await tidy()
+  if(idle)await idle()
   const details=decorate(city,fronts,compact?undefined:sky.u)
   if(details.units)scene.add(details.units.group)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
@@ -580,7 +593,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!metro)return rooms
     const {stations}=metro,{ground,reader,suppressed}=city
     // One after another, because each one wraps the pavement of the last.
-    for(const {open} of modules)if(open)rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
+    for(const {open} of modules)if(open){
+      await settleDown()
+      rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
+    }
     return rooms
   })().catch(error=>{
     console.warn('Metro unavailable',error)
@@ -598,7 +614,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(limitedMemory){
     for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
-      if(root)packStationLighting(root)
+      if(!root)continue
+      await settleDown()
+      packStationLighting(root)
     }
     // The others are built on the way there.
     builder.built.add(packStationLighting)
@@ -612,7 +630,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!limitedMemory)return
     let since=performance.now()
     for(const root of roots)for(const _ of chillShapes(root,true))if(performance.now()-since>12){
-      await new Promise(resolve=>setTimeout(resolve,0))
+      if(idle)await idle()
+      else await new Promise(resolve=>setTimeout(resolve,0))
       since=performance.now()
     }
   }
@@ -628,6 +647,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
   }
   if(limitedMemory&&metro)for(const {group} of [...halls,...components,...westRooms])if(group){
+    if(idle)await idle()
     const around=new T.Box3().setFromObject(group).expandByScalar(20),at=new T.Vector3()
     const doors=metro.stations.flatMap(s=>s.entrances).filter(({x,y,z})=>around.containsPoint(at.set(x,y,z)))
     if(doors.length)splitStoreys(group,Math.min(...doors.map(door=>door.y))-1.5)
@@ -635,6 +655,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
+  await settleDown()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   calm=()=>game.paused||!game.walking&&Math.abs(game.train.speed)<.05
@@ -643,6 +664,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.terminus.showDepartures(routes,source)
   }
   showDepartures(timetabled(table))
+  if(idle)await idle()
   const track=createTrack(rails,paths,table,{mobile:compact})
   game.grooves=new Grooves(track.trackBed)
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
@@ -658,12 +680,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
+  await settleDown()
   const market=markets(city,track.furniture,()=>life.walkers)
   const streetLife=pavement(city,track.furniture,game.solids,market)
   const walks={entrances:city.buildings.entrances,stops:track.furniture,fronts:frontWalks}
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
+  await settleDown()
   const fleet=new Fleet(routes,shadows.join),bed=trackbeds(routes,table.sharing)
   fleet.setRoute('12-0')
+  if(idle)await idle()
   const platformRooms=()=>metroNetwork?.root.children.flatMap(layer=>layer.children).filter(room=>room.userData.stationId)??[]
   /** The stations around the eye, with their halls and platforms. A door can be 100 m from the far end of a hall. */
   function roomsNear(eye:T.Vector3){
@@ -695,7 +720,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>Points.of(d.points.map(([,x,y,z])=>[x,y,z]))):[]
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
+    if(idle)await idle()
+    if(deferredStreet){
+      const animals=await inSteps(wildlifeSteps(city.ground,wildlifeLines(city.rata,routes,metroTracks)))
+      if(idle)await idle()
+      return new Neighbours(city,routes,paths,null,undefined,metroTracks,animals)
+    }
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
@@ -714,7 +744,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const step=steps.next()
       if(step.done)return step.value
       if(!hurryStreet&&performance.now()-since>=budget){
-        await nextPaint()
+        await (idle?.()??nextPaint())
         since=performance.now()
       }
     }
@@ -754,6 +784,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
   let storyRoute:string|undefined
+  if(idle)await idle()
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
@@ -1659,6 +1690,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
+  // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
+  await settleDown()
+  if(idle&&launch)await Promise.race([launch,prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error))])
+  await settleDown()
+  if(launch)await launch
   resize()
   progress(.65)
   await nextPaint()
