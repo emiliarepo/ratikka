@@ -6,10 +6,10 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 export type Row=readonly [r:number,g:number,b:number]
 // Birch, lime, maple, oak, cherry and rowan, willow, pine, spruce, as `kindOf` counts them.
-const RIDGE:readonly Row[]=[[.6,.58,.54],[.066,.059,.048],[.078,.070,.057],[.062,.055,.044],[.066,.043,.034],[.074,.065,.047],[.078,.053,.039],[.074,.055,.044]]
+const RIDGE:readonly Row[]=[[.6,.58,.54],[.118,.108,.09],[.078,.070,.057],[.062,.055,.044],[.066,.043,.034],[.074,.065,.047],[.078,.053,.039],[.074,.055,.044]]
 const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.01,.0085,.007],[.026,.017,.013],[.016,.014,.01],[.016,.011,.009],[.026,.019,.016]]
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
-const GRAIN:readonly Row[]=[[17,9,9],[34,4.5,15],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[13,7,16],[38,24,7]]
+const GRAIN:readonly Row[]=[[17,9,9],[52,5,11],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[13,7,16],[38,24,7]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 type V2=Node<'vec2'>
