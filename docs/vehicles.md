@@ -130,6 +130,8 @@ Seated views turn towards the glass, because several seats otherwise face a wind
 
 The side windows mirror the lit room without a second picture of it. `src/vehicles/saloon/window.ts` follows the mirrored line of sight to the lamps, rails, poles and seats, which each vehicle lists in metres as its `Fittings`. A mirror is as strong as the street behind it is dark, and it fades around the driver, who must see out. The same code adds mist above the lower edge and finger marks against the sun. When you move a lamp or a rail, change its number there too.
 
+On Ultra the Metro and the Sm5 have rooms of their own: `room.ts` in the folder of each builds one, `railparts.ts` in `src/vehicles/saloon` has the parts they share, and `railroom.ts` is the one material for all of it. Give each face a surface code from there, and list what throws shade as `solids`. `mouth.ts` knows where the train is in its tunnel, so daylight reaches the cars one after another.
+
 Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
