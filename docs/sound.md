@@ -71,7 +71,7 @@ Compared with ten field recordings of midnight on New Year’s Eve from Freesoun
 
 | | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | loudest 10% | loudest 1% |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Recordings, middle of ten | −14 | −6 | 0 | −1 | −6 | −11 | −17 | −28 | 8.6 | 17 |
+| Recordings, middle of ten | −14 | −6 | 0 | −1 | −6 | −10 | −17 | −30 | 8.6 | 15 |
 | Street, 20 s after midnight | −4 | −2 | 0 | −2 | −7 | −11 | −17 | −22 | 4.0 | 6.2 |
 | Bridge | −2 | 0 | 0 | −4 | −10 | −13 | −18 | −21 | 6.5 | 9.9 |
 
