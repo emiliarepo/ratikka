@@ -61,8 +61,8 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
 }
 
 /** Surface gradient of a height in metres. Use the already filtered height, so no extra texture reads are needed. */
-export function raised(height:Node<'float'>){
-  const n=normalViewGeometry,x=dFdx(positionView),y=dFdy(positionView)
+export function raised(height:Node<'float'>,n:Node<'vec3'>=normalViewGeometry){
+  const x=dFdx(positionView),y=dFdy(positionView)
   const a=cross(y,n).toVar(),b=cross(n,x),area=dot(x,a).toVar()
   const slope=a.mul(dFdx(height)).add(b.mul(dFdy(height))).mul(sign(area)).div(max(abs(area),1e-8))
   return normalize(n.sub(slope)) as Node<'vec3'>

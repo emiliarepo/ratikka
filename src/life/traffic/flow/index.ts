@@ -390,11 +390,16 @@ export class Flow{
     const l=this.links,a=l.first[k],b=a+l.count[k]+1
     return {x:[...l.x.subarray(a,b)],y:[...l.y.subarray(a,b)],z:[...l.z.subarray(a,b)],v:[],length:l.length[k]}
   }
+  private turn(a:number,b:number,top:number){
+    const flags=this.net.flags
+    const tunnel=(flags[this.owner[a]>>3]|flags[this.owner[b]>>3])&TUNNEL
+    return turnLine(this.line(a),this.line(b),top,tunnel?undefined:this.site)
+  }
   private connect(a:number,b:number,angle:number){
     const {net}=this,e=this.owner[a]>>3,f=this.owner[b]>>3
     if(this.turns[a].some(t=>this.goal[t]===b))return
     const gentle=Math.abs(angle)<.7,top=Math.min(net.speed[e],net.speed[f],gentle?99:7)
-    const line=turnLine(this.line(a),this.line(b),Math.max(3.2,Math.min(net.rank[e]===5||net.rank[f]===5?Math.max(net.speed[e],net.speed[f]):top,99)))
+    const line=this.turn(a,b,Math.max(3.2,Math.min(net.rank[e]===5||net.rank[f]===5?Math.max(net.speed[e],net.speed[f]):top,99)))
     if(!line)return
     const t=this.addLink(TURN,line)
     this.source[t]=a;this.goal[t]=b
@@ -932,7 +937,7 @@ export class Flow{
       for(const t of [...this.turns[k],...this.entries[k]])touched.add(t)
     }
     for(const t of touched){
-      const line=turnLine(this.line(this.source[t]),this.line(this.goal[t]),30)
+      const line=this.turn(this.source[t],this.goal[t],30)
       if(!line)continue
       // Paving can move the two ends of a bend apart. A car would
       // cover the longer curve in the old time and jump across it.
