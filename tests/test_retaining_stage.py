@@ -817,6 +817,29 @@ def test_paving_under_a_bridge_reaches_the_wall_but_the_approach_stays_put(stage
     np.testing.assert_array_equal(after[70], before[70])
 
 
+def test_a_long_diagonal_does_not_carry_the_bank_across_a_walk(stage):
+    tile = tiles(stage)[0]
+    tile['retaining'] = [[0, [101, 38, 6, 10, 101, 43, 6, 10]],
+                         [0, [99, 43, 6, 10, 99, 38, 6, 10]]]
+    h = np.full((193, 193), 600, dtype='<i2')
+    h[40, 101] = 1000
+    dx = np.zeros_like(h, dtype=float)
+    dx[40, 100], dx[40, 101], dx[41, 101], dx[41, 100] = .88, .12, -.12, -.88
+    tile.update(hPlanes=fold(h), shift=rw.encode(dx, np.zeros_like(dx)))
+    ways = rw.Ways(paths=[sh.LineString([(100, 39), (100, 42)])])
+    point = np.array([[100, 40.56]])
+    assert rw.face_heights(tile, point)[0] > 7
+    assert not rw.walk_diagonals(tile, ways)  # raised path
+    ways.on_ground[:] = True
+    assert not rw.walk_diagonals(dict(tile, retaining=tile['retaining'][:1]), ways)
+    assert rw.walk_diagonals(tile, ways)
+    assert rw.face_heights(tile, point)[0] == pytest.approx(6)
+    assert len(tile['splitGround']) == 2
+    for _, *face in tile['splitGround']:
+        a, b, c = np.reshape(face, (3, 3))
+        assert np.cross(b-a, c-a)[2] < 0  # faces point up in the client
+
+
 def test_only_spare_room_outside_the_rail_margin_can_be_used(stage):
     scene = rw.Stage(stage/'city')
     scene.rails = sh.STRtree([sh.box(102.4, 10, 106, 90)])

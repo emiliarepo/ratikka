@@ -100,6 +100,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A phone test leaves the game before ending the session | `tests/phone-check.test.mts` checks the blank page, a failed navigation and closing a mismatched session without navigating it. |
 | The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
 | Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
+| A ground triangle spans the walk between facing walls | `tests/test_retaining_stage.py` checks the walking height and both face normals. It leaves a single wall and an elevated path alone. |
 | A path alongside a mapped wall keeps its level without cutting the wall short | `tests/test_retaining_stage.py` checks the length of the face and the way beside it |
 | A covered cycle bridge crosses a cutting | `tests/test_road_decks.py` leaves indoor links, private paths, tunnels and paths on level ground alone. |
 | A bridge over rail keeps a measured approach when the ground follows the cutting | `tests/test_road_decks.py` requires returns on both sides of the joint and rejects a crossing path. |
