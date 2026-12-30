@@ -3,7 +3,7 @@ import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
-import type {FrontRow} from '../solid/fronts.js'
+import {BOARD,type FrontRow} from '../solid/fronts.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
@@ -254,8 +254,12 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   return rows
 }
 
-/** From the pavement to the top of the board over a shop. */
-const BOARD=3.31
+/** The shops that the street shows at a building: the ones the city names, or else its own. */
+export function shopsOf(records:unknown,tile:Tile,b:Building){
+  const mapped=frontsOf(records,b)
+  return mapped.length?mapped:generatedRows(tile,b)
+}
+
 /** The shops of a house with a model of its own, which leaves its walls free for them up to a height, and the door of the house in the widest gap. */
 export function modelRows(tile:Tile,b:Building,{ring,top}:{readonly ring:[number,number][];readonly top:number}):readonly StreetRow[]{
   const rows=generatedRows(tile,{...b,rings:[[ring]]}).filter(row=>row.shops.every(s=>s.y+BOARD<top))

@@ -2,7 +2,7 @@ import type {Drum} from '../../audio/index.js'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {rutSpan} from '../../render/ruts.js'
-import {addressOf,awned,AWNING,frontsOf,generatedRows} from '../../town/buildings/shopfronts/model.js'
+import {addressOf,awned,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
 import {streetsOf} from '../../town/streets/roads/record.js'
 import {shelters} from '../../town/ground/shelter.js'
 import {SIZE,cellKey,type Tile} from '../../town/ground/spatial.js'
@@ -37,8 +37,8 @@ export function createOverhead({tiles,stops,fronts}:Town){
     const list:Roof[]=[]
     for(const b of tile.buildings){
       yield
-      const mapped=frontsOf(fronts,b),address=addressOf(b)
-      for(const {wall:[x0,z0,x1,z1],shops} of mapped.length?mapped:generatedRows(tile,b)){
+      const address=addressOf(b)
+      for(const {wall:[x0,z0,x1,z1],shops} of shopsOf(fronts,tile,b)){
         const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run
         const at=(along:number,out:number)=>[x0+dx*along-dz*out,z0+dz*along+dx*out] as const
         for(const shop of shops)if(awned(shop,address,!initialLevel.compact)){

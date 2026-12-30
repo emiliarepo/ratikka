@@ -1,7 +1,7 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {frontsOf,generatedRows,type StreetRow} from './model.js'
+import {shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
 /** Half width along the wall and full depth from the back of the piece. */
@@ -187,7 +187,7 @@ export function frontage(tile:Tile,data:unknown,hidden:ReadonlySet<unknown>){
   const rows:StreetRow[]=[]
   for(const b of tile.buildings){
     if(hidden.has(b.id)||b.ratu!=null&&hidden.has(b.ratu)||b.landmark||b.decorationCut||b.ownedStreetFrontOpenings?.length)continue
-    const mapped=frontsOf(data,b),front=mapped.length?mapped:generatedRows(tile,b)
+    const front=shopsOf(data,tile,b)
     rows.push(...front)
     if(!b.address||b.sompa||!['classic','jugend','functional','apartment','modern'].includes(String(b.kind)))continue
     for(const [ring] of b.rings){
