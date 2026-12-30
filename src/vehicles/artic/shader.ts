@@ -10,7 +10,7 @@ import {showing} from '../../render/rainlight/around.js'
 import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
-import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
+import {cabGlass,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
@@ -97,17 +97,10 @@ const lampsAt=()=>{
 }
 const glass=(stable:boolean)=>seen((sum,light)=>{
   const cab=()=>{
-    if(!modelled()){
-      sum.assign(cabGlass(falling(light),lampsAt()))
-      diffuseColor.a.assign(1)
-      return
-    }
-    // On Ultra the saloon behind the cab is there to see, so only the driver is drawn between the pane and what lies behind it.
-    const driver=driverIn(falling(light),lampsAt()).toVar(),{a}=diffuseColor
-    outer(sum,stable)
-    const under=driver.w.mul(one.sub(a)).toVar(),both=a.add(under).toVar()
-    sum.assign(sum.mul(a).add(driver.xyz.mul(under)).div(both))
-    a.assign(both)
+    // On Ultra the driver sits behind this pane for as long as the tram carries passengers.
+    if(modelled()){outer(sum,stable);return}
+    sum.assign(cabGlass(falling(light),lampsAt()))
+    diffuseColor.a.assign(1)
   }
   const street=()=>{
     glazed(cab,()=>outer(sum,stable))
