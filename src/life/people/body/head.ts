@@ -102,14 +102,14 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
   // A blush shows on light skin and hardly on dark skin.
   const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36),young=youth(look.age)
-  const flush=blend(skin,ink(0xb04c42),.06+.16*light),deep=shade(skin,.76-.1*old)
+  const flush=blend(skin,ink(0xb04c42),.012+.085*light),deep=shade(skin,.76-.1*old)
   const rough=look.beard==='stubble'?.4:look.beard==='none'?woman||look.age<18?0:.12:look.beard==='moustache'?.14:.3
   // Between points this far apart a blush or a shadow would spread over half the face, like a beard.
   const soft=near?1:.3
   const tone=(x:number,y:number,back:boolean):Ink=>{
     let c=skin
     if(!back){
-      c=blend(c,flush,soft*(.78*bump(Math.abs(x),.043,.022)*bump(y,.083,.021)+.5*bump(x,0,.014)*bump(y,.087,.009)))
+      c=blend(c,flush,soft*(.56*bump(Math.abs(x),.043,.03)*bump(y,.083,.029)+.5*bump(x,0,.014)*bump(y,.087,.009)))
       c=blend(c,deep,.72*bump(Math.abs(x),.0315,.017)*bump(y,.112,.014)+.12*bump(x,0,.019)*bump(y,.076,.004))
       if(rough)c=blend(c,ink(look.browInk),rough*ease((.076-y)/.02)*(1-.75*bump(x,0,.017)*bump(y,.066,.006)))
       if(old)c=shade(c,1-old*(.14*bump(Math.abs(x),.031,.012)*bump(y,.098,.005)+.16*bump(Math.abs(x),.03+(.07-y)*.35,.006)*bump(y,.066,.014)+.07*Math.abs(Math.sin(x*190+y*330))*Number(y>.02)))
@@ -127,8 +127,9 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
       const orbit=bump(a,.032,.021)*bump(y,.113,.019)
       const lip=bump(x,0,.019)*bump(y,.044,.004)
       const crease=bump(a,.016+(.074-y)*.4,.005)*bump(y,.062,.015)
-      const warmth=cheek*.09+nostril*.12
-      const value=1-.23*jaw-.14*ease((y-.151)/.045)-.12*temple-.18*orbit-.18*lip-.23*nostril-.49*bump(a,.010*face.wings,.004)*bump(y,.076,.0028)-(.055+.16*old)*crease+.05*bridge
+      const warmth=cheek*.04+nostril*.12
+      const cap=look.hat==='cap'||look.hat==='helmet'||look.hat==='sunhat'
+      const value=1-.26*jaw-(cap?.24*ease((y-.105)/.053):.14*ease((y-.151)/.045))-.12*temple-.18*orbit-.18*lip-.23*nostril-.49*bump(a,.010*face.wings,.004)*bump(y,.076,.0028)-(.055+.16*old)*crease+.05*bridge
       return [c[0]*(value+warmth),c[1]*value,c[2]*(value-.5*warmth+.06*orbit)]
     }
     // A broad warm half-tone leads into the cooler plane below each
