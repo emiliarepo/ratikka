@@ -8,9 +8,9 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
-import {LANES,REACH,given,joinery,lanes,packed,taken} from './joinery.js'
+import {AGES,type Age} from './sashes.js'
+import {LANES,REACH,SEEDS,given,joinery,lanes,packed,taken} from './joinery.js'
 
-export type Age='jugend'|'classic'|'functional'|'modern'|'timber'
 /** A part of a house that has a model as long as the camera is close. */
 export interface Unit {
   /** Its name in the file. */
@@ -22,6 +22,8 @@ export interface Unit {
   /** What each shader reads: its size, the bay it fills, its paint and the colour of the wall's trim. */
   size:readonly [w:number,h:number]
   bay:readonly [column:number,row:number,seed:number,room:number]
+  /** The age of its house and whether that has offices, for a window. */
+  kind?:{age:Age;office:boolean}
   coat:Color;trim:Color
   /** Metres from the pavement to its foot. */
   above:number
@@ -74,17 +76,6 @@ const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.20
 /** Lime that has stood in the street for years. Fresh white would outshine the wall by three. */
 const pale=new Color(.72,.67,.58)
 
-/** The age of a house as its joiner saw it. */
-export function ageOf(kind:string,year?:number|null):Age|undefined{
-  if(kind==='jugend')return 'jugend'
-  if(kind==='classic'||kind==='civic')return 'classic'
-  if(kind==='timber'||kind==='small'&&!!year&&year<1945)return 'timber'
-  // The big stone houses of the twenties still have casements with bars and doors with panels.
-  if(kind==='functional'&&!!year&&year<1932)return 'classic'
-  if(kind==='functional'||kind==='apartment'||kind==='small'||kind==='office'&&!!year&&year<1970)return year&&year>=1985?'modern':'functional'
-  if(kind==='waterfront'||kind==='modern'||kind==='campus'||kind==='office')return 'modern'
-}
-
 /** The colour of what is moulded in plaster on a wall of this paint. */
 export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.5)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
@@ -97,21 +88,23 @@ export function quarry(seed:number){
 export const doorPaint=(seed:number)=>oaks[Math.floor(seed/7)%oaks.length]
 
 export type Spot=readonly [x:number,y:number,z:number,dx:number,dz:number]
-interface Fit {
+export interface Fit {
   reach?:number
   /** Metres in front of the wall, and how much deeper and wider than drawn. */
   out?:number;deep?:number;wide?:number
   coat?:number|Color;trim?:number|Color
   bay?:Unit['bay'];opening?:Unit['opening'];round?:boolean
+  /** For a part of something wide that comes and goes as a whole: metres along the wall from the middle of that. */
+  about?:number
 }
 /** Collects the parts of a tile. `pavement` tells how high the ground is. Without it all of them are near it. */
 export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
   const units:Unit[]=[],stands:Stand[]=[]
   /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
-  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false}:Fit={}){
-    const middle=new Vector3(x,y+size[1]/2,z),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
+  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false,about=0}:Fit={}){
+    const middle=new Vector3(x-dx*about,y+size[1]/2,z-dz*about),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
     const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
-    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),above,opening})
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay:about?[bay[0],bay[1],bay[2],about]:bay,coat:tint(coat),trim:tint(trim),above,opening})
     stands.push({boxes,round,middle,reach,above})
     return boxes
   }
@@ -147,7 +140,7 @@ export function standing(shape:BufferGeometry,material:Material,stands:readonly 
 }
 
 /** The units for an opening, none for one of an odd size. They lean with the wall. An old window gets a bench under its sill if that is `free`. */
-export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,paint:number,free=false):Generator<Unit>{
+export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,{paint,office=false}:{paint:number;office?:boolean},free=false):Generator<Unit>{
   if(!bay)return
   const {dx,dz}=wall,h=top-bottom,old=age==='jugend'||age==='classic'||age==='timber',shade=seed%11,round=arched&&bay[2]<.07
   const coat=shade<5?creams[old?0:1]:shade<7?brown:shade<9?green:grey,trim=old?moulded(paint):new Color(paint)
@@ -157,7 +150,7 @@ export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,a
     const w=to-from,{x,z}=wall.at((from+to)/2,bottom),over=wall.at((from+to)/2,top),u=(over.x-x)/h,v=(over.z-z)/h
     if(w<.45||w>3.6||h<.55||h>4||Math.hypot(u,v)>.08)continue
     const unit:Unit={part:'window-'+age+(round?'-arched':''),matrix:new Matrix4().set(dx,u,-dz,x,0,1,0,bottom,dz,v,dx,z,0,0,0,1),middle:new Vector3(x+u*h/2,bottom+h/2,z+v*h/2),reach:REACH,size:[w,h],
-      bay:[bay[0],bay[1],seed,wall.room],coat,trim,above:Math.max(0,bottom-wall.bottom),opening:round?'arched':'square'}
+      bay:[bay[0],bay[1],seed,wall.room],kind:{age,office},coat,trim,above:Math.max(0,bottom-wall.bottom),opening:round?'arched':'square'}
     yield unit
     if(free&&(age==='jugend'||age==='classic')&&unit.above>.9)yield {...unit,part:'bench-'+age,opening:undefined}
   }
@@ -216,14 +209,15 @@ export function createUnits(u:SkyUniforms){
     paints[family]=paint
     stale=true
   }
-  for(const family of FAMILIES)void model(family,'ultra',true).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))
+  /** When all of them stand, or cannot be had. */
+  const built=Promise.all(FAMILIES.map(family=>model(family,'ultra',true).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))))
 
-  function put(name:string,{matrix,size:[w,h],bay,coat,trim,above,reach}:Unit){
+  function put(name:string,{matrix,size:[w,h],bay:[column,row,seed,room],kind,coat,trim,above,reach}:Unit){
     const own=piles.get(name)
     if(!own||own.count>=own.room)return
     const i=own.count++,{mesh:{geometry},drawn}=own
     own.mesh.setMatrixAt(i,matrix)
-    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,above],trim:[trim.r,trim.g,trim.b,reach]} as const
+    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay:[column,row,kind?seed+SEEDS*(AGES.indexOf(kind.age)+1+(kind.office?8:0)):seed,room],coat:[coat.r,coat.g,coat.b,above],trim:[trim.r,trim.g,trim.b,reach]} as const
     for(const lane of LANES){
       const [a,b,c,d]=rows[lane]
       geometry.getAttribute(lane).setXYZW(i,a,b,c,d)
@@ -242,8 +236,7 @@ export function createUnits(u:SkyUniforms){
     }
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
-    if(thing<3)put(`plant-${thing} 0`,unit)
-    else if(thing<6)put('inside-lamp 0',unit)
+    if(thing<6)put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
   /** Choose the parts around the camera. Nothing happens while it stands still. */
@@ -281,7 +274,7 @@ export function createUnits(u:SkyUniforms){
       }
     }
   }
-  return {group,ready,eye,step,
+  return {group,ready,eye,step,built,
     /** The share of shops that are closed. */
     shut,
     /** The parts of a tile, until `drop`. */

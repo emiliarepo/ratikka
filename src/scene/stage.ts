@@ -16,7 +16,7 @@ import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {initialLevel,levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
-import {rideBegun} from '../render/models.js'
+import {rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
@@ -153,6 +153,8 @@ export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
 /** What stands this near to an arriving player, in metres, is ready before the loading cover goes. */
 const AROUND=50
+/** Milliseconds that a journey may wait for what else would change before the eyes of the player. */
+const HOLD=500
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
 function seasonalWind(season:SkyTime['season'],{wind}:Pick<Look,'wind'>,t:number){
   const base=wind*SEASON_WIND[season]
@@ -803,11 +805,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
   let adaptive=false,paced='',sharper:number|undefined
-  /** Real stone. It comes after the first picture, so that no start waits for it. */
+  /** Real stone. It comes after the first picture of the menu or of a phone, so that no start waits for it. */
   let started=false
   function fetchScans(){
     const bank=level.scans
-    if(started)void loadScans(display,note,bank==='small'&&display.api!=='WebGPU'?'none':bank)
+    if(started)return loadScans(display,note,bank==='small'&&display.api!=='WebGPU'?'none':bank)
   }
   function reduce(steps:number){
     if(steps===reduction)return
@@ -1033,6 +1035,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(limitedMemory)void collect()
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
+    // What a player would see change beside the track comes behind the cover, if it is quick.
+    let changing:Promise<unknown>|undefined
+    if(gameMode!=='menu'&&display.gathers){
+      rideNears()
+      started=true
+      changing=Promise.all([details.units?.built,fetchScans()])
+    }
     note('city tiles')
     void city.flora.load(opening?.season??settings.season)
     // The menu opens without waiting for the far skyline to download.
@@ -1061,6 +1070,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
       await collect()
     }
+    if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
