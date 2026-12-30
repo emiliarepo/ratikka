@@ -6,6 +6,8 @@ import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dF
 import type {Batch} from '../../render/mesh.js'
 import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
+import {clearedSnow} from '../../render/cleared-snow.js'
+import {cleared} from '../../render/winter-day.js'
 import {lampLit} from '../../render/lamplight.js'
 import {localSurface} from '../ground/spatial.js'
 
@@ -25,8 +27,9 @@ const worn=Fn(()=>{
   // White paint has .845 of its red as blue. As a lower bound that also mends corners between marked and unmarked, and leaves zinc its blue.
   const paint=vec3(raw.xy,raw.z.max(raw.x.mul(.845))).toVar()
   leans.assign(vec3(0).xy)
+  const reach=distance(cameraPosition,positionWorld)
   if(!initialLevel.compact){
-    water.assign(soaked({rain:surfaceWater,snow:lying},distance(cameraPosition,positionWorld)))
+    water.assign(soaked({rain:surfaceWater,snow:cleared?float(0):lying},reach))
     wear.assign(.5)
   }
   const place=positionWorld.xz,p=askew(place).toVar(),x=dFdx(p).toVar(),y=dFdy(p).toVar(),px=dFdx(place).toVar(),py=dFdy(place).toVar()
@@ -51,12 +54,13 @@ const worn=Fn(()=>{
     }).Else(()=>{kept.assign((old?smoothstep(.54,.78,rub.add(grit.w.sub(.5).mul(.42))).mul(.74):smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5)).oneMinus())})
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
-      const lie=snowCover(place,px,py,{pavement:float(0)}),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
+      const lie=cleared?clearedSnow({p:place,across:px,down:py,reach,pavement:float(0)}):snowCover(place,px,py,{pavement:float(0)}),cover=(cleared?lie.cover:max(lie.cover,joint.mul(.7))).mul(lying).toVar()
       // Expose worn paint in the wheel tracks. Under deeper powder
       // let the ground itself carry the snow, its ridges and its light.
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))
       paint.assign(mix(paint,mix(vec3(...SNOW),lie.tone,.85).mul(grit.w.mul(.12).add(.86)),cover))
       leans.mulAssign(cover.mul(.9).oneMinus())
+      if(cleared)water.mulAssign(cover.oneMinus())
     })
   })
   if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(old?.4:.26)).add(1))

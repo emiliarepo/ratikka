@@ -1,4 +1,5 @@
 import {rutCentre,rutDepth as DEPTH,rutFresh,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {cleared} from '../../render/winter-day.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
 import {mix} from '../../core/route.js'
@@ -93,6 +94,8 @@ interface Path {x:number;z:number;nx:number;nz:number;width:number}
 const fade=(d:number)=>Math.min(1,Math.max(0,d))
 /** Metres over which the lanes of a street move from where they meet others to their own places. */
 const EASE=24
+/** Samples from the middle of a trodden path to its edge. Where pavements are cleared a machine as wide as they are goes along them. */
+const WALK=cleared?8:5.75
 const smooth=(t:number)=>{const k=fade(t);return k*k*(3-2*k)}
 
 /** How much of the traffic each lane gets in snow, from the right. Cars follow each other, so one lane each way is worn through. */
@@ -221,7 +224,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+(p.walk??1.35)+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.75+.55*Math.sin(phase*.67),ends*.96,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,WALK+.55*Math.sin(phase*.67),ends*.96,1)
           // Footfalls just outside the packed path. Stagger them and
           // let the softer margin swallow some of the impressions.
           const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
