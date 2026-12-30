@@ -27,9 +27,9 @@ export function createStreaks(horizon:V3){
     // only so much light still shows when a stone spreads it over its own height many times. By day nothing outshines the sky.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(1.4)).sub(.2).max(0)
     // Coloured lamps are small, and nothing else in the street has their colour.
-    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),gain=pure.mul(pure).mul(8).add(4)
+    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),gain=pure.mul(pure).mul(8).add(5)
     // Alpha is one over the metres along the ground.
-    return vec4(light.mul(min(over.mul(gain).add(1),float(60).div(strong.max(.001)))),seen.a.mul(at.z).div(cos(tilt).mul(out)))
+    return vec4(light.mul(min(over.mul(gain).add(1),float(30).div(strong.max(.001)))),seen.a.mul(at.z).div(cos(tilt).mul(out)))
   })())
   const map=pictureNode(flat.texture),smear=new Pass('Streaks',Fn(()=>{
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
