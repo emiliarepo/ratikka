@@ -22,7 +22,7 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number)=>Box[]}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number,rider?:number)=>Box[]}
 interface Cyclist extends Foreign {
   cycle:true
   ahead(seconds:number,accelerate?:boolean):Box
@@ -63,7 +63,6 @@ interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
 interface Actor extends RouteState {
-  conflict?:number[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   /** Metres to the stop they are committed to, and to the end of the road they looked at when they chose it. */
@@ -1874,7 +1873,6 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   // disappears every other tick and the rider inches into its bonnet.
   const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
-  a.actor.conflict=undefined
   for(const b of others){
     const dx=b.x-p.x,dz=b.z-p.z
     const radius=reach+p.h+b.h+2+Math.max(b.turn??0,brakingRange(b.speed))
@@ -1891,10 +1889,13 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
     if(b.id!==undefined&&across&&b.through&&(b.turn||crossesBody(a.actor,body,margin))){
-      const path=b.through(b.id)
+      // Even the first rider in a queue must leave room if the car
+      // itself already blocks the far side of the crossing.
+      const draining=b.waitingFor!==undefined&&!crossesBody(a.actor,body,margin)
+      const path=b.through(b.id,draining?a.actor.id:undefined)
       // If the rider already occupies the lane, the driver cannot
       // clear it first. Keep checking the body while the rider leaves.
-      if(!path.some(c=>overlaps(c,p,.2)))through=path
+      if(path.length&&!path.some(c=>overlaps(c,p,.2)))through=path
     }
     for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
       const q=a.path[d]??sample(a.actor,d)
@@ -1914,7 +1915,6 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       a.reason='body'
       a.blocker=undefined
       a.actor.outside=b.id
-      a.actor.conflict=[d,a.exit,stop,b.x,b.y,b.z,b.tx,b.tz,b.h,b.w,b.speed,q.x,q.z,q.tx,q.tz,margin]
       break
     }
   }
@@ -2322,8 +2322,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
-        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant,s,seed,remaining,stop,conflict})=>({
-          s,seed,remaining,stop,conflict,route:path.map(q=>[q.dest?0:q.w,q.length]),
+        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant})=>({
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
           blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),

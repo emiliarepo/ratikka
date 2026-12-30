@@ -1427,9 +1427,9 @@ export class Flow{
     const a=this.source[t],j=this.head[a]
     return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
-  // A stopped approach cannot ask the driver it needs to move to yield.
+  // A stopped approach cannot ask someone it needs to move to yield.
   // Follow the last decisions until each neighbour is checked again.
-  private needsDriver(j:number,id:number){
+  private waitsForRoadUser(j:number,id:number){
     if(!this.waitingForCycle.size)return false
     for(let n=0;n<=this.waitingForTurn.size;n++){
       const by=this.waitingForTurn.get(j)
@@ -1437,6 +1437,7 @@ export class Flow{
       j=by
     }
     let rider=this.waitingForCycle.get(j)
+    if(rider===id)return true
     for(let n=0;rider!==undefined&&n<this.bodies.length;n++){
       const next=this.bodies.find(b=>b.cycle&&b.id===rider)?.waitingFor
       if(next===id)return true
@@ -1529,7 +1530,7 @@ export class Flow{
           if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
         }
         if(v<.05&&c.v[j]<.05){
-          if(this.needsDriver(this.id[j],this.id[i]))continue
+          if(this.waitsForRoadUser(this.id[j],this.id[i]))continue
           this.waitingForTurn.set(this.id[i],this.id[j])
         }
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
@@ -2013,7 +2014,10 @@ export class Flow{
   }
   // Sample the same approach, turn and exit as the driver. Choosing a
   // new route is the driver's job, so this query cannot change a target.
-  through(driver:number){
+  through(driver:number,rider?:number){
+    // A grant protects the turn from other traffic. It cannot give
+    // priority over the bicycle queue that has to leave first.
+    if(rider!==undefined&&this.waitsForRoadUser(driver,rider))return []
     const c=this.cars,l=this.links,j=this.id.indexOf(driver),out=[]
     if(j<0||c.link[j]<0)return []
     const k=c.link[j]
