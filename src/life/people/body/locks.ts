@@ -1,4 +1,4 @@
-import {blend,bones,ease,ink,lerp,shade,type Clay,type XYZ} from './clay.js'
+import {blend,bones,ease,ink,lerp,shade,type Clay,type Ink,type XYZ} from './clay.js'
 import {dice} from './dice.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
@@ -11,7 +11,7 @@ export function scalpNormal(x:number,y:number,z:number,long:boolean):XYZ{
  * the nape, over the left temple, across the brow and back to the nape.
  * A loose lock starts inside the fitted sweep. Its neighbours can share
  * the direction of the comb without sharing the same tip. */
-export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
+export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:Ink){
   // Reserve the largest backpack and both straps. Each lock uses nine
   // vertices and ten triangles, up to 1,500 extra triangles per head.
   const limit=Math.floor(Math.min(150,(clay.freeVertices-268)/9,(clay.freeFaces-424)/10))
@@ -19,7 +19,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
   const part=22
   const {hair,head,hat}=look,covered=hat!=='none'
   const tight=hair==='buzz'||hair==='undercut',curly=hair==='afro'||hair==='curls'
-  const colour=ink(look.hairInk),base=blend(colour,ink(look.hairBase),look.hairLeft*.6)
+  const base=blend(colour,ink(look.hairBase),look.hairLeft*.6)
   const diceRoll=dice(look.hairBase,Math.floor(look.face.bridge*1031))
   const noise=()=>2*diceRoll()-1
   // Sample the shaped head, including the tuck under a hat.

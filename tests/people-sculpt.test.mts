@@ -7,15 +7,16 @@ import type {StreetPerson} from '../web/life/people/index.js'
 import {lining} from '../web/vehicles/saloon/layout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
+import {Group,Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
 import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
+import {headPivot} from '../web/life/people/body/head.js'
 import {shoulderOf} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
-import {rooms} from '../web/life/people/skin.js'
+import {rooms,Skins} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf} from '../web/life/people/steps.js'
@@ -255,8 +256,9 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
   }
 })
 
-for(const stage of ['child',undefined] as const)test('the lids cover both irises at the bottom of a blink and lift clear again for '+(stage??'adult'),()=>{
-  const id=184,look=lookOf(id,'winter',{proportions:true,stage}),form=sculpt(model,look)
+for(const [age,who,stage] of [['younger child',108,'child'],['school age',144,'child'],['child',184,'child'],['adult',184],['middle age',37],['senior',43]] as const)
+test('the lids cover both irises during a blink and rest above the pupils at '+age,()=>{
+  const id=184,look=lookOf(who,'winter',{proportions:true,stage}),form=sculpt(model,look)
   assert.ok(form?.fit)
   const {index,skin}=form,b=new Float32Array(poseSize)
   const irises=new Set<number>(),lids:number[][]=[]
@@ -271,14 +273,23 @@ for(const stage of ['child',undefined] as const)test('the lids cover both irises
     const surface=lids.map(triangle=>triangle.map(v=>posedPoint(form,b,v)))
     // Trace outwards from each iris, so the triangle faces away from the ray.
     const forward=new Vector3(0,0,-1).transformDirection(head),hit=new Vector3()
-    return [...irises].filter(v=>{
+    return new Set([...irises].filter(v=>{
       const ray=new Ray(posedPoint(form,b,v),forward)
       return !surface.some(([a,b,c])=>ray.intersectTriangle(c,b,a,true,hit))
-    }).length
+    }))
   }
-  // Passenger 184 closes her eyes 80 ms into the blink that starts at 17.9 s.
-  assert.equal(visible(17.98),0)
-  assert.ok(visible(18.16)>.9*irises.size)
+  // Use 184's timing on each head. The blink starts at 17.9 s.
+  assert.equal(visible(17.98).size,0)
+  const open=visible(18.16)
+  if(who===184)assert.ok(open.size>.9*irises.size)
+  for(const side of [-1,1]){
+    const eye=[...irises].filter(v=>side*form.position[4*v]>0)
+    const top=eye.reduce((a,b)=>form.position[4*a+1]>form.position[4*b+1]?a:b)
+    assert.ok(!open.has(top))
+    // The upper lid partly covers the iris, leaving the pupils in sight.
+    const pupil=eye.filter(v=>form.color[4*v]<20)
+    assert.ok(pupil.length>0&&pupil.every(v=>open.has(v)))
+  }
 })
 
 test('the waistband stays inside the winter coat through a stride',()=>{
@@ -333,6 +344,93 @@ test('High, Balanced and small crowds skip the winter model download',async()=>{
     startGraphics(level)
     setSmallCrowd(small)
   }
+})
+
+// Position and colour offset at a landmark in the rest mesh, in millimetres.
+function landmark(x:number,y:number){
+  const {rest,groups}=model.get('head')!
+  let v=-1,nearest=Infinity
+  for(let i=0;i<groups[1].start;i++){
+    if(rest[i*3+2]>-60*16)continue
+    const d=Math.hypot(rest[i*3]/16-x,rest[i*3+1]/16-y)
+    if(d<nearest){nearest=d;v=i}
+  }
+  assert.ok(nearest<3)
+  return 4*v
+}
+
+test('a child’s cheek shades gradually into the temple on both sides',()=>{
+  const look=lookOf(144,'summer',{stage:'child',proportions:true})
+  const {color,index,position}=sculpt(model,look)!
+  const cheek=new Set<number>()
+  for(let i=0;i<model.get('head')!.groups[1].start;i++){
+    const mm=(j:number)=>(position[i*4+j]/UNIT-headPivot[j])*1000/look.head
+    if(Math.abs(mm(0))>46&&mm(1)>=66&&mm(1)<=92&&mm(2)<-14)cheek.add(i)
+  }
+  let edges=0
+  for(let j=0;j<index.length;j+=3)for(let k=0;k<3;k++){
+    const a=index[j+k],b=index[j+(k+1)%3]
+    if(a<b&&cheek.has(a)&&cheek.has(b)){
+      edges++
+      // A hard change at the temple used to jump 20 levels across one triangle.
+      assert.ok(Math.abs(color[4*a]-color[4*b])<=10)
+    }
+  }
+  assert.ok(edges>100)
+})
+
+test('the extra facial joint stays out of the phone and High pose textures',()=>{
+  const level=levels.indexOf(initialLevel),small=smallCrowd()
+  try{
+    for(const [i,compact] of [[0,true],[2,false],[4,false],[5,true],[5,false]] as const){
+      setSmallCrowd(compact)
+      startGraphics(i)
+      const skins=new Skins(new Group())
+      assert.equal(skins.bones(1)-skins.bones(0),4*(i===5&&!compact?122:119))
+      skins.dispose()
+    }
+  }finally{startGraphics(level);setSmallCrowd(small)}
+})
+
+test('the close face stays neutral at rest and leaves room for light on silver hair',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const form=sculpt(model,look)!
+  const other=sculpt(model,{...look,face:{...look.face,smile:-.9}})!
+  // The street face has its own smile. A speaking pose supplies the
+  // expression on the sculpt, so changing that smile must have no effect.
+  for(const x of [-22,0,22]){
+    const i=landmark(x,48)
+    assert.equal(form.position[i+1],other.position[i+1])
+  }
+  let points=0,light=0
+  for(let i=0;i<form.vertices*4;i+=4){
+    if(form.color[i+3]!==stuffs.hair||form.position[i+1]/UNIT<headPivot[1]+.17)continue
+    light+=form.color[i]
+    points++
+  }
+  assert.ok(points>100&&light/points<160)
+})
+
+test('the upper lids follow the pupils down and a reply moves the lip corners without moving the chin',()=>{
+  const id=184,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const b=new Float32Array(poseSize),corner=landmark(22,48)/4,chin=landmark(0,20)/4
+  const iris=form.skin.findIndex((v,i)=>i%4===0&&v===gazing.eyes)/4
+  const lid=form.skin.findIndex((v,i)=>i%4===1&&v===gazing.lids&&form.skin[i+1]>63000)
+  const pose=(nod:number,talks:number,time:number)=>{
+    const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,nod],mate:{x:1,y:0,z:0},talks}
+    const {head}=strike(actor,look,time,0,b,0,undefined,undefined,form.fit)
+    const local=head.clone().invert()
+    return [iris,(lid-1)/4,corner,chin].map(i=>posedPoint(form,b,i).applyMatrix4(local).y)
+  }
+  const level=pose(0,0,18.16),down=pose(-.4,0,18.16)
+  for(const i of [0,1])assert.ok(level[i]-down[i]>.001&&level[i]-down[i]<.003)
+  let peak=0
+  for(let i=0;i<40;i++){
+    const reply=pose(0,1,i/15)
+    peak=Math.max(peak,reply[2]-level[2])
+    assert.ok(Math.abs(reply[3]-level[3])<.0001)
+  }
+  assert.ok(peak>.001&&peak<.003)
 })
 
 test('the first frame with a new mesh already uses its own blink and hand pose',async()=>{
@@ -541,21 +639,20 @@ test('the underside of a turning scarf fringe has no open tips',()=>{
   }
 })
 
+test('the resting mouth follows the two bends of the upper lip without stretching across the cheeks',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const {position:p}=sculpt(model,look)!
+  const span=(p[landmark(24,47.5)]-p[landmark(-24,47.5)])/UNIT/look.head
+  assert.ok(span>.05&&span<.058)
+  const middle=p[landmark(0,47.5)+1]
+  for(const side of [-1,1]){
+    const rise=(p[landmark(7*side,47.5)+1]-middle)/UNIT
+    assert.ok(rise>.0001&&rise<.0012)
+  }
+})
+
 test('the lips can widen and fill out independently, with both corners at rest',()=>{
   const look=lookOf(184,'winter',{proportions:true})
-  const {rest,groups}=model.get('head')!
-  // Measure the same landmarks in all poses of this head. In the rest
-  // mesh the centre and both corners lie on the 47.5 mm lip loop.
-  const landmark=(x:number,y:number)=>{
-    let v=-1,nearest=Infinity
-    for(let i=0;i<groups[1].start;i++){
-      if(rest[i*3+2]>-60*16)continue
-      const d=Math.hypot(rest[i*3]/16-x,rest[i*3+1]/16-y)
-      if(d<nearest){nearest=d;v=i}
-    }
-    assert.ok(nearest<3)
-    return 4*v
-  }
   const left=landmark(-22,48),right=landmark(22,48),centre=landmark(0,47.5)
   const top=landmark(0,53),bottom=landmark(0,43)
   // The lips and cheek stay close to the surrounding complexion.
