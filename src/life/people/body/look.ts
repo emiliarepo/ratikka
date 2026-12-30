@@ -78,8 +78,6 @@ const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26
 const bright=[0x853d37,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
 // Washed cotton and wool. In the sun, anything lighter burns out to plain white.
 const pale=[0xc4beb1,0xaeb5bb,0xb9a88f,0x9eaaa0,0xb5a2aa,0xcac7bf]
-// Keep the same wardrobe draw, with more dyed jersey among summer shirts.
-const jersey=[0x243b59,0x446051,0x78483d,0x737475,0x285b65,0xac8254,0x546d90,0x382b3e,0x30516c,0x863e52,0x58683f,0x372e4b]
 const denims=[0x34465e,0x23303f,0x59718c,0x2a2c31,0x7e94aa,0x1f2125]
 const cloths=[0x33353a,0x59524a,0x8b7c66,0x27303c,0x4f5a48,0x6a6a6c,0xb6a78c]
 const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
@@ -142,7 +140,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     [[20,'jacket'],[age<16?2:16,'coat'],[14,'hoodie'],[13,'sweater'],[11,'raincoat'],[10,'puffer'],[7,'shirt'],[woman?6:0,'dress'],[age>20&&age<64?4:0,'work']])
   const outer=top!=='tee'&&top!=='shirt'&&top!=='dress'
   const topInk=top==='work'?pick(w,[0xe8772a,0xd9dc35]):top==='raincoat'?pick(w,[0xc9a23a,0x2f5a66,0x3f6b4c,0x7a3a36,0x27313f,0x4a5347,0x39434f]):
-    pick(w,w()<(outer?.07:.17)&&!cold?pale:role.proportions&&top==='tee'&&!loud?jersey:taste)
+    pick(w,w()<(outer?.07:.17)&&!cold?pale:taste)
   const second=pick(w,w()<.6?pale:bright)
   const pattern=top==='tee'||top==='sweater'||top==='dress'?draw(w,[[6,'plain'],[3,'stripes'],[2,'block']] as const):
     top==='jacket'||top==='puffer'?draw(w,[[6,'plain'],[2,'block']] as const):'plain'

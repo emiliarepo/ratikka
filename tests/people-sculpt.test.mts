@@ -161,6 +161,7 @@ test('a pale child keeps two continuous brows darker than the forehead',()=>{
     count[Number(position[i]>0)]++
     assert.equal(color[i+3],stuffs.skin)
     assert.equal(grain[i/2+1],0)
+    assert.equal(position[i+3],0)
     assert.ok(color[i]<.85*color[landmark(16,151)])
   }
   assert.ok(count.every(n=>n>=33))
@@ -564,11 +565,22 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
     const red=Math.round(ink(look.skin)[0]*UNIT),seen=new Set<number>()
     for(let i=0;i<position.length;i+=4){
       const exposed=color[i+3]===stuffs.skin
-      assert.equal(position[i+3],exposed?red:0)
-      if(exposed)seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
+      if(position[i+3]===0)continue
+      assert.ok(exposed)
+      assert.equal(position[i+3],red)
+      seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }
     for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
   }
+})
+
+test('a silver beard keeps its own light response, while stubble still takes the complexion',()=>{
+  const look=lookOf(766137175,'summer',{proportions:true})
+  const beard=sculpt(model,look)!,shaved=sculpt(model,{...look,beard:'stubble'})!
+  const chin=landmark(0,20),brow=landmark(16,151)
+  assert.equal(beard.position[chin+3],0)
+  assert.ok(beard.position[brow+3]>0)
+  assert.equal(shaved.position[chin+3],beard.position[brow+3])
 })
 
 test('the folds beside the nose and the stubble stay close to the colour of the hand',()=>{
@@ -1010,7 +1022,7 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.ok(stubble.tufts<90&&full.tufts<220)
 })
 
-test('a short cut rounds off behind the ears and turns into the nape',()=>{
+test('a short cut tapers to the neck below the brow and stays full above it',()=>{
   for(const id of [476,821,170,184]){
     const look=lookOf(id,'summer',{proportions:true})
     const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
@@ -1025,7 +1037,11 @@ test('a short cut rounds off behind the ears and turns into the nape',()=>{
     const crown=Math.max(...back)
     assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-33)
     assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
-    for(const z of back.slice(3,7))assert.ok(z>crown-10)
+    // Below 135 mm the outline retreats towards the collar. The old
+    // cut stayed within ten millimetres of the crown even at 105 mm.
+    assert.ok(back[1]<crown-25&&back[2]<crown-12)
+    assert.ok(back[3]>crown-13&&back[3]<crown)
+    for(const z of back.slice(4,7))assert.ok(z>crown-10)
     assert.ok(back[7]<back[6]&&back[8]<back[7])
   }
 })

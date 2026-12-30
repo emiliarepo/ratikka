@@ -102,7 +102,9 @@ test('an open sky preserves the order of light and dark planes on the same cheek
 })
 
 test('the underside of a nose sees less of an open sky, with no change under lamps or on clothing',()=>{
-  const plane=(up:number,fill:number,skin=1)=>valueOf(skyPlane(float(skin),float(up),float(fill)))[0]
+  const plane=(up:number,fill:number,skin=1)=>valueOf(skyPlane(float(skin),float(up),float(fill),float(.62)))[0]
+  const bounced=valueOf(skyPlane(float(1),float(0),float(.65),float(.28)))[0]
+  assert.ok(bounced>1&&bounced>plane(0,.65))
   assert.equal(plane(-1,.19),1)
   assert.equal(plane(-1,.65,0),1)
   assert.ok(plane(-.4,.65)<plane(0,.65)&&plane(0,.65)<plane(.4,.65))

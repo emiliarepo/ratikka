@@ -36,9 +36,10 @@ export function skinRed(base:Node<'float'>|undefined,red:Node<'float'>){
 
 // A downward plane under the brow, nose or chin sees less of an open
 // sky. The ceiling lamps and low indirect light keep their own falloff.
-export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>){
+export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>,red:Node<'float'>){
   const above=smoothstep(-.46,.51,up)
-  return mix(float(1),above.mul(.39).add(.62),skin.mul(smoothstep(.22,.54,fill)))
+  const bounce=smoothstep(.32,.54,red).oneMinus().mul(.225)
+  return mix(float(1),above.mul(.37).add(.65).add(bounce),skin.mul(smoothstep(.22,.54,fill)))
 }
 
 // Use the same plateau for the cheek, neck, ears and hands, including
@@ -73,7 +74,7 @@ export class FleshLight extends ShapedSheen {
       const {sky,sheen,sun}=skinLight(of.skin,red,initialLevel.deep)
       if(initialLevel.deep){
         const fill=light.indirectDiffuse.g.div(max(diffuseColor.g,.018)).toVar()
-        const plane=skyPlane(of.skin,normalWorldGeometry.y,fill)
+        const plane=skyPlane(of.complexion?of.skin.mul(smoothstep(.01,.04,of.complexion)):of.skin,normalWorldGeometry.y,fill,red)
         light.indirectDiffuse.mulAssign(skyFill(of.skin,red,light.indirectDiffuse.g).mul(plane))
       }
       light.indirectDiffuse.mulAssign(sky)

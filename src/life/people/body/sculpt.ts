@@ -154,6 +154,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // rig even when a child's face and shoulders follow different curves.
   const hand=handSize(look),handForm=(1.02-hand)/.11
   let base=0
+  const fibres:number[]=[]
   const eyes:XYZ[]=[],water:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
   function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
     const part=model.get(name)!
@@ -328,9 +329,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,ear?.85:Math.max(nose,.66*cheeks))
+    const pale=ease((skin[0]-.36)/.27)
+    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.66*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
-    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])),1-.38*line)
+    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
@@ -351,7 +353,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
-      const flush=(.22*cheeks+.47*nose)*ease((-.01-z)/.044)
+      const flush=(.22*cheeks+.47*nose*(1-.5*pale))*ease((-.01-z)/.044)
       const trough=grown*(.35+.65*old)*bump(y,.097,.007)*bump(a,.031,.019)
       const shadeOfBeard=look.beard==='none'||look.beard==='moustache'?0:ease((.044+.05*ease((a-.014)/.05)-y)/.033)*ease((.073-a)/.026)*(1-lips)*front
       paint=[paint[0]*(1+.114*flush-.18*trough-.061*shadeOfBeard),
@@ -390,7 +392,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(layer===5)paint=upper?shade(ink(0x3c2923),.65):shade(rose,.73)
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.59),.42)
     }
-    let stubble=0
+    let stubble=0,bearded=false
     if(group==='skin'&&look.beard!=='none'&&z<-.011&&y<.098){
       const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
       const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
@@ -399,6 +401,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // growth under the jaw. Keep the centre of the lips clear.
       const grain=Math.sin(x*413+y*773)*Math.cos(y*287-x*641)
       stubble=coverage*(shaved?.037:.103)
+      bearded=!shaved&&coverage>.13
       const density=shaved?.032:(full?.948:.79)+.048*grain
       paint=blend(paint,shade(beardInk,.86+.28*grain),coverage*density)
       if(locks&&coverage>.17&&lips<.16)roots.push({p,bone,paint,coverage,lip:y>.046&&a<.031})
@@ -410,7 +413,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const soft=group==='skin'?front*bump(y,.079,.035)*(.51+.49*child+.19*softFace*grown-.27*old):0
     const outer=soft*ease((a-.021)/.032)
     if(soft)paint=shade(paint,1+.11*child*soft+.06*outer)
-    const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.46:Math.max(nose*.28,lips*.12)+soft*.09)
+    const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.46:Math.max(nose*.38,lips*.12)+soft*.09)
+    if(bearded||group.startsWith('eye')&&i>=128)fibres.push(v)
     if(group.startsWith('eye')&&i<64&&i%32>16){
       // Carry the cheek normal part way through the tear trough where
       // the narrow lower lid meets the wider triangles of the cheek.
@@ -444,6 +448,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(strand&&i%3===2)y+=.0009
     clay.vertex(up(x,y-eyeDrop*.6+.00015*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown),shade(fibre,strand?.44:.8-.23*child),rise)
   })
+  for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
   const fitted=look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
@@ -851,6 +856,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const v=(a:XYZ,b:XYZ,dx:number,dy:number)=>clay.vertex([lerp(a[0],b[0],f)+dx,lerp(a[1],b[1],f)+dy,lerp(a[2],b[2],f)-.00079],pigment,bone)
       const l=v(foot,next,-.00039,-.0007*noise),r=v(foot,next,.00039,-.0007*noise)
       const p=v(top,tip,side*(.00032+.0029*t),.0014*noise-.001*t)
+      fibres.push(l,r,p)
       clay.face(r,l,p)
     }
   })
@@ -873,8 +879,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   // The nail arches between the two outer edges of the last joint.
   // Both ends ride on that joint even when the fingertip curls.
-  if(!gloves&&clay.freeVertices>=bagVertices+60&&clay.freeFaces>=bagFaces+40)clay.of('hard',()=>{
-    const nail=blend(rose,ink(0xf1c8b7),.38)
+  if(!gloves&&clay.freeVertices>=bagVertices+60&&clay.freeFaces>=bagFaces+40)clay.of('skin',()=>{
+    const nail=blend(skin,ink(0xf1c8b7),.14)
     for(const {name,start} of model.get('hands')!.groups){
       if(name.startsWith('palm'))continue
       const thumb=name.startsWith('thumb'),side=Math.sign(clay.place(handStart+start)[0])
@@ -886,7 +892,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
           const u=.5+k*side*(row===3?.4:.45),r=k?.0002:.00095
           const d=thumb?.5*r:r,edge=k?(row===3?-.0013:.00085):0
           return clay.vertex([lerp(a[0],b[0],u)+side*(d*Math.cos(SPREAD)-edge*Math.sin(SPREAD)),lerp(a[1],b[1],u)+d*Math.sin(SPREAD)+edge*Math.cos(SPREAD),
-            lerp(a[2],b[2],u)-(thumb?.87*r:0)],shade(nail,row===3?.92:1.13),bone)
+            lerp(a[2],b[2],u)-(thumb?.87*r:0)],shade(nail,row===3?.96:1.045),bone)
         })
       })
       clay.sheet(rows,false)
@@ -930,6 +936,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   },true))
 
   const result=clay.form(skin[0])
+  // A brow and the roots of a beard lie on skin triangles. Keep
+  // their own response to light, including the silver in a grey beard.
+  for(const i of fibres)result.position[i*4+3]=0
   // A skirt spans both legs above the trousers. Measure the front
   // panel where the wrist will rest, before the seated pose turns it up.
   let lap=.086*(1+.11*mass-.06*form)+(coat?.011:0)
