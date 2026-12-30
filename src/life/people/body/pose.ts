@@ -455,7 +455,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     if(fit&&actor.sky&&actor.mate&&a%3===0&&s===actor.sky.side&&!air.umbrella){
       // Start from the hand as it is, even in a pocket or mid-conversation.
       const {from,until}=actor.sky
-      const lift=ease((time-from-.65)/.55)*ease((until-time-.25)/.72)
+      const lift=ease((time-from-.65)/.55)*ease((Math.min(until,from+4)-time-.25)/.72)
       if(lift){
         const e=fore[i].elements
         const reach=(k:0|1|2,to:number)=>{

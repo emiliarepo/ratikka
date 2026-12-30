@@ -1,4 +1,4 @@
-import type {Midnight} from '../../core/midnight.js'
+import type {Midnight,Party} from '../../core/midnight.js'
 import {angle,clamp,smooth} from '../../core/route.js'
 import type {StreetPerson} from './index.js'
 import {seed} from './kit.js'
@@ -53,4 +53,47 @@ export function createSkywatch(){
     return [yaw,clamp(Math.atan2(g.target.y-p.y-1.2,Math.hypot(x,z)),0,.4),share,eyes]
   }
   return {begin,watch,windowLook}
+}
+
+/** A group chooses its view from where it stands. The first person turns
+ * towards a new light while the others are still watching the last one. */
+export interface Gathering {
+  check:number
+  changed:number
+  current?:Glance
+  previous?:Glance
+}
+
+export function gather(group:Gathering,party:Party,id:number,p:Burst,yaw:number,clock:number){
+  if(clock<group.check)return
+  const lot=seed(id+193)
+  const held=group.current
+  if(held&&clock>=held.until){
+    // Once on their way they leave the square before they stop again.
+    group.current=group.previous=undefined
+    group.check=clock+90
+    return
+  }
+  group.check=clock+1.6
+  if(lot%100>=party.crowd(p.x,p.z)*82){
+    group.current=group.previous=undefined
+    return
+  }
+  const target=party.brightest(p.x,p.z)
+  if(!target||target.y<=p.y+2){
+    if(held)held.until=Math.min(held.until,clock+1.4)
+    return
+  }
+  if(held?.target===target)return
+  const turn=angle(yaw,Math.atan2(p.x-target.x,p.z-target.z))
+  const from=held?.from??clock+.18+(lot>>>8)%58/100
+  const until=held?.until??from+60+(lot>>>16)%61
+  group.changed=clock
+  group.previous=held
+  group.current={target,from,until,again:until+90,side:turn>0?-1:1}
+}
+
+export function watchingTogether(group:Gathering,clock:number,delay=0){
+  const g=clock<group.changed+.16+delay?group.previous:group.current
+  return g&&clock>=g.from+delay&&clock<g.until?g:undefined
 }

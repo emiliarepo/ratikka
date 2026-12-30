@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Ground} from '../web/town/ground/spatial.js'
 import {createWalkers} from '../web/life/walkers/index.js'
 import {createAttention} from '../web/life/people/attention.js'
-import {createSkywatch} from '../web/life/people/skywatch.js'
+import {createSkywatch,gather,watchingTogether,type Gathering} from '../web/life/people/skywatch.js'
 import {Route} from '../web/core/route.js'
 import type {StreetPerson} from '../web/life/people/index.js'
 
@@ -59,15 +59,15 @@ test('no extra stop on a crossing, a road, the rails or beside open tram doors',
   const length=160,points=Array.from({length:length+1},(_,x):[number,number,number]=>[x-80,0,0])
   const route=new Route('4-0',{length,first:0,last:length,points,speed:points.map(()=>20),stops:[]})
   const tram={key:'4-0',s:80,uid:'t',speed:0,stock:'x54',number:400,player:true,doors:1,doorSide:1} as const
-  for(const kind of ['crossing','road','tracks','doors','pavement']){
+  for(const party of [undefined,{crowd:()=>1,brightest:()=>midnight.burst}])for(const kind of ['crossing','road','tracks','doors','pavement']){
     const land=new Ground({cells:[]},{bridges:[],platforms:[]})
     land.surface=(x,z)=>({x,y:0,z,blocked:false,kind:kind==='road'||kind==='tracks'?kind:'pavement',tile:'fixture'})
     const paths=loops.map(l=>({hot:true,points:l.points.map(([x,z,id])=>[x,z-1.6,id,0,kind==='crossing'] as const)}))
     const sim=createWalkers({version:1,loops:paths},land,{'4-0':route},{platforms:[]})
     let near=0,stops=0
     for(let i=0;i<32;i++){
-      const people=sim.update({clock:86400+i/15,focus,limit:80,midnight,trams:kind==='doors'?[tram]:[]})
-      for(const p of people)if(p.id>=1000000&&Math.abs(p.x)<12&&Math.abs(p.z)<3.8){
+      const people=sim.update({clock:86400+i/15,focus,limit:80,midnight:{...midnight,party},season:party?'winter':undefined,trams:kind==='doors'?[tram]:[]})
+      for(const p of people)if((p.id>=1000000||p.leader!==undefined)&&Math.abs(p.x)<12&&Math.abs(p.z)<3.8){
         near++
         if(p.sky)stops++
       }
@@ -124,4 +124,68 @@ test('a changing sky does not whip the head around, and the last look fades when
   assert.equal(watch.windowLook(p),undefined)
   watch.begin(sky,1)
   assert.equal(watch.windowLook(p),undefined)
+})
+
+test('one view per group, with time for the others to notice it and a walk home after a minute or two',()=>{
+  const first={x:26,y:68,z:-62},second={x:-71,y:46,z:-83}
+  for(const hz of [15,60]){
+    let calls=0,target=first
+    const party={crowd:()=>1,brightest:()=>{calls++;return target}}
+    const group:Gathering={check:0,changed:0}
+    const start:number[]=[],turn:number[]=[]
+    for(let i=0;i<125*hz;i++){
+      const clock=i/hz
+      if(clock>=1.5)target=second
+      gather(group,party,742932976,focus,0,clock)
+      for(let n=0;n<5;n++){
+        const g=watchingTogether(group,clock,n*.17)
+        if(g)start[n]??=clock
+        if(g?.target===second)turn[n]??=clock
+        if(clock>121)assert.ok(!g)
+      }
+      if(i===hz)assert.equal(calls,1)
+      if(i===3*hz)assert.equal(calls,2)
+      if(i===60*hz)assert.equal(watchingTogether(group,clock)?.target,second)
+    }
+    assert.equal(new Set(start).size,5)
+    assert.equal(new Set(turn).size,5)
+    assert.ok(1.6<=turn[0]&&turn[4]<=2.6)
+    assert.ok(calls<=76)
+  }
+})
+
+for(const hz of [15,60])test(`neighbours come out and turn to a local light at ${hz} Hz`,()=>{
+  const walkers=createWalkers({version:1,loops},ground,{},{platforms:[]}),attend=createAttention()
+  const here={x:12,y:62,z:-98},away={x:-36,y:63,z:-122}
+  let target=here
+  const party={crowd:()=>1,brightest:()=>target}
+  const night={busy:1,party},input={season:'winter',weather:'clear',focus,limit:120} as const
+  const empty=walkers.update({...input,clock:86400,midnight:{busy:1,party:{crowd:()=>0,brightest:()=>assert.fail()}}})
+  walkers.update({...input,clock:86398})
+  assert.deepEqual(empty.map(p=>p.id),walkers.update({...input,clock:86400}).map(p=>p.id))
+  walkers.update({...input,clock:86395})
+  const seen=new Map<number,number>()
+  for(let i=0;i<=4*hz;i++){
+    const clock=86400+i/hz
+    if(i===hz)target=away
+    const people=walkers.update({...input,clock,midnight:night})
+    attend(people,{trams:[]},focus,clock)
+    assert.equal(new Set(people.map(p=>p.id)).size,people.length)
+    for(const p of people)if(p.sky&&!seen.has(p.id))seen.set(p.id,i/hz)
+    if(i!==4*hz)continue
+    assert.ok(people.length>empty.length&&people.length<=input.limit)
+    const groups=people.filter(p=>p.sky&&p.leader===undefined).map(p=>[p,...people.filter(q=>q.leader===p.id)])
+    assert.ok(groups.some(g=>g.length===1)&&groups.every(g=>g.length<=5))
+    const friends=groups.find(g=>g.length>=4)!
+    assert.ok(friends)
+    assert.ok(people.some(p=>!p.sky&&p.speed>.9))
+    const turns=friends.map(p=>seen.get(p.id)!)
+    assert.equal(new Set(turns).size,turns.length)
+    for(const p of friends){
+      assert.equal(p.sky?.target,away)
+      assert.ok((p.heed?.[1]??0)>.3)
+      assert.ok(p.speed<.15)
+    }
+  }
+  walkers.dispose()
 })

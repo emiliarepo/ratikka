@@ -1,5 +1,5 @@
 import type {Midnight} from '../../core/midnight.js'
-import {createSkywatch} from '../people/skywatch.js'
+import {createSkywatch,gather,watchingTogether,type Gathering} from '../people/skywatch.js'
 import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import type {Tile} from '../../town/ground/spatial.js'
 import type {Upright} from '../../town/ground/solids.js'
@@ -34,6 +34,7 @@ interface LoopActor extends Manner {local?:boolean;sniffUntil?:number;sniffSide?
   off?:Planar
   /** What they are out for, as long as somebody can see them. */
   errand?:Errand
+  gathering?:Gathering
   /** Where they walk beside the path when nobody is in the way, and when they look for that again. */
   lane?:number;settled?:number
   /** Which of its places each companion has taken, until when it stays there if it can, and how it moves. */
@@ -94,6 +95,7 @@ const COMPANY=.7
  * or in single file where a wall or somebody else leaves no room. Many children walk behind, and a sled is pulled. */
 type Slots=readonly (readonly [ahead:number,right:number])[]
 const RIGHT:Slots=[[-.16,.87],[-.95,.22],[-1.9,0]],LEFT:Slots=[[-.12,-.84],[-1.02,-.31],[-1.1,0]],FLOCK:Slots=[[-.97,-.29],[-1.7,.1]],SLED:Slots=[[-1.14,0]]
+const BEHIND_RIGHT:Slots=[[-1.18,.63],[-2.85,0]],BEHIND_LEFT:Slots=[[-1.24,-.62],[-3.8,0]]
 /** Metres from the middle of a body to a wall that it does not touch. */
 const SHOULDER=.42
 /** On the way a body faces at most so far from the path, in radians, and turns at most so fast. */
@@ -456,7 +458,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     return false
   }
   function update({season,weather,clock,midnight,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,upright,windows=[],rush=false,beside}:Frame){
-    const watching=skywatch.begin(midnight,clock)
+    const watching=skywatch.begin(midnight,clock),party=midnight?.party
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)||season!==worn
     const dt=reset?0:delta
@@ -568,7 +570,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         if(!known&&(!cut&&(i+frame)%4||extra&&rand(id+9)>=share||rand(id+6)>alone))continue
         if(a.stamp!==frame-1){
           a.side=a.aim=a.drift=a.held=a.lag=0;a.pace=1
-          a.off=a.errand=a.places=a.lane=a.settled=undefined
+          a.off=a.errand=a.gathering=a.places=a.lane=a.settled=undefined
         }
         const s=a.phase+speed*(clock-a.lag-dt)
         const sign=Math.sign(speed)
@@ -663,14 +665,21 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const still=quick>1||a.aid==='chair'||origin.cross||on.cross?0:pause(id,clock)
       // Leave space for people coming out of the doors, including the
       // companion a step behind and the one at the edge of the pavement.
-      const glance=watching&&away<MINDFUL**2&&!halt&&!hazard&&!still&&!origin.cross&&!ahead.cross&&!behind.cross&&!on.cross&&
+      const near=away<MINDFUL**2
+      const safe=(watching&&near||party&&(near||!a.errand))&&!halt&&!hazard&&!origin.cross&&!ahead.cross&&!behind.cross&&!on.cross&&
         !a.aid&&!dogOwner&&!a.errand?.routine&&companionPath.has(base.kind)&&
-        !rails.some(b=>Math.abs(b.y-base.y)<2.35&&Math.hypot(base.x-b.x,base.z-b.z)<b.half+4)?
-        skywatch.watch(id,base,path):undefined
+        !rails.some(b=>Math.abs(b.y-base.y)<2.35&&Math.hypot(base.x-b.x,base.z-b.z)<b.half+4)
+      if(safe&&party){
+        const group=a.gathering??={check:clock,changed:clock}
+        gather(group,party,id,base,path,clock)
+      }else if(a.gathering)a.gathering=undefined
+      const group=a.gathering?.current?a.gathering:undefined
+      const glance=group&&near?watchingTogether(group,clock):
+        safe&&near&&watching&&!still?skywatch.watch(id,base,path):undefined
       const usual=glance?0:tempo(id,clock)*(kerb?.66:1)*(1-still)
       if(cut||!(clock<(a.settled??0))){
         a.settled=clock+.9+id%8*.05
-        const wish=straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
+        const wish=glance&&group?a.side:straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
         // Away from the wall, and further where somebody walks beside them.
         const mates=a.errand?.routine==='pulkka'?0:a.errand?.friends??0,near=[wish,wish/2,0,.4,-.4,.8,-.8]
         const abreast=(side:number)=>open(side)&&open(side+.87)&&(mates<2||open(side-.84))
@@ -702,7 +711,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // Nobody first appears where a tram is about to pass, such as at the start of a journey.
       if(!known&&conflict(groundPoint,0,0,rails,AHEAD))continue
       // Two who stop turn to each other, and one alone turns a little out of the way.
-      const rest=glance?path+clamp(angle(path,facing(glance.target.x-groundPoint.x,glance.target.z-groundPoint.z))*.55,-.75,.75):
+      const towards=glance?angle(path,facing(glance.target.x-groundPoint.x,glance.target.z-groundPoint.z)):0
+      const rest=glance?path+(group?.76*towards:clamp(towards*.55,-.75,.75)):
         still>.5?path-(a.errand?.friends?.8:.35*(id%3-1)):undefined
       const {yaw,speed:walked}=moved(id,groundPoint,path,pace,rest)
       // The wheels of a pram are about a metre ahead.
@@ -732,13 +742,19 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(!season)continue
       if(!a.errand){
         a.errand=errandOf(person,ground,hour,winter,windows,schools,!!a.local)
+        // Bring a few more friends from the same neighbourhood. Choose
+        // once on arrival so nobody materialises next to a person in view.
+        if(group&&!a.errand.routine&&ageOf(id)>=17){
+          const roll=rand(id+73)
+          a.errand.friends=Math.max(a.errand.friends,roll<.08?4:roll<.22?3:roll<.37?2:roll<.55?1:0)
+        }
         if(a.errand.routine==='run')person.speed*=RUN
       }
       const {errand}=a
       act(person,errand)
       for(let n=0;n<errand.friends;n++){
         const sled=errand.routine==='pulkka'
-        const slots=sled?SLED:n?errand.stage?FLOCK:LEFT:RIGHT
+        const slots=sled?SLED:n===0?RIGHT:errand.stage?FLOCK:n===1?LEFT:n===2?BEHIND_RIGHT:BEHIND_LEFT
         const place=(along:number,side:number)=>ground.surface(person.x+dx*along-dz*side,person.z+dz*along+dx*side)
         const fits=([along,side]:readonly [number,number],reach=0)=>{
           const foot=place(along+reach,side)
@@ -749,7 +765,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             !(walker&&Math.abs(walker.y-foot.y)<2&&meets(foot,{x:dx*walked,z:dz*walked},walker,roams,1.05,2.6))
         }
         const taken=(a.places??=[])[n]??={at:0,until:0,look:0,fits:false,on:walked,over:0}
-        const friend=-2*id-n,fellow=people.length,was=last.get(friend)
+        // Existing pairs use two negative IDs for each unsigned 32-bit
+        // seed plus a million. Leave them their looks and gait.
+        const friend=-2*id-n-(n>=2?10_000_000_000:0),fellow=people.length,was=last.get(friend)
         // The ground beside somebody changes slowly, so companions look for room a few times a second.
         if(cut||!(clock<taken.look)){
           taken.look=clock+.24
@@ -782,7 +800,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           // Where a wall is in the way they fall in behind the other.
           if(!good(foot)){
             Object.assign(taken,{at:slots.length-1,until:clock+3})
-            foot=follow(-.95,0)
+            foot=follow(n>=2?slots[slots.length-1][0]:-.95,0)
           }
           if(!good(foot)){
             taken.on=0
@@ -796,11 +814,13 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             continue
           }
         }
-        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,glance?rest:still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
+        const look=glance&&group?watchingTogether(group,clock,.16+n*.14+.1*rand(friend)):
+          glance&&clock>glance.from+.32+n*.18?glance:undefined
+        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,look?rest:still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
         submit(friend,foot,way.yaw,way.speed)
         const companion=people[fellow]
         if(!companion)continue
-        if(glance&&clock>glance.from+.32+n*.18)companion.sky=glance
+        if(look)companion.sky=look
         companion.leader=id
         companion.aid=undefined
         companion.rank=person.rank+.01
