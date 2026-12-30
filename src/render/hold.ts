@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createCalm,nameOf,STILL,type Built} from './calm.js'
 import {glance} from './cold.js'
 import {MIRRORS} from './depth.js'
-import {paintAhead} from './drawn.js'
+import {drawnSize,paintAhead} from './drawn.js'
 import type {Steps} from '../core/works.js'
 import type {Display,Order} from './gpu/display.js'
 
@@ -56,10 +56,15 @@ interface Wanted {
   soon?:boolean
   /** For the log. */
   asked?:number;began?:number;moving?:boolean;why?:string
+  /** Its place among those that wait until the page may paint their pictures. */
+  waited?:number
 }
 
-/** What the player soon reaches goes first, then what is seen now, the ground, and what is near. */
-const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
+/** What the player soon reaches goes first, then what is seen now, the ground, what waited to be painted, and what is near. */
+const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||(a.waited??Infinity)-(b.waited??Infinity)||a.near-b.near
+
+/** Pixels of a painted picture that never waits. */
+const SIGN=2**13
 
 /** Metres from where a street scene could not come up to where it may. */
 const AWAY=250
@@ -190,6 +195,22 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     return true
   }
+  /** One that is needed more waits for its turn to be painted, so those after it do not take the room that it waits for. */
+  let turn=false,waiters=0
+  /** Has this to wait until the page may paint its picture? That can take seconds, so the others go on meanwhile. */
+  function waitsToBePainted(item:Wanted){
+    const {o,material}=item
+    if(!on||!display.sending||!phone||phone.first?.(o)||phone.unit?.(o))return false
+    for(const map of missing(display,material)){
+      const size=drawnSize(map)??0
+      if(painting?.map!==map&&(turn&&size>SIGN||display.sending.paint(map))){
+        // It keeps its place, or the stop beside the tram waits for every sign that comes nearer.
+        item.waited??=++waiters
+        return turn=true
+      }
+    }
+    return false
+  }
   function finish(item:Wanted,end:number){
     const {material,key}=item
     // Paint a part at a time first, or the order would paint it all at once.
@@ -220,6 +241,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
    * shapes, then orders all their shaders, and sends nothing more until those are there. */
   function startTogether(end:number){
+    // A sign under the street kept the houses behind it away for seven seconds.
+    const later=working.filter(item=>!item.order&&waitsToBePainted(item))
+    if(later.length){
+      working=working.filter(item=>!later.includes(item))
+      queue.push(...later)
+    }
     // What is needed soon does not wait for the shaders of what is far away.
     const some=lane(working.some(item=>!item.order&&soon(item)))
     if(!some.length||some.some(item=>item.order))return
@@ -287,6 +314,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
     working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
     const halt=!calm||!display.sending||calm.still()
+    turn=false
+    const later:Wanted[]=[]
     // Many at once would delay the frames behind them.
     while(queue.length&&now()<end){
       // On a phone that moves, only what the player is about to reach, or a large gap in view, is worth a stop of the picture. The rest is built at the next halt.
@@ -297,6 +326,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
+      if(waitsToBePainted(item)){later.push(item);continue}
       if(finish(item,end))continue
       // Those that are ordered together also travel together.
       if(on&&phone&&some.length&&!hurry&&display.sending?.shape(item.o,item.o.geometry,some.reduce((sum,{o})=>sum+display.sending!.bytes(o,o.geometry),0))){
@@ -305,6 +335,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       }
       working.push(item)
     }
+    queue.push(...later)
     if(phone)startTogether(end)
     if(working.length||queue.length)return
     calm?.step(eye)
