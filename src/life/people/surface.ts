@@ -46,9 +46,13 @@ export function surface(){
   // Stretch the fine grain down the lip and beard, leaving the cheeks round.
   const close=initialLevel.deep&&!smallCrowd()
   const jaw=close?skin.mul(smoothstep(1.544,1.56,at.y).oneMinus()).toVar():float(0)
-  const detail=close?mix(vec3(620),vec3(810,148,290),jaw):vec3(820)
+  const detail=close?vec3(690,620,620):vec3(820)
   const small=mx_noise_float(select(haired,lock(.0019,14),p.mul(mix(detail,vec3(17,12,17),worn)))).toVar()
-  const fleck=mx_noise_float(select(haired,lock(.0007,20),p.mul(mix(close?vec3(326):vec3(640),vec3(150,95,150),worn)))).toVar()
+  // Keep the coordinates continuous at the change of scale. A rising
+  // frequency multiplied by an absolute coordinate aliases at the border.
+  const speck=p.mul(mix(close?vec3(360):vec3(640),vec3(150,95,150),worn))
+  const pigment=close?speck.sub(vec3(0,at.y.sub(1.558).min(0).mul(249).mul(skin),0)):speck
+  const fleck=mx_noise_float(select(haired,lock(.0007,20),pigment)).toVar()
 
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
   const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
@@ -96,18 +100,19 @@ export function surface(){
   const coat=mix(mid.mul(.14).add(thin.mul(.14)).add(far.mul(.05)),long,shaggy).mul(fur).toVar()
   // Skin stores the amount of pigment in the same channel as stubble.
   // Above the lip it breaks into sparse freckles across the nose and cheeks.
-  const pores=small.mul(skin).mul(seen(close?.0035:.0028)).toVar()
+  const grainOfSkin=close?mix(small,fleck,jaw.mul(strands.y.mul(3.2).clamp(0,1))):small
+  const pores=grainOfSkin.mul(skin).mul(seen(close?.0035:.0028)).toVar()
   const shave=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1)
   const mark=close?mix(smoothstep(.39,.61,fleck).mul(seen(.006)).mul(.56),
-    shave.mul(.38).add(.2).sub(pores.mul(.84)).clamp(0,.94),jaw):shave
+    shave.mul(.94).sub(pores.mul(.22)).clamp(0,.95),jaw):shave
   const shaved=mark.mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
-    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.115:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.084:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
-  const bumps=pores.mul(close?.000095:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  const bumps=pores.mul(close?.000078:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint:blush.add(tone),
     normalNode:sloped(at,folds.add(threads),combed,bumps),

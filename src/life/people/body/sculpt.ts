@@ -99,7 +99,6 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   const rose=blend(warm,ink(0xe65c4a),Math.min(.33,.56*skin[0]))
   const lip=blend(ink(0x70342e),ink(0xd76760),Math.min(1,skin[0]*1.3))
   const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.63)
-  const tufts:XYZ[]=[]
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
@@ -176,30 +175,11 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
       const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
       const shaved=look.beard==='stubble'
-      if((full||trimmed)&&whiskers>.35&&(a>.032||y<.01)&&z<-.031)tufts.push(p)
       stubble=coverage*(shaved?.095:.16)
       paint=blend(paint,beardInk,coverage*(shaved?.13:full?.97:.9))
     }
-    const freckles=freckled&&group==='skin'&&z<-.054?.23*bump(y,.084,.013)*ease((.057-a)/.015):0
+    const freckles=freckled&&group==='skin'&&z<-.054?.17*bump(y,.084,.013)*ease((.057-a)/.015):0
     clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.25))
-  })
-  // Break the line of the beard where short hairs leave the cheek
-  // and turn under the jaw. Keep room on the page for a bag and glasses.
-  if(tufts.length)clay.of('hair',()=>{
-    const count=Math.min(72,tufts.length)
-    for(let i=0;i<count;i++){
-      const [x,y,z]=tufts[Math.floor(i*tufts.length/count)]
-      const lean=x*11,w=.0011+.00045*Math.cos(23*i)
-      const length=.003+.0016*Math.sin(13*i)
-      const point=(u:number,v:number)=>{
-        const across=w*u-lean*v*.001
-        const colour=shade(beardInk,.79+.21*Math.cos(11*i)+.1*u)
-        const n=clay.vertex([x+across,y-v*length,z+lean*across-.00075],colour,onHead,.09+x+across,.04)
-        return clay.comb(n,[lean,-.2,-1])
-      }
-      clay.face(point(-1,0),point(1,0),point(0,1))
-    }
-    base+=count*3
   })
   clay.of('hard',()=>{
     for(const {p:[x,y,z],bone} of lashes){
