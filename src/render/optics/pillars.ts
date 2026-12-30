@@ -18,7 +18,7 @@ const VIVID=1.7
 /** Light pillars. Thin plates of ice sink level through still air, and each is a small mirror. Those that send a lamp to the eye hang halfway
  * between the two, so the eye sees the lamp drawn out into a column that stands on it. At `e` metres above a lamp, as the eye measures it there,
  * the light is that of the plates `e / 2` above the middle of the way. It falls as 1 / e, and with the share that ice mirrors at that angle:
- * nearly all of it at a flat one. The column is as wide as the plates rock, times its height above the eye. So a lamp far away has a low, thin
+ * nearly all of it at a flat one. The column is as wide as the plates rock, times its height above the eye. High up it is drawn thinner than that, or it would look like a beam. So a lamp far away has a low, thin
  * and bright one, and one close by a tall, pale and wide one. */
 export function createPillars(haze:F){
   const corners:number[]=[],order:number[]=[]
@@ -38,21 +38,21 @@ export function createPillars(haze:F){
   const once=across.mul(across).add(along.mul(along)).mul(.5),mirrored=once.mul(2).div(once.add(1))
   // Halfway to the lamp, and half as high as the eye sees it there.
   const middle=mix(cameraPosition.xz,head.xz,.5),plates=high.mul(.5)
-  // Each lamp throws its own share of light upwards, into its own patch of air.
+  // Each lamp throws its own share of light upwards, into its own patch of air. One in five stands out.
   const lot=(n:number)=>head.w.mul(n).fract()
-  const strong=lot(1).pow(2.6).mul(2.3).add(.16),tall=lot(17).mul(.95).add(.3)
+  const strong=lot(1).pow(6).mul(2.6).add(.15),tall=lot(17).mul(.95).add(.3)
   const breath=mx_noise_float(vec3(head.w.mul(311),time.div(34),lot(53).mul(97))).mul(.55).add(.85).clamp(.2,1.3)
   // Veils of crystals drift by, and in still air they gather in thin layers, one over the other, that all pillars share. Where the lowest air has
   // none, a pillar floats without a foot.
   const veil=mx_noise_float(vec3(middle.x.div(330).add(time.mul(.003)),plates.div(120),middle.y.div(330))).mul(1.5).add(.6).clamp(.03,1.4)
   const layer=mx_noise_float(vec3(middle.x.div(600),plates.div(10).add(mx_noise_float(middle.div(210)).mul(1.6)),middle.y.div(600).add(time.mul(.004)))).mul(1.5).add(.62).clamp(.06,1.5)
   const floor=mx_noise_float(middle.div(290).add(4.7)).mul(1.6).add(lot(29).mul(.7)).sub(.55).max(0).mul(46),foot=smoothstep(floor.mul(.55),floor.mul(1.3).add(.01),plates).mul(.97).add(.03)
-  const top=float(DEEP).mul(tall),density=exp(plates.div(top.mul(.38)).negate()).mul(smoothstep(top.mul(.5),top,plates).oneMinus()).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
+  const top=float(DEEP).mul(tall),density=exp(plates.div(top.mul(.38)).negate()).mul(smoothstep(top.mul(.3),top,plates).oneMinus().pow(1.6)).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
   const pixel=float(1).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)).mul(2).mul(slant)
   // Some plates lie much farther out of the level than most, so high up it fades more slowly than 1 / e.
   const near=far.mul(ROCK*.5).add(.8).toVar()
-  const real=high.max(0).mul(ROCK).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
-  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(exp(e.div(drawn).mul(-1.1)).oneMinus()).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
+  const real=high.max(0).mul(ROCK).div(high.max(0).div(80).add(1)).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
+  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(exp(e.div(drawn).mul(-1.1)).oneMinus()).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(85,360,far).pow(1.3).mul(.98).add(.02))
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
   material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))
