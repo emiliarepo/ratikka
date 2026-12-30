@@ -20,7 +20,7 @@ function at(ways:readonly Way[],x:number,z:number){
     const ea=(x-w.ax)*w.anz-(z-w.az)*w.anx,eb=(w.bx-x)*w.bnz-(w.bz-z)*w.bnx
     if(ea<0||eb<0)continue
     const u=ea/(ea+eb),nx=w.anx+(w.bnx-w.anx)*u,nz=w.anz+(w.bnz-w.anz)*u,l=Math.hypot(nx,nz)
-    const off=((x-w.ax-(w.bx-w.ax)*u)*nx+(z-w.az-(w.bz-w.az)*u)*nz)/l
+    const off=((x-w.ax-(w.bx-w.ax)*u)*nx+(z-w.az-(w.bz-w.az)*u)*nz)/l+Math.hypot(w.bx-w.ax,w.bz-w.az)*(w.anx*w.bnz-w.anz*w.bnx)*u*(1-u)/2
     if(Math.abs(off)<w.half)return {off,s:w.s+u*Math.hypot(w.bx-w.ax,w.bz-w.az)}
   }
 }
@@ -60,6 +60,18 @@ test('the bed of a track is one line of few pieces that skips bridges',()=>{
   assert.ok(ways.every(w=>w.red===-1&&w.half===BED&&Math.abs(w.anx)<1e-9&&w.anz===1))
   assert.ok(ways.every(w=>w.bx<=40||w.ax>=50))
   assert.equal(ways.reduce((sum,w)=>sum+w.bx-w.ax,0),90)
+})
+
+test('tar lies along the rails in a bend, although the pieces of the bed are straight',()=>{
+  for(const turn of [-1,1]){
+    const on=(s:number,off=0)=>({x:turn*(25-(25-turn*off)*Math.cos(s/25)),z:(25-turn*off)*Math.sin(s/25)})
+    const ways=[...trackWays(Array.from({length:60},(_,i)=>({a:on(i/2),b:on(i/2+.5),s:i/2})))]
+    assert.ok(ways.length<16,`${ways.length} pieces`)
+    for(let s=1;s<29;s+=.37)for(const rail of [-.5,.5]){
+      const {x,z}=on(s,rail),found=at(ways,x,z)!
+      assert.ok(Math.abs(Math.abs(found.off)-.5)<.01,`${turn} ${s} ${found.off}`)
+    }
+  }
 })
 
 test('the list of a square names every piece that reaches it',()=>{
