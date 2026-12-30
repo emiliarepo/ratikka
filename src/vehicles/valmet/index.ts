@@ -7,6 +7,7 @@ import type { CarSection, Materials, Move } from './panels.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
+import { initialLevel } from '../../render/levels.js';
 import { batch, type Batch } from '../artic/geometry.js';
 import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
@@ -133,7 +134,8 @@ export function sides(
   roof(b, i, start, end, low);
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
-    underframe(b, t, low);
+    // On a phone its triangles are worth more elsewhere.
+    if (!initialLevel.compact) underframe(b, t, low);
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
     if (!low) {
       // The front footwell sits under the desk. Give it the same diffuse
