@@ -179,7 +179,13 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     if(h<115){
       const drop=(115-h)*.001,flare=ease(drop/.19)
       x+=Math.sin(a)*((bob?-.012:.012)*low+(plait?-.008:.012)*flare+bend+.006*strand-.002*sideFit)
-      z-=Math.cos(a)*((bob?-.012:.018)*low+bend)+swing*drop*.7
+      z-=Math.cos(a)*((bob?-.012:.018)*low+bend)+swing*(.116+.013*strand)*Math.tanh(drop/.156)
+      // Near the collar a long lock falls down the chest. Let the
+      // rest fall behind the shoulder instead of bridging the gap.
+      if(over){
+        z+=ease((drop-.095)/.084)*(.038*bump(r,2.1,.22)-.005*strand)
+        x-=Math.sin(a)*.021*swing*ease((drop-.096)/.116)
+      }
       if(tucked)z+=.025*low
       if(plait)x*=1-.16*flare
       y=h*.001
