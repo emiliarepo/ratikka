@@ -73,7 +73,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
    * needles that see the sky are white in winter. */
   function green(behind:boolean){
     if(!index||!evergreen(id)&&snowy)return
-    const needles=evergreen(id),step=needles?3:6,[share,size]=needles?[2,1]:FULL[season],own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
+    const needles=evergreen(id),step=needles?3:12,[share,size]=needles?[2,1]:FULL[season],own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
     interface Blade {at:number;z:number;tone:number}
     const all:Blade[]=[]
     for(let i=userData.wood;i<index.count;i+=step){
@@ -97,7 +97,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
         }
         c.moveTo(...corner(0))
         if(needles)c.lineTo(...corner(2))
-        else for(const j of [1,2,5])c.lineTo(...corner(j))
+        else for(const j of [1,2,5,8,11])c.lineTo(...corner(j))
       }
       if(!some)continue
       const colour=tone<0?css(SNOW):css(own.map(v=>v*(.3+.7*(tone+.5)/4)*(needles?1:1.25)/BRIGHT))

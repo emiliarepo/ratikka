@@ -640,7 +640,7 @@ def test_trimming_a_rail_cut_leaves_the_road_up_to_its_bridge(stage):
     city = stage/'city'
     tile = tiles(stage)[0]
     h = unpack_heights(tile['hPlanes']).copy()
-    h[40:71, 54:57] = h[40:71, 64:67] = 1600
+    h[40:71, 54:57] = h[40:71, 59:62] = h[40:71, 64:67] = 1600
     tile['ground'] = b64encode(np.full((194, 194), rw.GRASS, 'u1').tobytes()).decode()
     tile['hPlanes'] = fold(h)
     (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
@@ -649,9 +649,12 @@ def test_trimming_a_rail_cut_leaves_the_road_up_to_its_bridge(stage):
     paths['crossings'] = [dict(way='d', outline=[[50, 70], [60, 70], [60, 90], [50, 90]],
                                axis=[55., 70., 0., 1., 20., 16., 16., 0.], faces=[])]
     (city/'paths.rc').write_bytes(rw.packed(paths))
-    ways = rw.Ways([sh.LineString([(55, 40), (55, 70)])], [3.])
+    approach = sh.LineString([(55, 40), (55, 70)])
+    beside = sh.LineString([(58, 68), (92, 68)])
+    ways = rw.Ways([approach, beside], [3., 2.])
     ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
     assert ground[67:71, 55] == pytest.approx(16)
+    assert ground[68, 60] == 10  # The street beside the approach keeps no fin.
     assert ground[70, 65] == 10
 
 
@@ -876,3 +879,136 @@ def test_quay_paving_carries_a_path_across_the_tile_edge(stage, ways):
     assert np.all(a[184:, 101] == 125) and np.all(b[:9, 101] == 125)
     assert a[160, 101] == b[23, 101] == rw.WET
     assert np.all(a[:, 102:] == rw.WET) and np.all(b[:, 102:] == rw.WET)
+
+
+def fitted(scene, tile):
+    """Run the last wall fit on the packed input, including its earlier wall records."""
+    rw.write(scene.city/'tiles/0_0.rc', rw.packed(tile))
+    for name, data, _ in rw.paved_faces(scene, ['0_0']):
+        assert name == '0_0'
+        return json.loads(gzip.decompress(data))
+    return tile
+
+
+def test_a_cycle_ramp_keeps_its_bank_but_loses_the_fin_beside_it(stage):
+    scene = rw.Stage(stage/'city', ways=rw.Ways([sh.LineString([(104, 35), (104, 80)])], [1.3]))
+    scene.decks = sh.STRtree([sh.box(103, 40, 105, 70)])
+    scene.axes = [np.array([104, 40, 0, 1, 30, 11., 11., 0])]
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes'])
+    h[47:53, 105:107] = 840
+    h[55:60, 105:108] = 840
+    h[65:69, 105:107] = 1100
+    h[75:79, 105:107] = 840
+    tile['hPlanes'] = fold(h)
+    tile['retaining'] = [[0, [100.5, 90, 5.6, 10.1, 100.5, 10, 5.6, 10.1]]]
+    expected = rw.layers(tile)
+    expected[47:53, 105:107, 0] = 600
+    np.testing.assert_array_equal(rw.layers(fitted(scene, tile)), expected)
+
+
+def test_a_deck_over_the_lower_path_leaves_the_wall_underneath_it(stage):
+    from qa.wall_feet import spikes
+
+    path = sh.LineString([(103, 10), (103, 90)])
+    scene = rw.Stage(stage/'city', ways=rw.Ways([path], [1.3]))
+    scene.decks = sh.STRtree([sh.box(98, 26, 107, 54)])
+    scene.axes = [np.array([102, 26, 0, 1, 28, 11., 11., 0])]
+    before = tiles(stage)[0]
+    real = [0, [100.5, 37, 5.6, 10.1, 100.5, 31, 5.6, 10.1]]
+    before['retaining'] = [real]
+    tile = fitted(scene, before)
+    assert tile['retaining'][0] == real
+    faces = [np.reshape(r[1], (-1, 4)) for r in tile['retaining'][1:]]
+    assert any(q[:, 1].min() < 42 and q[:, 1].max() > 49 for q in faces)
+    assert all(q[:, 3].max() < 11 and np.abs(q[:, 0]-100.5).max() < .3 for q in faces)
+    assert tile['walls'] == before['walls']
+    assert tile['hPlanes'] == before['hPlanes']
+    assert not list(spikes(before, tile))
+    np.testing.assert_array_equal(rw.layers(tile)[:, 102:], rw.layers(before)[:, 102:])
+
+
+def test_a_step_in_a_gentle_bank_does_not_make_a_wall_under_a_bridge(stage):
+    scene = rw.Stage(stage/'city', ways=rw.Ways([sh.LineString([(103, 10), (103, 90)])], [1.3]))
+    scene.decks = sh.STRtree([sh.box(98, 26, 107, 54)])
+    scene.axes = [np.array([102, 26, 0, 1, 28, 11., 11., 0])]
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes'])
+    h[:, 97:105] = np.arange(975, 575, -50)
+    tile['hPlanes'] = fold(h)
+    assert fitted(scene, tile) == tile
+
+
+def test_a_tip_above_the_coping_comes_down_only_outside_the_deck(stage):
+    scene = rw.Stage(stage/'city')
+    scene.decks = sh.STRtree([sh.box(99, 50, 106, 60)])
+    scene.axes = [np.array([102, 50, 0, 1, 10, 10.6, 10.6, 0])]
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes'])
+    h[[48, 52], 100] = 1060
+    tile['hPlanes'] = fold(h)
+    tile['retaining'] = [[0, [100.5, 65, 5.6, 10.12, 100.5, 40, 5.6, 10.12]]]
+    dx = np.zeros_like(h, float)
+    dx[[48, 52], 100] = .38
+    tile['shift'] = rw.encode(dx, np.zeros_like(dx))
+    expected = rw.layers(tile)
+    expected[48, 100, 0] = 1000
+    np.testing.assert_array_equal(rw.layers(fitted(scene, tile)), expected)
+
+
+def test_a_wall_beside_a_tile_edge_only_moves_the_low_interior_row(stage):
+    scene = rw.Stage(stage/'city')
+    scene.decks = sh.STRtree([sh.box(98, -10, 106, 20)])
+    scene.axes = [np.array([102, -10, 0, 1, 30, 13., 13., 0])]
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes'])
+    h[:, :101] = 1300
+    tile['hPlanes'] = fold(h)
+    tile['retaining'] = [[0, [v for z in range(50, -1, -1) for v in (100.5, z, 5.6, 13.1)]]]
+    before = rw.layers(tile)
+    after = rw.layers(fitted(scene, tile))
+    assert -50 < after[1, 101, 1] < -20
+    np.testing.assert_array_equal(after[0], before[0])
+    np.testing.assert_array_equal(after[:, :101], before[:, :101])
+    np.testing.assert_array_equal(after[..., 0], before[..., 0])
+    np.testing.assert_array_equal(after[30:], before[30:])
+
+
+def test_cycle_paving_meets_the_wall_through_a_short_gap_at_a_ramp(stage):
+    from qa.wall_feet import spikes
+
+    scene = rw.Stage(stage/'city')
+    scene.decks = sh.STRtree([sh.box(101, 45, 105, 65)])
+    scene.axes = [np.array([103, 45, 0, 1, 20, 6., 6., 0])]
+    tile = tiles(stage)[0]
+    paint = np.full((194, 194), PAVE, 'u1')
+    paint[45:65, 102:105] = rw.CYCLE
+    tile['ground'] = b64encode(paint.tobytes()).decode()
+    tile['retaining'] = [[0, [100.5, 65, 5.6, 10.1, 100.5, 45, 5.6, 10.1]]]
+    dx = np.zeros((193, 193))
+    dx[45:66, 100] = .38
+    dx[45:66, 101] = -.38
+    tile['shift'] = rw.encode(dx, np.zeros_like(dx))
+    expected = rw.layers(tile)
+    dx[54:56, 101] = 0
+    gap = dict(tile, shift=rw.encode(dx, np.zeros_like(dx)))
+    assert list(spikes(tile, gap))
+    np.testing.assert_array_equal(rw.layers(fitted(scene, gap)), expected)
+
+
+def test_a_corner_in_front_of_two_wall_ends_belongs_to_the_lower_path(stage):
+    scene = rw.Stage(stage/'city')
+    scene.decks = sh.STRtree([sh.box(90, 40, 110, 60)])
+    scene.axes = [np.array([90, 50, 1, 0, 20, 12., 12., 0])]
+    tile = tiles(stage)[0]
+    h = unpack_heights(tile['hPlanes'])
+    h[:] = 600
+    h[:51, 100:] = 1000
+    h[50, 100] = 860
+    tile['hPlanes'] = fold(h)
+    arms = [[0, [100., 40., 5.6, 10.1, 100., 49.3, 5.6, 10.1]], [0, [100.5, 50., 5.6, 10.1, 108., 50., 5.6, 10.1]]]
+    tile['retaining'] = arms
+    tile = fitted(scene, tile)
+    assert tile['retaining'] == [*arms, [0, [*arms[0][1][-4:], *arms[1][1][:4]]]]
+    h[50, 100] = 600
+    np.testing.assert_array_equal(rw.layers(tile)[..., 0], h)

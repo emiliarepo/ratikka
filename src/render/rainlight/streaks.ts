@@ -18,10 +18,11 @@ const SIDE=.35
  * `horizon` is the light of the sky low over the roofs. */
 export function createStreaks(horizon:V3){
   const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
-  flat.setSize(WIDE,ROWS)
+  // Half as many points each way, as stone smears them anyway. They read the first smaller copy of the views, or lamps would flicker.
+  flat.setSize(WIDE/2,ROWS/2)
   const turn=place.x.mul(2).sub(1).mul(Math.PI),tilt=place.y.mul(HEIGHT).add(LOW)
   const unroll=new Pass('Street unrolled',Fn(()=>{
-    const light=smooth(around,viewOf(aroundEye.add(vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).mul(20))).xy).rgb.toVar()
+    const light=smooth(around,viewOf(aroundEye.add(vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).mul(20)),1).xy,1).rgb.toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times. By day nothing outshines the sky.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(1.6)).sub(.35).max(0)
@@ -31,7 +32,7 @@ export function createStreaks(horizon:V3){
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
     const rows=exp2(level).toVar(),top=floor(y.sub(ROWS).add(float(2*ROWS).div(rows))).mul(rows).toVar(),sum=vec3(0).toVar()
     // Seen along the ground a stone that leans aside moves the picture far less than one that leans towards the eye.
-    const aside=rows.mul(SIDE*WIDE*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(TAPS)))
+    const aside=rows.mul(SIDE*WIDE*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const off=fract(float(i).mul(.618).add(.31)).sub(.5).toVar()
       sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(WIDE)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft).rgb)

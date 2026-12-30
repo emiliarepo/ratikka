@@ -7,7 +7,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {LeafLight,MARK,bareEnd,gale,needled,spray,wood,type FloraUniforms} from './shader.js'
 import {BARK,NEEDLE,TWIG} from './habits.js'
-import {COARSE,GRAIN,LINE,PIXEL,SPREAD,sparing} from './timber.js'
+import {COARSE,GRAIN,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type V3=Node<'vec3'>
 const byKind=(table:readonly (readonly [number,number,number,number?])[],kind:Node<'float'>)=>
@@ -30,7 +30,7 @@ export class WoodMaterial extends SheenMaterial {
       // Boughs give way before the trunk does, and the thin ones first of all.
       const branch=sin(u.time.mul(2.3).add(phase).add(dot(positionGeometry,vec3(9,5,7)))).mul(gust.mul(.7).add(.3))
       bend.y.addAssign(length(positionGeometry.xz).mul(branch).mul(u.wind).mul(.02))
-      const range=length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(sparing()).toVar()
+      const range=max(length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(u.sparing),step(own.z,-.5).mul(RINGS[3])).toVar()
       // Far leaves are larger and fewer, so that the crown stays as full. A leaf turns about its stalk in the wind.
       const big=range.mul(SPREAD).add(1).toVar(),flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(grain.w.mul(90)).add(positionGeometry.x.mul(40))).mul(gust.mul(gust).add(.18)).mul(u.wind).mul(.22)
       const stays=smoothstep(grain.y.mul(.85),grain.y,u.leaves.div(big.mul(big)))
@@ -61,7 +61,7 @@ export class WoodMaterial extends SheenMaterial {
       kind.assign(vec2(kept,light))
       blade.assign(vec4(floor(own.y).div(255),own.z,fract(own.y),smoothstep(5,45,range)))
       thickness.assign(vec3(radius,positionGeometry.y.mul(tall),positionGeometry.y))
-      const gone=step(bareEnd(phase),distance(origin.xz,u.eye.xz))
+      const gone=step(bareEnd(u,phase),distance(origin.xz,u.eye.xz))
       return select(gone.greaterThan(.5),origin,p)
     })()
     this.colorNode=Fn(()=>{
@@ -92,7 +92,7 @@ export class WoodMaterial extends SheenMaterial {
       needled.assign(mix(snow.oneMinus(),1,leaf))
       colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
       // No two leaves have the same green. Those inside see others and little of the sky.
-      const tone=lay.z.sub(4),fresh=blade.rgb.mul(mix(vec3(.7,.74,.8),vec3(1.32,1.24,1.1),tone)).mul(sky.mul(.55).add(.45)).mul(kind.y)
+      const tone=lay.z.sub(4),fresh=blade.rgb.mul(mix(vec3(.7,.74,.8),vec3(1.32,1.24,1.1),tone)).mul(sky.mul(.7).add(.3)).mul(kind.y)
       colour.assign(mix(colour,fresh,leaf))
       return vec4(colour,1)
     })()

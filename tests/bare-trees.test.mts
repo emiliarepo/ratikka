@@ -59,7 +59,7 @@ test('the copies for further away share their points and have far fewer triangle
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
     assert.equal(middle.attributes.position,near.attributes.position)
     assert.equal(far.attributes.grain,near.attributes.grain)
-    assert.ok(count(near)<190_000&&count(middle)<140_000&&count(far)<42_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(near)<270_000&&count(middle)<140_000&&count(far)<42_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
     assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
     for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
   }
@@ -108,9 +108,26 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
     await flora.load(season)
     return [lime.geometry.drawRange.start,lime.geometry.drawRange.count]
   }
-  assert.ok(twigs>0&&wood>twigs&&lime.geometry.index!.count>wood*1.5)
-  assert.deepEqual(await shown('summer'),[twigs,Infinity],'leaves hide the last twigs')
-  assert.deepEqual(await shown('autumn'),[0,Infinity])
+  const all=lime.geometry.index!.count
+  assert.ok(twigs>0&&wood>twigs&&all>wood*1.5)
+  assert.deepEqual(await shown('summer'),[twigs,all-twigs],'leaves hide the last twigs')
+  assert.deepEqual(await shown('autumn'),[0,all])
   assert.deepEqual(await shown('winter'),[0,wood],'no leaves')
+  flora.dispose()
+})
+
+test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
+  const flora=createFlora(),city=new Group(),wood:Plant[]=Array.from({length:900},(_,i)=>[i%30*5-75,0,Math.floor(i/30)*5-75,15,'birch',i*7])
+  const avenue:Plant[]=Array.from({length:30},(_,i)=>[500+i%2*12,0,Math.floor(i/2)*9-65,14,'street linden',i*7])
+  city.add(flora.makeTile(wood,0,true),flora.makeTile(avenue,0,true))
+  await flora.load('winter')
+  const drawn=(x:number)=>{
+    flora.eye(x,0,135)
+    const shown=(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible)
+    return {triangles:shown.reduce((sum,m)=>sum+m.count*(m.geometry.index?.count??0)/3,0),trees:shown.reduce((sum,m)=>sum+(m.castShadow?m.count:0),0)}
+  }
+  const inside=drawn(0)
+  assert.ok(inside.triangles<2_500_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
+  assert.equal(drawn(506).trees,avenue.filter(([x,,z])=>Math.hypot(x-506,z)<=bareReach()+3).length)
   flora.dispose()
 })

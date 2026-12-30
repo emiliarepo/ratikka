@@ -5,7 +5,7 @@ export type ResidenceKind=
   |'classic'|'jugend'|'functional'|'timber'|'campus'|'civic'
 export interface Residence {
   tri:Building['tri'];rings:Building['rings'];kind:ResidenceKind;seed:number;base:number;top:number
-  mesh?:boolean;floors?:number|null
+  mesh?:boolean;floors?:number|null;year?:number|null
 }
 interface Point {x:number;y:number;z:number}
 type FacePoint=Point & {id:string}

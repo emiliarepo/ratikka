@@ -1,0 +1,51 @@
+"""Geometry checks for the original close passengers, without Blender."""
+from collections import Counter
+from dataclasses import fields
+from math import dist
+
+from scripts.people.sculpt import Shape, head
+
+
+def test_closed_heads():
+    base = head(Shape())
+    assert 5500 <= sum(len(face)-2 for face in base.faces) <= 6500
+    edges = Counter((a, b) for face in base.faces for a, b in zip(face, face[1:]+face[:1]))
+    assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
+    assert set(a for a, _ in edges) == set(range(len(base.vertices)))
+    for field in fields(Shape):
+        changed = head(Shape(**{field.name: 1}))
+        assert changed.faces == base.faces and changed.landmarks == base.landmarks
+        assert changed.vertices != base.vertices
+
+
+def test_head_landmarks():
+    for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1)]:
+        mesh = head(shape)
+        p = {mark: (mesh.vertices[i][0], mesh.vertices[i][2]) for mark, i in mesh.landmarks.items()}
+        height = dist(p['crown'], p['chin'])
+        gap = dist(p['inner-1'], p['inner1'])
+        for side in (-1, 1):
+            width = dist(p[f'inner{side}'], p[f'outer{side}'])
+            pupil = p[f'pupil{side}']
+            assert .46 < (pupil[1]-p['chin'][1])/height < .54
+            assert .88 < gap/width < 1.15
+            # In repose the corners sit near the inside of the iris.
+            inner_iris = pupil[0]-side*5.8
+            assert abs(inner_iris-p[f'mouth{side}'][0]) < 2.5
+            assert abs(p['mouth1'][1]-p['mouth-1'][1]) < 1
+
+
+def test_no_folds_across_the_face():
+    for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1),
+                  Shape(feminine=1, breadth=-.32, cheek=.56, weight=.31, bridge=-.14),
+                  Shape(age=.66, breadth=.44, bridge=.18, cheek=-.22, weight=.29)]:
+        mesh = head(shape)
+        for face in mesh.faces:
+            points = [mesh.vertices[v] for v in face]
+            if any(z < 36 or y > -40 for x, y, z in points):
+                continue
+            # The face is turned towards -Y. Check both triangles under
+            # the brow, at the inner eye and on the underside of the nose.
+            x, _, z = points[0]
+            for (bx, _, bz), (cx, _, cz) in zip(points[1:], points[2:]):
+                assert (bx-x)*(cz-z) > (cx-x)*(bz-z), (shape, face)
