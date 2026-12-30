@@ -1,9 +1,9 @@
 import type {Object3D} from 'three'
-import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cos,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
-import {lying} from '../../render/materials.js'
+import {lying,surfaceWater} from '../../render/materials.js'
 import {inCar,pixel,scratches} from './wear.js'
 
 /* What ten years of riders leave in a saloon. Only Ultra shows it. Each trace is rare and none repeats along a car. */
@@ -63,6 +63,25 @@ export const satOn=()=>Fn(()=>{
   return vec3(one.add(rubbed.mul(.1)).sub(sat.mul(cracks.mul(.3).add(.07))),one.sub(rubbed.mul(.45)).add(sat.mul(.5)),rubbed.mul(.3).add(sat.mul(.42)))
 })()
 
+/** The soles of whoever came in, 1 in a print. They walk along the aisle, and turn on the way out of a door. */
+const prints=(door:F)=>Fn(()=>{
+  const at=p.xz.div(vec2(.23,.36)).add(whose).toVar(),cell=floor(at).toVar(),own=speck(cell).toVar(),lot=speck(cell.add(57)).toVar()
+  const turn=lot.sub(.5).mul(1.1).add(one.sub(smoothstep(.5,.9,door)).mul(1.4)).toVar(),c=cos(turn).toVar(),s=sin(turn).toVar()
+  const from=fract(at).sub(.5).mul(vec2(.23,.36)).sub(vec2(lot.sub(.5).mul(.05),own.sub(.5).mul(.07))).toVar()
+  const u=from.x.mul(c).sub(from.y.mul(s)).toVar(),v=from.x.mul(s).add(from.y.mul(c)).toVar()
+  const oval=(middle:number,wide:number,long:number)=>one.sub(smoothstep(.93,1.02,length(vec2(u.div(wide),v.sub(middle).div(long)))))
+  const sole=max(oval(-.045,.043,.078),oval(.083,.033,.04)),dried=smoothstep(.27,.33,grain(p.xz.mul(vec2(43,37)))),bars=smoothstep(.14,.24,abs(fract(v.div(.0135)).sub(.5))).mul(.55).add(.45)
+  return sole.mul(dried).mul(bars).mul(step(.5,own))
+})()
+/** Rain that shoes have spread over the floor, from 0 to 1: a thin film, all over at the doors and along the middle of the aisle further in, where
+ * everybody walks. The next soles press it away, and it stands in the grooves of the door step. */
+export const trodden=(door:F)=>Fn(()=>{
+  const at=p.xz,aside=abs(p.x),entry=exp(door.mul(door).mul(-1.15)).toVar(),lane=smoothstep(.2,.6,aside).oneMinus().mul(exp(door.mul(-.17)))
+  const worn=smoothstep(.22,.62,grain(at.mul(vec2(3.7,1.5)).add(whose)).mul(.62).add(grain(at.mul(vec2(9.1,5.3)).add(whose)).mul(.38)))
+  const film=max(entry,lane).mul(worn.mul(.45).add(.55)).mul(prints(door).mul(-.6).add(1)).toVar()
+  const groove=smoothstep(.12,.3,abs(fract(aside.div(.016)).sub(.5))).oneMinus().mul(smoothstep(.9,.93,aside)).mul(smoothstep(.55,.75,door).oneMinus()).mul(one.sub(smoothstep(.003,.009,pixel)))
+  return max(film,groove).mul(smoothstep(.35,1,surfaceWater)).mul(one.sub(lying))
+})()
 /** What shoes carry in, by the weather: X is the water of melted snow, Y the salt at its edge, Z slush and W sand. `door` is how far away
  * the middle of a door is. */
 export const carriedIn=(door:F)=>Fn(()=>{
