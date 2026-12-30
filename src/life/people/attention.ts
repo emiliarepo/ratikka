@@ -149,6 +149,14 @@ export function createAttention(){
           nod=clamp(Math.atan2(what.y-p.y-1.55,Math.max(1,d)),-.45,.5)
         }
       }
+      if(p.sky&&(!on||!what||what.pull<=2)){
+        const x=p.x-p.sky.target.x,z=p.z-p.sky.target.z
+        turn=clamp(angle(p.yaw,Math.atan2(x,z)),-FAR,FAR)
+        // A sideways head turn takes some of the pitch out of a nod.
+        const elevation=Math.atan2(p.sky.target.y-p.y-1.55,Math.hypot(x,z))
+        nod=clamp(elevation*(1.33+.21*Math.abs(turn)),0,.59+.12*(lot%13)/12)
+        on=true
+      }
       if(dt>0&&dt<=1){
         // The head starts and stops softly, whatever the length of a step.
         const e=Math.exp(-RATE*dt),ease=(x:number,v:number,goal:number)=>{const off=x-goal,k=v+RATE*off;return [goal+(off+k*dt)*e,(v-RATE*k*dt)*e] as const}
@@ -156,7 +164,8 @@ export function createAttention(){
         ;[m.nod,m.tip]=ease(m.nod,m.tip,on?nod:m.nod)
         m.share=mix(m.share,on?1:0,-Math.expm1(-(on?5:2.2)*dt))
         const sees=what&&m.what===what&&clock>=m.from-AHEAD
-        m.eyes=mix(m.eyes,sees?clamp(to(what)-m.turn*m.share,-ROLL,ROLL):0,-Math.expm1(-32*dt))
+        const aim=p.sky?turn:sees?to(what):undefined
+        m.eyes=mix(m.eyes,aim===undefined?0:clamp(aim-m.turn*m.share,-ROLL,ROLL),-Math.expm1(-32*dt))
       }
       if(m.share>.004||Math.abs(m.eyes)>.01)p.heed=[m.turn,m.nod,m.share,m.eyes]
     }

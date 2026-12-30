@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Ground} from '../web/town/ground/spatial.js'
+import {createWalkers} from '../web/life/walkers/index.js'
+import {createAttention} from '../web/life/people/attention.js'
+import {createSkywatch} from '../web/life/people/skywatch.js'
+import {Route} from '../web/core/route.js'
+import type {StreetPerson} from '../web/life/people/index.js'
+
+const focus={x:0,y:0,z:0},midnight={busy:1,burst:{x:12,y:62,z:-98}}
+const loops=Array.from({length:12},(_,i)=>({hot:true,points:[[-60,i-6,4*i+1],[60,i-6,4*i+2],[60,30+i,4*i+3],[-60,30+i,4*i+4]] as [number,number,number][]}))
+const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+
+test('a few stop, lift their heads and walk on, in the same order at 15 and 60 Hz',()=>{
+  function see(hz:number){
+    const walkers=createWalkers({version:1,loops},ground,{},{platforms:[]}),attend=createAttention()
+    const first=new Map<number,number>(),stopped=new Set<number>(),going=new Set<number>(),passed=new Set<number>()
+    for(let i=0;i<8*hz;i++){
+      const clock=86400+i/hz,people=walkers.update({clock,focus,midnight,limit:80})
+      attend(people,{trams:[]},focus,clock)
+      for(const p of people){
+        if(p.sky&&!first.has(p.id))first.set(p.id,i/hz)
+        const up=(p.heed?.[1]??0)*(p.heed?.[2]??0)
+        if(p.pose==='stand'&&up>.33)stopped.add(p.id)
+        if(i===2*hz&&p.speed>.9&&!p.sky)passed.add(p.id)
+        if(i>6*hz&&stopped.has(p.id)&&p.speed>.8&&up<.2)going.add(p.id)
+      }
+    }
+    walkers.dispose()
+    assert.ok(stopped.size>=2&&passed.size>1&&going.size>=2,JSON.stringify([first.size,stopped.size,passed.size,going.size]))
+    assert.ok(new Set(first.values()).size>1&&Math.min(...first.values())>=.15)
+    return first
+  }
+  const slow=see(15),fast=see(60)
+  assert.deepEqual(new Set(slow.keys()),new Set(fast.keys()))
+  for(const [id,t] of slow)assert.ok(Math.abs((fast.get(id)??0)-t)<=1/15+.001)
+})
+
+test('no extra stop on a crossing, a road, the rails or beside open tram doors',()=>{
+  const length=160,points=Array.from({length:length+1},(_,x):[number,number,number]=>[x-80,0,0])
+  const route=new Route('4-0',{length,first:0,last:length,points,speed:points.map(()=>20),stops:[]})
+  const tram={key:'4-0',s:80,uid:'t',speed:0,stock:'x54',number:400,player:true,doors:1,doorSide:1} as const
+  for(const kind of ['crossing','road','tracks','doors','pavement']){
+    const land=new Ground({cells:[]},{bridges:[],platforms:[]})
+    land.surface=(x,z)=>({x,y:0,z,blocked:false,kind:kind==='road'||kind==='tracks'?kind:'pavement',tile:'fixture'})
+    const paths=loops.map(l=>({hot:true,points:l.points.map(([x,z,id])=>[x,z-1.6,id,0,kind==='crossing'] as const)}))
+    const sim=createWalkers({version:1,loops:paths},land,{'4-0':route},{platforms:[]})
+    let near=0,stops=0
+    for(let i=0;i<32;i++){
+      const people=sim.update({clock:86400+i/15,focus,limit:80,midnight,trams:kind==='doors'?[tram]:[]})
+      for(const p of people)if(p.id>=1000000&&Math.abs(p.x)<12&&Math.abs(p.z)<3.8){
+        near++
+        if(p.sky)stops++
+      }
+    }
+    sim.dispose()
+    assert.ok(near>0,kind)
+    assert.equal(stops>0,kind==='pavement',kind)
+  }
+})
+
+for(const hz of [15,60])test(`${hz} Hz: passengers watch through their own window, then settle back`,()=>{
+  const watch=createSkywatch(),people:StreetPerson[]=Array.from({length:48},(_,id)=>({...focus,id,yaw:0,pose:'sit',speed:0,windowSide:1}))
+  const sky={busy:1,burst:{x:82,y:60,z:-38}}
+  const noticed=new Set<number>(),last=new Map<number,number>()
+  for(let i=0;i<=6*hz;i++){
+    watch.begin(sky,86400+i/hz)
+    for(const p of people){
+      const [turn,nod,share]=watch.windowLook(p)??[0,0,0]
+      const yaw=turn*share
+      assert.ok(Math.abs(yaw-(last.get(p.id)??0))*hz<3)
+      last.set(p.id,yaw)
+      if(share>.8){
+        assert.ok(turn<-.8&&turn>=-1.15&&nod>.25&&nod<=.4)
+        noticed.add(p.id)
+      }
+      if(share>0)for(const skip of [{reads:true},{driving:true},{drowsy:true},{windowSide:0}])assert.equal(watch.windowLook({...p,...skip}),undefined)
+    }
+  }
+  assert.ok(noticed.size>5&&noticed.size<40)
+  assert.ok([...last.values()].every(t=>t===0))
+  for(let i=0;i<2*hz;i++){
+    watch.begin(sky,20+i/hz)
+    for(const p of people)assert.equal(watch.windowLook({...p,windowSide:-1}),undefined)
+  }
+})
+
+test('a changing sky does not whip the head around, and the last look fades when the sky empties',()=>{
+  const watch=createSkywatch(),people:StreetPerson[]=Array.from({length:24},(_,id)=>({...focus,id,yaw:0,speed:0,pose:'sit',windowSide:1}))
+  const sky={busy:1,burst:{x:82,y:60,z:-38}}
+  watch.begin(sky,0)
+  for(const p of people)watch.windowLook(p)
+  watch.begin(sky,.9)
+  watch.begin(sky,1.6)
+  const p=people.find(p=>watch.windowLook(p)?.[2]===1)
+  assert.ok(p)
+  const before=watch.windowLook(p)
+  watch.begin({busy:1,burst:{x:-82,y:60,z:-38}},1.7)
+  assert.deepEqual(watch.windowLook(p),before)
+  watch.begin(undefined,1.8)
+  assert.equal(watch.windowLook(p)?.[2],1)
+  watch.begin(undefined,2.2)
+  assert.ok(Math.abs((watch.windowLook(p)?.[2]??0)-.5)<.01)
+  watch.begin(undefined,2.7)
+  assert.equal(watch.windowLook(p),undefined)
+  watch.begin(sky,1)
+  assert.equal(watch.windowLook(p),undefined)
+})

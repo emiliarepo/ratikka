@@ -924,3 +924,29 @@ test('limbs stay inside the saloon when turning, reading, taking a rail or reach
   }
   assert.deepEqual(failures,[])
 })
+
+test('looking up lifts the chest and chin, and a raised hand starts and ends at rest',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [236,-604539262]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',mate:{x:1,y:0,z:0},heed:[-.68,.51,1]}
+    const hand=form.skin.findIndex((v,i)=>i%4===0&&v===limb(1,'fingers'))/4
+    let peak=0,last:Vector3|undefined
+    for(let i=0;i<=240;i++){
+      const time=i/60
+      actor.sky=i&&i<240?{target:{x:25,y:18,z:-30},from:0,until:4,again:7,side:1}:undefined
+      const {head,torso}=strike(actor,look,time,0,b,0,undefined,undefined,form.fit)
+      const now=posedPoint(form,b,hand).divideScalar(look.height)
+      peak=Math.max(peak,now.y)
+      if(last)assert.ok(last.distanceTo(now)<.08,`${id} jumps at ${i}`)
+      last=now
+      if(i===120){
+        const up=new Vector3(0,0,-1).transformDirection(head).y
+        assert.ok(up>Math.sin(.36)&&up<Math.sin(.66),String(Math.asin(up)))
+        assert.ok(new Vector3(0,1,0).transformDirection(torso).z>.05)
+      }
+    }
+    assert.ok(last&&last.y<1.1)
+    if(id===236)assert.ok(peak>1.55)
+  }
+})
