@@ -9,7 +9,7 @@ export type Row=readonly [r:number,g:number,b:number]
 const RIDGE:readonly Row[]=[[.6,.58,.54],[.118,.108,.09],[.078,.070,.057],[.062,.055,.044],[.066,.043,.034],[.074,.065,.047],[.078,.053,.039],[.074,.055,.044]]
 const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.01,.0085,.007],[.026,.017,.013],[.016,.014,.01],[.016,.011,.009],[.026,.019,.016]]
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
-const GRAIN:readonly Row[]=[[17,9,9],[52,5,11],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[13,7,16],[38,24,7]]
+const GRAIN:readonly Row[]=[[33,13,15],[52,5,11],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[21,5.5,16],[38,24,7]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 type V2=Node<'vec2'>
@@ -77,7 +77,7 @@ export function bark({kind,round,along,high,right,down,share,radius,north}:Place
   const at=vec2(round.mul(2.9),along.mul(2.1)).toVar(),cell=floor(at),lot=(texture(grit,cell.mul(vec2(37,53)).add(.5).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar(),off=fract(at).sub(.5).sub(lot.rg.sub(.5).mul(.4)).toVar()
   const arch=smoothstep(.02,.1,float(.15).sub(off.y.add(off.x.abs().mul(1.1)).abs()).sub(off.x.abs().mul(.26)).add(fine.g.sub(.5).mul(.09))).mul(step(.58,lot.b))
   const black=smoothstep(.6,.7,noise(6.5,2.3).g.add(smoothstep(4.2,.7,high).mul(.2)).add(net.r.sub(.5).mul(.3))).mul(smoothstep(4.4,2.6,high)).mul(smoothstep(.07,.13,radius))
-  const foot=smoothstep(.25,1.5,high.add(net.r.sub(.5).mul(1.1)).add(slow.a.sub(.5).mul(.5))).mul(black.oneMinus()).toVar()
+  const old=smoothstep(.07,.24,radius),foot=smoothstep(mix(.04,.25,old),mix(.42,1.5,old),high.add(net.r.sub(.5).mul(mix(.35,1,old))).add(slow.a.sub(.5).mul(mix(.2,.6,old)))).mul(black.oneMinus()).toVar()
   const skin=vec3(.64,.62,.58).mul(slow.r.mul(.2).add(.87)).mul(fine.b.mul(.1).add(.93)).toVar()
   skin.mulAssign(mix(vec3(1),vec3(.7,.655,.62),smoothstep(.5,.8,band.g)))
   // Below the edge of a strip lies the young bark, which is the colour of skin, with the shade of the paper on it.
@@ -89,8 +89,8 @@ export function bark({kind,round,along,high,right,down,share,radius,north}:Place
   skin.assign(mix(skin,vec3(.045,.039,.035).mul(fine.r.add(.6)),arch))
   // Young wood in the crown is brown.
   skin.assign(mix(vec3(.11,.062,.045),skin,smoothstep(.018,.05,radius)))
-  colour.assign(mix(colour,mix(colour.mul(vec3(.22,.2,.2)),skin,foot),birch))
-  const stands=mix(height.mul(byKind(GRAIN,kind).z).mul(.001),mix(height.mul(.012),arch.mul(.004).add(.008).sub(bared.mul(.0016)).add(small.r.mul(.0005)),foot),birch)
+  colour.assign(mix(colour,mix(colour.mul(vec3(.1,.092,.088)).mul(fine.g.mul(.8).add(.6)).add(vec3(.09,.088,.082).mul(smoothstep(.72,.9,fine.b.mul(.6).add(net.b.mul(.4))))),skin,foot),birch))
+  const stands=mix(height.mul(byKind(GRAIN,kind).z).mul(.001),mix(height.mul(.015),arch.mul(.004).add(.008).sub(bared.mul(.0016)).add(small.r.mul(.0005)),foot),birch)
 
   // The upper half of a pine sheds its bark in thin orange flakes.
   const orange=is(6).mul(smoothstep(.24,.46,share.add(slow.g.sub(.5).mul(.16))))
