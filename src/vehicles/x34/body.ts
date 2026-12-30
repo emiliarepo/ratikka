@@ -204,7 +204,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
       c = cuts[j];
     const edge = (x: number): T.Vector3Tuple[] =>
       [a, c].map((z) => [x, Math.abs(z) === half ? 0.353 : floorHeight(i, x, z), z]);
-    b.strip(lit ? 0x5e6163 : 0x55595c, edge(-1.088), edge(1.088));
+    b.strip(lit ? 0x51575b : 0x55595c, edge(-1.088), edge(1.088));
     if (!lit) for (const s of [-1, 1]) {
       const strip = (x: number): T.Vector3Tuple[] => edge(s * x).map(([x, y, z]) => [x, y + 0.003, z]);
       b.strip(0x777e81, strip(0.204), strip(0.219));

@@ -87,7 +87,7 @@ export const carriedIn=(door:F)=>Fn(()=>{
   const spot=speck(floor(at.mul(230))).toVar(),drift=smoothstep(.3,.75,shape)
   const sand=step(.955,spot).mul(one.sub(smoothstep(.0015,.006,pixel))).mul(.8).add(.16).mul(drift).mul(reach.mul(.9).add(.08)).mul(sandy)
   // Rain washes some dirt in, which dries at the rim of the water by the door.
-  const mud=smoothstep(edge.sub(.07),edge,shape).mul(one.sub(water.mul(.8))).mul(rain).mul(step(.05,wet)).mul(grain(at.mul(120)).mul(.5).add(.1)).toVar()
+  const mud=smoothstep(edge.sub(.07),edge,shape).mul(one.sub(water)).mul(rain).mul(step(.05,wet)).mul(grain(at.mul(120)).mul(.17).add(.02)).toVar()
   return vec4(water,salt,slush,max(sand,mud))
 })()
 

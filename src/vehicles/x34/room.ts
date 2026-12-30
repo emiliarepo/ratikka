@@ -173,7 +173,7 @@ export function room(b: Batch, i: number) {
   b.surface(5);
   if (i === 2) {
     block(b, wall, [0, 3.65], [0.87, 0.42], 0.06, 0.36, 0.74);
-    b.box(0x5e6163, 0, 0.361, 3.6, 2.02, 0.004, 0.84);
+    b.box(0x51575b, 0, 0.361, 3.6, 2.02, 0.004, 0.84);
     // The panel below the rear window follows its curve.
     b.grid(wall, 41, 3, (k, j) => {
       const [x, y, z] = x34Nose.at(-1.38 + (2.76 * k) / 40, j ? 1.425 : 0.62, -0.05);

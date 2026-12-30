@@ -250,7 +250,7 @@ export class Fleet{
       // Cloth mirrors a little of the bright room, most at its edges, so that nobody in a dark coat is cut out of the picture.
       if(sharp){
         const edge=dot(normalView,positionViewDirection).abs().oneMinus().pow(3)
-        light.directDiffuse.addAssign(LAMPS.mul(diffuseColor.rgb.mul(.5).add(edge.mul(.13)).add(.022)).mul(this.within))
+        light.directDiffuse.addAssign(LAMPS.mul(diffuseColor.rgb.mul(.26).add(edge.mul(.03)).add(.004)).mul(this.within))
       }
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })

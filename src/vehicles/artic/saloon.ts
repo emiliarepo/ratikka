@@ -102,7 +102,7 @@ export function saloon(
     lit = follows() && !classic,
     lining = lit ? 0xd8d8d3 : shell, portal = lit ? 0xc2c3be : 0x9ca7ac;
   surface(5);
-  box(lit ? 0x5e6163 : 0x555e68, 0, 0.353, z, 2.29, 0.014, d);
+  box(lit ? 0x51575b : 0x555e68, 0, 0.353, z, 2.29, 0.014, d);
   box(0xe2e6e5, 0, 2.73, z, 2.26, 0.087, d);
   for (const s of [-1, 1]) {
     const cove = [

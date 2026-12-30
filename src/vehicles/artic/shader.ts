@@ -231,9 +231,9 @@ const WORN=vec3(.58,.71,1.5)
 const EVENING_WORN=vec3(.46,.6,1.6)
 /** The panels below the windows are a darker grey than those above. */
 const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
-/** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
 /** The sun on a worn grey floor lights the seats and panels above it from below. */
-const floorLight=()=>vec3(1,.93,.8).mul(windowSun).mul(openSky).mul(exp(place.y.sub(.36).max(0).mul(-1.1))).mul(normalFacing.y.mul(-.5).add(.55)).mul(.34)
+const floorLight=()=>vec3(1,.96,.9).mul(windowSun).mul(openSky).mul(exp(place.y.sub(.36).max(0).mul(-1.1))).mul(normalFacing.y.mul(-.5).add(.55)).mul(.34)
+/** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
 const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
   const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).add(floorLight()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
   const foot=windows.y.sub(.81),dirt=vec4(0).toVar()
@@ -273,9 +273,9 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       rubber.mulAssign(mix(1,mix(.83,rib.mul(.6).add(.5),near),aisle))
       tone.assign(rubber.mul(1.4))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
-      tone.mulAssign(water.mul(-.62).add(1))
+      tone.mulAssign(water.mul(-.7).add(1))
       // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
-      shine.assign(mirrored(mix(.16,lying.mul(.1).add(.12),water)).mul(mix(1,mix(1.5,filmed,lying),water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
+      shine.assign(mirrored(mix(.16,lying.mul(.1).add(.12),water)).mul(mix(1,mix(1.5,filmed,lying),water)).mul(mix(glancing(.03,.32),glancing(.07,.9),water)).mul(mix(rubber,1.35,water)))
       dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
