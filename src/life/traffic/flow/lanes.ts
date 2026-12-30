@@ -369,8 +369,27 @@ export function laneLine(net:Net,e:number,c:Course,back:boolean,lane:number,head
   speeds(line,net.speed[e])
   return line
 }
+
+// A long junction can dip between the two lane ends. Keep the grade
+// between them if a tile is missing or the street belongs to another level.
+function turnHeights(line:Line,site:Site){
+  const y=line.y.slice(),last=y.length-1
+  for(let i=1;i<=last;i++){
+    const x=line.x[i],z=line.z[i]
+    if(i<last){
+      if(site.paving(x,z)===undefined)return
+      const floor=site.surface(x,z,y[i])
+      if(floor.blocked||floor.kind==='water'||!Number.isFinite(floor.y)||Math.abs(floor.y-y[i])>1.2)return
+      y[i]=floor.y
+    }
+    const step=Math.hypot(x-line.x[i-1],z-line.z[i-1])
+    if(Math.abs(y[i]-y[i-1])>.16*step+.1)return
+  }
+  line.y=y
+}
+
 // A cubic turn between the end of one lane and the start of another.
-export function turnLine(a:Line,b:Line,top:number):Line|undefined{
+export function turnLine(a:Line,b:Line,top:number,site?:Site):Line|undefined{
   const n=a.x.length-1
   let px=a.x[n],pz=a.z[n],qx=b.x[0],qz=b.z[0],d=Math.hypot(qx-px,qz-pz)
   let ux=px-a.x[n-1],uz=pz-a.z[n-1],vx=b.x[1]-qx,vz=b.z[1]-qz
@@ -410,6 +429,7 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
       line.z[i]=z[j]+(z[j+1]-z[j])*t
     }
   }
+  if(long&&site)turnHeights(line,site)
   speeds(line,top)
   return line
 }

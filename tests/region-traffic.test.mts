@@ -491,6 +491,16 @@ test('an estimated one-way street draws the same turns as one direction of its t
   assert.deepEqual(turns(true),both)
 })
 
+test('a long turn follows the dip in the street and stays above a lower road',()=>{
+  const lane=(x:number)=>({x:[x,x+5],z:[0,0],y:[10,10],v:[8,8],length:5})
+  const dip=(x:number)=>10-.7*Math.sin(Math.PI*x/54)
+  const crossing=(site:Site)=>turnLine(lane(-5),lane(54),8,site)!
+  const road=crossing({...flat,surface:x=>({y:dip(x)})})
+  for(const [i,x] of road.x.entries())assert.ok(Math.abs(road.y[i]-dip(x))<.01)
+  const over=crossing({...flat,surface:x=>({y:x>15&&x<40?5:10})})
+  assert.ok(over.y.every(y=>y===10))
+})
+
 test('a bus does not speed up halfway across a long bent junction',()=>{
   const lane=(x:number,z:number)=>({x:[x,x],z:[z-5,z],y:[2,2],v:[8,8],length:5})
   const turn=turnLine(lane(-142,-96),lane(-180,-115),8)!
