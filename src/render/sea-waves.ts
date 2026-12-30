@@ -29,7 +29,7 @@ const SWELL=.06,ROLL=31
 /** Seconds after which all waves stand as they did. */
 const AGAIN=2048
 /** Seconds that foam stays. */
-const LASTS=[3.5,1.6,.5] as const
+const LASTS=[3,1.6,.5] as const
 /** A crest of each square breaks where the water is squeezed together to less than this share of its room. By the spectrum about a hundredth
  * of the sea is white in a wind of 10 m/s, and a tenth in one of 15. */
 const BREAKS=[.785,.61,.52] as const

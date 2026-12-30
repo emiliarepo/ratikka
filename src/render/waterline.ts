@@ -14,7 +14,7 @@ export const SPLASHED=1.1
 export function waterline(at:V3){
   const along=at.x.add(at.z.mul(.83)).toVar(),broad=grain(vec2(along.mul(.55),at.z.mul(.31))).toVar(),fine=grain(vec2(along.mul(6.3),at.y.mul(3.1))).toVar()
   const weed=smoothstep(.36,.22,at.y.add(fine.sub(.5).mul(.12)).add(broad.sub(.5).mul(.1)))
-  const wet=smoothstep(.72,.46,at.y.add(broad.sub(.5).mul(.34)).add(fine.sub(.5).mul(.14)))
+  const wet=smoothstep(.95,.62,at.y.add(broad.sub(.5).mul(.34)).add(fine.sub(.5).mul(.14)))
   return {weed:weed as F,wet:wet as F}
 }
 /** The colour of dry stone, soaked and grown over. Water fills the pores, so stone gets darker and richer. */

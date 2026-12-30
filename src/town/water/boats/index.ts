@@ -45,7 +45,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {modelWorldMatrix,normalize,positionLocal,vec2,vec3,vec4} from 'three/tsl'
 import {dress} from '../../../render/dress.js'
-import {WAKES,wakes} from '../../../render/wakes.js'
+import {APART,POINTS,WAKES,surround,wakes} from '../../../render/wakes.js'
 import {vessel} from './models.js'
 
 /** How high the waves lift something at a place that is `size` metres long. */
@@ -244,13 +244,14 @@ export function createMarine(data?:unknown,lift?:Lift) {
     wakes.live.value=near.length
     for(let i=0;i<WAKES;i++) {
       const boat=near[i]
-      if(!boat){wakes.shapes[i].set(1,1,0,0);continue}
-      const {pose,before,route,length,beam}=boat
-      boat.locate(clock-8,before)
-      // To the right of its way counts as positive, and a heading grows to the left.
-      const turned=before.heading-pose.heading
-      wakes.places[i].set(pose.x,pose.z,cos(pose.heading),-sin(pose.heading))
-      wakes.shapes[i].set(length,beam,route.speed,Math.atan2(sin(turned),cos(turned))/(route.speed*8))
+      if(!boat){wakes.hulls[i].set(1,1,0,0);continue}
+      const {before,route,length,beam}=boat
+      wakes.hulls[i].set(length,beam,route.speed,0)
+      for(let j=0;j<POINTS;j++) {
+        boat.locate(clock-j*APART,before)
+        wakes.course[i*POINTS+j].set(before.x,before.z,cos(before.heading),-sin(before.heading))
+      }
+      surround(i)
     }
   }
   function dispose() {
