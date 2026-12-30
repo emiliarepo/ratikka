@@ -1914,7 +1914,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       a.reason='body'
       a.blocker=undefined
       a.actor.outside=b.id
-      a.actor.conflict=[d,a.exit,stop,b.x,b.y,b.z,b.tx,b.tz,b.h,b.w,b.speed,q.x,q.z,q.tx,q.tz,margin]
+      a.actor.conflict=[d,a.exit,stop,b.x,b.y,b.z,b.tx,b.tz,b.h,b.w,b.speed,q.x,q.z,q.tx,q.tz,margin,Number(overlaps(q,body,margin)),Number(!!through),b.turn??0,b.waitingFor??0]
       break
     }
   }
@@ -2323,7 +2323,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
         .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant,s,seed,remaining,stop,conflict})=>({
-          s,seed,remaining,stop,conflict,route:path.map(q=>[q.dest?0:q.w,q.length]),
+          s,seed,remaining,stop,conflict,route:path.map(q=>[q.dest?0:q.w,q.length,q.start,q.end,id===12000003||id===12000005||id===12000006||id===12000027?Array.from(q.points.subarray(q.start,q.end+4)):undefined]),
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
           blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),
