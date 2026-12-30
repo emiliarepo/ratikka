@@ -4,7 +4,7 @@ import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
 import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
-import {overlaps,createTrafficSteps,type createTraffic,type TrafficData} from '../index.js'
+import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
 import {createSite,reserveMotorway} from './site.js'
@@ -12,7 +12,7 @@ import type {Net} from './net.js'
 import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
 
 interface Box {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number}
-interface User {id:number;p:Box;prev:Box;speed:number}
+interface User {id:number;p:Box;prev:Box;speed:number;turn?:number}
 const half:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6},flank:Readonly<Record<string,number>>={car:.95,van:1.02,lorry:1.25,bus:1.28}
 
 /** The tracks of every tram line, one for each direction, with a point every four metres. */
@@ -35,6 +35,7 @@ export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}
 export class Streets {
   readonly room:RoadRoom
   private users:User[]=[]
+  private readonly through=(id:number)=>this.flow.through(Math.floor(id/2))
   readonly stopped:Box[]=[]
   private readonly clearance
   private bodies:Body[]=[]
@@ -152,7 +153,7 @@ export class Streets {
       const car=vis[i],boxes=covers(car)
       for(let j=0;j<boxes.length;j++){
         const p=boxes[j],id=car.id*2+j
-        nextUsers.push({id,p,prev:was.get(id)??p,speed:car.speed})
+        nextUsers.push({id,p,prev:was.get(id)??p,speed:car.speed,turn:car.turn})
       }
     }
     this.users=nextUsers
@@ -160,7 +161,10 @@ export class Streets {
     for(const {p,speed} of this.users)if(speed<.1)this.stopped.push(p)
     this.clearance.refresh(this.users)
     if(this.cycles){
-      const around=this.users.map(({id,p,speed})=>({...p,id,speed,waitingFor:this.flow.riderAhead(Math.floor(id/2))}))
+      const around:Foreign[]=this.users.map(({id,p,speed,turn})=>{
+        const driver=Math.floor(id/2),waitingFor=this.flow.riderAhead(driver)
+        return {x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,id,speed,turn,waitingFor,through:this.through}
+      })
       for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id,waitingFor:undefined})
       this.cycles.around(around)
     }
