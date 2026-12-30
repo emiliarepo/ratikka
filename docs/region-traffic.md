@@ -61,6 +61,9 @@ device. Ship this client together with the city containing the access rules and 
 
 - Lanes and turns are links with evenly spaced samples. Cars are rows in flat arrays, moved ten
   times a second by the intelligent driver model in `kernel.ts` and drawn between ticks.
+- Across a junction wider than 30 m, the turn follows the street between its lane ends.
+  Keep the original grade at tunnel mouths and when the tiles are missing, the way is blocked,
+  or the surface differs by over 1.2 m. The grade check allows 16% plus 10 cm per sample.
 - The clock decides every departure, so a time has the same traffic after Continue or a jump, and
   the result is the same at 15 and 60 Hz. Side streets stagger departures by lane so roads with the
   same estimated volume do not all empty at once. Near tram lines, car lanes without rails or

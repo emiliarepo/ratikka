@@ -95,3 +95,10 @@ def test_lane_lines_rise_with_their_bridge():
         deck = np.array(fresh['w1/0' if x < 20 else 'w1/1']['axis'], float)
         assert y/100 == pytest.approx(grade(deck, np.array([[x, 0.]]))[0], abs=.011)
     assert tile['streets'][2][10] == [0]*5
+
+
+def test_an_approach_over_a_lower_path_is_not_a_numbered_bridge_slab():
+    paths = city(4.4)
+    expected = fitted(paths)
+    paths['crossings'].extend([slab('w1/0/bank-w2', -20., 4.4), slab('w3/bank-w4', 60., 4.4)])
+    assert fitted(paths) == expected

@@ -4,8 +4,10 @@ import {gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import {Group,Mesh,Vector3,type Object3D} from 'three'
 import {fittings,list,numbers,record} from '../waychecks/paths.mjs'
-import {Ground,cellKey,hydrate,localSurface,levelPaths,type Surface,type Tile} from '../../web/town/ground/spatial.js'
+import {Ground,SIZE,cellKey,hydrate,localSurface,levelPaths,type Surface,type Tile} from '../../web/town/ground/spatial.js'
 import {occupied} from '../../web/town/buildings/walls.js'
+import {trackFinder} from '../../web/town/streets/signals/tracks.js'
+import {validData as validSignals} from '../../web/travel/signals.js'
 import {readBarriers} from '../../web/town/streets/roads/record.js'
 import {fitBridges,section} from '../../web/town/bridges/index.js'
 import {createPasilansilta} from '../../web/town/bridges/pasila/index.js'
@@ -102,6 +104,7 @@ export class World{
   readonly paths:Record<string,unknown>
   readonly ground:Ground
   readonly own:Set<string>
+  private readonly trams:ReturnType<typeof trackFinder>
   private readonly rata:ReturnType<typeof createRata>
   /** The cutting of the Metro that the game fits to a few tiles west of Itäkeskus. */
   private readonly trench?:ReturnType<typeof readReleasedTrench>
@@ -125,6 +128,9 @@ export class World{
     // The same decks as src/scene/city.ts, which draws some of them from models of its own.
     paths={...paths,crossings:rows.filter(d=>record(d)&&!(piers&&d.way==='w1032714874')&&!(paths.pasila&&replacedWays.includes(String(d.way))))}
     this.routes=routesFrom(paths)
+    const signals=existsSync(join(city,'signals.rc'))?read('signals.rc'):undefined
+    if(signals!==undefined&&!validSignals(signals))throw Error('Invalid tram signals')
+    this.trams=trackFinder(this.routes,SIZE,signals?.heads)
     paths.bridges=fitBridges(fittings(paths).bridges,this.routes)
     if(!levelPaths(paths))throw Error('Invalid paths')
     const world=this
@@ -171,7 +177,8 @@ export class World{
     if(!keys.has(key)||this.broken.has(key))return
     let tile=tiles.get(key)
     if(!tile){
-      try{tile=hydrate(this.read('tiles/'+key+'.rc'))}catch(error){
+      const [i,k]=key.split('_').map(Number)
+      try{tile=hydrate(this.read('tiles/'+key+'.rc'),false,this.trams(i*SIZE,k*SIZE))}catch(error){
         // The game cannot open it either. Go on without it, so that one bad tile does not hide the rest.
         this.broken.set(key,error instanceof Error?error.message:String(error))
         return

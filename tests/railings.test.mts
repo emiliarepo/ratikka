@@ -12,12 +12,12 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
   assert.equal(railings([[gap,a,a]],material,'gap'),null)
   const mesh=railings([[gap,a,b]],material,'incline')
   assert.ok(mesh)
-  assert.equal(mesh.count,26)
+  assert.equal(mesh.count,27)
   const color=new Color(),matrix=new Matrix4()
   for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix)
     assert.ok(matrix.determinant()>0)
-    if(i<22){
+    if(i<=22){
       const up=new Vector3(0,1,0).transformDirection(matrix)
       assert.ok(up.distanceTo(new Vector3(0,1,0))<1e-6)
       const p=new Vector3().setFromMatrixPosition(matrix)
@@ -32,7 +32,7 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
   }
   mesh.getColorAt(0,color)
   assert.equal(color.getHex(),0x677577)
-  mesh.getColorAt(25,color)
+  mesh.getColorAt(26,color)
   assert.equal(color.getHex(),0x878d87)
   let disposed=0
   const released=()=>disposed++
@@ -43,6 +43,20 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
   assert.equal(disposed,2)
   material.dispose()
   assert.equal(disposed,3)
+})
+
+test('connected panels share one upright and both sides of an opening have posts',()=>{
+  const material=new MeshLambertMaterial()
+  const mesh=railings([[[0,0,0,1],[2,0,0,1],[4,0,0,0],[6,0,0,1],[8,0,0,0]]],material,'opening')
+  assert.ok(mesh)
+  const matrix=new Matrix4(),posts=[]
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix)
+    if(matrix.elements[5]>1)posts.push(matrix.elements[12])
+  }
+  assert.deepEqual(posts,[0,2,4,6,8])
+  mesh.userData.dispose()
+  material.dispose()
 })
 
 test('secondary bridges retire railings separately and rebuild the same deck after a return',()=>{

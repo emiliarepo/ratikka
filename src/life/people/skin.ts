@@ -12,7 +12,7 @@ import {smallCrowd} from './budget.js'
 import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
+import {boneCount,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -70,7 +70,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9350,faces:13800,pages:[4,7],few:[2,1]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{...portraitRoom,pages:[4,7],few:[2,1]}]
 
 /** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
 const SHARE=5
@@ -174,7 +174,7 @@ class Page {
     this.mesh.geometry.setDrawRange(0,(last+1)*this.room.faces*3)
   }
 }
-export interface Slot {page:Page;at:number}
+export interface Slot {page:Page;at:number;fit?:Fit}
 /** All bodies at one level of detail. */
 class Shelf {
   readonly pages:Page[]=[]

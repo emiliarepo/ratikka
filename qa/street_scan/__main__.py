@@ -27,7 +27,7 @@ DAWN = HERE.parents[1]/'.local/dawn/node_modules/webgpu/index.js'
 
 # Fewer pixels than this are an edge or a sliver that nobody notices.
 FEW = {'inside of a house': 24, 'gap under a house': 8, 'spike of ground': 12, 'nothing below': 20,
-       'ground across': 12, 'house across': 12, 'wall across': 10, 'thing across': 4, 'step in the way': 0}
+       'ground across': 12, 'house across': 12, 'wall across': 10, 'thing across': 4, 'step in the way': 0, 'low headroom': 0}
 
 
 def lines(rows, cells):
@@ -139,11 +139,18 @@ def gathered(rows, doors=None, reach=6.):
     for fault, found in kinds.items():
         found.sort(key=lambda r: (-r['pixels'], -r['size']))
         grid = {}
+        # A low span can grow along the same path. Keep each metre for comparison.
+        samples = set()
         for r in found:
             x, _, z = r['at']
             i, k = int(x//reach), int(z//reach)
             near = [f for a in (-1, 0, 1) for b in (-1, 0, 1) for f in grid.get((i+a, k+b), ()) if np.hypot(f['x']-x, f['z']-z) < reach]
-            if near:
+            if fault == 'low headroom':
+                sample = r['way'], x, z
+                if sample in samples:
+                    continue
+                samples.add(sample)
+            elif near:
                 near[0]['views'] += 1
                 continue
             f = dict(kind=fault, x=x, y=r['at'][1], z=z, size=r['size'], pixels=r['pixels'], distance=r['distance'], eye=r['eye'], what=r['way'], views=1)

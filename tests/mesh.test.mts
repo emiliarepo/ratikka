@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/render/mesh.js'
+import {HEAD,SET} from '../web/core/rail.js'
 import {railHead,railPair} from '../web/town/track/groove/index.js'
 import {batch,frame} from '../web/town/bridges/mesh.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
@@ -70,7 +71,7 @@ test('street rails close both shoulders against the crown and walls on a graded 
       }
       assert.equal(corners(street,.429,-.013),2)
       assert.equal(corners(street,.594,-.011),2)
-      for(const r of [.510,.559])assert.equal(corners(street,r,.001),2)
+      for(const r of [.510,.559])assert.equal(corners(street,r,HEAD.y+SET),2)
     }
   }
   assert.equal(street.i.length,2*5*6)
@@ -81,8 +82,22 @@ test('a rail lies in the street: its head is a finger above the paving and its s
   railPair(street,linePose(0,0,0,0),linePose(1,0,0,0),0,1)
   const heights=Array.from({length:street.p.length/3},(_,i)=>street.p[i*3+1]),crown=Math.max(...heights)
   assert.ok(crown-paving>.01&&crown-paving<.022,`${crown-paving}`)
-  const shoulders=heights.filter(h=>h<crown-.008&&h>paving-.02)
+  const shoulders=heights.filter(h=>h<crown-.003&&h>paving-.02)
   assert.ok(shoulders.length&&shoulders.every(h=>h-paving<.007))
+})
+
+test('both rails turn their faces outwards, so neither lies with its back to the sun',()=>{
+  const street=new Batch(),a=linePose(0,0,0,0),b=linePose(1,0,0,0)
+  railPair(street,a,b,0,1)
+  const corner=(i:number)=>{const at=street.i[i]*3;return [street.p[at],street.p[at+1],street.p[at+2]] as const}
+  for(let i=0;i<street.i.length;i+=3){
+    const [o,p,q]=[corner(i),corner(i+1),corner(i+2)],u=p.map((v,k)=>v-o[k]),v=q.map((w,k)=>w-o[k])
+    const out=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...out)
+    // Metres from the axis of the track, and from there to the middle of the rail.
+    const across=(-a.tz*o[0]+a.tx*o[2]),side=Math.sign(Math.abs(across)-.51)*Math.sign(across)
+    const wall=Math.abs(out[1]/size)<.5
+    assert.ok(wall?(-a.tz*out[0]+a.tx*out[2])/size*side>.9:out[1]/size>.9,`${i} ${out}`)
+  }
 })
 
 test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
@@ -99,6 +114,9 @@ test('a junction keeps the head of the line, and a blade narrows without leaving
   for(let i=0;i<blade.p.length;i+=3)if(blade.c[i]===559&&blade.c[i+1]===101)across.push(Math.abs((blade.p[i]-b.x)*-b.tz+(blade.p[i+2]-b.z)*b.tx))
   assert.ok(across.length===4&&across.every(d=>Math.abs(d-.51-.049*.2)<1e-6))
   assert.equal(blade.i.length,2*3*6)
+  // It lies a hair higher than the rail that it closes against, or the two flicker.
+  const top=(batch:Batch)=>Math.max(...batch.p.filter((_,i)=>i%3===1))
+  assert.ok(top(blade)-top(plain)>.0003&&top(blade)-top(plain)<.001)
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}
@@ -147,6 +165,40 @@ test('bridge batches retain graded faces and linear tint within six shading byte
   assert.ok(color.array.byteLength+normal.array.byteLength<=6*position.count)
   g.dispose()
   mat.dispose()
+})
+
+function supportEnds(b:RenderBridge){
+  const group=new Group(),mat=new MeshStandardMaterial()
+  const m=batch(b.name,group,{plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
+  supports(b,m)
+  m.finish()
+  let first=-Infinity,last=-Infinity
+  for(const mesh of group.children){
+    assert.ok(mesh instanceof Mesh)
+    const p:BufferAttribute=mesh.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      if(p.getX(i)<2.5)first=Math.max(first,p.getY(i))
+      if(p.getX(i)>517.5)last=Math.max(last,p.getY(i))
+    }
+    mesh.geometry.dispose()
+  }
+  mat.dispose()
+  return {first,last}
+}
+
+test('a level abutment stays below the lower cycle path across a rising deck',()=>{
+  const b:RenderBridge={...span,kind:'cable',left:4.65,right:10.65,b:520,pylon:260,
+    points:[[0,8,0,1,0],[520,34,0,1,0]]}
+  const {first,last}=supportEnds(b)
+  assert.ok(first>7&&first<7.465)
+  assert.ok(Math.abs(last-(33.9-.23))<.001)
+})
+
+test('the portal walls beside the lower pavement end below it too',()=>{
+  const {first,last}=supportEnds({...span,kind:'passage',left:4.65,right:10.65,b:520,
+    points:[[0,8,0,1,0],[520,8,0,1,0]]})
+  assert.ok(first>7.7&&first<7.74)
+  assert.ok(last>7&&last<7.465)
 })
 
 test('cable deck, supports and tower pack matching vertex channels and valid indices',()=>{

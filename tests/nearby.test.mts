@@ -27,7 +27,9 @@ test('distant stations are left out of a draw and restored afterwards',()=>{
     assert.deepEqual([s.root.visible,s.hall.visible,s.platform.visible],[true,true,true])
     return flags
   }
-  assert.deepEqual(seen(150),[true,true,true])
+  assert.deepEqual(seen(3),[true,true,true],'down the stairs from the door')
+  assert.deepEqual(seen(60),[true,true,false],'too flat an angle to look down there')
+  assert.deepEqual(seen(60,60),[true,true,true],'the same place from the air')
   assert.deepEqual(seen(300),[true,true,false],'rooms below the pavement')
   assert.deepEqual(seen(950),[false,true,true])
   assert.deepEqual(seen(300,-8),[true,true,true],'the next platform from a tunnel')
@@ -38,6 +40,19 @@ test('distant stations are left out of a draw and restored afterwards',()=>{
   s.root.visible=true
   assert.throws(()=>draw({x:950,y:11.7,z:0},()=>{throw Error('draw')}),/draw/)
   assert.equal(s.root.visible,true)
+})
+
+test('mirrors in the street show no platform at the foot of the stairs',()=>{
+  const s=station(),draw=nearbyStations([s])
+  const seen=(y:number,onTrack=false)=>{
+    let flags:boolean[]=[]
+    draw({x:3,y,z:0},()=>{flags=[s.hall.visible,s.platform.visible]},onTrack,false,false,true)
+    return flags
+  }
+  assert.deepEqual(seen(11.7),[true,false])
+  assert.deepEqual(seen(-8),[true,true],'from the platform itself')
+  assert.deepEqual(seen(11.7,true),[true,true],'from a train')
+  assert.equal(s.platform.visible,true)
 })
 
 test('on a phone, buried rooms wait until the player is close to a door',()=>{
@@ -56,6 +71,16 @@ test('on a phone, buried rooms wait until the player is close to a door',()=>{
   assert.equal(platform(300,-8),true,'the next platform from a tunnel')
   assert.equal(platform(300,12,true),true,'the next platform from a train')
   draw({x:450,y:12,z:0},()=>assert.equal(s.root.visible,false))
+})
+
+test('people on their way up from the platform are drawn from the street',()=>{
+  const s=station(),people=new T.InstancedMesh(s.platform.geometry,new T.MeshBasicMaterial(),1)
+  people.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  people.setMatrixAt(0,new T.Matrix4().makeTranslation(0,-10,0))
+  s.root.add(people)
+  let flags:boolean[]=[]
+  nearbyStations([s])({x:60,y:11.7,z:0},()=>{flags=[s.platform.visible,people.visible]})
+  assert.deepEqual(flags,[false,true])
 })
 
 test('a tram on a phone that passes one door does not bring the platforms far below',()=>{

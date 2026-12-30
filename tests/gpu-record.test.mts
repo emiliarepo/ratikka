@@ -7,7 +7,7 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.js'
 
 bePage()
-const {createDisplay}=await import('../web/render/gpu/display.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js')
+const {createDisplay}=await import('../web/render/gpu/display.js'),{ownRecords}=await import('../web/render/gpu/own-records.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js'),{scenePicture}=await import('../web/render/gpu/passes.js')
 
 /** A renderer that notes what reaches the graphics card, in order. */
 function setup(){
@@ -302,4 +302,64 @@ test('an in-place texture update uploads once and keeps steady recordings intact
   display.render(scene,eye)
   assert.equal(display.holds(map),true)
   assert.equal(recorder.repeated,6)
+})
+test('two pictures of one kind both repeat what stands still',async()=>{
+  const {display,recorder,draw}=await square(true),pictures=[scenePicture(320,180),scenePicture(320,180)]
+  // As on every computer. The page of this test counts as a phone.
+  display.apart??=ownRecords(display as unknown as Parameters<typeof ownRecords>[0])
+  const both=()=>pictures.map((picture,view)=>{
+    display.setRenderTarget(picture)
+    return draw(view)
+  })
+  display.setRenderTarget(pictures[0])
+  draw()
+  const {programs}=display.info.memory
+  assert.ok(display.built.length)
+  display.setRenderTarget(pictures[1])
+  draw()
+  assert.deepEqual([display.info.memory.programs,display.built],[programs,[]],'the second picture builds no shader')
+  let first=0
+  for(let i=0;i<24;i++){
+    both()
+    first=recorder.repeated
+  }
+  assert.equal(first,6)
+  // Neither eye is lost: each picture still sees with its own.
+  const [street,mirror]=both()
+  assert.notDeepEqual(street,mirror)
+  display.setRenderTarget(null)
+})
+
+test('a picture that is thrown away lets go of its records, and one of a new size keeps them',async()=>{
+  const {display,draw,shapes}=await square(true),pictures=[scenePicture(320,180),scenePicture(320,180)]
+  display.apart??=ownRecords(display as unknown as Parameters<typeof ownRecords>[0])
+  let ended=0
+  const {recorder}=display,both=(count:number,...views:number[])=>{
+    for(let i=0;i<count;i++)for(const view of views){
+      display.setRenderTarget(pictures[view])
+      draw(view)
+    }
+  }
+  assert.ok(recorder)
+  const forget=recorder.forget.bind(recorder)
+  recorder.forget=drawn=>{ended++;forget(drawn)}
+  const bytes=()=>display.info.memory.uniformBuffersSize
+  both(1,0)
+  const one=bytes()
+  both(1,1)
+  const two=bytes()
+  assert.ok(two>one)
+  pictures[1].setSize(640,360)
+  both(200,0,1)
+  assert.equal(ended,0,'a new size')
+  pictures[1].dispose()
+  both(100,0)
+  assert.equal(ended,0,'it may come back')
+  both(40,0)
+  assert.equal(ended,shapes.length)
+  assert.equal(bytes(),one,'its numbers are off the card')
+  assert.equal(recorder.repeated,shapes.length,'the street is still repeated')
+  both(1,1)
+  assert.deepEqual(display.built,[],'the shaders are still there when it comes back')
+  display.setRenderTarget(null)
 })

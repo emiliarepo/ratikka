@@ -73,7 +73,18 @@ export function curve(rows:readonly (readonly number[])[]){
 /** Steps in a metre. */
 export const UNIT=8192
 
+/** Features of a close mesh that affect the pose, in metres. */
+export interface Fit {
+  /** Height of the front of the thigh above its bone when seated. */
+  lap:number
+  /** Pivot for the arc that the two irises follow, behind the chin. */
+  eyePivot:number
+  /** Travel of the upper eyelid over the cornea at a full blink. */
+  blink:number
+}
+
 export interface Form {
+  fit?:Fit
   /** Shares of `UNIT` metres, and one unused value. */
   position:Int16Array
   normal:Int8Array
@@ -88,7 +99,8 @@ export interface Form {
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9350
+export const portraitRoom={vertices:9350,faces:13800} as const
+const MOST=portraitRoom.vertices
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
 const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
@@ -97,10 +109,12 @@ export class Clay {
   private kind:number=stuffs.cloth
   private points=0
   private corners=0
+  get freeVertices(){return portraitRoom.vertices-this.points}
+  get freeFaces(){return portraitRoom.faces-this.corners/3}
   /** Points that share their place and their shading with an earlier one. */
   private readonly twins:[number,number][]=[]
   /** Points with a direction of their own for the light. */
-  private readonly combed:[number,XYZ][]=[]
+  private readonly combed:[number,XYZ,number][]=[]
 
   /** `across` counts metres over the strands of hair, up to .3, and is a tenth of how much cloth is crumpled here.
    * `thin` is the share of hair that is missing, how much light skin lets through, how freely cloth hangs,
@@ -115,8 +129,8 @@ export class Clay {
     return this.points++
   }
   /** Light a point as if the surface faced this way. */
-  comb(i:number,way:XYZ){
-    this.combed.push([i,way])
+  comb(i:number,way:XYZ,share=1){
+    this.combed.push([i,way,share])
     return i
   }
   /** Make something of a stuff. */
@@ -132,7 +146,7 @@ export class Clay {
     const [nx,ny,nz]=normal,sx=way[1]*nz-way[2]*ny,sy=way[2]*nx-way[0]*nz,sz=way[0]*ny-way[1]*nx
     const put=(t:number,s:number,up:number,c:Ink,on:Skin)=>{
       const i=this.vertex([root[0]+way[0]*long*t+sx*s*wide+nx*up,root[1]+way[1]*long*t+sy*s*wide+ny*up,root[2]+way[2]*long*t+sz*s*wide+nz*up],c,on)
-      this.combed.push([i,[nx+sx*s*.25,ny+sy*s*.25,nz+sz*s*.25]])
+      this.comb(i,[nx+sx*s*.25,ny+sy*s*.25,nz+sz*s*.25])
       return i
     }
     const a=put(0,-.7,-.003,colour,skin),b=put(0,.7,-.003,colour,skin),c=put(.5,-1,lift*.8,colour,skin),d=put(.5,1,lift*.8,colour,skin),e=put(1,0,lift,tip,skin)
@@ -191,7 +205,11 @@ export class Clay {
       sum[c]+=x;sum[c+1]+=y;sum[c+2]+=z
     }
     for(const [a,b] of this.twins)for(let k=0;k<3;k++)sum[b*3+k]=sum[a*3+k]+=sum[b*3+k]
-    for(const [i,way] of this.combed)for(let k=0;k<3;k++)sum[i*3+k]=way[k]
+    for(const [i,way,share] of this.combed){
+      const o=i*3
+      const scale=share===1?0:(1-share)*Math.hypot(...way)/(Math.hypot(sum[o],sum[o+1],sum[o+2])||1)
+      for(let k=0;k<3;k++)sum[o+k]=way[k]*share+sum[o+k]*scale
+    }
     const position=new Int16Array(n*4),normal=new Int8Array(n*4),color=new Uint8Array(n*4),skin=new Uint16Array(n*4)
     for(let i=0;i<n;i++){
       const x=sum[i*3],y=sum[i*3+1],z=sum[i*3+2],k=127/(Math.hypot(x,y,z)||1)

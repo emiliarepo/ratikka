@@ -49,7 +49,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
   let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:Level['rainlight']|undefined
   let tick=0
-  const wall=new T.Plane(),clipWall=new T.Plane()
+  const wall=new T.Plane(),clipWall=new T.Plane(),glass=new T.Plane()
   // The mapped window lights are 5 cm in front of the glass. Use the
   // nearest shop ahead only while no vehicle needs the pane picture.
   function shopAhead(){
@@ -132,9 +132,14 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }else fillStreets(source)
     if(body)list.push(...body)
     // Nobody misses a shape in a blurred picture for a moment. Its shader would stop the whole game for that long.
-    const {patient}=display
+    const {patient,behind,aside}=display
     display.patient='all'
-    try{spread(display,source.seen,()=>{drawReflection(display,pass,eye,target)})}finally{display.patient=patient}
+    if(aside&&source===pane){
+      // On a phone the panes leave out what the houses across the street hide from them.
+      aside.begin(eye,false,false,glass)
+      display.behind=aside
+    }
+    try{spread(display,eye,source.seen,()=>{drawReflection(display,pass,eye,target)})}finally{Object.assign(display,{patient,behind})}
     source.last=tick
   }
 
@@ -253,9 +258,12 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
         if(direction.dot(lastSide)<0)direction.negate()
       }else if(side<0)direction.negate()
       gap=Math.abs(side)-1.17
+      glass.normal.copy(direction)
+      glass.constant=-1.17-direction.dot(section.position)
     }else{
       direction.copy(wall.normal)
       gap=wall.distanceToPoint(p)
+      glass.copy(wall)
     }
     const switched=shop!==!!shopPlane.value.w||shop&&Math.abs(wall.constant-shopPlane.value.z)>.1
     // Reflect the observer at the nearest section instead of fixing an

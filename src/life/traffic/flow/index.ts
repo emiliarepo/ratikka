@@ -1,3 +1,4 @@
+import {Parking} from './parking.js'
 import {lookahead,stranded} from '../order.js'
 import type {Box} from '../index.js'
 import {playerId} from '../../../town/ground/solids.js'
@@ -59,6 +60,7 @@ const wide=2.7        // two paths closer than this cannot be driven side by sid
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
 export class Flow{
+  readonly parking:Parking
   readonly links:Links
   readonly cars:Cars
   high=0            // one past the last car slot in use
@@ -161,6 +163,7 @@ export class Flow{
   constructor(readonly net:Net,readonly site:Site,public reach:Reach={fast:900,street:330},public strength=1.25){
     this.links={first:new Int32Array(0),count:new Int32Array(0),length:new Float32Array(0),
       x:new Float32Array(0),y:new Float32Array(0),z:new Float32Array(0),v:new Float32Array(0)}
+    this.parking=new Parking(this.links)
     this.cars={link:new Int32Array(0),s:new Float64Array(0),v:new Float64Array(0),next:new Float64Array(0),
       half:new Float32Array(0),top:new Float32Array(0),pull:new Float32Array(0),ahead:new Int32Array(0),
       cap:new Float32Array(0),brake:new Float32Array(0)}
@@ -388,6 +391,7 @@ export class Flow{
       for(let k=0;k<this.count(e,back);k++){
         const link=this.addLink(LANE,this.path(e,c,back,k,a,b)),lane=this.lane(e,back,k)
         this.owner[link]=lane;this.crossings(link);this.lanes.set(lane,link);links.push(link)
+        this.parking.set(link,this.widest(lane))
       }
     }
     return links
@@ -396,11 +400,16 @@ export class Flow{
     const l=this.links,a=l.first[k],b=a+l.count[k]+1
     return {x:[...l.x.subarray(a,b)],y:[...l.y.subarray(a,b)],z:[...l.z.subarray(a,b)],v:[],length:l.length[k]}
   }
+  private turn(a:number,b:number,top:number){
+    const flags=this.net.flags
+    const tunnel=(flags[this.owner[a]>>3]|flags[this.owner[b]>>3])&TUNNEL
+    return turnLine(this.line(a),this.line(b),top,tunnel?undefined:this.site)
+  }
   private connect(a:number,b:number,angle:number){
     const {net}=this,e=this.owner[a]>>3,f=this.owner[b]>>3
     if(this.turns[a].some(t=>this.goal[t]===b))return
     const gentle=Math.abs(angle)<.7,top=Math.min(net.speed[e],net.speed[f],gentle?99:7)
-    const line=turnLine(this.line(a),this.line(b),Math.max(3.2,Math.min(net.rank[e]===5||net.rank[f]===5?Math.max(net.speed[e],net.speed[f]):top,99)))
+    const line=this.turn(a,b,Math.max(3.2,Math.min(net.rank[e]===5||net.rank[f]===5?Math.max(net.speed[e],net.speed[f]):top,99)))
     if(!line)return
     const t=this.addLink(TURN,line)
     this.source[t]=a;this.goal[t]=b
@@ -610,6 +619,13 @@ export class Flow{
   private departure(lane:number,m:number){
     const phase=this.net.rank[lane>>3]>2?0:.58*unit(hash(lane,0,9))
     return m+phase+.42*unit(hash(lane,m,2))
+  }
+  /** The widest body draw can put on this lane, without mirrors. */
+  private widest(lane:number){
+    const e=lane>>3,rank=this.net.rank[e],who=this.rights[e]>>(lane&4?1:0)&5
+    if(who===4)return flanks[4]
+    if(rank===5&&(lane&3)!==0)return flanks[1]
+    return flanks[who===5&&rank>1?4:rank===5?3:2]
   }
   private draw(lane:number,m:number){
     const e=lane>>3,rank=this.net.rank[e],h=hash(lane,m,1),r=unit(hash(h,7)),outer=(lane&3)===0||rank<5
@@ -891,6 +907,7 @@ export class Flow{
     for(const k of links){
       for(const t of [...this.turns[k],...this.entries[k]])this.dropLink(t)
       this.refit.delete(k)
+      this.parking.remove(k)
       this.lanes.delete(this.owner[k])
       this.dropLink(k)
     }
@@ -936,11 +953,12 @@ export class Flow{
       }
       // Most roads beside new ground lie where they lay. Their turns and crossings stay as they are.
       if(!changed)continue
+      this.parking.set(k,this.widest(lane))
       moved.add(k)
       for(const t of [...this.turns[k],...this.entries[k]])touched.add(t)
     }
     for(const t of touched){
-      const line=turnLine(this.line(this.source[t]),this.line(this.goal[t]),30)
+      const line=this.turn(this.source[t],this.goal[t],30)
       if(!line)continue
       // Paving can move the two ends of a bend apart. A car would
       // cover the longer curve in the old time and jump across it.

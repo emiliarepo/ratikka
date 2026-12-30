@@ -1,6 +1,7 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
 import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {cabinSun} from '../../render/cabin-sun.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
@@ -89,22 +90,43 @@ export const sunPatch=Fn(()=>{
     If(share.greaterThan(0),()=>{
       const out=at.z.add(float(.3).div(max(abs(way.x),.1)))
       share.mulAssign(sunReaches(positionWorld.add(vec3(tones.sunDir).mul(out))))
+      if(initialLevel.passes===3)share.mulAssign(cabinSun(positionWorld,normalWorldGeometry.mul(faceDirection)))
     })
   })
   return share
 })()
-/** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. */
-export const sunBeam=vec3(2.9,2.38,1.64).mul(sunPatch).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
+/** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. On
+ * Ultra a seat in the sun is several times as bright as one in the shade, as it is to a camera. */
+export const sunBeam=vec3(2.9,2.38,1.64).mul(initialLevel.passes===3?2.1:1).mul(sunPatch).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
 
 // The patches of the sun light up the room around them. Whatever lies beside a pane sees the most of the sky, above all from below.
 const upward=normalWorldGeometry.y.mul(faceDirection).clamp(0,1)
 const beside=smoothstep(plan.y.sub(.5),plan.y.sub(.06),abs(place.x)).mul(smoothstep(.95,1.35,place.y)).mul(upward.mul(.85).add(.22))
-const bounce=windowSun.mul(openSky).mul(.35).add(1).mul(beside.add(1))
+const bounce=windowSun.mul(openSky).mul(initialLevel.passes===3?.1:.35).add(1).mul(beside.add(1))
 /** A room sees the sky only through its windows, and past streets, walls and seats that take the blue out of it. */
 export const indoors=(indirect:V3)=>{
   const ink=max(diffuseColor.rgb,vec3(.001)),reach=indirect.div(ink).toVar()
   return mix(vec3(dot(reach,vec3(.2126,.7152,.0722))),reach,.3).mul(vec3(1.03,1,.93)).mul(ink).mul(bounce)
 }
+
+/** On a sunny day an eye that sees the street sees the saloon dark, but for what the sun reaches. On Ultra this is the share that is
+ * left of the light from around: most for what faces a pane or lies beside one, and least for the back of a seat. Floor and ceiling
+ * get some of what the other throws back. */
+export const dim=Fn(()=>{
+  const n=vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.toVar(),aside=smoothstep(.15,1.1,abs(place.x))
+  const share=abs(n.x).mul(.12).add(abs(n.y).mul(.2)).add(aside.mul(aside).mul(.3)).add(.3)
+  return mix(1,share,windowSun.mul(openSky).mul(roofed))
+})()
+
+/** What the lamps along the ceiling give a surface that looks at them by `facing`, from 0 to 1, `far` metres away, squared.
+ * What lies right under a lamp takes most of its light from others. */
+export const underLamps=(facing:F,far:F)=>{
+  const near=facing.add(.115).div(far.mul(.86).add(.74)).toVar()
+  return near.div(near.mul(1.7).add(1))
+}
+export const LAMPS=vec3(1,.83,.57)
+/** How brightly the lamps of a saloon at night light it. */
+export const LIT=2.1
 
 const bodies=Array.from({length:5},()=>({back:matrix(),room:four(-1,1,0,0)}))
 /** Everybody in this car sits behind its windows too. */

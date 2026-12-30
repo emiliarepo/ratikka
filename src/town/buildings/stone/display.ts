@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,abs,bool,cameraPosition,clamp,dot,float,fract,fwidth,instanceColor,max,normalWorldGeometry,normalize,positionLocal,positionWorld,referenceAttribute,
-  sqrt,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,bool,cameraPosition,clamp,dot,float,fract,fwidth,instanceColor,length,max,normalWorldGeometry,normalize,positionLocal,positionWorld,referenceAttribute,
+  select,sqrt,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {streetRoom} from '../shopfronts/room.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
+import {beyond,rebuilt,withBeyond} from '../../../render/gpu/beyond.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {SHOP,facing,lampShare,lean,thrown,twoPanes} from '../glass.js'
@@ -42,8 +43,12 @@ export function displays(sky?:SkyUniforms){
     const away=thrown(v,n,by).toVar(),street=houseView(positionWorld,away,skyAt(tones,away),tones.sunDir)
     // This material takes no light, so the light of the shaded street comes from the sky.
     const lit=sky?room.day.mul(sky.skyMid).mul(2).add(room.lamps.mul(lampShare(sky,SHOP))):room.day
-    return lit.mul(one.sub(gloss)).add(street.mul(gloss))
+    const inside=lit.mul(one.sub(gloss)),image=street.mul(gloss)
+    // A window is about 1.6 m wide, and the houses it mirrors stand across the street.
+    if(rebuilt)beyond.assign(select(image.g.greaterThan(inside.g),15,room.deep.mul(1.6).mul(length(vec3(dir,1)))))
+    return inside.add(image)
   })()
+  if(rebuilt)mat.outputNode=withBeyond
   function make(list:readonly DisplayCase[]){
     if(!list.length)return
     const m=new T.InstancedMesh(plane,mat,list.length)

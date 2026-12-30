@@ -54,10 +54,12 @@ export function passingSky(seconds:number,chosen:Weather):Turning|undefined{
 
 /** How far the clouds of a fair day have grown at every third hour. The warm ground makes them in the forenoon, and they thin out at night. */
 const FAIR=[.3,.24,.42,.72,1,.98,.82,.5]
-/** A clear day with a few clouds of its own, for whoever watches all of it. With a `share` of zero it is the plain clear sky. */
-export function fairSky(hour:number,share:number):Turning{
+/** A fair sky with a few clouds of its own, for whoever watches many hours pass. Rain ends and grey clouds open on the way there.
+ * With a `share` of zero it is the sky that the player has left. */
+export function fairSky(hour:number,share:number,from:Turning):Turning{
   const x=hour/24*FAIR.length,i=Math.floor(x),grown=mix(FAIR[i%FAIR.length],FAIR[(i+1)%FAIR.length],smooth(x-i))
-  return {...LOOKS.clear,cloud:mix(LOOKS.clear.cloud,.46,grown*share),weather:'clear'}
+  const fair={...LOOKS.clear,cloud:mix(LOOKS.clear.cloud,.46,grown)}
+  return {...between(from,fair,share,from.fall*(1-ramp(share,[0,.5]))),weather:share>.5?'clear':from.weather}
 }
 
 /** The sky on its way to another weather. What falls stops before anything else starts to fall. */

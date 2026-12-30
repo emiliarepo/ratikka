@@ -15,6 +15,8 @@ import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
+import {initialLevel} from '../levels.js'
+import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
@@ -24,10 +26,12 @@ export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'
   night:number,hour:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
-  ahead?:number]
+  ahead?:number,
+  /** The size of a window. Only Ultra knows it. */
+  pane?:Pane]
 const beamReach=45
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=510):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
@@ -41,9 +45,13 @@ export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],sha
   // materials the same energy at one point would wash out wet rails.
   return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
 }
+/** How bright the face of a shop window is, for each watt and metre of its lamp. */
+const SHOP=1.8
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
-export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,7.5,wide*14,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,7.5,wide*16,1,.63+cool*.19,.32+cool*.3,Math.atan2(tx,tz)+WINDOW]
+export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
+  const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
+  return initialLevel.passes===3?[x,y,z,8,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
+}
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
@@ -311,14 +319,18 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   if(!city.layers.buildings.visible||ctx.night<=.005||(ctx.below??0)>.99)return
   const closed=closedShops(ctx.hour)
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
-    for(const [[x,y,z,reach,watt,r,g,b,ahead],shuts] of shops??[]){
+    for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],shuts] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead)
+      if(far>0)visit(x,y,z,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
     }
   }
 }
+/** How many times as strong street lamps are on Ultra, where each leaves a pool. */
+const POSTS=2
 /** Concentrate street lighting under the post, leaving gaps between pools. */
 export const streetPool={reach:.71,power:1.68} as const
+/** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
+export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
@@ -434,29 +446,31 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
   }
   /** Hand the lamps to the materials, before the city is drawn. */
-  function light(ctx:LightTime&CinemaFrame){
+  function light(ctx:LightTime&CinemaFrame&{season?:string}){
     const {lamps}=display
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
     lamps.wet.value=wetness(ctx)*(1-(ctx.below??0))
+    lamps.film.value=ctx.season==='winter'?0:lamps.wet.value
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
     darkCar(ctx.below)
     const open=sightline(city)
+    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS:1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
-    eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
+    eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
       if(cabin&&ahead===undefined){
         if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
         else passBy(camera.position,u,y,w,watt)
       }
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
-      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?1.52:1),r,g,b,mirrored(u,y,w,ahead),ahead)
+      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
     })
-    eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead)=>
-      lamps.add(u,y,w,reach,watt*1.65,r,g,b,mirrored(u,y,w,ahead),ahead))
+    eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>
+      lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane))
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)

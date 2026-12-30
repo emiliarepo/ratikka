@@ -441,6 +441,9 @@ test('people open an umbrella when it starts to rain, in the hand that holds it,
   assert.equal(dry.cloth,undefined)
   assert.ok(wet.cloth&&wet.cloth.y>1.8&&wet.cloth.y<2.3,`${wet.cloth?.y}`)
   assert.equal(after.cloth,undefined)
+  assert.equal(here(false,1,0).cloth,undefined,'rewinding a dry scene cannot reopen an umbrella')
+  assert.ok(here(true,32,6).cloth)
+  assert.ok(here(true,1,0).cloth,'the rain was already falling at the new starting time')
   assert.equal(wet.points,dry.points,'nobody changes clothes in sight')
   const hand=wet.hand.low.clone().add(wet.hand.high).multiplyScalar(.5)
   assert.ok(Math.hypot(hand.x-wet.cloth.x,hand.z-wet.cloth.z)<.16,'the shaft stands in the hand')
@@ -556,4 +559,20 @@ test('near bodies stay light on a phone',()=>{
     assert.ok(triangles<=most[season],`${triangles.toFixed(0)} triangles in ${season}`)
     assert.ok(points<=6070,`${points.toFixed(0)} points in ${season}`)
   }
+})
+
+test('the close street portrait reshapes the jaw without moving the eyes or adding triangles',()=>{
+  const look=lookOf(184,'winter')
+  const face=(chin:number)=>buildFigure({...look,face:{...look.face,chin}},2,{},false,'portrait')
+  const short=face(0),long=face(1)
+  assert.deepEqual(short.index,long.index)
+  const bottom=(form:typeof short)=>{
+    let chin=Infinity
+    for(let i=0;i<4*form.vertices;i+=4){
+      if(form.skin[i]===gazing.eyes)assert.deepEqual(short.position.subarray(i,i+3),long.position.subarray(i,i+3))
+      if(form.skin[i]===bones.head&&form.color[i+3]===stuffs.skin&&form.position[i+2]/UNIT<-.07)chin=Math.min(chin,form.position[i+1]/UNIT)
+    }
+    return chin
+  }
+  assert.ok(bottom(short)>bottom(long)+.006)
 })

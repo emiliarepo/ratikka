@@ -70,6 +70,29 @@ export function coalesceUniformUploads(backend:BindingUploader){
   }
 }
 
+type Numbers=Float32Array|Uint32Array|Int32Array
+/** Three sends a list of a shader whole whenever it looks at it, changed or not: the colours of the ground and
+ * the lamps of the street once for each shader in each pass. Send it when its numbers are not those on the card. */
+export function sendChangedLists(backend:Pick<BindingUploader,'bindingUtils'|'get'>){
+  const {bindingUtils}=backend,{updateBinding}=bindingUtils,sent=new WeakMap<object,Numbers>()
+  bindingUtils.updateBinding=binding=>{
+    const {buffer:now,updateRanges}=binding
+    if(binding.isUniformsGroup||updateRanges.length||!(now instanceof Float32Array||now instanceof Uint32Array||now instanceof Int32Array)){
+      updateBinding.call(bindingUtils,binding)
+      return
+    }
+    // By the buffer on the card, as a binding that comes back after a rest gets a new one.
+    const {buffer}=backend.get(binding),last=sent.get(buffer)
+    if(last?.length===now.length){
+      let i=0
+      while(i<now.length&&last[i]===now[i])i++
+      if(i===now.length)return
+      last.set(now)
+    }else sent.set(buffer,now.slice())
+    updateBinding.call(bindingUtils,binding)
+  }
+}
+
 interface Glancing extends Widening {
   attributeUtils:Widening['attributeUtils']&{updateAttribute(list:BufferAttribute):void;getVertexBufferLayout(drawn:object):unknown}
   draw(...args:unknown[]):void

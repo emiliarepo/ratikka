@@ -10,14 +10,15 @@ function street(width=1024,y=0,shop=false){
   const names={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({drawImage(){}})})}}
   for(const [name,value] of Object.entries(names))Object.defineProperty(globalThis,name,{configurable:true,value})
   let now=0
+  const full={now:false}
   const map=drawnPicture(width,width,function*(){yield})
   const sign=new T.Mesh(new T.PlaneGeometry(3,3),Object.assign(new T.MeshBasicMaterial(),shop?{sheet:map}:{map})),card=new Set<T.Texture>(),sent:number[]=[]
   sign.position.y=y
   sign.updateMatrixWorld()
   const camera=new T.PerspectiveCamera(60,1,.1,1000),send=()=>{card.add(map);sent.push(shrunk(map).halvings)}
-  const sheets=new Sheets({holds:m=>card.has(m),has:m=>card.has(m),renew:send,height:()=>1000},()=>now)
+  const sheets=new Sheets({holds:m=>card.has(m),has:m=>card.has(m),renew:send,height:()=>1000,waits:()=>full.now},()=>now)
   const at=(x:number)=>{camera.position.x=x;camera.updateMatrixWorld()}
-  return {sheets,card,sent,
+  return {sheets,card,sent,full,
     first(x:number){at(x);sheets.meet(sign,camera);send()},
     ride(x:number,seconds:number,above=0,speed=0){
       for(let i=0;i<seconds*60;i++){
@@ -127,4 +128,15 @@ test('a shape with two pictures is measured once for each, not at every look',()
   assert.ok(once)
   for(let i=0;i<20;i++)sheets.meet(wall,camera)
   assert.equal(reads,once)
+})
+
+test('a sheet that has no room to be painted yet stays as it is, and comes as soon as there is',()=>{
+  const g=street()
+  g.first(200)
+  g.full.now=true
+  g.ride(8,3)
+  assert.deepEqual(g.sent,[2])
+  g.full.now=false
+  g.ride(8,1)
+  assert.deepEqual(g.sent,[2,0])
 })

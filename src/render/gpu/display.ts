@@ -1,10 +1,11 @@
 import type {Behind} from '../behind.js'
-import {initialLevel,limitedMemory} from '../levels.js'
+import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {CanvasTexture,Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
+import {capped} from './lit.js'
+import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {Fn,color,float,max,min,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
@@ -13,12 +14,14 @@ import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
 import {FrameQueue} from './queue.js'
-import {coalesceUniformUploads,keepNarrow,keepPacked,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
+import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
+import {outputMode} from './beyond.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
+import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -44,13 +47,6 @@ const beforeToneMapping=Fn(([wanted]:[Node<'vec3'>])=>{
   const open=select(peak.lessThan(.76),peak,float(.0576).div(float(1).sub(min(peak,float(.97)))).add(.52)) as unknown as Node<'float'>
   const c=wanted.mul(open.div(peak)).toVar(),low=min(c.r,min(c.g,c.b)).toVar()
   return c.add(select(low.lessThan(.04),sqrt(max(low,0).div(6.25)).sub(low),float(.04))).div(toneMappingExposure as unknown as Node<'float'>)
-})
-
-/** Is Three about to map the tones of this very picture? */
-const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>{
-  const target=renderer?.getRenderTarget()
-  if(target?.texture.userData.markSigns)return -1
-  return target&&'isPostProcessingRenderTarget' in target?1:0
 })
 
 /** Three maps the tones of the finished picture, and so forgets `toneMapped=false`.
@@ -118,6 +114,8 @@ const shadowMasks=new WeakMap<Node,Node>()
 /** Camera translation (m) and rotation (rad) margin for reusing a flat candidate list.
  * Any sphere outside the frustum by more than `M_POS + M_ROT * dist(c, P0)` is guaranteed
  * to stay outside for every pose within this margin. */
+/** On Ultra the lens turns by less than a point from picture to picture. The margin below covers that. */
+const SHAKE=.004
 const M_POS=8,M_POS2=M_POS*M_POS,M_ROT=.06,COS_HALF_ROT=Math.cos(M_ROT/2)
 const camPos=new Vector3(),camScale=new Vector3(),camQuat=new Quaternion()
 
@@ -222,7 +220,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
       const dx=cache?this.cx-cache.px:Infinity,dy=cache?this.cy-cache.py:0,dz=cache?this.cz-cache.pz:0
       const dot=cache?Math.abs(this.qx*cache.qx+this.qy*cache.qy+this.qz*cache.qz+this.qw*cache.qw):0
       if(!cache||cache.version!==layer.version||dx*dx+dy*dy+dz*dz>M_POS2||dot<COS_HALF_ROT
-        ||cache.m0!==this.m0||cache.m5!==this.m5||cache.m8!==this.m8||cache.m9!==this.m9||cache.m10!==this.m10||cache.m14!==this.m14){
+        ||cache.m0!==this.m0||cache.m5!==this.m5||Math.abs(cache.m8-this.m8)>SHAKE||Math.abs(cache.m9-this.m9)>SHAKE||cache.m10!==this.m10||cache.m14!==this.m14){
         const candidates:StaticEntry[]=layer.unbounded.slice()
         const {cells}=layer
         for(let i=0;i<cells.length;i++){
@@ -292,11 +290,48 @@ class FilteringPipeline extends StandardDrawingPipeline {
   }
 }
 
+interface Sampler {shaderStage:string|null
+  _generateTextureSample(map:Texture,name:string,at:string,layer:string|null,offset:string|null,stage?:string|null):string
+  generateTextureBias(map:Texture,name:string,at:string,by:string,layer:string|null,offset:string|null,stage?:string|null):string
+  generateTextureGrad(map:Texture,name:string,at:string,across:[string,string],...rest:unknown[]):string
+  getMethod(method:string,type?:string|null):string;getType(type:string):string;addInclude(code:CodeNode):void}
+/** How the card calls what changes from one point to the next. */
+const SLOPES:Partial<Record<string,string>>={dFdx:'dpdx',dFdy:'-dpdy',fwidth:'fwidth'}
+/** A picture with fewer points than the screen would also get coarser scans of stone and leaves, and wider joints. Read them as finely
+ * as the screen asks for, and scans a little finer still: the pictures before bring the points in between. */
+function readFiner(backend:{createNodeBuilder(...args:unknown[]):object},share:number){
+  const {createNodeBuilder}=backend,EXTRA=.5,by=(Math.log2(share)-EXTRA).toFixed(3),slopes=new Map<string,CodeNode>()
+  backend.createNodeBuilder=(...args)=>{
+    const builder=createNodeBuilder.apply(backend,args) as Sampler
+    const [plain,along,method]=[builder._generateTextureSample.bind(builder),builder.generateTextureGrad.bind(builder),builder.getMethod.bind(builder)]
+    builder._generateTextureSample=(map,name,at,layer,offset,stage=builder.shaderStage)=>stage==='fragment'&&!(map instanceof DepthTexture)?
+      builder.generateTextureBias(map,name,at,by,layer,offset,stage):plain(map,name,at,layer,offset,stage)
+    builder.generateTextureGrad=(map,name,at,[x,y],...rest)=>{
+      const finer=(way:string)=>`( ${way} ) * ${(2**-EXTRA).toFixed(3)}`
+      return along(map,name,at,[finer(x),finer(y)],...rest)
+    }
+    // A pass over the whole picture has the points of what it draws on.
+    if(!(args[0] instanceof QuadMesh))builder.getMethod=(name,type=null)=>{
+      const slope=SLOPES[name]
+      if(!slope||!type)return method(name,type)
+      const own=`${name}_on_screen_${type}`,wgsl=builder.getType(type)
+      let code=slopes.get(own)
+      if(!code)slopes.set(own,code=new CodeNode(`fn ${own}( v : ${wgsl} ) -> ${wgsl} { return ${slope}( v ) * ${share}; }`))
+      code.build(builder as unknown as NodeBuilder)
+      builder.addInclude(code)
+      return own
+    }
+    return builder
+  }
+}
+
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
   /** On a phone, what stands behind the houses. */
   behind?:Behind
+  /** The same for the picture that a window mirrors. */
+  aside?:Behind
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */
@@ -309,6 +344,8 @@ export class Display extends WebGPURenderer {
   surroundings:Surroundings|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
+  /** Keeps the records of each picture apart, on a computer. */
+  apart:ReturnType<typeof ownRecords>|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
   /** Leaves out what Three need not do for a shape that only moved. */
@@ -362,6 +399,7 @@ export class Display extends WebGPURenderer {
     Object.assign(this.contextNode.value as object,{modelViewMatrix:nearView})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
+    for(const [name,material] of Object.entries(capped))this.library.materialNodes.set(name,material)
     const complain=this.onError,gone=this.onDeviceLost
     this.onError=fault=>{
       const what=typeof fault==='string'?fault:JSON.stringify(fault)
@@ -644,6 +682,7 @@ export class Display extends WebGPURenderer {
       has:map=>pictures.there(map),
       renew:map=>{if(map instanceof CanvasTexture)pictures.renew(map,()=>{this.initTexture(map)})},
       height:()=>this.domElement.height,
+      waits:(map,halvings)=>!!this.sending?.paint(map,halvings),
     })
     if(pictures){
       const {_bindings}=this as unknown as Records,{getForRender}=_bindings
@@ -654,10 +693,12 @@ export class Display extends WebGPURenderer {
       }
     }
     uploadChanges(this as unknown as Uploads)
+    if(!backend.gl&&initialLevel.passes===3)readFiner(backend,ultraShare)
     if(!backend.gl){
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
       coalesceUniformUploads(backend as unknown as BindingUploader)
+      sendChangedLists(backend as unknown as BindingUploader)
     }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
@@ -687,6 +728,7 @@ export class Display extends WebGPURenderer {
     this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
+    this.apart?.step()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -717,6 +759,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   }
   display.adjust(display.limitedMemory)
   if(display.limitedMemory)display.gathers=false
+  // A phone has no room for more records, and few pictures beside the street.
+  if(!initialLevel.compact)display.apart=ownRecords(display as unknown as Keeping)
   return display
 }
 

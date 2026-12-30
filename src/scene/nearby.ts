@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,Vector3,type Object3D} from 'three'
+import {DynamicDrawUsage,InstancedMesh,Mesh,Vector3,type Object3D} from 'three'
 
 type Eye={x:number;y:number;z:number}
 type Point=readonly [number,number,number]
@@ -16,9 +16,12 @@ const LANDING=15
 // A sign half a metre high covers a sixth of a dot of a phone from here.
 const SIGNS=1500
 const PHONE={reach:400,street:30,aboard:25}
+// Metres of stairs or escalator that lie open behind a door. Whoever stands back from it looks over the edge at a flat
+// angle, and sees less of what is below than somebody at the door.
+const OPEN=30
 
-/** A mesh below the doors, and the circle around it on the map. */
-interface Buried {mesh:Mesh;x:number;z:number;radius:number}
+/** A mesh below the doors, the circle around it on the map, and the height of its top. */
+interface Buried {mesh:Mesh;x:number;z:number;radius:number;high:number}
 const at=new Vector3()
 function circle(mesh:Mesh){
   if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
@@ -47,7 +50,7 @@ function top(mesh:Mesh){
  * from far away, but a phone leaves out their printed parts then. */
 export function nearbyStations(sites:readonly StationSite[],phone=false,open:readonly Object3D[]=[]){
   const rows=sites.map(({root,doors,station,middle},i)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Buried[],age:REFRESH+i}))
-  const printed:Buried[]=[]
+  const printed:Omit<Buried,'high'>[]=[]
   if(phone)for(const root of open){
     root.updateMatrixWorld(false)
     root.traverse(o=>{if(o instanceof Mesh&&[o.material].flat().some(m=>'map' in m&&m.map))printed.push({mesh:o,...circle(o)})})
@@ -59,7 +62,7 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
     hidden.push(o)
   }
   /** The lowest door that leads here. A station can reach from a deep square to a street on a hill. */
-  function levelNear(row:typeof rows[number],{x,z,radius}:Omit<Buried,'mesh'>){
+  function levelNear(row:typeof rows[number],{x,z,radius}:Pick<Buried,'x'|'z'|'radius'>){
     if(!phone||!Number.isFinite(radius))return row.level
     let level=Infinity,nearest=Infinity,lowest=row.level
     for(const [dx,y,dz] of row.doors){
@@ -75,14 +78,15 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
     row.root.traverse(o=>{
       if(!(o instanceof Mesh))return
       const place=circle(o),high=top(o)
-      if(high<levelNear(row,place)-.5)row.buried.push({mesh:o,...place})
+      if(high<levelNear(row,place)-.5)row.buried.push({mesh:o,...place,high})
     })
   }
   /** The rooms with a door within `reach` metres. */
   function near(eye:Pick<Eye,'x'|'z'>,reach:number){
     return rows.filter(row=>row.doors.some(([x,,z])=>(x-eye.x)**2+(z-eye.z)**2<reach**2)).map(row=>row.root)
   }
-  function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false,sealed=false){
+  /** `around`: this draws what mirrors show to an eye in the street. None of them looks down a stairwell to its foot. */
+  function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false,sealed=false,around=false){
     const reach=phone&&!onTrack?PHONE.reach:REACH,street=phone?aboard?PHONE.aboard:PHONE.street:STREET
     // Deep in the rock only the halls of the station here can be seen, and no other needs its signs yet.
     let here:string|undefined
@@ -102,10 +106,16 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         for(const {mesh,x,z,radius} of row.buried)if(Math.hypot(x-eye.x,z-eye.z)-radius>street)hide(mesh)
       }
-      else if(near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
+      else if(around&&!onTrack&&eye.y>=row.level-1.5||near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
         // Interiors stream in and out, and lifts change floor.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         for(const {mesh} of row.buried)hide(mesh)
+      }
+      else if(!phone&&!onTrack&&eye.y>=row.level-1.5){
+        if(++row.age>=REFRESH){row.age=0;survey(row)}
+        const seen=row.level-.5-Math.max(0,eye.y-row.level+.5)*OPEN/Math.sqrt(near)
+        // Those who walk stand where the clock says, and may be on their way up.
+        for(const {mesh,high} of row.buried)if(high<seen&&mesh.frustumCulled&&!(mesh instanceof InstancedMesh&&mesh.instanceMatrix.usage===DynamicDrawUsage))hide(mesh)
       }
     }
     for(const {mesh,x,z,radius} of printed)if(Math.hypot(x-eye.x,z-eye.z)-radius>SIGNS)hide(mesh)

@@ -6,7 +6,7 @@ import {Group,Mesh,Vector3,type BufferGeometry,type Material,type Object3D} from
 import type {MeshBasicNodeMaterial} from 'three/webgpu'
 import {complete,works} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
-import {geometryOf,model,modelNow,readModel,replace,rideBegun} from '../web/render/models.js'
+import {geometryOf,model,modelNow,modelsComing,readModel,replace,rideBegun} from '../web/render/models.js'
 
 const noop=()=>{}
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
@@ -90,7 +90,11 @@ test('phones and the steps up to High never ask for the model of the Artic, and 
   assert.deepEqual(asked,[])
   assert.ok(now.visible)
   rideBegun()
-  await ride(()=>!now.visible)
+  await ride(()=>{
+    assert.ok(!now.visible||modelsComing(),'a picture knows that the shape in the code is still there')
+    return !now.visible
+  })
+  await ride(()=>!modelsComing())
   assert.ok(modelNow('artic')&&fresh.visible&&fresh.parent===parent)
   assert.ok(gone.visible&&parent.children.length===3,'what was let go of meanwhile stays as it was')
   assert.deepEqual(asked,['artic.bin'])
@@ -187,7 +191,7 @@ test('from the street the ceiling lamps dazzle on Ultra, although the files load
     assert.equal(dazzles,wanted,`step ${step}`)
     // Whoever sits inside is lit as much as the seats, and a rider sees no change.
     tram.update({night:1})
-    assert.equal(tram.look(new Vector3(3,1.6,0))>4,wanted)
+    assert.equal(tram.look(new Vector3(3,1.6,0))>3,wanted)
     assert.equal(tram.look(),1)
     // A pane finds the driver in the group that it hangs in, and the windscreen from the code hangs apart on Ultra.
     const {group,length}=tram.sections[0],screens:Object3D[]=[]

@@ -21,7 +21,7 @@ const hash=(id:string|number)=>{
 
 /** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
  * On a phone it is as near as for those that drive. */
-const closeTo=()=>initialLevel.compact?35:60,KEEP=1.1
+const closeTo=()=>initialLevel.compact?35:initialLevel.deep?110:60,KEEP=1.1
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
 
@@ -34,7 +34,7 @@ interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
-    if(type!=='parked_car')continue
+    if(type!=='parked_car'||tile.emptyBays?.has(id))continue
     const h=hash(id),shape=bodyOf(h),{w,l,axles}=coachworks[shape]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.
@@ -54,7 +54,8 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const roll=(level?0:Math.atan2(b+d-a-c,4*half))+(((h>>>11)&31)/31-.5)*.009
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
       .setPosition(x,level?y:(a+b)/2+grade*front,z)
-    if(shade){
+    // On Ultra optics/bodies.ts knows what a car hides from the road.
+    if(shade&&initialLevel.passes!==3){
       footprint(shade,at,w+.59,l+.66,.74)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
@@ -120,5 +121,5 @@ export function parkedCars(tile:Tile,shade?:Batch){
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
+  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
 }

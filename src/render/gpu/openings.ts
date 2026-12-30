@@ -1,7 +1,7 @@
 import type {Material,Plane} from 'three'
 import type {Node,NodeMaterial} from 'three/webgpu'
 import {Fn,If,abs,bool,cameraPosition,clamp,cos,cross,dFdx,dFdy,dot,float,floor,int,ivec2,max,min,mix,normalize,positionWorld,select,sin,smoothstep,sqrt,
-  buffer,uint,vec2,vec3} from 'three/tsl'
+  buffer,renderGroup,uint,vec2,vec3} from 'three/tsl'
 
 // Stations, tunnels and lifts tell where the ground, the sea and their walls give
 // way in a few lines of text: `{vec2 p=worldPos.xz-vec2(1.,2.);if(p.x>0.&&p.y<3.)discard;}`.
@@ -167,11 +167,12 @@ const chain=(e:Expr,op:string):Expr[]=>e.kind==='binary'&&e.op===op?[...chain(e.
 
 /** The station cut shares a fragment stage with detailed ground. Keep its
  * bits in a uniform buffer, four 32-bit words to each aligned row, so a
- * station does not need an extra sampled texture. */
+ * station does not need an extra sampled texture. In the group of the whole
+ * picture, or Three would send all of them again with every draw. */
 function bitTables(tables:readonly (readonly number[])[]){
   const values=tables.flat(),words=new Uint32Array(4*Math.ceil(values.length/4))
   words.set(values)
-  const rows=buffer(words,'uvec4',words.length/4) as unknown as {element(i:Node<'int'>):{element(j:Node<'int'>):Node<'uint'>}}
+  const rows=buffer(words,'uvec4',words.length/4).setGroup(renderGroup) as unknown as {element(i:Node<'int'>):{element(j:Node<'int'>):Node<'uint'>}}
   let next=0
   return tables.map(table=>{
     const start=next

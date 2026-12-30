@@ -2,18 +2,21 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,materialEmissive,output,smoothstep,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
+import {rebuilt,withBeyond} from '../../../render/gpu/beyond.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
 import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
-import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
+import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Tile} from '../../ground/spatial.js'
+import {ageOf,createFitter,shifting,type Age,type Fitter,type createUnits} from '../residential/units.js'
+import {fitOut,houseDoor,type Place} from './fitout.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -38,7 +41,10 @@ const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
  * also counts the panes of the shop, 64 m apart. */
 interface Room {x0:number;x1:number;y0:number;y1:number;width:number;code:number}
 const noRoom:Room={x0:0,x1:0,y0:0,y1:0,width:1,code:-1}
-function batch(){
+function batch(moving=false){
+  const slides:number[]=[],stands:number[]=[]
+  /** What is drawn next comes and goes with the real front of a shop: it moves back by so many metres, or vanishes. */
+  let own:{place:Place;back?:number}|undefined
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],shuts:number[]=[],rooms:number[]=[],indices:number[]=[],color=new T.Color()
   function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],shut=1,room?:Room){
     const i=pos.length/3
@@ -47,6 +53,14 @@ function batch(){
     for(let k=0;k<4;k++)rgb.push(color.r,color.g,color.b)
     uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
     shuts.push(shut,shut,shut,shut)
+    if(moving){
+      const {x,y,z}=own?.place.middle??{x:0,y:0,z:0},[ux,uz]=[b[0]-a[0],b[2]-a[2]],long=Math.hypot(ux,uz)||1,back=own?.back
+      for(const p of [a,b,c,d]){
+        stands.push(x,y,z,own?.place.reach??0)
+        if(back===undefined)slides.push(x-p[0],y-p[1],z-p[2])
+        else slides.push(uz/long*back,0,-ux/long*back)
+      }
+    }
     const {x0,x1,y0,y1,width,code}=room??noRoom
     rooms.push(x0,y0,width,code,x1,y0,width,code,x1,y1,width,code,x0,y1,width,code)
     indices.push(i,i+1,i+2,i,i+2,i+3)
@@ -57,6 +71,10 @@ function batch(){
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if(moving){
+      g.setAttribute('slide',new T.Float32BufferAttribute(slides,3))
+      g.setAttribute('stand',new T.Float32BufferAttribute(stands,4))
+    }
     if(panes){
       g.setAttribute('shuts',new T.Float32BufferAttribute(shuts,1))
       g.setAttribute('room',new T.Float32BufferAttribute(rooms,4))
@@ -70,7 +88,7 @@ function batch(){
     m.receiveShadow=true
     return m
   }
-  return {quad,mesh}
+  return {quad,mesh,with(next?:{place:Place;back?:number}){own=next}}
 }
 
 function display(kind:string,i:number,seed:number){
@@ -87,7 +105,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number}){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -139,6 +157,10 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const left=x-w/2
     const own=frontLights(row,shop),shuts=own[0][1]
     lights.push(...own)
+    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,shuts,
+      door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
+    solid.with(real&&{place:real})
+    print.with(real&&{place:real})
     panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
     // A darker stone foot continues into the paving on a sloping street.
     if(near){
@@ -154,8 +176,11 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      panel(u,y+1.52+rise/2,.10,bay-.12,2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
+      print.with(real&&{place:real,back:real.back})
+      panel(u,y+1.52+rise/2,.10,bay-(real?0:.12),2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
         {x0:bay*i+.06,x1:bay*(i+1)-.06,y0:.33,y1:2.71,width:w+NEXT*i,code})
+      // Notices stay on the inside of the glass.
+      print.with(real&&{place:real,back:.205})
       if(near){
         // Notices hang inside the glass, where somebody at the door or passing by reads them.
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
@@ -229,10 +254,15 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       continue
     }
     const sign=name.toLocaleUpperCase('fi')
+    solid.with(real&&{place:real})
     box(x,y+3.01,.26,w,.59,.22,paint)
     panel(x,y+3.27,.266,w,.029,bronze)
     panel(x,y+2.75,.266,w,.029,bronze)
+    // It stays in its place, but loses its ground to the board of the model.
+    const {ink}=atlas.label(sign,paint,food)
+    ink.with(real&&{place:real,back:0})
     text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
+    ink.with()
     if(near&&awning){
       const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
       for(let j=0;j<stripes;j++){
@@ -247,6 +277,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
       }
     }
+    solid.with()
     // A double-sided projecting blade, high enough for the pavement below. It hangs beside the board with the name, not in front of it.
     const beside=near&&w>(detailed?2.25:4)?[1,-1].map(side=>x+(address%2?side:-side)*(w/2+.14)).find(u=>u>.2&&u<length-.2&&
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
@@ -262,7 +293,14 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       }
     }
   }
+  solid.with()
+  print.with()
   for(const {x,y,label} of row.doors){
+    // The door of the house itself. Beside a tram it is a model of wood and glass in its stone frame.
+    // Where the map has a shop in its place, the plain door stands in front of the glass.
+    const real=fitter&&house&&!row.shops.some(s=>Math.abs(s.x-x)<s.width/2+.7)?houseDoor(fitter,house,(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]):undefined
+    solid.with(real&&{place:real})
+    print.with(real&&{place:real})
     box(x,y+1.22,.092,1.67,2.66,.09,iron)
     panel(x,y+1.28,.103,1.39,2.26,0xffffff,atlas.panes[8])
     if(detailed){
@@ -282,36 +320,45 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       box(x-.61,y+1.38,.143,.115,.245,.04,iron)
       for(let j=0;j<4;j++)panel(x-.61,y+1.3+j*.046,.148,.066,.015,ivory)
     }
-    box(x,y+2.37,.382,.54,.27,.28,ivory)
-    text(label,x,y+2.37,.388,.50,.23,ivory)
+    solid.with()
+    print.with()
+    box(x,y+(real?2.95:2.37),real?.2:.382,.54,.27,real?.1:.28,ivory)
+    text(label,x,y+(real?2.95:2.37),real?.206:.388,.50,.23,ivory)
   }
   const sign=streetSign(row)
   if(row.street&&sign){
-    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory)
+    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory),size=height/.55
     box(x,y,out,w+.044,height,out,iron)
     // The board shines like the letters, over its whole width.
-    panel(x,y,out+.007,w,.507,0xffffff,blank,ink)
-    text(fi,x,y+.117,out+.017,w-.064,.244,ivory)
-    text(sv,x,y-.115,out+.017,w-.064,.244,ivory)
+    panel(x,y,out+.007,w,height-.043,0xffffff,blank,ink)
+    text(fi,x,y+.117*size,out+.017,w-.064*size,.244*size,ivory)
+    text(sv,x,y-.115*size,out+.017,w-.064*size,.244*size,ivory)
   }
 }
 
-export function createFronts(data:unknown={},sky?:SkyUniforms){
+export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<typeof createUnits>){
   const atlas=makeAtlas()
-  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
+  const solid=Object.assign(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shift&&{positionNode:shift.place})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
-  const shut=number(),pane=shopPane(sheetColour,drawing.a,shut,sky)
+  const shut=number(),pane=shopPane(sheetColour,drawing.a,shut,sky,shift?.real)
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
+    if(shift)print.positionNode=shift.place
     print.colorNode=glass?pane.colour:sheetColour
     print.emissiveNode=glass?pane.glow:inkGlow
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(glass)print.maskNode=pane.there
-    else print.outputNode=inkOutput
+    if(rebuilt&&glass)print.outputNode=withBeyond
+    if(!glass){
+      print.outputNode=inkOutput
+      // On a board with a shape and paint of its own only the letters are left.
+      if(shift)print.maskNode=shift.real.lessThan(.5).or(drawing.g.greaterThan(.52))
+    }
     return steady(print)
   }
   const print=material(atlas.texture,true)
@@ -327,18 +374,19 @@ export function createFronts(data:unknown={},sky?:SkyUniforms){
     if(level>1)return null
     const walls=tile.buildings.flatMap(b=>{
       const address=addressOf(b)
-      return shopsOf(data,tile,b).map(row=>({row,address}))
+      const age=typeof b.kind==='string'?ageOf(b.kind,finite(b.year)?b.year:null):undefined,house=age&&finite(b.seed)?{age,seed:b.seed}:undefined
+      return shopsOf(data,tile,b).map(row=>({row,address,house}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const a=batch(),b=batch(),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units),b=batch(!!units),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,serif){
       const {page,...place}=labels.label(name,bg,serif)
-      const ink=pages[page]??=batch()
+      const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights)
+    for(const {row,address,house} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -364,7 +412,9 @@ export function createFronts(data:unknown={},sky?:SkyUniforms){
     })
     group.add(...meshes)
     group.userData.shops=lights
+    if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
     group.userData.dispose=()=>{
+      if(fitter)units?.drop('shops '+tile.key,fitter.units)
       for(const mesh of meshes)mesh.geometry.dispose()
       for(const sign of materials)release(sign)
     }
@@ -373,6 +423,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms){
   return {makeTile,
     update({night=0,hour=12}:{night?:number;hour?:number}){
       shut.value=closedShops(hour)
+      if(units)units.shut.value=shut.value
       intensity=.31+.55*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },

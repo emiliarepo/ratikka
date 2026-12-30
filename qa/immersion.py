@@ -141,9 +141,10 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
-  // Streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
+  // Models arrive, streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
   // shadows over many pictures, if there is a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);i++){
+  let waited=0
+  for(;waited<3000&&(waited<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
@@ -155,7 +156,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   const gl=s.gl
   if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
   const {x,y,z}=s.camera.position,r=s.display.info.render
-  return {x,y,z,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+  return {x,y,z,settled:waited<3000,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
 
 COST = """async count=>{
@@ -286,7 +287,7 @@ def main():
     parser.add_argument('--hz', type=int, default=60)
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
-    parser.add_argument('--screen', action='store_true', help='Pictures of 2560 x 1440, as a screen of that size gets them')
+    parser.add_argument('--screen', action='store_true', help='Pictures and times of 2560 x 1440, as a screen of that size gets them')
     parser.add_argument('--motion', action='store_true')
     parser.add_argument('--view', action='append', default=[], type=custom)
     parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
@@ -294,6 +295,7 @@ def main():
     parser.add_argument('--trial', action='store_true', help='Open a stage from scripts/area_bake.py that nobody has reviewed')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
+    if args.screen: args.width = 1280
     if args.against or args.motion:
         errors = []
         (motion if args.motion else cost)(args, errors)
@@ -308,7 +310,7 @@ def main():
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
-        shape = dict(width=1280, scale=2, height=720) if args.screen else dict(width=args.width)
+        shape = dict(width=args.width, scale=2, height=720) if args.screen else dict(width=args.width)
         page = open_game(browser, url, errors, phone=args.phone, level=graphics_step(quality, args.phone), **shape)
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])

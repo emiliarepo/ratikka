@@ -1,5 +1,5 @@
 import {Color,Vector3} from 'three'
-import {int,uniformArray} from 'three/tsl'
+import {int,renderGroup,uniformArray} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
@@ -15,5 +15,5 @@ export const groundColours:readonly (readonly number[])[]=groundPalette.map(v=>n
 
 // Keep the 32 swatches in uniforms. A texture here would leave no slot for the sky on WebGPU.
 const colours=Array.from({length:32},(_,i)=>new Vector3().fromArray(groundColours[i]??[0,0,0]))
-const swatches=uniformArray(colours,'vec3') as unknown as {element(i:Node<'int'>):Node<'vec3'>}
+const swatches=uniformArray(colours,'vec3').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec3'>}
 export const groundTint=(id:Node<'float'>)=>swatches.element(int(id))
