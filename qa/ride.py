@@ -46,7 +46,7 @@ RIDES = {
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
     'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
-    'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front'),
+    'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front', frost=True),
     'walk-noon': walk([94, -210], [202, -315], 13),
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
@@ -57,8 +57,8 @@ RIDES = {
     # A clear, still winter night over the sea, with ice in the air: up from the water to a tram that crosses the bridge.
     'deep-frost': glide('12-0', 3780, 13, 22.3, 'clear', 'winter', 20, [
         (0, (3880, 84, -19.2), (4060, 0, 16), 62), (8, (3900, 74, -12), (4050, 0, 10), 57),
-        (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)]),
-    'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13),
+        (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)], frost=True),
+    'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13, frost=True),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -69,6 +69,8 @@ START = """async ([v,quality])=>{
   s.resize()
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
+  // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
+  if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
@@ -104,6 +106,8 @@ START = """async ([v,quality])=>{
   let clock=0
   const sound=s.sound
   for(const name of ['update','bell','antic','crackle']){
+    // An older build does not know all of them.
+    if(!sound[name])continue
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }

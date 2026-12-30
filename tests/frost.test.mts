@@ -6,8 +6,9 @@ import {BLOCK,Band,Noise} from '../web/audio/engine/dsp.js'
 import {S,VOICE_AT} from '../web/audio/engine/packet.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Packer} from '../web/audio/pack.js'
+import {Trackbed} from '../web/core/trackbed.js'
 import {createArcs,type Runner} from '../web/life/winter/arcs.js'
-import {freeze,frost,iceIn,rime,rimeIn,temperature} from '../web/render/frost.js'
+import {Spells,freeze,frost,iceIn,rime,rimeIn,temperature} from '../web/render/frost.js'
 import {SIDE,grow} from '../web/vehicles/saloon/flowers.js'
 
 const winter={season:'winter',weather:'clear'} as const
@@ -25,6 +26,37 @@ test('The night gets colder until the sun is up',()=>{
   const at=(hour:number)=>temperature({...winter,hour})
   for(const [early,late] of [[16,19],[19,23],[23,3],[3,8]] as const)assert.ok(at(early)>at(late),`${early} ${late}`)
   assert.ok(at(13)>at(9)+5)
+})
+test('A usual winter night has no ice in the air, and one ride in four has a deep frost',()=>{
+  for(let hour=0;hour<24;hour++)for(const depth of [0,.1,.2]){
+    const air={...winter,hour,spell:{depth}},degrees=temperature(air)
+    assert.ok(degrees<-3&&degrees>-13,`${degrees} at ${hour}`)
+    assert.ok(iceIn(air)<.01,`${hour} ${depth}`)
+    assert.ok(rimeIn(air)<.6)
+  }
+  let state=3
+  const random=()=>(state=state*16807%2147483647)/2147483647,spells=new Spells(random)
+  let deep=0
+  for(let ride=0;ride<2000;ride++){
+    spells.reset()
+    const first=spells.now(false)
+    assert.equal(spells.now(false),first,'the same for the whole ride')
+    deep+=Number(first.depth===1)
+  }
+  assert.ok(deep>420&&deep<580,String(deep))
+})
+test('With the real weather the air is as cold as the station reads, until the player chooses another sky',()=>{
+  const spells=new Spells(()=>.9)
+  let outside:number|undefined
+  spells.outside=()=>outside
+  assert.equal(spells.now(true).degrees,undefined,'the station has not told yet')
+  outside=-21
+  assert.equal(spells.now(true).degrees,undefined,'nothing changes on the way')
+  spells.reset()
+  assert.equal(temperature({...winter,hour:13,spell:spells.now(true)}),-21)
+  outside=-4
+  assert.equal(spells.now(true).degrees,-21)
+  assert.equal(spells.now(false).degrees,undefined)
 })
 test('Nothing freezes in a tunnel',()=>{
   freeze({...winter,hour:3,below:1})
@@ -62,48 +94,52 @@ test('The crackle of an arc comes later and duller the further away it is',()=>{
   assert.ok(loud(5)>loud(300)*8)
 })
 
-test('A moving tram strikes arcs on a white wire, where its shoe is, and they light the street',()=>{
-  const heard:number[]=[],puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs'],group=new Group(),shoe=new Group()
+/** A track with a crossing every 40 m, and a tram at the same place in the world that passes them. */
+const crossed=new Trackbed('test',Array.from({length:500},(_,i)=>({s:i*40+20,kind:'crossing' as const})))
+const plain=new Trackbed('test'),still={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs']
+/** `trams` arcs of ten minutes: what is heard, and the light in each frame. */
+function minutes(groups:readonly Group[],{hour=5,speed=10,bed=crossed,minutes=10}:{hour?:number;speed?:number;bed?:Trackbed;minutes?:number}={}){
+  let state=5
+  const heard:number[]=[],watts:number[]=[],lamps:(readonly [number,number,number])[]=[],camera=new PerspectiveCamera()
+  const arcs=createArcs({puffs:still,bed:()=>bed,crackle:metres=>heard.push(metres)},()=>(state=state*16807%2147483647)/2147483647)
+  for(const group of groups)group.updateMatrixWorld(true)
+  for(let n=0;n<minutes*3600;n++){
+    arcs.update(n/60,1/60,hour,camera,groups.map((group,uid):Runner=>({uid,train:{group},key:'test',s:n/60*speed%2e4,speed})))
+    watts.push(arcs.lamps.reduce((sum,lamp)=>sum+lamp[4],0))
+    lamps.push(...arcs.lamps.map(([x,y,z])=>[x,y,z] as const))
+  }
+  arcs.dispose()
+  return {heard,watts,lamps}
+}
+/** A flash is a rise after a fall. */
+const flashes=(watts:readonly number[])=>watts.flatMap((now,n)=>n>1&&now>watts[n-1]!&&watts[n-1]!<=watts[n-2]!?[n]:[])
+const tram=(x:number,z:number)=>{
+  const group=new Group()
+  group.position.set(x,0,z)
+  return group
+}
+
+test('An arc needs a crossing under a frosty wire, and lights the street only on the first trams of the morning',()=>{
+  const group=tram(30,0),shoe=new Group()
   shoe.userData.shoe=2
   shoe.userData.height=5.6
   group.add(shoe)
-  group.position.set(30,4,0)
-  const runner=(speed:number):Runner[]=>[{uid:1,train:{group},speed}],camera=new PerspectiveCamera()
-  const ride=(weather:'clear'|'snow',speed:number)=>{
-    let lit=0,state=5
-    const arcs=createArcs({puffs,crackle:metres=>heard.push(metres)},()=>(state=state*16807%2147483647)/2147483647)
-    freeze({season:'winter',weather,hour:3})
-    heard.length=0
-    for(let n=0;n<6000;n++){
-      group.updateMatrixWorld(true)
-      arcs.update(n/60,1/60,camera,runner(speed))
-      for(const [x,y,z] of arcs.lamps){
-        lit++
-        assert.ok(Math.hypot(x-30,y-9.3,z-2)<.01)
-      }
-      assert.equal(arcs.mesh.visible,arcs.mesh.geometry.getAttribute('arc')!==undefined&&(arcs.mesh.geometry as unknown as {instanceCount:number}).instanceCount>0)
-    }
-    arcs.dispose()
-    return lit
-  }
-  assert.ok(ride('clear',10)>20)
-  assert.ok(heard.length>3&&heard.every(metres=>Math.abs(metres-30)<1))
-  assert.equal(ride('clear',0),0,'the shoe rests')
-  assert.equal(ride('snow',10),0,'milder air keeps the wire clean')
+  freeze({season:'winter',weather:'clear',hour:5})
+  const morning=minutes([group]),evening=minutes([group],{hour:23}),places=6000/40
+  assert.ok(morning.lamps.length>20)
+  for(const [x,y,z] of morning.lamps)assert.ok(Math.hypot(x-30,y-5.3,z-2)<.01,'where the shoe is')
+  assert.ok(morning.heard.length>evening.heard.length*2)
+  assert.ok(evening.heard.length>places*.03&&evening.heard.length<places*.12,`${evening.heard.length} of ${places}`)
+  assert.equal(evening.lamps.length,0,'a spark in the evening lights nothing')
+  assert.equal(minutes([group],{bed:plain}).heard.length,0,'nor does a wire without a crossing')
+  assert.equal(minutes([group],{speed:0}).heard.length,0,'the shoe rests')
+  freeze({season:'winter',weather:'snow',hour:5})
+  assert.equal(minutes([group]).heard.length,0,'milder air keeps the wire clean')
 })
 
 test('One hears no arc from afar that is not in the picture',()=>{
-  const puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs'],camera=new PerspectiveCamera(),group=new Group()
-  const heard=(z:number)=>{
-    let state=5,count=0
-    const arcs=createArcs({puffs,crackle(){count++}},()=>(state=state*16807%2147483647)/2147483647)
-    group.position.set(0,0,z)
-    group.updateMatrixWorld(true)
-    for(let n=0;n<6000;n++)arcs.update(n/60,1/60,camera,[{uid:1,train:{group},speed:10}])
-    arcs.dispose()
-    return count
-  }
-  freeze({season:'winter',weather:'clear',hour:3})
+  freeze({season:'winter',weather:'clear',hour:5})
+  const heard=(z:number)=>minutes([tram(0,z)]).heard.length
   assert.ok(heard(-120)>3,'ahead')
   assert.equal(heard(120),0,'behind the back')
   assert.ok(heard(20)>3,'just behind, where its light falls on the street')
@@ -127,26 +163,10 @@ test('A sheet of ice flowers has thin needles, a film around them, and no seam',
   assert.ok(seam<inside*2+SIDE,`${seam} ${inside}`)
 })
 
-test('Arcs never flash the street more than three times in a second, however many trams there are',()=>{
-  const puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs']
-  let state=11
-  const arcs=createArcs({puffs,crackle(){}},()=>(state=state*16807%2147483647)/2147483647)
-  const trams:Runner[]=Array.from({length:12},(_,uid)=>{
-    const group=new Group()
-    group.position.set(uid*20,0,10)
-    group.updateMatrixWorld(true)
-    return {uid,train:{group},speed:12,own:true}
-  })
-  const camera=new PerspectiveCamera()
+test('Arcs never flash the street more than once in a second, however many trams there are',()=>{
   freeze({season:'winter',weather:'clear',hour:3})
-  const watts:number[]=[]
-  for(let n=0;n<60*60;n++){
-    arcs.update(n/60,1/60,camera,trams)
-    watts.push(arcs.lamps.reduce((sum,lamp)=>sum+lamp[4],0))
-  }
-  arcs.dispose()
-  // A flash is a rise after a fall.
-  const flashes=watts.flatMap((now,n)=>n>1&&now>watts[n-1]!&&watts[n-1]!<=watts[n-2]!?[n]:[])
-  assert.ok(flashes.length>20)
-  for(const [k,n] of flashes.entries())assert.ok((flashes[k+3]??Infinity)-n>=60,`four flashes after ${n/60} s`)
+  const found=flashes(minutes(Array.from({length:40},(_,i)=>tram(i*6,10))).watts)
+  assert.ok(found.length>20,String(found.length))
+  // One is as much as an arc may add to what passes a window on a bridge anyway.
+  for(const [k,n] of found.entries())assert.ok((found[k+1]??Infinity)-n>=60,`two flashes after ${n/60} s`)
 })

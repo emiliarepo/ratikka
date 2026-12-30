@@ -48,7 +48,7 @@ export function menuLight(hour:number,season:Season,weather:Weather,date?:Date){
   return {season:trees,hour:start,weather:sky,light} as const
 }
 
-export interface Observation {weather:Weather;label:string;time:number;rained?:number}
+export interface Observation {weather:Weather;label:string;time:number;rained?:number;/** Degrees Celsius. */degrees?:number}
 const FRESH=2*3600e3,EVERY=30*60e3,DAMP=30*60e3,PATIENCE=6000
 // Kaisaniemi, the weather station beside the Central Railway Station.
 const station='https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature'+
@@ -67,10 +67,10 @@ export function readObservation(xml:string,now:number):Observation|null{
     latest.set(name,{time,value})
   }
   const get=(name:string)=>latest.get(name)?.value
-  const cloud=get('n_man'),code=get('wawa'),view=get('vis'),rain=get('ri_10min')??0,cold=(get('t2m')??5)<=1
+  const cloud=get('n_man'),code=get('wawa'),view=get('vis'),rain=get('ri_10min')??0,degrees=get('t2m'),cold=(degrees??5)<=1
   if(cloud===undefined&&code===undefined)return null
   const time=Math.max(...[...latest.values()].map(v=>v.time))
-  const is=(weather:Weather,label:string)=>({weather,label,time,...!cold&&rained!==undefined&&{rained}})
+  const is=(weather:Weather,label:string)=>({weather,label,time,...!cold&&rained!==undefined&&{rained},...degrees!==undefined&&{degrees}})
   // WMO table 4680, present weather from an automatic station.
   const kind=code===undefined?0:Math.floor(code/10)
   const strength=(name:string,n:number)=>n===1?'light '+name:n===3?'heavy '+name:name
@@ -102,6 +102,8 @@ export class Today{
     const age=this.now()-(this.current?.rained??-Infinity)
     return age<DAMP?Math.min(1,1-age/(2*DAMP)):0
   }
+  /** Degrees Celsius outside, if the station has told. */
+  get degrees(){return this.current?.degrees}
   /** Empty when unknown, so the menu never claims weather it has not been told about. */
   get label(){return this.current?.label??''}
   /** Asks at most every half hour. Never throws, and resolves to whether an answer arrived. */
