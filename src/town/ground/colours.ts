@@ -13,7 +13,7 @@ export const groundPalette:readonly number[]=[
 ]
 /** What decades of soles and soot leave of a colour. Beside a photograph the plain swatches are bright and blue, so Ultra mixes this in. */
 const WORN:Readonly<Record<number,readonly number[]>>={
-  6:[.6,.575,.52],10:[.6,.58,.55],11:[.56,.53,.48],13:[.56,.53,.48],19:[.68,.655,.6],22:[.7,.665,.6],23:[.88,.855,.82],25:[.54,.5,.44]
+  6:[.52,.485,.425],10:[.51,.475,.425],11:[.28,.25,.235],13:[.25,.2,.16],16:[.62,.59,.54],17:[.34,.31,.285],19:[.6,.57,.51],22:[.42,.335,.285],23:[.88,.855,.82],25:[.54,.5,.44]
 }
 /** The same colours as light. Ask once the step of the graphics is known. */
 export const groundColours=():readonly (readonly number[])[]=>
