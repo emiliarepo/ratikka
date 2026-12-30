@@ -148,7 +148,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit,laden=actor.routine==='shopping'
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
-  transform(null,0,0,0,0,0,-(actor.bank??0),h,h,h,scaleOnly)
+  // The cushion extends under the sill. Sit far enough inboard for
+  // a winter sleeve and lean into turns only as far as the panel allows.
+  const side=actor.windowSide??0,gap=actor.windowGap??Infinity
+  const byWall=sitting&&side!==0&&gap<.4
+  // On a double seat leave the next passenger room too. The inside
+  // seat of a pair is at least half a metre from the wall.
+  const room=byWall?Math.max(.269,h*(.265+.14*(look.girth-1))):gap>=.5?.7:0
+  const inset=-side*Math.max(0,room-gap)
+  transform(null,inset,0,0,0,0,-(actor.bank??0),h,h,h,scaleOnly)
   const gait=footing?.phase??(distance*(cycling?-2.1:4.48/h)+beat)
   const run=footing?.run??0
   const stride=footing?.effort??(walking?Math.min(1,Math.abs(speed)):0)
@@ -167,7 +175,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const resting=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
-  const turned=(footing?.lean??0)+aside/h
+  const swayRoom=byWall?Math.max(0,gap-room)*.6:Infinity
+  const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
+    byWall&&aside*side>swayRoom?side*swayRoom:aside
+  const turned=(footing?.lean??0)+swayAtSeat/h
   const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
@@ -197,7 +208,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const stroke=rolling?push:0
   // Some passengers sit forward to read. Others lean back and watch
   // through the window. Keep shoulders and heads on different rhythms.
-  const seated=sitting&&look.legs!==undefined&&actor.windowSide!==undefined
+  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
+  const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
   const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
@@ -212,23 +224,24 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Some read their phone on the way.
   const calm=sitting?1:walking&&!run&&a%11===3?1:idle
   const still=!hands&&!gaze&&!grip&&calm>0
-  const companion=fit&&seated&&still?actor.beside:undefined
+  const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
   const pair=companion?seed(Math.min(id,companion.id)+317):0
   const chat=companion&&pair%3===0?companion:undefined
-  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||b%3===1&&!actor.mate))
+  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||!sitting&&b%3===1&&!actor.mate))
   // The reader lowers the phone as the tram catches their eye. Between
   // glances the thumb moves in short strokes with a pause to read.
   const reading=fit&&texting?calm*(1-(heed?.[2]??0)):0
   const scroll=reading?reading*ease(3*Math.sin(time*(2.5+.35*own)+beat)-1.9):0
   // One in a dozen of those who are alone is on the phone.
   const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
-  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
-  const free=.05*Math.cos(time+beat)-.05+chin+(seated?.07+.19*(own-.5)-lean*.68:sitting||cycling?0:-lean*.7)-.13*air.wet-.04*air.cold,around=lerp(seated?.31:.16,fit?.22:.41,idle)*glance
+  const free=rider?.085*(own-.5)+.035*sway-lean:
+    .05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold
+  const around=lerp(seated?.31:.16,fit?.22:.41,idle)*glance
   const quiet=fit&&rider&&still&&!texting&&!chat
-  const doze=quiet&&b%7===2?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
+  const doze=quiet&&actor.drowsy?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
   const outside=quiet?ease(1.7*Math.sin(time*(.31+.085*other)+beat)+.34)*(1-doze):Number(b%3===0&&!chat)
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
@@ -241,11 +254,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   }
   if(doze){nod-=.48*doze;turn*=1-doze}
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
+  // A quiet breath and small changes of focus continue between looks,
+  // even when a waiting passenger watches one point down the track.
+  if(fit&&(rest||rider)&&!actor.driving&&!doze){
+    turn+=.043*Math.sin(time*(1.9+.43*other)+beat)
+    nod+=.018*sway
+  }
   const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
-  transform(torso,0,headPivot[1]-HIP-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
-  transform(torso,0,.505,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
+  const drop=fit?.035*ease((17-look.age)/7.5):0
+  transform(torso,0,headPivot[1]-HIP-hunch*.6-drop,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
+  transform(torso,0,.505-drop*.5,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
   put(out,at,bones.torso,torso,0,HIP,0)
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
@@ -255,7 +275,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
-  transform(head,0,eyeY-(texting?.0021*(fit?reading:calm):0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  const lowered=texting?(fit?reading:calm):rider?ease((-nod-lean-.05)/.19):0
+  transform(head,0,eyeY-.0021*lowered,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
@@ -377,7 +398,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
       bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.018).applyMatrix4(thigh[i])
-      goal=[bar.x,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
+      goal=[bar.x-inset,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
@@ -429,9 +450,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
     }
     if(goal){
+      if(byWall&&s===side)elbowOut=.025
+      if(aid==='chair'&&actor.aboard){elbowOut=.02;elbowBack=1}
       if(share<1){
         const e=fore[i].elements
-        const fx=-e[4]*.318+e[12],fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
+        const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
       reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack)

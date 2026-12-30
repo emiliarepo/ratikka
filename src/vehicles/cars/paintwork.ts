@@ -102,9 +102,10 @@ function lacquer(parked:boolean){
   paint.side=T.DoubleSide
   paint.positionNode=Fn(()=>{
     const {occupant:person,window,metal,white,lit,code,dye,colour,roughness}=swatch()
-    occupant.assign(person)
     marks.assign(code)
     sheet.assign(attribute<'vec2'>('uv','vec2'))
+    // A separate head uses many skin and hair colours, all inside the glass.
+    occupant.assign(initialLevel.deep&&!parked?max(person,step(sheet.x,-1.5)):person)
     // The instance has already taken its place in the city here, so go by the shape itself.
     spot.assign(vec4(positionGeometry,normalGeometry.y))
     coat.assign(colour)

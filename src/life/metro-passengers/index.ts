@@ -1,4 +1,4 @@
-import {passengerLoad} from '../../vehicles/saloon/layout.js'
+import {lining,passengerLoad} from '../../vehicles/saloon/layout.js'
 import {classicRows} from '../../vehicles/metro-classic/geometry.js'
 import {stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
 import type { Aboard } from '../../core/balance.js';
@@ -22,9 +22,11 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock,load:n
   function seat(bay: number, side: number, row: number, aisle = false) {
     const classic=rows?.[(bay>0?8:2)+(row<0?row+3:row+2)]
     const dir = classic?-sign*classic.dir:Math.sign(row);
+    const x = side * (aisle ? .773 : 1.12);
     people.push({
       id: hash(own + people.length),
-      x: side * (aisle ? .773 : 1.12),
+      x,
+      windowGap: lining[stock] - Math.abs(x),
       y: 0,
       z: classic?sign*classic.z-middle:bay * 3.5 + dir * (0.42 + (Math.abs(row) - 1) * 0.83),
       yaw: dir > 0 ? 0 : Math.PI,
