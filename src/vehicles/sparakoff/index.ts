@@ -14,6 +14,7 @@ import {
   type Point,
 } from "./kit.js";
 import { dials } from "../desk/dials.js";
+import { wheel } from "../wheel.js";
 import { cabPlace, pubCab, pubPanel } from "./console.js";
 import { saloon } from "./inside.js";
 import type { Service, Vehicle } from "../artic/index.js";
@@ -526,14 +527,7 @@ export function createTram({
     for (const j of sides) {
       const z = s * 3.59 + j * 0.839;
       for (const t of sides) {
-        rod(
-          steel,
-          [t * 0.443, 0.325, z],
-          [t * 0.557, 0.325, z],
-          0.325,
-          "paint",
-          low ? 10 : 24,
-        );
+        wheel(kit, t, 0.325, z, low);
         if (low) continue;
         rod(steel, [t * 0.81, 0.322, z], [t * 0.976, 0.322, z], 0.121);
         box(steel, 0.91 * t, 0.378, z, 0.128, 0.198, 0.355);

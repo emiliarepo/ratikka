@@ -61,19 +61,28 @@ test('street rails close both shoulders against the crown and walls on a graded 
   for(const sign of [-1,1]){
     for(const p of [a,b]){
       const corners=(m:Batch,r:number,y:number)=>{
-        const [x,h,z]=xyz(p,sign*r,y)
+        const [x,h,z]=xyz(p,sign*r,y-.018)
         let count=0
         for(let i=0;i<m.p.length;i+=3){
           if(m.p[i]===x&&m.p[i+1]===h&&m.p[i+2]===z)count++
         }
         return count
       }
-      assert.equal(corners(street,.413,-.013),2)
-      assert.equal(corners(street,.612,-.011),2)
+      assert.equal(corners(street,.429,-.013),2)
+      assert.equal(corners(street,.594,-.011),2)
       for(const r of [.510,.559])assert.equal(corners(street,r,.001),2)
     }
   }
   assert.equal(street.i.length,2*5*6)
+})
+
+test('a rail lies in the street: its head is a finger above the paving and its sides are below it',()=>{
+  const paving=-.035,street=new Batch()
+  railPair(street,linePose(0,0,0,0),linePose(1,0,0,0),0,1)
+  const heights=Array.from({length:street.p.length/3},(_,i)=>street.p[i*3+1]),crown=Math.max(...heights)
+  assert.ok(crown-paving>.01&&crown-paving<.022,`${crown-paving}`)
+  const shoulders=heights.filter(h=>h<crown-.008&&h>paving-.02)
+  assert.ok(shoulders.length&&shoulders.every(h=>h-paving<.007))
 })
 
 test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
