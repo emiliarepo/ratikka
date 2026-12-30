@@ -22,7 +22,7 @@ export function threads(grains:Grains,p:V2,pixel:F){
 function drips(grains:Grains,p:V2,down:F,pixel:F){
   const edge=p.y.add(down).mul(2.7).toVar(),along=p.x.add(grains(p.mul(vec2(.9,1.7))).x.sub(.5).mul(.035)).toVar()
   const thin=grains(vec2(along.mul(19),edge)).toVar(),wide=grains(vec2(along.mul(2.9),edge.add(31))).toVar()
-  const there=over(thin.x.mul(.6).add(wide.x.mul(.4)),.5,softness(pixel,19)),long=wide.y.mul(wide.y).mul(2.9).add(.14)
+  const there=over(thin.x.mul(.6).add(wide.x.mul(.4)),.5,softness(pixel,19)),long=wide.y.mul(wide.y).mul(1.5).add(.1)
   // Iron in the wall rusts, and lime comes out of a joint.
   const rare=over(wide.z.mul(.7).add(thin.z.mul(.3)),.71,softness(pixel,19))
   return {soot:there.mul(exp(down.div(long).negate())),rust:rare.mul(exp(down.mul(-1.3))).mul(smoothstep(.02,.1,down))}
@@ -82,12 +82,12 @@ export function soiled(wall:V3,{p,pixel,grains,worn,foot,down,gush,pipe,share}:P
     If(down.lessThan(9),()=>{
       const {soot,rust}=drips(grains,p,down,pixel),lee=exp(down.mul(-9)).mul(.4)
       const heavy=gush.mul(worn.mul(.7).add(.45)).mul(share).toVar()
-      out.mulAssign(mix(vec3(1),vec3(.3,.285,.265),max(soot.mul(.86),lee).mul(heavy).min(.8)))
+      out.mulAssign(mix(vec3(1),vec3(.3,.285,.265),max(soot.mul(.5),lee).mul(heavy).min(.8)))
       out.mulAssign(mix(vec3(1),vec3(.72,.43,.24),rust.mul(heavy).mul(.6)))
     })
     If(abs(pipe).lessThan(.75),()=>{
       const {soot,rust}=leaks(grains,p,pipe,foot,pixel),old=worn.mul(.6).add(.5).mul(share)
-      out.mulAssign(mix(vec3(1),vec3(.34,.325,.3),soot.mul(.72).mul(old)))
+      out.mulAssign(mix(vec3(1),vec3(.34,.325,.3),soot.mul(.5).mul(old)))
       out.mulAssign(mix(vec3(1),vec3(.74,.45,.26),rust.mul(.6).mul(old)))
     })
     If(foot.lessThan(2.2),()=>{

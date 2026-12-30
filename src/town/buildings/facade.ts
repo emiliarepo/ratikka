@@ -383,8 +383,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const quarry=aged?select(hash(vec2(seed,19)).lessThan(.42),vec3(...RED).mul(SAWN*1.1),select(hash(vec2(seed,19)).lessThan(.8),vec3(...GREY).mul(SAWN*1.25),vec3(...GREY).mul(SAWN*.7))).toVar()
       :deep?select(hash(vec2(seed,19)).lessThan(.42),vec3(.35,.25,.2),select(hash(vec2(seed,19)).lessThan(.8),vec3(.33,.3,.263),vec3(.2,.184,.165))).toVar():vec3(0)
     /** Lays cut granite over `share` of the wall. */
-    function lay(size:V2,half:number,dressed:Number,share:F,tint:V3=quarry){
-      const bond=ashlar(metres,size,half,metre),own=hash(bond.stone.add(seed)).toVar()
+    function lay(size:V2,half:number,dressed:Number,share:F,tint:V3=quarry,whole=false){
+      // The joints of a `whole` face are cut afterwards.
+      const bond=whole?{shade:float(0),lean:vec2(0)}:ashlar(metres,size,half,metre),own='stone' in bond?hash(bond.stone.add(seed)).toVar():float(.5)
       const stone=granite(grit,metres.add(own.mul(7)),max(metre.x,metre.y),typeof dressed==='number'?float(dressed):dressed)
       wall.assign(mix(wall,tint.mul(own.mul(.3).add(.85)).mul(stone.paint).mul(one.sub(bond.shade.mul(.55))),share))
       relief.assign(mix(relief,stone.lean.mul(one.sub(bond.shade)).add(bond.lean.mul(.62)).add(vec2(own.sub(.5),fract(own.mul(9)).sub(.5)).mul(.03)),share))
@@ -593,7 +594,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }).ElseIf(wood.and(scanned.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
         wall.mulAssign(one.sub(close.mul(.21).mul(line(abs(fract(wp.x.mul(12)).sub(.5)),.05,dd.x.mul(5)))))
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
-        if(aged)If(brick.not().and(occupied.not()).and(nearby.greaterThan(0)).and(offset.greaterThan(0)),()=>{blocks()})
+        if(aged)If(brick.not().and(occupied.not()).and(nearby.greaterThan(0)).and(offset.greaterThan(0)),()=>{blocks(ground.and(historic.or(civic)),one)})
         else if(deep)If(ground.and(historic.or(civic)).and(brick.not()).and(occupied.not()).and(nearby.greaterThan(0)),()=>{
           // The render of the street floor is drawn into blocks while it is soft.
           const bond=ashlar(metres,vec2(1.05,.42),.011,metre),share=nearby.mul(one.sub(base)).toVar(),own=hash(bond.stone.add(seed)).sub(.5)
@@ -631,15 +632,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       })
       /** The street floor of an old house is drawn into blocks with deep joints, which stand in a fan over every window. Above it only the corners
        * have such stones, long and short by turns. The courses divide a storey evenly, so that they meet the ledge above. */
-      function blocks(){
+      function blocks(street:Yes,much:F,uneven=.07){
         const courses=max(5,floor(size.y.div(.44).add(.5))).toVar(),tall=size.y.div(courses).toVar(),row=floor(y.mul(courses)).toVar(),upFrom=fract(y.mul(courses)).mul(tall).toVar()
-        const street=ground.and(historic.or(civic)).toVar(),share=float(0).toVar(),beds=float(0).toVar(),lot=float(0).toVar(),off=vec2(9).toVar()
+        const share=float(0).toVar(),beds=float(0).toVar(),lot=float(0).toVar(),off=vec2(9).toVar()
         const bed=upFrom.sub(select(upFrom.greaterThan(tall.mul(.5)),tall,0)).toVar()
         If(street,()=>{
           const pieces=max(2,floor(size.x.div(1.02).add(.5))).toVar(),along=uv.x.mul(pieces).add(fract(row.mul(.5))).toVar(),long=size.x.div(pieces)
           off.assign(vec2(fract(along.add(.5)).sub(.5).mul(long),bed))
           lot.assign(hash(vec2(floor(along).add(cell.x.mul(pieces)),row.add(seed))))
-          share.assign(nearby.mul(one.sub(base)))
+          share.assign(nearby.mul(one.sub(base)).mul(much))
           // Stones that lean towards each other carry the wall over an opening.
           const bay=openingAt(table,offset.add(int(cell.x.clamp(0,field.w.sub(1))).mul(int(floorNo.add(.5)))).add(int(cell.y))).toVar()
           const above=y.sub(bay.z).mul(size.y).toVar(),wide=bay.x.mul(size.x).toVar(),high=tall.mul(1.5).toVar(),spread=above.mul(.42).add(wide).toVar(),aside=uv.x.sub(.5).mul(size.x).toVar()
@@ -664,7 +665,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         If(share.greaterThan(0),()=>{
           const lie=groove(off.y,.017,.03,ray.y,metre.y),post=groove(off.x,.015,.03,ray.x,metre.x)
           beds.assign(max(lie.open,post.open))
-          wall.mulAssign(mix(1,lot.sub(.5).mul(.07).add(1).mul(one.sub(beds.mul(.46))),share))
+          wall.mulAssign(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(.46))),share))
           sunShare.mulAssign(one.sub(max(lie.dark,post.dark).mul(inSun).mul(share).mul(.95)))
           relief.addAssign(vec2(post.lean,lie.lean).mul(.95).mul(share))
         })
@@ -751,7 +752,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const coping=float(1).toVar()
           If(funz.or(old),()=>{coping.assign(max(1,floor(min(end(int(0)),end(bays.sub(int(1)))).add(.64)).add(1)))})
           If(funz.and(brick.not()).and(occupied.not()).and(wp.y.lessThan(coping.add(.04))),()=>{
-            lay(vec2(1.18,.54),.005,.3,smoothstep(0,.04,coping.sub(wp.y)).mul(nearby).mul(one.sub(base)),mix(quarry,wall.mul(.7),.5))
+            const clad=smoothstep(0,.04,coping.sub(wp.y)).toVar()
+            lay(vec2(1.18,.54),.005,aged?.6:.3,clad.mul(nearby).mul(one.sub(base)),mix(quarry,wall.mul(.7),aged?.22:.5),aged)
+            if(aged)If(nearby.greaterThan(0),()=>{blocks(held(float(1)).greaterThan(0),clad,.24)})
             ledge(coping.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
           })
           // Rendered functionalist fronts have a plain upper wall.
