@@ -28,11 +28,11 @@ function sampleStops(stops:readonly (readonly [number,number,number,number])[],t
 
 // Repeatable metre-scale surface grain built directly into RGBA DataTextures
 // (avoiding 2D canvas getImageData and WebKit canvas backing-store limits).
-export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
+export function texture(kind:'glow'|'fins'|'grain'|'pave'|'stone') {
   const size=512
-  // These three change along one side only, so one row or column of pixels says it all.
-  const wide=kind==='wash'?1:size, high=kind==='glow'||kind==='fins'?1:size
-  const data=new Uint8Array(wide*high*4)
+  // These two change along one side only, so one row of pixels says it all.
+  const high=kind==='glow'||kind==='fins'?1:size
+  const data=new Uint8Array(size*high*4)
   let seed=34140075
   function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
   if(kind==='glow'){
@@ -42,12 +42,6 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
       const [,r,g,b]=sampleStops(stops,x/(size-1))
       // Warm white, as the strip in the rail.
       data.set([clampByte(r),clampByte(g*.91),clampByte(b*.76),255],x*4)
-    }
-  } else if(kind==='wash'){
-    const stops=[[0,52,52,52],[.16,132,132,132],[.27,255,255,255],[.52,237,237,237],[.8,160,160,160],[1,84,84,84]] as const
-    for(let y=0;y<size;y++){
-      const [,r,g,b]=sampleStops(stops,(size-1-y)/(size-1))
-      data.set([clampByte(r),clampByte(g),clampByte(b),255],y*4)
     }
   } else if(kind==='fins'){
     const stops=[[0,0x93,0x97,0x99],[.55,0xac,0xb0,0xb3],[.62,255,255,255],[1,0xee,0xee,0xee]] as const
@@ -81,7 +75,7 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
       data[i+2]=clampByte(data[i+2]+noise)
     }
   }
-  const map=new DataTexture(data,wide,high,RGBAFormat)
+  const map=new DataTexture(data,size,high,RGBAFormat)
   map.flipY=true
   map.generateMipmaps=true
   map.minFilter=LinearMipmapLinearFilter
@@ -106,7 +100,7 @@ const THIN=.25
 const between=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 const thin=(a:Point,b:Point,c:Point,d:Point)=>Math.min(Math.max(between(a,b),between(c,d)),Math.max(between(b,c),between(d,a)))<THIN
 
-export function batch(name:string,group:Group,materials:Record<Part,Material>,origin:Point) {
+export function batch(name:string,group:Group,materials:Record<Part,Material>) {
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
     if(key==='plain'&&thin(a,b,c,d))key='fine'
@@ -121,8 +115,6 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
       const strip=lane==='track'?1:lane==='cycle'?2:lane==='walk'||lane==='divider'?3:0
       for(const d of light||[6,6,6,6])lit.push(d/6,strip)
     }
-    if(key==='tower')for(const [x,y,z] of [a,b,c,d])
-      tex.push(.5,Math.min(.995,Math.max(.005,(y+.39*(x-origin[0])+.27*(z-origin[2]))/136)))
     tint.set(color)
     rgb.push(clampByte(tint.r*255),clampByte(tint.g*255),clampByte(tint.b*255))
   }
