@@ -55,8 +55,8 @@ export function surface(){
   const fleck=mx_noise_float(select(haired,lock(.0007,20),pigment)).toVar()
 
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
-  const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
-  const deep=cloth.mul(1).add(denim.mul(.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
+  const width=float(close?74:118).mul(cloth).add(denim.mul(close?74:104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
+  const deep=cloth.mul(close?.56:1).add(denim.mul(close?.59:.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
   // Inside a bent elbow, knee or hip cloth bunches up, and on the other side it is pulled flat. Legs bend back, all else forward.
   const inside=smoothstep(-.04,.04,at.z.mul(select(at.y.lessThan(.8),float(1),float(-1))))
   const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(mix(-.72,1.1,inside)).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
@@ -120,7 +120,7 @@ export function surface(){
   return {
     tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,

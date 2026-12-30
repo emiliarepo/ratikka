@@ -35,8 +35,6 @@ export const opticsUniforms=()=>({
   distantTexel:number(),
   /** Does rain or snow fall over the picture? */
   over:number(),
-  /** Does the sea smoke? */
-  smoky:number(),
   /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
   turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
@@ -68,7 +66,7 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,frosty=false,cells?:Cells){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
   const spill=picture('spill'),halo=createHalo(space,sky,u)
@@ -446,7 +444,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
   // The rebuilt picture holds the metres in its fourth channel.
   const open=around?.open??one
-  const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole',surrounded=false)=>Fn(()=>{
+  const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole',surrounded=false,icy=false)=>Fn(()=>{
     const z=(part==='lens'?abs(look(image,place).a):rangeAt(place)).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar(),c=vec3(0).toVar(),fx=vec3(0).toVar()
     if(part!=='light')If(film.greaterThan(0).and(aboard),()=>{
@@ -533,7 +531,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
-    if(frosty)If(u.smoky.greaterThan(0),()=>{
+    // Other air has a shader without all this, as even a branch that is never taken makes it slower.
+    if(icy){
       // Smoke that ends at a pier must not bleed over it, so take the looks that went as far as this one.
       const smoke=picture('smoke'),size=sizes.smoke,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
       // The mean of exactly three by three points, which their pattern fills.
@@ -545,8 +544,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       sum.divAssign(total)
       c.assign(c.mul(sum.a).add(sum.rgb))
-    })
-    if(frosty)If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
+      If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
+    }
     }
     const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
     if(part==='light'){

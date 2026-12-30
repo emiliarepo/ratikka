@@ -917,7 +917,9 @@ export function createGround(u:GroundUniforms){
     })
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
-    wet.assign(one.sub(smoothstep(.21,.89,world.y)))
+    wet.assign(one.sub(smoothstep(.21,.89,world.y)).mul(one.sub(painter.lies)))
+    lies.assign(max(lies,painter.lies))
+    look.ice.assign(max(look.ice,painter.ice))
     If(rocky.greaterThan(.5).and(world.y.lessThan(.83)),()=>{
       const pool=one.sub(smoothstep(.22,.62,world.y.add(speck.mul(.11)).sub(mineral.r.mul(.18))))
       albedo.assign(mix(albedo,albedo.mul(vec3(.44,.55,.31)),pool.mul(one.sub(snow))))
