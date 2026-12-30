@@ -13,7 +13,7 @@ import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
-import {HOME,SHOP,SKYLIT,SUNLIT,facing,grime,lampShare,lean,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
+import {BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
@@ -95,7 +95,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const thrownFor=()=>vec3(hash(address.add(53)),hash(address.add(27)),hash(address)).toVar()
   const tenant=()=>{
     const dice=thrownFor(),glassID=dice.z,night=lampShare(u,HOME).mul(u.shutter).toVar()
-    return {dice,night,on:select(office,occupied(glassID,u.awake.y),burning(glassID,night,u.awake.x)).toVar()}
+    return {dice,night:roomLamp(u).mul(u.shutter).toVar(),on:select(office,occupied(glassID,u.awake.y),burning(glassID,night,u.awake.x)).toVar()}
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
@@ -200,7 +200,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
 
   // The sun is in the room when it is on the middle of the window.
-  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(SUNLIT)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  const sunIn=property('float','roomSun')
+  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunIn)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))
@@ -208,7 +209,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   room.colorNode=Fn(()=>{
     const {slope}=across(),{dice,night,on}=tenant(),metres=vec2(at.x.sub(.5).mul(grown.x).mul(2),at.y.mul(grown.y)).toVar(),size=fwidth(metres)
-    const view=homeRoom({at:metres,size:vec2(grown.x.mul(2),grown.y),slope,own:dice,office,time:u.t,pixel:max(size.x,size.y)})
+    const view=homeRoom({at:metres,size:vec2(grown.x.mul(2),grown.y),slope,own:dice,office,time:u.t,pixel:max(size.x,size.y),
+      sun:vec3(dot(u.sunDir,vec3(n.z,0,n.x.negate())),u.sunDir.y,dot(u.sunDir,n))})
+    sunIn.assign(view.sunny.add(BOUNCED))
     const day=view.day.mul(roomShare(u)).toVar()
     shining.assign(day.mul(throughGlass(u.skyMid)).mul(SKYLIT).add(view.lamps.mul(night).mul(on)))
     return day

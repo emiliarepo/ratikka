@@ -18,9 +18,9 @@ import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {darkened,soaked} from '../../render/rain/walls.js'
 import {ashlar,concrete,cut,evening,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
-import {CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
+import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
-import {clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
+import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
 
@@ -345,7 +345,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // A repair follows one lift of the scaffold and ends at a bay.
           const lift=vec2(wp.x.mul(.5),wp.y.add(.07)).add(wash.mul(.05)),patch=smoothstep(.76,.8,hash(floor(lift).add(seed))).mul(worn)
           const tone=mix(vec3(1),vec3(luminance(lime.rgb)).div(MEAN),scanned.mul(.7)).mul(patch.mul(.1).add(1))
-          wear({paint:face.paint.mul(tone),lean:face.lean.add(scanSlope(float(PLASTER),at,a,b).mul(scanned).mul(.75)),rough:face.rough},1)
+          wear({paint:face.paint.mul(tone),lean:face.lean.add(scanSlope(float(PLASTER),at,a,b).mul(scanned).mul(aged?.35:.75)),rough:face.rough},1)
         })
         const foot=rise.mul(3.2).toVar()
         If(foot.lessThan(2.6).and(office.or(wood).not()).and(dist.lessThan(70)),()=>{
@@ -1042,6 +1042,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
             const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+            if(aged)If(shop.not(),()=>{
+              const seen=roomLamp(u).mul(u.shutter).toVar()
+              lit.mulAssign(seen.div(lamplit.max(.0001)))
+              lamplit.assign(seen)
+            })
             const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
               own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
             const drape=(deep?mix(hung.share,.24,far):hung.share).toVar(),cloth=hung.paint.toVar()
@@ -1052,9 +1057,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const {colour,power}=homeLight(vec3(tint,room,glassID),office)
               warmth.assign(colour)
               lit.assign(power.mul(lamplit).mul(on).mul(.62))
-              drape.assign(mix(clothOver({...frames,at:frames.at.sub(ang.mul(.245)),own:vec3(tint,room,glassID),pixel:fine}),.24,far))
-              const white=room.lessThan(.14).or(room.greaterThan(.7).and(glassID.lessThan(.8)))
-              cloth.assign(mix(mix(dyeOf(glassID),vec3(.4,.41,.42),step(.7,room)),vec3(...CLOTHS[0]),select(white,1,0)))
+              drape.assign(mix(clothOver({...frames,at:frames.at.sub(ang.mul(.245)),own:vec3(tint,room,glassID),office,pixel:fine}),.24,far))
+              const blind=room.greaterThan(BLINDS).or(office).toVar(),white=select(blind,glassID.lessThan(.8),room.lessThan(.14))
+              cloth.assign(mix(mix(dyeOf(glassID),vec3(.4,.41,.42),select(blind,1,0)),vec3(...CLOTHS[0]),select(white,1,0)))
             })
             // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
             const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
@@ -1069,15 +1074,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
             })
             // The daylight that comes back out of the room.
-            const deepDay=joined&&vec3(0).toVar()
-            if(joined&&frames&&deepDay)If(joined,()=>{
+            const deepDay=joined&&vec3(0).toVar(),sunIn=joined&&float(SUNLIT).toVar()
+            if(joined&&frames&&deepDay&&sunIn)If(joined,()=>{
               inside.assign(vec3(0))
               deepDay.assign(vec3(.027))
               const near=smoothstep(66,92,dist).oneMinus().toVar()
               If(near.greaterThan(0).and(inner.mul(pane).greaterThan(.01)),()=>{
                 const own=vec3(tint,room,glassID),spot=frames.at.sub(ang.mul(.47)).toVar(),pixel=max(metre.x,metre.y)
-                const view=homeRoom({at:spot,size:vec2(frames.half.mul(2),frames.high),slope:ang,own,office,time:u.t,pixel}),beside=nicheOver(spot,frames.half,frames.high,pixel).toVar()
+                const view=homeRoom({at:spot,size:vec2(frames.half.mul(2),frames.high),slope:ang,own,office,time:u.t,pixel,
+                  sun:vec3(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y,dot(sunDir,n))}),beside=nicheOver(spot,frames.half,frames.high,pixel).toVar()
                 deepDay.assign(mix(deepDay,mix(view.day,vec3(.05),beside),near))
+                sunIn.assign(mix(SUNLIT,view.sunny.add(BOUNCED),near))
                 lamps.assign(mix(lamps,mix(view.lamps.mul(lamplit).mul(on),warmth.mul(lit).mul(vec3(.62,.6,.55)).mul(1.37),beside),near))
               })
               deepDay.mulAssign(roomShare(u))
@@ -1199,10 +1206,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
             })
             // Cloth hangs so deep that the sun reaches it only where the opening lets it in, and both panes keep a fifth of it.
-            if(joined)If(joined,()=>{
+            if(joined&&sunIn)If(joined,()=>{
               const from=inset.sub(ang.mul(.115).div(size)).add(ray.mul(.245).div(size)).toVar()
               const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),level.sub(from.y))))
-              sunShare.mulAssign(mix(1,mix(SUNLIT,open.mul(4.2),drape),aperture))
+              sunShare.mulAssign(mix(1,mix(sunIn,open.mul(4.2),drape),aperture))
             })
             if(!rooms){
               const under=sill.sub(y).mul(size.y)

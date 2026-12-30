@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {abs,float,max,min,mix,select,sign,smoothstep,sqrt,step,vec2,vec3} from 'three/tsl'
+import {abs,bool,float,max,min,mix,select,sign,smoothstep,sqrt,step,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -76,15 +76,18 @@ interface Cloth {
   half:F;high:F
   /** The dice of the window: tint, room and glass. */
   own:V3
+  office?:Node<'bool'>
   pixel:V2
 }
-/** What hangs in a home: how much of the pixel it covers. Two lengths of cloth hang down or are tied back, or a blind is let down some way. */
-export function clothOver({at,half,high,own:{x:tint,y:room},pixel}:Cloth){
+/** Which windows have curtains and which a blind, by the die of the room. An office has no curtains. */
+export const CURTAINS=.46,BLINDS=.7,OFFICE_BLINDS=.5
+/** What hangs in a room: how much of the pixel it covers. Two lengths of cloth hang down or are tied back, or a blind is let down some way. */
+export function clothOver({at,half,high,own:{x:tint,y:room},office=bool(false),pixel}:Cloth){
   const fall=one.sub(at.y.div(max(.1,high))).clamp(0,1).toVar()
   const tied=mix(.197,.743,smoothstep(0,.6,fall)),inner=select(tint.greaterThan(.5),tied,fall.mul(-.06).add(.48)).mul(half)
   const sides=smoothstep(pixel.x.negate(),pixel.x,abs(at.x).sub(inner))
   const hem=max(0,tint.sub(.3)).mul(1.3).min(.95).mul(high),blind=smoothstep(pixel.y.negate(),pixel.y,at.y.sub(hem))
-  return select(room.lessThan(.46),sides,select(room.greaterThan(.7),blind,0)) as unknown as F
+  return select(room.lessThan(CURTAINS).and(office.not()),sides,select(room.greaterThan(select(office,OFFICE_BLINDS,BLINDS)),blind,0)) as unknown as F
 }
 /** The niche behind the window, between its glass and the room: how much of the pixel shows its sides. */
 export const nicheOver=(at:V2,half:F,high:F,pixel:F)=>smoothstep(pixel.negate(),pixel,max(abs(at.x).sub(half),max(at.y.negate(),at.y.sub(high))))
