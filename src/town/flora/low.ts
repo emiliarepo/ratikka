@@ -252,7 +252,8 @@ export function createLow(u:FloraUniforms){
         const away=Math.hypot(Math.max(0,Math.abs(eye.x-middle.center.x)-6),Math.max(0,Math.abs(eye.z-middle.center.z)-6))
         for(const [mesh,n,small] of own){
           mesh.visible=away<(small?WEEDS:REACH)
-          mesh.geometry.instanceCount=Math.min(n,Math.ceil(n*thin(away)*1.18)+1)
+          // In eighths, as every change makes the renderer record this part of the city again.
+          mesh.geometry.instanceCount=Math.ceil(n*Math.min(1,Math.ceil(thin(away)*1.18*8)/8))
         }
       },
       dispose(){

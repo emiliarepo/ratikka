@@ -34,7 +34,9 @@ function plant(id:number,form:number,{position,normal,grain,rings}:Timber){
 }
 /** A tree near, further, far, and as it throws its shadow. If no worker has grown it yet, that happens here and now. */
 export const bareTree=(id:number,form=0)=>grown.get(nameOf(id,form))??plant(id,form,growTree(id,form))
-export const isGrown=(id:number,form:number)=>grown.has(nameOf(id,form))
+export const isGrown=(id:number,form=0)=>grown.has(nameOf(id,form))
+/** How many trees stand so far. */
+export const grownTrees=()=>grown.size
 
 /** Grow trees beside the picture, in this order, and tell of each. */
 export function growAll(trees:readonly (readonly [id:number,form:number])[],tell:(id:number,form:number)=>void){
@@ -50,18 +52,29 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],tell
     }
   }
   if(typeof Worker==='undefined')return void here()
-  const worker=new Worker(new URL('./grow-worker.js',import.meta.url),{type:'module',name:'RC trees'})
-  let waits=left.length
-  worker.onmessage=({data:{id,form,tree}}:MessageEvent<Grown>)=>{
-    if(!isGrown(id,form))plant(id,form,tree)
-    tell(id,form)
-    if(!--waits)worker.terminate()
+  // Each takes the next tree when it is done with one, and leaves most of the processor to the rest of the loading.
+  const workers=Array.from({length:Math.max(1,Math.min(3,left.length,Math.floor(navigator.hardwareConcurrency/3)||1))},()=>
+    new Worker(new URL('./grow-worker.js',import.meta.url),{type:'module',name:'RC trees'}))
+  let next=0,failed=false
+  for(const worker of workers){
+    const more=()=>{
+      const tree=left[next++]
+      if(tree)worker.postMessage([tree])
+      else worker.terminate()
+    }
+    worker.onmessage=({data:{id,form,tree}}:MessageEvent<Grown>)=>{
+      if(!isGrown(id,form))plant(id,form,tree)
+      tell(id,form)
+      more()
+    }
+    worker.onerror=event=>{
+      event.preventDefault()
+      for(const each of workers)each.terminate()
+      if(failed)return
+      failed=true
+      console.warn('The trees grow here,',event.message)
+      void here()
+    }
+    more()
   }
-  worker.onerror=event=>{
-    event.preventDefault()
-    worker.terminate()
-    console.warn('The trees grow here,',event.message)
-    void here()
-  }
-  worker.postMessage(left)
 }

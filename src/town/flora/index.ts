@@ -7,7 +7,7 @@ import {blankDrawing} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
-import {atlas,type Season} from './atlas.js'
+import {atlas,repaint,type Season} from './atlas.js'
 import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
@@ -236,7 +236,14 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
     ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
-    if(grove)loading=grove.wear(next)
+    if(grove)loading=grove.wear(next).then(portray)
+  }
+  /** Once the trees stand, the pictures for far away are made of them. */
+  let portrayed=packed!==undefined
+  function portray(){
+    if(portrayed)return
+    portrayed=true
+    return repaint(map)
   }
   function wear(sheet:Texture){
     const old=map
@@ -250,7 +257,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
     if(!packed&&next!==season)turn(next)
-    else if(grove)loading=grove.wear(next)
+    else if(grove)loading=grove.wear(next).then(portray)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{
