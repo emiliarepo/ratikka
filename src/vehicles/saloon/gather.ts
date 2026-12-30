@@ -41,7 +41,7 @@ const outside=(y:number)=>y<0?.5:.62+.38*Math.min(1,Math.max(0,(y-.15)/.5))
 /** The light behind the glass of a cab, and further down the car. */
 const CAB=.2,BEYOND=.17
 /** The lamps of the next body, seen through the joint, and how much a metre of lamp gives. */
-const NEXT=.2,TUBE=1.15
+const NEXT=.2,TUBE=1.35
 /** How far a lamp still counts, and the metres between two points of it. */
 const REACH=3.6,STEP=.4
 

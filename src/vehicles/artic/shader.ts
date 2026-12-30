@@ -260,9 +260,9 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     shine.assign(mirrored(.22,dark).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
-    matt.assign(valmet.mul(.3).add(.24))
+    matt.assign(valmet.mul(.3).add(dark.mul(.12)).add(.24))
     // The sheets of the old tram are dull, and thirty years have scratched them.
-    shine.assign(handled(mirrored(valmet.mul(.15).add(.11),dark),foot).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
+    shine.assign(handled(mirrored(valmet.mul(.12).add(.14),dark),foot).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
   }).Else(()=>{
     const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor(),foot).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(windows.y.sub(.03))).and(abs(normalLocal.y).lessThan(.1)),()=>{
@@ -271,7 +271,7 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     // Between its lamps the ceiling is a light grey, so that their edges show.
     tone.assign(side.mul(mix(1,artic.mul(-.25).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
-    shine.assign(mirrored(mix(.2,valmet.mul(.3).add(.008),smooth),dark,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.88).add(1)),smooth)))
+    shine.assign(mirrored(mix(.2,max(valmet.mul(.3).add(.008),dark.mul(.55)),smooth),dark,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.88).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
