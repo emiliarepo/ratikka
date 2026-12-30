@@ -636,3 +636,38 @@ test('a sign that waited to be painted goes before nearer ones that came later',
     assert.equal(s.uploaded[0],stop)
   }finally{Object.assign(globalThis,{document,matchMedia})}
 })
+
+test('a ride begins without what is hidden or tiny, and gets it afterwards, one shader at a time',async()=>{
+  const s=setup(undefined,undefined,()=>undefined),kinds=[T.MeshBasicMaterial,T.MeshLambertMaterial,T.MeshPhongMaterial,T.MeshStandardMaterial]
+  const [street,station,train,speck]=['street','station','train','speck'].map((name,i)=>s.mesh(name,new kinds[i]()))
+  const twin=s.mesh('twin',new T.MeshBasicMaterial())
+  for(const [o,z] of [[street,-5],[station,-90],[train,-60],[speck,-300],[twin,-80]] as const){o.position.z=z;o.updateMatrixWorld()}
+  const keep=s.hold.sift(new Map([[street,9000],[station,0],[train,0],[speck,20],[twin,0]]))
+  assert.deepEqual([street,station,train,speck,twin].map(keep),[true,false,false,false,true],'what shares a shader costs nothing')
+  assert.deepEqual(s.frame(),['street','twin'],'also before the ride')
+  s.hold.begin(0)
+  const came:string[]=[]
+  for(let i=0;i<30;i++){
+    s.frame()
+    const open=s.orders.filter(order=>!order.done)
+    assert.ok(open.length<=1&&open.every(order=>order.shapes.length===1),'one at a time')
+    for(const order of open){came.push(order.shapes[0].name);order.done=true}
+  }
+  assert.deepEqual(came.slice(0,3),['speck','train','station'],'first what shows, then the nearest')
+  assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
+})
+
+test('after a turn of the head, what comes into view goes first',()=>{
+  const s=setup(undefined,undefined,()=>undefined)
+  const near=s.mesh('near',new T.MeshLambertMaterial()),far=s.mesh('far',new T.MeshPhongMaterial()),seen=s.mesh('street')
+  near.position.z=-20;far.position.z=-200
+  s.scene.updateMatrixWorld()
+  s.hold.sift(new Map([[seen,9000],[near,0],[far,0]]))
+  near.visible=false
+  s.hold.begin(0)
+  s.frame()
+  s.camera.rotation.y=Math.PI
+  s.camera.updateMatrixWorld()
+  s.frame()
+  assert.equal(s.hold.busy,true,'what was hidden may show now')
+})

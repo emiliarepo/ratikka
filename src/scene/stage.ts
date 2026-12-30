@@ -81,6 +81,7 @@ import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
+import {measure} from '../render/unseen.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -956,6 +957,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       first:o=>within(o,city.layers.terrain,sky.water),
+      // Rails, bridges, the sea and distant land have a stand-in.
+      wall:o=>within(o,city.layers.terrain,city.layers.buildings)&&reaches(o,150),
       unit(o){
         let top:T.Object3D|null=o
         while(top&&top.parent!==fleet.group)top=top.parent
@@ -985,7 +988,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     surroundings.again()
     lastMirror=false
   }
-  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined)
+  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined,undefined,
+    limitedMemory?eye=>eye===camera?measure(display,scene,camera,o=>!!display.own?.(o)).then(hold.sift):undefined:undefined)
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */
@@ -1143,7 +1147,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(limitedMemory){
         await display.drawn()
         await collect()
-        await hold.gather(AROUND,base,12000,'follow')
+        await hold.gather(AROUND,o=>base(o)&&reaches(o,150),12000,'follow')
       }
       hold.begin(limitedMemory?0:undefined)
       covered=false
