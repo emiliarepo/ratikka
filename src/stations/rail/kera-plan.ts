@@ -1,4 +1,5 @@
 import {placing} from './coast-frame.js'
+import {liftLandingWidth} from './walk-rails.js'
 import type {CoastStation,Spot,Walk} from './coast-plan.js'
 
 // A temporary steel footbridge joins both sides of the tracks and the platform. The bridge, the stairs, the
@@ -21,7 +22,7 @@ function winding(id:string,corners:readonly Pair[],steps:readonly number[],low:n
     const place=(s:number,r=0):Pair=>[a[0]+u*s-v*r,a[1]+v*s+u*r],run=count*RUN,half=WIDTH/2
     const from=i===0?l-half-run:i===steps.length-1?half:(l-run)/2,up=y+count*rise
     walks.push({id,line:[spot(...place(i?-half:0),y),spot(...place(from),y)],width:WIDTH,...i>0&&{rail:'round' as const}},
-      {id,line:[spot(...place(from),y),spot(...place(from+run),up)],width:WIDTH,steps:count},
+      {id,line:[spot(...place(from),y),spot(...place(from+run),up)],width:WIDTH,steps:count,rail:true},
       {id,line:[spot(...place(from+run),up),spot(...place(i<steps.length-1?l+half:l),up)],width:WIDTH,rail:'round'})
     y=up
   })
@@ -46,8 +47,8 @@ export const kera:CoastStation={name:'Kera',sv:'Kera',decks:['w36842337'],tracks
     {id:'w1546889093',line:[spot(-1.4,0,TOP),spot(-1.95,0,TOP)],width:3.6},
     // The floor of the tower beside the platform lift.
     ...[-1.55,1.35].map(n=>({id:'w1546889093',line:[spot(-1.9,n,TOP),spot(-4.8,n,TOP)],width:.7})),
-    {id:'w1545456508',line:[spot(-4.65,44.5,TOP),spot(-4.65,45.75,TOP)],width:2,rail:true},
-    {id:'w1545456509',line:[spot(2.2,-31,TOP),spot(2.2,-31.85,TOP)],width:2,rail:true},
+    {id:'w1545456508',line:[spot(-4.65,44.5,TOP),spot(-4.65,45.75,TOP)],width:liftLandingWidth,rail:true},
+    {id:'w1545456509',line:[spot(2.2,-31,TOP),spot(2.2,-31.85,TOP)],width:liftLandingWidth,rail:true},
     {id:'w1545456512',line:[spot(-4.65,49.4,NORTH),spot(-4.65,48.25,NORTH)],width:1.6},
     {id:'w1304130329',line:[spot(2.2,-35.3,SOUTH),spot(2.2,-34.35,SOUTH)],width:1.6},
     {id:'w1545456512',line:[spot(-.6,50,NORTH),spot(-2.8,50,NORTH)],width:2},

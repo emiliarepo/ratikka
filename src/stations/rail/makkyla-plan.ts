@@ -1,4 +1,5 @@
 import {placing} from './coast-frame.js'
+import {liftLandingWidth} from './walk-rails.js'
 import type {CoastStation} from './coast-plan.js'
 import type {Finish} from './passages.js'
 
@@ -20,7 +21,7 @@ const concrete=0x9c978d
 export const makkyla:CoastStation={name:'Mäkkylä',sv:'Mäkkylä',decks:['w461400195'],tracks:['3–4'],
   ways:[{id:'w38977933',top:west.at(19.8,STAIRS),foot:west.spot(WALL-.1,STAIRS,LOW),width:2.4,steps:35,to:turuntie},
     {id:'w58672226',top:east.at(67.2,0),foot:east.spot(SIDE-.1,0,RAMP),width:3,steps:0,to:turuntie}],
-  walks:[{id:'w461391616',line:[west.at(4.5,LIFT),west.at(19.9,LIFT)],width:1.8,rail:true},
+  walks:[{id:'w461391616',line:[west.at(4.5,LIFT),west.at(19.9,LIFT)],width:liftLandingWidth,rail:true},
     {id:'w125689480',line:[east.spot(-2.1,26.7,13.3),east.spot(8.6,45,18.6)],width:2,steps:33,dug:true}],
   shafts:[{id:'n3264278025',at:west.at(3.2,LIFT),lower:LOW,door:west.at(19.8,LIFT),to:['Raiteet 3–4','Turuntie']}],
   rooms:[

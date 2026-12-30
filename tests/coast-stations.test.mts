@@ -288,10 +288,10 @@ test('Kera has a handrail on both sides of the first and last steps between land
 })
 
 test('the walkway out of the Mäkkylä lift stays at least as clear as the door',()=>{
-  const {at:[x,z],door:[a,b]}=station('Mäkkylä').shafts![0]
-  const length=Math.hypot(a-x,b-z),u=(a-x)/length,v=(b-z)/length
-  for(const distance of [2,2.4])for(const side of [-1,1]){
-    const blocked=(r:number)=>batch.solid.meets(x+u*distance-v*r*side,z+v*distance+u*r*side,15.25)
+  const {id}=station('Mäkkylä').shafts![0]
+  const {center:[x,z],direction:[u,v],levels:[y]}=built.lifts.find(l=>l.id===id)!
+  for(const distance of [1.6,2,2.4])for(const side of [-1,1]){
+    const blocked=(r:number)=>batch.solid.meets(x+u*distance-v*r*side,z+v*distance+u*r*side,y)
     assert(!blocked(.7))
     assert(blocked(.9))
   }
