@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {batch,type Batch} from '../artic/geometry.js'
 import {collector} from '../artic/running.js'
+import {wheel} from '../wheel.js'
 import {pane} from '../valmet/panels.js'
 import {black,dark,driver,numberPlate,roller,steel,stripes,yellow,type Build} from './parts.js'
 
@@ -84,7 +85,7 @@ export const harja:Build=(k,number)=>{
   for(const s of [-1,1]){
     b.box(0x4b4a45,s*.72,.52,0,.09,.13,3.7)
     for(const z of [-1.1,1.1]){
-      b.rod(steel,[s*.44,.4075,z],[s*.56,.4075,z],.4075,'paint',low?10:24)
+      wheel(b,s,.4075,z,low)
       b.box(0x4b4a45,s*.74,.42,z,.15,.3,.28)
       if(!low)for(const d of [-.35,.35])b.rod(0x4b4a45,[s*.74,.5,z+d],[s*.74,.72,z+d],.05)
     }

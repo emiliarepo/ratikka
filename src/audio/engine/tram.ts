@@ -314,8 +314,9 @@ export class Tram{
     }
   }
   bell(){
-    const {hits,noise}=this,old=this.motion.type===machines.indexOf('sparakoff')
-    const loud=db(old?94:93)
+    const {hits,noise,motion:{type,indoor}}=this,old=type===machines.indexOf('sparakoff')
+    // It hangs outside, under the floor of the cab.
+    const loud=db((old?94:93)-(indoor?6:0))
     hits.add({hz:2600,level:loud*.9,seconds:.05,q:.9,attack:.0008})
     for(const [hz,level,seconds] of old?[[538,1,2.6],[541.5,.55,2.2],[876,.62,1.7],[1415,.46,1.2],[2254,.27,.6],[3190,.12,.3]]:
       [[712,1,2.8],[715.4,.55,2.3],[1093,.65,1.9],[1851,.45,1.1],[2834,.24,.6],[4176,.14,.3]])
@@ -341,8 +342,8 @@ export class Tram{
       // Rubber meets rubber, and the lock falls in behind it.
       const shut=m.doors<=0
       hits.add({hz:118,end:70,level:db(shut?84:78),seconds:.16})
-      hits.add({hz:880,q:.8,level:db(shut?78:72),seconds:.07,delay:.006,attack:.002})
-      if(shut)hits.add({hz:2100,q:3,level:db(72),seconds:.05,delay:.11,attack:.001})
+      hits.add({hz:880,q:.8,level:db((shut?78:72)+this.near()),seconds:.07,delay:.006,attack:.002})
+      if(shut)hits.add({hz:2100,q:3,level:db(72+this.near()),seconds:.05,delay:.11,attack:.001})
       this.sliding=0
     }
     const engaged=m.power>(this.engaged?.04:.12)
@@ -380,16 +381,20 @@ export class Tram{
       }
     }
   }
+  /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In dB. */
+  private near(){return this.motion.indoor?0:6}
   private swing(way:number){
-    const {nature,hits}=this
-    if(nature.air)hits.add({hz:3900,end:2600,q:.6,level:db(80),seconds:.42,attack:.012})
-    hits.add({hz:210,end:150,level:db(73),seconds:.12})
+    const {nature,hits}=this,near=this.near()
+    if(nature.air)hits.add({hz:3900,end:2600,q:.6,level:db(80+near),seconds:.42,attack:.012})
+    // The lock lets go before the leaves move.
+    for(const [hz,level] of [[1870,74],[3120,70]])hits.add({hz,end:hz*.7,level:db(level+near),seconds:.028,attack:.0006})
+    hits.add({hz:210,end:150,level:db(73+near),seconds:.12})
     if(nature.chime==='bell'){
-      if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])hits.add({hz,level:db(77)*level,seconds:.3,delay,attack:.002})
+      if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])hits.add({hz,level:db(77+near)*level,seconds:.3,delay,attack:.002})
     }else if(nature.chime==='soft'){
-      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])hits.add({hz,level:db(75),seconds:.42,delay,attack:.012})
-      else for(const delay of [0,.23,.46])hits.add({hz:1120,level:db(76),seconds:.3,delay,attack:.008})
-      hits.add({hz:way>0?1480:2240,level:db(62),seconds:.18,delay:way>0?.15:0})
+      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])hits.add({hz,level:db(75+near),seconds:.42,delay,attack:.012})
+      else for(const delay of [0,.23,.46])hits.add({hz:1120,level:db(76+near),seconds:.3,delay,attack:.008})
+      hits.add({hz:way>0?1480:2240,level:db(62+near),seconds:.18,delay:way>0?.15:0})
     }
   }
   render(){
@@ -403,7 +408,7 @@ export class Tram{
     // The fans on the roof never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(m.indoor?72:86)*level*(1+.12*lazy),tone=loud*.022
+    const loud=db(m.indoor?72:77)*level*(1+.12*lazy),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
@@ -516,7 +521,7 @@ export class Tram{
     this.moves+=(Math.sqrt(travel)-moves)*ease(dt,.03)
     if(this.moves>.003){
       this.slide.to(700+900*travel,.8)
-      const loud=db(70)*2,whirr=db(51),step=(150+130*travel)*(nature.air?.6:1)/this.rate
+      const near=this.near(),loud=db(70+near)*2,whirr=db(53+near*1.4),step=(150+130*travel)*(nature.air?.6:1)/this.rate
       let e=moves
       const slope=(this.moves-moves)/BLOCK
       for(let i=0;i<BLOCK;i++){

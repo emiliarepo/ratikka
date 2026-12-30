@@ -1,7 +1,7 @@
 import {clamp,mix,smooth} from './route.js'
 import {Spring} from './spring.js'
 import {waves} from './trackbed.js'
-import {runSpeed,walkSpeed,type Horizontal} from './stride.js'
+import {runSpeed,briskSpeed,type Horizontal} from './stride.js'
 
 interface Place extends Horizontal {y:number;bearing:number}
 /** Height of the floor near a level, or nothing where nobody can stand. */
@@ -73,8 +73,8 @@ const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,-Math.expm1(-k*dt))
 
 /** Metres from one footfall to the next. */
-export const stepLength=(speed:number)=>speed<walkSpeed?.8*Math.sqrt(Math.max(speed,.12)/walkSpeed):
-  mix(.8,1.75,Math.min(1,(speed-walkSpeed)/(runSpeed-walkSpeed)))
+export const stepLength=(speed:number)=>speed<briskSpeed?.928*Math.sqrt(Math.max(speed,.12)/briskSpeed):
+  mix(.928,1.75,Math.min(1,(speed-briskSpeed)/(runSpeed-briskSpeed)))
 
 /**
  * How the player's body follows the walk. The head movement, the figure, its feet and
@@ -148,7 +148,7 @@ export class Gait{
   /** Metres from one footfall to the next. */
   private get pace(){return stepLength(this.speed)*this.build.long}
   /** Share of a stride for which a foot is on the ground. Whoever walks slowly takes longer over it. */
-  private get stance(){return mix(.66-.035*Math.min(this.speed,walkSpeed),.22,this.run)}
+  private get stance(){return mix(.66-.035*Math.min(this.speed,briskSpeed),.22,this.run)}
   /** How far ahead of the hips a foot comes down. */
   private get lead(){
     const {size,stance,pace,run}=this
@@ -156,7 +156,7 @@ export class Gait{
   }
   /** How much lower the hips are on the way. They must let the leg reach the ground ahead. */
   private get drop(){
-    const {size}=this,ahead=Math.min(this.lead,.41*LEG*size)-.03,fast=clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)
+    const {size}=this,ahead=Math.min(this.lead,.41*LEG*size)-.03,fast=clamp((this.speed-briskSpeed)/(runSpeed-briskSpeed),0,1)
     return mix(Math.max(DROP*size,(HIPS-ANKLE-.034)*size-Math.sqrt((LEG*size*.997)**2-ahead**2)),mix(.035,RUN_DROP,fast)*size,this.run)
   }
   /** Height of the hips against standing upright. */
@@ -171,22 +171,22 @@ export class Gait{
   /** One update of somebody whom others move. `walked` counts the metres they have gone on their own feet. What it
    * does not explain carries them, such as a tram or an escalator. `chance` is the moment of the stride at which
    * somebody comes into view. */
-  follow(p:Horizontal&{y:number;yaw:number},{walked,time,speed,run,chance}:{walked:number;time:number;speed:number;run:number;chance:number}){
+  follow(p:Horizontal&{y:number;yaw:number},{walked,time,speed,run,chance,floor}:{walked:number;time:number;speed:number;run:number;chance:number;floor?:Floor}){
     const {x,z,yaw}=p,dt=time-this.clock,own=walked-this.way,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
     this.clock=time;this.way=walked
     const to={x,y:p.y,z,bearing:-yaw}
     if(this.fresh||!(dt>=0&&dt<=.4)||!(own>=0&&own<runSpeed*1.6*dt+.1)){
-      this.place(x,z,to)
+      this.place(x,z,to,floor)
       if(speed<.2)return
       const n=40+Math.round(chance*36),ahead=speed/30
       this.carry(-n*fx*ahead,0,-n*fz*ahead)
-      for(let i=n-1;i>=0;i--)this.advance({...to,x:x-i*fx*ahead,z:z-i*fz*ahead},1/30,{face:yaw,run})
+      for(let i=n-1;i>=0;i--)this.advance({...to,x:x-i*fx*ahead,z:z-i*fz*ahead},1/30,{face:yaw,run,floor})
       return
     }
     if(!dt)return
     const mx=x-this.x-fx*own,mz=z-this.z-fz*own
     if(Math.hypot(mx,mz)>.4*own+.01)this.carry(mx,own?0:p.y-this.y,mz,own?0:wrap(yaw-this.facing))
-    this.advance(to,dt,{face:yaw,run})
+    this.advance(to,dt,{face:yaw,run,floor})
   }
 
   advance(p:Place,dt:number,{ahead,velocity,floor,look,cut,face,run}:GaitOptions={}){
@@ -261,7 +261,7 @@ export class Gait{
     f.y+=size*((pitch>0?HEEL:BALL)*s-ANKLE*c)
   }
 
-  private move(mx:number,mz:number,dt:number,y:number,floor:Floor|undefined,gaze:number|undefined,face?:number,run=clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)){
+  private move(mx:number,mz:number,dt:number,y:number,floor:Floor|undefined,gaze:number|undefined,face?:number,run=clamp((this.speed-briskSpeed)/(runSpeed-briskSpeed),0,1)){
     const moved=Math.hypot(mx,mz),was=this.speed
     this.time+=dt
     const vx=damp(this.vx,mx/dt,30,dt),vz=damp(this.vz,mz/dt,30,dt)
@@ -422,7 +422,7 @@ export class Gait{
   /** The floor around the body and a little ahead, so that a stair feels like a ramp and a kerb begins before it is there. */
   private ramp(floor?:Floor){
     if(!floor)return this.y
-    const half=.32*(1+clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)),lead=this.speed*2/CLIMB
+    const half=.32*(1+clamp((this.speed-briskSpeed)/(runSpeed-briskSpeed),0,1)),lead=this.speed*2/CLIMB
     const at=(k:number,y:number)=>{
       const along=lead+k*2*half/SAMPLES,q=floor(this.x+this.dx*along,this.z+this.dz*along,y)
       return q!==undefined&&Math.abs(q-y)<=.41?q:y

@@ -370,6 +370,19 @@ test('the shutter closes at rest and discards the previous view after a cut',()=
   }
 })
 
+test('a slow zoom keeps the last picture, and a new lens does not',()=>{
+  const cinema=createCinema(sky,cinemaUniforms()),eye=new PerspectiveCamera(50,16/9,.1,1000)
+  let tick=0
+  const see=(fov:number,aspect=16/9)=>{
+    eye.fov=fov
+    eye.aspect=aspect
+    eye.updateProjectionMatrix()
+    return cinema.update({time:++tick/60,night:0,weather:'clear'},eye,true,true)
+  }
+  see(50)
+  assert.deepEqual([see(50),see(50.05),see(50.3),see(62),see(62),see(62,4/3)],[true,true,true,false,true,false])
+})
+
 test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
   sample(day,post)
   const run=(hz:number)=>{
@@ -440,6 +453,18 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(kept.b>.95*seen.b&&kept.r<.7*seen.r,'its sky is held back and keeps its blue')
   sample({...day,weather:'overcast'},{...post,eye:false})
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
+})
+
+test('by day the grid alone knows the shade, and every picture has the same gold in a low sun',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number,weather:Weather,eye=true)=>{
+    own.update({season:'winter',weather,hour,time:0},{position:driver},forward,{...post,eye})
+    return {known:own.u.bounced.value,gold:own.sun.color.r*own.sun.intensity,blue:own.sun.color.b*own.sun.intensity,shade:own.fill.intensity}
+  }
+  const low=at(12.3,'clear'),plain=at(12.3,'clear',false)
+  assert.ok(low.known>.9&&at(12.3,'overcast').known>.9&&plain.known===0)
+  assert.ok(low.gold>8*low.blue&&Math.abs(low.gold-plain.gold)<.1*plain.gold)
+  assert.ok(low.shade<.8*plain.shade)
+  assert.equal(at(23,'clear').known,0)
 })
 
 test('a hall just under the street keeps the light of its lamps by day, as a deep platform does',()=>{
@@ -522,14 +547,14 @@ test('September sunlight warms upper walls and a closed sky lights them from abo
 test('overcast closes the sky and diffuses the sun without flattening broken clouds',()=>{
   sample({...day,weather:'clouds'},post)
   const blue=u.skyTop.value.b-u.skyTop.value.r
-  assert.equal(u.lid.value,0)
   sample({...day,weather:'overcast'},post)
-  assert.ok(u.lid.value>.98)
+  const pale=u.skyTop.value.g
   assert.ok(u.skyTop.value.b-u.skyTop.value.r<blue*.35)
   assert.ok(sun.intensity<fill.intensity*.1)
-  for(const weather of ['rain','snow','clear'] as const){
+  // What falls comes out of darker clouds.
+  for(const weather of ['rain','snow'] as const){
     sample({...day,weather},post)
-    assert.equal(u.lid.value,0)
+    assert.ok(u.skyTop.value.g<pale*.8,weather)
   }
 })
 
@@ -577,17 +602,19 @@ test('low summer sun still rakes the street when the evening exposure takes over
 })
 
 test('no light jumps while the sun crosses a clear day',()=>{
-  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
-    own.update({season:'autumn',weather:'clear',hour,time:0},{position:driver},forward,post)
-    return [own.sun.intensity,own.fill.intensity,...own.sun.color.toArray(),...own.fill.color.toArray(),...own.fill.groundColor.toArray()]
-  }
-  let last=at(5),before=last
-  for(let hour=5;hour<21;hour+=1/300){
-    const now=at(hour)
-    // It may go fast, as at sunrise, but not start all at once.
-    now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
-    before=last
-    last=now
+  for(const season of ['autumn','summer'] as const){
+    const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
+      own.update({season,weather:'clear',hour,time:0},{position:driver},forward,post)
+      return [own.sun.intensity,own.fill.intensity,...[own.sun.color,own.fill.color,own.fill.groundColor,own.u.sunlight.value].flatMap(c=>c.toArray())]
+    }
+    let last=at(5),before=last
+    for(let hour=5;hour<21;hour+=1/300){
+      const now=at(hour)
+      // It may go fast, as at sunrise, but not start all at once.
+      now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${season}: ${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
+      before=last
+      last=now
+    }
   }
 })
 
@@ -595,7 +622,8 @@ test('snow at dusk and dawn is blue but no paint, and the ice of the bay gets th
   const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer)
   for(const hour of [15,15.5,16,16.5,17,1,7.5,8,8.5,9,9.5,12]){
     own.update({season:'winter',weather:'clear',hour,time:0},{position:driver},forward,post)
-    const {open,shaded}=own.u,{r,g,b}=open.value
+    // At noon the low sun is warm, and only the shade is blue.
+    const {open,shaded}=own.u,{r,g,b}=(hour===12?shaded:open).value
     assert.ok(b/r<4.3&&g>r&&b>g,`${(b/r).toFixed(1)} times as blue as red at ${hour}`)
     for(const part of ['r','g','b'] as const)assert.ok(shaded.value[part]<=open.value[part]&&shaded.value[part]>.04,`shade at ${hour}`)
   }

@@ -174,7 +174,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     rainPast.way.set(wind.value.x-carry.value.x,-7-carry.value.y,wind.value.y-carry.value.z)
     if(flows)rainPast.gone=(rainPast.gone+rainPast.way.length()*dt)%4096
   }
-  return function update(ctx:Pick<SkyTime,'time'|'weather'|'turning'|'wind'>&{night:number,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
+  return Object.assign(function update(ctx:Pick<SkyTime,'time'|'weather'|'turning'|'wind'>&{night:number,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
     const amount=falling(ctx)
     rainPast.amount=ctx.weather==='snow'?0:amount*(1-(ctx.below??0))
     rain.visible=amount>0&&(ctx.below??0)<.98
@@ -192,5 +192,5 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     night.value=ctx.night
     flakes.value=ctx.weather==='snow'?1:0
     roof.value=['cab','saloon','aisle'].includes(view.view)?1:0
-  }
+  },{rain})
 }

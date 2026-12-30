@@ -5,7 +5,7 @@ import {castId,standing,tallness,type Company,type Member} from './company.js'
 import {cruiseFerry} from './ferry.js'
 import {createTimeline,isGateOpen,lerp,type BeatState,type GateContext,type SetPieceGate,type Timeline} from './choreography.js'
 import {angle,clamp,smooth} from '../../core/route.js'
-import {runSpeed,walkSpeed} from '../../core/stride.js'
+import {briskSpeed,runSpeed} from '../../core/stride.js'
 import type {Dress,Spot} from '../people/index.js'
 import type {Shine,Tint} from './lamps.js'
 import type {Matrix4} from 'three'
@@ -699,7 +699,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
         const height=rest.stage==='child'?.75:rest.tall??tallness(id)
         const along=-x*Math.sin(heading)-z*Math.cos(heading)
         footing=skates?{phase:clock*2.4+n,effort:.5}:
-          {phase:along*4.48/height+n,effort,run:clamp((speed-walkSpeed)/(runSpeed-walkSpeed),0,1)}
+          {phase:along*4.48/height+n,effort,run:clamp((speed-briskSpeed)/(runSpeed-briskSpeed),0,1)}
       }
     }
     const e=base.elements,member:Member={

@@ -14,8 +14,9 @@ const maths:Record<string,(a:number,b:number,c:number)=>number>={
   '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a-b*Math.floor(a/b),
   '<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),'<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),'==':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),
   '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,'&':(a,b)=>a&b,'|':(a,b)=>a|b,
-  abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,exp:Math.exp,sign:Math.sign,
+  abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,inversesqrt:a=>1/Math.sqrt(a),exp:Math.exp,sign:Math.sign,acos:Math.acos,
   fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:(a,b)=>Math.min(a,b),max:(a,b)=>Math.max(a,b),pow:Math.pow,step:(edge,x)=>+(x>=edge),
+  atan:(a,b=1)=>Math.atan2(a,b),
   mix:(a,b,t)=>a+(b-a)*t,clamp,
   smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},
 }
@@ -58,7 +59,12 @@ export function valueOf(expression:Node,given:Given={}):number[]{
     if(kind==='VarNode')return work(n.node!)
     const inputs=[n.aNode,n.bNode,n.cNode].filter(x=>!!x).map(work),name=n.op??n.method??''
     if(name==='dot')return [inputs[0].reduce((sum,x,i)=>sum+x*inputs[1][i],0)]
+    if(name==='cross'){
+      const [[a,b,c],[u,v,w]]=inputs
+      return [b*w-c*v,c*u-a*w,a*v-b*u]
+    }
     if(name==='length')return [Math.hypot(...inputs[0])]
+    if(name==='normalize')return inputs[0].map(x=>x/Math.hypot(...inputs[0]))
     const f=maths[name]
     if(!f||!inputs.length)throw new Error(`No arithmetic for ${kind} ${name}`)
     return Array.from({length:Math.max(...inputs.map(x=>x.length))},(_,i)=>{

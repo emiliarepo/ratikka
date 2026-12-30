@@ -5,6 +5,7 @@ import { complete, type Work } from '../../core/works.js';
 import { joinShut } from '../artic/shut.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
@@ -13,6 +14,7 @@ import { dashboard } from '../desk/dashboard.js';
 import { articPanel, articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
+import { wheel } from '../wheel.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
 import { seats } from './interior.js';
 import { seal, steel, tip, wiper, x34Nose } from './ends.js';
@@ -25,6 +27,8 @@ export interface X34 extends Vehicle {
   livery: 'artic';
   spec: typeof spec;
   place(route: Route, s: number): Section[];
+  /** Is told where the eye is, or nothing while it is inside. */
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -46,7 +50,7 @@ function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
     b.box(seal, s * 0.724, 0.127, 0, 0.14, 0.121, 0.929);
     for (const t of [-1, 1]) {
       const u = (t * spec.axleSpacing) / 2;
-      b.rod(steel, [s * 0.445, r, u], [s * 0.555, r, u], r, 'paint', low ? 12 : 24);
+      wheel(b, s, r, u, low);
       if (low) continue;
       b.rod(seal, [s * 0.555, r, u], [s * 0.592, r, u], 0.27, 'paint', 16);
       b.rod(steel, [s * 0.592, r, u], [s * 0.847, r, u], 0.127);
@@ -79,7 +83,7 @@ export function* x34Steps({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, setLamps, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  const { materials, map, setService, setLamps, daylight, look } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -178,10 +182,12 @@ export function* x34Steps({
   }
   update();
   const { x, y, z } = spec.driver;
+  cabIn(a, { eye: spec.driver, desk: 1.45, top: 2.64, crew: number });
   const driverEye = { section: 0, position: new T.Vector3(x, y, z), yaw: 0, pitch: driverSeat.pitch };
   const passenger = seats.find((s) => s.section === 0 && s.x > 0.8 && s.facing === 1)!;
   return {
     group,
+    look,
     sections,
     spec,
     livery: 'artic',

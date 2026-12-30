@@ -63,3 +63,36 @@ test('when nothing happens, people look about, and most of all at whoever walks 
   assert.equal(sides.size,2,'both ways before the kerb')
   assert.ok(fastest<9,`${fastest} rad/s`)
 })
+
+test('after the tram stops a reader can look back down at the phone',()=>{
+  const attend=createAttention()
+  const reader:StreetPerson={...crowd()[0],reads:true}
+  let looked=false
+  for(let i=0;i<60*5;i++){
+    const t=i/60
+    reader.heed=undefined
+    attend([reader],{trams:[{uid:'a',x:-18+Math.min(t,2)*5,y:0,z:-3,speed:t<2?5:0}]},eye,t)
+    if(t<2&&(reader.heed?.[2]??0)>.75)looked=true
+  }
+  assert.ok(looked)
+  assert.ok((reader.heed?.[2]??0)<.05)
+})
+
+for(const hz of [15,60])test(hz+' Hz: an incoming tram prompts a short step without moving the queue',()=>{
+  function step(track:number,motion:number){
+    const attend=createAttention(),person=crowd()[0],progress=[]
+    for(let i=0;i<8*hz;i++){
+      const t=i/hz,x=-26+5*t*motion
+      attend([person],{trams:[{uid:'a',x,y:0,z:track,speed:5}]},eye,t)
+      progress.push(person.stepBack??0)
+      assert.equal(person.x,0)
+      assert.equal(person.z,0)
+    }
+    return progress
+  }
+  const moving=step(-2.2,1)
+  assert.equal(Math.max(...moving),1)
+  assert.equal(moving.at(-1),0)
+  assert.equal(Math.max(...step(-8,1)),0)
+  assert.equal(Math.max(...step(-2.2,-1)),0)
+})

@@ -7,7 +7,7 @@ import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {clearAir,createAir,moonPos,rimmed} from './sky.js'
+import {clearAir,cloudsOver,createAir,moonPos,rimmed} from './sky.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -42,7 +42,7 @@ function seaGrid(){
 /** One endless plane of water with the sky, the sun and the shore in it. */
 export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast,protection}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
-  const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
+  const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,horizon,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
   const mirrorSize=pair(),towardsSun=number(),noShadow=lightMap(renderer).depthTexture,seaShadow=pictureNode(noShadow)
   seaShadow.mergeable=false
@@ -122,7 +122,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     }
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
-    const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
+    // Far waves are finer than a pixel and smear single clouds. A closed deck looks the same in them.
+    const plain=gradient(ref).toVar(),above=mix(vec4(plain,1),cloudsOver(u,ref,plain),mix(1,mix(.25,1,smoothstep(.6,.9,cloud)),smoothstep(60,500,d))),sky=above.rgb.add(glow(angle).mul(.58).mul(above.a.mul(.47).add(.53))).toVar(),openSky=float(1).toVar()
     If(u.showMirror.greaterThan(0),()=>{
       const w=vMirror.w.toVar(),m=vMirror.xy.div(max(.02,w)).mul(.5).add(.5).toVar()
       // The projected surface tangent accounts for camera heading and roll.
@@ -142,8 +143,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const valid=smoothstep(0,.065,min(edge.x,edge.y)).mul(step(0,w))
         .mul(u.showMirror).mul(one.sub(smoothstep(280,MIRROR_REACH,d))).toVar()
       // Hot reds clip first. Keep the silhouettes, then reconstruct the solar
-      // streak below in scene light.
-      const image=min(look(reflection,clamp(m,0,1)).rgb,vec3(1)).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()
+      // streak below in scene light. The sky of a clear day is far brighter than one and keeps its colour.
+      const most=max(1,max(max(horizon.r,horizon.g),horizon.b))
+      const image=min(look(reflection,clamp(m,0,1)).rgb,most).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()
       image.assign(image.mul(vec3(1,one.sub(hot.mul(.21)),one.sub(hot.mul(.17)))))
       sky.assign(mix(sky,image,valid))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))

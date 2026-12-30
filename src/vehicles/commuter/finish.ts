@@ -3,13 +3,14 @@ import type { Print } from './type.js';
 import * as T from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  If, abs, atan, attribute, cameraWorldMatrix, diffuseColor, dot, float, floor, fract, mix, normalView, normalWorldGeometry, positionLocal, positionWorld, positionViewDirection,
+  If, abs, atan, attribute, cameraWorldMatrix, diffuseColor, dot, float, floor, fract, max, mix, normalView, normalWorldGeometry, positionLocal, positionWorld, positionViewDirection,
   pow, reflect, select, sin, smoothstep, varying, vec3, vec4,
 } from 'three/tsl';
 import { addLamplight } from '../../render/lamplight.js';
 import { dress } from '../../render/dress.js';
 import { openSky, seen } from '../../render/gpu/lit.js';
 import { ownNumber, steady } from '../../render/gpu/nodes.js';
+import { cabGlass, glazed } from '../saloon/cab-glass.js';
 import { drawnPicture } from '../../render/drawn.js';
 
 // Rectangles in the generated print sheet, measured from its top left.
@@ -141,7 +142,7 @@ const night = ownNumber<Own>((m) => m.state.value.x),
   leading = ownNumber<Own>((m) => m.state.value.y);
 const code = varying(attribute<'float'>('finishId', 'float')),
   one = float(1);
-const coat = seen((sum) => {
+const coat = seen((sum, light) => {
   const f = abs(code).toVar(),
     print = diffuseColor.rgb as unknown as Node<'vec3'>;
   // The roof curves away from the lamps and the skirt is below the platform.
@@ -151,7 +152,10 @@ const coat = seen((sum) => {
   const glint = smoothstep(2.4, 3.02, h).mul(smoothstep(3.02, 3.46, h).oneMinus());
   sum.mulAssign(mix(1, side.mul(.57).add(.39), night));
   sum.addAssign(lamps.mul(side.mul(.84).add(.18)).mul(glint.mul(2.3).add(1)));
-  If(f.greaterThan(0.5).and(f.lessThan(2.5)), () => {
+  If(f.greaterThan(0.5).and(f.lessThan(2.5)), () => glazed(() => {
+    const day = light.indirectDiffuse.div(max(print, 0.001));
+    sum.assign(cabGlass(day, vec3(0.6, 0.57, 0.5).mul(night)));
+  }, () => {
     const eye = positionViewDirection,
       ray = cameraWorldMatrix.mul(vec4(reflect(eye.negate(), normalView), 0)).xyz.toVar(),
       rim = pow(one.sub(abs(dot(normalView, eye))), 3).toVar(),
@@ -161,7 +165,7 @@ const coat = seen((sum) => {
         .mul(one.sub(smoothstep(0.15, 0.83, ray.y).mul(0.6))),
       room = select(f.greaterThan(1.5), night.mul(0.89).add(0.102).mul(one.sub(rim.mul(0.72))), 0.16);
     sum.assign(sum.mul(0.14).add(sky.mul(openSky).mul(one.sub(night.mul(0.94))).mul(rim.mul(0.53).add(0.18))).add(print.mul(room)));
-  }).ElseIf(f.greaterThan(2.5).and(f.lessThan(3.5)), () => {
+  }, f.lessThan(1.5))).ElseIf(f.greaterThan(2.5).and(f.lessThan(3.5)), () => {
     sum.assign(print.mul(1.65));
   }).ElseIf(f.greaterThan(3.5).and(f.lessThan(5.5)), () => {
     // Without a direction the vehicle stands inside the train and shows no lamps.

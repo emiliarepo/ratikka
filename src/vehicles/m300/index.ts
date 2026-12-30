@@ -4,6 +4,7 @@ import {stockGeometry,type MetroStock} from '../metro-stock.js';
 import * as T from 'three';
 import {complete,type Finished} from '../../core/works.js';
 import {keepDry} from '../../render/dry.js';
+import {cabIn} from '../saloon/cab-glass.js';
 import {driverSeat} from '../desk/console.js';
 import { buildDesk, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
@@ -95,6 +96,11 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
     const i = Math.floor(index / 3);
     return point(i, (m300Side(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
+  }
+  // The shell of the last classic car is turned round.
+  for (const {body, shell} of [cars[3], cars[0]]) {
+    const first = body === cars[3].body, turned = first || shell !== body;
+    cabIn(shell, {eye: {x: cab.cabX, y: cab.cabY, z: turned ? cab.cabZ : -cab.cabZ}, desk: 2.02, top: stock === 'M200' ? 2.84 : 3.2, crew: 7}, first);
   }
   const cabs = near ? buildDesk(cars[3].body, cars[0].body, stock) : undefined;
   /** What the driver sees. `darkness` is how dark it is around the screens. */

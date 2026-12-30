@@ -104,7 +104,7 @@ export function streetLight(){
     const fill=streetFill(sky,positionWorld).toVar()
     const away=dot(normalWorldGeometry,sky.sunDir).negate().clamp(0,1)
     const below=normalWorldGeometry.y.negate().clamp(0,1)
-    const bounce=away.mul(fill.r.oneMinus().max(0)).add(below.mul(.32)).mul(sky.sunBright)
+    const bounce=away.mul(fill.r.oneMinus().max(0)).add(below.mul(.32)).mul(sky.sunBright).mul(sky.bounced.oneMinus())
     light.indirectDiffuse.mulAssign(fill.add(vec3(1.37,.78,.39).mul(bounce)))
     light.indirectSpecular.mulAssign(fill.min(1))
     const blocked=fill.b.oneMinus().max(0)
@@ -113,9 +113,9 @@ export function streetLight(){
   }
 }
 
-/** A plain material of the street that takes the light too, where there is any. */
-export function lampLit(props:T.MeshStandardMaterialParameters={}){
-  const mat=new SheenMaterial(fitting)
+/** A plain material of the street that takes the light too, where there is any. `then` has the last word on it. */
+export function lampLit(props:T.MeshStandardMaterialParameters={},then?:(light:Light)=>void){
+  const mat=new SheenMaterial(then?light=>{fitting(light);then(light)}:fitting)
   mat.roughness=.72
   mat.setValues({vertexColors:true,side:T.DoubleSide,...props})
   return mat

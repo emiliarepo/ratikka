@@ -1,12 +1,13 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,dot,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
-  normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sign,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
+  normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {SNOW} from '../../render/materials.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
+import {crustMaterial,heaped as broken,type Winter} from './crust.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
 import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
@@ -245,7 +246,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     if(h.next)behind.set(h.next,h)
   }
   // The ridge follows its neighbours and runs out into the ground at its ends.
-  const heaps:Heap[]=[],set=new Map<Heap,Heap>()
+  const heaps:Heap[]=[],set=new Map<Heap,Heap>(),tall=stature()
   function settle(h:Heap):Heap{
     const known=set.get(h)
     if(known)return known
@@ -257,7 +258,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // stretches into the ground, keeping the links across the gaps.
     const load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-.21)/.57))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,
-      y:h.y-Math.max(0,.27-load),high:end?0:h.high*(.46+1.15*load),wide:h.wide*(end?.74:.72+.28*load)}
+      y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}
     set.set(h,out)
     return out
   }
@@ -285,7 +286,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
   const bed=profiles.get(tile)
   if(!bed)return y
   let top=y
-  const {from,to,form}=bed
+  const {from,to,form}=bed,shape=contour()
   for(let i=0;i<from.length;i+=4){
     const u=x-from[i],v=z-from[i+2]
     if(Math.abs(u)>5||Math.abs(v)>5||Math.abs(y-from[i+1])>1)continue
@@ -294,10 +295,10 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
     const angle=form[i],end=form[i+1],width=form[i+2]*(1-t)+form[i+3]*t
     const across=((u-t*a)*(Math.sin(angle)*(1-t)+Math.sin(end)*t)+(v-t*b)*(Math.cos(angle)*(1-t)+Math.cos(end)*t))/width
     if(across< -1||across>1.9)continue
-    for(let n=1;n<nearby.length;n++){
-      const [right,rise]=nearby[n]
+    for(let n=1;n<shape.length;n++){
+      const [right,rise]=shape[n]
       if(across>right)continue
-      const [left,low]=nearby[n-1],h=low+(rise-low)*(across-left)/(right-left)
+      const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
       const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
       top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(crest+.12)*h-.12-.1*(1-h)**2)
@@ -325,7 +326,9 @@ const plain:readonly (readonly [number,number])[]=[[-1,0],[-.72,.92],[.12,1],[1,
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
 /** Metres from the eye where a bank begins to lose its clods, and where only the far shape is left. */
-const NEAR={simple:[34,62],full:[76,112]} as const
+const NEAR={simple:[34,62],full:[46,72]} as const
+/** The corners of a bank close by, and how high it stands. Phones have too few corners for broken crust and keep a taller, plain heap. */
+const contour=()=>initialLevel.compact?nearby:broken,stature=()=>initialLevel.compact?1:.55
 
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
@@ -386,10 +389,7 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
   })()
   if(heaped)material.normalNode=Fn(()=>{
     const crumb=sample(spread.mul(46/256)).add(sample(spread.mul(15/256))).sub(1) as V3
-    // The lumps move the corners, so half of the light follows the broken faces. Phones have too few corners for that.
-    const smooth=normalize(normalViewGeometry),across=cross(dFdx(positionView),dFdy(positionView)).toVar()
-    const face=initialLevel.compact?smooth:normalize(smooth.sub(normalize(across).mul(sign(dot(across,positionView)))))
-    return normalize(face
+    return normalize(normalize(normalViewGeometry)
       .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(.8).div(length(positionView).mul(.12).add(1))))
   })()
   return steady(material)
@@ -407,11 +407,11 @@ interface Quarter {x:number;z:number;near:Snow;far:Snow}
 interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;quarters:Quarter[]}
 
 /** Ploughed snow around the eye. A tile is one draw, or one for each quarter close by, laid a little per frame and long before it matters. */
-export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[]){
+export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[]){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
-  const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
-  let rails:Rails|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
+  const [full,light,low]=[ridge(initialLevel.compact?5:8,contour()),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
+  let rails:Rails|undefined,material:T.Material|undefined,plainly:boolean|undefined,last=0
   const distance=({x,z}:{x:number;z:number},eye:{x:number;z:number},size=SIZE)=>
     Math.hypot(Math.max(0,Math.abs(x+size/2-eye.x)-size/2),Math.max(0,Math.abs(z+size/2-eye.z)-size/2))
   /** Give the laid heaps a shape. */
@@ -447,7 +447,7 @@ export function createBanks(shared:Uniforms,routes:Lines,raised?:Raised,removed?
         for(const [name,row] of rows)g.setAttribute(name,row)
         g.instanceCount=count
         g.boundingSphere=sphere
-        const mesh=new T.Mesh(g,material??=snowMaterial(shared,true,reach))
+        const mesh=new T.Mesh(g,material??=initialLevel.compact?snowMaterial(shared,true,reach):crustMaterial(shared,reach,far))
         mesh.receiveShadow=true
         mesh.matrixAutoUpdate=false
         group.add(mesh)

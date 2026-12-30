@@ -1,7 +1,7 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {frontsOf,generatedRows,type StreetRow} from './model.js'
+import {shopDoor,shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
 /** Half width along the wall and full depth from the back of the piece. */
@@ -89,7 +89,9 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       if(u>0&&u<len&&!entries.some(a=>Math.abs(a-u)<.5))entries.push(u)
     }
     for(const shop of shops){
+      const door=shopDoor({doors},shop)
       if(shop.store==='entry')entries.push(shop.x)
+      else if(door)entries.push(door.x)
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
     walks.push({wall,entries})
@@ -97,7 +99,9 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
       if(u<w||u>len-w||X<tile.x+1.3||Z<tile.z+1.3||X>tile.x+SIZE-1.3||Z>tile.z+SIZE-1.3)return false
-      if(kind!=='scuff'&&kind!=='joint'&&entries.some(e=>Math.abs(e-u)<w+1.1))return false
+      if(kind!=='scuff'&&kind!=='joint'&&(entries.some(e=>Math.abs(e-u)<w+1.1)||
+        // The door of the next house, or of one round the corner.
+        entrances.some(e=>Math.hypot(e.x-X,e.z-Z)<w+1.2)))return false
       const foot=localSurface(tile,X,Z)
       if(!paving.has(foot.id)||foot.blocked||!clear(X,foot.y,Z))return false
       if(near.some(({origin:p,sign})=>Math.abs((X-p.x)*p.tx+(Z-p.z)*p.tz)<24+w&&
@@ -187,7 +191,7 @@ export function frontage(tile:Tile,data:unknown,hidden:ReadonlySet<unknown>){
   const rows:StreetRow[]=[]
   for(const b of tile.buildings){
     if(hidden.has(b.id)||b.ratu!=null&&hidden.has(b.ratu)||b.landmark||b.decorationCut||b.ownedStreetFrontOpenings?.length)continue
-    const mapped=frontsOf(data,b),front=mapped.length?mapped:generatedRows(tile,b)
+    const front=shopsOf(data,tile,b)
     rows.push(...front)
     if(!b.address||b.sompa||!['classic','jugend','functional','apartment','modern'].includes(String(b.kind)))continue
     for(const [ring] of b.rings){

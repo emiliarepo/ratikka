@@ -11,7 +11,7 @@ type Kind='car'|'van'|'lorry'|'artic'|'bus'
 export type RoadBody={id:number;type?:Kind;x:number;y:number;z:number;yaw:number;pitch?:number;d:number}
 // Half length, half width and top of the moving body in metres. Stay below
 // the bus destination board. A bent lorry uses the heading of the trailer.
-const bounds:Record<Kind,readonly [number,number,number]>={
+export const bounds:Record<Kind,readonly [number,number,number]>={
   car:[2.4,.96,1.65],van:[2.65,1.04,2.6],bus:[6,1.3,2.4],lorry:[4.8,1.3,3.8],artic:[8.2,1.3,3.8]
 }
 

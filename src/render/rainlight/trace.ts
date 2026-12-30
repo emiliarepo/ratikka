@@ -1,0 +1,87 @@
+import {Vector3,type PerspectiveCamera} from 'three'
+import type {Node,TextureNode,VarNode} from 'three/webgpu'
+import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import type {Display} from '../gpu/display.js'
+import {matrix,number,pair,triple} from '../gpu/nodes.js'
+import {Pass,look,place} from '../gpu/passes.js'
+import {initialLevel} from '../levels.js'
+import type {Space} from '../optics/space.js'
+import {LAST,around,glassAround,lightAround,lookAround,sheet,showing,smooth,softAround} from './around.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+
+/** Metres after which a ray can only meet the sky. */
+const SKY=180
+
+/** The picture before this one, in the sheet below the views. Only the eye it was made for, `viewer`, may look into it. */
+export const last={clip:matrix(),viewer:triple(),size:pair(1,1),
+  /** How wide a texel is one metre away. */
+  texel:number(1),live:number()}
+/** Where a place in that picture, counted from its lower left corner, lies in the sheet. */
+const inSheet=(uv:V2)=>vec2(uv.x,uv.y.oneMinus()).mul(last.size).clamp(vec2(.5),last.size.sub(.5)).add(vec2(0,LAST))
+
+/** Keeps each picture for the mirrors of the next: its light, and one over the metres along the view. */
+export function createLast(space:Space,camera:PerspectiveCamera){
+  const keep=new Pass('Picture for mirrors',vec4(look(space.image,place).rgb.max(0),space.rangeAt(place).reciprocal())),from=new Vector3()
+  last.viewer.value=camera.position
+  return {
+    /** After a jump the picture shows another place. */
+    check(){if(from.distanceToSquared(camera.position)>9)last.live.value=0},
+    draw(display:Display){
+      if(!showing.value)return
+      const {x,y}=last.size.value,{autoClear}=display
+      sheet.viewport.set(0,LAST,x,y)
+      display.autoClear=false
+      try{keep.draw(display,sheet)}
+      finally{display.autoClear=autoClear}
+      last.clip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      last.texel.value=2*space.frustum.value.y/y
+      from.copy(camera.position)
+      last.live.value=1
+    },
+    reset(){last.live.value=0},
+    dispose(){last.live.value=0;keep.dispose()}
+  }
+}
+
+/** What a ray meets on its way back to the eye turns its far side to the mirror. No picture of the eye holds that. `along` is the part of the
+ * ray that leads away from the eye. */
+const trusted=(along:F)=>smoothstep(-.3,.02,along).mul(last.live).mul(step(distance(last.viewer,cameraPosition),.01))
+/** The same place in the last picture, where that holds it: where it lies there, the metres to it, and how far it is to be believed. */
+const inLast=(map:TextureNode)=>Fn(([p,r,far]:[V3,V3,F])=>{
+  const t=far.toVar(),a=last.clip.mul(vec4(p,1)).toVar(),way=last.clip.mul(vec4(r,0)).toVar()
+  const at=()=>{const c=a.add(way.mul(t)).toVar();return {uv:c.xy.div(max(c.w,.05)).mul(.5).add(.5).toVar(),away:c.w}}
+  // The views show the way, and this picture has the finer grain.
+  Loop(2,()=>{
+    const {uv,away}=at(),seen=smooth(map,inSheet(uv)).a
+    If(away.greaterThan(.2),()=>{t.assign(mix(t,dot(p.add(r.mul(t)).sub(last.viewer).div(away.mul(seen).max(1e-4)).add(last.viewer).sub(p),r),.85).clamp(t.mul(.7),t.mul(1.4)))})
+  })
+  const {uv,away}=at(),edge=min(uv,uv.oneMinus()).toVar(),off=abs(min(away,SKY).sub(smooth(map,inSheet(uv)).a.max(1/SKY).reciprocal())).toVar(),loose=away.mul(.02).add(.06)
+  return vec4(uv,t,smoothstep(0,.05,min(edge.x,edge.y)).mul(trusted(way.w)).mul(step(.25,away)).mul(smoothstep(loose,loose.mul(2),off).oneMinus()))
+})
+
+/** What still water at `p` shows along `r`, spread over `wide` metres for each metre on the way: from the last picture of the eye, where that
+ * holds the place, and else from the views around it. */
+export function groundMirrors(map:TextureNode){
+  const looked=lookAround(map),kept=inLast(map)
+  return (p:V3,r:V3,wide:F):V3=>{
+    const found=looked(p,r).toVar(),t=found.x,q=p.add(r.mul(t)).toVar(),hit=kept(p,r,t).toVar(),at=inSheet(hit.xy).toVar()
+    const blur=log2(max(1,wide.mul(hit.z).mul(smooth(map,at).a).div(last.texel)))
+    return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
+  }
+}
+/** Metres to the eye within which a pane also shows what stands close before it. */
+const NEAR=26
+const glass=glassAround(around)
+/** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
+export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=softAround(around)
+/** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
+ * compiles the way through them. */
+export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
+  if(initialLevel.compact)return plain().toVar()
+  const image=vec3(0).toVar()
+  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
+  return image
+}

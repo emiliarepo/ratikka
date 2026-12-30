@@ -69,8 +69,9 @@ const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.se
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
+  if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -166,7 +167,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   function upload(o:Drawn,material:T.Material,end:number,hurry=true){
     display.sheets?.meet(o,camera)
     for(const map of missing(display,material)){
-      if(painting?.map!==map)painting={map,steps:paintAhead(map)}
+      if(painting?.map!==map){
+        // A tram never waits.
+        if(on&&!phone?.first?.(o)&&!phone?.unit?.(o)&&display.sending?.paint(map))return false
+        painting={map,steps:paintAhead(map)}
+      }
       while(!painting.steps.next().done)if(now()>end)return false
       if(now()>end||on&&!hurry&&display.sending?.picture(map))return false
       painting=undefined
@@ -248,6 +253,16 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       walk=around()
     }
     while(walk&&now()<began+.5&&!queue.length)if(walk.next().done)walk=undefined
+  }
+  /** Are the numbers of this shape on a phone's card, or can they go there now? A computer sends what it draws. */
+  function sent(o:Drawn){
+    const {idle,sending}=display,{geometry}=o,away=!!idle?.gone(geometry)
+    if(!away&&!sending?.bytes(o,geometry))return true
+    if(away&&idle!.full||sending?.shape(o,geometry))return false
+    const from=now()
+    display.sendShape?.(geometry)
+    if(away)idle!.back(geometry,now()-from)
+    return true
   }
   const draw=display.renderObject,render=display.render
   // A phone takes shapes off its graphics card that were out of view. When the player turns round, bring them back
@@ -403,6 +418,26 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     end(){on=false},
     /** Whether this has been in the picture as it is now, and so will not be left out. */
     drawn:(o:T.Mesh)=>last.get(o)===o.material,
+    /** Whether none of these would be left out of this picture. Gets ready what is missing. For what is drawn together with
+     * others of its kind, such as a car. Its body, its glass and its wheels would else each come when they can. */
+    able(parts:readonly Drawn[]){
+      if(!on||after>0)return true
+      let all=true
+      for(const o of parts){
+        let drawn=true
+        for(const material of [o.material].flat()){
+          const away=gone(material)
+          if(last.get(o)===material&&!away)continue
+          const key=shapeKey(o)
+          if(!away&&(known.get(material)?.has(key)||!phone&&shaders.has(shaderKey(material,key))))continue
+          want(o,material,key,true,true)
+          drawn=false
+        }
+        // An order for the shader takes the shape along.
+        if(!drawn||!sent(o))all=false
+      }
+      return all
+    },
     /** Whether all of these can be drawn without a wait. Asks for the others. */
     ready(objects:readonly T.Object3D[]){
       if(!on||after>0)return true

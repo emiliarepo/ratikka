@@ -1,11 +1,12 @@
 // Ride tram lines on the same roads as the game. Every tram of the timetable drives.
 // Lists every touch between a tram and a car, by the exact boxes of both, who stands for a minute or more, and how
-// late the tram got.
+// late the tram got. Counts the colours of the signals on which cars pass.
 //
 //   node qa/one_ride.mjs <city> <line-direction…> [--time=16:30] [--hz=10] [--limit=seconds]
 import {parseArgs} from 'node:util'
 import {load} from './flow_sweep.mjs'
 import {loadTiles,openRegion} from './region.mjs'
+import {watchLamps} from './lamps.mjs'
 import {Session} from '../web/travel/session.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {covers} from '../web/life/traffic/flow/streets.js'
@@ -25,7 +26,7 @@ function ride(key:string){
   if(!runs?.length){console.log(key,'has no weekday runs');return}
   const run=runs.reduce((a,b)=>Math.abs(b.depart[0]-wanted)<Math.abs(a.depart[0]-wanted)?b:a)
   const last=routes[key].serviceCount-1,game=new Session(routes,table,ground)
-  const streets=game.roads=openStreets(),flow=streets.flow
+  const streets=game.roads=openStreets(),flow=streets.flow,lamps=watchLamps(city,ground,routes)
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=Number(values.limit)?run.depart[0]+Number(values.limit):run.arrive[last]+900
   const touches=new Map<string,Row>(),stands=new Map<number,Row>(),holds=new Map<string,Row>(),all={touches:[] as Row[],stands:[] as Row[],holds:[] as Row[]}
@@ -46,6 +47,7 @@ function ride(key:string){
     for(const id of flow.astray())astray.add(id)
     // Without a height, above a trench, a car is not drawn.
     const seen=flow.visible(game.clock,focus.x,focus.z).filter(c=>c.d<330**2&&Number.isFinite(c.y)),boxes=seen.map(c=>covers(c)),now=new Set<string>()
+    lamps.look(game,streets,seen)
     for(const t of game.traffic){
       const p=routes[t.key].pose(t.s)
       if(Math.hypot(p.x-focus.x,p.z-focus.z)>330)continue
@@ -93,6 +95,7 @@ function ride(key:string){
   console.log(key,values.time,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | cars within 215 m',(cars/samples).toFixed(1),'of them standing',(standing/samples).toFixed(2),'driving',(metres*60/samples).toFixed(0),'m a minute | trams held for',sum(all.holds),'s | touches',all.touches.length,'| on a road they may not use',astray.size)
   console.log('  HELD at one-second samples',ownHeld,'s on the ride,',nearbyHeld,'s nearby including the turnaround')
+  console.log('  LAMPS cars passed on',JSON.stringify(lamps.passes))
   for(const row of all.touches)console.log('  TOUCH',at(row))
   for(const row of all.holds)if(row.seconds>=15)console.log('  HELD',at(row))
   for(const row of all.stands)if(row.seconds>=90)console.log('  STANDS',at(row))

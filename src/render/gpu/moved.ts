@@ -11,6 +11,10 @@ interface Uniforms {isUniformBuffer?:boolean;isNodeUniformsGroup?:boolean;isSamp
 interface State {updateNodes:Node[];updateBeforeNodes:Node[];updateAfterNodes:Node[];nodeAttributes:{node?:Listed|null}[]}
 /** What a shader reads from a list. A reference finds it on the shape that is drawn. */
 interface Listed {attribute?:unknown;getObjectAttribute(object:Object3D):BufferAttribute|InterleavedBufferAttribute|null|undefined}
+type Attribute=BufferAttribute|InterleavedBufferAttribute
+type Numbers=BufferAttribute|InterleavedBufferAttribute['data']
+/** Several attributes can lie in one list, which has the version. */
+const listOf=(a:Attribute):Numbers=>'data' in a?a.data:a
 /** Three's own record of a draw. */
 interface Drawn {object:Object3D;material:Material;context:object;camera:Camera;drawRange:object;/** The short way filled in values that Three has not looked at. */ahead?:boolean
   onDispose:(()=>void)|null;getNodeBuilderState():State;getMonitor():{hasNode:boolean};getBindings():{bindings:Uniforms[]}[]}
@@ -34,7 +38,7 @@ interface Known {
   /** Undefined for what can change in ways that are not looked for here. */
   own:{state:State;nodes:Node[];uniforms:Uniforms[];pictures:Uniforms[]}|undefined
   version:number;look:number;shadow:boolean;flipped:boolean;dropped:number;surface:string
-  geometry:BufferGeometry;names:string[];lists:BufferAttribute[];versions:number[];index:BufferAttribute|null;indexed:number
+  geometry:BufferGeometry;names:string[];attributes:Attribute[];lists:Numbers[];versions:number[];index:BufferAttribute|null;indexed:number
   place:Float64Array
   /** The places and colours of a repeated shape, which lie in lists of its own. */
   spots:BufferAttribute|undefined;tints:BufferAttribute|null|undefined;spotted:number;tinted:number
@@ -114,10 +118,10 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
     const state=drawn.getNodeBuilderState(),bindings=drawn.getBindings().flatMap(group=>group.bindings)
     const separate=bindings.filter(b=>!b.groupNode?.shared)
     // The bones lie in a picture that Three fills anew as it looks at the shape.
-    if('isSkinnedMesh' in object||geometry.indirect||Object.values(geometry.attributes).some(a=>'isInterleavedBufferAttribute' in a)
+    if('isSkinnedMesh' in object||geometry.indirect
       ||state.nodeAttributes.some(({node})=>{
         if(!node?.attribute)return false
-        const list=node.getObjectAttribute(object),whole=list&&'data' in list?list.data:list
+        const list=node.getObjectAttribute(object),whole=list&&listOf(list)
         return whole!==instanceMatrix&&whole!==instanceColor
       })
       ||state.updateBeforeNodes.some(node=>node.getUpdateBeforeType()==='object')||state.updateAfterNodes.some(node=>node.getUpdateAfterType()==='object')
@@ -150,8 +154,9 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
     k.shadow=object.receiveShadow;k.flipped=flips(object.matrixWorld);k.dropped=three._attributes.disposeVersion
     k.geometry=geometry
     k.names=Object.keys(geometry.attributes)
-    k.lists=k.names.map(name=>geometry.attributes[name] as BufferAttribute)
-    k.versions=k.lists.map(list=>list?.version)
+    k.attributes=Object.values(geometry.attributes)
+    k.lists=k.attributes.map(listOf)
+    k.versions=k.lists.map(list=>list.version)
     k.index=geometry.index;k.indexed=geometry.index?.version??0
     k.place.set(object.matrixWorld.elements)
     k.spots=object.instanceMatrix;k.tints=object.instanceColor
@@ -164,10 +169,10 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
     if(k.geometry!==geometry||k.version!==material.version||k.shadow!==receiveShadow||k.surface!==surface||k.look!==lookOf(material)
       ||k.spots!==instanceMatrix||k.tints!==instanceColor
       ||k.pipeline!==built(k.drawn)||k.dropped!==three._attributes.disposeVersion||k.index!==geometry.index||geometry.index&&k.indexed!==geometry.index.version)return false
-    const {names,lists,versions}=k
+    const {names,attributes,lists,versions}=k
     for(let i=0;i<names.length;i++){
-      const list=geometry.attributes[names[i]] as BufferAttribute
-      if(list!==lists[i]||list.version!==versions[i])return false
+      const own=geometry.attributes[names[i]] as Attribute|undefined
+      if(!own||own!==attributes[i]||listOf(own)!==lists[i]||lists[i].version!==versions[i])return false
     }
     return flips(matrixWorld)===k.flipped
   }

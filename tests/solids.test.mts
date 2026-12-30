@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Solids,type Bystander,type SolidTile} from '../web/town/ground/solids.js'
-import {stepWalker} from '../web/core/stride.js'
+import {walkSpeed,stepWalker} from '../web/core/stride.js'
 import {interior} from '../web/vehicles/stock.js'
 import {Route} from '../web/core/route.js'
 
@@ -25,17 +25,17 @@ const nearest=(path:{x:number;z:number}[],x:number,z:number)=>Math.min(...path.m
 for(const hz of [15,60,120]){
   for(const [kind,least] of [['light',.34],['bin',.44],['bollard',.31],['cabinet',.38]] as const)
     for(const x of [0,.1,-.2])test(`${hz} Hz: goes round a ${kind} met at ${x} m from the middle`,()=>{
-      const path=walk(hz,4,prop(kind,0,-3),{x})
+      const path=walk(hz,6,prop(kind,0,-3),{x})
       assert.ok(nearest(path,0,-3)>=least)
       assert.ok(path.at(-1)!.z<-6,`stopped at ${path.at(-1)!.z}`)
-      for(const {moved} of path)assert.ok(moved<=2.2/hz*1.35)
+      for(const {moved} of path)assert.ok(moved<=walkSpeed/hz*1.35)
     })
   for(const kind of ['cover','gully'])test(`${hz} Hz: walks straight over a ${kind}`,()=>{
     assert.deepEqual(walk(hz,4,prop(kind,0,-3)),walk(hz,4,prop('bin',9,-3)))
   })
   test(`${hz} Hz: goes round a bench met head on, and never through the seat`,()=>{
     for(const x of [0,.01,.1,-.05,.3]){
-      const path=walk(hz,5,prop('seat',0,-3),{x})
+      const path=walk(hz,7.5,prop('seat',0,-3),{x})
       for(const p of path)if(Math.abs(p.x)<.6)assert.ok(p.z>-3+.49||p.z<-3-.49,`${p.x} ${p.z}`)
       assert.ok(path.at(-1)!.z<-5,`stuck from ${x} m`)
     }
@@ -43,7 +43,7 @@ for(const hz of [15,60,120]){
   test(`${hz} Hz: goes round somebody who comes the other way`,()=>{
     const other={id:7,x:.05,y:0,z:-6}
     let close=9
-    const path=walk(hz,4,{},{people:[other],each:t=>{other.z=-6+1.3*t}})
+    const path=walk(hz,6,{},{people:[other],each:t=>{other.z=-6+1.3*t}})
     for(const [i,p] of path.entries())close=Math.min(close,Math.hypot(p.x-other.x,p.z-(-6+1.3*i/hz)))
     assert.ok(close>.38,`${close}`)
     assert.ok(path.at(-1)!.z<-7)
@@ -51,9 +51,9 @@ for(const hz of [15,60,120]){
   test(`${hz} Hz: a crowd across a closed corridor gives way`,()=>{
     const corridor={move:(p:{x:number;z:number},dx:number,dz:number)=>Math.abs(p.x+dx)<.7&&open.move(p,dx,dz)}
     const people=[-.7,-.25,.25,.7].map((x,id)=>({id,x,y:0,z:-2}))
-    const path=walk(hz,5,{},{people,ground:corridor})
+    const path=walk(hz,7,{},{people,ground:corridor})
     assert.ok(path.at(-1)!.z<-4,`stuck at ${path.at(-1)!.z}`)
-    assert.ok(path.some(p=>p.moved<.5/hz),'nobody was in the way at all')
+    assert.ok(path.some(p=>p.moved<.23*walkSpeed/hz),'nobody was in the way at all')
   })
   test(`${hz} Hz: whoever starts inside can leave in any direction`,()=>{
     for(let a=0;a<8;a++){
@@ -106,10 +106,10 @@ test('a moving tram stops a walker at its side and at its nose, and lets go of a
 
 test('a parked car is as long as it is drawn, not as wide',()=>{
   // Along the way: the walker passes the whole side of it.
-  const along=walk(60,6,prop('parked_car',0,-5,Math.PI/2),{x:.3})
+  const along=walk(60,9,prop('parked_car',0,-5,Math.PI/2),{x:.3})
   assert.ok(along.at(-1)!.z<-9,`stopped at ${along.at(-1)!.z}`)
   for(const z of [-3.9,-5,-6.1])assert.ok(nearest(along,0,z)>1,`${nearest(along,0,z)} m from the middle at ${z}`)
   // One that stands beside the way does not stick out into it.
-  const beside=walk(60,4,prop('parked_car',2,-3,Math.PI/2))
+  const beside=walk(60,6,prop('parked_car',2,-3,Math.PI/2))
   assert.ok(Math.max(...beside.map(p=>Math.abs(p.x)))<.05)
 })

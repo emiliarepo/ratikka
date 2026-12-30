@@ -669,13 +669,14 @@ def bank_cover(tile, heights, ways, walls, limit):
 
 
 def ledges(h, paint, free):
-    """Continuous drops at a paved edge, with the ground above on the left.
+    """Continuous drops with the ground above on the left.
 
-    Only snap an existing step. Unlike a smeared bank, it needs no change of height, even at
-    the edge of a traffic lane. Use the same halo on both sides of a tile boundary.
+    Require paving at the top unless the caller checks for a lower way
+    under a bridge instead. Only snap an existing step. Use the same halo
+    on both sides of a tile boundary.
     """
     top, foot = edges(h, free)
-    paved = maximum_filter(np.isin(paint, PAVED), 3)
+    paved = True if paint is None else maximum_filter(np.isin(paint, PAVED), 3)
     upper = top & ~foot & paved & (h-minimum_filter(h, 3) > 1)
     if upper.sum() < SHORT:
         return
@@ -726,22 +727,26 @@ def whole_drop(wall, h, paint):
     return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
 
 
-def tuck_corners(walls, h, dx, dz, paved, fixed, *, slide=None):
+def distinct_points(walls):
+    """Packing a line to centimetres can leave two identical points at a bend."""
+    rows = [w[np.r_[True, np.any(np.diff(w[:, :2], axis=0), axis=1)]] for w in walls]
+    return [w for w in rows if len(w) > 1]
+
+
+def tuck_corners(walls, h, dx, dz, paved, fixed, *, slide=None, margin=2):
     """Keep the steep triangles between two paved levels inside the masonry.
 
     Use the actual shifted corners and the same diagonal as the walking surface.
     Only the two rows that share a steep triangle need to move sideways. The
     back of a stair and the foot of a wall may be less than a metre apart.
     """
-    # Packing a line to centimetres can leave two identical points at a bend.
-    rows = [w[np.r_[True, np.any(np.diff(w[:, :2], axis=0), axis=1)]] for w in walls]
-    rows = [w for w in rows if len(w) > 1]
+    rows = distinct_points(walls)
     if not rows:
         return
     lines = Lines([w[:, :2] for w in rows])
     z, x = lines.around(h.shape, 3)
-    # Leave the shared edge and its neighbours to the seam pass.
-    inside = (z > 2) & (x > 2) & (x < h.shape[1]-3) & (z < h.shape[0]-3)
+    # Even with no margin the shared edge belongs to the seam pass.
+    inside = (z > margin) & (x > margin) & (x < h.shape[1]-1-margin) & (z < h.shape[0]-1-margin)
     use = inside & maximum_filter(paved, 3)[z, x]
     z, x = z[use], x[use]
     if not len(x):

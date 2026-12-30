@@ -1,9 +1,11 @@
 import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
+import {seen} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
+import {filmReflection} from '../../render/rainlight/shaders.js'
 import {lying,MEAN,rutAt,scan,scanEdition,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraViewMatrix,If,cameraWorldMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalView,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3,vec4} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -48,11 +50,17 @@ const wireFinish=paint()
 let platform:ReturnType<typeof lampLit>|undefined
 // Metres across and along the raised platform, following its bends.
 // Outside the walking surface sample inside one slab. The warning strip
-// uses the negative range -5 to -1 for four ribs across its width.
+// uses the negative range -5 to -1 for four ribs across its width. The kerb stones lie below that: their top at -6.6 and metres across, their
+// upright side at -7.5 and metres above the rails.
 const pitch=uv().x
+const strip=initialLevel.compact?step(pitch,-.5):step(abs(pitch.add(3)),2.2)
+const kerb=initialLevel.compact?float(0):step(pitch,-6),front=initialLevel.compact?float(0):step(pitch,-7)
 // Start alternate runs half a stone forward. Measure pixels and scan
 // gradients before that jump, including on bends and at the ramp crest.
-const run=vec2(pitch.max(-.2).div(.36),uv().y.div(.6))
+const slabs=vec2(pitch.max(-.2).div(.36),uv().y.div(.6))
+// Kerb stones are about a metre long, and no two alike. Top and side are one stone.
+const stones=uv().y.div(1.05)
+const run=initialLevel.compact?slabs:mix(slabs,vec2(fract(pitch),stones.add(sin(stones.mul(2.3)).mul(.1))),kerb)
 const paving=vec2(run.x,run.y.add(fract(floor(run.x.max(0)).mul(.5))))
 const flank=fract(pitch).sub(.5)
 const relief=flank.mul(11).clamp(-1,1).mul(float(1).sub(smoothstep(.115,.32,abs(flank))))
@@ -67,7 +75,7 @@ const joint=max(seam.x,seam.y)
 const lip=vec2(1).sub(smoothstep(vec2(.02),footprint.add(.052),edge))
 // The aggregate runs across the kerb and ribs in world metres.
 const slab=speck(floor(paving))
-const metres=positionWorld.xz
+const metres=initialLevel.compact?positionWorld.xz:mix(positionWorld.xz,uv(),front)
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
 const mottling=grain(metres.mul(7)).sub(.5)
@@ -76,29 +84,55 @@ const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
 // edges wear light where people cross the joints to board.
 const border=smoothstep(-.1,0,pitch).mul(smoothstep(.98,1.02,run.x).oneMinus())
 const tint=mix(vec3(1),vec3(.31,.36,.4),border)
-const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
+const tone=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
+const shade=initialLevel.compact?tone:mix(tone,slab.mul(.3).add(.8),kerb)
 // Below the roof of the stop the slabs stay dry. Wind and shoes carry some water in, so the edge is uneven.
-const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(metres).b.add(trampled.sub(.5).mul(.16)))
+const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(positionWorld.xz).b.add(trampled.sub(.5).mul(.16)))
 // Every slab dries in its own time, and its joints after it. Water closes the pores before it pools in the lower joints.
-const late=slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12)
+const late=initialLevel.compact?slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12):slab.mul(.17).add(trampled.mul(.34)).sub(joint.mul(.15)).add(.13)
 const film=smoothstep(late.sub(.07),late.add(.07),surfaceWater).mul(roofed.oneMinus())
-const soaking=film.mul(slab.mul(.12).add(.37))
+// At a flat angle the slab in front hides the water in a joint.
+const open=smoothstep(.16,.6,normalize(cameraPosition.sub(positionWorld)).y)
+/** Where rain stands: in the joints, between the ribs of the warning strip, and where slabs have sunk. Each slab sank by its own amount, so a
+ * puddle often ends at a joint. It stays there after the rest has dried. */
+const between=smoothstep(.2,.34,abs(flank))
+const sunk=grain(metres.mul(.62)).mul(.62).add(slab.mul(.3)).add(mottling.mul(.05)).sub(surfaceWater.oneMinus().mul(.16))
+const still=max(max(joint.mul(open).mul(.85),strip.mul(mix(between,.42,smoothstep(.12,.34,fwidth(pitch))))),smoothstep(.53,.6,sunk).mul(strip.oneMinus())).mul(film)
+// A stone stays dark for long after its mirror has gone.
+const soaking=initialLevel.compact?film.mul(slab.mul(.12).add(.37))
+  :smoothstep(late.sub(.36),late,surfaceWater).mul(roofed.oneMinus()).mul(slab.mul(.08).add(.5)).add(still.mul(.2))
 const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
 // Foot traffic darkens a broken path along the boarding edge, especially
 // in the hollows that hold water. Leave the tactile strip unmarked.
 const tread=smoothstep(.03,.38,pitch).mul(smoothstep(.44,1.27,pitch).oneMinus())
 const dirt=tread.mul(trampled).mul(film.mul(.21).add(.41))
-const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(dirt.oneMinus())
-const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.38)).sub(meniscus.mul(.47)).sub(joint.mul(mix(1.09,.84,film))))
+// Water and dirt from the street climb the foot of a kerb, and dry last.
+const foot=front.mul(smoothstep(.01,.12,pitch.add(7.5).add(trampled.sub(.5).mul(.09))).oneMinus()).mul(surfaceWater.mul(.3).add(.3))
+const soiled=initialLevel.compact?dirt:dirt.add(foot)
+const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(soiled.oneMinus())
+const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.38)).sub(meniscus.mul(.47)).sub(joint.mul(initialLevel.compact?mix(1.09,.84,film):1.17)))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
 const drift=smoothstep(.17,.79,abs(walk).add(trampled.sub(.5).mul(.43))).mul(.58).add(.26)
 const cover=mix(.22,drift.add(joint.mul(.17)).sub(border.mul(.17)),smoothstep(-.1,0,pitch))
 
+/** The street in the wet slabs. The front of the platform is wet too, but water runs off it. */
+const wetSlabs=seen((sum,{indirectSpecular})=>{
+  const wet=film.mul(lying.oneMinus()).mul(smoothstep(.5,.9,normalWorldGeometry.y)).toVar()
+  If(wet.greaterThan(.004),()=>{
+    // No two slabs lie quite level, so each mirrors another part of the street.
+    const lies=vec3(speck(floor(paving).add(7)).sub(.5),0,speck(floor(paving).add(53)).sub(.5)).mul(.05).mul(strip.oneMinus())
+    const {image,share}=filmReflection(normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz.add(lies)),still)
+    // The street takes the place of the even sky that shines on dry stone. Neither reaches down into a joint at a flat angle.
+    sum.subAssign(indirectSpecular.mul(wet))
+    sum.assign(mix(sum,image,share.mul(wet).mul(joint.mul(open.oneMinus()).mul(.8).oneMinus())))
+  })
+})
+
 function platformFinish(){
-  const platform=lampLit({vertexColors:false})
+  const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
   let concrete=stone
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
@@ -108,8 +142,8 @@ function platformFinish(){
     if(initialLevel.detail===2){
       // Keep the measured paving grid. Sample inside one of the 36 stones
       // already on the GPU so the scan does not draw a second joint.
-      // The kerb and ribs still use world metres.
-      const walk=smoothstep(-.1,0,uv().x)
+      // The ribs still use world metres.
+      const walk=max(smoothstep(-.1,0,uv().x),kerb)
       const grid=mix(metres.mul(1.7),paving,walk)
       const id=floor(grid),pick=floor(vec2(speck(id),speck(id.add(31))).mul(6))
       const at=pick.add(fract(grid).mul(.86).add(.07)).div(6)
@@ -121,7 +155,7 @@ function platformFinish(){
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
       concrete=stone.mul(mix(vec3(1),weathered,use))
-      slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(1.35))
+      slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(front.mul(1.4).add(1.35)))
       steady(platform,scanEdition)
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
@@ -130,12 +164,12 @@ function platformFinish(){
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
-  platform.colorNode=finish.mul(ribs.mul(step(pitch,-.5)).add(1))
+  platform.colorNode=finish.mul(ribs.mul(strip).add(1))
   return platform
 }
 
 function platformMesh(d:TrackPlatform){
-  const m=new Batch(),coords:number[]=[],n=d.points.length-1,L=d.end-d.start
+  const m=new Batch(),coords:number[]=[],rim:number[]=[],brow:number[]=[],n=d.points.length-1,L=d.end-d.start,{compact}=initialLevel
   const {ramp,split,cuts,height}=platformProfile(d)
   for(let i=0;i<n;++i){
     const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
@@ -157,14 +191,28 @@ function platformMesh(d:TrackPlatform){
       const start=m.p.length/3
       face(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
       const walk=l>=.56&&r<=d.width-.106
-      const u=ribs?-5:walk?l-.56:-.2,v=ribs?-1:walk?r-.56:-.2
+      const edge=compact||r>.21&&l<d.width-.106?-.2:r>.21?.106-d.width-6.6:-6.6
+      const u=ribs?-5:walk?l-.56:edge<-1?edge+l:edge,v=ribs?-1:walk?r-.56:edge<-1?edge+r:edge
       const first=d.side>0?u:v,last=d.side>0?v:u
       while(coords.length<start*2)coords.push(-.2,.3)
       coords.push(first,lo,last,lo,last,hi,first,hi)
+      if(y0===y1||ribs||r>.21&&l<d.width-.106)return
+      const outer=y0<y1===d.side>0
+      rim.push(start+(outer?0:1),start+(outer?3:2))
+      brow.push(start+(outer?1:0),start+(outer?2:3))
     }
-    face(p(a,0,ya(0)-.027),p(b,0,yb(0)-.027),p(b,0,-.22),p(a,0,-.22),0x928780)
+    const wall=(r:number,dy:number,c:Ink)=>{
+      const start=m.p.length/3,tops:[Sample,number,number][]=[[a,ya(r)+dy,lo],[b,yb(r)+dy,hi]]
+      if(d.side>0!==(r===0))tops.reverse()
+      const [[from,h,s],[to,k,t]]=tops
+      m.quad(p(from,r,h),p(to,r,k),p(to,r,-.22),p(from,r,-.22),c)
+      if(compact)return
+      while(coords.length<start*2)coords.push(-.2,.3)
+      coords.push(h-7.5,s,k-7.5,t,-7.72,t,-7.72,s)
+    }
     const w=d.width
-    face(p(b,w,yb(w)-.013),p(a,w,ya(w)-.013),p(a,w,-.22),p(b,w,-.22),0x827a73)
+    wall(0,-.027,compact?0x928780:0xbcb7ae)
+    wall(w,-.013,compact?0x827a73:0xb4aea5)
     band(0,.033,-.027,0,0xcac8c2)
     band(.033,.21,0,0,i%3?0xe0dcd2:0xd9d5cf)
     band(.21,.231,0,0,0x756d62)
@@ -186,6 +234,15 @@ function platformMesh(d:TrackPlatform){
   }
   const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
   mesh?.geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
+  // Shoes and ploughs wear the edge of a kerb round: it turns evenly from the side to the top.
+  const normal=compact?undefined:mesh?.geometry.getAttribute('normal')
+  if(normal){
+    for(const i of rim){
+      const x=normal.getX(i),z=normal.getZ(i),size=Math.hypot(x,z)
+      normal.setXYZ(i,x/size,0,z/size)
+    }
+    for(const i of brow)normal.setXYZ(i,0,1,0)
+  }
   return mesh
 }
 

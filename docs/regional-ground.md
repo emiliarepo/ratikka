@@ -7,6 +7,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Rule | Where | What it does |
 | --- | --- | --- |
 | Shore banks | `relief.banks` | Soft shores fall to the water over 6 m. Paved quays stay. |
+| Quay paths | `relief.quay_walks` | After the wall fit, check the six triangles around each wet corner again. Carry paving under a mapped walk where a dry corner moved. Leave the shifted water face of a wall submerged. |
 | Inland water | `relief.inland_level` | Ponds and rivers above 1.2 m N2000 keep their surveyed level and get ground id 255. Lower readings stay on the sea plane, because pontoons in harbours read the same. |
 | Culverts | `relief.culverts` | A road across a narrow stream without a mapped bridge stays on dry ground. |
 | Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. The point beside paving may only come nearer to its height, so no edge tilts. Beside a building soil may only rise. |
@@ -14,6 +15,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Station doors | `relief.thresholds` | A bank at least 0.9 m above the sill within 8 m is cut down. Ground inside the hall stays below the street, except within 6 m of the door, where it may reach the sill. |
 | Decks | `crossings.carried` | A road tagged only by layer, across a mapped bridge outline over water, gets its deck. |
 | Detail | `corridor.py` | 1/3 m surfaces and denser planting within 200 m of open rail or a station door, as beside trams. |
+| Narrow walks | `retaining_walls.walk_diagonals` | When a grid diagonal runs from a wall crest across a mapped walk to the foot of the opposite wall, join the three level corners. Both triangles must face up and the steep one must fit inside the wall. |
 | Undrawn walls | `relief.fixed` | A mapped retaining wall holds its step only at the authored quays. Elsewhere nothing draws the wall, so the bank becomes a slope. |
 | Facades | `relief.footings` | A ridge that the survey left along a facade goes, up to 2 m on both sides. Slopes and cellars stay. |
 | Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 17% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`; that list alone decides, also at stations, where a path gets a deck if the ground falls more than 2 m below it. Both sides of a bridge that another one divides, and both carriageways in one outline, get a slab. A bridge that ends at the side of a street starts at the height of that street. A footbridge to a building can start at an interior node of a continuous pavement. Keep the pavement clear of railings and leave at least 2.10 m under the slab where a footway crosses below. A street or tram that leads onto a bridge, or that it ends at, does not count as something below it, so it raises no hump. |

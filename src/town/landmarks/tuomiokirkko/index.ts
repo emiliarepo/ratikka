@@ -1,11 +1,12 @@
+import {repeated} from '../../buildings/facade.js'
 import {cityGlass} from '../../buildings/glass.js'
 import type {Node} from 'three/webgpu'
-import {abs,cos,fract,select,sign,materialEmissive,max,min,positionGeometry,smoothstep} from 'three/tsl'
+import {abs,cos,float,fract,fwidth,select,sign,materialEmissive,max,min,normalGeometry,positionGeometry,smoothstep,step} from 'three/tsl'
 import {dress,ink} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {packSurface} from '../../../render/packed.js'
 import {Batch,group,paint} from '../../../render/mesh.js'
-import {east,south,yaw,blocks,tuomiokirkkoSurface} from './ground.js'
+import {east,south,yaw,blocks,foot,half,landing,lip,rise,slant,tuomiokirkkoSurface} from './ground.js'
 import {Frame} from './masonry.js'
 import {church} from './church.js'
 import {terrace} from './terrace.js'
@@ -31,6 +32,14 @@ export function createTuomiokirkko(quality=1,sun?:Node<'vec3'>){
     const height=smoothstep(18.65,31.4,y)
     const recess=height.mul(.52).add(.29).add(cos(across.mul(Math.PI/2)).mul(.07))
     light.indirectDiffuse.mulAssign(inside.mul(recess).mul(smoothstep(18.45,18.75,y)).oneMinus())
+    if(quality){
+      // Every step juts out a little over its riser. Seen from the square that draws a worn, pale edge and a line of shade below it.
+      const {x:u,y:up,z:v}=positionGeometry,down=u.mul(-slant).add(landing).sub(up).div(rise).toVar(),wide=fwidth(down).mul(.6).max(.02)
+      const flight=step(abs(u),half).mul(step(lip-.1,v)).mul(step(v,foot+.1)).mul(step(.7,normalGeometry.z))
+      const edge=repeated(down,wide,float(0),float(.2)),under=repeated(down,wide,float(.2),float(.3)),low=repeated(down,wide,float(.5),float(.5))
+      light.directDiffuse.mulAssign(edge.mul(.2).sub(under.mul(.6)).sub(low.mul(.08)).mul(flight).add(1))
+      light.indirectDiffuse.mulAssign(under.mul(.4).add(low.mul(.15)).mul(flight).oneMinus())
+    }
     if(sun){
       // The square is outside the near shadow map. Project the wall
       // towards the sun in the frame of the nearest of the four porches.

@@ -14,12 +14,13 @@ import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
 import {FrameQueue} from './queue.js'
-import {coalesceUniformUploads,keepNarrow,keepPacked,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
+import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
+import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -298,6 +299,8 @@ export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
   /** On a phone, what stands behind the houses. */
   behind?:Behind
+  /** The same for the picture that a window mirrors. */
+  aside?:Behind
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */
@@ -310,6 +313,8 @@ export class Display extends WebGPURenderer {
   surroundings:Surroundings|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
+  /** Keeps the records of each picture apart, on a computer. */
+  apart:ReturnType<typeof ownRecords>|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
   /** Leaves out what Three need not do for a shape that only moved. */
@@ -646,6 +651,7 @@ export class Display extends WebGPURenderer {
       has:map=>pictures.there(map),
       renew:map=>{if(map instanceof CanvasTexture)pictures.renew(map,()=>{this.initTexture(map)})},
       height:()=>this.domElement.height,
+      waits:(map,halvings)=>!!this.sending?.paint(map,halvings),
     })
     if(pictures){
       const {_bindings}=this as unknown as Records,{getForRender}=_bindings
@@ -660,6 +666,7 @@ export class Display extends WebGPURenderer {
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
       coalesceUniformUploads(backend as unknown as BindingUploader)
+      sendChangedLists(backend as unknown as BindingUploader)
     }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
@@ -689,6 +696,7 @@ export class Display extends WebGPURenderer {
     this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
+    this.apart?.step()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -719,6 +727,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   }
   display.adjust(display.limitedMemory)
   if(display.limitedMemory)display.gathers=false
+  // A phone has no room for more records, and few pictures beside the street.
+  if(!initialLevel.compact)display.apart=ownRecords(display as unknown as Keeping)
   return display
 }
 

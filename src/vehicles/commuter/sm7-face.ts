@@ -13,6 +13,7 @@ export const sm7Nose: NoseShape = {
   join: 49.75,
   tip: 52.67,
   rake: 0.38,
+  seat: 0.4,
   shoulder: (y) => 0.937 * Math.max(0, y - 3.5) ** 1.306,
   // Blunter than the Sm5: a wide front with tight corners.
   plan: (angle) => Math.max(0, Math.cos(angle)) ** 0.42,

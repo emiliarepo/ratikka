@@ -176,3 +176,17 @@ test('the Vuosaari tunnel leaves the westbound Mellunmäki cab clear at the fork
   assert.ok(nearby>0)
   assert.equal(gap,1.5)
 })
+
+test('the world check places roadside posts clear of the line 13 tracks',{
+  skip:!existsSync(city+'/signals.rc')&&'needs the packed city'
+},()=>{
+  const world=new World(city)
+  assert.ok(world.routes['13-0'])
+  for(const [x,z] of [[-950.6,-3076.1],[-947.3,-3069.3],[-509.6,-3171.5]]){
+    const tile=world.tile(x,z)
+    assert.ok(tile)
+    const posts=tile.props.filter(([kind])=>kind==='signal'||kind==='sign')
+    assert.ok(posts.length)
+    assert.ok(posts.every(([,px,,pz])=>Math.hypot(px-x,pz-z)>1.25))
+  }
+})

@@ -94,10 +94,10 @@ test('the list of all lamps gives the same light as the tile it was made from',(
   const kinds=[['post',1.15],['post',1],['span',1]]
   // In steps of 20 cm from the corner of the tile, west to east, with x and y as steps from the lamp before.
   const places=lampPlaces({version:1,tile:192,step:.2,turns:32,kinds,tiles:{'-1_1':[0,9,38,41,8, 2,451,7,290,0, 1,398,-51,959,0]}},shine)
-  const sorted=(lamps:readonly (readonly (number|undefined)[])[])=>[...lamps].sort((a,b)=>a[0]!-b[0]!)
+  const sorted=(lamps:readonly Lamp[])=>lamps.map(([x,y,z,reach,power,r,g,b])=>[x,y,z,reach,power,r,g,b]).sort((a,b)=>a[0]-b[0])
   const listed=sorted(places('-1_1')!),own=sorted(streetLights(tile))
   assert.equal(listed.length,3)
-  listed.forEach((lamp,i)=>lamp.forEach((n,k)=>assert.ok(Math.abs(n!-own[i][k]!)<1e-6,i+' '+k)))
+  listed.forEach((lamp,i)=>lamp.forEach((n,k)=>assert.ok(Math.abs(n-own[i][k])<1e-6,i+' '+k)))
   assert.deepEqual(places('5_5'),[])
   assert.throws(()=>lampPlaces({version:2},shine),/Bad RC lamp places/)
 })

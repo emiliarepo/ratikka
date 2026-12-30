@@ -1,5 +1,5 @@
 import {DepthTexture,FloatType,UnsignedIntType,Vector2,Vector3,Vector4} from 'three'
-import {Fn,If,Loop,abs,asin,atan,clamp,cos,cross,dFdx,dFdy,dot,exp,float,floor,int,length,max,min,mix,mod,normalize,sin,smoothstep,sqrt,step,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,abs,asin,atan,clamp,cos,cross,dFdx,dFdy,dot,exp,float,floor,int,length,max,min,mix,mod,normalize,renderGroup,sin,smoothstep,sqrt,step,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {grain} from '../../render/gpu/grain.js'
 import {matrix,number} from '../../render/gpu/nodes.js'
@@ -25,7 +25,7 @@ function order(cell:V2){
 /** The closest visible lamps, in screen coordinates. The ride bypasses the normal light pass. */
 function streetLamps(camera:Stage['camera'],city:Street){
   const lamps=Array.from({length:16},()=>new Vector4()),count=number()
-  const centres=uniformArray(lamps,'vec4') as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const centres=uniformArray(lamps,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const v=new Vector3()
   function update(){
     count.value=0

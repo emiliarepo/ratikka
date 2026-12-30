@@ -25,7 +25,7 @@ function bytes({attributes,index}:BufferGeometry){
  * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
  * frame how the scene is drawn, because the same material needs another shader for another target.
  */
-export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>&Partial<Pick<Display,'idlePictures'|'behind'|'sheets'>>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
+export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>&Partial<Pick<Display,'idlePictures'|'behind'|'sheets'|'sending'>>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
   const known=new WeakMap<BufferGeometry,Drawn['material']>()
   /** Whether this is on the graphics card. Its pictures leave when it is far behind. */
   const away=({material}:Drawn)=>!!display.idlePictures&&[material].flat().some(m=>display.idlePictures!.gone(m))
@@ -142,6 +142,8 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       if(view)display.sheets?.meet(o,view)
       if(!left.dropped(o))for(const map of pictures(o))if(!seen.has(map)&&!display.holds(map)){
         seen.add(map)
+        while(display.sending?.paint(map)&&!left.dropped(o))yield 'wait'
+        if(left.dropped(o))break
         // The browser draws a canvas later than it is told to, and an upload would have to wait for it.
         let painting=false
         for(const step of paintAhead(map)){painting=true;yield step}

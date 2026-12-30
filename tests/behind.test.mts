@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial,MeshStandardMaterial,Matrix4,PerspectiveCamera} from 'three'
+import {BoxGeometry,Group,InstancedMesh,Mesh,MeshBasicMaterial,MeshStandardMaterial,Matrix4,PerspectiveCamera,Plane,Vector3} from 'three'
 import {createBehind,facesOf,type Roofs} from '../web/render/behind.js'
 import {chill,isPacked} from '../web/render/cold.js'
 
@@ -33,6 +33,29 @@ test('what stands lower than the houses before it is left out, and what rises ov
 test('one gap between the houses is enough to see it',()=>{
   const {thing,hides}=street(true)
   assert.equal(hides(thing(180,10)),false)
+})
+
+test('an eye behind a mirror looks out from the glass, also when it stands in a house itself',()=>{
+  const {camera,behind,skyline,thing}=street(),far=thing(180,10)
+  // The mirrored eye is in a row of houses, and the glass is at x=20.
+  for(let k=0;k<48;k++)for(let i=0;i<5;i++)skyline[k*48+i]=20
+  const glass=new Plane(new Vector3(1,0,0),-20)
+  behind.begin(camera,true,false,glass)
+  assert.equal(behind.hides(far),true,'the row across the street hides it')
+  for(let k=0;k<48;k++)for(let i=25;i<28;i++)skyline[k*48+i]=-99
+  const open=thing(181,10)
+  behind.begin(camera,true,false,glass)
+  assert.equal(behind.hides(open),false,'the houses behind the glass hide nothing')
+})
+
+test('copies that stay where they are can be behind the houses, and others never are',()=>{
+  const {root,hides}=street(),row=new InstancedMesh(new BoxGeometry(2,1,1),new MeshBasicMaterial(),3)
+  for(let i=0;i<3;i++)row.setMatrixAt(i,new Matrix4().makeTranslation(180,1,94+4*i))
+  root.add(row)
+  row.updateMatrixWorld()
+  assert.equal(hides(row),false)
+  row.userData.still=true
+  assert.equal(hides(row),true)
 })
 
 test('a thing is not behind its own roof',()=>{

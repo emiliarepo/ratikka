@@ -85,9 +85,18 @@ export const mouthOf=(look:Look):XYZ=>{const [x,y,z]=surface(look,0,.0545,false,
 
 export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait=false){
   const {head:size,face}=look,skin=ink(look.skin),grey=ink(look.hairInk),locksInk=blend(grey,ink(look.hairBase),look.hairLeft)
+  // Shape the lower face and the crown on the existing rings. Keep the
+  // eye line fixed so the small lids still meet over the pupil.
+  const length=.13*(face.chin-.5)-.16*(face.round-.54)-.54*(face.width-1)
+  const full=.12*(face.round-.54)+.08*(face.jaw-1)
   const put=([x,y,z]:XYZ):XYZ=>{
     // Keep eyes at the hinge of the lids. Shorten the crown and lift the angle of the jaw.
-    if(portrait)y+=.014*ease((.057-y)/.064)+.013*ease((.06-y)/.06)*ease((z+.07)/.06)-.12*Math.max(0,y-.14)
+    if(portrait){
+      const jaw=ease((.092-y)/.071)
+      x*=1+full*jaw
+      y+=.013*ease((.057-y)/.064)+.013*ease((.06-y)/.06)*ease((z+.07)/.06)-.12*Math.max(0,y-.14)-length*Math.max(0,.091-y)
+      z-=.003*jaw*face.chin
+    }
     return [x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   }
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
@@ -266,17 +275,17 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
 
   // Mouth.
   if(detail){
-    const w=(portrait?.026:.0225)*face.mouth*(1+.07*face.smile),n=near?9:5,full=face.lips*(1-.3*old)
+    const w=(portrait?.0275:.0225)*face.mouth*(1+.07*face.smile),n=near?9:5,full=face.lips*(1-.3*old)
     // Lips are a little redder than light skin and a little browner than dark skin.
     const red=blend(blend(shade(skin,.74),ink(0x8a5248),.25),blend(skin,ink(look.form>.5?0xb0504a:0xa05a50),look.form>.5?.5:.36),light)
     const row=(y:number,lift:number,colour:Ink)=>Array.from({length:n},(_,i)=>{
       const u=2*i/(n-1)-1,open=Math.sqrt(Math.max(0,1-u*u)),dip=near?.0011*bump(u,0,.16):0
       const h=(y-.0545)*open*full*(y>.055?face.upper:1)+(y>.056?-dip:0)
       if(portrait){
-        const line=.0545+(.0021+.0016*face.smile)*u*u+.00035*bump(Math.abs(u),.28,.2)
+        const line=.0545+(.0028+.0016*face.smile)*u*u+.00035*bump(Math.abs(u),.28,.2)
         const edge=ease((Math.abs(u)-.55)/.45)
         const seam=y>.054&&y<.056
-        const hue=seam?shade(red,.21):y>.056?shade(red,.67):shade(red,.89)
+        const hue=seam?shade(red,.44):y>.056?shade(red,.81):shade(red,.96)
         const mix=seam?.65*edge:.12+.88*Math.max(edge,ease(Math.abs(y-.0545)/.007))
         return inset(u*w,line+h,.0005+lift*open*.45-.001*mix,hue,onHead,mix,y>.055?-.15:.07)
       }
@@ -320,7 +329,7 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
   const rim=turns.map(a=>towards(a,face.width))
   clay.of(look.hair==='curls'||look.hair==='afro'?'curls':'hair',hair)
   clay.of(['beanie','pompom','earflaps','beret','towel'].includes(look.hat)?'knit':look.hat==='hood'?look.top==='raincoat'?'shell':'knit':look.hat==='helmet'||look.hat==='hardhat'?'hard':'cloth',hats)
-  clay.of('hard',glasses)
+  clay.of('hard',()=>buildGlasses(clay,look,detail,put))
 
   /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free, and `gather` draws the front together under the chin. */
   function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false,gather=0,grain:(a:number,v:number)=>[across:number,gone:number]=()=>[0,0]){
@@ -517,9 +526,11 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
     const slope=(front:number,side:number,back:number)=>(at:number)=>{const a=Math.abs(at);return a<1.4?lerp(front,side,ease((a-.3)/1.1)):lerp(side,back,ease((a-1.6)/1.2))}
     const ribbed=(i:number)=>shade(main,i%2?.9:1.06)
     if(hat==='beanie'||hat==='pompom'){
-      const hem=slope(.166,.118,.092)
-      shell(ribbed,hem,(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
-      band(a=>hem(a)+.032,.036,.0125,trim)
+      const hem=portrait?slope(.162,.131,.094):slope(.166,.118,.092)
+      // Let the crown fall back. The turn-up must stand proud of the
+      // knitted cap underneath it, all the way round the forehead.
+      shell(ribbed,hem,portrait?(a,v)=>.009+(.012-.007*Math.cos(a))*(1-v*v):(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
+      band(a=>hem(a)+.032,.036,portrait?.023:.0125,trim)
       if(hat==='pompom')clay.of('curls',()=>knot(0,.279,.01,.04,ink(0xe4ddd0)))
     }else if(hat==='earflaps'){
       shell(()=>main,a=>Math.abs(a)<.95?.17:Math.abs(a)<2.05?.02:.075,()=>.017,rows)
@@ -544,7 +555,8 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
       shell((i)=>shade(ink(0xf3efe6),i%2?.93:1),slope(.17,.12,.075),(a,v)=>.022+.02*Math.sin(Math.PI*v*.8)+.006*Math.sin(a*2+v*5),rows)
       knot(.01,.29,.02,.04,ink(0xe4ddcf))
     }else if(hat==='helmet'){
-      shell(i=>i%4===0?ink(0x2a2d31):main,slope(.168,.142,.105),(a,v)=>.03-.008*v+.006*Math.abs(Math.cos(a)),rows)
+      const hem=portrait?slope(.156,.13,.093):slope(.168,.142,.105)
+      shell(i=>i%4===0?ink(0x2a2d31):main,hem,(a,v)=>.03-.008*v+.006*Math.abs(Math.cos(a)),rows)
     }else{
       const soft=hat==='beret',hard=hat==='hardhat'
       const hem=soft?slope(.178,.15,.12):slope(.166,.146,.118)
@@ -563,37 +575,38 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
       }
     }
   }
+}
 
-  function glasses(){
-    const kind=look.glasses
-    if(kind==='none'||!detail)return
-    const dark=kind==='sun',frame=ink(dark||look.hairBase%3?0x1d1b1d:look.hairBase%2?0x6a4630:0xa58d5c)
-    // Broad above and narrower below. Sunglasses are larger and squarer, or drop like a pilot's.
-    const pilot=dark&&look.hairBase%4===1,taper=pilot?.2:dark?.1:kind==='square'?.05:.12
-    const w=dark?.0245:.0225,h=dark?pilot?.021:.0185:kind==='square'?.0148:.018,cy=dark?.1085:.1105,front=surface(look,.013,.118,false,true)[2]-.0105,n=near?14:6
-    const p=(x:number,y:number,z:number)=>put([x,y,z])
-    const at=(x:number)=>front+Math.abs(x)*.16
-    const shape=(i:number,k:number)=>{
-      const a=i*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a),e=pilot?.86:dark?.72:kind==='square'?.6:.9
-      return [Math.sign(q)*Math.abs(q)**e*w*k*(1+taper*c),Math.sign(c)*Math.abs(c)**e*h*k] as const
+export function buildGlasses(clay:Clay,look:Look,detail:number,put:(point:XYZ)=>XYZ){
+  const near=detail===2
+  const kind=look.glasses
+  if(kind==='none'||!detail)return
+  const dark=kind==='sun',frame=ink(dark||look.hairBase%3?0x1d1b1d:look.hairBase%2?0x6a4630:0xa58d5c)
+  // Broad above and narrower below. Sunglasses are larger and squarer, or drop like a pilot's.
+  const pilot=dark&&look.hairBase%4===1,taper=pilot?.2:dark?.1:kind==='square'?.05:.12
+  const w=dark?.0245:.0225,h=dark?pilot?.021:.0185:kind==='square'?.0148:.018,cy=dark?.1085:.1105,front=surface(look,.013,.118,false,true)[2]-.0105,n=near?14:6
+  const p=(x:number,y:number,z:number)=>put([x,y,z])
+  const at=(x:number)=>front+Math.abs(x)*.16
+  const shape=(i:number,k:number)=>{
+    const a=i*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a),e=pilot?.86:dark?.72:kind==='square'?.6:.9
+    return [Math.sign(q)*Math.abs(q)**e*w*k*(1+taper*c),Math.sign(c)*Math.abs(c)**e*h*k] as const
+  }
+  for(const side of [-1,1]){
+    const cx=side*.0335,ring=(k:number,z:number,c=frame)=>Array.from({length:n},(_,i)=>{
+      const [x,y]=shape(n-i,k)
+      return clay.vertex(p(cx+x,cy+y,at(cx+x)+z),c,onHead)
+    })
+    const a=ring(.93,0),b=ring(1.07,-.0012),c=ring(1.07,.0025),d=ring(.93,.0028)
+    clay.sheet([a,b,c,d,a],true)
+    if(dark)clay.lid(ring(.95,.0004,ink(0x1b1d1f)),p(cx,cy,at(cx)-.003),ink(0x34383a),onHead,true)
+    const bar=(from:XYZ,to:XYZ,t:number)=>{
+      const side=(q:XYZ)=>[[t,t],[-t,t],[-t,-t],[t,-t]].map(([u,v])=>clay.vertex(p(q[0]+(Math.abs(from[2]-to[2])>.02?u:0),q[1]+v,q[2]+(Math.abs(from[2]-to[2])>.02?0:u)),frame,onHead))
+      const a=side(from),b=side(to)
+      clay.sheet([a,b],true)
+      clay.sheet([b,a],true)
     }
-    for(const side of [-1,1]){
-      const cx=side*.0335,ring=(k:number,z:number,c=frame)=>Array.from({length:n},(_,i)=>{
-        const [x,y]=shape(n-i,k)
-        return clay.vertex(p(cx+x,cy+y,at(cx+x)+z),c,onHead)
-      })
-      const a=ring(.93,0),b=ring(1.07,-.0012),c=ring(1.07,.0025),d=ring(.93,.0028)
-      clay.sheet([a,b,c,d,a],true)
-      if(dark)clay.lid(ring(.95,.0004,ink(0x1b1d1f)),p(cx,cy,at(cx)-.003),ink(0x34383a),onHead,true)
-      const bar=(from:XYZ,to:XYZ,t:number)=>{
-        const side=(q:XYZ)=>[[t,t],[-t,t],[-t,-t],[t,-t]].map(([u,v])=>clay.vertex(p(q[0]+(Math.abs(from[2]-to[2])>.02?u:0),q[1]+v,q[2]+(Math.abs(from[2]-to[2])>.02?0:u)),frame,onHead))
-        const a=side(from),b=side(to)
-        clay.sheet([a,b],true)
-        clay.sheet([b,a],true)
-      }
-      const ear=Math.abs(surface(look,1,.12,false)[0])+.004
-      bar([side*.0565,cy+.006,at(.0565)],[side*ear,cy+.008,.012],.0014)
-      if(side>0)bar([-.0125,cy+.004,front],[.0125,cy+.004,front],.0014)
-    }
+    const ear=Math.abs(surface(look,1,.12,false)[0])+.004
+    bar([side*.0565,cy+.006,at(.0565)],[side*ear,cy+.008,.012],.0014)
+    if(side>0)bar([-.0125,cy+.004,front],[.0125,cy+.004,front],.0014)
   }
 }

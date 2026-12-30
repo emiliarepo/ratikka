@@ -1,4 +1,4 @@
-import {Box3,InstancedMesh,Mesh,SkinnedMesh,Vector3,type BufferGeometry,type Camera,type Material,type Matrix4,type Object3D} from 'three'
+import {Box3,InstancedMesh,Mesh,SkinnedMesh,Vector3,type BufferGeometry,type Camera,type Material,type Matrix4,type Object3D,type Plane} from 'three'
 import {isPacked,lend} from './cold.js'
 
 /** A tile of the city with the height of its roofs, one number for every 4 × 4 m. */
@@ -19,10 +19,14 @@ const LOOKS=24
 const DEEP=3
 /** A sample for every 1.7 degrees of a thing, and not more than this many. */
 const STEP=.03,MOST=60
+/** The small and blurred picture of a mirror needs one for every 7 degrees. */
+const COARSE=.12
 
 /** From this far on a shape of so many triangles is left out when fewer than this share of them could each fill a pixel, and all of
  * them together no more than so many pixels. */
 const FAR=150,MANY=1000,FILLED=.035,PIXELS=260
+/** As many pixels in the small picture that a window mirrors. */
+const MIRRORED=20
 
 /** Square metres of all sides of a shape: what of them faces the horizon, and what faces up or down. */
 export interface Faces {side:number;flat:number;triangles:number}
@@ -41,8 +45,8 @@ const count=({index,attributes:{position}}:BufferGeometry)=>(index??position).co
 
 /** Whether a shape could fill so few pixels that it is thinner than one of them nearly everywhere. All its sides count as if none hid
  * another. `rise` is how far it reaches above or below the eye, and `scale` the pixels of a metre seen from a metre away. */
-export const tooFine=({side,flat,triangles}:Faces,far:number,rise:number,scale:number)=>
-  far>=FAR&&(side+flat*Math.min(1,rise/far))*(scale/far)**2<Math.min(PIXELS,triangles*FILLED)
+export const tooFine=({side,flat,triangles}:Faces,far:number,rise:number,scale:number,most=PIXELS)=>
+  far>=FAR&&(side+flat*Math.min(1,rise/far))*(scale/far)**2<Math.min(most,triangles*FILLED)
 
 /** So many triangles say enough about a larger shape. */
 const SAMPLE=8000
@@ -72,7 +76,8 @@ export function facesOf({index,attributes:{position}}:BufferGeometry,{elements:e
  * driver stores every triangle in the view, seen or not, and keeps room for the busiest picture. In doubt a thing is in view. */
 export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:number)=>number,roots:readonly (Object3D|undefined)[],now=()=>performance.now(),height=()=>1000,far?:(key:string)=>ArrayLike<number>|undefined){
   const known=new WeakMap<Object3D,Known>(),within=new WeakMap<Object3D,boolean>(),eye=new Vector3(),allowed=new Set<Object3D|undefined>(roots)
-  let looks=0,measures=0,scale=0,open=true,riding=false,above=0,stamp=0,view:Camera|undefined
+  let looks=0,measures=0,scale=0,open=true,riding=false,above=0,stamp=0,view:Camera|undefined,glass:Plane|undefined,reach=Infinity
+  const part=new Box3()
   // A look goes along one tile for many steps.
   let atI=NaN,atK=NaN,heights:ArrayLike<number>|undefined
   function roof(x:number,z:number){
@@ -93,6 +98,8 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     let through=0
     for(let d=3;d<(under?Math.min(far,REACH):end);d+=3){
       const t=d/far,u=eye.x+dx*t,w=eye.z+dz*t,v=eye.y+dy*t
+      // Behind a mirror there is nothing. The look begins at the glass.
+      if(glass&&glass.normal.x*u+glass.normal.y*v+glass.normal.z*w+glass.constant<0)continue
       if(d<end&&roof(u,w)>v||under&&ground(u,w)>v){if(++through===3)return true}
       else through=0
     }
@@ -104,11 +111,17 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     return true
   }
   /** Look along the upper edge of its box. Nothing of it rises above that line from where the eye is. */
-  function concealed(box:Box3){
-    const {min,max}=box
+  function concealed(whole:Box3){
+    // What lies beyond the reach of a mirror needs no look.
+    const box=glass?part.copy(whole):whole,{min,max}=box
+    if(glass){
+      min.x=Math.max(min.x,eye.x-reach);max.x=Math.min(max.x,eye.x+reach)
+      min.z=Math.max(min.z,eye.z-reach);max.z=Math.min(max.z,eye.z+reach)
+      if(min.x>max.x||min.z>max.z)return true
+    }
     const nx=Math.max(min.x-eye.x,eye.x-max.x,0),nz=Math.max(min.z-eye.z,eye.z-max.z,0),near=Math.hypot(nx,nz)
     if(near<NEAR)return false
-    const wide=max.x-min.x,deep=max.z-min.z,gap=near*STEP
+    const wide=max.x-min.x,deep=max.z-min.z,gap=near*(glass?COARSE:STEP)
     const across=Math.max(1,Math.ceil(wide/gap)),along=Math.max(1,Math.ceil(deep/gap))
     if(across+along>MOST)return false
     const under=buried(box)
@@ -126,7 +139,12 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     return answer
   }
   /** The box of a shape in the city. One whose numbers were packed before anybody measured it stays in view. */
-  function boxOf({geometry,matrixWorld}:Mesh){
+  function boxOf(o:Mesh){
+    const {geometry,matrixWorld}=o
+    if(o instanceof InstancedMesh){
+      if(!o.boundingBox)o.computeBoundingBox()
+      return new Box3().copy(o.boundingBox!).applyMatrix4(matrixWorld)
+    }
     const {position}=geometry.attributes,held='data' in position?position.data:position
     if(!geometry.boundingBox){
       if(isPacked(held))return
@@ -135,7 +153,8 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     const box=new Box3().copy(geometry.boundingBox!).applyMatrix4(matrixWorld)
     return [...box.min,...box.max].every(Number.isFinite)?box:undefined
   }
-  const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&!anyShifts(o.material)
+  // Copies may move, unless their maker says that they are `still`.
+  const fixed=(o:Object3D):o is Mesh=>o instanceof Mesh&&!(o instanceof InstancedMesh&&!o.userData.still)&&!(o instanceof SkinnedMesh)&&o.frustumCulled&&belongs(o)&&!anyShifts(o.material)
   function look(o:Mesh){
     let it=known.get(o)
     if(!it)known.set(o,it={scale:0,at:-Infinity,x:Infinity,z:Infinity,far:0,hidden:false,stamp:-1,answer:false})
@@ -152,11 +171,11 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     const {geometry,material}=o,{box,far}=it
     if(!box||far<FAR||it.faces===null)return false
     if(!it.faces){
-      if(count(geometry)<MANY||[material].flat().some(glows)){it.faces=null;return false}
+      if(o instanceof InstancedMesh||count(geometry)<MANY||[material].flat().some(glows)){it.faces=null;return false}
       if(measures--<=0){it.at=-Infinity;return false}
       it.faces=facesOf(geometry,o.matrixWorld)
     }
-    return tooFine(it.faces,far,Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y)),scale)
+    return tooFine(it.faces,far,Math.max(Math.abs(eye.y-box.min.y),Math.abs(eye.y-box.max.y)),scale,glass?MIRRORED:PIXELS)
   }
   function hides(o:Object3D){
     let it=known.get(o)
@@ -180,8 +199,10 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
   }
   return {
     /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. `aboard`
-     * when the eye is in a vehicle and not on foot. */
-    begin(camera:Camera,all=false,aboard=false){
+     * when the eye is in a vehicle and not on foot. `mirror` is the glass that this eye looks out of, with the street before it. */
+    begin(camera:Camera&{far?:number},all=false,aboard=false,mirror?:Plane){
+      glass=mirror
+      reach=camera.far??Infinity
       stamp++
       view=camera
       atI=NaN
@@ -192,7 +213,7 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
       scale=camera.projectionMatrix.elements[5]*height()/2
       // From a roof, from under one and from below the ground this says nothing.
       const street=ground(eye.x,eye.z)
-      open=eye.y-street<HIGH&&eye.y>street&&roof(eye.x,eye.z)<eye.y
+      open=eye.y-street<HIGH&&eye.y>street&&(!!mirror||roof(eye.x,eye.z)<eye.y)
       riding=aboard&&eye.y-street<HIGH&&eye.y>street
       above=riding?eye.y-street:0
     },
