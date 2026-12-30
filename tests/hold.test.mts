@@ -633,3 +633,47 @@ test('a phone that moves does not hold back what has the shader of something tha
   for(let i=0;i<5;i++){s.frame();for(const order of s.orders)order.done=true}
   assert.deepEqual(s.frame(),['near','new street'])
 })
+
+test('a street scene comes up on a phone with all of its people and props, or not at this place',()=>{
+  let still=false
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>still,spare:o=>o.name==='person'||o.name==='dog'},{speed:10}),group=new T.Group()
+  // The same shader, but each has a material of its own.
+  group.add(s.mesh('person'),s.mesh('dog'))
+  group.visible=false
+  s.scene.add(group)
+  s.hold.begin(0)
+  const pass=(frames:number)=>{for(let i=0;i<frames;i++){group.visible=s.hold.entire(group);s.frame();for(const order of s.orders)order.done=true;s.wait(300)}}
+  const go=(x:number)=>{s.camera.position.x=x;s.camera.updateMatrixWorld()}
+  pass(8)
+  assert.equal(s.orders.length,0,'nothing is built for it on the move')
+  still=true
+  pass(8)
+  assert.equal(s.orders.length,2)
+  assert.equal(group.visible,false,'it does not appear in front of the player')
+  go(200)
+  pass(1)
+  assert.equal(group.visible,false)
+  go(300)
+  assert.equal(s.hold.entire(group),true)
+  group.visible=true
+  assert.deepEqual(s.frame(),['person','dog'],'both in the first picture')
+  assert.equal(s.orders.length,2)
+})
+
+test('a street scene that is made ready behind a page may come up at once',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>false,spare:o=>o.name==='person'}),group=new T.Group()
+  group.add(s.mesh('person'))
+  group.visible=false
+  s.scene.add(group)
+  s.hold.begin(0)
+  assert.equal(s.hold.entire(group),false)
+  for(let i=0;i<4;i++){s.wait(300);s.hold.unseen();for(const order of s.orders)order.done=true}
+  assert.equal(s.hold.entire(group),true)
+})
+
+test('a computer shows a street scene as ever',()=>{
+  const s=setup(),group=new T.Group()
+  group.add(s.mesh('person'))
+  s.hold.begin(0)
+  assert.equal(s.hold.entire(group),true)
+})

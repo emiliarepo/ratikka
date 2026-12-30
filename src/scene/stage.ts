@@ -760,7 +760,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
   life.board=people=>fleet.board(people)
-  life.group.add(hetki.group,scenes.group,winter.puffs.mesh,arcs.mesh,wake.mesh)
+  life.group.add(hetki.group,scenes.group,scenes.stock,winter.puffs.mesh,arcs.mesh,wake.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
@@ -933,7 +933,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       // The view turns round a tram that stands. Somebody on foot is where the eye is.
       still:()=>game.walking?undefined:calm(),
-      spare:o=>within(o,hetki.group,scenes.group),
+      spare:o=>within(o,hetki.group,scenes.group,scenes.stock),
       first:o=>within(o,city.layers.terrain,sky.water),
       unit(o){
         let top:T.Object3D|null=o
@@ -1452,7 +1452,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,
         game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
-      life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
+      life.guests=!hold.entire(scenes.stock,...life.life.pedestrians)?[]:scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand
       if(delivery&&!delivery.report){
@@ -1468,7 +1468,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
-    const speaker=hetki.update({...ctx,stories,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game)
+    const speaker=hold.entire(hetki.group)?hetki.update({...ctx,stories,whistle:silent?undefined:whistle,steam:winter.steam,people:life.people},camera.position,game):undefined
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking)calls.reset()

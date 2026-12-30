@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
+import {Group,InstancedMesh,type Material,Matrix4,Vector3} from 'three'
 import type {Ground} from '../web/town/ground/spatial.js'
 import {createScenes,type Moment} from '../web/life/sketches/index.js'
 import {scenes} from '../web/life/sketches/scenes.js'
@@ -8,6 +8,8 @@ import {bird,canoe} from '../web/life/sketches/props.js'
 import type {Scene} from '../web/life/sketches/staging.js'
 import type {StreetPerson} from '../web/life/people/index.js'
 import {batches} from '../web/life/people/kit.js'
+import {tiny} from '../web/render/calm.js'
+import {shapeKey} from '../web/render/hold.js'
 
 type Point={x:number;y:number;z:number}
 const flat=(kind='ground',blocked=false):Pick<Ground,'surface'>=>({surface:(x,z,y=0)=>({x,z,y,kind,blocked,tile:'t'})})
@@ -270,4 +272,26 @@ test('the mushroom pickers send the player away, then lie to each other',()=>{
   const asked=play(s,15,s.length+10,t=>t<8?at(s,-4,0):t<14?at(s,4.2,0):null)
   assert.ok(asked.lines[0].startsWith('Ei täällä')&&asked.lines[1].startsWith('Eikä täällä'))
   assert.ok(asked.lines.at(-1)!.startsWith('Huono vuosi'))
+})
+
+test('the shaders of all scenes can be built before a scene is there',()=>{
+  const show=createScenes(flat(),undefined,7),kinds=new Set<string>()
+  const each=(group:Group,look:(o:InstancedMesh,kind:string)=>void)=>{group.traverse(o=>{
+    if(o instanceof InstancedMesh)look(o,(o.material as Material).uuid+shapeKey(o))
+  })}
+  each(show.stock,(o,kind)=>{
+    kinds.add(kind)
+    assert.ok(tiny(o,o.material as Material),'a phone can build it with a small shape')
+  })
+  assert.equal(show.stock.visible,false)
+  assert.equal(kinds.size,5)
+  let seen=0
+  for(const scene of scenes){
+    show.reset()
+    show.summon(scene.id)
+    show.update(moment(scene,1000),eyeOf(scene))
+    each(show.group,(_,kind)=>{seen++;assert.ok(kinds.has(kind),scene.id)})
+  }
+  assert.ok(seen>0)
+  show.dispose()
 })

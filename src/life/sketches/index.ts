@@ -47,8 +47,12 @@ export function fits(scene:Scene,ground:Surfaces){
  * street people. Props live only while a scene does.
  */
 export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:number):void},visitSeed=1+Math.floor(Math.random()*1e9)){
-  const group=new Group(),lamps:Lamp[]=[]
+  const group=new Group(),stock=new Group(),lamps:Lamp[]=[]
   group.name='Kohtaukset'
+  stock.name='Props of the scenes'
+  stock.visible=false
+  const props=batches(stock,undefined,streetLight())
+  for(const material of Object.keys(props.materials))props.part(1,({box})=>{box(undefined,0,0,0,1,1,1)},material as keyof typeof props.materials)
   let run:Run|undefined,arrivals=0,last=NaN,looked=NaN,was:Point|undefined,wanted:string|undefined,waiting=''
   const visit=visitChoice((id,hour)=>pickMoment([true,true,false],id+'/'+visitSeed+'/'+arrivals++,hour))
 
@@ -59,7 +63,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
     run=was=undefined
   }
   function start(scene:Scene,y:number):Run{
-    const pool=batches(group,undefined,streetLight())
+    const pool=batches(group,undefined,undefined,false,props.materials)
     return {scene,pool,play:scene.build(pool.part),t:0,said:new Set(),base:transform(null,scene.x,y,scene.z,0,scene.yaw,0),y}
   }
   function update(now:Moment,eye:Point):readonly StreetPerson[]{
@@ -139,6 +143,8 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
   }
   const api={
     group,
+    /** One hidden shape of each material, so that the shaders can be there before a scene is. */
+    stock,
     /** What the scene lit in the last frame. */
     lamps:lamps as readonly Lamp[],
     /** Told about every line that is spoken nearby. */
@@ -153,7 +159,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
     get playing(){return run&&{id:run.scene.id,t:run.t,ended:run.t>=run.scene.length}},
     update,
     reset(){close();visit(false,'',0);waiting='';last=looked=NaN},
-    dispose(){close();group.removeFromParent()},
+    dispose(){close();props.dispose();group.removeFromParent();stock.removeFromParent()},
   }
   return api
 }

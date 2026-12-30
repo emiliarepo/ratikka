@@ -162,19 +162,22 @@ export function glideInstances(mesh:THREE.InstancedMesh,owners:readonly number[]
   a.needsUpdate=true
 }
 
+const paints=(light?:Shape,open=false)=>({
+  // Lamps around people light each colour as it is, like the seats and walls of a saloon.
+  shade:contactShade(),
+  cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
+  paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{},open?both(light,carPaint):light),
+  glass:dress(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,roughness:.16}),{},open?carGlass:undefined),
+  lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
+})
+type Paints=ReturnType<typeof paints>
 /** With `light`, the materials take the lamplight of the street too. With `open`,
- * under the sky, paint and glass reflect it. */
-export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) {
+ * under the sky, paint and glass reflect it.
+ * With `shared`, the materials belong to somebody else, who also gives them back. */
+export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false,shared?:Paints) {
   const all:{reset():void;flush():void;step():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
   let shadows=true
-  const materials={
-    // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-    shade:contactShade(),
-    cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
-    paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{},open?both(light,carPaint):light),
-    glass:dress(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,roughness:.16}),{},open?carGlass:undefined),
-    lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
-  }
+  const materials=shared??paints(light,open)
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)
     // Keep floor effects separate from the cast and props used for poses and clearance.
@@ -232,7 +235,7 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
   return {part,reset(){for(const b of all)b.reset()},flush(){for(const b of all)b.flush()},
     step(){for(const b of all)b.step()},
     setShadows(on:boolean){shadows=on;for(const b of all)b.setShadows(on)},
-    dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()},materials}
+    dispose(){for(const b of all)b.dispose();if(!shared)for(const m of Object.values(materials))m.dispose();group.clear()},materials}
 }
 
 export function seed(id:number) {

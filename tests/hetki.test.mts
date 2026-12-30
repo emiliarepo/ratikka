@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh} from 'three'
+import {InstancedMesh,Mesh,Texture,type Material} from 'three'
 import type {Ground,Platform} from '../web/town/ground/spatial.js'
 import {createHetki} from '../web/life/encounters/index.js'
+import {tiny} from '../web/render/calm.js'
 import {castPose} from './fixtures/cast.mjs'
 
 function fixture(code:string,blocked=false){
@@ -137,4 +138,18 @@ test('every encounter role appears at its stop with finite poses and tints',()=>
       }
     } finally {h.dispose()}
   }
+})
+
+test('a phone can build every shader of the chance scenes with a small shape and without a picture',()=>{
+  const h=fixture('H0342')
+  h.update(ctx,eye,{})
+  let shapes=0
+  h.group.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    shapes++
+    const material=o.material as Material
+    assert.ok(tiny(o,material))
+    assert.ok(!Object.values(material).some(value=>value instanceof Texture))
+  })
+  assert.ok(shapes>5)
 })

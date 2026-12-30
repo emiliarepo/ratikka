@@ -94,8 +94,10 @@ export interface Calm {
   scene:T.Scene
   /** Is this shader there, or not to be built from here? */
   has(material:T.Material,key:string):boolean
-  /** The same name for materials that have the same shader. */
-  name(material:T.Material,key:string):string
+  /** All of this shape can be drawn at once from now on. */
+  got(material:T.Material,key:string):void
+  /** The same name for materials that have the same shader. With `o`, for what has to be made ready for this shape. */
+  name(material:T.Material,key:string,o?:Drawn):string
   skips(o:T.Object3D):boolean
   distance(o:Drawn):number
   /** Does the player stand, so that a wait hardly shows? */
@@ -106,12 +108,12 @@ export interface Calm {
 /** Builds the shaders of all that is in the scene while the tram stands: one at a time, the nearest first, with a rest after
  * each. Hidden things count too. Call `step` in every frame that has nothing else to build, with `unseen` while a page covers
  * the city. */
-export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,distance,still,order}:Calm,now=()=>performance.now()){
+export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,skips,distance,still,order}:Calm,now=()=>performance.now()){
   const built=new Set<string>()
   // Three forgets a shader when the last shape with it goes.
   const kept:T.Mesh[]=[]
   const takes:number[]=[]
-  let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number}|undefined
+  let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number;ready?:()=>void}|undefined
   function* look():Generator<undefined,void>{
     const found=new Map<string,Late>(),stack:T.Object3D[]=[scene]
     for(let o=stack.pop();o;o=stack.pop()){
@@ -119,7 +121,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
       if(o instanceof T.Mesh){
         const key=shapeKey(o)
         for(const material of [o.material as T.Material|T.Material[]].flat())if(material.visible){
-          const own=name(material,key)
+          const own=name(material,key,o)
           if(has(material,key)){built.add(own);found.delete(own)}
           else if(!built.has(own)){
             const near=distance(o),other=found.get(own)
@@ -150,6 +152,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
       if(under){
         if(!under.order.done)return
         const took=from-under.began
+        under.ready?.()
         takes.push(took)
         if(takes.length>RECENT)takes.shift()
         rest=took<QUICK?from:from+(unseen?Math.max(PAGE,PART*took):Math.max(REST,SHARE*took))
@@ -163,13 +166,14 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
       while(walk&&now()<from+LOOK)if(walk.next().done)walk=undefined
       if(walk)return
       for(let one=late.pop();one;one=late.pop()){
-        const {o,material,key}=one,own=name(material,key)
+        const {o,material,key}=one,own=name(material,key,o)
         if(built.has(own)||has(material,key)||!attached(o))continue
-        built.add(own)
+        built.add(own).add(name(material,key))
         const plain=blank(display,material),shape=plain&&tiny(o,plain)
         if(!shape)continue
         kept.push(shape)
-        under={order:order(shape),began:from}
+        // With other pictures it is another material.
+        under={order:order(shape),began:from,ready:plain===material?()=>{got(material,key)}:undefined}
         return
       }
     }

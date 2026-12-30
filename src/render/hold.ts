@@ -59,6 +59,9 @@ interface Wanted {
 /** What the player soon reaches goes first, then what is seen now, the ground, and what is near. */
 const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
 
+/** Metres from where a street scene could not come up to where it may. */
+const AWAY=250
+
 /** Leaves a shape out of the picture while its shader compiles and its pictures
  * are uploaded, so that the first sight of a new material does not stop a phone.
  * The rest of the frame goes on, and the shape appears a moment later. In quiet
@@ -228,11 +231,44 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       yield
     }
   }
-  const calm=phone&&createCalm(display,{scene,distance,name:shaderKey,
+  const open=new Set<T.Object3D>(),refused=new Map<T.Object3D,T.Vector3>(),needed=new Set<T.Object3D>()
+  function inScene(o:T.Object3D|null){
+    while(o&&!needed.has(o))o=o.parent
+    return !!o
+  }
+  const calm=phone&&createCalm(display,{scene,distance,
+    // A street scene comes up as a whole or not at all, so each of its materials is made ready, also where the shader is there.
+    name:(material,key,o)=>shaderKey(material,key)+(o&&inScene(o)?'|'+material.uuid:''),
+    got:(material,key)=>{add(known,material,key)},
     has:(material,key)=>!!known.get(material)?.has(key)||!!compiled.get(material)?.has(key),
     skips:o=>never(o)||!!display.behind?.under(o),
     still:()=>phone.still?.()??(display.sending?.speed??1)<STILL,
     order:shape=>display.ahead(scene,camera,[shape],target)},now)
+  /** May this street scene come up? On a phone only when all of it can be drawn, people and props together. Where it could not,
+   * it stays away until the player is somewhere else. Nothing is built for it here. */
+  function entire(root:T.Object3D,...others:readonly T.Object3D[]){
+    if(!phone||open.has(root))return true
+    let all=true
+    for(const part of [root,...others]){
+      needed.add(part)
+      part.traverse(o=>{
+        if(!all||!(o instanceof T.Mesh))return
+        const key=shapeKey(o)
+        for(const m of [o.material as T.Material|T.Material[]].flat())if(m.visible&&!known.get(m)?.has(key)){
+          if(compiled.get(m)?.has(key)&&!missing(display,m).length)add(known,m,key)
+          else all=false
+        }
+      })
+    }
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    const place=refused.get(root)
+    if(!all)refused.set(root,eye.clone())
+    else if(!place||place.distanceTo(eye)>AWAY){
+      open.add(root)
+      return true
+    }
+    return false
+  }
   function step(view:T.Camera){
     const began=now(),end=began+5
     eye.setFromMatrixPosition(view.matrixWorld)
@@ -305,10 +341,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** A street that arrives is new all at once. Its shapes go to the graphics card in an even stream. What must not be a hole,
    * and trams, go in any case, and so does what the player soon reaches. */
   const travels=(o:T.Object3D,geometry:T.BufferGeometry)=>on&&after<=0&&!leapt&&!!display.sending?.shape(o,geometry,0,display.casting)
-    &&!never(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||phone?.unit?.(o)||close(o)))
+    &&!never(o)&&!phone?.spare?.(o)&&!waits(o,cut)&&!(drawable(o)&&(phone?.first?.(o)||phone?.unit?.(o)||close(o)))
   function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
     const idle=display.idle!
-    if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!waits(o,cut)){
+    if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!phone?.spare?.(o)&&!waits(o,cut)){
       display.missed++
       return
     }
@@ -424,7 +460,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     gather,
     calm,
     /** Call in every frame in which a page covers the city, so that nobody sees a wait. */
-    unseen(){calm?.step(eye.setFromMatrixPosition(camera.matrixWorld),true)},
+    unseen(){
+      refused.clear()
+      calm?.step(eye.setFromMatrixPosition(camera.matrixWorld),true)
+    },
+    entire,
     /** Prepare a stand-in outside the scene, using the target of the street pass. */
     preview:(shape:T.Mesh)=>display.ahead(scene,camera,[shape],target),
     /** Whether something in view is still left out. A paused game must keep drawing. */

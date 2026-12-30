@@ -7,15 +7,15 @@ import type {Order} from '../web/render/gpu/display.js'
 
 const box=()=>new T.BoxGeometry()
 function setup(shapes:T.Mesh[]){
-  const scene=new T.Scene(),orders:{shape:T.Mesh;order:{done:boolean}}[]=[],known=new Set<T.Material>(),sending={speed:0},eye=new T.Vector3()
+  const scene=new T.Scene(),orders:{shape:T.Mesh;order:{done:boolean}}[]=[],known=new Set<T.Material>(),got:string[]=[],sending={speed:0},eye=new T.Vector3()
   let time=1000
   scene.add(...shapes)
   scene.updateMatrixWorld()
-  const calm=createCalm({holds:()=>false},{scene,still:()=>sending.speed<.5,skips:()=>false,name:(m,key)=>m.name+key,has:m=>known.has(m),
+  const calm=createCalm({holds:()=>false},{scene,still:()=>sending.speed<.5,skips:()=>false,got:m=>{got.push(m.name)},name:(m,key)=>m.name+key,has:m=>known.has(m),
     distance:o=>o.getWorldPosition(new T.Vector3()).distanceTo(eye),
     order:shape=>{const order={done:false,ready:Promise.resolve(),dropped:()=>false};orders.push({shape,order});return order as Order}},()=>time)
   const step=(ms=16)=>{time+=ms;calm.step(eye)}
-  return {scene,orders,known,sending,eye,calm,step}
+  return {scene,orders,known,got,sending,eye,calm,step}
 }
 const named=(name:string,x:number,more:T.MeshBasicMaterialParameters={})=>{
   const o=new T.Mesh(box(),new T.MeshBasicMaterial({name,...more}))
