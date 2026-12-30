@@ -8,7 +8,7 @@ import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.j
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
 import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
-import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,frontsOf,generatedRows,streetSign,styleOf,type StreetRow} from './model.js'
+import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -247,9 +247,11 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
       }
     }
-    if(near&&w>(detailed?2.25:4)){
-      // A double-sided projecting blade, high enough for the pavement below.
-      const u=x+(address%2?1:-1)*(w/2-.48),h=y+3.03
+    // A double-sided projecting blade, high enough for the pavement below. It hangs beside the board with the name, not in front of it.
+    const beside=near&&w>(detailed?2.25:4)?[1,-1].map(side=>x+(address%2?side:-side)*(w/2+.14)).find(u=>u>.2&&u<length-.2&&
+      ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
+    if(beside!==undefined){
+      const u=beside,h=y+3.03
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,food)
@@ -324,9 +326,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms){
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     const walls=tile.buildings.flatMap(b=>{
-      const mapped=frontsOf(data,b)
       const address=addressOf(b)
-      return (mapped.length?mapped:generatedRows(tile,b)).map(row=>({row,address}))
+      return shopsOf(data,tile,b).map(row=>({row,address}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
