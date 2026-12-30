@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {createCalm,STILL} from './calm.js'
+import {createCalm,nameOf,STILL,type Built} from './calm.js'
 import {glance} from './cold.js'
 import {MIRRORS} from './depth.js'
 import {paintAhead} from './drawn.js'
@@ -54,6 +54,8 @@ interface Wanted {
   near:number;seen:boolean;first:boolean;order?:Order;patience:number;follow?:boolean
   /** It belongs to what the player soon reaches. */
   soon?:boolean
+  /** For the log. */
+  asked?:number;began?:number;moving?:boolean;why?:string
 }
 
 /** What the player soon reaches goes first, then what is seen now, the ground, and what is near. */
@@ -79,7 +81,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
-  let on=false,cut=false,leapt=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
+  let on=false,shown=false,cut=false,leapt=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
   const standIn=(o:Drawn,material:T.Material)=>phone?.standIn(o,material)
   /** Milliseconds after which a shape is drawn even though its shader has not reported back. */
   const longest=phone?20000:2500
@@ -124,7 +126,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const soon=(item:Wanted)=>!!display.sending&&(!!item.soon||close(item.o))
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
-    ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
+    ({o,material,key,seen,target,asked:now(),near:distance(o),first:!!phone?.first?.(o),patience:0})
   function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false){
     const item=asked(material,key)
     if(item){
@@ -198,15 +200,20 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(!item.order?.done&&now()<item.patience)return false
     // Its street was left. Whoever needs this shader next asks again.
     if(item.order?.dropped(item.o))return true
+    if(item.began!==undefined)log.note?.({name:nameOf(item.o,material),asked:item.asked!,began:item.began,ready:now(),moving:!!item.moving,why:item.why??''})
     add(compiled,material,key)
     calm?.add(material,key)
     if(item.seen)add(known,material,key)
     return true
   }
+  /** Whoever wants to know hears of each shader. Only checks do. */
+  const log:{note?(line:Built):void}={}
+  const reason=(item:Wanted)=>item.soon?'part of a tram, a car or a street that changes':close(item.o)?'near':item.seen&&large(item.o)?'a large gap':calm&&!calm.slow(item.material,item.key)?'there already':item.seen?'seen':'around'
   function start(items:readonly Wanted[]){
     if(!items.length)return
     const order=display.ahead(scene,camera,items.map(item=>item.o),items[0].target)
-    for(const item of items)Object.assign(item,{order,patience:now()+longest})
+    const began=now(),moving=calm?!calm.still():(display.sending?.speed??0)>=STILL
+    for(const item of items)Object.assign(item,{order,patience:began+longest,began,moving,why:item.why??reason(item)})
   }
   /** What is under way of what is needed soon, or of the rest. */
   const lane=(hurry:boolean)=>working.filter(item=>soon(item)===hurry)
@@ -248,7 +255,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     has:(material,key)=>!!known.get(material)?.has(key)||!!compiled.get(material)?.has(key),
     skips:o=>never(o)||!!display.behind?.under(o),
     still:()=>phone.still?.()??(display.sending?.speed??1)<STILL,
-    order:shape=>display.ahead(scene,camera,[shape],target)},now)
+    order:shape=>display.ahead(scene,camera,[shape],target),note:line=>log.note?.(line)},now)
   /** May this street scene come up? On a phone only when all of it can be drawn, people and props together. Where it could not,
    * it stays away until the player is somewhere else. Nothing is built for it here. */
   function entire(root:T.Object3D,...others:readonly T.Object3D[]){
@@ -395,6 +402,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
     finally{if(own)display.patient=false}
+    if(own)shown=true
     if(!own||!on)return
     if(after>0)after--
     else step(view)
@@ -464,8 +472,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   return {
     gather,
     calm,
+    log,
     /** Call in every frame in which a page covers the city, so that nobody sees a wait. */
     unseen(){
+      // Somebody has just seen the city.
+      if(shown){shown=false;return}
       refused.clear()
       calm?.step(eye.setFromMatrixPosition(camera.matrixWorld),true)
     },

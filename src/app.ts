@@ -605,6 +605,7 @@ export class Player{
     this.mapNote()
     hideMenu()
     this.pages.hide()
+    this.resting=false
     this.game.paused=false
     this.score.scene(false)
     this.loading=false

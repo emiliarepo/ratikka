@@ -1,21 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {blank,createCalm,tiny} from '../web/render/calm.js'
+import {blank,createCalm,tiny,type Built} from '../web/render/calm.js'
 import {shapeKey} from '../web/render/hold.js'
 import type {Order} from '../web/render/gpu/display.js'
 
 const box=()=>new T.BoxGeometry()
-function setup(shapes:T.Mesh[]){
-  const scene=new T.Scene(),orders:{shape:T.Mesh;order:{done:boolean}}[]=[],known=new Set<T.Material>(),got:string[]=[],sending={speed:0},eye=new T.Vector3()
+function setup(shapes:T.Mesh[],tick=0){
+  const scene=new T.Scene(),orders:{shape:T.Mesh;order:{done:boolean}}[]=[],known=new Set<T.Material>(),got:string[]=[],log:Built[]=[],sending={speed:0},eye=new T.Vector3()
   let time=1000
   scene.add(...shapes)
   scene.updateMatrixWorld()
   const calm=createCalm({holds:()=>false},{scene,still:()=>sending.speed<.5,skips:()=>false,got:m=>{got.push(m.name)},name:(m,key)=>m.name+key,has:m=>known.has(m),
-    distance:o=>o.getWorldPosition(new T.Vector3()).distanceTo(eye),
-    order:shape=>{const order={done:false,ready:Promise.resolve(),dropped:()=>false};orders.push({shape,order});return order as Order}},()=>time)
+    note:line=>{log.push(line)},distance:o=>o.getWorldPosition(new T.Vector3()).distanceTo(eye),
+    order:shape=>{const order={done:false,ready:Promise.resolve(),dropped:()=>false};orders.push({shape,order});return order as Order}},()=>time+=tick)
   const step=(ms=16)=>{time+=ms;calm.step(eye)}
-  return {scene,orders,known,got,sending,eye,calm,step}
+  return {scene,orders,known,got,log,sending,eye,calm,step}
 }
 const named=(name:string,x:number,more:T.MeshBasicMaterialParameters={})=>{
   const o=new T.Mesh(box(),new T.MeshBasicMaterial({name,...more}))
@@ -128,4 +128,52 @@ test('once the phone turns out to have kept its shaders, none counts as slow',()
   assert.equal(calm.slow(other,''),true)
   calm.add(other,'')
   assert.equal(calm.slow(other,''),false)
+})
+
+test('the rest follows the time a build took, not the number of pictures, so a slow phone gets on as well',()=>{
+  const {orders,step}=setup([named('one',5),named('two',9)])
+  step(300)
+  step(300)
+  orders[0].order.done=true
+  step(300)
+  assert.equal(orders.length,1)
+  // It took 0.6 s, so the picture has 0.9 s: three slow pictures.
+  step(300);step(300)
+  assert.equal(orders.length,1)
+  step(300)
+  assert.equal(orders.length,2)
+})
+
+test('a build that never reports back stops the quiet list and nothing else',()=>{
+  const {orders,calm,step}=setup([named('stuck',5),named('two',9)])
+  for(let i=0;i<200;i++)step(500)
+  assert.deepEqual(names(orders),['stuck'],'the display builds one after the other, so another order would wait behind it')
+  assert.equal(calm.left,1)
+})
+
+test('the list goes on while a new place is searched, the nearest to it first',()=>{
+  // Every look at the clock takes a hundredth of a millisecond, so the search needs many pictures.
+  const {scene,orders,eye,step}=setup([named('near',5),named('middle',200),named('far',400)],.01)
+  for(let i=0;!orders.length&&i<9;i++)step()
+  orders[0].order.done=true
+  scene.add(...Array.from({length:3000},()=>new T.Object3D()),named('new',391))
+  scene.updateMatrixWorld()
+  eye.x=390
+  step()
+  step(300)
+  assert.deepEqual(names(orders),['near','far'])
+})
+
+test('the log says when each shader was asked for, ordered and there, and why',()=>{
+  const {orders,log,step}=setup([named('one',5)])
+  step()
+  step(200)
+  orders[0].order.done=true
+  step()
+  assert.equal(log.length,1)
+  const {name,asked,began,ready,moving,why}=log[0]
+  assert.match(name,/^one of /)
+  assert.ok(asked<=began&&began+200<=ready)
+  assert.equal(moving,false)
+  assert.equal(why,'at a halt')
 })

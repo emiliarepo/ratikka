@@ -19,8 +19,16 @@ const PAGE=60,PART=.5
 const QUICK=40
 /** Of so many shaders, one that took longer than this tells that the phone has not kept them. */
 const RECENT=6,SLOW=100
-/** Milliseconds of a frame for the walk through the scene. */
-const LOOK=.5
+/** Milliseconds of a frame for the walk through the scene, and behind a page. */
+const LOOK=.5,LONG=3
+
+/** One line of the log: which shader, when it was asked for, ordered and there, in milliseconds, whether the player moved, and why it was built. */
+export interface Built {name:string;asked:number;began:number;ready:number;moving:boolean;why:string}
+export function nameOf(o:T.Object3D,material:T.Material){
+  let named:T.Object3D|null=o
+  while(named&&!named.name)named=named.parent
+  return (material.name||material.type)+' of '+(named?.name??o.type)
+}
 
 type Lists=Record<string,new(length:number)=>T.TypedArray>
 
@@ -89,7 +97,7 @@ export function blank(display:Pick<Display,'holds'>,material:T.Material){
   return own
 }
 
-interface Late {o:Drawn;material:T.Material;key:string;near:number}
+interface Late {o:Drawn;material:T.Material;key:string;near:number;asked:number}
 export interface Calm {
   scene:T.Scene
   /** Is this shader there, or not to be built from here? */
@@ -103,19 +111,20 @@ export interface Calm {
   /** Does the player stand, so that a wait hardly shows? */
   still():boolean
   order(shape:T.Mesh):Order
+  note?(line:Built):void
 }
 
 /** Builds the shaders of all that is in the scene while the tram stands: one at a time, the nearest first, with a rest after
  * each. Hidden things count too. Call `step` in every frame that has nothing else to build, with `unseen` while a page covers
  * the city. */
-export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,skips,distance,still,order}:Calm,now=()=>performance.now()){
+export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,skips,distance,still,order,note}:Calm,now=()=>performance.now()){
   const built=new Set<string>()
   // Three forgets a shader when the last shape with it goes.
   const kept:T.Mesh[]=[]
   const takes:number[]=[]
-  let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number;ready?:()=>void}|undefined
+  let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number;ready?:()=>void;one:Late;why:string}|undefined
   function* look():Generator<undefined,void>{
-    const found=new Map<string,Late>(),stack:T.Object3D[]=[scene]
+    const asked=new Map(late.map(({o,material,key,asked})=>[name(material,key,o),asked])),found=new Map<string,Late>(),stack:T.Object3D[]=[scene]
     for(let o=stack.pop();o;o=stack.pop()){
       if(skips(o))continue
       if(o instanceof T.Mesh){
@@ -125,7 +134,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,ski
           if(has(material,key)){built.add(own);found.delete(own)}
           else if(!built.has(own)){
             const near=distance(o),other=found.get(own)
-            if(!other||near<other.near)found.set(own,{o,material,key,near})
+            if(!other||near<other.near)found.set(own,{o,material,key,near,asked:asked.get(own)??now()})
           }
         }
       }
@@ -153,6 +162,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,ski
         if(!under.order.done)return
         const took=from-under.began
         under.ready?.()
+        note?.({name:nameOf(under.one.o,under.one.material),asked:under.one.asked,began:under.began,ready:from,moving:!still(),why:under.why})
         takes.push(took)
         if(takes.length>RECENT)takes.shift()
         rest=took<QUICK?from:from+(unseen?Math.max(PAGE,PART*took):Math.max(REST,SHARE*took))
@@ -162,9 +172,12 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,ski
       if(!walk&&(!place||place.distanceTo(eye)>FAR)){
         place=eye.clone()
         walk=look()
+        // What is known to be missing goes on meanwhile, the nearest to this place first. A slow phone needs seconds for the walk.
+        for(const one of late)one.near=distance(one.o)
+        late.sort((a,b)=>b.near-a.near)
       }
-      while(walk&&now()<from+LOOK)if(walk.next().done)walk=undefined
-      if(walk)return
+      while(walk&&now()<from+(unseen?LONG:LOOK))if(walk.next().done)walk=undefined
+      if(walk&&!late.length)return
       for(let one=late.pop();one;one=late.pop()){
         const {o,material,key}=one,own=name(material,key,o)
         if(built.has(own)||has(material,key)||!attached(o))continue
@@ -173,7 +186,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,got,name,ski
         if(!shape)continue
         kept.push(shape)
         // With other pictures it is another material.
-        under={order:order(shape),began:from,ready:plain===material?()=>{got(material,key)}:undefined}
+        under={order:order(shape),began:from,ready:plain===material?()=>{got(material,key)}:undefined,one,why:unseen?'behind a page':'at a halt'}
         return
       }
     }

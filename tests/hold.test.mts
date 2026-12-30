@@ -691,3 +691,30 @@ test('a phone that moves builds what would leave a large gap in view',()=>{
   for(let i=0;i<5;i++)s.frame()
   assert.deepEqual(s.orders.flatMap(({shapes})=>shapes.map(({name})=>name)),['house'])
 })
+
+test('once the player sees the city again, nothing counts as behind a page',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>false},{speed:10})
+  s.hold.begin(0)
+  s.mesh('hidden').visible=false
+  // The page is gone, but somebody still says that it is there.
+  for(let i=0;i<20;i++){s.frame();s.hold.unseen()}
+  assert.equal(s.orders.length,0)
+})
+
+test('a quiet build that is stuck or fails does not hold up what the ride needs',()=>{
+  let still=true
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>still},{speed:0}),lines:string[]=[]
+  s.hold.log.note=({name,moving,why})=>{lines.push([name,moving,why].join())}
+  s.hold.begin(0)
+  s.mesh('hidden',new T.MeshPhongMaterial()).visible=false
+  for(let i=0;i<3;i++)s.frame()
+  assert.equal(s.orders.length,1)
+  still=false
+  s.mesh('near',new T.MeshLambertMaterial())
+  for(let i=0;i<3;i++)s.frame()
+  assert.equal(s.orders.length,2)
+  s.orders[1].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['near'])
+  assert.deepEqual(lines,['MeshLambertMaterial of near,true,near'])
+})
