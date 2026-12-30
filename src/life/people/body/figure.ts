@@ -358,8 +358,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // towards the opening must not catch overhead light like a shelf.
       if(!near||quality!=='portrait')collar([bind(.94,.014,skin),ring(.507,.61,shade(skin,.82),-.011)])
       else clay.of('skin',()=>{
-        const rows=[bind(.94,.014,shade(skin,.9)),ring(.507,.61,shade(skin,.86),-.011)]
-        for(const row of rows)row.forEach((v,i)=>clay.comb(v,[Math.sin(cols[i]),.06,-Math.cos(cols[i])]))
+        const rows=[bind(.94,.014,shade(skin,gather?.81:.9)),ring(.507,.61,shade(skin,.86),-.011)]
+        for(const row of rows)row.forEach((v,i)=>clay.comb(v,[Math.sin(cols[i]),gather?0:.06,-Math.cos(cols[i])]))
         collar(rows)
       })
     }
@@ -523,8 +523,12 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.1*bump(t,.08,.28)-.09*bump(t,.58,.3)+(portrait?-.22*ease((y-.54)/.08):.08*bump(t,.99,.25)))
       const apple=look.form<.5&&look.age>15?.005*bump(y,.515,.012)*bump(Math.sin(a),0,.3)*Math.max(0,Math.cos(a)):0
       const slack=mature*bump(y,.55,.045)*Math.max(0,Math.cos(a))
-      return clay.vertex([r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,portrait?-.032:-.016,Math.min(1,t))],shade(skin,y>.53?.72:.9),
+      const v=clay.vertex([r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,portrait?-.032:-.016,Math.min(1,t))],shade(skin,portrait?.86-.14*ease((y-.51)/.058):y>.53?.72:.9),
         joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+      // Where the two surfaces meet, the exposed chest inside a
+      // round collar and the throat need the same outward normals.
+      if(portrait&&cut.collar==='round'&&y<.55)clay.comb(v,[Math.sin(a),0,-Math.cos(a)],ease((.55-y)/.04))
+      return v
     }))
     clay.sheet(rows,true)
   }
