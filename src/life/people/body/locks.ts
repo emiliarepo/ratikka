@@ -49,7 +49,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const part=hair==='side',dir=face.bridge>.5?1:-1
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
   const capped=look.hat==='cap'||look.hat==='sunhat'
-  const taper=!curly&&!tied&&!bald
+  const taper=!curly&&!tied&&!bald,receding=thin||high
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
     const u=i/(n-1),v=Math.min(j,8)/8
@@ -58,8 +58,8 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const back=ease((r-1.51)/.39),front=ease((1.37-r)/.55)
     const temple=bump(r,.67,.33)
     const wave=Math.sin(9*a+salt)+.6*Math.cos(13*a+2*salt)
-    const corners=high?27:thin?17:fade?9:tied?5:9
-    const line=(thin?203:high?189:tied?180:buzz?174:part?177:curly?159:176)+corners*temple+6*(face.brow-.5)
+    const corners=high?23:thin?11:fade?9:tied?5:9
+    const line=(thin?199:high?189:tied?180:buzz?174:part?177:curly?159:176)+corners*temple+6*(face.brow-.5)
     // A short sideburn runs down in front of the ear. The hairline
     // turns back above the ear and falls away behind the lobe.
     const ear=taper?112+22*bump(r,1.53,.21)-17*bump(r,1.27,.082):93+38*bump(r,1.55,.183)
@@ -90,19 +90,19 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     // Let the last few millimetres lie flat against the forehead. The
     // turned edge beneath them has the same gaps between the strands.
-    const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*end**3
-    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-.59*hairline)
+    const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*(receding?ease((v-.52)/.48):end**3)
+    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:lift)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
     const p:XYZ=[x*(1+.061*around-.115*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
-    const short=fade?.24*(1-top):thin?.56*top:0
+    const short=fade?.24*(1-top):thin?.32*top:0
     const blendAtEdge=Math.min(.94,short+.38*hairline+.46*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
     const along=.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+.32*hairline)
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:.32)*hairline)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
   }))
   clay.sheet(rows,!bald)
@@ -125,12 +125,12 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       const drift=length*(.11+.53*rand())*(along>.5?side:dir)
       const s=sideLock?.00057+.00076*rand():.00024+rand()*.00061
       // Match the root to the fade underneath, especially over the ear.
-      const pale=taper?ease((.166-y)/.066)*along:0
+      const pale=receding&&!sideLock?.92:taper?ease((.166-y)/.066)*along:0
       const tone=shade(blend(colour,skin,Math.min(.72,(sideLock?.043+.16*ease((j-5)/2):.13+.12*along)+.27*pale)),.81+.4*rand())
       const tip=rand()*.009
       const point=(t:number,d:number)=>{
         const travel=drift*t+s*d
-        const rise=sideLock?.0016*Math.sin(Math.PI*t)-.00046:.0008+.0018*Math.sin(Math.PI*t)-.0007*t
+        const rise=sideLock?.0016*Math.sin(Math.PI*t)-.00046:receding?.0004-.001*t:.0008+.0018*Math.sin(Math.PI*t)-.0007*t
         const r=sideLock?length*t/.025:0
         const follow=(k:number,start:number)=>sideLock?lerp(start,lerp(sweep[(j+1)*40+lo][k],sweep[(j+1)*40+(lo+1)%40][k],f),r):start
         const p:XYZ=[follow(0,x)+rise*nx-travel*nz,sideLock?follow(1,y):y+length*(.37-t),follow(2,z)+rise*nz+travel*nx]
@@ -274,20 +274,21 @@ export function growBeard(clay:Clay,look:Look,roots:Whisker[],colour:Ink){
     for(let i=0;i<count;i++){
       const {p:[x,y,z],bone,paint,coverage,lip}=roots[Math.floor((i+random())*roots.length/count)]
       const side=Math.sign(x),across=random()-.5
-      const length=(lip&&!shaved?.0039:shaved?.0012:full?.0076:.0047)*(.52+.86*random())*(.63+.37*coverage)
-      const width=(shaved?.00027:lip?.00042:.00061)*(.68+.58*random())
+      const chin=ease((headPivot[1]+.044-y)/.036)
+      const length=(lip&&!shaved?.0039:shaved?.0012:full?.005+.0027*chin:.0031)*(.42+.96*random())*(.63+.37*coverage)
+      const width=(shaved?.00027:lip?.00042:full?.00076+.00052*chin:.00063)*(.68+.58*random())
       const angle=Math.atan2(x,headPivot[2]-z),nx=Math.sin(angle),nz=-Math.cos(angle)
       const drift=(lip?side*.87:-.32*nx)+across*.47
       // The short hairs catch more direct sun than the skin between them.
       // Keep pale tips close to the jaw colour instead of bright streaks.
-      const shadeAtRoot=(.72+.13*random())*(1-.35*ease(paint[0]/.35)),start=.002+.008*random()
-      const fibre=blend(paint,colour,shaved?.04:.04+.09*coverage)
+      const shadeAtRoot=(.79+.32*random())*(1-.21*ease(paint[0]/.35)),start=.002+.008*random()
+      const fibre=blend(paint,colour,shaved?.04:.13+.48*coverage)
       const height=length*(lip?.35:.23+.15*random())
       const vertex=(t:number,s:number)=>{
         const travel=drift*length*t+width*s
         const rise=t*height+.00026
         const point:XYZ=[x+rise*nx-travel*nz,y-t*length,z+rise*nz+travel*nx]
-        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.69:.29)
+        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.52:.18)
         return clay.comb(v,[nx-s*.21*nz,-.24+.29*across,nz+s*.21*nx])
       }
       clay.face(vertex(0,-1),vertex(0,1),vertex(1,0))
