@@ -18,7 +18,7 @@ import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlig
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {carriageway} from './road.js'
-import {flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
+import {fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -808,13 +808,10 @@ export function createGround(u:GroundUniforms){
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
       If(border.greaterThan(.015),()=>{
         const dust=border.mul(clear).mul(smoothstep(.26,.64,patina.add(speck.sub(.5).mul(.42)))).toVar()
-        const chip=fract(p.mul(6)).sub(.5)
-        const litter=chance(floor(p.mul(6)))
-        const leaf=length(vec2(chip.x.add(chip.y.mul(.43)),chip.y.mul(1.7))).sub(.31)
-        const visibility=one.sub(smoothstep(.012,.049,width))
-        const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility)
         albedo.mulAssign(one.sub(dust.mul(.59)))
-        if(!road)albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
+        // In summer the wind finds hardly any.
+        const leaf=fallenLeaves({p,share:border.mul(autumn.mul(.5).add(.012)),pixel:width,chance})
+        albedo.assign(mix(albedo,leaf.colour,leaf.covered.mul(one.sub(smoothstep(.012,.049,width)))))
       })
     })
     // Adjacent steps share a winding centre line. Each sole has a

@@ -1,5 +1,5 @@
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,bool,cameraPosition,dot,float,floor,fract,ivec2,max,min,mix,normalize,select,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,max,min,mix,normalize,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -132,4 +132,15 @@ export function gutterDirt(albedo:V3,{away,flush,patina,scatter,speck,fines,dry,
   const pale=vec3(.15,.128,.1).mul(fines.r.mul(.9).add(.5))
   const covered=mix(mix(albedo,pale.mul(mix(.5,1,dry)),sand.mul(.72)),vec3(.04,.035,.029),dirt.mul(.72))
   return mix(albedo,mix(covered,vec3(.045,.06,.026).mul(fines.g.add(.5)),weed),flush.oneMinus())
+}
+
+/** Leaves on the ground, at most one to a square of 16 cm, each with a tip, a stalk and a rib. `share` is how many squares have one. */
+export function fallenLeaves({p,share,pixel,chance}:{p:V2;share:F;pixel:F;chance:(cell:V2)=>F}){
+  const size=.16,grid=p.div(size).toVar(),cell=floor(grid).toVar(),lot=chance(cell).toVar(),tone=chance(cell.add(19)).toVar(),turn=chance(cell.add(71)).mul(6.283).toVar()
+  const from=fract(grid).sub(.5).mul(size).sub(vec2(tone,lot).sub(.5).mul(.03)).toVar(),way=vec2(cos(turn),sin(turn)).toVar()
+  const along=dot(from,way).toVar(),aside=dot(from,vec2(way.y.negate(),way.x)).toVar(),half=tone.mul(.016).add(.03).toVar(),t=along.div(half).toVar(),soft=pixel.max(.0015).toVar()
+  const wide=t.mul(t).oneMinus().max(0).mul(t.mul(-.34).add(.58)).mul(half),blade=smoothstep(soft.negate(),soft,wide.sub(abs(aside))).mul(step(abs(t),1))
+  const stalk=smoothstep(0,soft,float(.0016).sub(abs(aside)).add(soft)).mul(step(t,-.9)).mul(step(-1.4,t)).mul(float(.0032).div(soft).min(1))
+  const rib=smoothstep(.0008,.003,abs(aside)).mul(.3).add(.7),old=mix(vec3(.13,.078,.038),mix(vec3(.33,.215,.045),vec3(.24,.088,.026),step(.55,tone)),smoothstep(.35,.5,fract(lot.mul(23))))
+  return {colour:old.mul(rib).mul(select(aside.greaterThan(0),1.08,.8)),covered:max(blade,stalk).mul(step(chance(cell.add(133)),share))}
 }
