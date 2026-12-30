@@ -94,14 +94,13 @@ test('a tram lights both sides, and the patch before an open door grows',()=>{
   }
   const shut=lit({doors:0,doorSide:1}),open=lit({doors:1,doorSide:1}),ajar=lit({doors:.5,doorSide:1}),turned=lit({doors:1,doorSide:1,flip:true})
   for(const {side,facing} of shut)assert.ok(Math.abs(facing-side)<1e-6,'each window faces away from the tram')
-  const doors=(list:typeof shut,side:number)=>list.filter(p=>p.side===side&&p.low<.5)
+  const doors=(list:typeof shut,side:number)=>list.filter(p=>p.side===side&&p.wide<2&&p.low<1.1)
   assert.equal(doors(open,1).length,interior('x54').doors.filter(d=>d.side===1).length)
-  for(const [i,door] of doors(open,1).entries()){
-    assert.ok(door.face>doors(ajar,1)[i].face&&doors(ajar,1)[i].face>doors(shut,1)[i].face)
-    assert.ok(door.wide<2)
-  }
-  assert.deepEqual(doors(open,-1),doors(shut,-1),'the doors on the other side stay shut')
-  assert.ok(doors(turned,-1)[0].face>doors(turned,1)[0].face)
+  for(const [i,door] of doors(open,1).entries())assert.ok(door.face>doors(ajar,1)[i].face&&doors(ajar,1)[i].low>door.low)
+  const other=(list:typeof shut)=>list.filter(p=>p.side<0)
+  assert.deepEqual(other(open),other(shut),'the doors on the other side stay shut')
+  assert.ok(other(turned).length>other(shut).length)
+  assert.ok(shut.length<=2*lengths.length,'while all doors are shut each side of a car is one row of windows')
   // The cab, the joints and the walls beside the doors stay dark.
   const half=lengths.reduce((sum,n)=>sum+n,0)/2
   for(const {z,wide,low} of open)if(low>.5){

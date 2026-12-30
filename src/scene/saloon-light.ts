@@ -9,16 +9,16 @@ import {interior,type Stock} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 
 interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;length:number}[]}
-/** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted windows and through a shut door. */
-const FACE=25,GLASS=.2,SHUT=.18
+/** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted glass. */
+const FACE=25,GLASS=.2
 /** Metres that this light reaches from an open door and from the rest, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
-const REACH=9,NEAR=6,WATT=1/(2.8*Math.PI)
+const REACH=9,NEAR=5,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */
 const PITCH=1.5,CAB=1.9,WALL=.3
 const at=new T.Vector3(),out=new T.Vector3()
 
 /** The light that falls out of a tram or a train: the windows between two doors throw their panes on the ground and a door throws a patch, which grows
- * while it opens. People and bins that stand there throw shadows. */
+ * while it opens and reaches down to its floor. People and bins that stand there throw shadows. */
 export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:DoorState&{doors?:number},beam:number,standing:readonly Upright[]=[]){
   const {doors,centres}=interior(stock),sill=isTrain(stock)?.55:.36,open=sideOf(state),share=clamp(state.doors??0,0,1)
   for(const [i,{group,length}] of sections.entries()){
@@ -33,17 +33,18 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
         if(before>0&&before<4&&aside<1.5&&Math.abs(one[1]-y)<3)near.push([Math.hypot(before,Math.max(0,aside)),one])
       }
       near.sort(([a],[b])=>a-b)
-      list.push([x,y,z,NEAR+(REACH-NEAR)*(glow-SHUT)/(1-SHUT),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
+      list.push([x,y,z,NEAR+(REACH-NEAR)*(glow-GLASS)/(1-GLASS),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
     }
     for(const side of [-1,1]){
-      const own=doors.filter(d=>d.section===i&&d.side===side).map(d=>({z:d.z-centres[i],half:d.width/2,step:d.sill??sill})).sort((a,b)=>a.z-b.z)
+      // The glass of a shut door is one more window in the row, which saves most of the price. An open one reaches down to the floor.
+      const ajar=side===open&&share>0,own=!ajar?[]:doors.filter(d=>d.section===i&&d.side===side).map(d=>({z:d.z-centres[i],half:d.width/2,step:d.sill??sill})).sort((a,b)=>a.z-b.z)
       let from=(i===0?CAB:WALL)-length/2
       for(const {z,half} of [...own,{z:length/2-(i===sections.length-1?CAB:WALL)+WALL,half:0}]){
         const to=z-half-WALL
-        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,GLASS,Math.max(1,Math.round((to-from)/PITCH)))
+        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,GLASS,clamp(Math.round((to-from)/PITCH),1,15))
         from=Math.max(from,z+half+WALL)
       }
-      for(const {z,half,step} of own)pane(side,z-half,z+half,step,step+1.85,side===open?SHUT+(1-SHUT)*share:SHUT,1)
+      for(const {z,half,step} of own)pane(side,z-half,z+half,step+.8*(1-share),sill+2-.15*share,GLASS+(1-GLASS)*share,1)
     }
   }
 }
