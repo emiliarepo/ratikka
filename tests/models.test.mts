@@ -3,6 +3,7 @@ import {readFile,readdir} from 'node:fs/promises'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Group,Mesh,Vector3,type BufferGeometry,type Material,type Object3D} from 'three'
+import type {MeshBasicNodeMaterial} from 'three/webgpu'
 import {complete,works} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {geometryOf,model,modelNow,readModel,replace,rideBegun} from '../web/render/models.js'
@@ -28,6 +29,8 @@ test.after(()=>{
   globalThis.fetch=fetch
   startGraphics(before)
 })
+// The game loads its files before it knows the step of the graphics.
+const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js'),{aglow}=await import('../web/vehicles/artic/shader.js')
 /** Let the ride go on until this is true. */
 async function ride(done:()=>boolean){
   for(let i=0;i<400&&!done();i++){
@@ -108,21 +111,105 @@ test('without the file the shape in the code stays, and is not asked for again',
   }finally{console.warn=warn}
 })
 
-const meshes=(root:Object3D)=>{
+const shown=(root:Object3D)=>{
   const out:Mesh<BufferGeometry,Material>[]=[]
-  root.traverseVisible(o=>{if(o instanceof Mesh)out.push(o)})
+  root.traverseVisible(o=>{if(o instanceof Mesh&&o.layers.mask)out.push(o)})
   return out
 }
-test('the lamps of the Artic take the place of those in the code, and need no program of their own',async()=>{
-  const {createTram}=await import('../web/vehicles/artic/index.js')
+const corners=(list:Mesh<BufferGeometry>[])=>list.reduce((n,{geometry:{index,drawRange:{start,count}}})=>n+Math.min(index!.count-start,count),0)
+test('the Artic from the model comes in place of the outside in the code, and never for who sits inside',async()=>{
   const layout=({geometry:{attributes,index}}:Mesh<BufferGeometry>)=>Object.entries(attributes).map(([name,a])=>[name,a.itemSize,a.normalized,a.array.constructor.name]).sort().join()+!!index
   startGraphics(4)
-  const plain=createTram({detail:'high'}),before=meshes(plain.group).length,paint=meshes(plain.group).find(m=>m.name==='paint')!
+  const plain=createTram({detail:'high'}),paint=shown(plain.group).find(m=>m.name==='paint')!
   startGraphics(5)
-  const tram=createTram({detail:'high'}),fresh=meshes(tram.group).filter(m=>m.parent!.children.length===2&&m.parent!.children.some(o=>o.name==='head'||o.name==='tail'))
-  assert.equal(fresh.length,4,'paint and light at each end')
-  assert.ok(meshes(tram.group).length<=before+4)
-  for(const mesh of fresh.filter(m=>m.name==='paint'))assert.equal(layout(mesh),layout(paint))
+  const tram=createTram({detail:'high'}),beside=new Vector3(3.2,1.65,-16),{group}=tram
+  group.updateMatrixWorld(true)
+  const code=corners(shown(group))
+  const all=(root:Object3D)=>corners(shown(root).filter(m=>m.name!=='Bellows'&&m.name!=='Wipers'&&m.parent?.name!=='Collector'))
+  assert.ok(Math.abs(all(group)/all(plain.group)-1)<.02,'until then the shape in the code shows all of it')
+  await ride(()=>{
+    tram.look(beside)
+    return shown(group).some(m=>m.geometry.userData.shared)
+  })
+  await ride(()=>works.idle)
+  tram.look(beside)
+  const near=shown(group),fresh=near.filter(m=>m.geometry.userData.shared)
+  for(const mesh of fresh.filter(m=>m.name==='paint'))assert.equal(layout(mesh),layout(paint),'one program draws both')
+  assert.ok(fresh.some(m=>m.name==='glass')&&fresh.some(m=>m.name==='head')&&fresh.some(m=>m.name==='tail'))
+  // Everything of the outside in the code is dark, but still there to throw its shadow.
+  const casting=(root:Object3D)=>{const out:Mesh[]=[];root.traverseVisible(o=>{if(o instanceof Mesh&&o.castShadow)out.push(o)});return out}
+  assert.ok(casting(group).length>=casting(plain.group).length&&casting(group).every(m=>!m.geometry.userData.shared))
+
+  // One tram beside a walker, one in the same street and one in the next.
+  const cost=[beside,new Vector3(18,1.65,0),new Vector3(70,1.65,0)].map(eye=>{
+    tram.look(eye)
+    return corners(shown(group).filter(m=>m.geometry.userData.shared))/3
+  })
+  assert.ok(cost[0]>2*cost[1]&&cost[1]>4*cost[2],cost.join())
+  assert.ok(cost[0]<220_000&&cost[2]<20_000,cost.join())
+
+  // Doors open in the model as they do in the code.
+  tram.look(beside)
+  const reach=()=>{
+    group.updateMatrixWorld(true)
+    let far=0
+    for(const m of shown(group).filter(m=>m.geometry.userData.shared&&m.name==='paint')){
+      m.geometry.computeBoundingBox()
+      far=Math.max(far,m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld).max.x)
+    }
+    return far
+  }
+  const shut=reach()
+  tram.update({doors:1,doorSide:1})
+  tram.look(beside)
+  assert.ok(reach()>shut+.05,'a leaf stands out from the side')
+  tram.update({doors:0})
+
+  tram.look()
+  assert.equal(corners(shown(group)),code,'a rider sees what they saw before')
+  assert.ok(!shown(group).some(m=>m.geometry.userData.shared))
+
+  // The next tram of the fleet has the same shapes.
+  const second=createTram({detail:'high',fleetNumber:640}),count=(root:Object3D)=>{const all=new Set<BufferGeometry>();root.traverse(o=>{if(o instanceof Mesh&&o.geometry.userData.shared)all.add(o.geometry)});return all}
+  await ride(()=>count(second.group).size>0&&works.idle)
+  assert.deepEqual(count(second.group),count(group))
   plain.dispose()
   tram.dispose()
+  second.dispose()
+})
+
+test('from the street the ceiling lamps dazzle on Ultra, although the files loaded before the step was known',()=>{
+  for(const [step,wanted] of [[4,false],[5,true]] as const){
+    startGraphics(step)
+    const tram=createTram({detail:'high'}),lamps=shown(tram.group).find(m=>m.name==='glow')!.material as MeshBasicNodeMaterial
+    let dazzles=false
+    lamps.colorNode!.traverse(node=>{dazzles||=node===aglow})
+    assert.equal(dazzles,wanted,`step ${step}`)
+    // Whoever sits inside is lit as much as the seats, and a rider sees no change.
+    tram.update({night:1})
+    assert.equal(tram.look(new Vector3(3,1.6,0))>4,wanted)
+    assert.equal(tram.look(),1)
+    // A pane finds the driver in the group that it hangs in, and the windscreen from the code hangs apart on Ultra.
+    const {group,length}=tram.sections[0],screens:Object3D[]=[]
+    group.traverse(o=>{
+      // The leaves of the doors share their points with the windscreen.
+      if(!(o instanceof Mesh)||o.name!=='glass'||o.parent?.name.endsWith('leaf'))return
+      const {geometry}=o as Mesh<BufferGeometry>
+      geometry.computeBoundingBox()
+      if(geometry.boundingBox!.min.z<.9-length/2)screens.push(o)
+    })
+    assert.ok(screens.length,`step ${step}: no windscreen`)
+    assert.ok(screens.every(o=>o.parent?.userData.cabSeat),`step ${step}: nobody behind the windscreen`)
+    tram.dispose()
+  }
+})
+
+test('only the small lights in the bowls of a model shine twice as much as the large lamps of other trams',()=>{
+  startGraphics(5)
+  const brightest=(tram:{group:Object3D;update(state:{night:number}):void})=>{
+    tram.update({night:1})
+    return Math.max(...shown(tram.group).filter(m=>m.name==='head').map(m=>(m.material as MeshBasicNodeMaterial).color.r))
+  }
+  const artic=brightest(createTram({detail:'high'})),other=brightest(createX34({detail:'high'}))
+  assert.ok(artic>1.8*other&&other>5,`${artic} and ${other}`)
 })

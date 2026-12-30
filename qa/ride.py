@@ -31,11 +31,11 @@ def glide(key, at, speed, hour, weather, season, seconds, path, **more):
 
 
 RIDES = {
-    # Low over the wet setts, along the tram with its doors open, and on to a lit shop window.
+    # Low over the wet setts while the tram draws in, past its open doors, and on to a shop window that mirrors it.
     'hero': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 20, [
-        (0, (320, -.6, .32), (285, .2, 1.5), 46), (5, (318.5, 0, .5), (288, .3, 1.6), 46), (9, (315, 1.2, .95), (297, .5, 1.7), 48),
-        (12, (309.5, 2.9, 1.7), (297, 1.3, 1.8), 52), (15.5, (300, 3.1, 1.85), (289, 1.6, 1.75), 52),
-        (18, (296.5, 4.6, 1.8), (294, 10, 1.7), 50), (20, (296, 6.6, 1.65), (297, 12, 1.6), 48)], wet=.75),
+        (0, (322, -.6, .32), (285, .2, 1.5), 44), (6, (320, -.3, .42), (287, .3, 1.6), 44), (10, (315.5, 1.5, 1), (290, .6, 1.7), 47),
+        (13, (308, 5.6, 1.7), (288, 1.4, 1.8), 50), (16, (299.5, 7.8, 1.75), (283, 3.2, 1.8), 50),
+        (18.2, (293.5, 9.2, 1.7), (283.5, 10.5, 1.75), 48), (20, (290.3, 10.3, 1.65), (284.6, 14.4, 1.6), 46)], wet=.75),
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
@@ -61,12 +61,13 @@ START = """async ([v,quality])=>{
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??quality,season:v.season,weather:v.weather,resolution:1,reduced:false,muted:false,volume:1,effects:1,captions:false,inspectors:false})
   s.resize()
+  // The scene reads how wet the street is while it is prepared.
+  if(v.wet!==undefined)s.damp.before=()=>v.wet
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
     g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
-  if(v.wet!==undefined)s.damp.before=()=>v.wet
   if(v.speed)g.train.speed=v.speed
   // The camera passes its points at their times and never jerks at one of them.
   const {path}=v,places=path?.map(([,...rest])=>rest.flat()),smooth=(t,k)=>{
@@ -135,8 +136,9 @@ START = """async ([v,quality])=>{
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
     if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
-    if(path)Object.assign(s.lens.free,lead(clock))
-    s.frame(1/hz,input(clock))
+    // The timetable waits while the camera flies, so move the game here.
+    if(path){g.advance(1/hz,input(clock));Object.assign(s.lens.free,lead(clock))}
+    s.frame(1/hz,path?{}:input(clock))
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
   }

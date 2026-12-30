@@ -1,4 +1,5 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
+import {complete} from '../../../core/works.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {stationName,metroRed,exitBoard,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint,terrazzo} from '../../parts/platforms/finishes.js'
@@ -837,7 +838,7 @@ function fixtures(b:Batch,g:Windows){
   }
 }
 
-function wayfinding(group:Group){
+function* wayfindingSteps(group:Group){
   const b=new Batch(p=>p),s=concourseSigns(b,'Itäkeskus','Östra centrum')
   for(const {x,z,base,accessible} of toilets)if(accessible)
     s.face([x,z-.127],[0,1],base+2.31,2.19,.313,'wc')
@@ -856,11 +857,11 @@ function wayfinding(group:Group){
       [z<10?'C':'D','Tallinnanaukio','Revalsplan','↑'])
   }
   s.face([104.99,.96],[1,0],y+2.58,3.01,.429,['C','Tallinnanaukio','Revalsplan','↑'])
-  const art=b.finish(group),signs=s.finish(group)
+  const art=yield* b.finishing(group),signs=yield* s.finishing(group)
   return ()=>{art();signs()}
 }
 
-function printHall(group:Group){
+function* printHallSteps(group:Group){
   const map=batchArtwork(1024,1536,c=>{
     for(const [i,west] of [false,true].entries()){
       const y=i*196
@@ -915,7 +916,7 @@ function printHall(group:Group){
       b.quad(a,e,[e[0],base+2.625,e[2]],[a[0],base+2.625,a[2]],0xffffff,undefined,1,510/1536,325/1536)
     }
   }
-  const dispose=b.finish(group)
+  const dispose=yield* b.finishing(group)
   return ()=>{dispose();map.dispose()}
 }
 
@@ -940,7 +941,7 @@ export function tallinnanaukioSign(c:CanvasRenderingContext2D,h:number,face:'C'|
   }
 }
 
-function drawSigns(group:Group){
+function* drawSignsSteps(group:Group){
   const rows=11,h=144
   const map=batchArtwork(1024,rows*h,a=>{
     tallinnanaukioSign(a,h,'vestibule')
@@ -998,7 +999,7 @@ function drawSigns(group:Group){
     const p:Point=[x,y+2.33,z+k*1.645],q:Point=[x,y+2.33,z-k*1.645]
     sign(p,q,r,.498)
   }
-  const dispose=b.finish(group)
+  const dispose=yield* b.finishing(group)
   return ()=>{dispose();map.dispose()}
 }
 
@@ -1071,23 +1072,33 @@ function transport(group:Group,quality:Quality){
 }
 
 export function buildItisHalls(group:Group,quality:Quality){
+  return complete(buildItisHallsSteps(group,quality))
+}
+
+export function* buildItisHallsSteps(group:Group,quality:Quality){
   const high=quality==='high',b=new Batch(itisWorld),g=windowBatch()
   const finish=stoneFinish(high),slab=finish?new Batch(itisWorld,finish,undefined,stoneUV):b
   for(const z of zones){
     floor(slab,z)
+    yield
     facade(b,g,z)
+    yield
     roof(b,g,z,high)
+    yield
   }
   plazaScreen(b,g,high)
   fixtures(b,g)
+  yield
   for(const room of toilets)toilet(b,room)
   kiosk(b,g,high)
-  bankList.forEach(f=>stair(b,slab,f))
+  yield
+  for(const f of bankList){stair(b,slab,f);yield}
   const equipment=transport(group,quality)
-  const info=wayfinding(equipment.local)
-  const printed=typeof document==='undefined'?()=>{}:printHall(group)
-  const signs=typeof document==='undefined'?()=>{}:drawSigns(group)
-  const solid=b.finish(group),glass=g.finish(group),flooring=finish?slab.finish(group):undefined
+  yield
+  const info=yield* wayfindingSteps(equipment.local)
+  const printed=typeof document==='undefined'?()=>{}:yield* printHallSteps(group)
+  const signs=typeof document==='undefined'?()=>{}:yield* drawSignsSteps(group)
+  const solid=yield* b.finishing(group),glass=g.finish(group),flooring=finish?yield* slab.finishing(group):undefined
   const {contact,dynamic,update}=equipment
   return {contact,dynamic,update,dispose(){solid();glass();flooring?.();finish?.dispose();info();signs();printed();equipment.dispose()}}
 }

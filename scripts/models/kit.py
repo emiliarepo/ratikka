@@ -1,7 +1,8 @@
 """Shapes from Blender. Each script in this folder models one family, and `build.py` runs it.
 
 A script has a function `shapes` that gives a list of shapes for each level of detail of each part, the finest first:
-`{'lamp': [[bowl, ring], [far_ring]]}`. A part is what the game can place, move or leave out by itself. `LOOKS` has
+`{'lamp': [[bowl, ring], [far_ring]]}`. A part is what the game can place, move or leave out by itself. `around(name)` can give
+shapes that only throw shade on a part, such as the ground, and `assembled(parts, level)` the whole thing to look at. `LOOKS` has
 places to look at it from, as `{'side': dict(eye=(3, 1.6, 0), aim=(0, 1, 0))}`. `REACH` is how far shade reaches in metres.
 
 Numbers are those of the game: metres, Y up, and the front of a vehicle looks towards negative Z. Everything here gives the
@@ -19,6 +20,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 HERE = Path(__file__).resolve().parent
 FORMAT = 1
@@ -109,6 +111,201 @@ def prism(outline, way, material, bevel=0, segments=2, name='prism'):
     return round_edges(o, bevel, segments) if bevel else o
 
 
+# Panels cut out of a curved skin. A skin is a function that gives the place of (u, v), which are metres along and up it.
+# Its outside is where u goes to the left and v up, as on the right side of a car seen from outside, where u is Z.
+
+def rounded(corners, steps=6):
+    """An outline from corners (u, v, radius), each turned into an arc."""
+    out, n = [], len(corners)
+    for i, (u, v, *r) in enumerate(corners):
+        p, r = Vector((u, v)), r[0] if r else 0
+        a, b = Vector(corners[i-1][:2])-p, Vector(corners[(i+1) % n][:2])-p
+        la, lb = a.length, b.length
+        a, b = a/la, b/lb
+        half = math.acos(max(-1, min(1, a.dot(b))))/2
+        if r <= 0 or half > 1.5533:
+            out.append((u, v))
+            continue
+        far = min(r/math.tan(half), la*.499, lb*.499)
+        r = far*math.tan(half)
+        middle = p+(a+b).normalized()*(r/math.sin(half))
+        first, last = p+a*far-middle, p+b*far-middle
+        turn = math.atan2(first.x*last.y-first.y*last.x, first.dot(last))
+        for k in range(steps+1):
+            angle = turn*k/steps
+            c, s = math.cos(angle), math.sin(angle)
+            out.append((middle.x+first.x*c-first.y*s, middle.y+first.x*s+first.y*c))
+    return out
+
+
+def rect(u0, v0, u1, v1, r=0):
+    return [(u0, v0, r), (u1, v0, r), (u1, v1, r), (u0, v1, r)]
+
+
+def outward(skin, u, v, e=1e-3):
+    p = [Vector(skin(*at)) for at in ((u-e, v), (u+e, v), (u, v-e), (u, v+e))]
+    return (p[3]-p[2]).cross(p[1]-p[0]).normalized()
+
+
+def _split(ring, lines, drawn=()):
+    """More points where the sides of a ring cross the lines along which its skin bends, or lines that are drawn on it."""
+    out = []
+    for a, b in zip(ring, ring[1:]+ring[:1]):
+        cuts = {0.}
+        for axis in (0, 1):
+            way = b[axis]-a[axis]
+            if abs(way) > 1e-9:
+                cuts |= {round(k, 9) for k in ((at-a[axis])/way for at in lines[axis]) if 1e-4 < k < 1-1e-4}
+        for p, q in (pair for line in drawn for pair in zip(line, line[1:])):
+            d = (b[0]-a[0])*(q[1]-p[1])-(b[1]-a[1])*(q[0]-p[0])
+            if abs(d) > 1e-12:
+                k = ((p[0]-a[0])*(q[1]-p[1])-(p[1]-a[1])*(q[0]-p[0]))/d
+                m = ((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
+                if 1e-4 < k < 1-1e-4 and 0 <= m <= 1:
+                    cuts.add(round(k, 9))
+        out += [(a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k) for k in sorted(cuts)]
+    return out
+
+
+def _inside(p, ring):
+    hit = False
+    for (x0, y0), (x1, y1) in zip(ring, ring[1:]+ring[:1]):
+        if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0+(x1-x0)*(p[1]-y0)/(y1-y0):
+            hit = not hit
+    return hit
+
+
+def plate(skin, outline, material, holes=(), out=0, bevel=.003, segments=2, depth=.012, bends=((), ()), drawn=(), flush=False,
+          name='plate'):
+    """A panel that lies `out` metres over a skin, with an edge that is `bevel` round and turns `depth` inwards.
+    `out` can be a function of (u, v). `bends` are the u and the v where the panel gets points to follow the skin.
+    `material` can be a function of (u, v) as well, if the lines between the colours are `drawn` as lists of points.
+    The holes have the same edge, unless they are `flush` with what fills them."""
+    over = out if callable(out) else lambda u, v: out
+    lie = (lambda u, v: Vector(skin(u, v))+outward(skin, u, v)*over(u, v)) if callable(out) else skin
+    points, places, normals, wear, faces, rims = [], [], [], [], [], []
+
+    def point(u, v, way, high=0., side=0., drop=0., rub=0.):
+        """`way` leads into the panel along the skin. `high` and `side` share out the normal."""
+        p, n = Vector(skin(u, v)), outward(skin, u, v)
+        face = outward(lie, u, v)
+        points.append(p+n*(over(u, v)-drop))
+        if side:
+            e = 1e-3
+            flat = Vector(skin(u-way[0]*e, v-way[1]*e))-p
+            face = (face*high+(flat-n*flat.dot(n)).normalized()*side).normalized()
+        normals.append(face)
+        wear.append(rub)
+        places.append((u, v))
+        return len(points)-1
+
+    for number, ring in enumerate((outline, *holes)):
+        ring = [tuple(p[:2]) for p in ring]
+        area = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ring, ring[1:]+ring[:1]))
+        if (area > 0) != (number == 0):
+            ring.reverse()
+        ring = _split(ring, bends, drawn)
+        n, ways = len(ring), []
+        for i in range(n):
+            a, p, b = (Vector(ring[k % n]) for k in (i-1, i, i+1))
+            d0, d1 = (p-a).normalized(), (b-p).normalized()
+            n0, n1 = Vector((-d0.y, d0.x)), Vector((-d1.y, d1.x))
+            ways.append((n0+n1)/max(.35, 1+n0.dot(n1)))
+        if number and flush:
+            rims.append(ring)
+            continue
+        rims.append([(u+w.x*bevel, v+w.y*bevel) for (u, v), w in zip(ring, ways)])
+        rows = []
+        if bevel:
+            for k in range(segments+1):
+                a = math.pi/2*k/segments
+                rows.append((bevel*(1-math.sin(a)), bevel*(1-math.cos(a)), math.cos(a), math.sin(a), math.sin(2*a)))
+        elif depth:
+            rows.append((0, 0, 0, 1, 0))
+        if depth and depth > bevel:
+            rows.append((0, depth, 0, 1, 0))
+        made = [[point(u+w.x*far, v+w.y*far, w.normalized(), high, side, drop, rub) for (u, v), w in zip(ring, ways)]
+                for far, drop, high, side, rub in rows]
+        for lower, upper in zip(made[1:], made):
+            for i in range(n):
+                j = (i+1) % n
+                faces.append((lower[j], lower[i], upper[i], upper[j]))
+    flat = [p for ring in rims for p in ring]
+    edges, first = [], 0
+    for ring in rims:
+        edges += [(first+i, first+(i+1) % len(ring)) for i in range(len(ring))]
+        first += len(ring)
+    for line in drawn:
+        flat += [tuple(p[:2]) for p in line]
+        edges += [(first+i, first+i+1) for i in range(len(line)-1)]
+        first += len(line)
+    corners, _, triangles, *_ = delaunay_2d_cdt([Vector(p) for p in flat], edges, [], 0, 1e-7)
+    bm = bmesh.new()
+    spots = [bm.verts.new((*p, 0)) for p in corners]
+    for t in triangles:
+        middle = [sum(corners[i][axis] for i in t)/3 for axis in (0, 1)]
+        if _inside(middle, rims[0]) and not any(_inside(middle, ring) for ring in rims[1:]):
+            bm.faces.new([spots[i] for i in t])
+    for axis in (0, 1):
+        for at in bends[axis]:
+            place, way = [0, 0, 0], [0, 0, 0]
+            place[axis], way[axis] = at, 1
+            bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=place, plane_no=way, dist=1e-5)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.verts.index_update()
+    own = {v.index: point(v.co.x, v.co.y, (0, 0)) for v in bm.verts if v.link_faces}
+    for f in bm.faces:
+        ring = [v.index for v in f.verts]
+        (ax, ay), (bx, by), (cx, cy) = (v.co.xy for v in f.verts)
+        if (bx-ax)*(cy-ay)-(by-ay)*(cx-ax) > 0:
+            ring.reverse()
+        faces.append(tuple(own[i] for i in ring))
+    bm.free()
+    if callable(material):
+        material = [material(*(sum(places[i][axis] for i in f)/len(f) for axis in (0, 1))) for f in faces]
+    return _smooth(points, faces, normals, wear, material, name)
+
+
+def patch(skin, us, vs, material, name='patch'):
+    """A skin over a grid of its own, lit as the exact shape."""
+    return drape(skin, [[(u, v) for u in us] for v in vs], material, name)
+
+
+def drape(skin, rows, material, name='drape'):
+    """The same over any rows of (u, v), from the lowest up."""
+    points = [Vector(skin(u, v)) for row in rows for u, v in row]
+    normals = [outward(skin, u, v) for row in rows for u, v in row]
+    w = len(rows[0])
+    faces = [(j*w+i+1, j*w+i, (j+1)*w+i, (j+1)*w+i+1) for j in range(len(rows)-1) for i in range(w-1)]
+    return _smooth(points, faces, normals, [0.]*len(points), material, name)
+
+
+def _smooth(points, faces, normals, wear, material, name):
+    """A shape that brings its normals. `finished` leaves it alone. `material` is one, or one for each face."""
+    lost = [i for i, n in enumerate(normals) if not Vector(n).length > .5]
+    if lost:
+        raise ValueError(f'{name} in {material if isinstance(material, str) else "many colours"} has no outside at {tuple(points[lost[0]])}')
+    made = bpy.data.meshes.new(name)
+    made.from_pydata([tuple(p) for p in points], [], faces)
+    made.shade_smooth()
+    made.normals_split_custom_set_from_vertices([tuple(n) for n in normals])
+    made.attributes.new('wear', 'FLOAT', 'POINT').data.foreach_set('value', wear)
+    names = [material] if isinstance(material, str) else sorted(set(material))
+    o = _object(name, made, names[0])
+    for other in names[1:]:
+        made.materials.append(bpy.data.materials.get(other) or bpy.data.materials.new(other))
+    if names[1:]:
+        made.polygons.foreach_set('material_index', [names.index(m) for m in material])
+    o['lit'] = True
+    return o
+
+
+def span(a, b, most):
+    """Points from a to b that are at most so far apart."""
+    n = max(1, math.ceil(abs(b-a)/most-1e-9))
+    return [a+(b-a)*i/n for i in range(n+1)]
+
+
 def edit(o, change):
     """Work on the points and faces of a shape with bmesh."""
     bm = bmesh.new()
@@ -178,6 +375,8 @@ def mirrored(o, axis='X'):
 def finished(o):
     """Smooth all but the sharp edges. Large faces decide how their edges are lit, so that a bevel does not bend the light of the
     flat beside it."""
+    if o.get('lit'):
+        return o
     o.data.shade_smooth()
     o.data.set_sharp_from_angle(angle=SHARP)
     return _apply(o, 'WEIGHTED_NORMAL', keep_sharp=True, weight=50)
@@ -280,8 +479,8 @@ def _pack(corners, tree, reach):
     return place[first], coded[first], np.round(sky*255), np.round(wear[first]*255), kind[first], solid.reshape(-1)
 
 
-def save(parts, out, script, around=(), reach=.5):
-    """Write the family. Shapes in `around` only throw shade."""
+def save(parts, out, script, around=None, reach=.5):
+    """Write the family. `around` gives shapes for the name of a part that only throw shade on it."""
     materials, header, sections, triangles = [], [], [[] for _ in range(6)], {}
     points = corners = 0
     for name, levels in parts.items():
@@ -293,7 +492,7 @@ def save(parts, out, script, around=(), reach=.5):
                     materials.append(n)
             data[3] = np.array([materials.index(n) for n in names])[data[3]]
             bm = bmesh.new()
-            for o in (*level, *around):
+            for o in (*level, *(around(name) if around else ())):
                 bm.from_mesh(o.data)
             made.append(_pack(data, BVHTree.FromBMesh(bm), reach))
             bm.free()
@@ -329,8 +528,10 @@ def sources(script):
     return {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:16] for f in sorted(own)}
 
 
-def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, light=(-1, .55, -.35), colours=None):
-    """A grey picture with light from one side, to judge the shape alone. `colours` gives materials a grey of their own."""
+def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, light=(-1, .55, -.35), colours=None, strips=()):
+    """A grey picture with light from one side, to judge the shape alone. `colours` gives materials a grey of their own.
+    With `strips` it is dark but for long lamps along Z, each as (x, y, width), and everything is polished: their mirror images
+    show every bump and break of a body."""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = samples, True, 1
@@ -345,15 +546,27 @@ def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, lig
         m.use_nodes = True
         shader = m.node_tree.nodes['Principled BSDF']
         shader.inputs['Base Color'].default_value = (*((grey,)*3 if isinstance(grey, (int, float)) else grey), 1)
-        shader.inputs['Roughness'].default_value = rough
+        shader.inputs['Roughness'].default_value = .04 if strips else rough
+        if strips:
+            shader.inputs['Coat Weight'].default_value = 1
     world = bpy.data.worlds.new('sky')
     world.use_nodes = True
     world.node_tree.nodes['Background'].inputs[0].default_value = (.5, .56, .66, 1)
-    world.node_tree.nodes['Background'].inputs[1].default_value = .55
+    world.node_tree.nodes['Background'].inputs[1].default_value = .02 if strips else .55
     scene.world = world
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-    sun.data.energy, sun.data.angle = 3.6, math.radians(3)
+    sun.data.energy, sun.data.angle = 0 if strips else 3.6, math.radians(3)
     sun.matrix_world = _facing(-Vector(light), Vector((0, 0, 0)))
+    lamps = []
+    for x, y, w in strips:
+        way = Vector((0, 1.6, 0))-Vector((x, y, 0))
+        flat = Vector((-way.y, way.x, 0)).normalized()*w/2
+        lamp = mesh([(x-flat.x, y-flat.y, -30), (x+flat.x, y+flat.y, -30), (x+flat.x, y+flat.y, 40), (x-flat.x, y-flat.y, 40)], [(0, 1, 2, 3)], 'strip')
+        glow = bpy.data.materials['strip']
+        glow.use_nodes = True
+        glow.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, 1, 1, 1)
+        glow.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 9
+        lamps.append(lamp)
     camera = bpy.data.objects.new('eye', bpy.data.cameras.new('eye'))
     camera.data.angle, camera.data.clip_start = math.radians(fov), .01
     camera.matrix_world = _facing(Vector(aim)-Vector(eye), Vector(eye))
@@ -362,7 +575,7 @@ def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, lig
     scene.camera = camera
     scene.render.filepath = str(out)
     bpy.ops.render.render(write_still=True)
-    for o in (sun, camera):
+    for o in (sun, camera, *lamps):
         bpy.data.objects.remove(o)
 
 
