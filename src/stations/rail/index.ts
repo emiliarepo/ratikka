@@ -15,7 +15,7 @@ import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
 import {fitEdges,plainSides,trackBands} from './platform-edge.js'
-import {clearance,deckFloor} from './coast-clearance.js'
+import {clearance,deckFloor,strip} from './coast-clearance.js'
 import {coastSteps,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
@@ -40,7 +40,7 @@ import {plainFloor} from './slabs.js'
 import {atKoivukyla,koivukylaBands,koivukylaRoof} from './koivukyla.js'
 import {huopalahti,malmi,platformRoof,rekola,vantaankoski,type Look} from './platform-roofs.js'
 import {atTapanila,tapanilaBands,tapanilaRoof} from './tapanila.js'
-import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
+import {atIlmala,ilmala,ilmalaHouses,lowerStair} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
@@ -316,7 +316,7 @@ function portal({z,y,posts,tracks}:Portal,m:Batch){
   }
 }
 
-function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch){
+function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch,clear:ReturnType<typeof clearance>){
   const rim=points.slice(0,-1)
   const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   for(const h of [0,-thick]){
@@ -337,7 +337,7 @@ function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m
         const p=lerp3(a,b,j/n)
         m.beam(p,lift(p,1.12),.054,.054,steel)
       }
-    }else m.quad(u,v,[v[0],road-.5,v[2]],[u[0],road-.5,u[2]],0x78766e)
+    }else for(const [p,q] of clear.abutment(u,v,road-.5))m.quad(p,q,[q[0],road-.5,q[2]],[p[0],road-.5,p[2]],0x78766e)
   }
   for(const [x,y,z,top] of piers){
     m.post([x,y-.16,z],.58,top-y-.24,stone,.58,10)
@@ -827,10 +827,14 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     sections.push({x:(left+right)/2,z:(top+bottom)/2,radius:Math.hypot(right-left,bottom-top)/2+5,draw})
   }
+  // The bridges can be drawn before the station. Open their end walls from the same plans as the stairs.
+  const pathsUnder=[...data.access??[]]
+  if(data.islands.some(atIlmala))pathsUnder.push(lowerStair)
+  const under=clearance(pathsUnder.flatMap(({points,width})=>points.slice(1).map((b,i)=>strip(points[i],b,width))))
   for(const deck of data.spans){
     const bounds=deck.points.concat(deck.piers?.map(([x,y,z]):Point=>[x,y,z])??[])
     for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
-    register(bounds,m=>span(deck,m))
+    register(bounds,m=>span(deck,m,under))
   }
   const airport=data.airportTunnel?.tubes??[],firstBore=sections.length
   for(const path of airport)tubeSections(path,register)

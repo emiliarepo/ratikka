@@ -103,7 +103,35 @@ export function clearance(areas:readonly Area[]){
     const y=area.floor(x,z)
     return foot<y+HEAD&&top>y+KERB/2
   })
+  /** Cut a wall against the floors beneath it. Each point gives x, z, foot and top. */
+  function standing(tile:string,points:number[]){
+    const floors=near.get(tile)
+    if(!floors)return [points]
+    const runs:number[][]=[[]]
+    let cut=false
+    for(let i=0;i+4<points.length;i+=4){
+      const a=points.slice(i,i+4),b=points.slice(i+4,i+8),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/PIECE)
+      const at=(t:number)=>a.map((v,k)=>v+(b[k]-v)*t)
+      for(let j=0;j<n;j++){
+        const run=runs[runs.length-1]
+        // One more piece on each side, or its end would show through the wall of a room.
+        if([-.5,.5,1.5].some(d=>{const [x,z,foot,top]=at((j+d)/n);return blocks(floors,x,z,foot,top)})){
+          cut=true
+          if(run.length)runs.push([])
+        }else run.push(...run.length?[]:at(j/n),...at((j+1)/n))
+      }
+    }
+    return cut?runs.filter(run=>run.length>=8):[points]
+  }
   return {
+    /** Exposed sections of the wall under the end of a bridge. */
+    abutment([x,h,z]:Point,[u,k,v]:Point,base:number):[Point,Point][]{
+      const tile=Math.floor(x/TILE)+'_'+Math.floor(z/TILE)
+      return standing(tile,[x,z,base,h,u,v,base,k]).map(run=>{
+        const i=run.length-4
+        return [[run[0],run[3],run[1]],[run[i],run[i+3],run[i+1]]]
+      })
+    },
     /** Walls that hold up the ground, without the parts that cross a way in. */
     retaining(tile:string,rows:readonly unknown[]):unknown[]{
       const floors=near.get(tile)
@@ -111,21 +139,7 @@ export function clearance(areas:readonly Area[]){
       return rows.flatMap(row=>{
         const points:unknown=Array.isArray(row)?row[1]:undefined
         if(!Array.isArray(row)||!numbers(points)||points.length%4)return [row]
-        const runs:number[][]=[[]]
-        let cut=false
-        for(let i=0;i+4<points.length;i+=4){
-          const a=points.slice(i,i+4),b=points.slice(i+4,i+8),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/PIECE)
-          const at=(t:number)=>a.map((v,k)=>v+(b[k]-v)*t)
-          for(let j=0;j<n;j++){
-            const run=runs[runs.length-1]
-            // One more piece on each side, or its end would show through the wall of a room.
-            if([-.5,.5,1.5].some(d=>{const [x,z,foot,top]=at((j+d)/n);return blocks(floors,x,z,foot,top)})){
-              cut=true
-              if(run.length)runs.push([])
-            }else run.push(...run.length?[]:at(j/n),...at((j+1)/n))
-          }
-        }
-        return cut?runs.filter(run=>run.length>=8).map(run=>[row[0],run,...row.slice(2)]):[row]
+        return standing(tile,points).map(run=>run===points?row:[row[0],run,...row.slice(2)])
       })
     },
     /** The ids of the houses of a tile that stand in the way. */
