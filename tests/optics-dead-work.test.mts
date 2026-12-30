@@ -60,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -86,7 +86,7 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const light=compile(new Pass('Light',steps.composite(6,false,true,'light'))),lens=compile(new Pass('Lens',steps.composite(6,false,true,'lens')))
   const lit=compile(new Pass('Extract from the lit picture',steps.extract(true)))
   const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
-  assert.ok(taps(lit)<taps(extractCode),'the lit picture has its lamps already')
+  assert.ok(taps(lit)<=taps(extractCode),'the lit picture has its lamps already, and looks for rain instead')
   assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
