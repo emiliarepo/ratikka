@@ -1562,6 +1562,37 @@ test('one foot stays planted as a passenger steps back, pauses and comes forward
   }
 })
 
+test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
+  const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+  const out=new Float32Array(poseSize)
+  for(const side of [-1,1]){
+    const facing=(stepBack:number,talks=0)=>{
+      const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,stepBack,watch:{x:40*side,y:2,z:0},talks,
+        heed:[-side,0,1] as const,shoulders:-side*.46}
+      const {head,torso,foot}=strike(actor,look,3,0,out,0,undefined,undefined,form.fit)
+      const [leading,other]=side<0?foot:[foot[1],foot[0]]
+      const [face,chest,toe,heel]=[head,torso,leading,other].map(m=>new Vector3(0,0,-1).transformDirection(m).x)
+      return {face,chest,toe,heel,y:leading.elements[13]}
+    }
+    const start=facing(0),end=facing(1)
+    assert.ok(side*end.face>.7&&side*end.chest>.32)
+    assert.ok(side*(end.toe-start.toe)>.24)
+    assert.equal(end.heel,start.heel)
+    assert.deepEqual(facing(1,1),facing(0,1))
+    assert.ok(Math.abs(facing(1,1).chest)<.1)
+    let pivoted=false
+    for(let i=0;i<60;i++){
+      const now=facing(i/60)
+      assert.equal(now.heel,start.heel)
+      if(Math.abs(now.toe-start.toe)>.04&&Math.abs(now.toe-end.toe)>.04){
+        assert.ok(now.y>start.y+.01)
+        pivoted=true
+      }
+    }
+    assert.ok(pivoted)
+  }
+})
+
 test('neighbours on a double seat turn towards each other and then face ahead',()=>{
   const out=new Float32Array(poseSize)
   for(const [id,other,side] of [[108,144,1],[144,108,-1]]){

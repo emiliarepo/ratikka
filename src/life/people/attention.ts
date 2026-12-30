@@ -31,7 +31,7 @@ interface Mind {
   idle:number;turns:number
   seen:number
   /** Distance along the track on the last look, and progress through the step. */
-  arriving?:Notice;distance?:number;hold?:number;step?:number
+  arriving?:Notice;distance?:number;hold?:number;step?:number;shoulders?:number
 }
 /** How far a head turns, and from how far away anybody can see it turn. */
 const FAR=1.2,SEEN=46
@@ -118,12 +118,18 @@ export function createAttention(){
       // Its last position can otherwise hold the head for a full minute.
       if(what?.waiting&&!notices.includes(what))m.until=Math.min(m.until,clock+.7)
       if(p.watch&&!p.aid&&Math.abs(p.speed)<.04&&p.pose==='stand'){
-        if(what?.waiting&&clock>=m.from&&notices.includes(what)){
+        const delay=.2+.04*((lot>>>12)%5),elapsed=clock-m.from
+        let follow=0
+        if(what?.waiting&&elapsed>=0&&notices.includes(what)){
           // Ignore trams on another level, on the far track and moving away.
           const x=what.x-p.x,z=what.z-p.z,dx=p.watch.x-p.x,dz=p.watch.z-p.z
           const length=Math.hypot(dx,dz)||1,along=(dx*x+dz*z)/length
-          if(m.arriving===what&&along<(m.distance??0)&&along>0&&along<8+lot%5&&
-            Math.abs(what.y-p.y-2)<1.4&&Math.abs(x*dz-z*dx)<4.2*length)m.hold=clock+1.55
+          if(m.arriving===what&&along<(m.distance??0)&&along>0&&
+            Math.abs(what.y-p.y-2)<1.4&&Math.abs(x*dz-z*dx)<4.2*length){
+            // Let the head lead. Turn more of the body to a tram on this track.
+            if(elapsed>delay)follow=m.turn*m.share*(.35+.03*(lot%5))
+            if(elapsed>delay+.25&&along<8+lot%5)m.hold=clock+1.55
+          }
           m.arriving=what;m.distance=along
         }
         if(dt>0&&dt<=1&&(m.hold||m.step)){
@@ -132,7 +138,16 @@ export function createAttention(){
           if(!m.step)m.hold=undefined
         }
         p.stepBack=m.step
-      }else if(m.step){m.step=0;m.hold=undefined}
+        if(what?.waiting||m.shoulders!==undefined){
+          if(dt>0&&dt<=1)m.shoulders=mix(m.shoulders??0,follow,-Math.expm1(-5*dt))
+          p.shoulders=m.shoulders
+          if(!what?.waiting&&Math.abs(m.shoulders??0)<.005)m.shoulders=undefined
+        }
+      }else if(m.arriving||m.step||m.shoulders!==undefined){
+        m.arriving=undefined
+        m.step=0
+        m.hold=m.shoulders=undefined
+      }
       if(what?.mate&&p.mate)Object.assign(what,{x:p.mate.x,y:p.mate.y+1.5,z:p.mate.z})
       let turn=0,nod=0,on=false
       if(what&&clock>=m.from){
