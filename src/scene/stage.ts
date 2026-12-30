@@ -145,6 +145,7 @@ type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
   cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
+  /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
   ride?:Ride
 }
@@ -669,6 +670,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
+  for(const eye of surroundings.cameras)screen.around.add(eye)
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
@@ -796,7 +798,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
     return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
-      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic),covered:screen.covers}
   }
   const damp=createWetness(),passing=createPassing(),menuSky=createPassing()
   let openingAge=0
@@ -1540,8 +1542,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       if(sealed&&!onBoard)warmWalk(p,passes)
-      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
-      else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
+      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt),metroEye,onTram,sealed||atStation,true)
+      else surroundings.update(camera,false,aboard?3.2:0,aroundHide,dt)
       drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>{
           // Aboard a tram or Metro train only the halls and parts that this picture shows need to

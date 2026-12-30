@@ -97,7 +97,9 @@ test('hidden things come back for the shadows and as soon as they move into view
   }
   for(let i=0;i<4;i++)listed()
   assert.equal(listed(),false)
-  assert.equal(listed(camera.clone()),true,'mirrors look from elsewhere')
+  assert.equal(screen.covers(0,1,-60),true,'nobody sees who stands there')
+  assert.equal(screen.covers(50,1,-60),false)
+  assert.equal(listed(camera.clone()),true,'other mirrors look from elsewhere')
   tram.position.x=50
   assert.equal(listed(),true,'in the same frame')
   tram.position.x=0
@@ -115,6 +117,34 @@ test('hidden things come back for the shadows and as soon as they move into view
   houses.add(house)
   screen.state.on=false
   assert.equal(listed(),true)
+})
+
+test('the views all around leave out what houses hide from where each of them stands',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,500),houses=new T.Group(),display={} as T.WebGLRenderer
+  scene.add(houses)
+  const screen=createScreen(scene,camera),shape=block(40,20,10,0,10,-30),house=new T.Mesh(shape),tram=new T.Mesh(new T.BoxGeometry(2,2,2)),eye=camera.clone()
+  screen.behind(houses)
+  screen.keep(house,[soup(shape)],0,0)
+  screen.around.add(eye)
+  houses.add(house)
+  tram.position.set(0,2,-60)
+  scene.add(tram)
+  // The picture looks the other way. It still gets to know the street.
+  camera.position.y=eye.position.y=2
+  camera.rotation.y=Math.PI
+  const listed=(from:T.Camera)=>{
+    for(const o of [scene,camera,eye])o.updateMatrixWorld()
+    scene.onBeforeRender(display,scene,from,null as never,null as never,null as never)
+    const seen=tram.layers.mask!==0
+    screen.restore()
+    return seen
+  }
+  for(let i=0;i<4;i++)listed(camera)
+  assert.equal(listed(eye),true,'drawn once, so that it is ready')
+  assert.equal(listed(eye),false)
+  assert.equal(screen.covers(0,1,-60),false,'it only answers for the picture')
+  eye.position.x=60
+  assert.equal(listed(eye),true,'from here the street behind the house is open')
 })
 
 test('shapes that their shader places are taken at the size their owner gives',()=>{

@@ -85,7 +85,8 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
   function near(eye:Pick<Eye,'x'|'z'>,reach:number){
     return rows.filter(row=>row.doors.some(([x,,z])=>(x-eye.x)**2+(z-eye.z)**2<reach**2)).map(row=>row.root)
   }
-  function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false,sealed=false){
+  /** `around`: this draws what mirrors show to an eye in the street. None of them looks down a stairwell to its foot. */
+  function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false,sealed=false,around=false){
     const reach=phone&&!onTrack?PHONE.reach:REACH,street=phone?aboard?PHONE.aboard:PHONE.street:STREET
     // Deep in the rock only the halls of the station here can be seen, and no other needs its signs yet.
     let here:string|undefined
@@ -105,7 +106,7 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         for(const {mesh,x,z,radius} of row.buried)if(Math.hypot(x-eye.x,z-eye.z)-radius>street)hide(mesh)
       }
-      else if(near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
+      else if(around&&!onTrack&&eye.y>=row.level-1.5||near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
         // Interiors stream in and out, and lifts change floor.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         for(const {mesh} of row.buried)hide(mesh)
