@@ -848,7 +848,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(recess.mul(side.mul(.25).add(y.mul(.18)).add(.31)).mul(one.sub(fade))))
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
-          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.85).mul(.86):mix(vec3(.72,.67,.58),wall,.5)).toVar()
+          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.95).mul(.84):mix(vec3(.72,.67,.58),wall,.5)).toVar()
           const moulded=plaster.or(wood).or(funz.and(plain.not()))
           If(joined?select(joined,rim.x.mul(size.x).greaterThan(.1),moulded):moulded,()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))

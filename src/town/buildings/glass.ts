@@ -35,7 +35,7 @@ export const daylightAt=(metres:F|number)=>{
 
 /** How much of the sky lights a room, and how much of what falls on the front. Of the sun most lands on the floor, which nobody sees from the
  * street, and lights the walls from there. So a room behind a sunny front is brighter than one across the street. */
-export const SKYLIT=1,SUNLIT=1.8
+export const SKYLIT=1,SUNLIT=2.4
 
 /** Two panes throw back light from four surfaces: a seventh of it straight on, all of it along the wall. */
 export function twoPanes(facing:F){

@@ -259,11 +259,12 @@ export function plasterPaint(rows:readonly Front[]){
 const clay=[0x966353,0xbca38d,0xd1bca2,0xb08468,0x8f6557,0xd9c4a0]
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
 /** The coat of a wall as it looks after years in the street. A picture from the air is pale and greenish, and beside a photograph from the
- * pavement every house would be the same grey. So Ultra gives a wall back the warmth of its lime, a bit more or less of it from house to house. */
+ * pavement every house would be the same grey. So Ultra gives a wall back the warmth of its lime, a bit more or less of it from house to house.
+ * Soot shows on a pale wall and hardly on a dark one. */
 function lived(b:BuildingFinish,hex:number){
   const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),measured=b.colour?.[0]!=null&&!bareBrick(b)
   if(measured)c.setRGB(c.r*(1.06+.05*own(1)),c.g*(.97-.04*own(2)),c.b*(.93-.07*own(3)))
-  const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1+.5*own(4):1,value=.84+.17*own(5),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
+  const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1+.5*own(4):1,value=(.84+.17*own(5))*(1-.27*grey),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
   return c.setRGB(part(c.r),part(c.g),part(c.b)).getHex()
 }
 const swatch=(b:BuildingFinish & Finish & {landmark?:string|null},plaster?:number)=>

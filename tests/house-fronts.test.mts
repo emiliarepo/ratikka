@@ -52,7 +52,7 @@ test('a pair of windows becomes two models with a pier between them, and an odd 
 
 test('what is moulded on a wall is hardly paler than the wall, or it flickers as a tram goes by',()=>{
   const light=({r,g,b}:Color)=>.2126*r+.7152*g+.0722*b
-  for(const paint of [0xc0b080,0x8a6a4c,0xb58a5e,0xd8cfb8])assert.ok(light(moulded(paint))<light(new Color(paint))*1.35)
+  for(const paint of [0xc0b080,0x8a6a4c,0xb58a5e,0xd8cfb8])assert.ok(light(moulded(paint))<light(new Color(paint))*1.2)
 })
 
 test('an old window has a bench under its sill where nothing hangs below, and never at the pavement',()=>{
