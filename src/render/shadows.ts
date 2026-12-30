@@ -121,21 +121,44 @@ export function* joinSteps(group:T.Object3D,grain=0):Work<Joined|undefined>{
   shapes.length=0
   for(const part of [...parts,...wholes])part.castShadow=false
   const home=new T.Matrix4(),at=new T.Matrix4()
+  const lastRoot=new Float64Array(16).fill(NaN),lastParts=new Float64Array(parts.length*16).fill(NaN),lastVisible=new Uint8Array(parts.length).fill(2)
+  let version=0
   const within=(o:T.Object3D|null):boolean=>!o||o===group||o.visible&&within(o.parent)
   return {
     mesh,
     /** Near one part, so that single precision holds far out on the map. */
     follow(rehearse=false){
-      mesh.matrixWorld.copy(parts[0].matrixWorld)
+      let changed=false
+      const root=parts[0].matrixWorld.elements
+      for(let j=0;j<16;j++)if(root[j]!==lastRoot[j]){
+        lastRoot.set(root)
+        mesh.matrixWorld.copy(parts[0].matrixWorld)
+        changed=true
+        break
+      }
       home.copy(mesh.matrixWorld).invert()
       // All parts share a pipeline and buffers. One visible part warms them.
       let drawn=false
       for(let i=0;i<parts.length;i++){
-        mesh.setMatrixAt(ids[i],at.multiplyMatrices(home,parts[i].matrixWorld))
+        at.multiplyMatrices(home,parts[i].matrixWorld)
+        const e=at.elements,base=i*16
+        let moved=false
+        for(let j=0;j<16;j++)if(e[j]!==lastParts[base+j]){moved=true;break}
+        if(moved){
+          lastParts.set(e,base)
+          mesh.setMatrixAt(ids[i],at)
+          changed=true
+        }
         const visible:boolean=(!rehearse||!drawn)&&within(parts[i])
-        mesh.setVisibleAt(ids[i],visible)
+        const vis=visible?1:0
+        if(vis!==lastVisible[i]){
+          lastVisible[i]=vis
+          mesh.setVisibleAt(ids[i],visible)
+          changed=true
+        }
         drawn||=visible
       }
+      if(changed)mesh.userData.casterVersion=++version
     },
     dispose(){
       mesh.dispose()
@@ -451,11 +474,13 @@ class LayeredShadow extends ShadowNode {
     this.still?.dispose()
     this.still=undefined
     this.holes=false
+    this.inside?.reset()
     this.display.rebind()
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
    * a frame may read them. */
   release(){
+    this.inside?.reset()
     if(!this.still)return
     this.still.dispose()
     this.still=undefined

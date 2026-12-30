@@ -3,10 +3,11 @@ type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
   readonly api:string;readonly faults:string[];readonly health:{getError():number}
   recorder?:{on:boolean;repeated:number};beginFrame():void
   backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<Span|null>;resolveTimestamps():void;
-    initTimestampQuery?(...args:unknown[]):void}
+    initTimestampQuery?(...args:unknown[]):void;generateMipmaps?(texture:import('three').Texture,encoder?:unknown):void;
+    copyTextureToTexture?(src:import('three').Texture,dst:import('three').Texture,...rest:unknown[]):void}
 }
 type Span={start:number|null;end:number|null;delta:number}
-type PassRow={ms:number;frames:number;draws:number;triangles:number;families:Record<string,number>}
+type PassRow={ms:number;cpuMs:number;frames:number;calls:number;draws:number;triangles:number;families:Record<string,number>}
 type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:number;bindings:number;uploads:number;uploaded:number}
 
 () => {
@@ -152,7 +153,7 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     /** What each pass of a frame costs. `groups` names families of shapes by their root. The corners of one pass are counted
      * while the card still fills the pixels of the one before, so the time of a pass runs from the last end before it to its own. */
     bill(display:GraphicsDisplay,groups:Record<string,import('three').Object3D>={}){
-      type Timed={name:string;span:Promise<Span|null>;draws:number;triangles:number;families:Record<string,number>}
+      type Timed={name:string;span:Promise<Span|null>;cpuMs:number;draws:number;triangles:number;families:Record<string,number>}
       type Shape=import('three').Object3D&{isQuadMesh?:boolean;isMesh?:boolean}
       const {backend,info}=display,begin=backend.initTimestampQuery,count=info.update,roots=new Map(Object.entries(groups).map(([name,root])=>[root,name]))
       const known=new WeakMap<object,string>(),frames:Timed[][]=[],script:number[]=[],whole:number[]=[]
@@ -169,13 +170,92 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       }
       const target=()=>{
         const t=display.getRenderTarget()
-        return !t?'screen':(t.texture?.name||(t.depthTexture&&!t.samples?'depth ':'picture '))+t.width+'x'+t.height+(t.samples?' x'+t.samples:'')
+        if(!t)return 'screen'
+        const dims=`${t.width}x${t.height}`,samples=t.samples?` x${t.samples}`:''
+        if(t.texture?.name)return `${t.texture.name} ${dims}${samples}`
+        if(t.depthTexture&&!t.samples){
+          if(t.width===4096&&t.height===1024)return `Shadow cabin ${dims}`
+          if(t.depthTexture.compareFunction==null)return `Shadow still ${dims}`
+          return `${display.autoClear?'Shadow distant':'Shadow moving'} ${dims}`
+        }
+        if(t.samples&&t.width===512&&t.height===1024)return `Surroundings scene ${dims}${samples}`
+        return `picture ${dims}${samples}`
+      }
+      const computeName=(arg:unknown)=>{
+        if(Array.isArray(arg))return arg.map(n=>(n as {name?:string}|null)?.name).filter(Boolean).join(' + ')||'compute'
+        return (arg as {name?:string}|null)?.name||'compute'
+      }
+      const texDims=(tex:import('three').Texture)=>{
+        const img=tex.image as {width?:number;height?:number}|undefined
+        const w=img?.width??0,h=img?.height??0
+        return w&&h?`${w}x${h}`:tex.name||'texture'
+      }
+      const renderFn=display.render,computeFn=display.compute,mipFn=backend.generateMipmaps,copyFn=backend.copyTextureToTexture
+      const encProto=typeof GPUCommandEncoder!=='undefined'?GPUCommandEncoder.prototype:undefined
+      const beginRP=encProto?.beginRenderPass
+      let mipTarget:unknown|null=null
+      const childCpu:number[]=[]
+      if(encProto&&beginRP){
+        encProto.beginRenderPass=function(desc:GPURenderPassDescriptor){
+          if(mipTarget&&!desc.timestampWrites)begin.call(backend,mipTarget,desc)
+          return beginRP.call(this,desc)
+        }
       }
       backend.initTimestampQuery=function(...args){
         const timer=backend.beginTimer()
         begin.apply(this,args)
-        now={name:(args[0] as {isRenderContext?:boolean}|null)?.isRenderContext===false||Array.isArray(args[0])?'compute':target(),span:backend.endTimer(timer),draws:0,triangles:0,families:{}}
+        const arg=args[0] as {isRenderContext?:boolean}|null
+        const isCompute=arg?.isRenderContext===false||Array.isArray(arg)
+        now={name:isCompute?computeName(arg):target(),span:backend.endTimer(timer),cpuMs:0,draws:0,triangles:0,families:{}}
         frames.at(-1)?.push(now)
+      }
+      const timedCpu=(run:()=>unknown,assign:(selfMs:number)=>void)=>{
+        childCpu.push(0)
+        const t0=performance.now()
+        try{return run()}
+        finally{
+          const total=performance.now()-t0,nested=childCpu.pop()!
+          if(childCpu.length)childCpu[childCpu.length-1]+=total
+          assign(Math.max(0,total-nested))
+        }
+      }
+      display.render=function(...args:Parameters<typeof renderFn>){
+        const before=frames.at(-1)?.length??0
+        return timedCpu(()=>renderFn.apply(this,args),selfMs=>{
+          const list=frames.at(-1)
+          if(list&&list.length>before)list[list.length-1].cpuMs+=selfMs
+        }) as ReturnType<typeof renderFn>
+      }
+      display.compute=function(...args:Parameters<typeof computeFn>){
+        const before=frames.at(-1)?.length??0
+        return timedCpu(()=>computeFn.apply(this,args),selfMs=>{
+          const list=frames.at(-1)
+          if(list&&list.length>before)list[list.length-1].cpuMs+=selfMs
+        }) as ReturnType<typeof computeFn>
+      }
+      if(mipFn){
+        backend.generateMipmaps=function(texture:import('three').Texture,encoder?:unknown){
+          const list=frames.at(-1)
+          if(!list)return mipFn.call(this,texture,encoder)
+          const timer=backend.beginTimer(),prev=mipTarget
+          mipTarget=texture
+          let span:Promise<Span|null>=Promise.resolve(null)
+          return timedCpu(()=>{
+            try{return mipFn.call(this,texture,encoder)}
+            finally{mipTarget=prev;span=backend.endTimer(timer)}
+          },selfMs=>{
+            list.push({name:`Mipmaps ${texDims(texture)}`,span,cpuMs:selfMs,draws:0,triangles:0,families:{}})
+          }) as ReturnType<typeof mipFn>
+        }
+      }
+      if(copyFn){
+        backend.copyTextureToTexture=function(src:import('three').Texture,dst:import('three').Texture,...rest:unknown[]){
+          const list=frames.at(-1)
+          if(!list)return copyFn.call(this,src,dst,...rest)
+          return timedCpu(()=>copyFn.call(this,src,dst,...rest),selfMs=>{
+            list.push({name:`Copy ${texDims(dst)}`,span:Promise.resolve(null),cpuMs:selfMs,draws:0,triangles:0,families:{}})
+          }) as ReturnType<typeof copyFn>
+        }
       }
       info.update=function(...args){
         const [object,n,instances]=args as unknown as [Shape,number,number]
@@ -202,31 +282,44 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
         },
         async stop(){
           backend.initTimestampQuery=begin
+          display.render=renderFn
+          display.compute=computeFn
+          if(mipFn)backend.generateMipmaps=mipFn
+          if(copyFn)backend.copyTextureToTexture=copyFn
+          if(encProto&&beginRP)encProto.beginRenderPass=beginRP
           info.update=count
           const middle=(a:number[],share=.5)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*share)]??0
-          const rows:Record<string,PassRow&{all:number[]}>={},graphics:number[]=[]
+          const rows:Record<string,PassRow&{all:number[];cpuAll:number[];seen:number[]}>={},graphics:number[]=[]
+          const ensure=(name:string)=>rows[name]??={ms:0,cpuMs:0,frames:0,calls:0,draws:0,triangles:0,families:{},all:frames.map(()=>0),cpuAll:frames.map(()=>0),seen:frames.map(()=>0)}
           for(const [i,frame] of frames.entries()){
             const spans=await Promise.all(frame.map(async pass=>({pass,span:await pass.span})))
+            for(const {pass} of spans){
+              const row=ensure(pass.name)
+              row.cpuAll[i]+=pass.cpuMs
+              row.seen[i]++
+              row.calls+=1/frames.length
+              row.draws+=pass.draws/frames.length
+              row.triangles+=pass.triangles/frames.length
+              for(const [name,n] of Object.entries(pass.families))row.families[name]=(row.families[name]??0)+n/frames.length
+            }
             const timed=spans.flatMap(({pass,span})=>span?.start!=null&&span.end!=null?[{pass,start:span.start,end:span.end}]:[]).sort((a,b)=>a.end-b.end)
             if(!timed.length)continue
             let last=Math.min(...timed.map(t=>t.start))
             graphics.push(timed.at(-1)!.end-last)
             for(const {pass,start,end} of timed){
-              const row=rows[pass.name]??={ms:0,frames:0,draws:0,triangles:0,families:{},all:frames.map(()=>0)}
+              const row=ensure(pass.name)
               row.all[i]+=Math.max(0,end-Math.max(last,start))
               last=Math.max(last,end)
-              row.draws+=pass.draws/frames.length
-              row.triangles+=pass.triangles/frames.length
-              for(const [name,n] of Object.entries(pass.families))row.families[name]=(row.families[name]??0)+n/frames.length
             }
           }
           for(const row of Object.values(rows)){
-            row.frames=row.all.filter(Boolean).length
+            row.frames=row.seen.filter(Boolean).length
             // What is drawn only now and then has no middle, so share it out over all frames.
             row.ms=row.frames>frames.length*.9?middle(row.all):row.all.reduce((a,b)=>a+b,0)/frames.length
+            row.cpuMs=row.frames>frames.length*.9?middle(row.cpuAll):row.cpuAll.reduce((a,b)=>a+b,0)/frames.length
           }
           return {graphics:middle(graphics),graphics95:middle(graphics,.95),script:middle(script),whole:middle(whole),whole95:middle(whole,.95),
-            passes:Object.fromEntries(Object.entries(rows).map(([name,{all:_,...row}])=>[name,row]))}
+            passes:Object.fromEntries(Object.entries(rows).map(([name,{all:_,cpuAll:__,seen:___,...row}])=>[name,row]))}
         }}
     },
     /** The graphics card goes away, as after a crash of its driver. */

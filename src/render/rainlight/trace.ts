@@ -6,7 +6,7 @@ import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {LAST,around,glassAround,lightAround,lookAround,pastAround,sheet,showing,smooth} from './around.js'
+import {LAST,around,glassAround,lightAround,lookAround,pastAround,sheet,sheetState,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -29,13 +29,17 @@ export function createLast(space:Space,camera:PerspectiveCamera){
   return {
     /** After a jump the picture shows another place. */
     check(){if(from.distanceToSquared(camera.position)>9)last.live.value=0},
-    draw(display:Display){
-      if(!showing.value)return
+    draw(display:Display,wanted=true){
+      if(!showing.value||!wanted){
+        last.live.value=0
+        return
+      }
       const {x,y}=last.size.value,{autoClear}=display
       sheet.viewport.set(0,LAST,x,y)
       display.autoClear=false
       try{keep.draw(display,sheet)}
       finally{display.autoClear=autoClear}
+      sheetState.mipmaps=true
       last.clip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       last.texel.value=2*space.frustum.value.y/y
       from.copy(camera.position)

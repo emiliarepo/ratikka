@@ -84,7 +84,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const small=apart?picture('small'):undefined
     const contact=(uv:V2,p:V3,seed:F)=>{
       const occlusion=float(0).toVar(),bounce=float(0).toVar(),depth=p.z.negate().toVar()
-      If(depth.lessThanEqual(105),()=>{
+      If(depth.lessThanEqual(taps?105:50),()=>{
         const n=normalAt(p,uv).toVar(),metres=depth.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(2.15,metres.mul(94)).toVar()
         const angle=seed.mul(TURN).toVar(),dir=vec2(cos(angle),sin(angle)).toVar(),sum=float(0).toVar()
         if(taps)Loop(taps,({i})=>{
@@ -235,7 +235,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const surround=(reach:number)=>Fn(()=>{
     const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
-      const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
+      const r0=ray(uv).toVar(),p=r0.mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
+      const r02=dot(r0,r0).toVar()
       // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
       const comes=(q:V2)=>swapping(pick(marks,q,space.size).a),own=comes(uv).toVar()
       const mixed=([[0,1],[0,-1],[1,0],[-1,0]] as const).reduce<Node<'bool'>>((any,way)=>any.or(comes(uv.add(vec2(...way).mul(pixel)))),own).toVar()
@@ -262,10 +263,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // The cells know all that is larger than they are.
         fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
       })
+      const limit=fine.lessThan(500).toVar(),fine2=fine.mul(fine).toVar(),bound2=fine2.mul(1.01).toVar()
       // A tram or a house goes on behind the side that the picture shows. A twig does not.
       const thick=z.mul(.02).add(.55).toVar()
       Loop(LINES,({i})=>{
         const angle=float(i).add(seed).mul(Math.PI/LINES).toVar(),dir=vec2(cos(angle),sin(angle)).toVar()
+        const stepVec=vec3(dir.mul(pixel).mul(2).mul(frustum.xy),0).toVar(),cross0=cross(r0,stepVec)
+        const c2=z.mul(z).mul(dot(cross0,cross0)).toVar(),rb=dot(r0,stepVec).toVar(),u2=dot(stepVec,stepVec).toVar()
         const across=normalize(cross(vec3(dir,0),v)).toVar(),flat=n.sub(across.mul(dot(n,across))).toVar(),size=length(flat).add(1e-5).toVar()
         const lean=sign(dot(flat,cross(v,across))).negate().mul(acos(clamp(dot(flat,v).div(size),-1,1))).toVar()
         const taken=uint(0).toVar()
@@ -273,19 +277,27 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const f=float(k).add(fract(seed.mul(7).add(s*.25+.3))).div(LOOKS).toVar()
           const off=wide.mul(f.mul(f)).add(1.5).toVar(),q=uv.add(dir.mul(off).mul(pixel).mul(s)).toVar(),seen=vec3(0).toVar()
           If(inwards(q).lessThan(.001),()=>{Break()})
+          If(limit,()=>{
+            // Account for the 4x4 block snap in eyeOf(q) so Break() never skips a tap inside `fine`.
+            const eff=max(float(0),off.sub(3.5)).toVar(),soff=eff.mul(s).toVar(),w2=r02.add(soff.mul(rb.mul(2).add(soff.mul(u2)))).toVar()
+            If(r02.add(soff.mul(rb)).greaterThan(0).and(eff.mul(eff).mul(c2).greaterThan(bound2.mul(w2))),()=>{Break()})
+          })
           If(off.greaterThan(APART),()=>{seen.assign(eyeOf(q))}).Else(()=>{seen.assign(eyeAt(q))})
-          const d=seen.sub(p).toVar(),behind=d.sub(v.mul(thick)).toVar()
-          const front=acos(clamp(dot(normalize(d),v),-1,1)),back=acos(clamp(dot(normalize(behind),v),-1,1))
-          // From the angle to the share of the light that comes from below it.
-          const at=(angle:F)=>sin(clamp(angle.mul(-s).sub(lean),-Math.PI/2,Math.PI/2)).mul(.5).add(.5)
-          const a=at(front).toVar(),b=at(back).toVar(),low=min(a,b).toVar(),high=max(a,b)
-          const first=uint(clamp(low.mul(PARTS),0,PARTS-1)).toVar(),some=uint(clamp(ceil(high.sub(low).mul(PARTS)),0,PARTS)).toVar()
-          const mask=select(some.greaterThan(uint(0)),uint(0xffffffff).shiftRight(uint(PARTS).sub(some)).shiftLeft(first),uint(0)).toVar()
-          const fresh=mask.bitAnd(taken.bitNot()).toVar()
-          If(mixed,()=>{If(comes(q).xor(own),()=>{fresh.assign(uint(0))})})
-          If(fresh.greaterThan(uint(0)).and(dot(d,d).lessThan(fine.mul(fine))),()=>{
-            light.addAssign(min(pick(small,q,sizes.small).rgb,vec3(4)).mul(float(countOneBits(fresh) as unknown as Node<'uint'>)).mul(size.div(PARTS)))
-            taken.assign(taken.bitOr(mask))
+          const d=seen.sub(p).toVar()
+          If(dot(d,d).lessThan(fine2),()=>{
+            const behind=d.sub(v.mul(thick)).toVar()
+            const front=acos(clamp(dot(normalize(d),v),-1,1)),back=acos(clamp(dot(normalize(behind),v),-1,1))
+            // From the angle to the share of the light that comes from below it.
+            const at=(angle:F)=>sin(clamp(angle.mul(-s).sub(lean),-Math.PI/2,Math.PI/2)).mul(.5).add(.5)
+            const a=at(front).toVar(),b=at(back).toVar(),low=min(a,b).toVar(),high=max(a,b)
+            const first=uint(clamp(low.mul(PARTS),0,PARTS-1)).toVar(),some=uint(clamp(ceil(high.sub(low).mul(PARTS)),0,PARTS)).toVar()
+            const mask=select(some.greaterThan(uint(0)),uint(0xffffffff).shiftRight(uint(PARTS).sub(some)).shiftLeft(first),uint(0)).toVar()
+            const fresh=mask.bitAnd(taken.bitNot()).toVar()
+            If(mixed,()=>{If(comes(q).xor(own),()=>{fresh.assign(uint(0))})})
+            If(fresh.greaterThan(uint(0)),()=>{
+              light.addAssign(min(pick(small,q,sizes.small).rgb,vec3(4)).mul(float(countOneBits(fresh) as unknown as Node<'uint'>)).mul(size.div(PARTS)))
+              taken.assign(taken.bitOr(mask))
+            })
           })
         })
         open.addAssign(size.mul(float(1).sub(float(countOneBits(taken) as unknown as Node<'uint'>).div(PARTS))))
@@ -522,7 +534,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       p.assign(ray(lies).mul(z))
     })
     // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
-    If(surrounded?u.sunny.greaterThan(0).and(z.lessThanEqual(112)):z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
+    // On Ultra `field` computes contact shadows only within 50 m and is identically zero beyond.
+    If(surrounded?u.sunny.greaterThan(0).and(z.lessThanEqual(50)):z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=lies.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
         const q=base.add(vec2(x,y)).toVar(),s=look(lighting,q.add(.5).div(size)).toVar()

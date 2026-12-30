@@ -23,6 +23,8 @@ const PLACES=1<<19,TRIES=6
 const SIZE=.1,NEAR=9
 /** Rays in each picture, spread evenly over it. */
 const ACROSS=320,DOWN=184,GROUP=8
+/** Maximum unique cells a single `trace` dispatch can write (1 base + 2 larger LODs per ray), fold dispatch width, and rolling sweep slices. */
+const MAX_TOUCHED=ACROSS*DOWN*3,FOLD_THREADS=1<<15,FOLD_PASSES=Math.ceil(MAX_TOUCHED/FOLD_THREADS),SWEEP_SLICES=32,SWEEP_GROUP=64
 /** While a cell knows less than `SHY` rays, it listens to a larger one around it that knows at least `WISER` times as many. What it hears
  * counts as much as `HEARSAY` rays, and what the grid guesses for a new cell counts far less. On the picture the larger ones fill in until a
  * cell knows `SURE` rays. Without that, a wall would have blots. */
@@ -51,9 +53,9 @@ const unit=(v:U)=>float(v.shiftRight(uint(8))).div(16777216)
  * sight, so the light stands still however fast the tram goes. */
 export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:Bounce,city:CasterCity,cinema:CinemaUniforms){
   const rays=createRays(city),keys=instancedArray(PLACES,'uint').toAtomic(),inbox=instancedArray(PLACES*4,'uint').toAtomic(),ages=instancedArray(PLACES,'float')
-  const held=instancedArray(PLACES,'vec4')
+  const held=instancedArray(PLACES,'vec4'),touched=instancedArray(MAX_TOUCHED,'uint'),touchedCount=instancedArray(2,'uint').toAtomic()
   const names=storage(keys.value,'uint').toReadOnly(),known=storage(held.value,'vec4').toReadOnly()
-  const turn=number(),memory=number(MEMORY),share=number()
+  const turn=number(),memory=number(MEMORY),share=number(),sweepBase=number()
   const metres=(level:F)=>level.exp2().mul(SIZE)
   /** The side of a small box that a surface lies on. */
   const faceOf=(n:V3)=>{
@@ -106,7 +108,13 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       If(at.greaterThanEqual(0).and(known.element(at).w.lessThan(YOUNG)),()=>{Break()})
     })
     If(at.greaterThanEqual(0),()=>{
+      const writeSlot=int(uint(turn).bitAnd(uint(1)))
+      const markTouched=(cell:I)=>{
+        const slot=atomicAdd(touchedCount.element(writeSlot),uint(1)).toVar()
+        If(slot.lessThan(uint(MAX_TOUCHED)),()=>{touched.element(slot).assign(uint(cell))})
+      }
       const o=at.mul(4).toVar(),before=atomicAdd(inbox.element(o.add(3)),uint(1)).toVar(),rayed=known.element(at).w.toVar()
+      If(before.equal(uint(0)),()=>{markTouched(at)})
       // Each ray of a cell goes where the ones before it left the largest gap. Twenty of them know as much as a hundred that go by chance.
       const own=mixed(uint(at)).toVar(),count=select(rayed.lessThan(memory),rayed,mod(turn,2048).mul(5)).add(float(before)).toVar()
       const a=fract(count.mul(.7548777).add(unit(own))).mul(6.2831853).toVar(),h=fract(count.mul(.5698403).add(unit(mixed(own)))).toVar(),r=sqrt(h),side=normalize(cross(select(abs(n.y).lessThan(.9),vec3(0,1,0),vec3(1,0,0)),n)).toVar()
@@ -121,7 +129,8 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         If(larger.greaterThanEqual(0),()=>{
           const into=larger.mul(4).toVar()
           put(into,light)
-          atomicAdd(inbox.element(into.add(3)),uint(1))
+          const prev=atomicAdd(inbox.element(into.add(3)),uint(1)).toVar()
+          If(prev.equal(uint(0)),()=>{markTouched(larger)})
           If(around.w.lessThan(enough),()=>{around.assign(known.element(larger))})
         }).ElseIf(free.greaterThanEqual(0),()=>{
           atomicStore(keys.element(free),name)
@@ -139,23 +148,40 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   })().computeKernel([GROUP,GROUP,1])
   trace.setName('Light, traced')
 
+  // Fold only cells touched by `trace` this frame (double-buffered count so clearing needs no extra pass).
   const fold=Fn(()=>{
-    const i=instanceIndex.toVar(),o=int(i).mul(4).toVar(),mine=held.element(i),age=ages.element(i)
-    If(atomicLoad(keys.element(i)).greaterThan(uint(0)),()=>{
+    const i=int(instanceIndex).toVar(),readSlot=int(uint(turn).bitAnd(uint(1)))
+    const rawCount=int(atomicLoad(touchedCount.element(readSlot))).toVar()
+    const count=select(rawCount.lessThan(int(MAX_TOUCHED)),rawCount,int(MAX_TOUCHED)).toVar()
+    If(i.equal(int(0)),()=>{atomicStore(touchedCount.element(readSlot.bitXor(int(1))),uint(0))})
+    Loop(FOLD_PASSES,({i:pass}:{i:I})=>{
+      const idx=i.add(pass.mul(int(FOLD_THREADS))).toVar()
+      If(idx.greaterThanEqual(count),()=>{Break()})
+      const c=int(touched.element(idx)).toVar(),o=c.mul(4).toVar(),mine=held.element(c)
       const came=float(atomicLoad(inbox.element(o.add(3)))).toVar()
       If(came.greaterThan(0),()=>{
         const sum=vec3(float(atomicLoad(inbox.element(o))),float(atomicLoad(inbox.element(o.add(1)))),float(atomicLoad(inbox.element(o.add(2))))).div(FINE).toVar()
         const had=min(mine.w,memory).toVar(),now=had.add(came).toVar()
-        mine.assign(vec4(mine.rgb.mul(had).add(sum).div(now),now))
-        age.assign(turn)
+        mine.assign(vec4(mine.rgb.mul(had).add(sum).div(now),select(memory.greaterThanEqual(MEMORY),min(now,memory),now)))
+        ages.element(c).assign(turn)
         for(let k=0;k<4;k++)atomicStore(inbox.element(o.add(k)),uint(0))
-      }).ElseIf(turn.sub(age).greaterThan(PATIENCE),()=>{
+      })
+    })
+  })().compute(FOLD_THREADS)
+  fold.setName('Light, kept')
+
+  // Evict stale cells in rolling 1/32 slices during steady rides, and sweep all slots when `memory` drops (clock jump / sun step / bare tiles).
+  const sweep=Fn(()=>{
+    const i=int(globalId.x).add(int(sweepBase)).toVar()
+    If(atomicLoad(keys.element(i)).greaterThan(uint(0)),()=>{
+      const mine=held.element(i)
+      If(turn.sub(ages.element(i)).greaterThan(PATIENCE),()=>{
         atomicStore(keys.element(i),uint(0))
         mine.assign(vec4(0))
       }).ElseIf(mine.w.greaterThan(memory),()=>{mine.w.assign(memory)})
     })
-  })().compute(PLACES)
-  fold.setName('Light, kept')
+  })().computeKernel([SWEEP_GROUP,1,1])
+  sweep.setName('Light, swept')
 
   /** The light on a surface at `p` that faces `n`, `far` metres from the eye, times W, which says how well it is known, from 0 to 1. */
   const at=(p:V3,n:V3,far:F)=>{
@@ -193,7 +219,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     return sum
   }
 
-  let times=0,jumps=0
+  let times=0,jumps=0,sweepSlice=0
   function update(place:Vector3,by:number){
     share.value=by*Math.min(1,Math.max(0,turn.value-30)/60)
     if(!by||bounce.waiting())return
@@ -206,12 +232,20 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     ;({times,jumps}=moved)
     display.compute(trace,[ACROSS/GROUP,DOWN/GROUP,1])
     display.compute(fold)
+    if(memory.value<MEMORY){
+      sweepBase.value=0
+      display.compute(sweep,[PLACES/SWEEP_GROUP,1,1])
+    }else{
+      sweepBase.value=(sweepSlice++&(SWEEP_SLICES-1))*(PLACES/SWEEP_SLICES)
+      display.compute(sweep,[PLACES/SWEEP_SLICES/SWEEP_GROUP,1,1])
+    }
   }
   return {at,update,share,dispose(){
     trace.dispose()
     fold.dispose()
+    sweep.dispose()
     rays.dispose()
-    for(const store of [keys,inbox,ages,held])(store.value as unknown as {dispose?():void}).dispose?.()
+    for(const store of [keys,inbox,ages,held,touched,touchedCount])(store.value as unknown as {dispose?():void}).dispose?.()
   }}
 }
 export type Cells=ReturnType<typeof createCells>

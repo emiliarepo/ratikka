@@ -33,6 +33,8 @@ export const viewing=number()
 around.mergeable=false
 /** All that mirrors look into lies in one picture, as a shader has room for so few: the six views, the streaks, and the last picture of the eye. */
 export const sheet=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),texel=pair()
+/** Whether any region of `sheet` that uses mipmaps has been written since the last `generateMipmaps`. */
+export const sheetState={mipmaps:false}
 /** The sheet at a place counted in its texels from the upper left. */
 export const smooth=(map:TextureNode,at:Node<'vec2'>,level:number|Node<'float'>=0)=>map.sample(at.mul(texel)).level(typeof level==='number'?float(level):level) as unknown as Node<'vec4'>
 

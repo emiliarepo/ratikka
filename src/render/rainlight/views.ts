@@ -3,7 +3,7 @@ import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
 import {ultraShare} from '../levels.js'
-import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
+import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,sheetState,showing,texel,viewing} from './around.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
@@ -48,6 +48,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   function close(){
     open=false
     begun=undefined
+    sheetState.mipmaps=false
     for(const target of [view,left,sheet])target.dispose()
     streaks.release()
     showing.value=last.live.value=0
@@ -81,6 +82,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     keep.draw(display,sheet)
     sheet.viewport.x-=half
     join.draw(display,sheet)
+    sheetState.mipmaps=true
     eyes[row*3+axis].value.copy(from)
     one.age=0
   }
@@ -103,6 +105,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       sheet.setSize(WIDE,LAST+h)
       texel.value.set(1/sheet.width,1/sheet.height)
       display.initRenderTarget(sheet)
+      sheetState.mipmaps=true
       around.value=street.image.value=sheet.texture
       display.rebind()
     }
@@ -129,8 +132,11 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
       for(const one of drawn)draw(one)
-      // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
-      ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
+      // The smaller copies are made once a frame, here, only when `sheet` actually changed. Made later, a new view had the blur of the old one for a frame, and panes flashed.
+      if(sheetState.mipmaps){
+        ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
+        sheetState.mipmaps=false
+      }
       if(wet)streaks.draw(display,seconds,all)
     }finally{
       display.autoClear=autoClear

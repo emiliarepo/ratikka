@@ -1,4 +1,4 @@
-import {DirectionalLight,Material,Matrix4,Mesh,Vector3,type Object3D,type RenderTarget,type Scene} from 'three'
+import {BatchedMesh,DirectionalLight,InstancedMesh,Material,Matrix4,Mesh,SkinnedMesh,Vector3,type Object3D,type RenderTarget,type Scene,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,cos,dot,float,interleavedGradientNoise,ivec2,max,min,mix,screenCoordinate,select,sin,smoothstep,step,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
@@ -86,16 +86,112 @@ export function aim(light:DirectionalLight,{body,half,height,eye}:Cabin,from:Dir
   return [2*x,2*y,2*z] as const
 }
 
+/** Max squared change in the unit sun direction (~1e-5 rad = 0.03 mm over 3 m, < 1/160th texel) that keeps the cached map. */
+const SUN_EPS_SQ=1e-10
+
+interface MeshSnap {
+  mesh:Mesh
+  matrix:Float64Array
+  geometryId:number
+  drawStart:number
+  drawCount:number
+  indexVersion:number
+  poseTexture:Texture|undefined
+  poseVersion:number
+  instanceCount:number
+  instances:Float32Array|undefined
+}
+
+function sameFloats(a:ArrayLike<number>,b:ArrayLike<number>,count:number){
+  for(let i=0;i<count;i++)if(a[i]!==b[i])return false
+  return true
+}
+
+function collectShadowMeshes(root:Object3D,out:Mesh[]){
+  if(!root.visible)return
+  if(root instanceof Mesh){
+    if(!(root.material instanceof Material&&root.material.transparent))out.push(root)
+  }
+  const {children}=root
+  for(let i=0;i<children.length;i++)collectShadowMeshes(children[i],out)
+}
+
+function poseOf(mesh:Mesh):Texture|undefined{
+  const pose=(mesh.userData as {pose?:{value?:unknown}}).pose
+  return pose&&typeof pose==='object'&&pose.value&&typeof pose.value==='object'&&'version' in pose.value?pose.value as Texture:undefined
+}
+
 /** Draws that map, right after the one of the street and with the same casters. */
 export function createCabinSun(display:Display){
   const light=new DirectionalLight(),{matrix:clip,camera}=light.shadow
   let target:RenderTarget|undefined
+  let ready=false
+  let lastCar:Object3D|undefined,lastBody:Object3D|undefined,lastCaster:Object3D|undefined,lastRiders:Object3D|undefined
+  let lastCasterVersion=-1,lastHalf=NaN,lastHeight=NaN,lastMiddle=NaN,lastRidersVisible=false
+  const lastBodyMatrix=new Float64Array(16),lastSun=new Vector3(),lastClip=new Float64Array(16),lastScale:[number,number,number]=[1,1,1]
+  const lastCasterMatrix=new Float64Array(16)
+  const meshes:Mesh[]=[],snaps:MeshSnap[]=[]
   display.adopt(camera)
+
+  function collectCabinActors(cabin:Cabin,out:Mesh[]){
+    out.length=0
+    collectShadowMeshes(cabin.riders,out)
+    if(cabin.loose)for(let i=0;i<cabin.loose.length;i++)collectShadowMeshes(cabin.loose[i],out)
+  }
+
+  function ridersUnchanged(cabin:Cabin){
+    if(!cabin.riders.visible&&!cabin.loose?.length)return !lastRidersVisible&&snaps.length===0
+    if(cabin.riders.visible!==lastRidersVisible)return false
+    collectCabinActors(cabin,meshes)
+    if(meshes.length!==snaps.length)return false
+    for(let i=0;i<meshes.length;i++){
+      const mesh=meshes[i],snap=snaps[i]
+      if(mesh!==snap.mesh||mesh instanceof SkinnedMesh)return false
+      if(!sameFloats(mesh.matrixWorld.elements,snap.matrix,16))return false
+      const {geometry}=mesh,{drawRange,index}=geometry
+      if(geometry.id!==snap.geometryId||drawRange.start!==snap.drawStart||drawRange.count!==snap.drawCount)return false
+      if((index?.version??-1)!==snap.indexVersion)return false
+      const pose=poseOf(mesh)
+      if(pose!==snap.poseTexture||(pose?.version??-1)!==snap.poseVersion)return false
+      if(mesh instanceof InstancedMesh){
+        const n=mesh.count
+        if(n!==snap.instanceCount)return false
+        if(n>0&&(!snap.instances||!sameFloats(mesh.instanceMatrix.array,snap.instances,n*16)))return false
+      }
+    }
+    return true
+  }
+
+  function snapshotRiders(cabin:Cabin){
+    lastRidersVisible=cabin.riders.visible
+    snaps.length=0
+    collectCabinActors(cabin,meshes)
+    for(let i=0;i<meshes.length;i++){
+      const mesh=meshes[i]
+      if(mesh instanceof SkinnedMesh){snaps.length=0;return false}
+      const {geometry}=mesh,{drawRange,index}=geometry,pose=poseOf(mesh)
+      let instanceCount=0,instances:Float32Array|undefined
+      if(mesh instanceof InstancedMesh){
+        instanceCount=mesh.count
+        if(instanceCount>0)instances=Float32Array.from((mesh.instanceMatrix.array as Float32Array).subarray(0,instanceCount*16))
+      }
+      snaps.push({
+        mesh,matrix:Float64Array.from(mesh.matrixWorld.elements),geometryId:geometry.id,
+        drawStart:drawRange.start,drawCount:drawRange.count,indexVersion:index?.version??-1,
+        poseTexture:pose,poseVersion:pose?.version??-1,instanceCount,instances,
+      })
+    }
+    return true
+  }
+
+  function reset(){ready=false}
+
   return {
+    reset,
     /** `caster` is the car as one mesh. Without a car nothing inside throws a shadow. */
     draw(cabin:Cabin|undefined,caster:Object3D|undefined,from:DirectionalLight,scene:Scene,like:RenderTarget){
       inside.known.value=0
-      if(!cabin||!caster)return
+      if(!cabin||!caster){ready=false;return}
       if(!target){
         target=like.clone()
         target.setSize(WIDE,HIGH)
@@ -103,12 +199,29 @@ export function createCabinSun(display:Display){
         // Steady materials look at their maps again only when this goes up.
         streetSun.edition.value++
         display.rebind()
+        ready=false
+      }
+      frame.copy(cabin.body.matrixWorld).invert()
+      const middle=Math.round(spot.copy(cabin.eye).applyMatrix4(frame).z)
+      sun.setFromMatrixPosition(from.matrixWorld).sub(spot.setFromMatrixPosition(from.target.matrixWorld)).normalize()
+      const casterVersion=(caster.userData as {casterVersion?:number}).casterVersion
+      const casterSame=caster===lastCaster&&(
+        typeof casterVersion==='number'?casterVersion===lastCasterVersion:
+          !(caster instanceof BatchedMesh)&&sameFloats(caster.matrixWorld.elements,lastCasterMatrix,16))
+      if(ready&&cabin.car===lastCar&&cabin.body===lastBody&&casterSame&&cabin.riders===lastRiders&&
+        cabin.half===lastHalf&&cabin.height===lastHeight&&middle===lastMiddle&&
+        sameFloats(cabin.body.matrixWorld.elements,lastBodyMatrix,16)&&
+        sun.distanceToSquared(lastSun)<=SUN_EPS_SQ&&ridersUnchanged(cabin)){
+        inside.metre.value.set(1/lastScale[0],1/lastScale[1],(display.reversedDepthBuffer?1:-1)/lastScale[2])
+        inside.clip.value.fromArray(lastClip)
+        inside.known.value=1
+        return
       }
       const [wide,high,deep]=aim(light,cabin,from)
       inside.metre.value.set(1/wide,1/high,(display.reversedDepthBuffer?1:-1)/deep)
       inside.clip.value.copy(clip)
       inside.known.value=1
-      const {children}=scene,{autoClear}=display
+      const {children}=scene,{autoClear}=display,missed=display.missed
       scene.children=[caster,cabin.riders,...cabin.loose??[]]
       display.autoClear=true
       display.setRenderTarget(target)
@@ -116,6 +229,23 @@ export function createCabinSun(display:Display){
       finally{
         scene.children=children
         display.autoClear=autoClear
+      }
+      const cacheable=display.missed===missed&&snapshotRiders(cabin)
+      ready=cacheable
+      if(cacheable){
+        lastCar=cabin.car
+        lastBody=cabin.body
+        lastCaster=caster
+        lastRiders=cabin.riders
+        lastCasterVersion=typeof casterVersion==='number'?casterVersion:-1
+        lastCasterMatrix.set(caster.matrixWorld.elements)
+        lastHalf=cabin.half
+        lastHeight=cabin.height
+        lastMiddle=middle
+        lastBodyMatrix.set(cabin.body.matrixWorld.elements)
+        lastSun.copy(sun)
+        lastClip.set(clip.elements)
+        lastScale[0]=wide;lastScale[1]=high;lastScale[2]=deep
       }
     },
   }

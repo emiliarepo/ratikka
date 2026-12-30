@@ -239,6 +239,7 @@ test('on a phone a reflection leaves out what has no room on the card yet, and a
 })
 
 test('Ultra redraws half a side of the street a frame, most often of the one behind the eye, and all of them after a jump',()=>{
+  street.live.value=0
   const drawn:{way:Vector3;from:Vector3;half:number}[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[]
   let written=0,shrunk=0,late=0
   let target:RenderTarget|null=null
@@ -258,7 +259,7 @@ test('Ultra redraws half a side of the street a frame, most often of the one beh
     camera.position.set(x,2,0)
     camera.updateMatrixWorld()
     update(camera,true,0,[],1/60)
-    assert.ok(shrunk===1&&!late&&!sheet.texture.mipmapsAutoUpdate,'the smaller copies are made once a frame, after the new side')
+    assert.ok(shrunk===(written?1:0)&&!late&&!sheet.texture.mipmapsAutoUpdate,'the smaller copies are made only when the sheet was written, after the new side')
     return drawn.slice()
   }
   assert.equal(step(0).length,12)
