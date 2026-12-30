@@ -28,7 +28,7 @@ function chair(b: Batch, p: Place, up: boolean) {
   b.surface(3);
   b.box(black, ...p(0, 0.2, 0.06), 0.07, 0.4, 0.07);
   b.surface(4);
-  pad(b, 0x858a89, { across: 0.193, along: 0.245, corner: 0.03, thick: 0.012, bends: 3 }, moulded, (u, v, w) => p(u, 0.665 + v, lean(0.665 + v) + 0.022 + w));
+  pad(b, 0x666a69, { across: 0.193, along: 0.245, corner: 0.03, thick: 0.012, bends: 3 }, moulded, (u, v, w) => p(u, 0.665 + v, lean(0.665 + v) + 0.022 + w));
   b.surface(3);
   pipe(b, curved([[-0.2, 0.4], [-0.202, 0.7], [-0.2, 0.96], [-0.186, 1.045], [-0.1, 1.062], [0.1, 1.062], [0.186, 1.045], [0.2, 0.96], [0.202, 0.7], [0.2, 0.4]]
     .map(([u, v]) => p(u, v, lean(v) + 0.012))), 0.0185, rim, 14);
@@ -97,11 +97,10 @@ function cover(b: Batch, from: number, to: number, low: number) {
   const shape: Vector2Tuple[] = [[1.07, low], [0.93, low], [0.905, low + 0.006], [0.89, low + 0.022], [0.884, low + 0.045], [0.835, HIGH]];
   const row = (z: number) => shape.map(([x, y]): Vector3Tuple => [x, y, z]);
   b.surface(5);
-  b.grid(0xb4b9b6, 2, shape.length, (i, j) => [...shape[j], i ? to : from]);
-  for (const z of [from, to]) b.strip(0xa4a9a6, row(z), row(z).map(([, y]): Vector3Tuple => [1.07, y, z]));
+  b.grid(0x8f938e, 2, shape.length, (i, j) => [...shape[j], i ? to : from]);
+  for (const z of [from, to]) b.strip(0x858984, row(z), row(z).map(([, y]): Vector3Tuple => [1.07, y, z]));
   b.surface(3);
   for (const t of [0.2, 0.8]) b.rod(0x1c1f21, [0.93, low + 0.07, from + (to - from) * t], [0.872, low + 0.07, from + (to - from) * t], 0.0105, 'paint', 14);
-  b.box(0x2b2f31, 0.86, (low + HIGH) / 2, (from + to) / 2, 0.012, HIGH - low - 0.05, 0.004);
 }
 
 /** A bin of sheet steel on the back of a seat. Thirty years of knees and boots have dented it. */
@@ -134,7 +133,7 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
   }
   const len = end - start, centre = (start + end) / 2;
   b.surface(5);
-  b.box(0x9c9f9e, 0, HIGH + 0.037, centre, 2.177, 0.074, len);
+  b.box(0x8f918e, 0, HIGH + 0.037, centre, 2.177, 0.074, len);
   // The lamps sit in a shallow trough of painted steel.
   for (const s of sides) b.grid(0x969998, 5, 2, (k, j) => [s * [0.155, 0.146, 0.112, 0.082, 0.078][k], [HIGH, HIGH - 0.016, HIGH - 0.052, HIGH - 0.056, HIGH - 0.03][k], j ? end : start]);
   for (let z = start + 0.05; z < end - 0.1; z += 1.36) {
