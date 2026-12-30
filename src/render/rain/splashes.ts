@@ -178,8 +178,8 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
   }
 }
 
-/** Metres across one of the squares of the ground in which a drop falls, twelve times a second, and to the last of them. */
-const TICK=.105,REACH=120
+/** Metres to the last specks. */
+const REACH=120
 /** Hard rain covers a road with specks of white, far more of them than there are crowns. One drawing over the whole picture finds the ground in it and
  * the drops on that. A speck stands upright, so it covers more of the road the flatter one looks, and the end of a street turns pale. */
 function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'pour'|'night',F>,open?:(p:Node<'vec3'>)=>F){
@@ -192,21 +192,28 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
     const view=p.sub(cameraPosition).toVar(),far=length(view).toVar(),share=float(0).toVar()
     If(abs(n.y).greaterThan(.95).and(far.lessThan(REACH)).and(view.y.lessThan(-.2)),()=>{
       const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
-      const seen=(size:number,shift:number)=>{
-        const beat=tm.mul(12).add(shift).toVar(),turn=floor(beat).toVar(),cell=floor(p.xz.div(size)).toVar()
-        const lot=(grains.sample(cell.add(turn.mul(vec2(37,91))).add(.5).add(shift*31).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar()
-        // A speck and its place in the square, as wide as the picture can still show.
-        const off=p.xz.sub(cell.add(lot.xy.mul(.7).add(.15)).mul(size)).toVar(),high=dot(off,way).mul(rise),aside=off.x.mul(way.y).sub(off.y.mul(way.x)),least=lot.z.mul(lot.z).mul(.006).add(.0035).toVar(),wide=max(least,pixel.mul(.8)).toVar()
-        const spot=smoothstep(.35,1,length(vec2(aside,high.mul(.7))).div(wide)).oneMinus().mul(least.div(wide).pow(1.3))
+      // Each sheet of squares lies at an angle of its own and most squares stay empty, or the drops would stand in rows.
+      const seen=(size:number,angle:number)=>{
+        const c=Math.cos(angle),s=Math.sin(angle),turned=(v:Node<'vec2'>)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))),q=turned(p.xz).toVar(),ahead=turned(way).toVar()
+        const turn=floor(tm.mul(12).add(angle)).toVar(),cell=floor(q.div(size)).toVar()
+        const lot=(grains.sample(cell.add(turn.mul(vec2(37,91))).add(.5).add(size*311).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar(),odd=fract(lot.mul(vec4(7.3,5.9,8.7,6.1))).toVar()
+        const off=q.sub(cell.add(lot.xy.mul(.7).add(.15)).mul(size)).toVar(),high=dot(off,ahead).mul(rise).toVar(),aside=off.x.mul(ahead.y).sub(off.y.mul(ahead.x)).toVar()
+        // A thread no longer than a finger is wide, and what it throws to both sides. Most are faint, and a few catch the light.
+        const least=odd.z.mul(.0022).add(.0016).toVar(),bright=odd.y.pow(3).mul(.85).add(.15)
+        const bead=(x:F|number,y:F|number,part:number)=>{
+          const own=least.mul(part),wide=max(own,pixel.mul(.75)).toVar()
+          return smoothstep(.3,1,length(vec2(aside.sub(x),high.sub(y).mul(.7))).div(wide)).oneMinus().mul(own.div(wide).pow(1.3))
+        }
+        const spot=bead(0,.003,1.25).add(bead(odd.x.mul(.016).add(.004),odd.w.mul(.013),.7)).add(bead(odd.w.mul(-.015).sub(.003),odd.x.mul(.015),.6))
         // A square narrower than a few points of the picture has the mean of all its specks.
-        const mean=least.mul(least).mul(1.9).div(rise.max(.02)).div(size*size),fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
-        return mix(spot.mul(step(lot.w,pour)),mean.mul(pour),fine)
+        const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
+        return mix(spot.mul(bright).mul(step(odd.z,pour.mul(.55))),pour.mul(mean).div(rise.max(.02)),fine)
       }
-      share.assign(seen(TICK,0).add(seen(TICK*.61,.5)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
+      share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
       if(open)If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
     })
     share.lessThan(.003).discard()
-    const v=share.mul(mix(.5,.16,night))
+    const v=share.mul(mix(.62,.16,night))
     return vec4(mix(u.skyMid,u.horizon,.3).mul(v),v.mul(.6))
   })()
   const mesh=new T.Mesh(g,material)
