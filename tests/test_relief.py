@@ -542,3 +542,28 @@ def test_quay_first_water_cell_can_cover_a_dry_vertex_but_not_raise_the_seabed()
     out = relief.quay_apron(h, paint, [edge], 0, 0)
     assert np.allclose(out[:, 2:4], 2.94)
     assert np.array_equal(out[:, :2], h[:, :2])
+
+
+def test_high_returns_under_a_sea_bridge_do_not_make_a_pond():
+    # Identical flat returns in a filled-in part of the survey and a nearby lake.
+    marine = Feature('coast', sh.box(100, -90, 125, -30), {'tyyppi': 'Merialue'})
+    lake = Feature('pond', sh.box(140, -90, 165, -30), {'tyyppi': 'OSM water'})
+    sea = relief.Sea([marine, lake], Layer([]))
+    survey = np.full((61, 66), 2.7)
+    wet = np.ones_like(survey, bool)
+    wet[:, 26:40] = False
+    level = sea.inland(survey, wet, 100, -90)
+    assert np.isnan(level[:, :40]).all()
+    np.testing.assert_allclose(level[:, 40:], 2.7)
+    # A regional refit can start anywhere in the same sea polygon.
+    np.testing.assert_allclose(sea.inland(survey[:, 10:], wet[:, 10:], 110, -90), level[:, 10:])
+
+
+def test_a_quay_walk_keeps_its_ground_but_a_bridge_does_not_raise_the_sea():
+    water = Feature('coast', sh.box(0, 0, 40, 40), {'tyyppi': 'Merialue'})
+    walk = Feature('walk', sh.LineString([(0, 10), (40, 10)]), dict(highway='footway'))
+    bridge = Feature('deck', sh.LineString([(0, 27), (40, 27)]), dict(highway='footway', bridge='yes'))
+    sea = relief.Sea([water], Layer([walk, bridge]))
+    level = sea.inland(np.full((41, 41), 2.7), np.ones((41, 41), bool), 0, 0)
+    np.testing.assert_allclose(level[8:13], 2.7)
+    assert np.isnan(level[20:]).all()

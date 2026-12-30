@@ -102,7 +102,7 @@ Home rockets rise from yards and streets where lamps say that people live. In ev
 
 ## Summer thunderstorm
 
-On one in 14 rides on a clear or cloudy summer afternoon, with a sky that the player has picked, a thunderstorm crosses the city. It begins two and a half to 15 minutes into the ride and takes about ten minutes. With live weather it comes only while the station in Kaisaniemi reports thunder, and then within two minutes. Under the cloud most great strikes come down where the player looks. Four storms in ten leave a rainbow. None comes in a work shift or underground.
+On one in 14 rides on a clear or cloudy summer afternoon, with a sky that the player has picked, a thunderstorm crosses the city. It begins two and a half to 15 minutes into the ride and takes about ten minutes. With live weather it comes only while the station in Kaisaniemi reports thunder, and then within two minutes. Under the cloud most great strikes come down where the player looks. One storm in three leaves a rainbow, always the same ones by the number of the storm. None comes in a work shift or underground.
 
 [`plan.ts`](../src/scene/storm/plan.ts) is one storm in time and space: a bowed edge that crosses the city at 19 m/s, with the gust front 620 m before it, the first drops 90 m and the wall of water 420 m behind it, and every strike with its place, height and second. It comes from beside the sun, so the houses before it stay lit, and its back edge is turned so that the light returns under the cloud. Sky, shade, rain, wind, lamps, birds and thunder all read this plan. People do so through `ctx.storm`, whose type is [`Storm`](../src/core/storm.ts).
 
