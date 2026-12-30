@@ -96,3 +96,13 @@ test('phones know nothing of seats or riders',()=>{
     car.dispose()
   }finally{startGraphics(4)}
 })
+
+test('Ultra asks the sun map of the car who is in the way, and not this table',()=>{
+  startGraphics(5)
+  try{
+    const car=createTram({detail:'high'})
+    crewIn(car.sections,[{section:0,x:.5,y:.36,z:0,facing:1,standing:true}])
+    for(const {group} of car.sections)assert.equal(linesOf([group,...group.children].find(o=>linesOf(o)))?.y??-1,-1)
+    car.dispose()
+  }finally{startGraphics(4)}
+})
