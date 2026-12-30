@@ -1,5 +1,5 @@
 import {Color} from 'three'
-import {streetRows,type StreetRow} from '../shopfronts/model.js'
+import {streetRows,streetSign,type StreetRow} from '../shopfronts/model.js'
 import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
@@ -228,15 +228,17 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
     for(const shop of row.shops)reserved=Math.max(reserved,shop.y+3.68)
     for(const door of row.doors)reserved=Math.max(reserved,door.y+2.7)
   }
-  /** Whether a shop or its door stands in front. */
-  const taken=(x:number,z:number,bottom:number,half:number)=>streetRows(fronts).some(({wall:[a,c,u,v],shops,doors})=>{
+  /** Whether a shop or its door stands in front, or with `below` the name of the street hangs so little below. */
+  const taken=(x:number,z:number,bottom:number,half:number,below=0)=>streetRows(fronts).some(row=>{
+    const {wall:[a,c,u,v],shops,doors}=row,sign=below?streetSign(row):undefined
     const l=Math.hypot(u-a,v-c),along=((x-a)*(u-a)+(z-c)*(v-c))/l
-    return Math.abs((x-a)*(v-c)-(z-c)*(u-a))<l*1.35&&(shops.some(s=>Math.abs(along-s.x)<s.width/2+half&&bottom<s.y+3.4)||doors.some(d=>Math.abs(along-d.x)<.85+half&&bottom<d.y+2.6))
+    return Math.abs((x-a)*(v-c)-(z-c)*(u-a))<l*1.35&&(shops.some(s=>Math.abs(along-s.x)<s.width/2+half&&bottom-below<s.y+3.4)||doors.some(d=>Math.abs(along-d.x)<.85+half&&bottom-below<d.y+2.6)||
+      !!sign&&Math.abs(along-sign.x)<sign.width/2+half&&Math.abs(bottom-below/2-sign.y)<(sign.height+below)/2)
   })
   for(const wall of painted.walls){
     for(const opening of wall.openings){
       const {left,right,top,bottom,door,balcony,cellar}=opening,w=right-left,h=top-bottom,at=wall.at((left+right)/2,bottom)
-      const own=!!modelled&&!door&&!balcony&&!cellar&&!taken(at.x,at.z,bottom,w/2)&&wall.covers(left+.03,right-.03,bottom+.03,top-.03)&&modelled(wall,opening,painted,!taken(at.x,at.z,bottom-.2,w/2+.2))
+      const own=!!modelled&&!door&&!balcony&&!cellar&&!taken(at.x,at.z,bottom,w/2)&&wall.covers(left+.03,right-.03,bottom+.03,top-.03)&&modelled(wall,opening,painted,!taken(at.x,at.z,bottom,w/2+.2,.2))
       if(!wall.upright)continue
       // The ground floor of a furnished frontage belongs to its shop kit.
       // Keep thresholds, balcony doors and the mouths of loggias open.
