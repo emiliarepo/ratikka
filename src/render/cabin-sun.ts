@@ -4,7 +4,7 @@ import {Fn,If,cos,dot,float,interleavedGradientNoise,ivec2,max,min,mix,screenCoo
 import type {Display} from './gpu/display.js'
 import {matrix,number,triple} from './gpu/nodes.js'
 import {lightMap,passes,pictureNode} from './gpu/passes.js'
-import {streetSun} from './rainlight/shaders.js'
+import {streetSun,tones} from './rainlight/shaders.js'
 
 type V3=Node<'vec3'>
 
@@ -15,8 +15,9 @@ export interface Cabin {car:Object3D;body:Object3D;half:number;height:number;eye
 const WIDE=4096,HIGH=1024,AROUND=10
 /** Metres of soft edge for each metre from what throws the shadow: half the width of the sun. */
 const DISC=.00465
-/** Metres that a lit face is lifted off itself. */
-const LIFT=.007
+/** Metres that a lit face is lifted off itself, and one that the sun only grazes. A round edge is made of flat strips, which would
+ * shade each other in a row of teeth. */
+const LIFT=.007,GRAZED=.024
 
 /** The map of what the sun reaches in the player's own car, five millimetres to a point. The one of the street has a point every
  * four centimetres, too few for a hand on a pole. */
@@ -28,7 +29,7 @@ inside.map.mergeable=false
 export const cabinSun=(world:V3,face:V3)=>Fn(()=>{
   const share=float(1).toVar()
   If(inside.known.greaterThan(.5),()=>{
-    const at=inside.clip.mul(vec4(world.add(face.mul(LIFT)),1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
+    const at=inside.clip.mul(vec4(world.add(face.mul(mix(GRAZED,LIFT,smoothstep(0,.4,dot(face,tones.sunDir))))),1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
     const here=smoothstep(0,.04,min(edge.x,edge.y)).mul(step(0,edge.z)).toVar()
     If(here.greaterThan(0),()=>{
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
