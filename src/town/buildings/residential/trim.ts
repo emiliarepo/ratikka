@@ -122,6 +122,8 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
   if(!painted)return
   const {storey,levels}=painted,plaster=moulded(painted.paint)
+  /** On Ultra a band is of the same coat as its wall, a shade darker or lighter. A black or a white one looks like tape. */
+  const like=(tone:number)=>fitter?new Color(tone).lerp(new Color(painted.paint),.65).getHex():tone
   const age=fitter&&ageOf(b.kind,b.year),rows=fitter?streetRows(fronts):[]
   for(const wall of painted.walls){
     // A curved front is a row of narrow walls. The models meet at their corners.
@@ -179,10 +181,10 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     if(spec.stringCourse&&levels>=2){
       const belt=b.base+storey
       if(kit){
-        if(belt-.09>=footing()+.12)mould(kit,'course',belt-.08,.165,plaster,40,(l,r,solids)=>strip(l,r,belt-.09,belt+.09,.065,.09,spec.slabColor,undefined,solids))
+        if(belt-.09>=footing()+.12)mould(kit,'course',belt-.08,.165,plaster,40,(l,r,solids)=>strip(l,r,belt-.09,belt+.09,.065,.09,like(spec.slabColor),undefined,solids))
       }else{
-        band(belt-.09,belt+.09,.065,.09,spec.slabColor)
-        if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,spec.trimColor)
+        band(belt-.09,belt+.09,.065,.09,like(spec.slabColor))
+        if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,like(spec.trimColor))
       }
     }
     if(near&&levels>=3&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic')){
@@ -190,11 +192,11 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       const steps=[[-.51,-.41,.045,.1,spec.trimColor],[-.41,-.27,.078,.165,spec.slabColor],[-.27,-.13,.15,.31,spec.trimColor],[-.13,-.055,.2,.41,spec.trimColor]] as const
       if(kit){
         const [part,high]=b.kind==='jugend'?['jugend',.42] as const:['classic',.5] as const
-        mould(kit,part,eave-.055-high,high,plaster,60,(l,r,solids)=>{for(const [low,top,out,depth,color] of steps)strip(l,r,eave+low,eave+top,out,depth,color,undefined,solids)})
+        mould(kit,part,eave-.055-high,high,plaster,60,(l,r,solids)=>{for(const [low,top,out,depth,color] of steps)strip(l,r,eave+low,eave+top,out,depth,like(color),undefined,solids)})
       }else for(const [low,top,out,depth,color] of steps)band(eave+low,eave+top,out,depth,color)
     }
     if(spec.ribbonBands)for(let j=1;j<levels;j++)
-      band(b.base+storey*j-.17,b.base+storey*j+.17,.055,.07,spec.trimColor)
+      band(b.base+storey*j-.17,b.base+storey*j+.17,.055,.07,like(spec.trimColor))
 
     // An iron grate for the air of the cellar, below some of the windows.
     if(kit&&levels>1&&spec.plinthColor)for(let i=b.seed%3;i<wall.spans;i+=3){
@@ -212,9 +214,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     if(spec.cornerPilasters)for(const side of [-1,1]){
       // A wall can carry on in line on another plane. Only a corner gets a strip.
       const end=side<0?wall.lo:wall.hi,{x,z}=wall.at(end+side*.5,low),{dx,dz}=wall
-      if(!inside(b,x+dz*.3,z-dx*.3)&&!inside(b,x-dz*.3,z+dx*.3))post(end-side*.15,.12,.055,.08,spec.slabColor)
+      if(!inside(b,x+dz*.3,z-dx*.3)&&!inside(b,x-dz*.3,z+dx*.3))post(end-side*.15,.12,.055,.08,like(spec.slabColor))
     }else if(spec.ribbonBands)
-      for(let i=1;i<wall.spans;i+=2)post(wall.lo+i*wall.pitch,.055,.06,.09,spec.trimColor)
+      for(let i=1;i<wall.spans;i+=2)post(wall.lo+i*wall.pitch,.055,.06,.09,like(spec.trimColor))
   }
 }
 
