@@ -1,4 +1,4 @@
-import type {Lapse,Midnight} from '../../core/midnight.js'
+import type {Lapse,Midnight,Party} from '../../core/midnight.js'
 import {clamp,mix,smooth} from '../../core/route.js'
 import {BARE} from '../../render/clouds.js'
 import type {Turning} from '../../render/passing.js'
@@ -32,11 +32,34 @@ export const clearing=(t:number)=>smooth((t-EARLY+600)/600)*(1-smooth((t-OVER)/3
 /** The sky of such a night. Rain, snow and a closed deck stay as they are. */
 export function clearSky(look:Turning,share:number):Turning{return share>0&&look.fair&&look.cloud>BARE?{...look,cloud:mix(look.cloud,BARE,share)}:look}
 
+/** How far a town is up that would be asleep on other nights, from 0 to 1. Lamps come on over the last hour of the year, and people go to bed until three. */
+export const vigil=(t:number)=>smooth((t+2400)/1800)*(1-smooth((t-2400)/7200))
+/** Of all homes, those with a lamp behind a window on such a night: about twice as many as on others. `usual` is what the hour has. */
+const UP=.76
+export const homesUp=(usual:number,share:number)=>mix(usual,Math.max(usual,UP),share)
+/** How many of those who live there stand outside, from 0 to 1: from ten to midnight until half past. */
+export const outside=(t:number)=>smooth((t+600)/480)*(1-smooth((t-900)/900))
+/** Metres along a square in which all look at the same burst. */
+const CROWD=96
+
 /** The night when the whole town sends up rockets: whether it is on, its plan, and what everybody looks at. */
 export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>void,/** Metres to the farthest show. */sea=0){
   const lots=new Lots(history,save)
-  let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN,clear=0
+  let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN,clear=0,up=0
   let burst:Midnight['burst'],now:Midnight|undefined
+  // Everybody of a corner looks at the same one, and it is looked up once for all of them.
+  const views=new Map<number,{since:number;place:Midnight['burst']}>()
+  const party:Party={
+    crowd:(x,z)=>outside(t)*(town.water(x,z)?0:town.homes(x,z)??0),
+    brightest(x,z){
+      const i=Math.floor(x/CROWD),k=Math.floor(z/CROWD),key=(i+65536)*131072+k+65536,known=views.get(key)
+      if(known&&t>=known.since&&t-known.since<HOLD)return known.place
+      const r=plan.brightest(t,(i+.5)*CROWD,(k+.5)*CROWD),place=r&&{x:r.x+r.dx,y:(town.height(r.x,r.z)??0)+r.up,z:r.z+r.dz}
+      if(views.size>200)views.clear()
+      views.set(key,{since:t,place})
+      return place
+    },
+  }
   return {
     lots,
     /** The plan of this night, for all who draw or sound it. */
@@ -45,12 +68,15 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
     get t(){return now?t:undefined},
     /** How far the clouds are gone tonight. */
     get clear(){return clear},
+    /** How far the homes are up that sleep on other nights. */
+    get up(){return up},
     /** What life in the street and aboard gets to know, or nothing. */
     get now(){return now},
     reset(){
       lots.reset()
       looked=burst=now=undefined
-      seen=0
+      seen=up=0
+      views.clear()
     },
     /** Call once a frame, before life in the street. `outdoors` is whether anybody could see the sky. The night in fifteen seconds
      * has a pace of its own for the rockets, `lapse`. */
@@ -66,6 +92,7 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
       }
       const on=!!lapse||lots.on(when)
       clear=on?clearing(t):0
+      up=on?vigil(sinceMidnight(when.clock)):0
       if(rushes||t<EARLY||t>GONE||!on){now=burst=looked=undefined;return}
       if(plan.night!==night)plan=new Plan(town,night)
       if(t<900)plan.prepare(eye.x,eye.z,sea)
@@ -79,7 +106,7 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
         }else if(t-since>PATIENCE&&!next)looked=burst=undefined
       }
       const full=busy(t)
-      now={busy:full,burst}
+      now={busy:full,burst,party}
       // It counts as seen after some seconds under a full sky.
       if(outdoors&&full>.3&&(seen+=dt)>4)lots.saw()
     },
