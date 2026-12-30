@@ -1,0 +1,57 @@
+import type {Midnight} from '../../core/midnight.js'
+import {clamp} from '../../core/route.js'
+import {Lots,Plan,busy,nightOf,sinceMidnight,EARLY,GONE,type Ground,type Rocket,type When} from './plan.js'
+
+/** The other tools of the night need a height for the place that a rocket leaves. */
+export interface Town extends Ground {height(x:number,z:number):number|undefined}
+/** Seconds for which people look at one burst, and until they give up on a sky without a new one. */
+const HOLD=1.6,PATIENCE=2.5
+
+/** Reads the number of lamps of every block, as `lamps.rc` has them: where people live there is light. */
+export function homesOf(raw:unknown):Ground['homes']{
+  const {tile,tiles}=raw as {tile:number;tiles:Readonly<Record<string,readonly number[]>>}
+  return (x,z)=>clamp((tiles[Math.floor(x/tile)+'_'+Math.floor(z/tile)]?.length??0)/5/28,0,1)
+}
+
+/** The night when the whole town sends up rockets: whether it is on, its plan, and what everybody looks at. */
+export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>void){
+  const lots=new Lots(history,save)
+  let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN
+  let burst:Midnight['burst'],now:Midnight|undefined
+  return {
+    lots,
+    /** The plan of this night, for all who draw or sound it. */
+    get plan(){return plan},
+    /** Seconds after midnight, or undefined while no rocket flies in any part of this night. */
+    get t(){return now?t:undefined},
+    /** What life in the street and aboard gets to know, or nothing. */
+    get now(){return now},
+    reset(){
+      lots.reset()
+      looked=burst=now=undefined
+      seen=0
+    },
+    /** Call once a frame, before life in the street. `outdoors` is whether anybody could see the sky. */
+    update(when:When,eye:{x:number;z:number},dt:number,outdoors:boolean){
+      const before=t
+      t=sinceMidnight(when.clock)
+      if(t<EARLY||t>GONE||!lots.on(when)){now=burst=looked=undefined;return}
+      const night=nightOf(when.clock)
+      if(plan.night!==night)plan=new Plan(town,night)
+      if(Math.abs(t-before)>5||t<before)looked=burst=undefined
+      if(!looked||t-since>HOLD){
+        const next=plan.brightest(t,eye.x,eye.z)
+        if(next&&next.id!==looked?.id){
+          looked=next
+          since=t
+          burst={x:next.x+next.dx,y:(town.height(next.x,next.z)??0)+next.up,z:next.z+next.dz}
+        }else if(t-since>PATIENCE&&!next)looked=burst=undefined
+      }
+      const full=busy(t)
+      now={busy:full,burst}
+      // It counts as seen after some seconds under a full sky.
+      if(outdoors&&full>.3&&(seen+=dt)>4)lots.saw()
+    },
+  }
+}
+export type MidnightNight=ReturnType<typeof createMidnight>

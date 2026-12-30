@@ -112,6 +112,8 @@ import {showers} from '../render/showers.js'
 import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import type {TrafficData} from '../life/traffic/index.js'
+import {createMidnight,homesOf} from './midnight/index.js'
+import type {Midnight} from '../core/midnight.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
@@ -148,6 +150,7 @@ type SceneFrame=SkyTime & {
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
   ride?:Ride
+  /** Only while rockets fly over the town. */ midnight?:Midnight
 }
 type StageStart=StartOptions|{mode:'menu'}
 export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
@@ -634,7 +637,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const fetchLamps=()=>{
     if(lampsStarted||!meta.extras?.includes('lamps.rc'))return
     lampsStarted=true
-    void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
+    void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine);homes=homesOf(raw)})
       // Without it only the streets of loaded tiles are lit.
       .catch(error=>console.warn('Lamp places unavailable',error))
   }
@@ -731,6 +734,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     })().finally(()=>{pendingStreet=undefined;hurryStreet=false})
     await pendingStreet
   }
+  let homes:ReturnType<typeof homesOf>=()=>undefined
+  const midnight=createMidnight({water:(x,z)=>sky.land.open(x,z),homes:(x,z)=>homes(x,z),height:(x,z)=>far.land.relief(x,z)},getItem('midnight'),memory=>putItem('midnight',memory))
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
   let storyRoute:string|undefined
@@ -1023,6 +1028,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const gameMode=options.mode
     storyRoute=undefined
     stories.reset(()=>0)
+    midnight.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1316,6 +1322,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
     ctx.roof=roof
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
+    if(menu)ctx.midnight=undefined
+    else{
+      // A photo can have another hour than the journey, in the same night.
+      const other=preview?mod(ctx.hour*3600-game.clock+43200,86400)-43200:0
+      midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,step,below<.5&&roof<.5)
+      ctx.midnight=midnight.now
+    }
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
@@ -1606,7 +1619,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,
+    stories,scenes,hold,passing,damp,midnight,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
