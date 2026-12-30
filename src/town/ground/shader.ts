@@ -4,8 +4,8 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp2,float,floor,fract,fwidth,int,ivec2,
+  length,log2,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -1187,6 +1187,8 @@ export function createGround(u:GroundUniforms){
       const shade=clamp(slope.mul(1.65).sub(look.recess.mul(initialLevel.passes===3?.2:.64)),-.8,.34)
       light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).add(1))
     })
+    // Where the sun itself falls. Below, lamps count too.
+    const sunny=smoothstep(.001,.01,luminance(light.directDiffuse)).toVar()
     addLamplight(light,world,vec3(0,1,0))
     // The phone adds lamp pools here. Let the same ridges and wheel
     // tracks catch light from them as from the low sun.
@@ -1199,7 +1201,7 @@ export function createGround(u:GroundUniforms){
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
-    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
+    const metre=fwidth(world.xz).toVar(),east=dFdx(world.xz).toVar(),south=dFdy(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
     // Rain drains into loose ground. Neither the compact preset’s minimum
     // sheen nor the shoreline finish should mirror the sky in dry soil.
     const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
@@ -1229,13 +1231,15 @@ export function createGround(u:GroundUniforms){
     const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7)).max(known)),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
-      // Single crystals, smaller than a pixel beyond a few metres. Each one
-      // flashes only from its own direction, so they twinkle as the eye moves.
-      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=metre.mul(31)
-      const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
-      const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.918,.99,seed)).mul(smoothstep(.86,1,facet))
-      const shine=sun.mul(1.45).add(skyMid.mul(.61)).add(light.directDiffuse.mul(underLamps.snow).mul(5))
-      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))))
+      // Crystals of 3 mm. Further off one stands for as many as share some twenty pixels, so a glint is a point as fine as the picture at any
+      // distance. Each flashes only from its own direction and twinkles as the eye moves, nearly all of them faintly. The shade has none.
+      const turned=east.x.mul(south.y).sub(east.y.mul(south.x)).toVar(),area=max(abs(turned),1e-9).toVar()
+      const fine=exp2(floor(log2(area.mul(20).sqrt().reciprocal().min(330)))).toVar(),crystal=world.xz.mul(fine).toVar(),own=floor(crystal).toVar()
+      const seed=chance(own).toVar(),off=crystal.sub(own).sub(fract(vec2(seed.mul(37),seed.mul(91))).mul(.6).add(.2)).div(fine).toVar()
+      const points=vec2(off.x.mul(south.y).sub(off.y.mul(south.x)),off.y.mul(east.x).sub(off.x.mul(east.y))).div(area)
+      const spark=one.sub(smoothstep(.35,1,length(points))).mul(smoothstep(.8,1,fract(seed.mul(61).add(dot(view,vec3(17,9,23)))))).mul(fract(seed.mul(173)).pow(6).mul(2.6).add(.06))
+      const shine=sun.mul(sunny).add(light.directDiffuse.mul(underLamps.snow).mul(3))
+      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(look.wetness.mul(.8))).mul(one.sub(smoothstep(12,34,distance(world,cameraPosition)))))
     })
     light.directSpecular.addAssign(added)
     If(look.soaked.greaterThan(0),()=>{
