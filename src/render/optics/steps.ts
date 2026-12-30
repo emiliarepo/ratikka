@@ -272,9 +272,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const fade=one.sub(smoothstep(100,170,z)).toVar()
       open.assign(mix(1,open.div(total),fade))
       light.mulAssign(fade.mul(Math.PI).div(total))
-      if(bodies)open.assign(min(open,bodies.open(p,n)))
       // By day both count for more than the picture can measure. It misses what lies behind and beside, and the finest joints.
-      open.assign(pow(open,mix(1.9,1.2,night)))
+      const contrast=mix(1.9,1.2,night).toVar()
+      open.assign(pow(open,contrast))
+      if(bodies){
+        // A vertical panel sees half the sky and half the street.
+        const fill=luminance(u.skyFill.add(u.groundFill)).mul(.5)
+        const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
+        open.assign(min(open,bodies.open(p,n,sun,contrast)))
+      }
       light.mulAssign(mix(1.7,1,night))
       if(around){
         const even=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)),at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar()
