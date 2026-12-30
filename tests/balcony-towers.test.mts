@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {balconyTowers,towersOf} from '../web/town/buildings/residential/towers.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import {fence,sweep,type WallTile} from '../web/town/buildings/walls.js'
-import {blindEnd} from '../web/town/buildings/residential/typology.js'
+import {blindEnd,secondTone} from '../web/town/buildings/residential/typology.js'
 import type {Barrier} from '../web/town/buildings/residential/towers.js'
+import type {Balcony} from '../web/town/buildings/residential/balconies.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -80,4 +81,33 @@ test('only the short end of a slab house loses its windows',()=>{
   const ends=seeds.filter(seed=>blindEnd(house({seed}),12,40)).length
   assert.ok(ends>30&&ends<56,`${ends} of 60`)
   assert.ok(seeds.every(seed=>!blindEnd(house({seed}),40,40)&&!blindEnd(house({seed,year:1910}),12,40)))
+})
+
+test('the second tone is a sister of the first, never far darker or more colourful than brick',()=>{
+  const light=([r,g,b]:readonly number[])=>.2126*r+.7152*g+.0722*b,tones=new Set<string>()
+  for(const seed of seeds)for(const wall of [{r:.6,g:.57,b:.5},{r:.3,g:.28,b:.25}]){
+    const tone=secondTone(seed,wall),share=light(tone)/light([wall.r,wall.g,wall.b])
+    assert.ok(share>.64&&share<1.16,`${share}`)
+    assert.ok(tone[0]/tone[2]<1.9)
+    if(wall.r===.6)tones.add(tone.map(v=>v.toFixed(3)).join())
+  }
+  assert.equal(tones.size,8)
+})
+
+test('all glass columns of a side get a stack, with a pier between a window and a door behind it, and few hang out cloth',()=>{
+  for(const seed of seeds.slice(0,30)){
+    const b=house({seed}),{p,towers}=plan(b),flats:Balcony[]=[],solids:Instance[]=[]
+    balconyTowers(b as never,b,tile(),undefined,true,solids,[],flats)
+    assert.ok(flats.filter(f=>f.cloth).length<=2)
+    const [t]=towers,side=towers.filter(o=>o.dx===t.dx&&o.dz===t.dz),wall=p.walls.find(w=>w.dx===t.dx&&w.dz===t.dz&&w.spans>2)!
+    const bays=Array.from({length:wall.spans},(_,i)=>i).filter(i=>(i+seed%251)%3===0)
+    // A bay at the end of the wall may lack the room.
+    assert.ok(side.length>=bays.filter(i=>i>0&&i<wall.spans-1).length-1,`${side.length} of ${bays.length}`)
+    // At breast height some of the glass is behind wall and some is not.
+    const y=t.floors[1]+1.5,cover=solids.map(([m])=>m.elements).filter(e=>Math.abs(e[13]-y)<e[5]/2&&Math.abs((e[12]-t.x)*-t.dz+(e[14]-t.z)*t.dx)<.06)
+      .map(e=>{const u=(e[12]-t.x)*t.dx+(e[14]-t.z)*t.dz,h=Math.hypot(e[0],e[2])/2;return [u-h,u+h]}).filter(([l,r])=>r>-t.glass&&l<t.glass)
+    let open=0
+    for(let i=0;i<200;i++){const u=t.glass*(i/100-1);if(!cover.some(([l,r])=>l<=u&&r>=u))open+=t.glass/100}
+    assert.ok(open>1.3&&open<t.glass*2-.4,`${open} of ${t.glass*2} m open`)
+  }
 })
