@@ -7,13 +7,14 @@ import { moulded, pad, padded } from '../artic/seat.js';
 import type { Look } from '../saloon/daylit.js';
 import type { Hall, Shape, Solid } from '../saloon/gather.js';
 import { seats as layout } from './interior.js';
-import { steel } from './panels.js';
 import type { ValmetSeat } from './saloon.js';
 import { valmetSpec } from './spec.js';
 
 /* The saloon of the old tram on Ultra: green seats with steel backs, a forest of poles with yellow collars, ribbed rubber with steel
  * hatches, and one long row of lamps. */
 
+/** Bare steel that thousands of hands have rubbed. */
+const steel = 0x7c8282;
 const black = 0x0d0f10, green = 0x0b5546, rim = 0x0f6a56, collar = 0xc8862a;
 const sides = [-1, 1];
 /** The row of lamps in the middle, as X and half the width. */
@@ -122,11 +123,11 @@ function bin(b: Batch, p: Place) {
 function lamp(b: Batch, from: number, to: number) {
   const facets = 14, cap = 0.026, dim = 0.11;
   const edge = (k: number): Vector2Tuple => { const u = (2 * k) / facets - 1; return [LAMP[1] * u, HIGH - 0.03 - 0.03 * Math.sqrt(1 - 0.92 * u * u)]; };
-  const rows = [[from + cap, from + cap + dim / 2, 0.45], [from + cap + dim / 2, from + dim, 0.72], [from + dim, to - dim, 1], [to - dim, to - cap - dim / 2, 0.72], [to - cap - dim / 2, to - cap, 0.45]];
+  const rows = [[from + cap, from + cap + dim / 2, 0.68], [from + cap + dim / 2, from + dim, 0.86], [from + dim, to - dim, 1], [to - dim, to - cap - dim / 2, 0.86], [to - cap - dim / 2, to - cap, 0.68]];
   for (let k = 0; k < facets; k++) {
-    const off = Math.abs((2 * k + 1) / facets - 1), rib = k % 2 ? 0.8 : 1;
+    const off = Math.abs((2 * k + 1) / facets - 1), rib = k % 2 ? 0.9 : 1;
     for (const [start, stop, share] of rows) {
-      const light = rib * share * (1 - 0.4 * off * off), ink = [0xe8, 0xc4 - 0x26 * off, 0x8c - 0x38 * off].map((v) => Math.round(v * light));
+      const light = rib * share * (1 - 0.4 * off * off), ink = [0xe8, 0xcc - 0x20 * off, 0xa0 - 0x34 * off].map((v) => Math.round(v * light));
       const line = (j: number): Vector3Tuple[] => { const [x, y] = edge(j); return [[x, y, start], [x, y, stop]]; };
       b.strip((ink[0] << 16) | (ink[1] << 8) | ink[2], line(k), line(k + 1), 'glow');
     }
@@ -190,7 +191,7 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
     b.surface(4);
     const line = (y: number): Vector2Tuple[] => [[-1.062, y], ...bend([-1.062, y], [-1.0, y], [-1.0, y + 0.05], 0.03)];
     for (const y of [1.0, 1.24]) {
-      b.rod(steel, [-1.0, y, -0.72], [-1.0, y, 0.72], 0.0165, 'paint', 16);
+      b.rod(steel, [-1.0, y, -0.72], [-1.0, y, 0.86], 0.0165, 'paint', 16);
       for (const t of [-0.6, 0.6]) tube(b, t, line(y), 0.011);
     }
   }

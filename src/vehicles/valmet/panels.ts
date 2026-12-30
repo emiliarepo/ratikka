@@ -24,7 +24,7 @@ export const green = 0x007245,
   lining = 0xd2d8d2,
   glass = 0x395661;
 /** The laminate inside, which is a light grey on Ultra. */
-export const lined = () => follows() ? 0x9d9e95 : lining;
+export const lined = () => follows() ? 0x92938a : lining;
 
 // Tile one opening with a painted surround and radiused rubber gasket.
 // u runs to the viewer's right when looking at the exterior.
@@ -179,7 +179,7 @@ export function wall(
       if (follows()) {
         // From inside, the panel around a window and the rubber that runs back to its glass.
         const near: Point = (u, y) => { const [, h, p] = point(u, y); return [side * 1.098, h, p]; };
-        const edge = pane(b, near, d, sill, 3.015, low, 0.052, 0.118, 0xa6aaa4, undefined);
+        const edge = pane(b, near, d, sill, 3.015, low, 0.052, 0.118, 0x85877f, undefined);
         b.strip(seal, edge, edge.map(([, h, p]): T.Vector3Tuple => [side * 1.149, h, p]));
       }
       b.box(lined(), side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);

@@ -47,9 +47,9 @@ export function floor(b: Batch, index: number, start: number, end: number) {
         // The cab bulkhead closes the forward half of the first doorway.
         if (entryOffset && s < 0) continue;
         b.surface(4);
-        b.rod(steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
+        b.rod(follows() ? 0x7c8282 : steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
         // Higher at the wall on Ultra, clear of the knees of whoever sits there.
-        b.rod(steel, [0.51, follows() ? 1.95 : 1.85, z + s * 0.825], [1.056, follows() ? 1.65 : 1.38, z + s * 0.825], 0.021);
+        b.rod(follows() ? 0x7c8282 : steel, [0.51, follows() ? 1.95 : 1.85, z + s * 0.825], [1.056, follows() ? 1.65 : 1.38, z + s * 0.825], 0.021);
         b.surface(5);
       }
       a = z + width / 2;
