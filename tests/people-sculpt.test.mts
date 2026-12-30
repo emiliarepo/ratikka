@@ -576,3 +576,29 @@ test('sandals have separate toe tips and the leather covers the ball of the foot
     }
   }
 })
+
+test('bare elbows bend without a sharp fold when the hands reach the handlebars',()=>{
+  const elbows=new Set([limb(-1,'elbow'),limb(1,'elbow')])
+  for(const id of [144,184]){
+    const look=lookOf(id,'summer',{cycling:true,proportions:true}),form=sculpt(model,look)
+    assert.ok(form&&look.top==='tee')
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:2,pose:'cycle'},look,20,0,b,0,undefined,undefined,form.fit)
+    const {index,skin,vertices}=form,edges=new Map<number,Vector3>()
+    let shared=0
+    for(let i=0;i<index.length;i+=3){
+      const tri=[index[i],index[i+1],index[i+2]]
+      if(!tri.some(v=>elbows.has(skin[4*v])||elbows.has(skin[4*v+1])))continue
+      const [p,q,r]=tri.map(v=>posedPoint(form,b,v)),normal=Triangle.getNormal(p,q,r,new Vector3())
+      for(let j=0;j<3;j++){
+        const from=tri[j],to=tri[(j+1)%3],other=edges.get(to*vertices+from)
+        if(other){
+          assert.ok(normal.dot(other)>0,`rider ${id} folds more than 90 degrees at ${from}–${to}`)
+          shared++
+        }
+        edges.set(from*vertices+to,normal)
+      }
+    }
+    assert.ok(shared>0)
+  }
+})
