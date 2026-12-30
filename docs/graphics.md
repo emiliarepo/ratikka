@@ -80,11 +80,11 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 
 ## Deep frost
 
-What a clear, still winter night and morning look like is not an event. `temperature` in [frost.ts](../src/render/frost.ts) knows the air by season, hour, cloud and wind, and all of it hangs on two numbers that it gives. `frost` is ice in the air, from about 13 degrees of frost. `rime` is hoarfrost, from about 8. Snow, cloud and wind take both away, and tunnels have neither. Ask `temperature` for anything else that freezes, smokes, squeaks or thaws.
+What a clear, still winter night and morning look like is not an event. `temperature` in [frost.ts](../src/render/frost.ts) knows the air by season, hour, cloud and wind, and all of it hangs on two numbers that it gives. `frost` is ice in the air, from about 13 degrees of frost. `rime` is hoarfrost, from about 8. Snow, cloud and wind take both away, and tunnels have neither. Such nights are rare in Helsinki. So `Spells` in the same file draws once per ride how cold this winter is. One winter ride in four has a deep frost, and the clear nights of the others stay between about 4 and 12 degrees of frost, with a little hoarfrost and no pillars. While the game follows the real weather, the air is as cold as the weather station reads. Checks and films have a usual winter unless they ask for `frost`. Ask `temperature` for anything else that freezes, smokes, squeaks or thaws.
 
 | What | Where | Depends on |
 | --- | --- | --- |
-| Pillars of light over lamps, shops, signals and headlights | `src/render/optics/pillars.ts` | `frost`, after dark |
+| Pillars of light over a few strong lamps, and short glows over some others | `src/render/optics/pillars.ts` | `frost`, after dark |
 | Glittering dust near the eye | `src/render/optics/dust.ts` | `frost`, lamps or low sun |
 | Halo, sun dogs, the arc on top and the pillar of the sun | `src/render/optics/halo.ts` | `frost`, sun |
 | Smoke on open water | `src/render/optics/smoke.ts` | `rime` |
@@ -97,7 +97,9 @@ What a clear, still winter night and morning look like is not an event. `tempera
 - A pillar is made of mirrors that hang halfway between the lamp and the eye. So lamps closer than about 100 m have hardly any, those a few hundred metres away have the brightest, and the pillar keeps its place when the eye turns. Each has its own height, strength and slow breath by the place of its lamp. Give what moves a number of its own, or its pillar flickers.
 - On Ultra, draw what has no motion of its own after the picture is put together, in `over.scene`. Before that step it leaves trails.
 - An eye that looks towards the low sun through ice closes further, and the glass in front of it glares less. Otherwise the sun burns out the third of the picture where the halo is.
-- An arc lights the street in one swell, and arcs within 300 m come at least half a second apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
+- An arc lights the street in one swell, and arcs within 300 m that do so come at least two seconds apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
+- A tram every few minutes keeps the wire clean. So an arc strikes only over points and crossings, about twice on a ride along line 12, and lights nothing but itself. The first trams of the morning meet a white wire and strike about five, one of which may light the street.
+- Pillars are few and soft. One over every lamp turns the horizon into a barcode.
 - Far sounds carry further in this air, and snow squeaks under shoes below about 10 degrees of frost.
 - Phones draw none of this. Films of it are `deep-frost` and `deep-frost-cab` in `qa.ride`.
 
