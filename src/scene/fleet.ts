@@ -10,6 +10,7 @@ import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
+import {straight} from '../render/gpu/lit.js'
 import {LAMPS,LIT,passengersIn,sunOnPeople,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
@@ -243,6 +244,7 @@ export class Fleet{
       // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
       const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
       light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
+      light.directDiffuse.mulAssign(straight)
       if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(.85))
       // From the street at night the saloon is several times as bright as to a rider. Its lamps then light people from above, as they
       // light the seats. In even light from all sides, pale faces and coats would burn out.

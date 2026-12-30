@@ -3,7 +3,7 @@ import * as T from 'three'
 import {ceiling,heater,pile,pixel,scuffs,tread as aisle,trainRibs,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {abs,attribute,diffuseColor,dot,float,length,materialEmissive,max,normalLocal,positionGeometry,select,smoothstep,step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {openSky,shelter,type Shape} from '../../render/gpu/lit.js'
+import {openSky,shelter,tunnelled} from '../../render/gpu/lit.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
@@ -372,12 +372,13 @@ function windows(trim:Trim){
 }
 
 /** Roof and walls keep the sun out. The panes let in what is left of it behind tinted glass. */
-const sunny:Shape=light=>{
+const sunny=tunnelled(light=>{
   shelter(light)
   light.directDiffuse.mulAssign(sunPatch.mul(vec3(.86,.88,.84)))
   // The floor lies open to the windows on both sides.
   light.indirectDiffuse.assign(indoors(light.indirectDiffuse).mul(select(finish.equal(5),1.5,1)))
-}
+})
+const covered=tunnelled(light=>shelter(light))
 
 /** Lower and upper edge of the windows, which stand lower beside the low floor. */
 const edgesHere=select(place.y.lessThan(1.12),vec3(0,1.5,2.55),vec3(0,1.86,2.79))
@@ -393,7 +394,7 @@ function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim,leaf:Leaf={glass:.417}){
   const surface=Object.assign(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72}),{weave:trim.weave,strip:trim.strips?.62:0})
-  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},initialLevel.compact?shelter:sunny)
+  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},initialLevel.compact?covered:sunny)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
   const film=windows(trim),films:T.Mesh[]=[]
