@@ -67,7 +67,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of cast iron, on the lids in a street. */
   iron:hold('groundIron'),
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
-  shaded:hold('groundShaded'),kerb:hold('groundKerb'),/** The share of its upright side. */front:hold('groundFront'),
+  shaded:hold('groundShaded'),kerb:hold('groundKerb'),/** The share of its upright side. */front:hold('groundFront'),/** Whether the sun comes to the street there. */reached:hold('groundReached'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),
   /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
@@ -75,6 +75,9 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   contact:hold('groundContact'),
   /** On a cleared street: how much snow lies at this very place, and how wet it is beside it. */
   cover:hold('groundCover'),wetness:hold('groundWetness')}
+
+/** What a kerb leaves of the sun. The light of a lamp comes from elsewhere, so only the sun loses it. */
+export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
@@ -265,6 +268,7 @@ export function createGround(u:GroundUniforms){
     look.shaded.assign(0)
     look.kerb.assign(0)
     look.front.assign(0)
+    look.reached.assign(0)
     look.flood.assign(0)
     look.dried.assign(0)
     look.held.assign(rain)
@@ -1145,7 +1149,7 @@ export function createGround(u:GroundUniforms){
   function nearLight(light:Light){
     if(initialLevel.passes===3)If(look.front.greaterThan(0),()=>{
       const sky=light.indirectDiffuse,above=lightFrom(world,vec3(0,1,0)).toVar()
-      sky.assign(mix(sky,frontSky(sky,mix(sky,diffuseColor.rgb.mul(above.rgb),above.w)),look.front))
+      sky.assign(mix(sky,frontSky(sky,{albedo:diffuseColor.rgb,above,sun:u.open.sub(u.shaded),reached:look.reached}),look.front))
     })
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
@@ -1306,8 +1310,11 @@ export function createGround(u:GroundUniforms){
     If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
-  // The light of a lamp comes from elsewhere, so only the sun loses what the kerb keeps off.
-  const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
+  const sunHere=(shadow:Node<'vec3'>)=>Fn(()=>{
+    const free=shadow.toVar()
+    look.reached.assign(free.g)
+    return pastKerb(free)
+  })()
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
     let paint=paints.get(kind)
@@ -1325,7 +1332,7 @@ export function createGround(u:GroundUniforms){
     m.normalNode=bentNormal
     m.roughnessNode=roughness
     m.side=FrontSide
-    if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:pastKerb})
+    if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:sunHere})
     if(facets){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
