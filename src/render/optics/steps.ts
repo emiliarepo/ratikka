@@ -230,7 +230,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return vec4(c.mul(.0625),1)
   })()
 
-  const {paneAt,raindrops,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
+  const {paneAt,raindrops,flake,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
   // Integrate an exponentially thinning layer between eye and surface. The two
   // quadrature points keep a clear view over the fog from high bridge decks.
   const atmosphere=(c:ReturnType<V3['toVar']>,z:F)=>{
@@ -281,7 +281,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(facing.greaterThan(0),()=>{
       const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
       // Still water shades itself in the detailed map, so ask no map about water.
-      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).Else(()=>{
+      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).ElseIf(u.distant.greaterThan(0),()=>{
         const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
         If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
       })
@@ -298,6 +298,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
         drop.zw.mulAssign(glass)
+        if(!initialLevel.compact)flake.mulAssign(glass)
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
         const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
@@ -328,7 +329,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
-      .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170).or(clouded))
+      .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
     If(initialLevel.compact?far:far.and(seated.not()),()=>{
       sunny.assign(sunShare(p,z))
       if(clouds)If(clouded,()=>{
