@@ -26,7 +26,7 @@ const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36,OPEN=.8
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
-const BEAM=50
+const BEAM=120
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5
@@ -194,13 +194,13 @@ export class Lamplight {
   private enter(id:number,x:number,z:number,reach:number,power:number,ahead:number|undefined,mirrored:number,head=HEAD){
     if(ahead===undefined)this.spread(id,x,z,reach,power)
     else if(ahead>4)this.spread(id,x,z,reach,power,Math.sin(ahead-WINDOW),Math.cos(ahead-WINDOW),head)
-    else this.spread(id,x+Math.sin(ahead)*reach*.5,z+Math.cos(ahead)*reach*.5,reach*.55,power*BEAM*.1)
+    else this.cast(id,x,z,reach,power,Math.sin(ahead),Math.cos(ahead))
     if(this.wet.value>0&&mirrored>0)this.mirror(id,x,z,ahead)
   }
   /** Enter a lamp in the squares that its light can reach. A window that faces `u`, `v` leaves out
    * the squares behind it. A full square keeps the lamps that are brightest there, or the light would end in a line on a wall. */
   private spread(id:number,x:number,z:number,reach:number,power:number,u=0,v=0,head=HEAD){
-    const {x:west,y:north}=this.corner.value,{cells,filled,worth}=this
+    const {x:west,y:north}=this.corner.value
     const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
     const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
     for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
@@ -209,17 +209,30 @@ export class Lamplight {
       const cell=i*ACROSS+j
       const gap=dx*dx+dz*dz,left=1-gap/(reach*reach)
       if(left<=0||Math.max(((j+west)*SIDE-x)*u,((j+west+1)*SIDE-x)*u)+Math.max(((i+north)*SIDE-z)*v,((i+north+1)*SIDE-z)*v)<0)continue
-      const from=cell*MOST,own=power*left*left/(gap+head)
-      let k=filled[cell]
-      if(k<MOST)filled[cell]++
-      else{
-        k=0
-        for(let n=1;n<MOST;n++)if(worth[from+n]<worth[from+k])k=n
-        if(worth[from+k]>=own)continue
-      }
-      cells[from+k]=id
-      worth[from+k]=own
+      this.keep(cell,id,power*left*left/(gap+head))
     }
+  }
+  /** Enter a beam in the squares before it, as far to the sides as it is wide. */
+  private cast(id:number,x:number,z:number,reach:number,power:number,u:number,v:number){
+    const {x:west,y:north}=this.corner.value,half=SIDE*.71
+    const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
+    const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
+    for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
+      const dx=(j+west+.5)*SIDE-x,dz=(i+north+.5)*SIDE-z,along=dx*u+dz*v,gap=Math.max(0,Math.hypot(dx,dz)-half)**2,left=1-gap/(reach*reach)
+      if(left>0&&along>-half&&Math.abs(dx*v-dz*u)-half<(along+half)*.42)this.keep(i*ACROSS+j,id,power*BEAM*.15*left*left/(gap+8))
+    }
+  }
+  private keep(cell:number,id:number,own:number){
+    const {cells,filled,worth}=this,from=cell*MOST
+    let k=filled[cell]
+    if(k<MOST)filled[cell]++
+    else{
+      k=0
+      for(let n=1;n<MOST;n++)if(worth[from+n]<worth[from+k])k=n
+      if(worth[from+k]>=own)return
+    }
+    cells[from+k]=id
+    worth[from+k]=own
   }
   private mirror(id:number,x:number,z:number,ahead?:number){
     const dx=x-this.eye.value.x,dz=z-this.eye.value.z,gap=Math.hypot(dx,dz),{ways,gaps}=this
@@ -302,7 +315,7 @@ export class Lamplight {
                 const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.87,.992,aside).mul(level).mul(BEAM)))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.93,.998,aside).mul(level).mul(BEAM)))
                 near.assign(select(pane,3.5,8))
               })
               const oldShine=shine.toVar()

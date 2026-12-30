@@ -68,6 +68,10 @@ test('a beam lights the road ahead and not behind',()=>{
   lamps.end()
   assert.deepEqual(listed(lamps,square(1,40)),[0])
   assert.deepEqual(listed(lamps,square(1,-20)),[])
+  assert.deepEqual(listed(lamps,square(25,10)),[],'far beside it')
+  // Among many lamps the road right before a tram keeps its beam, or the light would end in a line along a square.
+  for(let i=0;i<40;i++)lamps.add(1,8,12,15,60,1,1,1,0)
+  assert.ok(listed(lamps,square(1,12)).includes(0))
 })
 
 test('wet ground mirrors the nearest lamps in line with the eye',()=>{
