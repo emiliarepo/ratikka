@@ -1269,3 +1269,30 @@ for(const hz of [15,60])test(`at ${hz} Hz a sky watcher finishes the step and st
     assert.ok(landed&&watched>hz)
   }
 })
+
+test('the whole brow and both corners rise together for some of the people looking up',()=>{
+  const b=new Float32Array(poseSize)
+  const sky={from:15,until:25,again:30,side:1,target:{x:0,y:50,z:-65}}
+  const change=(id:number,child=false)=>{
+    const look=lookOf(id,'summer',{proportions:true,stage:child?'child':undefined})
+    const form=sculpt(model,look)!
+    const brow=form.color.findIndex((kind,i)=>i%4===3&&kind===stuffs.hair&&form.position[i-2]/UNIT>headPivot[1]+.12*look.head)
+    assert.ok(brow>=0)
+    const start=(brow-3)/4
+    const verts=[landmark(-22,48)/4,landmark(22,48)/4,start,start+15,landmark(0,20)/4]
+    const height=(watch:boolean)=>{
+      const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',heed:[0,.54,1],sky:watch?sky:undefined}
+      const local=strike(actor,look,18,0,b,0,undefined,undefined,form.fit).head.clone().invert()
+      return verts.map(i=>posedPoint(form,b,i).applyMatrix4(local).y)
+    }
+    const before=height(false)
+    return height(true).map((y,i)=>y-before[i])
+  }
+  for(const id of [184,144]){
+    const [left,right,inner,outer,chin]=change(id,id===144)
+    assert.ok(left>.001&&right>.001&&left<.01&&right<.01)
+    assert.ok(inner>.001&&outer>.001)
+    assert.ok(Math.abs(chin)<.0001)
+  }
+  assert.ok(change(37).every(d=>Math.abs(d)<.0001))
+})

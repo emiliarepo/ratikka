@@ -264,7 +264,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(group==='skin'&&mouth>.001&&z<-.04){
-      const lift=mouth*corner*ease((.042-a)/.016)
+      const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
+      const lift=Math.max(mouth*corner*ease((.042-a)/.016),.38*part)
       bone=[bones.head,smile,lift*(x<0?.85:1)]
     }
     if(ear){
@@ -324,7 +325,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const fade=ease((Math.abs(x)-.038)/.014)
     const strand=group==='strays',edge=!strand&&i%3!==1
     const fibre=blend(ink(look.browInk),skin,(edge?.32:.04)+.18*fade+.39*child)
-    clay.vertex(up(x,y-eyeDrop*.6,z-.002*face.brow*grown),shade(fibre,strand?.48:.78),onHead,
+    // Let the tail rise with the arch, not just the inner end.
+    const rise:Skin=[bones.head,smile,.48+.34*ease((Math.abs(x)-.012)/.039)]
+    clay.vertex(up(x,y-eyeDrop*.6,z-.002*face.brow*grown),shade(fibre,strand?.48:.78),rise,
       Math.abs(x)+.004*(i%3),.07+.2*fade+(edge?.28:0))
   })
   const sweep:XYZ[]=[]
