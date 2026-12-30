@@ -191,7 +191,7 @@ class Land(Ground):
         self.culverts = culverts(ways, self.sea, self.height)
         if self.culverts:
             self.water &= ~stencil(self.culverts).astype(bool)
-        self.inland = self.lakes()
+        self.inland = self.lakes(ways)
         from .landings import prep
         with self.writing('landings.prep',AUTHORED):
             prep(self)
@@ -234,10 +234,11 @@ class Land(Ground):
         p = np.rint(np.atleast_2d(xy)).astype(int)
         return self.water[np.clip(p[:,1]-Z0,0,GRID[0]-1),np.clip(p[:,0]-X0,0,GRID[1]-1)]
 
-    def lakes(self):
+    def lakes(self, ways):
         """Remember surveyed inland water before the sea bed is carved."""
         from .geo import cells
-        from .relief import inland_level, LEVEL_HALO, TIDAL
+        from .relief import Sea, LEVEL_HALO, TIDAL
+        sea = Sea(self.sea, ways)
         found = {}
         for i,k,_ in cells():
             x,z = i*T-X0,k*T-Z0
@@ -246,7 +247,7 @@ class Land(Ground):
             wet = self.water[window]
             if not wet.any() or self.h[window][wet].max()<TIDAL:
                 continue
-            level = inland_level(self.h[window],wet)[z-a:z-a+T+1,x-b:x-b+T+1]
+            level = sea.inland(self.h[window],wet,X0+b,Z0+a)[z-a:z-a+T+1,x-b:x-b+T+1]
             if np.isfinite(level).any():
                 found[i,k] = level.astype('float32')
         return found
