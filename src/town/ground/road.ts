@@ -15,8 +15,8 @@ const two=(low:F,high:F)=>low.add(high.mul(256))
 /** The colour of cast iron, rusty in the hollows and rubbed bright by tyres. */
 const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
-const AGED=vec3(.8,.785,.74)
-const CONCRETE=vec3(.122,.109,.091),RUST=vec3(.074,.049,.031),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.066,.09,.03)
+const AGED=vec3(.63,.625,.59)
+const CONCRETE=vec3(.108,.094,.074),RUST=vec3(.07,.045,.028),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
 
@@ -56,8 +56,8 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
         const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.44).add(1)).mul(grease.mul(-.38).add(1))
         // Some slabs were broken up for a pipe and closed with asphalt.
         const opened=within(vec2(half.x.mul(fract(seed.mul(5.3)).mul(.4).add(.25)),.4),at.sub(vec2(half.x.mul(fract(seed.mul(9.1)).sub(.5)),0)),foot).mul(select(fract(seed.mul(23.7)).greaterThan(.84).and(half.x.greaterThan(1.6)),1,0))
-        const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.6,.72,rough))
-        const whole=mix(mix(mix(mix(cast,RUST,stain),vec3(.047,.043,.039).mul(rough.mul(.5).add(.8)),opened.mul(.9)),BITUMEN,max(line(.5,.07),joint).mul(.88)),WEEDS,grown.mul(.7))
+        const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.63,.75,rough))
+        const whole=mix(mix(mix(mix(cast,RUST,stain),vec3(.047,.043,.039).mul(rough.mul(.5).add(.8)),opened.mul(.9)),BITUMEN,max(line(.5,.07),joint).mul(.88)),WEEDS,grown.mul(.6))
         slab.assign(mix(whole,slab,strip.mul(inside.oneMinus())))
         // Between the concrete and the road runs a joint that is filled again and again.
         tar.assign(max(tar,within(half.add(vec2(foot.x,.05)),at,foot).mul(near).mul(smoothstep(.2,.4,rough))))

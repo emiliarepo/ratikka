@@ -110,20 +110,23 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.62).div(dot(under,under).mul(1.3).add(1))).add(.3)) as unknown as F
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
   const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
-  const open=varying(spots) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
+  const upon=varying(vec3(spots,lane('coat').a.add(fitted.y))) as unknown as V3,open=upon.xy,above=upon.z,n=normalWorldGeometry
 
   // The wall has no hole in the map of the shadows. So cloth asks for the sun outside, where its ray comes in, and whether that is in the opening.
-  const front=varying(normalize(matrix.mul(vec4(0,0,1,0)).xyz)) as unknown as V3,depth=varying(fitted.z.negate()) as unknown as F
-  const toSun=max(dot(u.sunDir,front),.08),along=vec2(dot(u.sunDir,vec3(front.z,0,front.x.negate())),u.sunDir.y).div(toSun).clamp(vec2(-6),vec2(6))
-  const spotIn=varying(fitted.xy) as unknown as V2,wideIn=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2,shaft=()=>{
-    const from=spotIn.add(along.mul(depth)).toVar(),gap=min(wideIn.x.sub(abs(from.x)),min(from.y,wideIn.y.sub(from.y)))
-    return smoothstep(-.006,.006,gap).mul(4.2)
+  // All of it is worked out for the points of the shape, as a shader may hand on no more than 16 values: where the ray comes in, as shares
+  // of half the width and of the height, and how far outside that is.
+  const front=normalize(matrix.mul(vec4(0,0,1,0)).xyz),toSun=max(dot(u.sunDir,front),.08),depth=fitted.z.negate()
+  const enters=fitted.xy.add(vec2(dot(u.sunDir,vec3(front.z,0,front.x.negate())),u.sunDir.y).div(toSun).clamp(vec2(-6),vec2(6)).mul(depth))
+  const ray=varying(vec3(enters.x.div(grow.z.mul(.5).max(.01)),enters.y.div(grow.w.max(.01)),depth.add(.04).div(toSun))) as unknown as V3
+  const shaft=()=>{
+    const gap=min(one.sub(abs(ray.x)),min(ray.y,one.sub(ray.y))),soft=fwidth(ray.xy)
+    return smoothstep(0,max(soft.x,soft.y).add(.01),gap).mul(4.2)
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
     if(!shut)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
     addLamplight(light,positionWorld,n)
-  }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(depth.add(.04).div(toSun).mul(flags.x)))})
+  }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)

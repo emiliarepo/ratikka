@@ -43,13 +43,26 @@ export interface Kerb {
   /** 1 beside a strip that is too narrow to be raised. It is setts, level with the street. */
   flush:F
 }
-/** Granite with its own grain. `lot` and `tone`, from 0 to 1, tell one stone from the next. */
-export const graniteOf=(lot:F,tone:F,fines:V3,speck:F)=>
-  mix(vec3(.262,.253,.246),vec3(.312,.27,.248),lot).mul(tone.mul(.34).add(.8)).mul(fines.r.sub(.5).mul(.7).add(speck.sub(.5).mul(.28)).add(1))
+/** Granite of the street. `lot` and `tone`, from 0 to 1, tell one stone from the next, and `crystals` and `clouds` are noise 3 mm and 1 cm wide. */
+export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
+  mix(vec3(.19,.183,.174),vec3(.228,.19,.167),lot).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
+    .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
+/** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
+ * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
+export function flushSetts({p,away,pixel,chance,crystals,clouds}:{p:V2;away:F;pixel:F;chance:(cell:V2)=>F;crystals:V3;clouds:V3}){
+  const size=.112,row=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).div(size).toVar()
+  const cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),lot=chance(own).toVar(),tone=chance(own.add(37)).toVar()
+  const from=fract(cell).sub(.5).toVar(),edge=float(.5).sub(max(abs(from.x),abs(from.y))).mul(size).sub(tone.mul(.006)).toVar()
+  const seen=smoothstep(.02,.07,pixel).oneMinus().toVar(),stone=smoothstep(-.002,pixel.max(.004).add(.004),edge)
+  const sand=vec3(.115,.097,.074).mul(crystals.b.mul(.7).add(.65))
+  const colour=mix(sand,graniteOf(lot,tone,crystals,clouds).mul(smoothstep(0,.02,edge).mul(.3).add(.75)),mix(.8,stone,seen))
+  const reach=away.add(lot.sub(.5).mul(.1).mul(seen)).toVar(),covered=smoothstep(pixel.negate().sub(.004),pixel.add(.004),reach)
+  return {colour,covered,lean:from.mul(smoothstep(.006,.024,edge).oneMinus()).mul(seen).mul(.9)}
+}
 /** The stones between street and pavement, 11 cm high. The ground is flat there, and everybody walks on it as it is. So this asks where the line
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
-export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,sun,speck,patina,fines,chance}:{land:TextureNode;edges:TextureNode;uv:V2;origin:V3;p:V2;height:F
-  across:V2;down:V2;dry:F;reach:F;sun:V3;speck:F;patina:F;fines:V3;chance:(cell:V2)=>F}):Kerb{
+export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,sun,speck,patina,crystals,clouds,chance}:{land:TextureNode;edges:TextureNode;uv:V2;origin:V3;p:V2;height:F
+  across:V2;down:V2;dry:F;reach:F;sun:V3;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
   const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar()
   // As far above the ground, the line from the eye is this much closer.
   const shift=p.sub(cameraPosition.xz).mul(HEIGHT).div(cameraPosition.y.sub(height).max(HEIGHT*3)).toVar()
@@ -93,7 +106,7 @@ export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,
     stone.assign(top.add(face).min(1))
     // Granite, each stone a little different, with a dark joint after it.
     const joint=smoothstep(.006,.016,end).oneMinus().max(0).mul(smoothstep(.02,.12,ahead).oneMinus())
-    const granite=graniteOf(lot,lot.mul(7.3).fract(),fines,speck)
+    const granite=graniteOf(lot,lot.mul(7.3).fract(),crystals,clouds)
     // Up the face: water and dirt splash on its foot, and tyres rub black on it.
     const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),splash=smoothstep(.1,.75,up.add(speck.sub(.5).mul(.5))).oneMinus()
     const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
@@ -110,13 +123,13 @@ export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,
 
 /** What lies at the foot of a kerb: sand of the winter in tongues of its own width, damp dirt right at the stone, and a weed here and there.
  * All of it is grains, so none of it has a soft edge. */
-export function gutterDirt(albedo:V3,{away,flush,patina,scatter,speck,fines,dry}:{away:F;flush:F;patina:F;scatter:F;speck:F;fines:V3;dry:F}){
-  const wide=patina.mul(.36).add(scatter.mul(.24)).sub(.12).max(.04).toVar(),here=smoothstep(-KNOWN+.01,-.4,away)
-  const grains=fines.g.mul(.55).add(speck.mul(.45)).oneMinus().toVar(),over=(share:F)=>smoothstep(-.09,.09,share.sub(grains))
-  const sand=over(smoothstep(wide.negate(),wide.mul(-.1),away).mul(here).mul(.85)).mul(here).toVar()
-  const dirt=over(smoothstep(-.11,-.01,away).mul(1.1))
-  const weed=smoothstep(-.06,-.02,away).mul(smoothstep(.66,.7,patina.mul(.6).add(speck.mul(.4)))).mul(smoothstep(.46,.56,fines.b))
-  const pale=vec3(.19,.162,.126).mul(fines.r.mul(.9).add(.5))
-  const covered=mix(mix(albedo,pale.mul(mix(.5,1,dry)),sand.mul(.8)),vec3(.042,.036,.03),dirt.mul(.82))
-  return mix(albedo,mix(covered,vec3(.06,.088,.028).mul(fines.g.add(.5)),weed),flush.oneMinus())
+export function gutterDirt(albedo:V3,{away,flush,patina,scatter,speck,fines,dry,pixel}:{away:F;flush:F;patina:F;scatter:F;speck:F;fines:V3;dry:F;pixel:F}){
+  const wide=patina.mul(.42).add(scatter.mul(.3)).sub(.2).max(.03).toVar(),here=smoothstep(-KNOWN+.01,-.38,away)
+  const grains=fines.g.mul(.6).add(speck.mul(.4)).oneMinus().toVar(),soft=mix(.1,.45,smoothstep(.008,.05,pixel)),over=(share:F)=>smoothstep(soft.negate(),soft,share.sub(grains))
+  const ramp=smoothstep(wide.negate(),0,away).toVar(),sand=over(ramp.mul(ramp).mul(.95)).mul(here).toVar()
+  const damp=patina.mul(.13).add(speck.mul(.05)).sub(.02).max(.012),dirt=over(smoothstep(damp.negate().sub(.03),-.004,away).mul(1.1))
+  const weed=smoothstep(-.05,-.015,away).mul(smoothstep(.71,.75,patina.mul(.6).add(speck.mul(.4)))).mul(smoothstep(.46,.56,fines.b))
+  const pale=vec3(.15,.128,.1).mul(fines.r.mul(.9).add(.5))
+  const covered=mix(mix(albedo,pale.mul(mix(.5,1,dry)),sand.mul(.72)),vec3(.04,.035,.029),dirt.mul(.72))
+  return mix(albedo,mix(covered,vec3(.045,.06,.026).mul(fines.g.add(.5)),weed),flush.oneMinus())
 }

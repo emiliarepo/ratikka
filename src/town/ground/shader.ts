@@ -18,7 +18,7 @@ import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlig
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {carriageway} from './road.js'
-import {graniteOf,gutterDirt,kerbStones} from './kerb.js'
+import {flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -873,15 +873,19 @@ export function createGround(u:GroundUniforms){
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked(u,reach)))))
     if(stones){
-      const kerb=kerbStones({land,edges,uv:groundUV,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,fines,chance})
-      If(id.equal(7).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water)}))})
+      const crystals=grains.sample(p.mul(340/256)).rgb.toVar(),clouds=grains.sample(p.mul(97/256)).rgb.toVar(),pixel=max(metre.x,metre.y).toVar()
+      const kerb=kerbStones({land,edges,uv:groundUV,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,crystals,clouds,chance})
+      If(id.equal(7).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water),pixel}))})
       // The map knows no distance to a kerb that is a strip of its own. It is the same stone, with dirt along both sides.
       If(id.equal(12).and(snow.lessThan(.1)),()=>{
         const dirt=smoothstep(.12,.42,blend.add(speck.sub(.5).mul(.3)).add(fines.g.sub(.5).mul(.3)))
-        albedo.assign(mix(graniteOf(patina,fract(scatter.mul(9.7)),fines,speck),vec3(.05,.044,.036),dirt.mul(.7)).mul(water.mul(-.3).add(1)))
+        albedo.assign(mix(graniteOf(patina,fract(scatter.mul(9.7)),crystals,clouds),vec3(.05,.044,.036),dirt.mul(.7)).mul(water.mul(-.3).add(1)))
       })
-      // Between the setts of a strip lies sand, and it runs out onto the asphalt on both sides.
-      albedo.assign(mix(albedo,vec3(.15,.128,.1).mul(fines.r.mul(.6).add(.7)).mul(water.mul(-.45).add(1)),kerb.flush.mul(smoothstep(.02,.12,abs(kerb.away.add(speck.sub(.5).mul(.12)))).oneMinus()).mul(.8)))
+      If(kerb.flush.greaterThan(0).and(kerb.away.greaterThan(-.1)),()=>{
+        const setts=flushSetts({p,away:kerb.away,pixel,chance,crystals,clouds})
+        albedo.assign(mix(albedo,setts.colour.mul(water.mul(-.35).add(1)),setts.covered))
+        look.lean.assign(mix(look.lean,setts.lean,setts.covered))
+      })
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
       look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
       look.flood.mulAssign(one.sub(kerb.stone))

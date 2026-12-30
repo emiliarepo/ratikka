@@ -51,7 +51,7 @@ interface Sheet {
 export function lean({at,own,old,metres}:Sheet):V2{
   const more=modelled()?2.1:1,tilt=own.xy.sub(.5).mul(vec2(.021*more,.026*more)),swell=at.mul(own.z.sub(.42)).mul(.0075*more).mul(one.sub(old.mul(.7)))
   const p=metres.add(own.yz.mul(7)).toVar()
-  const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002*more,.0015*more,old))
+  const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002,.0015,old))
   return tilt.add(swell).add(waves)
 }
 /** The ray that a pane facing `n` throws back, once it leans. */

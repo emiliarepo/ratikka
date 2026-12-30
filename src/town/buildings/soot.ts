@@ -51,9 +51,9 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
   const first=inside(area).mul(is).toVar(),second=inside(narrow).mul(dug).toVar(),mended=max(first,second).mul(rendered).toVar()
   const shade=mix(mix(1,own.w.mul(.46).add(.72),first),cut.w.mul(.4).add(.74),second),edge=max(seam(area).mul(is),seam(narrow).mul(dug)).mul(rendered)
   const smooth=one.sub(mended.mul(.6)).mul(rendered.mul(.75).add(.25)).toVar()
-  const grain=palm.x.sub(.5).mul(.2).mul(clear(.09)).add(thumb.x.sub(.5).mul(.24).mul(clear(.037))).add(nail.x.sub(.5).mul(.26).mul(clear(.014))).mul(smooth)
+  const grain=palm.x.sub(.5).mul(.1).mul(clear(.09)).add(thumb.x.sub(.5).mul(.17).mul(clear(.037))).add(nail.x.sub(.5).mul(.26).mul(clear(.014))).mul(smooth)
   // An older coat shows where the paint has come off, most of all near the wet foot and below the gutter.
-  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.2)).add(thumb.z.mul(.08)).add(weak),.7,softness(pixel,11)).mul(worn.mul(.5).add(.5)).mul(mended.oneMinus()).mul(rendered).toVar()
+  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.2)).add(thumb.z.mul(.08)).add(weak),.77,softness(pixel,11)).mul(worn.mul(.5).add(.5)).mul(mended.oneMinus()).mul(rendered).toVar()
   const soot=exp(max(0,foot).mul(-.24)).mul(cloud.z.mul(.55).add(.5)).toVar(),green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,.5,foot.add(hand.x.sub(.5).mul(.4)))),exp(max(0,head).mul(-4)))).mul(smoothstep(.35,.7,hand.w))
   return {
     paint:vec3(1).mul(mix(1,shade,mended)).mul(edge.mul(-.34).add(1)).mul(grain.add(1)).mul(mix(vec3(1),vec3(.76,.71,.655),bare.mul(.85)))
@@ -99,7 +99,7 @@ export function cornerCrack(grains:Grains,at:V2,lot:F,pixel:F){
  * `up` is how much a face looks up. */
 export function gathered(grains:Grains,p:V2,pixel:F,up:F){
   const cloud=grains(p.mul(vec2(2.1,3.7)).add(29)).toVar(),run=threads(grains,p,pixel)
-  const face=mix(vec3(1),vec3(.42,.4,.37),run.mul(.8)).mul(cloud.x.sub(.5).mul(.36).add(.94)).toVar()
+  const face=mix(vec3(1),vec3(.42,.4,.37),run.mul(smoothstep(.35,.75,cloud.z)).mul(.75)).mul(cloud.x.sub(.5).mul(.36).add(.94)).toVar()
   const under=smoothstep(.2,.8,up.negate()),over=smoothstep(.45,.8,up)
   return mix(mix(face,vec3(.36,.34,.31).mul(cloud.y.mul(.5).add(.75)),under),SHEET.mul(cloud.z.mul(.7).add(.75)).mul(select(cloud.w.greaterThan(.72),1.35,1)),over)
 }

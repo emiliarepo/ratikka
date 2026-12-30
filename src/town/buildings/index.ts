@@ -262,8 +262,8 @@ const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
  * pavement every house would be the same grey. So Ultra gives a wall back the warmth of its lime, a bit more or less of it from house to house. */
 function lived(b:BuildingFinish,hex:number){
   const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),measured=b.colour?.[0]!=null&&!bareBrick(b)
-  if(measured)c.setRGB(c.r*(1.05+.05*own(1)),c.g*(1-.045*own(2)),c.b*(.93-.1*own(3)))
-  const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1.15+1.2*own(4):1.05,value=.76+.2*own(5),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
+  if(measured)c.setRGB(c.r*(1.06+.05*own(1)),c.g*(.97-.04*own(2)),c.b*(.93-.07*own(3)))
+  const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1+.5*own(4):1,value=.84+.17*own(5),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
   return c.setRGB(part(c.r),part(c.g),part(c.b)).getHex()
 }
 const swatch=(b:BuildingFinish & Finish & {landmark?:string|null},plaster?:number)=>
