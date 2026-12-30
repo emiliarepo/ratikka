@@ -7,16 +7,16 @@ export const SECTORS=6
 const SOUND=330
 /** What a shot is: a burst, the hiss of its rise, or the thump with which it leaves its tube. */
 export const BURST=0,RISE=1,LIFT=2
-/** Ears hear a full sky by its body and not by the first tenth of a millisecond of each bang. With this the whole city comes to the 75 to 80 dB(A)
- * that are measured in streets at midnight, and the guard below takes what is right beside the ears. */
-const BODY=2
+/** In a busy night the whole sky steps back a little, and a burst that is a sound of its own comes forward. Recordings of streets at midnight have
+ * their loudest hundredth 10 to 20 dB above the middle, and with 25 rockets a second within 300 m that needs help. */
+const BODY=.7,PUNCH=1.8
 /** Seconds of far bangs that are written ahead, and pulses that one of them takes on its ways through the city. */
 const AHEAD=.6,WAYS=5
 /** Metres within which a burst can be a sound of its own, and seconds in which an ear is ready for one that is a third as loud as the last. All others
  * belong to the bed. */
-const NEARBY=700,READY=.55
+const NEARBY=700,READY=3
 /** What the bed keeps of far bangs in a busy night, how far it steps back after a near one, and what the echo hears of it. */
-const FAR=.4,BACK=.35,DIM=.3
+const FAR=.15,BACK=.35,DIM=.1
 /** Millimetres from which a shell shakes a tram, and metres within which it does. */
 const HEAVY=75,SHAKES=1800
 /** Seconds in which the front of a bang rises. The more air it has gone through, the slower. */
@@ -64,7 +64,7 @@ class Fire{
     this.body=new Band(rate)
     this.hiss=new Band(rate)
   }
-  begin(p:Float32Array,o:number,far:number,cut:number){
+  begin(p:Float32Array,o:number,far:number,cut:number,punch:number){
     const {noise}=this,calibre=p[o+F.calibre]
     this.what=p[o+F.what]
     this.kind=fires[p[o+F.kind]]
@@ -72,7 +72,7 @@ class Fire{
     this.long=p[o+F.long]
     this.push=pushOf(calibre,far)
     this.front=frontOf(far)
-    this.loud=force(calibre,this.kind)*p[o+F.gain]/Math.max(12,far)
+    this.loud=force(calibre,this.kind)*p[o+F.gain]/Math.max(12,far)*punch
     for(const low of this.low)low.to(cut)
     this.phase=noise.share()
     this.pitch=noise.chance(.35)?noise.between(2100,3300):0
@@ -241,7 +241,7 @@ export class Midnight{
       let free:Fire|undefined
       if(far<NEARBY&&(!burst||loud>=this.bar))for(let i=0;i<places&&!free;i++)if(this.fires[i].left<=0)free=this.fires[i]
       if(free){
-        free.begin(p,o,far,cut)
+        free.begin(p,o,far,cut,burst?1+(PUNCH-1)*Math.min(1,this.busy*2):1)
         free.sector=Math.floor(turn)%SECTORS
         free.share=turn%1
         if(burst){this.bar=loud;if(this.busy>.05)this.back=BACK}
@@ -320,7 +320,7 @@ export class Midnight{
       }
       // From beyond three kilometres nothing stands out any more. It rolls.
       if(this.busy>1e-4){
-        const roll=db(74)*this.busy**.6*(.55+.45*swell.step(dt))**1.5*(1+.5*gust.step(dt))
+        const roll=db(70)*this.busy**.6*(.55+.45*swell.step(dt))**1.5*(1+.5*gust.step(dt))
         band.to(80+35*swell.step(0),.6)
         for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]+=roll*(.8*band.run(x)+low.run(x))}
       }

@@ -64,11 +64,12 @@ test('the loudest second of the night stays below the bell in the cab and never 
   assert.ok(peak(x)<bell&&peak(x)>.1,`${peak(x)} ${bell}`)
 })
 test('a tram makes all of it softer and duller, and its doors let it in',()=>{
-  const hear=(site:Site)=>{const at=night(site);const x=render(6,t=>({...at(20+t),placed:[]})),band=new Band(RATE,1500,.7)
-    return {loud:level(x,1,6),top:level(x.map((v,i)=>i%2?0:band.high(v)),1,6)-level(x,1,6)}}
-  const out=hear('street'),shut=hear('cab'),open=hear('open-cab')
-  assert.ok(Math.min(out.loud,open.loud)>shut.loud+2.5,`${out.loud} ${open.loud} ${shut.loud}`)
-  assert.ok(out.top>open.top+1.5,`${out.top} ${open.top}`)
+  const loud=(site:Site)=>{const at=night(site);return level(render(6,t=>({...at(20+t),placed:[]})),1,6)}
+  // One bang alone, and what it has above 1.5 kHz.
+  const top=(site:Site)=>{const x=sky(site,lone(80),3),band=new Band(RATE,1500,.7),a=2.2,b=2.6;return level(x.map((v,i)=>i%2?0:band.high(v)),a,b)-level(x,a,b)}
+  const [out,open,shut]=(['street','open-cab','cab'] as const).map(loud)
+  assert.ok(Math.min(out,open)>shut+2.5,`${out} ${open} ${shut}`)
+  assert.ok(top('street')>top('open-cab')+1.5,`${top('street')} ${top('open-cab')}`)
 })
 test('every bang belongs to one rocket of the plan, once, at any number of steps a second',()=>{
   const count=(hz:number)=>{
@@ -90,8 +91,12 @@ const reach=(x:Float32Array)=>{
   return all[Math.floor(n*.99)]-all[n>>1]
 }
 test('bangs nearby stand out from the city, as they do in recordings',()=>{
-  const at=night('street'),x=render(14,t=>at(5+t)),high=reach(x.subarray(2*RATE*2))
-  assert.ok(high>9,`${high}`)
+  // Also where people fire from every pavement, as they do in the real streets of the game.
+  const crowded=new Plan({water:()=>false,homes:()=>1,street:(x,z,roll)=>[x+roll*20,z]},3)
+  for(const plan of [undefined,crowded]){
+    const at=night('street',plan),high=reach(render(14,t=>at(5+t)).subarray(2*RATE*2))
+    assert.ok(high>9,`${high}`)
+  }
 })
 test('at 60 km/h a great shell is felt through the floor without its crack, and a rocket hardly',()=>{
   const hear=(plan:Pick<Plan,'launched'>)=>{

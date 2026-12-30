@@ -14,7 +14,7 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.36,ECHO=.55,SKY=11,THROUGH=.5
+const LOUDEST=.42,ECHO=.47,SKY=11,THROUGH=.5
 /** A windscreen keeps out less of a bang than the steel keeps out of the street. */
 const PANE=2.4
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
@@ -105,7 +105,7 @@ export class Engine{
   private midnight?:Midnight
   private readonly skyLeft=new Float32Array(BLOCK)
   private readonly skyRight=new Float32Array(BLOCK)
-  private readonly deep:readonly [Low,Low,Low,Low]
+  private readonly deep:readonly [Low,Low,Low,Low,Low,Low]
   private readonly boom:readonly [Low,Low]
   private readonly body:readonly [Band,Band]
   /** What the thread has left, from 0 to 1. Whoever runs it knows. */
@@ -158,7 +158,7 @@ export class Engine{
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
-    this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700)]
+    this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700),new Low(rate,700),new Low(rate,700)]
     this.boom=[new Low(rate,80),new Low(rate,80)]
     this.body=[new Band(rate,46,1.6),new Band(rate,84,1.6)]
     this.ear=[new Low(rate,260),new Low(rate,260)]
@@ -289,7 +289,7 @@ export class Engine{
       skyLeft.fill(0)
       skyRight.fill(0)
       midnight.turn(now[W.yaw],skyLeft,skyRight)
-      if(inside)for(const low of deep.slice(2))low.to(Math.max(1100,Math.min(3200,w[W.muffle])))
+      if(inside)for(const low of deep.slice(2))low.to(Math.max(1100,Math.min(2600,w[W.muffle])))
       const top=SHAKEN/Math.max(.05,this.volume)
       for(let i=0;i<BLOCK;i++){
         const l=skyLeft[i],r=skyRight[i]
@@ -298,8 +298,8 @@ export class Engine{
           left[i]+=felt
           right[i]+=felt
         }
-        left[i]+=l*outdoors+inside*(pane*deep[2].run(l)+THROUGH*deep[0].run(l))
-        right[i]+=r*outdoors+inside*(pane*deep[3].run(r)+THROUGH*deep[1].run(r))
+        left[i]+=l*outdoors+inside*(pane*deep[4].run(deep[2].run(l))+THROUGH*deep[0].run(l))
+        right[i]+=r*outdoors+inside*(pane*deep[5].run(deep[3].run(r))+THROUGH*deep[1].run(r))
       }
     }
     if(midnight.still)this.midnight=undefined
