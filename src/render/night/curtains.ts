@@ -34,7 +34,8 @@ function rayMap(){
   map.needsUpdate=true
   return map
 }
-export function createCurtains(leaves:number){
+/** `fine` keeps the smallest folds and rays, for which only the large picture has the pixels. */
+export function createCurtains(leaves:number,fine:boolean){
   const age=number(),near=number(),lights=number(),seed=number(),rays=rayMap()
   const at=(s:F|Node<'float'>)=>texture(rays,vec2(s.div(1024),.5)).x as unknown as F
   const places:number[]=[],kinds:number[]=[],index:number[]=[]
@@ -57,12 +58,12 @@ export function createCurtains(leaves:number){
   const own=which.mul(2.399).add(seed.mul(1.713))
   /** Where the foot of a sheet stands. Three folds of different length pass through each other, and the deep ones overlap. */
   const foot=(s:F)=>{
-    const calm=smoothstep(-.5,.6,sin(s.div(150).add(own.mul(3)).add(age.mul(.007)))).mul(.8).add(.2).mul(kind.z).toVar()
+    const small=fine?1:.2,calm=smoothstep(-.5,.6,sin(s.div(150).add(own.mul(3)).add(age.mul(.007)))).mul(.8).add(.2).mul(kind.z).toVar()
     const a=s.div(74).add(own).add(age.mul(.017)).add(sin(s.div(171).add(own)).mul(1.1)).toVar()
     const b=s.div(21).sub(age.mul(.034)).add(own.mul(2)).add(sin(s.div(47).add(age.mul(.011))).mul(1.4)).toVar()
     const c=s.div(6.7).add(age.mul(.06)).add(own.mul(5)).add(sin(s.div(17)).mul(1.2)).toVar()
-    const x=s.add(cos(a).mul(44).mul(calm)).add(cos(b).mul(17).mul(calm)).add(cos(c).mul(3.4).mul(calm))
-    const z=from.negate().sub(sin(s.div(390).add(own).add(age.mul(.004))).mul(mix(38,95,near))).add(s.mul(s).mul(.00011)).add(sin(a).mul(52).mul(calm)).add(sin(b).mul(19).mul(calm)).add(sin(c).mul(3.6).mul(calm))
+    const x=s.add(cos(a).mul(44).mul(calm)).add(cos(b).mul(17).mul(calm)).add(cos(c).mul(3.4*small).mul(calm))
+    const z=from.negate().sub(sin(s.div(390).add(own).add(age.mul(.004))).mul(mix(38,95,near))).add(s.mul(s).mul(.00011)).add(sin(a).mul(52).mul(calm)).add(sin(b).mul(19).mul(calm)).add(sin(c).mul(3.6*small).mul(calm))
     return vec3(x,0,z)
   }
   const s=positionGeometry.x.mul(HALF),rise=positionGeometry.y
@@ -89,7 +90,7 @@ export function createCurtains(leaves:number){
   material.fragmentNode=Fn(()=>{
     const p=seen(place).toVar(),d=normalize(p),n=normalize(face)
     // Where a fold turns away it fades over some pixels, or its edge would break up into beads.
-    const facing=abs(dot(n,d)).toVar(),edge=smoothstep(.4,5,facing.div(max(fwidth(facing),1e-5)))
+    const facing=abs(dot(n,d)).toVar(),edge=fine?smoothstep(.4,5,facing.div(max(fwidth(facing),1e-5))):smoothstep(.03,.38,facing)
     const along=float(1).div(max(facing,.13)).mul(.34).mul(smoothstep(.01,.12,facing)).mul(edge).toVar()
     const l=long.toVar(),own=phase.mul(37)
     // Bright stretches wander slowly along the curtain.
@@ -97,8 +98,8 @@ export function createCurtains(leaves:number){
     // Rays crowd in some places and stand far apart in others, and between their bundles lies calm light.
     const gather=l.add(at(l.div(27).add(own.mul(3)).add(age.mul(.008))).mul(34)).add(at(l.div(7.3).add(own.mul(7))).mul(9)).toVar()
     const bundle=smoothstep(.36,.7,at(l.div(31).add(own.mul(5)).sub(age.mul(.015))).mul(.65).add(at(l.div(11).add(own.mul(11))).mul(.35))).toVar()
-    const broad=at(l.div(9).add(own).sub(age.mul(.035))),fine=at(gather.div(3.1).add(own).add(age.mul(.05))),thin=at(gather.div(.8).add(own).sub(age.mul(.04)))
-    const ray=broad.mul(.36).add(fine.mul(.44)).add(thin.mul(.2)).toVar(),torn=bundle.mul(part.w).toVar(),streaks=smoothstep(.3,.74,ray).mul(torn).toVar()
+    const broad=at(l.div(9).add(own).sub(age.mul(.035))),narrow=at(gather.div(3.1).add(own).add(age.mul(.05))),thin=!fine?float(.5):at(gather.div(.8).add(own).sub(age.mul(.04)))
+    const ray=broad.mul(.36).add(narrow.mul(.44)).add(thin.mul(.2)).toVar(),torn=bundle.mul(part.w).toVar(),streaks=smoothstep(.3,.74,ray).mul(torn).toVar()
     // A strong ray reaches further up.
     const tall=mix(1,mix(.55,1.9,at(gather.div(6).add(own.mul(2)).sub(age.mul(.02)))),torn.mul(.8).add(.2)).mul(mix(.75,1.15,lights)).toVar(),h=height.toVar()
     const above=max(0,h.sub(107)).div(tall)

@@ -10,7 +10,7 @@ import {EDGE,createCurtains} from './curtains.js'
 import {silverClouds} from './noctilucent.js'
 
 /** Pixels across, sheets of each curtain, and pictures of the street between two drawings, on Ultra and on High. */
-const FULL={size:2048,leaves:4,every:2},LIGHT={size:1024,leaves:1,every:4}
+const FULL={size:2048,leaves:4,every:2},LIGHT={size:1536,leaves:2,every:4}
 /** Silver clouds move so slowly that one drawing lasts this many pictures. */
 const STILL=40
 type F=Node<'float'>
@@ -59,7 +59,7 @@ export function createAloft(display:Display){
       const target=display.getRenderTarget()
       try{
         if(kind==='lights'){
-          curtains??=createCurtains(leaves)
+          curtains??=createCurtains(leaves,initialLevel.deep)
           curtains.age.value=now.age
           curtains.near.value=now.near
           curtains.lights.value=now.lights
