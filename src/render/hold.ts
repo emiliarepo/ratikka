@@ -66,6 +66,9 @@ const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.se
 const SPECK=60
 /** Metres the eye may move until what was hidden from it may show. */
 const STAYS=5
+/** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
+ * goes on turning would then see gaps for too long. */
+const CALM=500,PATIENT=1500
 
 /** Pixels of a painted picture that never waits. */
 const SIGN=2**13
@@ -114,7 +117,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(waiting?.delete(key)&&!waiting.size)late.delete(material)
   }
   /** The ride has just begun, and what its first picture did without is still being built. */
-  let opening=false
+  let opening=false,touch=-Infinity,touching=-Infinity
   /** What the first picture of a ride does without, and whether it hides all of it. */
   const late=new Map<T.Material,Map<string,boolean>>(),from={at:new T.Vector3(),way:new T.Vector3()}
   /** Does the eye still look where the first picture looked, so that what was hidden there is hidden now? */
@@ -290,7 +293,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     // Many at once would delay the frames behind them.
     while(queue.length&&now()<end){
       const item=queue.reduce((a,b)=>opens(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
-      if(opening&&!free(item)&&working.length)break
+      if(opening&&!free(item)&&(working.length||began-touch<CALM&&began-touching<PATIENT))break
       if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
@@ -507,6 +510,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       from.way.setFromMatrixColumn(camera.matrixWorld,2)
       still=true
       return (o:T.Object3D)=>!drawable(o)||[o.material].flat().some(m=>!late.get(m)?.has(shapeKey(o)))
+    },
+    /** The player taps or turns the view. */
+    touched(){
+      if(!opening)return
+      if(now()-touch>CALM)touching=now()
+      touch=now()
     },
     /** Draw everything at once again, as behind a loading cover. */
     end(){on=false;late.clear()},

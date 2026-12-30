@@ -671,3 +671,24 @@ test('after a turn of the head, what comes into view goes first',()=>{
   s.frame()
   assert.equal(s.hold.busy,true,'what was hidden may show now')
 })
+
+test('while a ride opens, nothing is built in the half second after a touch, but nobody turns for long before a gap',()=>{
+  const s=setup(undefined,undefined,()=>undefined),street=s.mesh('street'),late=s.mesh('late',new T.MeshPhongMaterial())
+  s.hold.sift(new Map([[street,9000],[late,20]]))
+  s.frame()
+  s.hold.begin(0)
+  s.hold.touched()
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(s.orders.length,0)
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(s.orders.length,1)
+  s.orders[0].done=true
+  s.frame();s.frame()
+  const other=setup(undefined,undefined,()=>undefined),place=other.mesh('street'),gap=other.mesh('late',new T.MeshPhongMaterial())
+  other.hold.sift(new Map([[place,9000],[gap,20]]))
+  other.frame()
+  other.hold.begin(0)
+  let pictures=0
+  for(;!other.orders.length&&pictures<500;pictures++){other.hold.touched();other.frame()}
+  assert.ok(pictures>80&&pictures<110,String(pictures))
+})
