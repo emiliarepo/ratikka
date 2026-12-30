@@ -34,8 +34,8 @@ def fly(eye, aim, fov, hour, weather='clear', season='summer', key='12-0', at=24
     return dict(eye=eye, aim=aim, fov=fov, hour=hour, weather=weather, season=season, key=key, at=at, speed=speed) | more
 
 
-def ride(view, key, at, hour, weather='clear', season='summer', speed=8):
-    return dict(view=view, key=key, at=at, hour=hour, weather=weather, season=season, speed=speed)
+def ride(view, key, at, hour, weather='clear', season='summer', speed=8, **more):
+    return dict(view=view, key=key, at=at, hour=hour, weather=weather, season=season, speed=speed) | more
 
 
 STREET = [94, 1.7, -210], [202, 8, -315], 64
@@ -127,6 +127,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
   s.resize()
   s.damp.before=()=>v.wet??0
+  if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.open){

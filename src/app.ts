@@ -1278,8 +1278,12 @@ async function boot(shell?:BootShell){
     }),shell?.launch,shell?.light,shell?.planning)
   if(halted)return
   // Checks and their pictures choose every weather themselves.
-  if(qa)stage.passing.chance=0
+  if(qa){
+    stage.passing.chance=0
+    stage.spells.fixed=0
+  }
   stage.damp.before=()=>settings.live?today.wet:0
+  stage.spells.outside=()=>today.degrees
   trace.step('controls')
   shell?.detach()
   if(shell){
