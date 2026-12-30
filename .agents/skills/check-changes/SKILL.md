@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
 | The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
 | A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
 | The shade of a clear day is violet, or sunlit paving, faces and white cloth share one flat white, as the film is tuned against the last build instead of a photograph | `tests/film.test.mts` puts setts, white paint, a face, cloth and a cloud through the eye and the film, and holds their tints and tones to those of photographs of Helsinki streets |
@@ -206,6 +207,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Walkers keep clear of the Kera lift posts and Pasila's stair and ramp walls, lockers and columns | `tests/station-access.test.mts` tries to walk through the fittings and checks the clear way beside them. |
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
+| The railings and walls in west Vantaa stop walkers, and a lamp or bank wall stays out of the way | `tests/west-vantaa.test.mts` checks the rails, passage walls, open turn and lift approach. `tests/ring-ways.test.mts` fits the map to a stair and a ramp while keeping the street above. |
 | Main line stair and ramp walls, shelter rails and posts stop walkers while the landings stay open | `tests/ring-ways.test.mts` walks across the sides and past their ends at Tikkurila, Puistola, Hiekkaharju and Tapanila. |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | The eight Compass sign rods meet the mesh or beam without piercing it | `tests/metro-hangers.test.mts` checks both qualities to within a millimetre |
@@ -216,6 +218,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
+| The game does not start, as it imports a part of Three that is not shipped. Node finds it, so the tests pass | `python3 qa/check_layers.py` compares the imports with `scripts/vendor.mts`. |
 | Rendering accepts the regional relief without importing the town loader, even for types | `python3 qa/check_layers.py` and `tests/test_layers.py` check imports before merging. |
 | People looked cross and cyclists lost their close faces | The lip landmarks in `tests/people-sculpt.test.mts` check the resting corners against the centre. Children, cyclists and drivers must retain moving lids and fingers. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
@@ -388,6 +391,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Office windows were twice as bright as their wall on a grey day | Measure the picture before you change the light: the lamps did it, not the day. An office burns lamps like a home, and `tests/house-fronts.test.mts` says how much of them a grey day leaves |
 | Hedges stood without leaves for a release, as bare twigs before a painted block | A leaf of one piece had both sides in its tip, so its triangles had no area and nobody could see that they were missing. `tests/low-plants.test.mts` measures every triangle of a plant. Look at new shapes from two metres before you call them done |
 | A black band with a toothed edge lay along the kerbs at night, released in 3.14.0 | A shade of the sun was taken off all direct light, and at night the sun is below the ground and shades everything. Take a shade of the sun off its shadow (`receivedShadowNode`), where no lamp passes. `tests/tile-shaders.test.mts` checks it for the kerb |
+| A dark, blocky patch on a bare arm in the shade of its own body: the last pass took the sun a second time, out of the light of the sky | `tests/optics-dead-work.test.mts` checks on Ultra that the pass asks the finest map of the sun before it takes any. A new map of shade must reach `sunny` or `blocked` in `optics/steps.ts` too. |
 | An ordinary street at night looked as if one lamp was lit | Count the posts in the data before you look for a lamp that is missing. `tests/optics-dead-work.test.mts` keeps the road between two posts at 45% of the mean or more, for posts 25 to 35 m apart |
 | A second start in the same tab on an iPhone loads on top of the first and is closed | `tests/new-process.test.mts` runs the detour of a reload. The check of a deployment (`scripts/city_release.py --live`) refuses a site without the header for a new process. |
 | A forced clean-up or a smaller heap on a Mac was taken for a cure on the phone | WebKit on a Mac gives memory back and an iPhone does not. Measure memory between two visits on the phone, without automation. |

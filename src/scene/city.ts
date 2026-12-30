@@ -1,6 +1,5 @@
-import {initialLevel} from '../render/levels.js'
 import {updateParking} from '../town/ground/solids.js'
-import {overlooked,type Level} from '../render/levels.js'
+import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
@@ -13,7 +12,7 @@ import {eastShells,fitEastTile} from '../stations/metro/admission/masks.js'
 import {createMetrosilta} from '../town/bridges/metro/index.js'
 import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
-import {packSurface,shareVertices} from '../render/packed.js'
+import {packPiece,packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata,trainTunnels} from '../stations/rail/index.js'
@@ -198,7 +197,8 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
       model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
       for(const mesh of meshes){
         yield
-        packSurface(mesh.geometry)
+        if(initialLevel.compact)packPiece(mesh)
+        else packSurface(mesh.geometry)
       }
       ready=model
       job=undefined
@@ -553,7 +553,7 @@ export class CityView {
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.skyline.group,this.jokeri.group,this.aalto.group,this.neighbours.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
-        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
+        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packPiece(obj)})
       }
     }
     if(mobile)this.orderTrees(true)
