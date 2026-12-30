@@ -20,7 +20,7 @@ const saloonBehind: Behind = {
 };
 
 // Shared by all trams, like every shader of theirs.
-const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), modelled() ? lampCover(mirror.strip).mul(aglow.mul(aglow.sub(1).mul(0.25).add(1.6))) : lampCover(mirror.strip), 1));
+const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), modelled() ? lampCover(mirror.strip).mul(aglow.mul(1.6)) : lampCover(mirror.strip), modelled() ? aglow.mul(0.4).add(0.6) : 1));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -106,15 +106,17 @@ export function finishes(
     outdoors = { value: 1 };
   const room = roomOf(behind, fleetNumber);
   const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors);
-  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room, coat: { daylight, outdoors } });
+  // A sign keeps its colour and is never brighter than white paper. Lamps on Ultra are as bright as they are, so that they dazzle.
+  const lamp = () => basic({ toneMapped: modelled() });
+  const lamps: THREE.MeshBasicMaterial = Object.assign(lamp(), { room, coat: { daylight, outdoors } });
   dress(lamps, { colorNode: lampColour });
   const materials = {
     paint,
     glass,
     print: basic({ map, alphaTest: 0.36 }),
     glow: lamps,
-    head: basic(),
-    tail: basic(),
+    head: lamp(),
+    tail: lamp(),
   };
   if (lamplit) materials.print.color.setScalar(LAMPS_SHINE);
   if (low) materials.glass = paint;
@@ -122,7 +124,7 @@ export function finishes(
     const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
     const { head, tail } = materials;
     // A model has a small light in a bowl, and dazzles as much as the large disc.
-    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (modelled() ? 30 : 15) * lit);
+    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (modelled() ? 20 : 15) * lit);
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
   /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light. */
