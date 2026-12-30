@@ -28,6 +28,7 @@ export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>){
 /** Light goes a little way into skin and comes out red beside the edge of the shade, and through thin ears.
  * On hair it runs in a band across the strands. One look at each lamp does it all. */
 export class FleshLight extends ShapedSheen {
+  readonly glows=true
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
       const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb)

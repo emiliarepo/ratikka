@@ -1,12 +1,11 @@
 import {Vector3,type PerspectiveCamera} from 'three'
 import type {Node,TextureNode,VarNode} from 'three/webgpu'
-import {Fn,If,Loop,abs,bool,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {streakAt} from './streaks.js'
 import {LAST,around,glassAround,lightAround,lookAround,sheet,showing,smooth,softAround} from './around.js'
 
 type F=Node<'float'>
@@ -63,17 +62,14 @@ const inLast=(map:TextureNode)=>Fn(([p,r,far]:[V3,V3,F])=>{
   return vec4(uv,t,smoothstep(0,.05,min(edge.x,edge.y)).mul(trusted(way.w)).mul(step(.25,away)).mul(smoothstep(loose,loose.mul(2),off).oneMinus()))
 })
 
-/** What wet ground at `p` shows along `r`. `light` gives its light, spread over `wide` metres for each metre on the way: from the last picture of
- * the eye, where that holds the place, and else from the views around it. `streak` is what rough wet stone makes of it. */
+/** What still water at `p` shows along `r`, spread over `wide` metres for each metre on the way: from the last picture of the eye, where that
+ * holds the place, and else from the views around it. */
 export function groundMirrors(map:TextureNode){
   const looked=lookAround(map),kept=inLast(map)
-  return (p:V3,r:V3,smeared:Node<'bool'>=bool(false))=>{
-    const found=looked(p,r,smeared).toVar(),t=found.x,q=p.add(r.mul(t)).toVar()
-    return {light(wide?:F):V3{
-      const hit=kept(p,r,t).toVar(),at=inSheet(hit.xy).toVar(),blur=wide&&log2(max(1,wide.mul(hit.z).mul(smooth(map,at).a).div(last.texel)))
-      return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
-    },
-    streak:(tall:F):V3=>streakAt(map,q,p,tall)}
+  return (p:V3,r:V3,wide:F):V3=>{
+    const found=looked(p,r).toVar(),t=found.x,q=p.add(r.mul(t)).toVar(),hit=kept(p,r,t).toVar(),at=inSheet(hit.xy).toVar()
+    const blur=log2(max(1,wide.mul(hit.z).mul(smooth(map,at).a).div(last.texel)))
+    return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
   }
 }
 /** Metres to the eye within which a pane also shows what stands close before it. */

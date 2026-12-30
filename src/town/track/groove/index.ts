@@ -1,8 +1,9 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,select,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {steelReflection} from '../../../render/rainlight/shaders.js'
+import {showing} from '../../../render/rainlight/around.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
@@ -16,10 +17,11 @@ export const JOINT={inner:.429,outer:.594,top:-.011-SET,head:-.002-SET}
 // Filter the groove and bevels in the shader on a continuous surface.
 // Separate millimetre-wide faces leave gaps and change normals within a
 // single pixel at grazing angles. Keep the running crown and seam heights.
+const CROWN=HEAD.y+SET
 const section = [
-  [JOINT.inner, HEAD.inner, -.013,  .001],
-  [HEAD.inner, HEAD.outer,  .001,  .001],
-  [HEAD.outer, JOINT.outer,  .001, -.011],
+  [JOINT.inner, HEAD.inner, -.013, CROWN],
+  [HEAD.inner, HEAD.outer, CROWN, CROWN],
+  [HEAD.outer, JOINT.outer, CROWN, -.011],
   [JOINT.inner, JOINT.inner, -.013, -.086],
   [JOINT.outer, JOINT.outer, -.086, -.011]
 ] as const
@@ -55,7 +57,7 @@ export function railHead(batch:Batch,a:LinePose&{blade:number},b:LinePose&{blade
   const lift=a.blade<1||b.blade<1?.0005:0
   const at=(end:'a'|'b',l:number)=>sign*(l>.51&&l<.6?.51+(l-.51)*(end==='a'?a:b).blade:l)
   for(const [l,r,y,h] of section)if(walls||l!==r)
-    face(batch,a,b,from,to,[l,r,y>0?y+lift:y,h>0?h+lift:h],l===r?WALL:worn(use),at)
+    face(batch,a,b,from,to,[l,r,y===CROWN?y+lift:y,h===CROWN?h+lift:h],l===r?WALL:worn(use),at)
 }
 
 function grain(){
@@ -135,27 +137,31 @@ function createFinish(){
       // Sand and brake dust lie in the groove, and turn to dark mud in the rain.
       part(mix(vec3(.021,.016,.012),vec3(.052,.041,.03),grit.mul(rust)).mul(one.sub(wet.mul(.62))),strip(468,500))
       part(vec3(.066,.053,.043),bevel)
-      part(steel.mul(mix(.62,1,use)),band)
+      // The head is a little round, so in the wet only its ridge catches the eye, and mud breaks that line every few metres.
+      const clean=initialLevel.compact?null:mix(1,smoothstep(.42,.6,seen.sample(vec2(x.mul(.01),s.mul(.4)).div(128)).r.mul(.6).add(rust.mul(.25)).add(score.mul(.15))),wet.mul(.9)).toVar()
+      const mud=vec3(.052,.041,.032).mul(grain)
+      part(clean?mix(mud,steel.mul(mix(.62,1,use)),clean):steel.mul(mix(.62,1,use)),band)
       part(mix(vec3(.062,.044,.032),vec3(.118,.093,.072),rust.mul(.6).add(grit.mul(.4))),crown.sub(band).max(0))
       part(vec3(.1,.088,.076),strip(506,510).mul(detail))
       part(vec3(.07,.05,.037),strip(559,563).mul(detail))
-      colour.mulAssign(one.sub(wet.mul(float(.28).sub(band.mul(.22)))))
+      colour.mulAssign(one.sub(wet.mul(float(initialLevel.compact?.28:.52).sub(band.mul(initialLevel.compact?.22:0)))))
       // Snow stays beside the head, broken where shoes and sand reach it.
       colour.assign(mix(colour,vec3(.5,.53,.57),snowCover.mul(contact.add(seal)).mul(smoothstep(.16,.62,rust).mul(.86))))
       // Even at a grazing angle the running face catches a ribbon of
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
-      if(!initialLevel.compact)ribbon.assign(band.mul(mix(.45,1,use)).mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)))
+      if(clean)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)),strip(ragged.mul(.5).add(526),ragged.mul(.4).add(536)).mul(clean),wet).mul(mix(.45,1,use)))
       const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
-      gloss.assign(band.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
+      gloss.assign((clean?band.mul(clean):band).mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
     return colour
   })()
   const material=new SheenMaterial(light=>{
     addLamplight(light,positionWorld,vec3(0,1,0))
-    light.directSpecular.mulAssign(gloss)
+    // Where the true mirror shows, the lamps are in it already.
+    light.directSpecular.mulAssign(initialLevel.compact?gloss:gloss.mul(select(showing.greaterThan(0),.2,1)))
     if(!initialLevel.compact){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)

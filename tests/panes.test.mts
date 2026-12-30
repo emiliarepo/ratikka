@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {float,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
-import {away,behind,lampWay,left,seen,thrown,turned} from '../web/render/gpu/panes.js'
+import {away,behind,facesWindow,lampWay,left,seen,thrown,turned} from '../web/render/gpu/panes.js'
 import {MOVING,WINDOW} from '../web/render/gpu/lamplight.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {saloonLight} from '../web/scene/saloon-light.js'
@@ -41,6 +41,22 @@ test('the light of a long window fades from its nearest point',()=>{
   const gap=(x:number,z:number)=>valueOf(away(turned(vec3(x,0,z),front(0)),float(4)))[0]
   assert.ok(Math.abs(gap(3,-2)-4)<1e-6)
   assert.ok(Math.abs(gap(7,-4)-25)<1e-6)
+})
+
+test('only a surface that looks away from a whole window is left out, and gets nothing from it',()=>{
+  let out=0
+  for(let i=0;i<600;i++){
+    const r=(k:number)=>{const v=Math.sin(i*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
+    const delta=vec3(r(0)*16-8,r(1)*8-3,r(2)*10+.05),turn=r(3)*2*Math.PI,up=r(4)*2-1,flat=Math.sqrt(1-up*up),normal=vec3(Math.cos(turn)*flat,up,Math.sin(turn)*flat)
+    const wide=float(.5+r(5)*3.5),tall=float(.5+r(6)*.5),parts=float(1+Math.floor(r(7)*4)),way=lampWay(delta,tall,behind(parts))
+    if(valueOf(facesWindow(delta,normal,way,wide))[0])continue
+    out++
+    assert.ok(valueOf(seen(delta,normal,wide,tall))[0]+valueOf(thrown(delta,normal,way,wide,tall,parts))[0]<1e-9,'surface '+i)
+  }
+  assert.ok(out>100&&out<400,`${out} of 600`)
+  // The road before a tram sees its windows.
+  const road=vec3(0,1.7,3)
+  assert.ok(valueOf(facesWindow(road,vec3(0,1,0),lampWay(road,float(.6),float(4)),float(2)))[0])
 })
 
 /** The patch on the ground `out` metres before a window, `u` metres to the side of its middle. */
