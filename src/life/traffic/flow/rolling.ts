@@ -1,8 +1,10 @@
+import {initialLevel} from '../../../render/levels.js'
+
 /** What a vehicle near the viewer remembers between two pictures. */
 interface Roll {time:number;yaw:number;metres:number;steer:number;seen:number}
 
-/** Metres up to which a vehicle has its round body. */
-export const CLOSE=60
+/** Metres up to which a vehicle has its round body. A large screen shows the change at 60 m, where a car is a hundred pixels wide. */
+export const CLOSE=initialLevel.deep?110:60
 /** It keeps the body a little further, so that none changes to and fro. */
 const KEEP=1.1
 /** Metres driven until the front wheels have followed a new bend, and how far they turn. */
