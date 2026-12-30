@@ -367,14 +367,27 @@ test('the folds beside the nose and the stubble stay close to the colour of the 
     assert.ok(hand>=0)
     // Colour stores the square root of the linear channel. A cheek
     // may blush, but the crease should not look like different skin.
-    for(const v of [landmark(43,78),landmark(23,61),landmark(32,32)]){
+    const fold=landmark(23,61)
+    for(const v of [landmark(43,78),fold,landmark(32,32)]){
       const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
-      assert.ok(red>.91&&red<1.105&&blue<1.06,`${id} red ${red}, blue ${blue}`)
+      const minimum=v===fold&&look.age>55?.87:.91
+      assert.ok(red>minimum&&red<1.105&&blue<1.06,`${id} red ${red}, blue ${blue}`)
       assert.ok(red/blue>.97)
       // The material multiplies the pigment mark by up to four.
       assert.ok(grain[v/2]*4<.44)
     }
   }
+})
+
+test('a sunlit complexion keeps the folds of an older face and a pinker cheek than forehead',()=>{
+  const look=lookOf(170,'summer',{proportions:true})
+  const cheek=landmark(43,78),fold=landmark(23,61),brow=landmark(16,144),forehead=landmark(16,151)
+  const young=sculpt(model,{...look,age:20})!.color
+  const aged=sculpt(model,{...look,age:65})!.color
+  assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
+  assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
+  const blush=(v:number)=>aged[v]/aged[v+1]
+  assert.ok(blush(cheek)>1.05*blush(forehead))
 })
 
 test('a child’s cheek shades gradually into the temple on both sides',()=>{

@@ -108,8 +108,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const up=(x:number,y:number,z:number):XYZ=>[head*x,headPivot[1]+y*head,headPivot[2]+z*head]
   // The blood showing through cold cheeks follows the depth of the
   // complexion. A fixed pale tint would wash out darker faces.
-  const warm:Ink=[skin[0]*(1.064+.006*child),skin[1]*(1.063-.052*child),skin[2]*(.99-.025*child)]
-  const rose:Ink=[warm[0]*(1.043+.047*child),warm[1]*(.942-.032*child),warm[2]*.97]
+  const warm:Ink=[skin[0]*(1.035+.035*child),skin[1]*(1.034-.023*child),skin[2]*(1.056-.091*child)]
+  const rose:Ink=[warm[0]*(1.072+.018*child),warm[1]*(.925-.015*child),warm[2]*.97]
   // The lips share the surrounding pigment, with less green in
   // the thin skin and a cooler lower lip.
   const lip:Ink=[skin[0]*.99,skin[1]*.61,skin[2]*.83]
@@ -202,12 +202,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cap=(brim||helmet)?.15*ease((y-.105)/.053):0
     const jaw=ease((.043-y)/.038)
     const brow=old&&y>.135&&y<.165?old*bump(a,.016,.03)*(
-      .14*bump(y,.144,.0024)+.1*bump(y,.155,.0023)):0
+      .23*bump(y,.144,.0024)+.17*bump(y,.155,.0023)):0
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.46-.15*child)*nostril-
-      (.055*grown+.15*old)*fold-.12*old*hollow-.115*grown*corners-.12*grown*philtrum
+      (.055*grown+.34*old)*fold-.225*old*hollow-.115*grown*corners-.12*grown*philtrum
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(group==='skin'&&mouth>.001&&z<-.04){
@@ -228,7 +228,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         bone=[bones.head,gazing.lids,arc*(layer===2?.4:layer===3?.71:1)]
       }
       if(layer===4&&upper&&i%32>=2&&i%32<=13)lashes.push({p,bone})
-      if(layer===0&&!upper)paint=shade(paint,1-.12*old)
+      if(layer===0&&!upper)paint=shade(paint,1-.225*old)
       if(layer===1)paint=shade(paint,upper?1.03:1+.08*old)
       if(layer===2)paint=shade(paint,lerp(upper?.69:.85,.97,child))
       if(layer===5)paint=upper?shade(blend(ink(look.browInk),ink(0x33231f),.5),.44+.22*child):shade(rose,.7+.19*child)
@@ -246,7 +246,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       .065*old*bump(y,.109,.063))*ease((.065-a)/.017):0
     // Let the broad planes of a young cheek carry the light through
     // the small folds at the wing of the nose and under the eye.
-    const soft=group==='skin'?front*bump(y,.079,.035)*(.51+.49*child):0
+    const soft=group==='skin'?front*bump(y,.079,.035)*(.51+.49*child-.27*old):0
     const outer=soft*ease((a-.021)/.032)
     if(soft)paint=shade(paint,1+.11*child*soft+.06*outer)
     const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.78:Math.max(nose*.25,lips*.1)+soft*.23)
