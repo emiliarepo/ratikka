@@ -391,9 +391,9 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
   }
 })
 
-test('the two school cuts and the grey fringe have separate, tapering tips across the brow',()=>{
-  for(const id of [108,144,14]){
-    const look=lookOf(id,'summer',{stage:id===14?undefined:'child',proportions:true})
+test('the school cuts, grey fringe and straight bobs have separate, tapering tips across the brow',()=>{
+  for(const id of [108,144,14,1486,263,88,300]){
+    const look=lookOf(id,'summer',{stage:id===108||id===144?'child':undefined,proportions:true})
     look.bag='none'
     const plain=sculpt(model,look,false,false)!,form=sculpt(model,look)!
     const tips:number[]=[]
@@ -409,6 +409,24 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
     const repeat=sculpt(model,look)!
     assert.deepEqual(repeat.position,form.position)
     assert.deepEqual(repeat.grain,form.grain)
+  }
+})
+
+test('a bob falls beside both cheeks and closes the gap above the collar',()=>{
+  for(const id of [88,1486,263,619,300]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.equal(look.hair,'bob')
+    const first=firstMaterial(sculpt(model,look,false,false)!)
+    for(const side of [-1,1])for(const y of [.005,.035]){
+      // Follow a row of rays out from the neck. The main surface
+      // should reach the jaw even without the individual strands.
+      for(let x=45;x<=65;x+=4){
+        const origin=new Vector3(side*x*.001*look.head,headPivot[1]+y*look.head,-.4)
+        const hit=first(new Ray(origin,new Vector3(0,0,1)),true)
+        assert.ok(hit===stuffs.skin||hit===stuffs.hair,`${id} gap at ${side*x},${y}`)
+        if(x===65)assert.equal(hit,stuffs.hair)
+      }
+    }
   }
 })
 
