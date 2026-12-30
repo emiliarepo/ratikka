@@ -13,6 +13,8 @@ export const STILL=.5
 const FAR=100
 /** Milliseconds between two shaders, and that as a share of what the last one took, so that the picture goes on in between. */
 const REST=150,SHARE=1.5
+/** The same behind a page. The city stands still there, but the page itself has to follow a finger. */
+const PAGE=60,PART=.5
 /** A shader that is there after so many milliseconds had been built before. */
 const QUICK=40
 /** Milliseconds of a frame for the walk through the scene. */
@@ -141,7 +143,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
       if(under){
         if(!under.order.done)return
         const took=from-under.began
-        rest=unseen||took<QUICK?from:from+Math.max(REST,SHARE*took)
+        rest=took<QUICK?from:from+(unseen?Math.max(PAGE,PART*took):Math.max(REST,SHARE*took))
         under=undefined
       }
       if(!unseen&&!still()||from<rest)return
