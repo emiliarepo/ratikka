@@ -46,3 +46,15 @@ test('the full beam comes and goes softly',()=>{
   }
   assert.ok(last===0&&most<.05,`${last} ${most}`)
 })
+
+test('one small lamp close to the track makes the driver dip once, not again and again',()=>{
+  const small:Lamp=[4.5,8,-1000,10,100,1,1,1]
+  const beam=createFullBeam({active:new Map,places:key=>key===Math.floor(small[0]/192)+'_'+Math.floor(small[2]/192)?[small]:[],square:[]})
+  let last=1,changes=0
+  for(let s=600;s<1200;s+=.2){
+    const share=Math.round(beam.update(1/60,route,s,[],clear))
+    if(share!==last)changes++
+    last=share
+  }
+  assert.equal(changes,2)
+})

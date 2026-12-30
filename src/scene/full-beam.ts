@@ -5,9 +5,11 @@ import type {SkyTime} from '../render/weather.js'
 
 const TILE=192
 /** Metres of dark track ahead of the middle of a tram before its driver takes the full beam, and how near a lit place makes them dip it. */
-const FROM=20,DARK=130,LIT=65,APART=9
+const FROM=20,DARK=130,LIT=65,APART=11
 /** A driver also dips for others on the track and for people at a stop, this many metres ahead. */
 const OTHERS=230,STOP=90
+/** Metres more of a free track before the full beam comes on, so that it never burns for a moment only. */
+const SPARE=60
 /** Seconds between two looks ahead, and those that the lamps take to change. */
 const EVERY=.4,CHANGE=.7
 
@@ -27,13 +29,17 @@ export function createFullBeam(city:Lights){
   }
   /** Whether a street lamp lights any of the track between two distances ahead. */
   function lit(route:Route,s:number,to:number){
-    const ahead=[]
-    for(let d=FROM;d<=to;d+=APART)ahead.push(route.pose(s+d))
+    const ahead:{x:number;z:number}[]=[]
+    for(let d=FROM;d<to+APART;d+=APART)ahead.push(route.pose(s+Math.min(d,to)))
     const middle=ahead[ahead.length>>1]
     for(const [x,,z,reach] of around(middle.x,middle.z)){
       // Little light is left at the edge of a pool.
       const near=(reach*streetPool.reach*.7)**2
-      if(ahead.some(p=>(p.x-x)**2+(p.z-z)**2<near))return true
+      for(let i=1;i<ahead.length;i++){
+        // The nearest place on this piece of track, or a small pool would come and go between two points.
+        const a=ahead[i-1],u=ahead[i].x-a.x,v=ahead[i].z-a.z,t=Math.min(1,Math.max(0,((x-a.x)*u+(z-a.z)*v)/(u*u+v*v||1)))
+        if((a.x+u*t-x)**2+(a.z+v*t-z)**2<near)return true
+      }
     }
     return false
   }
@@ -43,13 +49,13 @@ export function createFullBeam(city:Lights){
       const fresh=route!==last||Math.abs(s-at)>50
       at=s
       if(since>EVERY||fresh){
-        const here=route.pose(s)
+        const here=route.pose(s),spare=on?0:SPARE
         // Mist and falling snow throw a full beam back into the eyes of the driver.
         on=sky.weather!=='mist'&&!(sky.weather==='snow'&&falling(sky)>.2)
-          &&!route.stops.some(stop=>stop.s>s-10&&stop.s<s+STOP)
+          &&!route.stops.some(stop=>stop.s>s-10&&stop.s<s+STOP+spare)
           &&!others.some(({pos})=>{
             const dx=pos.x-here.x,dz=pos.z-here.z
-            return dx*here.tx+dz*here.tz>0&&dx*dx+dz*dz<OTHERS*OTHERS
+            return dx*here.tx+dz*here.tz>0&&Math.hypot(dx,dz)<OTHERS+spare
           })
           &&!lit(route,s,on?LIT:DARK)
         if(fresh)share=Number(on)
