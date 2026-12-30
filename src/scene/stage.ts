@@ -4,6 +4,7 @@ import {getItem,putItem} from '../ui/preferences.js'
 import {Grooves} from '../travel/bike-surface.js'
 import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
 import {paintPassengers} from '../life/people/portraits.js'
+import {readHoles} from '../town/ground/holes.js'
 import {wheelTracks} from '../town/ground/ruts.js'
 import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
@@ -12,7 +13,7 @@ import {chillShapes} from '../render/cold.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
 import {Spells,rime} from '../render/frost.js'
 import {packStationLighting} from '../render/packed.js'
-import {works as builder} from '../core/works.js'
+import {sliced,works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -493,7 +494,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
-  const sky=createSky(scene,display,seaCut.join(''))
+  // The sea of a phone has no waves, so its openings are flat outlines. The few with a round side stay text.
+  const area=[-1e5,-1e5,1e5,1e5] as const,holes=compact?await sliced(readHoles(seaCut.join(''),area),idle):undefined
+  const sky=createSky(scene,display,holes?.rest??seaCut.join(''),holes?.solids)
   usePhoneLamps(compact,sky.u)
   const shadows=createShadows(display,sky.sun,screen.restore)
   const startSun=()=>{if(limitedMemory&&display.api==='WebGPU'&&level.shadows)shadows.start(note)}
