@@ -64,7 +64,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     b.p.push(x, y, z);
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
-    if (b === buffers.get('print')) b.uv.push(u, v);
+    if (b === buffers.get('print') || b === buffers.get('chart')) b.uv.push(u, v);
     if (b === buffers.get('paint')) surface.push(pane || (b.hasLivery ? 1 : finishId));
   }
   function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
