@@ -86,7 +86,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)
   const above=initialLevel.passes===3&&!!history
-  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass,over:above?clear:undefined})
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,

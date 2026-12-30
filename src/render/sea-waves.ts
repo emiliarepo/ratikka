@@ -1,6 +1,6 @@
 import {HalfFloatType,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RGBAFormat,RepeatWrapping,type Texture} from 'three'
 import {StorageArrayTexture,type Node} from 'three/webgpu'
-import {Fn,If,Loop,cos,exp,float,globalId,hash,instancedArray,int,localId,log,max,min,mix,pow,select,sin,smoothstep,sqrt,step,storageTexture,uint,uvec2,vec2,vec4,workgroupArray,workgroupBarrier,workgroupId} from 'three/tsl'
+import {Fn,If,Loop,cos,exp,float,globalId,hash,instancedArray,int,localId,log,max,min,mix,pow,select,sin,smoothstep,sqrt,step,storageTexture,texture,uint,uvec2,vec2,vec4,workgroupArray,workgroupBarrier,workgroupId} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {number} from './gpu/nodes.js'
 import {wind} from './wind.js'
@@ -66,7 +66,7 @@ export function createWaves(){
     const peak=float(22*GRAVITY).div(speed).mul(pow(long,-.33)).toVar(),share=peak.div(w).toVar(),off=w.sub(peak).div(peak.mul(select(w.lessThan(peak),.07,.09))).toVar()
     const s=pow(long,-.22).mul(.076*GRAVITY*GRAVITY).div(w.pow(5)).mul(exp(share.pow(4).mul(-1.25))).mul(pow(3.3,exp(off.mul(off).mul(-.5))))
     // Long waves keep to the wind. The short ones run nearly every way.
-    const narrow=pow(share,select(w.lessThan(peak),-5,2.5)).mul(9.8).clamp(.6,12).toVar(),spread=pow(max(cosine.add(1).mul(.5),1e-6),narrow).mul(sqrt(narrow.add(.5))).mul(.2821)
+    const narrow=pow(share,select(w.lessThan(peak),-5,2.5)).mul(6).clamp(.5,7).toVar(),spread=pow(max(cosine.add(1).mul(.5),1e-6),narrow).mul(sqrt(narrow.add(.5))).mul(.2821)
     const slope=k.mul(k).mul(3*TENSION).add(GRAVITY).div(w.mul(2)),old=2*Math.PI/ROLL,beside=k.sub(old).div(.03)
     const swell=exp(beside.mul(beside).mul(-.5)).div(k).mul(max(cosine,0).pow(8)).mul(SWELL**2/16*1.2/(Math.sqrt(2*Math.PI)*.03))
     // Waves of two or three points would show the squares of the picture. `UNSEEN` holds what is left out here.
@@ -157,3 +157,5 @@ export function createWaves(){
     dispose(){for(const one of [map,cells,kept,foam,...all])(one as {dispose?():void}).dispose?.()}}
 }
 export type Waves=ReturnType<typeof createWaves>
+/** The slope to the east and south at a place and the mean squares of both, of square `i`. */
+export const slopesAt=(waves:Waves,p:V2,i:number)=>(texture(waves.map,p.div(SQUARES[i])) as unknown as {depth(n:Node):V4}).depth(int(i+3))

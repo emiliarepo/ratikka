@@ -200,11 +200,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     }
   }
   /** The share of the sun that something near by takes from the water. */
-  const shadeHere=()=>{
+  const shadeHere=(aside:readonly V2[]=[vec2(0)])=>{
     const shade=float(0).toVar()
     If(sunVisibility.greaterThan(0),()=>{
       const q=vSun.toVar(),edge=min(q,vec3(1).sub(q)).toVar(),fade=smoothstep(0,.13,min(min(edge.x,edge.y),edge.z)).toVar()
-      If(fade.greaterThan(0),()=>{shade.assign(sunVisibility.mul(fade).mul(one.sub(passes(seaShadow,q.add(vec3(0,0,towardsSun))))))})
+      If(fade.greaterThan(0),()=>{
+        for(const way of aside)shade.addAssign(one.sub(passes(seaShadow,q.add(sunClip.mul(vec4(way.x,0,way.y,0)).xyz).add(vec3(0,0,towardsSun)))).div(aside.length))
+        shade.mulAssign(sunVisibility.mul(fade))
+      })
     })
     return shade
   }
@@ -328,17 +331,17 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     /** Cat's paws: the marks of single gusts on the water, dark and without order, drawn out along the wind. From afar the even gusts of `blow` would lie on the bay like furrows. */
     const paws=(p:V2)=>{
       const q=turnBy(p,air.way).sub(vec2(u.t.mul(3.1),0)).toVar(),bent=noise(q.mul(.006)).sub(.5).toVar()
-      return noise(q.mul(vec2(.0052,.013)).add(bent.mul(2.2))).mul(.62).add(noise(q.mul(vec2(.021,.055)).add(bent.mul(3))).mul(.38)).sub(.5).mul(1.9).add(.66).clamp(.2,1.15)
+      return noise(q.mul(vec2(.0052,.013)).add(bent.mul(2.2))).mul(.62).add(noise(q.mul(vec2(.021,.055)).add(bent.mul(3))).mul(.38)).sub(.5).mul(3.4).add(.62).clamp(.1,1.2)
     }
     /** How high the waves of each square stand here: long ones by the open water around, the small ones by the wind of this moment. */
     const heights=(p:V2,shelter:F,freeze:F,wide:F)=>{
       const gust=blow(p).toVar(),share=mix(gust.div(max(strength,.05)),paws(p),wide).toVar(),open=one.sub(freeze).mul(mix(1,.42,shelter)).toVar()
-      return vec3(open,open.mul(mix(.55,1.2,share)),smoothstep(1.2,5.5,breeze(gust)).mul(mix(.75,1.25,share)).mul(one.sub(freeze))).toVar()
+      return vec3(open,open.mul(mix(.35,1.25,share)),smoothstep(1.2,5.5,breeze(gust)).mul(mix(.25,1.3,share)).mul(one.sub(freeze))).toVar()
     }
     const moved=Fn(()=>{
       const p=flat.toVar(),d=length(vec3(p.x,0,p.y).sub(cameraPosition)).toVar(),pitch=max(.25,d.div(45)).toVar()
       const shelter=smoothstep(.04,.51,coast(96,p).r),bank=smoothstep(.02,.4,coast(6,p).r).oneMinus()
-      const a=heights(p,shelter,min(1,u.snow.mul(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)))),smoothstep(90,300,d)).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
+      const a=heights(p,shelter,min(1,u.snow.mul(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)))),smoothstep(15,70,d)).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
       for(const i of [0,1])sum.addAssign((read(p,i,i).level(log2(pitch.mul(256/SQUARES[i])).max(0)) as unknown as Node<'vec4'>).xyz.mul(i?a.y:a.x))
       return sum
     })().toVar()
@@ -349,7 +352,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const [big,middle,small]=[0,1,2].map(i=>(read(p,i,i+3) as unknown as Node<'vec4'>).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
       const foams=vec3((read(p,0,0) as unknown as Node<'vec4'>).a,(read(p,1,1) as unknown as Node<'vec4'>).a,(read(p,2,2) as unknown as Node<'vec4'>).a).toVar()
       const {shelter,amount,bedMix,shallows,rime,freeze}=bankAt(uv)
-      const a=heights(p,shelter,freeze.mul(.96),smoothstep(90,300,d))
+      const a=heights(p,shelter,freeze.mul(.96),smoothstep(15,70,d))
       // The squares repeat, and from a bridge one sees twenty of them in a row. Patches of a second sea, turned and longer, lie between them.
       const other=smoothstep(.36,.64,noise(p.mul(.0137).add(.37))).mul(smoothstep(35,120,d)).toVar(),same=sqrt(one.sub(other)).toVar(),apart=sqrt(other).toVar()
       for(const [i,w] of [[0,big],[1,middle]] as const){
@@ -367,21 +370,28 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
       const spread=dot(rough,ahead.mul(ahead)).toVar(),sigma=sqrt(spread).toVar()
       // At a low angle the waves show the faces that lean towards the eye, and hide their backs.
-      const lean=spread.mul(cot).div(sigma.mul(cot).mul(.8).add(1)).toVar()
+      const lean=spread.mul(cot).div(sigma.mul(cot).mul(1.3).add(1)).toVar()
       const n=normalize(vec3(s.x.negate().add(ahead.x.mul(lean)),1,s.y.negate().add(ahead.y.mul(lean)))).toVar()
-      const c=clamp(dot(v,n),.02,1).toVar(),fresnel=pow(one.sub(c),exp(sigma.mul(-2.69)).mul(5)).div(pow(sigma,1.5).mul(22.7).add(1)).mul(.98).add(.02).toVar()
+      const c=clamp(dot(v,n),.02,1).toVar()
+      // This already knows how the faces lean that no pixel shows, so it takes the angle to the wave that one does see.
+      const flatter=clamp(dot(v,normalize(vec3(s.x.negate(),1,s.y.negate()))),.01,1),fresnel=pow(one.sub(flatter),exp(sigma.mul(-2.69)).mul(5)).div(pow(sigma,1.5).mul(13).add(1))
+        .mul(.98).add(.02).toVar()
       const ref=n.mul(dot(v,n).mul(2)).sub(v).toVar()
       ref.y.assign(ref.y.abs())
       ref.assign(normalize(ref))
       const angle=max(0,one.sub(dot(ref,sunDir))).toVar(),plain=gradient(ref).toVar()
-      const above=mix(vec4(plain,1),cloudsOver(u,ref,plain),mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))
-      const sky=above.rgb.add(glow(angle).mul(.5).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
+      const above=cloudsOver(u,ref,plain).toVar()
+      // Close by the edge of a cloud would lie on the water like a map.
+      If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
+      above.assign(mix(vec4(plain,1),above,mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d))))
+      const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
-        // Each picture sends one ray, a little beside the last one, and the pictures before make up the rest. It goes on until it is behind something
-        // in the mirror. At the foot of a pier the way is nothing, so there it meets its image.
+        // One ray goes on until it is behind something in the mirror. At the foot of a pier the way is nothing, so there it meets its image. From there
+        // four looks spread as wide as the ripples do that no pixel shows, or every edge would be cut out with scissors.
         const grain=fract(dot(screenCoordinate.xy,vec2(.06711056,.00583715)).fract().mul(52.982).add(u.t.mul(37.3))).toVar()
-        const ray=vec3(ref.x,ref.y.add(grain.sub(.5).mul(sigma).mul(3.4)).abs(),ref.z),on=mirrorClip.mul(vec4(ray,0)).toVar()
+        // Flat faces mirror more than steep ones, so low rays are the most. They find the shore, its trees and the piers.
+        const flat=smoothstep(.03,.1,sigma).toVar(),ray=vec3(ref.x,ref.y.mul(mix(1,.45,flat)),ref.z),on=mirrorClip.mul(vec4(ray,0)).toVar()
         const see=(way:F|number)=>{const clip=from.add(on.mul(way)).toVar();return vec3(clip.xy.div(max(.02,clip.w)).mul(.5).add(.5),clip.w).toVar()}
         const q=see(5000),metres=float(0).toVar(),reach=float(.45).toVar()
         const depthAt=(m:V2)=>mirrorDepth.load(ivec2(vec2(m.x,m.y.oneMinus()).mul(mirrorSize).clamp(vec2(0),mirrorSize.sub(1)))).r as unknown as F
@@ -399,17 +409,26 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
           const at=clip.xy.div(max(.02,clip.w)).mul(.5).add(.5).toVar(),behind=axial(at,depthAt(at)).sub(clip.w).toVar()
           gap.assign(select(behind.greaterThan(-.6),behind.max(0).add(aside.abs()),9))
         })
-        const edge=min(q.xy,vec2(1).sub(q.xy)),there=select(metres.greaterThan(0),1,select(depthAt(q.xy).equal(empty),0,1))
-        const held=smoothstep(0,.05,min(edge.x,edge.y)).mul(step(.02,q.z)).mul(there).mul(u.showMirror).mul(smoothstep(280,MIRROR_REACH,d).oneMinus()).toVar()
-        sky.assign(mix(sky,min(look(reflection,clamp(q.xy,0,1)).rgb,most),held))
+        const edge=min(q.xy,vec2(1).sub(q.xy)),way=select(metres.greaterThan(0),reach,5000).toVar(),image=vec4(0).toVar()
+        const higher=mirrorClip.mul(vec4(0,1,0,0)).mul(way).toVar(),beside=mirrorClip.mul(vec4(ahead.y.negate(),0,ahead.x,0)).mul(way.mul(sigma).mul(level.mul(-.8).add(1))).toVar(),end=from.add(on.mul(way)).toVar()
+        for(let i=0;i<4;i++){
+          const part=grain.add(i).div(4).toVar(),up=mix(part.sub(.5).mul(sigma).mul(6),ref.y.mul(part.mul(part).mul(2.2).sub(.39)),flat)
+          const clip=end.add(higher.mul(max(up,ray.y.mul(-.9)))).add(beside.mul(fract(grain.mul(7).add(i*.382)).sub(.5).mul(5))).toVar(),at=clip.xy.div(max(.02,clip.w)).mul(.5).add(.5).clamp(0,1).toVar()
+          image.addAssign(vec4(min(look(reflection,at).rgb,most),1).mul(select(depthAt(at).equal(empty),0,1)))
+        }
+        const held=smoothstep(0,.05,min(edge.x,edge.y)).mul(step(.02,q.z)).mul(image.a.mul(.25)).mul(u.showMirror).mul(smoothstep(280,MIRROR_REACH,d).oneMinus()).toVar()
+        sky.assign(mix(sky,image.rgb.div(max(image.a,1)),held))
         free.assign(held.oneMinus())
       })
       const clouds=u.clouds.value,shade=shadeHere(),sunny=one.sub(shade).toVar()
-      if(clouds)If(clouds.bare.greaterThan(0),()=>{sunny.mulAssign(mix(1,clouds.through(surface.xz),clouds.bare))})
+      // The light in the water comes from a metre or two below, so a shadow has a soft edge there, which the waves bend.
+      const dim=shadeHere([[-1.1,-.5],[.5,-1.1],[1.1,.5],[-.5,1.1]].map(([x,z])=>vec2(x,z).add(s.mul(5)))),within=one.sub(dim).toVar()
+      if(clouds)If(clouds.bare.greaterThan(0),()=>{const open=mix(1,clouds.through(surface.xz),clouds.bare).toVar();sunny.mulAssign(open);within.mulAssign(open)})
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
-      // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest.
+      // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
+      // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=pow(max(dot(sunDir.xz,v.xz.negate()),0),2).mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const deep=vec3(.0098,.0205,.0225).mul(light).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).toVar(),wash=float(0).toVar()
+      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(1.7,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime})
         wash.assign(smoothstep(.55,1,sin(metres.mul(4.8).add(u.t.mul(1.7)).add(rime.mul(5)).add(up.mul(2)))).mul(smoothstep(.16,.56,amount)).mul(smoothstep(.21,.64,chips)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
