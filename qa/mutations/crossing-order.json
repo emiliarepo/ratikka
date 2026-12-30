@@ -130,8 +130,8 @@
   {
     "name": "a car blocked by a waiting cyclist still takes priority",
     "file": "life/traffic/flow/index.js",
-    "from": "o.waitingFor !== undefined && !this.owns(i, t)",
-    "to": "false",
+    "from": "if (!this.owns(i, t))\n                                this.barred[i] = 3;",
+    "to": "",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
   },
@@ -158,5 +158,133 @@
     "to": "nose - setback - lap - rest || j - i",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "equally patient drivers compare their noses from the same stop lines"
+  },
+  {
+    "name": "a rider already crossing waits for the car behind the crossing",
+    "file": "life/traffic/index.js",
+    "from": "if (!path.some(c => overlaps(c, p, .2)))",
+    "to": "if (!oncoming || !path.some(c => overlaps(c, p, .2)))",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider already crossing the lane clears it before the driver"
+  },
+  {
+    "name": "the rider forgets a car turning in the same direction",
+    "file": "life/traffic/index.js",
+    "from": "b.turn || crossesBody",
+    "to": "dot < 0 && b.turn || crossesBody",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider crossing the inside of a turn leaves room for a driver turning alongside"
+  },
+  {
+    "name": "a driver skips the middle of a bend beside a stopped rider",
+    "file": "life/traffic/flow/index.js",
+    "from": "q += o.cycle ? 1 : 2",
+    "to": "q += 2",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver waits for a rider in the middle of a bend on the same level"
+  },
+  {
+    "name": "a bicycle takes no room in a queue on a new lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const rider = this.riderInQueue(i, b, 0, need);",
+    "to": "const rider = undefined;",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped rider counts against the room for the whole queue after a crossing"
+  },
+  {
+    "name": "a bicycle takes no room in the same lane beyond the track",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.riderInQueue(i, a, at, at + end + 2 * h + 1.5)",
+    "to": "undefined",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider beyond the tracks shortens the queue even without a turn"
+  },
+  {
+    "name": "a rider can see only a car that already points towards the rider",
+    "file": "life/traffic/index.js",
+    "from": "b.turn || crossesBody",
+    "to": "oncoming && b.turn || crossesBody",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "an approaching rider leaves room for the rest of an occupied turn"
+  },
+  {
+    "name": "a driver and cyclist ignore the middle of the lane through a bend",
+    "file": "life/traffic/index.js",
+    "from": "through?.some(c => overlaps(q, c, .2))",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver and a rider can both clear the second bend"
+  },
+  {
+    "name": "a rider counts only the current bonnet before asking for the car path",
+    "file": "life/traffic/index.js",
+    "from": "crossesBody(a.actor, body, margin)",
+    "to": "crossesBody(a.actor, b, margin)",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a rider brakes before the first crossing if the car cannot stop before the second"
+  },
+  {
+    "name": "a rider enters the first crossing while the car blocks the second",
+    "file": "life/traffic/index.js",
+    "from": "across && b.through && (b.turn || crossesBody",
+    "to": "false && b.through && (b.turn || crossesBody",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider leaves a way through a lane"
+  },
+  {
+    "name": "a driver checks the lane but not the next turn for riders",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.blocked(i, u, false, begin + rest + h + (lane ? 0 : setback)))",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a cyclist in the exit turn keeps a driver off the tracks"
+  },
+  {
+    "name": "the rider at the front of the queue is missing",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (next)\n                    return [next];",
+    "to": "if (next) return [];",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped driver returns a turn"
+  },
+  {
+    "name": "a driver holds a turn after stopping for a rider who needs it",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.held[i] === t && !this.cars.v[i] && this.cars.link[i] === this.source[t])",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped driver returns a turn"
+  },
+  {
+    "name": "a stopped rider forgets the distance to the front wheel",
+    "file": "life/traffic/index.js",
+    "from": "d <= last + extra && d - extra < a.limit",
+    "to": "d <= last && d < a.limit",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a straight cycle path can cross the nose"
+  },
+  {
+    "name": "a bicycle goes after twenty seconds while the car is still there",
+    "file": "life/traffic/index.js",
+    "from": "const oncoming = a.actor.kind === 'cycle' && dot <= -.7;",
+    "to": "const oncoming = a.actor.kind === 'cycle' && dot <= -.7 && a.actor.wait < 20;",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a straight cycle path can cross the nose"
+  },
+  {
+    "name": "a driver ignores the cyclist waiting for the same driver at the front of a queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (first && this.blockedByOwnQueue.has(i))",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver clears the exit needed by the head of the bicycle queue"
+  },
+  {
+    "name": "a rider sees only the first turn of a reserved crossing",
+    "file": "life/traffic/flow/index.js",
+    "from": "else if (turns && next < turns.length && this.source[turns[next]] === link)",
+    "to": "else if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider sees the exit of a reserved crossing but no turn beyond an ordinary block"
   }
 ]
