@@ -49,6 +49,8 @@ def reduce_input(name, points, keys, indices, groups):
             local = i-start
             if (group.startswith(('eye', 'globe', 'lace'))
                     or group == 'skin' and back < -60 and abs(x) < 27 and 39 < h < 87
+                    or group == 'skin' and back < -60 and abs(x) < 35 and 140 < h < 161
+                    or group == 'skin' and back < -34 and 44 < abs(x) < 63 and 66 < h < 91
                     or group == 'knit' and local//40 in (2, 4, 6)
                     or group.startswith('shoe') and local//18 in (0, 4, 6)
                     or group == 'fringe' or group == 'end' and (local-1)//16 in (0, 1, 2, 3, 4, 5)

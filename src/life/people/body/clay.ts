@@ -10,7 +10,9 @@ export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'for
 export const drape={front:5+2*perSide,back:6+2*perSide,frontLow:7+2*perSide,backLow:8+2*perSide} as const
 /** The irises, which look around, and the upper lids, which close over them. */
 export const gazing={eyes:9+2*perSide,lids:10+2*perSide} as const
-export const boneCount=11+2*perSide
+export const streetBones=11+2*perSide
+/** The close mesh alone can lift the corners of the mouth. */
+export const smile=streetBones,boneCount=streetBones+1
 
 /** Two bones and how much of the second. */
 export type Skin=readonly [a:number,b:number,blend:number]

@@ -1,8 +1,8 @@
 import {WIDTH,CELL,ROW,PPM,BASE} from '../../vehicles/saloon/portraits.js'
-import {UNIT} from './body/clay.js'
+import {streetBones,UNIT} from './body/clay.js'
 import {lookOf} from './body/look.js'
 import {buildFigure} from './body/figure.js'
-import {poseSize,strike} from './body/pose.js'
+import {strike} from './body/pose.js'
 
 export function paintPassengers(pixels:Uint8Array){
   for(const [i,id] of [40,35,28,46,73,45,104,60].entries()){
@@ -12,7 +12,7 @@ export function paintPassengers(pixels:Uint8Array){
 }
 
 function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
-  const look=lookOf(id,'autumn'),bones=new Float32Array(poseSize)
+  const look=lookOf(id,'autumn'),bones=new Float32Array(streetBones*12)
   const {position,skin,color,index,vertices}=buildFigure(look,0,{},sit)
   strike({id,x:0,y:0,z:0,speed:0,yaw:0,pose:sit?'sit':'stand',aboard:true,seat:.46,windowSide:1},look,1,0,bones,0)
   const points=Array.from({length:vertices},(_,i)=>{

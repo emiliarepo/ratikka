@@ -86,20 +86,41 @@ def hair(s):
 
 def brows(s):
     mesh = Mesh()
+    mesh.mark('brow')
+    hairs = []
     for side in (-1, 1):
         last = None
-        for i in range(14):
-            u = i/13
+        for i in range(11):
+            u = i/10
             a = (12+40*u)*side
-            mid = 128.4+3.4*sin(3*u)-4.5*u+.66*side*u+1.2*s.feminine + .3*sin(10*u+side)
-            radius = (2.7-s.feminine*.56+.34*bell(u, .45, .22))*(1-.96*u**1.6)*(.32+.68*ramp(u, 0, .15))
+            # A broad, nearly level inner third under the frontal ridge.
+            # The tail thins and turns down past the outside of the eye.
+            mid = 128.3+2.2*sin(3.6*u)-1.9*ramp(u, .7, 1)+.46*side*u+1.2*s.feminine
+            radius = (3.15-.7*s.feminine+.67*s.age)*(1-.88*u**2)*(.51+.49*ramp(u, 0, .14))
             row = []
             for v in [-1, 0, 1]:
-                x, d, z = skin(s, a, mid+v*radius)
-                row.append(mesh.point(x, d+1.9-.35*abs(v), z))
+                r = radius*(1+.14*sin(23*u+side+v*3))
+                x, d, z = skin(s, a+.78*v*side, mid+v*r)
+                row.append(mesh.point(x, d+1.8-.58*abs(v), z))
             if last:
                 mesh.join(last, row, flip=side > 0)
             last = row
+            # Fan up at the bridge, then sweep out along the arch.
+            for j in range(2 if i < 2 else 1):
+                if i == 10:
+                    continue
+                x0 = a+side*(1.9*j-.4)
+                start = mid-radius*(.81-.2*j)
+                tip = mid+radius*(1.3-.94*u)+.65*sin(17*u+side+j)
+                hairs.append((side, [(x0-.57*side, start), (x0+.57*side, start+.2),
+                                     (x0+side*(.8+6*u+1.1*j), tip)]))
+    mesh.mark('strays')
+    for side, blade in hairs:
+        face = []
+        for a, h in blade:
+            x, d, z = skin(s, a, h)
+            face.append(mesh.point(x, d+2.45, z))
+        mesh.faces.append(tuple(face if side > 0 else face[::-1]))
     return mesh
 
 

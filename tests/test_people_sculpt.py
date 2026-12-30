@@ -53,6 +53,25 @@ def test_head_landmarks():
             assert abs(p['mouth1'][1]-p['mouth-1'][1]) < 1
 
 
+def test_lids_and_folds_have_depth():
+    young, old = head(Shape()), head(Shape(age=1))
+    for side in (-1, 1):
+        for mesh in (young, old):
+            vertices = mesh.vertices
+            start = mesh.parts[f'eye {side}']
+            # Top of each loop, from the brow to the inside of the margin.
+            brow, hood, crease, plate, edge, inside = [
+                -vertices[start+32*i+8][1] for i in range(6)]
+            assert brow > plate and hood > crease+2 and edge > inside+1
+            pupil = vertices[mesh.landmarks[f'pupil{side}']]
+            assert 3 < vertices[start+32*5+8][2]-pupil[2] < 5
+        # The lower lid is fuller on the older head and the corners recede.
+        bag = old.parts[f'eye {side}']+32+24
+        corner = old.landmarks[f'mouth{side}']
+        assert old.vertices[bag][1] < young.vertices[bag][1]-1
+        assert old.vertices[corner][1] > young.vertices[corner][1]+1
+
+
 def test_no_folds_across_the_face():
     for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1),
                   Shape(feminine=1, breadth=-.32, cheek=.56, weight=.31, bridge=-.14),
