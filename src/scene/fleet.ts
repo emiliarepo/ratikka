@@ -92,6 +92,17 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
 }
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
+const back=new T.Quaternion()
+/** 1 for an eye in the street and 0 for one inside the car, wherever its camera flies. Eyes get used to the light of the saloon in the last steps
+ * before a door or a pane. */
+export function outside(sections:readonly {group:T.Object3D;length:number}[],eye:Readonly<T.Vector3>){
+  let gap=Infinity
+  for(const {group,length} of sections){
+    tmp.copy(eye).sub(group.position).applyQuaternion(back.copy(group.quaternion).invert())
+    gap=Math.min(gap,Math.hypot(Math.max(Math.abs(tmp.x)-1.15,0),Math.max(-tmp.y,tmp.y-2.7,0),Math.max(Math.abs(tmp.z)-length/2,0)))
+  }
+  return T.MathUtils.smoothstep(gap,0,.8)
+}
 export const makeCar=(...of:Parameters<typeof carSteps>)=>complete(carSteps(...of))
 /** The same car, made in steps. */
 function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
@@ -142,7 +153,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
   }
   /** Shapes from a model get finer close to the eye. Whoever sits inside sees none of them. Returns how much brighter the lit
    * saloon is from there than to a rider. */
-  const look=(eye?:T.Vector3)=>'look' in tram?tram.look(eye):1
+  const look=(eye?:T.Vector3)=>'look' in tram?tram.look(eye,eye&&outside(tram.sections,eye)):1
   return {...tram,look,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
     get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
 }

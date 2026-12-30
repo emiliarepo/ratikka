@@ -31,8 +31,8 @@ export interface Valmet extends Vehicle {
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
   update(state?: VehicleState): void;
-  /** Is told where the eye is, or nothing while it is inside. */
-  look(eye?: T.Vector3): number;
+  /** Is told where the eye is, or nothing while it is inside, and how far it is out of the saloon, from 0 to 1. */
+  look(eye?: T.Vector3, outside?: number): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
