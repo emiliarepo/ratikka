@@ -14,6 +14,8 @@ export type Shoes='sneakers'|'boots'|'shoes'|'slippers'|'sandals'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
 export interface Look {
   eyesClosed?:boolean
+  /** A takeaway cup in a seated passenger’s right hand. */
+  cup?:boolean
   /** Years. */
   age:number
   /** 0 to 1 between two average body shapes. */
