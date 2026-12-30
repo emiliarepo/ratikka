@@ -113,9 +113,9 @@ export function streetLight(){
   }
 }
 
-/** A plain material of the street that takes the light too, where there is any. */
-export function lampLit(props:T.MeshStandardMaterialParameters={}){
-  const mat=new SheenMaterial(fitting)
+/** A plain material of the street that takes the light too, where there is any. `then` has the last word on it. */
+export function lampLit(props:T.MeshStandardMaterialParameters={},then?:(light:Light)=>void){
+  const mat=new SheenMaterial(then?light=>{fitting(light);then(light)}:fitting)
   mat.roughness=.72
   mat.setValues({vertexColors:true,side:T.DoubleSide,...props})
   return mat
