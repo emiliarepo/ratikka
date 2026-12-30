@@ -68,11 +68,12 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
 
-  /** A smooth look at the last picture that keeps its edges, in five reads. */
+  /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before, and with the
+   * usual -.5 stone and plaster lost a third of their grain that way. Below -.7 lines grow a rim. */
   const before=(at:V2)=>{
-    const p=at.mul(screen).toVar(),base=floor(p.sub(.5)).add(.5).toVar(),f=p.sub(base).toVar()
-    const w0=f.mul(f.mul(float(1).sub(f.mul(.5))).sub(.5)).toVar(),w3=f.mul(f).mul(f.sub(1)).mul(.5).toVar()
-    const w1=f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toVar(),w2=float(1).sub(w0).sub(w1).sub(w3).toVar(),w12=w1.add(w2).toVar()
+    const p=at.mul(screen).toVar(),base=floor(p.sub(.5)).add(.5).toVar(),f=p.sub(base).toVar(),g=f.oneMinus().toVar(),CRISP=-.65
+    const w0=f.mul(g).mul(g).mul(CRISP).toVar(),w3=f.mul(f).mul(g).mul(CRISP).toVar()
+    const w1=f.mul(f).mul(f.mul(CRISP+2).sub(CRISP+3)).add(1).toVar(),w2=float(1).sub(w0).sub(w1).sub(w3).toVar(),w12=w1.add(w2).toVar()
     const a=base.sub(1).div(screen).toVar(),b=base.add(w2.div(w12)).div(screen).toVar(),c=base.add(2).div(screen).toVar()
     const sum=vec3(0).toVar(),total=float(0).toVar()
     for(const [x,y,w] of [[b.x,b.y,w12.x.mul(w12.y)],[a.x,b.y,w0.x.mul(w12.y)],[c.x,b.y,w3.x.mul(w12.y)],[b.x,a.y,w12.x.mul(w0.y)],[b.x,c.y,w12.x.mul(w3.y)]] as const){
@@ -116,11 +117,11 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // Only colours that are still around here may stay.
-      const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(mix(1.35,.95,clamp(speed.div(12),0,1))).add(.002)
+      const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(1.35).add(.002)
       const off=old.sub(mean).toVar(),out=abs(off).div(wide).toVar(),beyond=max(out.x,max(out.y,out.z)).toVar()
       // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
-      const fresh=max(weight,0).mul(share).mul(share).mul(.1).add(clamp(speed.div(40),0,1).mul(.10)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
+      const fresh=max(weight,0).mul(share).mul(share).mul(.1).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
       now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
