@@ -189,6 +189,17 @@ test('from the street the ceiling lamps dazzle on Ultra, although the files load
     tram.update({night:1})
     assert.equal(tram.look(new Vector3(3,1.6,0))>4,wanted)
     assert.equal(tram.look(),1)
+    // A pane finds the driver in the group that it hangs in, and the windscreen from the code hangs apart on Ultra.
+    const {group,length}=tram.sections[0],screens:Object3D[]=[]
+    group.traverse(o=>{
+      // The leaves of the doors share their points with the windscreen.
+      if(!(o instanceof Mesh)||o.name!=='glass'||o.parent?.name.endsWith('leaf'))return
+      const {geometry}=o as Mesh<BufferGeometry>
+      geometry.computeBoundingBox()
+      if(geometry.boundingBox!.min.z<.9-length/2)screens.push(o)
+    })
+    assert.ok(screens.length,`step ${step}: no windscreen`)
+    assert.ok(screens.every(o=>o.parent?.userData.cabSeat),`step ${step}: nobody behind the windscreen`)
     tram.dispose()
   }
 })

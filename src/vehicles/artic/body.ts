@@ -104,7 +104,11 @@ export function* bodySteps(
   const street = !low && !classic && modelled() ? new THREE.Group() : undefined,
     out = street ? batch(street, finishes) : b,
     { box, rod } = out;
-  if (street) root.add(street);
+  if (street) {
+    // The windscreen looks for its driver in the group around it.
+    street.userData = root.userData;
+    root.add(street);
+  }
   const { lower: paint, belt, ends: white, dots } = palette;
   const tip = -section.length / 2,
     a = tip + (end ? 1.84 : 0.39),
