@@ -98,7 +98,8 @@ const clothes=(at:V3)=>{
   const ear=smoothstep(.079,.083,x).mul(smoothstep(.02,.04,abs(y.add(.012))).oneMinus()).mul(longHair.oneMinus())
   const crown=smoothstep(0,.012,y.sub(.066).add(z.mul(1.25))).mul(smoothstep(longHair.mul(-.05).sub(.15),longHair.mul(-.05).sub(.14),y)).mul(ear.oneMinus())
   const face=mix(skin.mul(mix(one,features,front)),mix(hair,vec3(.02,.014,.01),dark),max(crown,beard))
-  const bare=smoothstep(.1,.105,x).oneMinus().mul(smoothstep(-.205,-.195,y.add(z.sub(.1).mul(.2)))).toVar()
+  // The collar stands higher at the nape than under the chin.
+  const bare=smoothstep(.1,.105,x).oneMinus().mul(smoothstep(-.168,-.162,y.sub(z.sub(.1).mul(.5)))).toVar()
   return mix(mix(cloth,face,bare),skin,smoothstep(-.285,-.27,z).oneMinus().mul(smoothstep(-.45,-.4,y).oneMinus()))
 }
 
