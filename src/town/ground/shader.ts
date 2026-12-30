@@ -29,6 +29,7 @@ import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import {storm} from '../../render/storm.js'
+import {SPLASHED,steeped,waterline} from '../../render/waterline.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
 
@@ -1197,6 +1198,12 @@ export function createGround(u:GroundUniforms){
     })
     if(kind!=='edges')If(vegetation.and(wet.greaterThan(.01)).and(rocky.lessThan(.5)),()=>{
       albedo.assign(mix(albedo,swatch(float(4)).mul(patina.mul(.24).add(.82)),wet.mul(.72)))
+    })
+    // On Ultra the stones are soaked as far up as the waves reach, and overgrown where they always stand in the water.
+    if(initialLevel.deep)If(world.y.lessThan(SPLASHED).and(id.equal(5).not()).and(vegetation.not().or(rocky.greaterThan(.5))),()=>{
+      const marks=waterline(world),bare=one.sub(snow.mul(.85))
+      albedo.assign(mix(albedo,steeped(albedo,marks),bare))
+      wet.assign(max(wet.mul(.5),marks.wet.mul(bare).mul(.9)))
     })
     albedo.mulAssign(one.sub(wet.mul(.44)))
     If(high,()=>{

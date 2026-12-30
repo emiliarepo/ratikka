@@ -10,7 +10,9 @@ import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
 import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
+import {plates} from './pack.js'
 import {rainVeil} from './storm.js'
+import {wakeAt} from './wakes.js'
 import {blow,wind as air} from './wind.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
@@ -29,6 +31,8 @@ interface Around {
   keep:Keep
   protection:(at?:V2)=>F
   coast:(radius:number,at?:V2)=>Node<'vec4'>
+  /** How sheltered the water is, also where a current keeps the ice in pieces. */
+  drift:(at:V2)=>F
 }
 
 // A half-metre lattice at the eye, doubling its pitch as the shorter
@@ -47,7 +51,7 @@ function seaGrid(rings:readonly (readonly [count:number,pitch:number])[]=[[36,.5
 }
 
 /** One endless plane of water with the sky, the sun and the shore in it. */
-export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast,protection}:Around){
+export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast,drift,protection}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
   const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,horizon,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
@@ -96,19 +100,20 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const shallows=smoothstep(.008,.22,amount).mul(smoothstep(.22,.74,amount.div(max(.045,edge.r)))).toVar()
     const rime=noise(uv.mul(1.7)).mul(.38).add(noise(uv.mul(.36)).mul(.62)).toVar()
     // The outer belt breaks into individual floes before open water.
-    const freeze=float(0).toVar()
+    const freeze=float(0).toVar(),sheet=float(0).toVar()
     If(u.snow.greaterThan(0),()=>{
       const field=protection().add(noise(uv.mul(.036)).sub(.5).mul(.08)).toVar()
       const floes=noise(uv.mul(.17)).add(rime.mul(.23))
       const solid=smoothstep(ICE_COVER-.046,ICE_COVER,field)
+      sheet.assign(solid)
       const broken=smoothstep(.71,.81,floes).mul(smoothstep(.29,.44,field))
       freeze.assign(max(solid,broken))
     })
-    return {shelter,amount,cover,bedMix,shallows,rime,freeze}
+    return {shelter,amount,cover,bedMix,shallows,rime,freeze,sheet}
   }
   type Bank=ReturnType<typeof bankAt>
   /** Lets the bed show in shallow water. */
-  const overBed=(deep:Node<'vec3'>,fresnel:F,{uv,d,c,r,amount,bedMix,shallows,rime}:Pick<Bank,'amount'|'bedMix'|'shallows'|'rime'>&{uv:V2;d:F;c:F;r:V2})=>{
+  const overBed=(deep:Node<'vec3'>,fresnel:F,{uv,d,c,r,amount,bedMix,shallows,rime,light}:Pick<Bank,'amount'|'bedMix'|'shallows'|'rime'>&{uv:V2;d:F;c:F;r:V2;light?:Node<'vec3'>})=>{
     // A low beach shelves more slowly than a skerry. Looking along
     // the surface adds a longer path through the water above the bed.
     const metres=max(0,float(.62).sub(amount)).mul(8).toVar()
@@ -137,8 +142,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Suspended matter hides the bed quickly. In the first metre
     // the green light lasts a little longer than red or blue.
     const water=exp(vec3(-3.85,-3.36,-5.7).mul(path))
-    deep.assign(mix(deep,vec3(.047,.063,.021),smoothstep(.004,.14,amount)))
-    deep.assign(mix(deep,bottom,water.mul(shallows)))
+    // Only Ultra asks how much light falls on the bed. The other levels keep their look and their shader.
+    const lit=(paint:Node<'vec3'>)=>light?paint.mul(light):paint
+    deep.assign(mix(deep,lit(vec3(.047,.063,.021)),smoothstep(.004,.14,amount)))
+    deep.assign(mix(deep,lit(bottom),water.mul(shallows)))
     fresnel.mulAssign(one.sub(shallows.mul(c).mul(.85)))
     return {metres,chips}
   }
@@ -338,21 +345,55 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const gust=blow(p).toVar(),share=mix(gust.div(max(strength,.05)),paws(p),wide).toVar(),open=one.sub(freeze).mul(mix(1,.42,shelter)).toVar()
       return vec3(open,open.mul(mix(.35,1.25,share)),smoothstep(1.2,5.5,breeze(gust)).mul(mix(.25,1.3,share)).mul(one.sub(freeze))).toVar()
     }
+    /** A gale from the open sea raises its waves right up to a shore that faces it. Then only a bay with land on all sides stays quiet. */
+    const gale=smoothstep(6,12,breeze(strength))
+    const quiet=(p:V2)=>{
+      const least=min(min(drift(p.add(vec2(620,0))),drift(p.sub(vec2(620,0)))),min(drift(p.add(vec2(0,620))),drift(p.sub(vec2(0,620)))))
+      return mix(1,smoothstep(.12,.34,least),gale)
+    }
+    /** The share of the water that ice in pieces covers: in wide fields with open pools between them, and more the better a bay is sheltered. */
+    const packed=(p:V2)=>{
+      const fields=noise(p.mul(.0085)).mul(.65).add(noise(p.mul(.027).add(7)).mul(.35))
+      // Wind and current tear the field open along leads: long, dark and a few metres wide, with branches.
+      const bent=noise(p.mul(.013).add(3)).sub(.5).mul(.45).toVar(),tear=(x:F,wide:number)=>smoothstep(wide*.25,wide,x.sub(.5).abs())
+      const leads=tear(noise(p.mul(vec2(.0043,.0062)).add(bent)),.035).mul(tear(noise(turn(p,.6,.8).mul(vec2(.0105,.0066)).add(bent).add(11)),.022))
+      return smoothstep(.01,.13,drift(p)).mul(u.pack).mul(1.95).sub(fields.mul(1.25)).add(.08).clamp(0,.97).mul(leads)
+    }
     const moved=Fn(()=>{
       const p=flat.toVar(),d=length(vec3(p.x,0,p.y).sub(cameraPosition)).toVar(),pitch=max(.25,d.div(45)).toVar()
-      const shelter=smoothstep(.04,.51,coast(96,p).r),bank=smoothstep(.02,.4,coast(6,p).r).oneMinus()
-      const a=heights(p,shelter,min(1,u.snow.mul(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)))),smoothstep(15,70,d)).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
+      const shelter=smoothstep(.04,.51,coast(96,p).r).mul(quiet(p)),bank=smoothstep(.02,.4,coast(6,p).r).oneMinus()
+      const a=heights(p,shelter,u.snow.mul(max(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)),packed(p).mul(.8))),smoothstep(15,70,d)).mul(mix(mix(.3,.7,gale),1,bank)).toVar(),sum=vec3(0).toVar()
       for(const i of [0,1])sum.addAssign((read(p,i,i).level(log2(pitch.mul(256/SQUARES[i])).max(0)) as unknown as Node<'vec4'>).xyz.mul(i?a.y:a.x))
+      sum.y.addAssign(wakeAt(p,pitch.mul(1.4)).height)
       return sum
     })().toVar()
-    const vRest=varying(flat),vUp=varying(moved.y)
+    const vQuiet=varying(quiet(flat)),vRest=varying(flat),vUp=varying(moved.y)
     const colour=Fn(()=>{
       const eye=cameraPosition.sub(surface).toVar(),d=length(eye).toVar(),v=eye.div(d).toVar(),p=vRest.toVar()
       const uv=turn(p,.84,-.544).toVar(),phase=u.t.mul(wind.mul(.73).add(.35)).toVar()
       const [big,middle,small]=[0,1,2].map(i=>(read(p,i,i+3) as unknown as Node<'vec4'>).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
       const foams=vec3((read(p,0,0) as unknown as Node<'vec4'>).a,(read(p,1,1) as unknown as Node<'vec4'>).a,(read(p,2,2) as unknown as Node<'vec4'>).a).toVar()
-      const {shelter,amount,bedMix,shallows,rime,freeze}=bankAt(uv)
-      const a=heights(p,shelter,freeze.mul(.96),smoothstep(15,70,d))
+      const {shelter,amount,bedMix,shallows,rime,sheet}=bankAt(uv)
+      shelter.mulAssign(vQuiet)
+      // A gale stirs the bottom up until nothing of it shows.
+      shallows.mulAssign(gale.mul(-.6).add(1))
+      // Ice in pieces, which the wind moves along slowly, and a shelf of it that is frozen to every bank.
+      const freeze=float(0).toVar(),pack=float(0).toVar(),ice=vec3(0).toVar(),slush=float(0).toVar(),edge=float(0).toVar(),pixel=length(vec2(length(p.dFdx()),length(p.dFdy()))).toVar()
+      If(u.snow.greaterThan(0),()=>{
+        freeze.assign(max(sheet,smoothstep(.1,.17,coast(9).r.add(rime.sub(.5).mul(.16)))))
+        pack.assign(packed(p).mul(freeze.oneMinus()))
+        If(pack.greaterThan(.01),()=>{
+          const at=p.sub(air.way.mul(u.t.mul(.035))).add(vec2(rime,noise(uv.mul(1.3))).sub(.5).mul(.9)).toVar(),{cover,white,rim,slush:grey}=plates(at,pack,pixel)
+          ice.assign(vec3(cover,white,rim))
+          // Below the near edge of a plate one sees its side, a hand thick.
+          If(d.lessThan(90),()=>{
+            const away=v.xz.negate().div(max(length(v.xz),1e-4)).mul(min(length(v.xz).div(max(v.y,.02)).mul(.11),.7))
+            edge.assign(plates(at.add(away),pack,pixel).cover.sub(cover).clamp(0,1).mul(smoothstep(50,90,d).oneMinus()))
+          })
+          slush.assign(grey)
+        })
+      })
+      const a=heights(p,shelter,max(freeze.mul(.96),pack.mul(.8)),smoothstep(15,70,d))
       // The squares repeat, and from a bridge one sees twenty of them in a row. Patches of a second sea, turned and longer, lie between them.
       const other=smoothstep(.36,.64,noise(p.mul(.0137).add(.37))).mul(smoothstep(35,120,d)).toVar(),same=sqrt(one.sub(other)).toVar(),apart=sqrt(other).toVar()
       for(const [i,w] of [[0,big],[1,middle]] as const){
@@ -362,7 +403,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
-      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).toVar()
+      const wake=wakeAt(p,pixel),stirred=wake.still
+      a.yz.mulAssign(one.sub(stirred))
+      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
@@ -383,7 +426,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const above=cloudsOver(u,ref,plain).toVar()
       // Close by the edge of a cloud would lie on the water like a map.
       If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
-      above.assign(mix(vec4(plain,1),above,mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d))))
+      // Seen from above, water shows the depth and hardly a single cloud. A closed deck has no edges to show.
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -429,20 +473,22 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(1.7,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).toVar(),wash=float(0).toVar()
+      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
-        const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime})
-        wash.assign(smoothstep(.55,1,sin(metres.mul(4.8).add(u.t.mul(1.7)).add(rime.mul(5)).add(up.mul(2)))).mul(smoothstep(.16,.56,amount)).mul(smoothstep(.21,.64,chips)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
+        const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})
+        wash.assign(smoothstep(.1,1,sin(metres.mul(3.4).add(u.t.mul(1.5)).add(rime.mul(4)).add(noise(uv.mul(.13)).mul(9)).add(up.mul(2)))).mul(smoothstep(.2,.62,amount)).mul(chips.mul(.5).add(.6)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
       })
       const col=mix(deep,sky,fresnel).toVar()
       // The path of the sun: every face that sends it here.
       const beam=max(u.open.sub(u.shaded),0).mul(Math.PI).div(max(sunDir.y,.06)).toVar()
+      // Far out it is made of single faces too. A sharper look at the ripples takes them out of the mean, so the path falls apart at its sides and near its end.
+      const crisp=((read(p,1,4) as unknown as {bias(n:F):Node<'vec4'>}).bias(float(-2)).xy.sub(middle.xy)).mul(a.y).mul(1.35).toVar(),facets=s.add(crisp).toVar()
       const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).toVar()
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(facets).toVar(),wide=rough.mul(.5).add(.0006).toVar()
         const share=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y)).mul(2*Math.PI)).div(half.y.pow(4))
         return share.mul(pow(one.sub(clamp(dot(half,v),0,1)),5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(9)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(9).mul(.62)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(9)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
@@ -450,19 +496,51 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
         col.addAssign((flaresOnWater as unknown as (at:Node<'vec3'>,eye:Node<'vec3'>,ripple:V2,away:F)=>Node<'vec3'>)(surface,v,s.negate(),d).mul(fresnel.mul(.8).add(.12)).mul(one.sub(freeze.mul(.5))))
       })
       // Foam is born where a crest breaks, stays in the water behind it and falls apart.
-      const lace=noise(uv.mul(3.1).add(s.mul(2))).mul(.6).add(noise(uv.mul(11)).mul(.4)).toVar(),close=smoothstep(30,160,d).oneMinus()
+      const close=smoothstep(30,160,d).oneMinus(),lace=noise(uv.mul(3.1).add(s.mul(2))).mul(.6).add(noise(uv.mul(11)).mul(.4)).toVar()
+      // Foam is a net with holes of all sizes, also where it is thick.
+      const net=noise(uv.mul(1.2).add(s)).mul(.3).add(lace.mul(.5)).add(noise(uv.mul(23)).mul(.2)).sub(.5).mul(1.9).add(.5).toVar()
+      const netted=(thick:F)=>smoothstep(net.sub(.06),net.add(.5),thick).mul(smoothstep(.04,.24,thick)) as F
       const born=foams.x.mul(a.x).add(foams.y.mul(a.y).mul(smoothstep(-.1,.5,up))).add(foams.z.mul(.35).mul(a.z)).clamp(0,1).toVar()
-      const white=mix(born,smoothstep(lace.mul(.75),lace.mul(.75).add(.6),born.pow(.6).mul(1.1)),close).mul(.86).toVar()
+      // A gale combs old foam into long threads along the wind. From afar only their mean is left.
+      const combed=smoothstep(9.5,16,breeze(strength)).mul(a.x).toVar()
+      If(combed.greaterThan(.01),()=>{
+        const q=turnBy(p,air.way).sub(vec2(u.t.mul(.4),0)).toVar(),bent=noise(q.mul(vec2(.011,.034))).sub(.5).toVar()
+        const threads=noise(vec2(q.x.mul(.021),q.y.mul(.37).add(bent.mul(5)))).mul(.7).add(noise(vec2(q.x.mul(.063),q.y.mul(.93).add(bent.mul(9)))).mul(.3))
+        const fields=smoothstep(.35,.7,noise(q.mul(vec2(.0061,.017)).add(5)))
+        born.assign(max(born,mix(smoothstep(.56,.82,threads),.13,smoothstep(.5,2,pixel)).mul(fields).mul(combed).mul(.36)))
+      })
+      born.assign(max(born,wake.foam))
+      // The waves of a gale break in rows before the shore and run up it.
+      const shoal=smoothstep(.02,.3,coast(12).r).mul(gale).mul(shelter.oneMinus()).toVar()
+      If(shoal.greaterThan(.01),()=>{
+        const row=sin(coast(12).r.mul(17).sub(u.t.mul(1.15)).add(noise(p.mul(.045)).mul(11)))
+        born.assign(max(born,smoothstep(-.1,.9,row.add(up.mul(.5))).mul(shoal).mul(.95)))
+      })
+      const white=mix(born,netted(born),close).mul(.9).toVar()
       // Along stone and piles a thin line of it comes and goes with the waves, and pale scum gathers where the water stands.
-      const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
+      const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)).add(wake.height.abs().mul(2.4)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
       const contact=smoothstep(swash.add(scum),swash.add(scum).mul(.25),gap.add(lace.sub(.5).mul(.42))).mul(smoothstep(.25,.6,lace.add(scum.mul(.5)))).mul(smoothstep(45,90,d).oneMinus()).toVar()
-      col.assign(mix(col,light.mul(vec3(.74,.77,.75)),max(white,max(wash.mul(.6),contact.mul(.72))).mul(one.sub(freeze))))
+      const froth=max(white,max(netted(wash.mul(.8)).mul(.7),contact.mul(.72))).toVar()
+      col.assign(mix(col,light.mul(mix(vec3(.4,.52,.53),vec3(.76,.79,.77),smoothstep(.1,.7,froth))).mul(lace.mul(.45).add(.76)),froth.mul(one.sub(max(freeze,pack)))))
+      If(pack.greaterThan(.01),()=>{
+        // Slush is water with ice in it: grey, and dull. A plate has snow on it, some wet and grey, and a pale rim where it rubs against the others.
+        const lit=mix(u.shaded,u.open,sunny).toVar(),speckled=rime.sub(.5).mul(.22).add(noise(uv.mul(7)).sub(.5).mul(.16)).add(1)
+        col.assign(mix(col,vec3(.2,.235,.26).mul(lit),slush.mul(.5)))
+        const snowy=mix(vec3(.33,.375,.42),vec3(.72,.75,.79),smoothstep(.12,.6,ice.y)).mul(speckled).add(ice.z.mul(vec3(.13,.13,.12)))
+        col.assign(mix(col,vec3(.21,.31,.36).mul(lit),edge.mul(.9)))
+        col.assign(mix(col,snowy.mul(lit).add(sky.mul(fresnel).mul(.12)),ice.x))
+      })
       If(freeze.greaterThan(0),()=>{frozen(col,{uv,d,sky,shade,fresnel,rime,freeze})})
       inAir(col,v,d)
       return vec4(col,1)
     })()
     // The plane lies on its side: its own third axis points up, and its second one to the north.
-    return {colour,place:positionLocal.add(vec3(moved.x,moved.z.negate(),moved.y))}
+    /** How high the long waves lift something at `p` that is this many metres long. */
+    const lift=(at:V2,size:number)=>{
+      const p=at.toVar(),shelter=smoothstep(.04,.51,coast(96,p).r).mul(quiet(p)),up=(i:number)=>(read(p,i,i).level(float(Math.max(0,Math.log2(size/2*256/SQUARES[i])))) as unknown as Node<'vec4'>).y
+      return up(0).mul(mix(1,.42,shelter)).add(up(1).mul(.6)).mul(one.sub(u.snow)) as F
+    }
+    return {colour,lift,place:positionLocal.add(vec3(moved.x,moved.z.negate(),moved.y))}
   }
 
   const material=new MeshBasicNodeMaterial()
@@ -493,5 +571,5 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     mirrorMetres.value.set(a,b,c,p[14])
     if(half)mirrorMetres.value.set(a/2,b/2,(c-1)/2,p[14]/2)
   }
-  return {water,swells,clearSea,mirrorClip,follow,gridStep:relief?4:200}
+  return {water,swells,lift:open?.lift,clearSea,mirrorClip,follow,gridStep:relief?4:200}
 }

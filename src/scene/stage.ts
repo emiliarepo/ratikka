@@ -765,7 +765,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.stories=stories
   let storyRoute:string|undefined
   const scenes=createScenes(city.ground,sound)
-  const marine=createMarine(boats)
+  const marine=createMarine(boats,sky.lift)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky):undefined

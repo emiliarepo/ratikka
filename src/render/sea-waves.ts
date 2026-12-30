@@ -29,7 +29,10 @@ const SWELL=.06,ROLL=31
 /** Seconds after which all waves stand as they did. */
 const AGAIN=2048
 /** Seconds that foam stays. */
-const LASTS=[7,2.4,.5] as const
+const LASTS=[3,1.6,.5] as const
+/** A crest of each square breaks where the water is squeezed together to less than this share of its room. By the spectrum about a hundredth
+ * of the sea is white in a wind of 10 m/s, and a tenth in one of 15. */
+const BREAKS=[.785,.61,.52] as const
 /** Metres a second for a `strength` of the one wind of the city. */
 export const breeze=(strength:F)=>strength.mul(8.2).add(1).min(17) as unknown as F
 
@@ -124,7 +127,7 @@ export function createWaves(){
     const one=cells.element(cell.add(z.mul(uint(N*N*2)))).toVar(),two=cells.element(cell.add(z.mul(uint(N*N*2)).add(uint(N*N)))).toVar()
     const east=two.z.add(1).toVar(),south=two.w.add(1).toVar(),room=east.mul(south).sub(one.w.mul(one.w)).toVar(),slope=two.xy.div(max(vec2(east,south),.35)).toVar()
     // A crest breaks where the water runs together. Only a fresh wind drives them so far.
-    const breaks=smoothstep(0,.2,mix(pick([.5,.3,.1],layer),pick([.87,.76,.5],layer),smoothstep(6,16,speed)).sub(room)).mul(smoothstep(6,8.5,speed))
+    const breaks=smoothstep(0,.09,pick(BREAKS,layer).sub(room)).mul(smoothstep(6,8.5,speed))
     const old=foam.element(cell.add(z.mul(uint(N*N)))),white=max(old.mul(exp(dt.negate().div(pick(LASTS,layer)))),breaks).toVar()
     old.assign(white)
     const push=vec4(one.x,one.z,one.y,white).toVar(),lean=vec4(slope,slope.mul(slope)).toVar()

@@ -69,10 +69,11 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
         .add(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02)).toVar()
       const eyeward=normalize(vec3(vFlat.x.negate(),vEye,vFlat.y.negate())).toVar(),lampward=normalize(vec3(vWay.x.mul(vWay.z).sub(vFlat.x),vLamp.x,vWay.y.mul(vWay.z).sub(vFlat.y))).toVar()
       const half=eyeward.add(lampward).toVar(),off=half.xz.div(max(half.y,.01)).add(s).toVar(),fresnel=eyeward.dot(normalize(half)).clamp(0,1).oneMinus().pow(5).mul(.98).add(.02)
-      const share=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).mul(float(.0035).div(sqrt(wide.x.mul(wide.y))).min(.8))
+      const share=exp(off.mul(off).div(wide).mul(-.75).dot(vec2(1))).mul(float(.0035).div(sqrt(wide.x.mul(wide.y))).min(.8))
       // The strip ends where this reaches zero.
       const reach=max(rough.mul(.7).mul(vEye.add(vLamp.x.mul(d).div(left))),pixel.mul(d)),tilt=vLamp.x.div(left).sub(vEye.div(d)).mul(.5).div(rough),across=side.div(reach)
-      const border=exp(across.mul(across).mul(.55).add(tilt.mul(tilt).mul(.35)).negate()).sub(.03).max(0)
+      // The waves break its sides. Towards the eye it gets thin, and only the steepest faces still send a glint.
+      const frayed=across.add(s.dot(vec2(vWay.y.negate(),vWay.x)).mul(5)).div(exp(tilt.mul(tilt).mul(-.07)).max(.35)).toVar(),border=exp(frayed.mul(frayed).mul(.33).add(tilt.mul(tilt).mul(.13)).negate()).sub(.045).max(0)
       const light=share.mul(fresnel.mul(1.6).add(.09)).mul(border).mul(vLamp.y)
       return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(light.mul(night).mul(clear).mul(u.snow.oneMinus()).mul(2.1).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
     }
