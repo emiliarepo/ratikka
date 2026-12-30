@@ -27,7 +27,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   maps:{sun:TextureNode;distantSun:TextureNode},cover?:Cover){
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
-  const toWorld=matrix(),low=number()
+  const toWorld=matrix(),low=number(),steam=sky.steam
   const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky
   const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
 
@@ -64,6 +64,12 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
         // None drifts into a station hall by the sea.
         if(cover)thick.mulAssign(cover.open(p))
       })
+      // Warm asphalt smokes after a downpour: thin wisps that rise from the street and are gone above the heads.
+      If(steam.greaterThan(0),()=>{
+        const wisps=clouds.grain(p.mul(vec3(.071,.045,.071)).sub(vec3(cloudPhase.mul(.012),cloudPhase.mul(.05),cloudPhase.mul(.005))))
+        thick.addAssign(steam.mul(.05).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2))).div(-1.7))).mul(smoothstep(.47,.72,wisps)))
+        if(cover)thick.mulAssign(cover.open(p))
+      })
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()
       const glow=mix(airTint,sunlight,haze.mul(lit)).mul(lost).toVar()
       glow.addAssign(sunlight.mul(lit).mul(span).mul(near.mul(exp(mid.div(-31))).div(31).add(far.mul(exp(mid.div(-190))).div(190))))
@@ -81,7 +87,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
     const early=lowSun.value*(1-night.value)
     low.value=(.031-.021*sky.snow.value)*mist.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
-    if(u.scattering.value<=0&&low.value<=0)return false
+    if(u.scattering.value<=0&&low.value<=0&&steam.value<=0)return false
     toWorld.value.copy(camera.matrixWorld)
     display.compute(walk)
     return true

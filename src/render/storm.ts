@@ -1,7 +1,9 @@
-import {Vector4} from 'three'
+import {LinearFilter,RepeatWrapping,Vector4} from 'three'
 import type {Node} from 'three/webgpu'
-import {If,Loop,abs,acos,cameraPosition,clamp,dot,exp,float,length,max,min,mix,normalize,positionWorld,renderGroup,select,smoothstep,step,uniformArray,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,abs,acos,cameraPosition,clamp,dot,equirectDirection,equirectUV,exp,float,length,max,min,mix,normalize,positionWorld,renderGroup,select,smoothstep,step,texture,uniformArray,vec2,vec3,vec4} from 'three/tsl'
+import type {Display} from './gpu/display.js'
 import {number,pair} from './gpu/nodes.js'
+import {Pass,passPicture,place} from './gpu/passes.js'
 import type {SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -158,6 +160,29 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
     return out
   }
 }
-export type StormSky=ReturnType<typeof createStormSky>
+export type StormSky=(d:V3)=>V4
 /** For the pattern of lumps, which repeats after so many metres. */
 export const REPEATS=12000
+
+/** Texels of the picture of the storm that the sea, wet ground, panes and, below High, the sky itself read. */
+const ACROSS=768
+/** The same storm in a small picture of all directions, for everything that needs no more. */
+export function createStormMap(display:Display,look:StormSky){
+  const map=passPicture({minFilter:LinearFilter,wrapS:RepeatWrapping}),draw=new Pass('Storm all around',Fn(()=>look(equirectDirection(place) as unknown as V3))())
+  map.setSize(ACROSS,ACROSS/2)
+  let turn=0,drawn=false
+  return {
+    look:(d:V3)=>{const uv=equirectUV(d);return texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(float(0)) as unknown as V4},
+    /** Every other picture, and every one while something shines in it. Once before the first storm too, so that none waits for the shader. */
+    update(){
+      const lit=places.some(({w})=>w>0)
+      if(drawn&&(!storm.on.value||!lit&&turn++%2))return
+      drawn=true
+      const target=display.getRenderTarget()
+      try{draw.draw(display,map)}
+      finally{display.setRenderTarget(target)}
+    },
+    dispose(){map.dispose();draw.dispose()},
+  }
+}
+export type StormMap=ReturnType<typeof createStormMap>

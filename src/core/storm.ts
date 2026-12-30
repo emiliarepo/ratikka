@@ -33,3 +33,5 @@ export interface Gloom {
   /** How warm ground smokes in the sun after it, from 0 to 1. */
   steam:number
 }
+/** All of it at once: what the town knows, and what the light of the street gets. */
+export interface StormNow extends Storm,Gloom {}

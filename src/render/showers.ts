@@ -10,6 +10,8 @@ import type {Cover} from './optics/cover.js'
 import {lampAir} from './lamplight.js'
 import type {Sky,SkyTime} from './weather.js'
 import {falling} from './wetness.js'
+import {behindAt,storm} from './storm.js'
+import {stormy} from './sky.js'
 
 /** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
 const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
@@ -17,8 +19,14 @@ const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
 const NEAR=30,WIDE=84
 /** Seconds for which the eye holds a drop, and a flake. */
 const HELD=.028,FLAKE=.007
+/** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
+const DROPS=90,WALL=400
 /** Metres a second of a strong wind between houses, and which way it blows. */
 const GALE=5.2,WAY=[.91,-.41] as const
+
+/** Which way it blows, from 0 to 1 the way of a thunderstorm, and how hard that pours. Whoever has a storm writes it here in every frame. */
+export const blows={x:WAY[0] as number,z:WAY[1] as number,pour:0}
+export const calmAgain=()=>Object.assign(blows,{x:WAY[0],z:WAY[1],pour:0})
 
 /** The wind a drop feels, in gusts of some seconds. */
 export function gustAt(time:number,wind:number){
@@ -53,7 +61,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=FEW
-  const lampShare=number(),mapped=number(),sunk=number(),tm=number(),flakes=number(),night=number(),roof=number(),blown=pair(),wind=pair(),carry=triple(),high=sky?.u.high??number(),under=sky?.u.cover??number()
+  const lampShare=number(),mapped=number(),sunk=number(),pour=number(),tm=number(),flakes=number(),night=number(),roof=number(),blown=pair(),wind=pair(),carry=triple(),high=sky?.u.high??number(),under=sky?.u.cover??number()
   const rooms=dryRooms(),dry=number()
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const floors=list(rooms.a),ways=list(rooms.b)
@@ -68,7 +76,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   mat.vertexNode=Fn(()=>{
     // Few drops are large. Those fall fast, and small ones drift with every gust.
-    const heavy=seed.w.mul(seed.w).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
+    const heavy=mix(seed.w.mul(seed.w),seed.w.sqrt(),pour).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
     const p=(phone?seed.xyz.mul(box.div(mix(NEAR,WIDE,wide))):seed.xyz).add(vec3(blown.x.mul(light),fall.negate().mul(tm),blown.y.mul(light))).toVar()
     p.xz.addAssign(flakes.mul(.53).mul(vec2(sin(seed.y.add(tm.mul(.78))),cos(seed.z.add(tm)))))
     p.assign(mod(p.sub(cameraPosition).add(half),box).sub(half))
@@ -97,6 +105,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
           If(abs(along).lessThan(1).and(aside.lessThan(way.w)).and(up.greaterThan(-.5)).and(up.lessThan(floor.w)),()=>{alpha.assign(0);Break()})
         })
       }
+      // The rain of a storm ends at a line in the street, which comes closer.
+      if(!phone&&stormy())alpha.mulAssign(mix(1,smoothstep(DROPS,DROPS+60,behindAt(at.xz.sub(cameraPosition.xz))).mul(.12).add(smoothstep(WALL,WALL+40,behindAt(at.xz.sub(cameraPosition.xz))).mul(.88)),storm.on))
       // The halls that people walk into are dry on every device, also where no map of roofs is drawn.
       if(shelter){
         const d=at.xz.sub(vec2(shelter.x,shelter.z)).toVar()
@@ -175,7 +185,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   function drift(time:number,strength:number,eye?:T.Camera){
     const dt=time-last,gust=gustAt(time,strength)
     last=time
-    wind.value.set(WAY[0]*gust,WAY[1]*gust)
+    wind.value.set(blows.x*gust,blows.z*gust)
     const flows=dt>0&&dt<.5
     if(flows)blown.value.set((blown.value.x+wind.value.x*dt)%8192,(blown.value.y+wind.value.y*dt)%8192)
     if(!eye)return
@@ -204,6 +214,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       rain.material=apart&&above?above:mat
     }
     sunk.value=ctx.below??0
+    pour.value=blows.pour
     lampShare.value=quality<2&&!phone?0:ctx.night*.9
     drift(ctx.time,ctx.wind??.6,eye)
     // Seconds of the day are too coarse for a card. Whoever sees the drops jump once in an hour has good eyes.
