@@ -1,6 +1,6 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {ceiling,heater,moulded,moulding,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
+import {ceiling,heater,moulded,moulding,scratched,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -264,8 +264,9 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
-    matt.assign(.24)
-    shine.assign(handled(mirrored(.11),foot).mul(rgb).mul(brushing).mul(vec3(1,.96,.9)))
+    matt.assign(valmet.mul(.3).add(.24))
+    // The sheets of the old tram are dull, and thirty years have scratched them.
+    shine.assign(handled(mirrored(valmet.mul(.15).add(.11)),foot).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
   }).Else(()=>{
     const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor(),foot).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(windows.y.sub(.03))).and(abs(normalLocal.y).lessThan(.1)),()=>{
@@ -274,7 +275,7 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
     // Between its lamps the ceiling is a light grey, so that their edges show.
     tone.assign(side.mul(mix(1,artic.mul(-.25).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
-    shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.75).add(1)),smooth)))
+    shine.assign(mirrored(mix(.2,valmet.mul(.3).add(.008),smooth),undefined,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.75).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
