@@ -8,7 +8,7 @@ import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {falling,rainfall} from '../wetness.js'
-import {carMotion,type MovingCar,type RoadBody} from './velocity.js'
+import {carMotion,type MovingCar,type Passer,type RoadBody} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -20,7 +20,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean}
 
@@ -383,7 +383,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     projection.copy(camera.projectionMatrix)
     previousView.copy(orientation)
     u.smear.value=on&&blur&&!cut&&!ctx.tracking&&travel>dt*dt?Math.min(1,SHUTTER/dt):0
-    u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road,ctx.tram)
+    u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road,ctx.tram,ctx.people)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)

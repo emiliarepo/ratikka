@@ -8,16 +8,24 @@ type Section={group:Object3D,length:number}
 export type MovingCar={train:{sections:readonly Section[],halfWidth:number},dist:number,entry:{uid:string}}
 
 type Kind='car'|'van'|'lorry'|'artic'|'bus'
+/** Somebody on foot or on a bicycle. Riders move with their tram. */
+export type Passer={id:number;x:number;y:number;z:number;pose?:string;aboard?:boolean}
 export type RoadBody={id:number;type?:Kind;x:number;y:number;z:number;yaw:number;pitch?:number;d:number}
 // Half length, half width and top of the moving body in metres. Stay below
 // the bus destination board. A bent lorry uses the heading of the trailer.
-const bounds:Record<Kind,readonly [number,number,number]>={
+type Size=readonly [number,number,number]
+const bounds:Record<Kind,Size>={
   car:[2.4,.96,1.65],van:[2.65,1.04,2.6],bus:[6,1.3,2.4],lorry:[4.8,1.3,3.8],artic:[8.2,1.3,3.8]
 }
 
-// The own tram, one that passes it and the traffic around. No extra colour attachment on
+/** Of a person with an umbrella, and of a bicycle. */
+const WALK:Size=[.45,.5,2.3],CYCLE:Size=[1,.45,2.1]
+
+// The own tram, one that passes it, the traffic around and the people close by. No extra colour attachment on
 // the city render, and no velocity pass over the buildings or the street.
-const LIMIT=16,ROWS=5
+const LIMIT=20,ROWS=5
+/** Metres within which a person has a box. Farther off, a step moves them by a point or two of the picture. */
+const CLOSE=14
 /** Metres above the rail that belong to a tram. The display above its side windows moves with it. */
 const ROOF=3.9
 export function carMotion(){
@@ -27,6 +35,7 @@ export function carMotion(){
   const previous=new WeakMap<Object3D,{at:Vector3,turn:Quaternion,frame:number,uid:string}>()
   const angles=new Euler(),turn=new Quaternion(),was=new Quaternion(),spot=new Vector3()
   let road=new Map<number,RoadBody>(),spare=new Map<number,RoadBody>()
+  let seen=new Map<number,Vector3>()
   /** `delta` leads back to where the body was, and `before` is how it was turned there. */
   function box(camera:PerspectiveCamera,position:Vector3,quaternion:Quaternion,before:Quaternion,half:number,width:number,top:number,dt:number){
     if(dt<=0||delta.lengthSq()<1e-7||delta.lengthSq()>(60*dt)**2||count.value>=LIMIT)return
@@ -48,10 +57,14 @@ export function carMotion(){
   }
   let frame=0
   /** `own` is the tram that the player drives or rides. */
-  function update(camera:PerspectiveCamera,cars:readonly MovingCar[]|undefined,dt:number,users?:readonly RoadBody[],own?:MovingCar['train']){
+  function update(camera:PerspectiveCamera,cars:readonly MovingCar[]|undefined,dt:number,users?:readonly RoadBody[],own?:MovingCar['train'],people?:readonly Passer[]){
     frame++
     count.value=0
-    if(!cars?.length&&!users?.length&&!own){road.clear();return}
+    if(!cars?.length&&!users?.length&&!own&&!people?.length){
+      road.clear()
+      seen.clear()
+      return
+    }
     rotation.setFromMatrix4(camera.matrixWorldInverse)
     const near=(cars??[]).filter(car=>car.dist<=100**2)
     for(const {train,entry} of own?[{train:own,entry:{uid:''}},...near]:near){
@@ -86,6 +99,18 @@ export function carMotion(){
     const old=road
     road=spare
     spare=old
+    const {x,z}=camera.position,gap=(a:Passer)=>(a.x-x)**2+(a.z-z)**2,met=seen
+    seen=new Map()
+    for(const a of (people??[]).filter(a=>!a.aboard&&gap(a)<CLOSE**2).sort((a,b)=>gap(a)-gap(b))){
+      const last=met.get(a.id)
+      spot.set(a.x,a.y,a.z)
+      seen.set(a.id,spot.clone())
+      if(!last)continue
+      delta.subVectors(last,spot)
+      // They go where they look, and arms and legs swing too fast for any table.
+      turn.setFromEuler(angles.set(0,Math.atan2(delta.x,delta.z),0,'YXZ'))
+      box(camera,spot,turn,turn,...a.pose==='cycle'?CYCLE:WALK,dt)
+    }
   }
   // The current depth supplies the surface. Keep foreground posts and the
   // pavement out of the moving box, including when a tram climbs a hill.

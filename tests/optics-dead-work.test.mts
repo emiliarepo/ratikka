@@ -450,3 +450,17 @@ test('road motion tracks each passing body across changes of order and drops sta
     assert.equal(count.value,0)
   }
 })
+
+test('whoever walks close by keeps their past, but not those far off, standing or on board',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  const people=(step:number)=>[{id:1,x:9,y:0,z:-9},{id:2,x:step,y:0,z:-6,pose:'cycle'},{id:3,x:0,y:0,z:-3-step},{id:4,x:step,y:0,z:-30},{id:5,x:step,y:0,z:-4,aboard:true}]
+  const see=(step:number,dt=1/60)=>{update(camera,[],dt,[],undefined,people(step));return count.value}
+  assert.equal(see(0),0)
+  assert.equal(see(.05),2)
+  // The nearest comes first, and each looks where they go.
+  assert.deepEqual([rows[3].z,rows[8].x].map(v=>Math.round(v*1000)/1000),[.05,-.05])
+  assert.ok(Math.abs(Math.abs(rows[1].z)-1)<1e-6&&Math.abs(Math.abs(rows[6].x)-1)<1e-6&&rows[5].w>rows[0].w)
+  update(camera,[],1/60,[],undefined,[])
+  assert.equal(see(.1),0)
+})
