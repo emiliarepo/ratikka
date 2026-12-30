@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {Color,CustomToneMapping,FogExp2,Object3D,PerspectiveCamera,Scene,Vector3} from 'three'
 import {float} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {clearAir} from '../web/render/sky.js'
 import {openSky} from '../web/render/gpu/lit.js'
-import {levels} from '../web/render/levels.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {streetSky} from '../web/render/street-sky.js'
@@ -342,6 +342,29 @@ test('only what falls from the sky closes the clouds',()=>{
   assert.equal(deck({weather:'rain'}),1)
   // The street is still wet after the rain, under an open sky.
   assert.equal(deck({weather:'clouds',wet:1}),0)
+})
+
+test('beside a window on Ultra the bars of a railing streak into a veil, and the street ahead of the cab stays sharp',()=>{
+  const before=levels.indexOf(initialLevel)
+  try{
+    for(const [level,front,hz,share] of [[5,false,60,1],[5,false,30,.5],[5,true,60,0],[4,false,60,0]] as const){
+      startGraphics(level)
+      const eye=new PerspectiveCamera(),glass=cinemaUniforms(),cinema=createCinema(sky,glass),car=new Object3D()
+      let tick=0
+      const frame=(speed:number)=>{
+        eye.position.x-=speed/hz
+        eye.updateMatrixWorld()
+        const {x,y,z}=eye.position
+        cinema.update({time:++tick/hz,night:1,weather:'clear',cabin:{x,y,z,tx:-1,tz:0,along:0,front,car}},eye,true,true)
+      }
+      frame(0)
+      frame(0)
+      assert.equal(glass.beside.value,0,'nothing streaks at a stop')
+      frame(12.5)
+      assert.ok(Math.abs(glass.beside.value-share)<1e-9,`${glass.beside.value} of a picture on step ${level} at ${hz} Hz`)
+      assert.equal(glass.smear.value>0,!share,'one of both at a time')
+    }
+  }finally{startGraphics(before)}
 })
 
 test('the shutter closes at rest and discards the previous view after a cut',()=>{
