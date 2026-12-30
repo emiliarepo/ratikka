@@ -59,9 +59,12 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
   const people=createPeople(group,pool.part,glide,light),luggage=cases(pool)
   const colors=[0xba5336,0x366779,0x494257,0xc0995b,0x667759]
   const shadows=contacts(group,192),shadowOwners:number[]=[]
+  /** Suitcases that roll now, for the ears. */
+  const rolling:{id:number;x:number;y:number;z:number;speed:number}[]=[]
   let away=true,lastClock=NaN,stepTick=0
   for(const mesh of group.children)mesh.castShadow=false
   function update(ctx:Frame,eye:Position,ahead?:Position,frustum?:Frustum){
+    if(!glide||(stepTick&1)===0)rolling.length=0
     group.visible=!!data?.pads?.length&&outside(eye)<REACH&&(!frustum||frustum.intersectsBox(yardBox))
     if(!group.visible){away=true;lastClock=NaN;return}
     const time=ctx.clock??ctx.time??0,hour=ctx.hour??12,level=demand(hour)*share,season=ctx.season??'summer'
@@ -96,6 +99,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
         if(clear(terminus,u,v)&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
           luggage(transform(null,x,a.y,z,0,a.yaw,0,1,1,1,scratch),colors[seed(a.id)%colors.length])
           a.hands=holding
+          if(raw.speed>.3)rolling.push({id:a.id,x,y:a.y,z,speed:raw.speed})
         }
       }
       a.lamps=.3
@@ -120,5 +124,5 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
     people.dispose()
     pool.dispose()
   }
-  return {group,update,dispose,get people(){return flow.people}}
+  return {group,update,dispose,rolling,get people(){return flow.people}}
 }

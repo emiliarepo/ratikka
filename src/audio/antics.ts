@@ -1,17 +1,10 @@
 import type {Hit} from './engine/dsp.js'
 
-export type Antic='whistle'|'ticket'|'launch'|'splash'|'thump'|'sweep'|'sand'|'radio'|'engine'|'warning'|'loyly'|'gull'|'tap'|'gulp'|'key'
+export type Antic='whistle'|'ticket'|'launch'|'splash'|'thump'|'sweep'|'radio'|'engine'|'warning'|'loyly'|'gull'|'tap'|'gulp'|'key'
 
 const tone=(hz:number,level:number,seconds:number,delay=0,end=hz,attack=.004):Hit=>({hz,level,seconds,delay,end,attack})
 /** A band of noise. */
 const rush=(hz:number,level:number,seconds:number,delay:number,q:number,end=hz,attack=.004):Hit=>({hz,level:level*.5,seconds,delay,q,end,attack})
-
-/** An arc on a frosted wire, so many metres away: dry snaps over a rough hum. Air takes the high notes first, and sound needs its time. */
-export function crackle(metres:number,seconds:number,random:()=>number):Hit[]{
-  const loud=.68/(1+metres/45),bright=1/(1+metres/160),after=metres/331
-  return [rush(320*bright+90,.34*loud,seconds+.05,after,1.1,210,.002),...Array.from({length:Math.ceil(Math.min(26,seconds*75)*bright)},()=>
-    rush((2300+random()*5200)*bright,(.35+random()*.75)*loud,.008+random()*.02,after+random()*seconds,1.3,1800*bright,.0006))]
-}
 
 /** Single effects outside the running soundscape. `seconds` stretches the whistle over a flight. */
 export function antic(kind:Antic,seconds:number,random:()=>number):Hit[]{
@@ -22,7 +15,6 @@ export function antic(kind:Antic,seconds:number,random:()=>number):Hit[]{
   if(kind==='splash')return [rush(1300,.9,1.1,0,.5,320,.01),rush(2600,.4,.7,.08,.6,900,.03),
     ...[0,1,2,3,4].map(i=>tone(500+random()*500,.05,.12,.4+i*.13,1100))]
   if(kind==='thump')return [tone(90,.3,.3,0,42),rush(1100,.5,.4,0,.5,420)]
-  if(kind==='sand')return [rush(4200,.5,seconds,0,.6,3300,.06),rush(1900,.16,seconds*.8,.05,.8,1500,.1)]
   if(kind==='radio')return [...[1180,1180,880].map((hz,i)=>tone(hz,.05,.12,i*.15)),rush(1500,.22,1.1,.5,1.6,1900,.05)]
   if(kind==='engine')return [...[0,1,2,3,4].map(i=>tone(105,.22,.13,i*.14,82)),tone(58,.3,2.6,.75,128,.12),rush(420,.2,2.2,.75,.7,640,.2)]
   // Water on hot stones: a crack, a wide hiss that falls as it boils away, and spitting drops.

@@ -3,7 +3,7 @@ import {Fn,If,abs,diffuseColor,float,floor,fract,fwidth,int,ivec2,max,min,mix,mo
 import type {Node} from 'three/webgpu'
 import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE} from './portraits.js'
 import {number,ownNumber,ownTriple} from '../../render/gpu/nodes.js'
-import {tones} from '../../render/rainlight/shaders.js'
+import {skyIn} from '../../render/rainlight/shaders.js'
 import type {Weave} from './fabric.js'
 import {paneLight} from './wear.js'
 import {mirrorOf,type Fittings,type Mirror,type Seats} from './window.js'
@@ -44,7 +44,7 @@ export const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
 
 /** The back of a pane, as whoever is inside sees it by day. The sun does not light it like paint, so the street stays as clear as it is. */
 export function fromInside(sum:{assign(light:V3):unknown}){
-  sum.assign(mix(vec3(tones.horizon).mul(.15),vec3(.064,.103,.119),step(1,abs(place.x))).add(paneLight))
+  sum.assign(mix(vec3(skyIn).mul(.15),vec3(.064,.103,.119),step(1,abs(place.x))).add(paneLight))
   diffuseColor.a.assign(.14)
 }
 

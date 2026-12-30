@@ -14,6 +14,8 @@ export type Shoes='sneakers'|'boots'|'shoes'|'slippers'|'sandals'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
 export interface Look {
   eyesClosed?:boolean
+  /** A takeaway cup in a seated passenger’s right hand. */
+  cup?:boolean
   /** Years. */
   age:number
   /** 0 to 1 between two average body shapes. */
@@ -73,6 +75,8 @@ const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
 const grey=[0xcfcac2,0xb0aca6,0xd3cec5,0x928e89,0xc0b7a8]
 const dyed=[0x8a3f4a,0x3d596e,0xb58795,0x54445f,0xb6a366]
 const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26282b,0x2c3b4a,0x584048,0x565c48,0x1d2530]
+// The same swatches as muted, dyed for summer T-shirts.
+const jersey=[0x243b59,0x446051,0x78483d,0x737475,0x285b65,0xac8254,0x546d90,0x382b3e,0x30516c,0x863e52,0x58683f,0x372e4b]
 const bright=[0x853d37,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
 // Washed cotton and wool. In the sun, anything lighter burns out to plain white.
 const pale=[0xc4beb1,0xaeb5bb,0xb9a88f,0x9eaaa0,0xb5a2aa,0xcac7bf]
@@ -110,7 +114,10 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.24*child),chin:n(0,1)*(1-.7*child),
     round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child),
     smile:lerp(lerp(-.9,.8,m()),.5,child*.5),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
-  const iris=tone<3.4?pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f]):pick(d,[0x4a3220,0x3a2619,0x5b3d24])
+  // One draw in either case keeps the rest of the outfit identical.
+  const iris=tone>=3.4?pick(d,[0x4a3220,0x3a2619,0x5b3d24]):role.proportions?
+    pick(d,[0x526475,0x576a75,0x666d6b,0x54604e,0x706145,0x6f5239,0x535f66]):
+    pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f])
   const aged=d()<(age-38)/34,colour=d()
   const natural=tone<4?pick(d,tone<2.5?lightHair:lightHair.slice(2)):pick(d,darkHair)
   const hairInk=aged?pick(d,grey):age>13&&age<45&&colour<.045?pick(d,dyed):natural
@@ -216,7 +223,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
       look.girth+=.125*heavy**3
       look.belly+=.21*heavy**3
-      look.shoulders=.036*wide+.021*heavy**2
+      look.shoulders=.036*wide+.021*heavy**2-.010
       look.legs=1+.088*length+.046*spread
       // Account for the new hip height before scaling the whole rig.
       const stature=1.76+.88*(look.legs-1)
@@ -232,7 +239,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       const young=ease((17-age)/11)
       look.legs=1-.177*young+.038*length
       look.head+=.16*young
-      look.shoulders=.018*wide
+      look.shoulders=.018*wide-.006
     }
     look.manner.step*=look.legs
   }
@@ -265,6 +272,12 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       ...(full&&!role.officer&&!role.robe?{top:'suit',topInk:fur,second:belly,pattern:'plain',bottom:'slim',bottomInk:fur,scarf:w()<.3?pick(w,bright):undefined,
         bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
       ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
+  }
+  // Choose the dye once the final garment is known. A raincoat can
+  // replace a T-shirt, and prescribed colours take precedence.
+  if(warm&&role.proportions&&look.top==='tee'&&!role.dress){
+    const swatch=muted.indexOf(look.topInk)
+    if(swatch>=0)look.topInk=jersey[swatch]
   }
   return look
 }

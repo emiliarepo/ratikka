@@ -4,15 +4,20 @@ import type {Opening} from './sunlight.js'
 type Three=readonly [number,number,number]
 /** A box in metres of the car body, and how much light it throws back. */
 export interface Solid {from:Three;to:Three;ink:Three}
+/** An end that leads on into the next body, one with a window in it, or the black wall of a cab. */
+export type End=boolean|'glass'
 /** What decides how daylight spreads in one car body: where its panes are, what stands in it, and its two ends. An end that is
  * `open` leads on into the next body, and the other one is the wall of a cab. */
-export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [boolean,boolean]}
+export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [End,End];shape?:Shape}
+/** The cross-section of a room: half its width, its lowest floor, the edge of the ceiling, and its middle, which is higher as far as `raised` from the middle of the car. */
+export interface Shape {half:number;floor:number;edge:number;top:number;raised:number}
 
 /** Points across the car, upwards and along it, metres between them, and where the first one lies. */
-export const ACROSS=12,UP=14,CELL=.18
+export const ACROSS=12,UP=16,CELL=.18
 const LEFT=-ACROSS*CELL/2,FOOT=.27
-/** Half the width of the room, its floor, the edge of the ceiling, and its middle, which is higher. */
-const HALF=1.09,FLOOR=.36,EDGE=2.5,TOP=2.69,RAISED=.68
+const ARTIC:Shape={half:1.09,floor:.36,edge:2.5,top:2.69,raised:.68}
+/** As many things as this can stand in one car. */
+const MOST=250
 const RAYS=96,BOUNCES=3
 const PANEL:Three=[.62,.64,.64],CEILING:Three=[.74,.74,.72],RUBBER:Three=[.05,.052,.055],BLACK:Three=[.02,.02,.022]
 export const slices=({from,to}:Pick<Hall,'from'|'to'>)=>Math.ceil((to-from)/CELL)+2
@@ -32,7 +37,7 @@ const CAB=.2,BEYOND=.17
 
 /** Follow the light that comes in through the panes, on its way over floor, seats, walls and ceiling. Gives RGB for each point and each
  * way that a face can look, as a share of what the open sky would give. The six ways lie side by side across the car. */
-export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32Array>{
+export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,floor:FLOOR,edge:EDGE,top:TOP,raised:RAISED}=ARTIC}:Hall):Work<Float32Array>{
   const deep=slices({from:start,to:end}),first=start-CELL,count=ACROSS*UP*deep,light=new Float32Array(count*18)
   const cellAt=(x:number,y:number,z:number)=>{
     const i=Math.min(ACROSS-1,Math.max(0,Math.floor((x-LEFT)/CELL))),j=Math.min(UP-1,Math.max(0,Math.floor((y-FOOT)/CELL)))
@@ -43,7 +48,7 @@ export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32
     return false
   }
   const free=new Uint8Array(count),known=new Float32Array(count*18)
-  if(solids.length>60)throw Error('Too much stands in this car')
+  if(solids.length>MOST)throw Error('Too much stands in this car')
   // Every ray that ends on something remembers the point before it, the way that face looks, and its colour.
   const met=new Int32Array(count*RAYS).fill(-1),inks=[PANEL,CEILING,RUBBER,BLACK,...solids.map(s=>s.ink)]
   const box=Float64Array.from(solids.flatMap(({from,to})=>[...from,...to]))
@@ -82,7 +87,9 @@ export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32
         let glow=-1
         if(ink===0&&face<2&&through(u,hy,hz))glow=outside(v)
         else if(ink===0&&face>3){
-          if(open[w>0?1:0])glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
+          const end=open[w>0?1:0]
+          if(end==='glass')glow=hy>1.46?outside(v):-1
+          else if(end)glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
           else{
             if(hy>1.36&&hy<2.55)glow=CAB
             ink=3
@@ -95,7 +102,7 @@ export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32
           }
         }else{
           const off=(face%2?-.5:.5)*CELL
-          met[cell*RAYS+r]=(cellAt(hx+(face<2?off:0),hy+(face>>1===1?off:0),hz+(face>3?off:0))*6+face)*64+ink
+          met[cell*RAYS+r]=(cellAt(hx+(face<2?off:0),hy+(face>>1===1?off:0),hz+(face>3?off:0))*6+face)*256+ink
         }
       }
     }
@@ -127,7 +134,7 @@ export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32
     for(let cell=0;cell<count;cell++)if(free[cell])for(let r=0;r<RAYS;r++){
       const hit=met[cell*RAYS+r]
       if(hit<0)continue
-      const ink=inks[hit&63],o=(hit>>6)*3,own=facing[r]
+      const ink=inks[hit&255],o=(hit>>8)*3,own=facing[r]
       for(let d=0;d<6;d++)if(own[d])for(let c=0;c<3;c++)next[cell*18+d*3+c]+=light[o+c]*ink[c]*own[d]/whole[d]
     }
     light.set(next)
