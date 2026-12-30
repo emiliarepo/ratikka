@@ -64,7 +64,7 @@ export function plaster(grains:Grains,p:V2,pixel:F,age:F):Face{
   // A crack runs along the middle value of a slow field, bent by a faster one. It keeps its shade when it gets thinner than a pixel.
   const path=abs(c.x.add(b.x.mul(.17))).div(.55),wide=pixel.mul(.8).add(.0011)
   const crack=one.sub(smoothstep(wide.mul(.4),wide,path)).mul(float(.0011).div(wide)).mul(smoothstep(.04,.19,c.y)).mul(age).toVar()
-  const lean=a.xy.mul(.5).mul(sand).add(b.yz.mul(.13).add(c.zw.mul(.05)).mul(sweep)).add(vec2(0,crack.mul(-.5)))
+  const flat=modelled()?.3:1,lean=a.xy.mul(.5).mul(sand).add(b.yz.mul(.13*flat).add(c.zw.mul(.05*flat)).mul(sweep)).add(vec2(0,crack.mul(-.5)))
   const paint=a.z.mul(.16).mul(sand).add(b.w.mul(.055).mul(sweep)).add(c.w.mul(.09)).add(1).mul(one.sub(crack.mul(.62)))
   return {paint:vec3(paint),lean,rough:float(.9)}
 }

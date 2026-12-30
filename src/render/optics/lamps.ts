@@ -11,6 +11,7 @@ import {closedLight,closedShops,type Season,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
+import {POSTS,ULTRA,softPool,streetPool} from '../gpu/street-pool.js'
 import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
@@ -22,7 +23,7 @@ import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'>,Partial<Pick<SkyTime,'time'>> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'|'storm'>,Partial<Pick<SkyTime,'time'>> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],/** What shines without lighting the street, such as signals. Ice in the air mirrors it too. */glows?:readonly Lamp[],cabin?:{front:boolean}|null}
@@ -31,6 +32,8 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
   pane?:Pane]
+/** How far the wind has moved the light of a lamp that hangs, in metres. */
+export const swaying=new WeakMap<Lamp,Readonly<{x:number;z:number}>>()
 const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
@@ -339,19 +342,9 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
     for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],shuts] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
+      if(far>0)visit(x,y,z,reach,watt*far*(ctx.storm?.mains(x,z)??1)*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
     }
   }
-}
-/** How many times as strong street lamps are on Ultra, where each leaves a pool. */
-const POSTS=2
-/** Concentrate street lighting under the post, leaving gaps between pools. */
-export const streetPool={reach:.71,power:1.68} as const
-/** On Ultra a street lamp reaches past the middle between two posts, and gives less right below. A lamp that hangs over the track would end after
- * 13 m otherwise, with the next one 25 m away, and the road would pulse from black to nearly white. */
-export function softPool(reach:number,watt:number){
-  const far=reach+12,down=Math.min(8,reach*.62)**2,left=(r:number)=>(1-down/(r*r))**2
-  return [far,watt*.7*left(reach)/left(far)] as const
 }
 /** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
 export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
@@ -371,12 +364,15 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
-  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
+  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
   for(const row of city.active.values()){
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)street(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
+    for(const lamp of lamps){
+      const [x,y,z,range,watt,r,g,b]=lamp,sways=swaying.get(lamp)
+      street(x+(sways?.x??0),y,z+(sways?.z??0),range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+    }
   }
 }
 
@@ -506,7 +502,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       if(icy)dust?.add(u-x,y-camera.position.y,w-z,watt,r,g,b)
     }
     // The light of a closed sky by day drowns them.
-    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS*(1-.6*shared.water!.u.lid.value):1)*sooner
+    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
@@ -516,8 +512,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004){
-        const [wide,power]=street&&ultra?softPool(reach,watt):[reach,watt]
-        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+        const soft=street&&ultra,[wide,power]=soft?softPool(reach,watt):[reach,watt]
+        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,soft)
       }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
