@@ -130,7 +130,7 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       tar.assign(max(tar,select(open,0,band)))
       tone.mulAssign(select(open,band.mul(-.62),0).add(1))
     }).Else(()=>{
-      const {plate,cast,disc}=ironwork(kind.equal(LID),half,at,foot,rough)
+      const lid=kind.equal(LID),{plate,cast,disc,far}=ironwork(lid,half,at,foot,rough)
       plate.mulAssign(near)
       // Bitumen and wet dirt lie around the frame.
       const ring=disc(.41,.1).mul(near).sub(plate).max(0)
@@ -139,7 +139,7 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       metal.assign(mix(metal,cast,plate))
       iron.assign(max(iron,plate))
       // Water that runs below keeps three lids in four warm, some of them more.
-      warm.assign(max(warm,smoothstep(.3,seed.mul(.5).add(.42),far.add(rough.sub(.5).mul(.22))).oneMinus().mul(select(round.and(seed.greaterThan(.25)),1,0))))
+      warm.assign(max(warm,smoothstep(.3,seed.mul(.5).add(.42),far.add(rough.sub(.5).mul(.22))).oneMinus().mul(select(lid.and(seed.greaterThan(.25)),1,0))))
     })
   })
   return {tone,tar,smooth,iron,metal,lean,strip,slab,warm}
