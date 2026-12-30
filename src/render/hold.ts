@@ -55,6 +55,8 @@ interface Wanted {
   soon?:boolean
   /** Its place among those that wait until the page may paint their pictures. */
   waited?:number
+  /** The ride began without it. */
+  spare?:boolean
   /** Names its shader. */
   shader?:string
 }
@@ -69,8 +71,10 @@ const STAYS=5
 /** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
  * goes on turning would then see gaps for too long. */
 const CALM=500,PATIENT=1500
-/** Milliseconds between two shaders for what nobody sees yet, once the tram drives faster than this many metres a second. */
+/** Milliseconds between two shaders for what is hidden or far away, once the tram drives faster than this many metres a second. */
 const SELDOM=2000,DRIVES=1
+/** Metres beyond which a driving tram's first picture may lack something for longer. Whether houses still hide it is not known. */
+const AFAR=80
 
 /** Pixels of a painted picture that never waits. */
 const SIGN=2**13
@@ -142,7 +146,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
-  function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false){
+  function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false,spare=false){
     const item=asked(material,key)
     if(item){
       // A shape that moved into view during warmup keeps the cover up.
@@ -150,7 +154,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       item.seen||=seen
       item.soon||=soon
     }
-    else queue.push({...wanted(o,material,key,seen),soon})
+    else queue.push({...wanted(o,material,key,seen),soon,spare:spare||!!late.get(material)?.has(key)})
   }
   /** The material to draw this with now. None if it has to wait. */
   function look(o:T.Object3D,material:T.Material){
@@ -278,6 +282,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const free=(item:Wanted)=>shaders.has(item.shader??=shaderKey(item.material,item.key))
   /** While a ride opens, what needs no new shader goes first. The rest goes one at a time, so that pictures come between. */
   const opens=(a:Wanted,b:Wanted)=>opening?Number(free(b))-Number(free(a))||before(a,b):before(a,b)
+  /** Has this to wait, so that pictures come between the shaders that a ride began without? */
+  function rests(item:Wanted){
+    if(!opening||!item.spare||free(item))return false
+    const time=now()
+    return working.length>0||time-touch<CALM&&time-touching<PATIENT||(!item.seen||distance(item.o)>AFAR)&&(display.sending?.speed??0)>DRIVES&&time-built<SELDOM
+  }
   function looksStill(view:T.Camera){
     if(!late.size)return false
     at.setFromMatrixPosition(view.matrixWorld)
@@ -293,12 +303,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     turn=false
     const later:Wanted[]=[]
     // Many at once would delay the frames behind them.
-    while(queue.length&&now()<end){
-      const item=queue.reduce((a,b)=>opens(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
-      if(opening&&!free(item)){
-        if(working.length||began-touch<CALM&&began-touching<PATIENT||!item.seen&&(display.sending?.speed??0)>DRIVES&&began-built<SELDOM)break
-        built=began
-      }
+    while(now()<end){
+      const able=opening?queue.filter(item=>!rests(item)):queue
+      if(!able.length)break
+      const item=able.reduce((a,b)=>opens(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
+      if(opening&&item.spare&&!free(item))built=began
       if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
@@ -449,7 +458,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       // The ride begins without what would need another shader and leaves no hole.
       sifted=false
       for(const item of items.splice(0))if(item.seen||never(item.o)||phone?.wall?.(item.o)||free(item))items.push(item)
-        else want(item.o,item.material,item.key,false)
+        else want(item.o,item.material,item.key,false,false,true)
     }
     items.sort(before)
     const alone=new Set(plain.values())
