@@ -7,6 +7,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
+import {linesOf,settle} from './edges/laid.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
@@ -221,6 +222,14 @@ export function createGround(u:GroundUniforms){
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
     const {id,second,blend,occlusion,curb,drainage,turf,kerb}=kind==='edges'?resolveEdges(land,edges,groundUV,found,stones?cleared?bool(true):snow.lessThan(.01):undefined):smoothEdges(groundUV,dim,found,p,reach)
+    across.assign(dFdx(p))
+    down.assign(dFdy(p))
+    // Stones and surfaces meet along lines that were traced as the tile loaded.
+    const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar()
+    if(lines&&kerb){
+      const creep=grown(p,3.1).mul(.09).add(grown(p,19).sub(.35).mul(.05)).max(0)
+      cutLine.assign(settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep).joint)
+    }
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
     If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{
@@ -254,8 +263,6 @@ export function createGround(u:GroundUniforms){
     look.recess.assign(0)
     painter.resolve(id,second,blend)
     const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
-    across.assign(dFdx(p))
-    down.assign(dFdy(p))
     if(initialLevel.passes===3)look.run.assign(vec2(0))
     if(kerb&&initialLevel.passes===3){
       // Rain runs off along the kerb, a hand wide in a shower and an arm wide in a downpour. No map knows which way a street falls, but both of its sides fall the same way.
@@ -895,9 +902,9 @@ export function createGround(u:GroundUniforms){
     look.scatter.assign(scatter)
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked({rain,snow},reach)))))
-    if(stones){
+    if(lines){
       const crystals=grains.sample(p.mul(340/256)).rgb.toVar(),clouds=grains.sample(p.mul(97/256)).rgb.toVar(),pixel=max(metre.x,metre.y).toVar()
-      const kerb=kerbStones({land,edges,uv:groundUV,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,crystals,clouds,chance})
+      const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,crystals,clouds,chance})
       If(id.equal(7).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water),pixel}))})
       // The map knows no distance to a kerb that is a strip of its own. It is the same stone, with dirt along both sides.
       If(id.equal(12).and(snow.lessThan(.1)),()=>{
@@ -912,8 +919,10 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,setts.colour.mul(water.mul(-.35).add(1)),setts.covered))
         look.lean.assign(mix(look.lean,setts.lean,setts.covered))
       })
+      // Where two kinds of paving meet, the saw left a straight cut with dirt in it.
+      albedo.mulAssign(cutLine.mul(snow.oneMinus()).mul(-.62).add(1))
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
-      look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
+      look.lean.assign(mix(look.lean,kerb.lean,kerb.stone))
       look.flood.mulAssign(one.sub(kerb.stone))
       look.kerb.assign(kerb.stone)
       look.shaded.assign(kerb.shade)
