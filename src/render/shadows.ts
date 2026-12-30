@@ -2,6 +2,7 @@ import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
 import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
 import {complete,type Work} from '../core/works.js'
@@ -252,6 +253,7 @@ class LayeredShadow extends ShadowNode {
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
   private drawnIn:unknown
+  readonly people:ReturnType<typeof createPeopleSun>|undefined
   private readonly inside:ReturnType<typeof createCabinSun>|undefined
   /** The car that the eye sits in, and all that casts in it as one. */
   cabin?:Cabin
@@ -261,6 +263,7 @@ class LayeredShadow extends ShadowNode {
     private readonly actors:(rehearse:boolean)=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
     super(sun,sun.shadow)
     if(initialLevel.passes===3)this.inside=createCabinSun(display)
+    if(initialLevel.deep)this.people=createPeopleSun(display)
     this.casters.matrixWorldAutoUpdate=false
   }
   private moves(object:T.Object3D){
@@ -431,6 +434,7 @@ class LayeredShadow extends ShadowNode {
         }
         this.report=undefined
         this.inside?.draw(this.cabin,this.body,this.sun,this.casters,live)
+        this.people?.draw(this.sun,scene,this.casters,live)
       }finally{this.casters.children=[];this.display.casting=false}
     },vsm?undefined:isNoShadowSubtree)
   }
@@ -479,7 +483,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   },moving,showAll)
   Object.assign(sun.shadow,{shadowNode:node})
   return {
-    moving,
+    moving,people:node.people,
     start(note:(step:string)=>void){node.report=undefined;node.first=new FirstSun(note)},
     get starting(){return !!node.first&&!node.dark},
     /** Without a sun nothing casts a shadow. The memory of both maps goes back until there is one again. */

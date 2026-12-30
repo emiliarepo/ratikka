@@ -5,6 +5,7 @@ import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
 import type {Shape} from '../../render/gpu/lit.js'
+import {portraitPage} from '../../render/people-sun.js'
 import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
@@ -95,6 +96,7 @@ const SLACK=.0002
 class Page {
   readonly mesh:T.Mesh<T.BufferGeometry,T.Material>
   readonly rows:number[]
+  readonly forget?:()=>void
   /** Triangles for the shadow of one person. Their list follows that of all bodies. */
   private readonly shade:number
   /** `ball` puts a person in a ball and says whether they are shown at all. `tell` hears how much each person in view may be off. */
@@ -113,6 +115,10 @@ class Page {
     this.mesh.receiveShadow=true
     this.mesh.userData.pose=poses
     this.rows=Array.from({length:size},()=>-1)
+    if(initialLevel.deep&&!smallCrowd()&&room===rooms[2]){
+      this.forget=portraitPage(this.mesh,centre=>this.rows.some(row=>row>=0&&ball(row,around)&&
+        around.applyMatrix4(this.mesh.matrixWorld).center.distanceToSquared(centre)<4**2))
+    }
     const whole=geometry.drawRange,part={start:0,count:0}
     let casting=false
     if(this.shade){
@@ -310,7 +316,7 @@ export class Skins {
     for(const shelf of this.shelves)for(const {mesh} of shelf.pages)mesh.castShadow=on
   }
   dispose(){
-    for(const shelf of this.shelves)for(const {mesh} of shelf.pages){mesh.geometry.dispose();mesh.removeFromParent()}
+    for(const shelf of this.shelves)for(const {mesh,forget} of shelf.pages){forget?.();mesh.geometry.dispose();mesh.removeFromParent()}
     this.material.dispose()
     this.poses.value.dispose()
   }
