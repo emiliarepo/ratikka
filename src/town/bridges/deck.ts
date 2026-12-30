@@ -1,5 +1,6 @@
 import type {BridgeBatch,UV,Lights} from './mesh.js'
 import {lerp3} from '../../render/mesh.js'
+import {initialLevel} from '../../render/levels.js'
 import type {Point} from '../../core/route.js'
 import {profile,length,crown,stations,pylon,type Strip,type DeckProfile} from './profile.js'
 import {frame} from './mesh.js'
@@ -167,6 +168,22 @@ function bike(m:DeckBatch,t:Row,sign:number) {
   line(0,.86,0,1.53,.042);line(-.18,1.28,0,1.55,.043);line(.18,1.28,0,1.55,.043)
 }
 
+/** Two steel combs over a rubber seal, where a bridge grows and shrinks with the weather. Tyres keep the steel bright, and salt makes its edges brown. */
+function comb(m:DeckBatch,l:Strip,at:(x:number,h:number,q:number)=>Point) {
+  const level=(x:number)=>l.low+(l.high-l.low)*(x-l.a)/(l.b-l.a||1)
+  const plate=(a:number,b:number,q:number,Q:number,color:number,lift=0)=>
+    m.quad(at(a,level(a)+lift,q),at(b,level(b)+lift,q),at(b,level(b)+lift,Q),at(a,level(a)+lift,Q),color)
+  plate(l.a,l.b,-.02,.46,0x3a332e)
+  plate(l.a,l.b,.02,.15,0x77736d,.002)
+  plate(l.a,l.b,.29,.42,0x706c67,.002)
+  const teeth=Math.max(1,Math.round((l.b-l.a)/.11)),wide=(l.b-l.a)/teeth
+  for(let i=0;i<teeth;i++){
+    const x=l.a+i*wide
+    plate(x,x+wide*.46,.15,.265,0x827e78,.002)
+    plate(x+wide*.5,x+wide*.96,.175,.29,0x7b7772,.002)
+  }
+}
+
 export function deck(b:DeckProfile,m:DeckBatch) {
   const L=length(b),rows=stations(b).map(s=>row(b,s))
   for(let i=1;i<rows.length;i++)span(b,m,rows[i-1],rows[i])
@@ -178,6 +195,10 @@ export function deck(b:DeckProfile,m:DeckBatch) {
       m.quad(t.p(l.a,l.low),t.p(l.b,l.high),t.p(l.b,l.high-.48),t.p(l.a,l.low-.48),0x6d6c68)
       const side=t.s===0?1:-1
       const Y=(x:number,h:number,q:number)=>t.p(x,h+.002,q*side)
+      if(initialLevel.passes===3){
+        comb(m,l,Y)
+        continue
+      }
       m.quad(Y(l.a,l.low,0),Y(l.b,l.high,0),Y(l.b,l.high,.098),Y(l.a,l.low,.098),0x4c4946)
       m.quad(Y(l.a,l.low,.098),Y(l.b,l.high,.098),Y(l.b,l.high,.13),Y(l.a,l.low,.13),0x868786)
     }

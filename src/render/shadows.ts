@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,positionWorld,reference,screenCoordinate,screenSize,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
@@ -220,7 +220,7 @@ const REACH=1.5
 /** The piece of level ground behind a pixel, from its middle to its far end, in metres of the world. At 30 m a pixel is a few
  * centimetres wide, but half a metre long. One place of it is either sun or shade, so the sun between leaves came out torn. */
 function underPixel(){
-  const from=positionWorld.sub(cameraPosition),far=length(from),up=normalWorldGeometry
+  const from=(shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),far=length(from),up=normalWorldGeometry
   const along=from.sub(up.mul(dot(from,up))),high=abs(dot(from,up)).div(far).max(.02)
   const wide=far.mul(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
   return along.div(length(along).max(.001)).mul(min(wide.div(high),REACH)).mul(smoothstep(.75,.95,up.y)).mul(.5)
@@ -275,7 +275,9 @@ class LayeredShadow extends ShadowNode {
    * walls. This is the normal of the surface itself. */
   override setupShadowCoord(builder:NodeBuilder){
     const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
-    return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(positionWorld.add(off),1)))
+    // Three writes this once for all materials. So it reads the place that each of them hands over, as a curtain asks outside its window.
+    const at=shadowPositionWorld as Node<'vec3'>
+    return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(at.add(off),1)))
   }
   /** Five looks around the place, turned from pixel to pixel, as Three does. Three compares them all at one depth. On a wall
    * that the sun only grazes, the depth changes a lot from one side of the ring to the other, so the wall shaded itself in a

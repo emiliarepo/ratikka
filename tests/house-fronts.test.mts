@@ -3,8 +3,8 @@ import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
 import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
-import {lanes} from '../web/town/buildings/residential/joinery.js'
-import {comesIn,createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
+import {given,lanes} from '../web/town/buildings/residential/joinery.js'
+import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {AGES,clothOver,diceOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
 import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
@@ -48,6 +48,17 @@ test('a pair of windows becomes two models with a pier between them, and an odd 
   assert.equal(two.length,2)
   assert.ok(two[0].middle.x+two[0].size[0]/2<two[1].middle.x-two[1].size[0]/2-.1)
   assert.equal([...unitsFor(wall,opening(.3,.3),'classic',false,7,{paint:0xc0b080})].length,0)
+})
+
+test('few windows of a street are half model and half paint at once',()=>{
+  const at=(metres:number)=>valueOf(given(float(metres),float(60)))[0]
+  assert.deepEqual([at(53),at(61)],[1,0])
+  assert.ok(at(57)>0&&at(57)<1)
+})
+
+test('what is moulded on a wall is hardly paler than the wall, or it flickers as a tram goes by',()=>{
+  const light=({r,g,b}:Color)=>.2126*r+.7152*g+.0722*b
+  for(const paint of [0xc0b080,0x8a6a4c,0xb58a5e,0xd8cfb8])assert.ok(light(moulded(paint))<light(new Color(paint))*1.2)
 })
 
 test('an old window has a bench under its sill where nothing hangs below, and never at the pavement',()=>{

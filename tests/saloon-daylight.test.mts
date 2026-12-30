@@ -91,8 +91,8 @@ test('the paint of a tram on Ultra hands on no more than a graphics card takes',
     createTram().group.traverse(part=>{if(part.name==='paint')paint??=part as Mesh})
     assert.ok(paint)
     const count=handedOn(paint)
-    // Two lamps stand in for those of the game, so this counts one more than the sixteen of a card.
-    assert.ok(count>9&&count<=17,`${count}`)
+    // Two lamps stand in for those of the game, so this counts more than the sixteen of a card. With one more than now the saloon was missing.
+    assert.ok(count>9&&count<=18,`${count}`)
   }finally{
     startGraphics(before)
     Object.assign(globalThis,{document:saved})

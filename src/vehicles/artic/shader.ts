@@ -21,6 +21,7 @@ import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
+import {flowing,rivulets} from '../../render/rain/walls.js'
 import {grain} from '../../render/gpu/grain.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
@@ -77,6 +78,14 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
       const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
       a.assign(share.mul(.62).add(.38))
       sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
+      // Rain on the outside of the pane: round drops and rivers before the lit saloon.
+      if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(18)),()=>{
+        const {flat,along}=onWall(normalLocal,place),at=along.toVar(),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),bare=sum.toVar(),run=rivulets(at,place.y,pixel)
+        If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,place,at,flat))})
+        sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
+        // Water holds back a little of what lies behind it.
+        a.assign(max(a,smoothstep(.01,.12,length(sum.sub(bare))).mul(.62)))
+      })
     })
   })
 }
@@ -481,9 +490,11 @@ const saloon=seen((sum,light)=>{
     const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
   })
-  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(9)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
-    const {flat,along}=onWall(normalLocal,p)
-    sum.assign(beaded(sum,skyAt(tones,vec3(0,1,0)).mul(openSky),p,along.toVar(),flat))
+  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(22)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
+    const {flat,along}=onWall(normalLocal,p),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),at=along.toVar()
+    If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,p,at,flat))})
+    const run=rivulets(at,p.y,pixel)
+    sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
   })
 })
 

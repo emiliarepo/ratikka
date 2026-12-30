@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,length,max,min,mix,mod,positionGeometry,renderGroup,select,sin,smoothstep,step,
-  uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,length,luminance,max,min,mix,mod,positionGeometry,renderGroup,screenUV,select,sin,smoothstep,step,
+  texture,uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dryRooms,MOST_BODIES} from './dry.js'
+import {airDrift} from './rain/air.js'
 import type {Display} from './gpu/display.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
@@ -17,6 +18,8 @@ const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
 const NEAR=30,WIDE=84
 /** Seconds for which the eye holds a drop, and a flake. */
 const HELD=.028,FLAKE=.007
+/** The eye looks at things this many metres off. A drop closer than that is out of focus, at the lens by so many metres on top of its own width. */
+const FOCUS=9,OPEN=.012
 /** Metres a second of a strong wind between houses, and which way it blows. */
 const GALE=5.2,WAY=[.91,-.41] as const
 
@@ -31,7 +34,14 @@ export const rainPast={way:new T.Vector3(0,-7,0),gone:0,amount:0}
 
 /** Where rain and snow go when the city itself is put together from several pictures: a drop is somewhere else in each of them. `clear` tells
  * how much shows of what is so many metres along the view. */
-export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>}
+export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>
+  /** The metres from there to what the eye sees behind it, below 0 if that stands before it. */
+  rest(ahead:Node<'float'>):Node<'float'>
+  /** Where in front of the eye the thing lies that shows at a place of the picture, counted from the lower left corner, and what it looks like. */
+  eyeAt(uv:Node<'vec2'>):Node<'vec3'>
+  picture(uv:Node<'vec2'>):Node<'vec3'>
+  /** For soft clouds: drawn at half the size, under the drops of `scene`. */
+  veil:T.Scene}
 
 /** Rooms in one frame, turned from the axes of the city, where nothing falls. */
 export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly {u0:number;u1:number;v0:number;v1:number;top:number}[]}
@@ -66,7 +76,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
-  mat.vertexNode=Fn(()=>{
+  const grains=sky&&texture(sky.u.grains.value),gusts=grains&&((p:Node<'vec2'>)=>(grains.sample(p.div(256)).level(float(0)) as unknown as Node<'vec4'>).x)
+  /** Where a drop is and how it looks. With `lens`, those close by are out of focus and those far off fine and pale. */
+  const fly=(lens:boolean)=>Fn(()=>{
     // Few drops are large. Those fall fast, and small ones drift with every gust.
     const heavy=seed.w.mul(seed.w).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
     const p=(phone?seed.xyz.mul(box.div(mix(NEAR,WIDE,wide))):seed.xyz).add(vec3(blown.x.mul(light),fall.negate().mul(tm),blown.y.mul(light))).toVar()
@@ -75,7 +87,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     const range=length(p).toVar()
     const overlap=phone?mix(1,.75,flakes):float(1)
     const outer=mix(1,smoothstep(overlap.mul(8),overlap.mul(15),range),wide)
-    const alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(outer)).mul(heavy.mul(.62).add(.38)).toVar()
+    const alpha=smoothstep(mix(lens?.8:.17,2.1,roof),mix(lens?3.4:1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(outer)).mul(heavy.mul(.62).add(.38)).toVar()
     const at=p.add(cameraPosition).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),ahead=mv.z.negate()
     // Most drops are beside or behind the eye, or too far off to see. They ask for no roof and no lamp, and fold up
     // outside the picture. A streak or a soft flake reaches less than 1.5 m past the middle of its drop.
@@ -120,19 +132,26 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
       alpha.mulAssign(mix(1,.16,blurred))
       // Sheets of rain drift down the street with the gusts.
-      alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
+      if(lens&&gusts){
+        // They lean with the wind, run faster than the drops in them, and leave the air between them nearly empty.
+        const front=at.xz.sub(blown.mul(1.35)).add(vec2(...WAY).mul(at.y.mul(.5))).toVar(),thickly=gusts(front.div(17)).mul(.6).add(gusts(front.yx.div(6.1)).mul(.4))
+        alpha.mulAssign(mix(smoothstep(.3,.72,thickly).mul(1.75).add(.3),1,flakes))
+      }else alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
       const calm=drip.oneMinus(),trail=cameraViewMatrix.mul(vec4(vec3(wind.x.mul(light).mul(calm),fall.negate(),wind.y.mul(light).mul(calm)).sub(carry).mul(mix(HELD,FLAKE,flakes)),0)).xyz.negate().toVar()
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
       // Right before the eye a long streak would cross the whole picture.
-      const long=length(path).toVar(),kept=min(1,range.mul(.09).div(max(long,.0001))).toVar()
+      const long=length(path).toVar(),kept=min(1,range.mul(lens?mix(.12,.09,flakes):.09).div(max(long,.0001))).toVar()
       trail.mulAssign(kept)
       long.mulAssign(kept)
       const along=path.add(cameraViewMatrix.mul(vec4(0,.0001,0,0)).xyz).normalize().toVar(),aside=cross(along,back).toVar()
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
-      const thick=mix(min(heavy.mul(.0052).add(.0034).mul(drip.mul(.6).add(1)),range.mul(.0016)),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
-      alpha.divAssign(grown.pow(mix(.45,.35,flakes)))
+      const drop=heavy.mul(lens?.0042:.0052).add(lens?.0022:.0034).mul(drip.mul(.6).add(1)).toVar(),wash=lens?max(0,one.sub(range.div(FOCUS))).mul(OPEN).toVar():undefined
+      const thick=mix(wash?drop:min(drop,range.mul(.0016)),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
+      if(wash)grown.assign(max(grown,mix(drop.add(wash).div(drop),1,flakes)))
+      alpha.divAssign(grown.pow(mix(lens?.7:.45,.35,flakes)))
       thick.mulAssign(grown)
+      if(wash)blurred.assign(max(blurred,wash.div(wash.add(drop)).mul(flakes.oneMinus())))
       slim.assign(thick.div(long.add(thick)))
       mv.xyz.addAssign(trail.mul(corner.y).add(along.mul(corner.y.sub(.5)).add(aside.mul(corner.x)).mul(thick)))
       // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
@@ -143,17 +162,22 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     })
     return place
   })()
+  mat.vertexNode=fly(false)
   // A drop shows a small wide picture of the whole street. Before the sky it hardly shows, and by night only lamps bring it out.
   const air=sky?mix(sky.u.skyMid,sky.u.horizon,.4):mix(vec3(.74,.82,.92),vec3(.05,.07,.10),night)
-  /** How fast the light of lamps in a drop grows, and the most of it. */
-  const streak=(lamp=2.1,most=1.6)=>Fn(()=>{
+  /** How fast the light of lamps in a drop grows, the most of it, and how bright it is `behind` the drop. */
+  const streak=(lamp=2.1,most=1.6,behind?:Node<'float'>)=>Fn(()=>{
     // A streak with round ends. A flake that hardly moves is a dot.
     const off=vec2(across.x,max(0,abs(across.y).sub(.5).add(slim.mul(.5))).div(max(slim,.001))).toVar()
     const v=shown.mul(one.sub(smoothstep(mix(mix(.05,.15,flakes),0,blurred),.5,length(off)))).toVar()
+    // It comes into the look and leaves it: the ends of a streak are fainter.
+    if(behind)v.mulAssign(mix(smoothstep(mix(.3,.05,blurred),.5,abs(across.y)).oneMinus(),1,flakes))
     // A falling drop trembles, which leaves its streak in beads.
-    v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(flakes.oneMinus()).add(1))
-    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes))
-    const tint=mix(air,mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),flakes)
+    v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(behind?blurred.oneMinus().mul(flakes.oneMinus()):flakes.oneMinus()).add(1))
+    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes)).toVar()
+    const tint=mix(air,mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),flakes).toVar()
+    // As bright as the sky, it is lost before the sky and stands out before a dark wall.
+    if(behind)cover.mulAssign(mix(smoothstep(-.1,.8,one.sub(behind.div(luminance(tint).max(.001)))).mul(1.3).add(.14),1,flakes))
     return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(1.7,.9,flakes))),cover)
   })()
   mat.fragmentNode=streak()
@@ -162,7 +186,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     above=new NodeMaterial()
     // On High the pictures before take up to half of the light from a bright drop. Nothing does here, and each one glared.
     Object.assign(above,{name:'Rain over the city',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
-      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:mat.vertexNode,fragmentNode:streak(2.7,.8).mul(over.clear(deep))})
+      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:fly(true),fragmentNode:streak(2.7,.8,luminance(over.picture(vec2(screenUV.x,screenUV.y.oneMinus())))).mul(over.clear(deep))})
   }
   const rain=new T.Mesh(g,mat)
   rain.name='Sade'
@@ -178,6 +202,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     wind.value.set(WAY[0]*gust,WAY[1]*gust)
     const flows=dt>0&&dt<.5
     if(flows)blown.value.set((blown.value.x+wind.value.x*dt)%8192,(blown.value.y+wind.value.y*dt)%8192)
+    airDrift.value.copy(blown.value)
     if(!eye)return
     way.setFromMatrixPosition(eye.matrixWorld)
     const cut=!flows||before.distanceTo(way)>45*dt
