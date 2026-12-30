@@ -164,8 +164,8 @@ export class WoodMaterial extends SheenMaterial {
       const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
       colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
       // Blades of grass and fallen leaves lean against its foot.
-      const blade2=place.x.mul(46).toVar(),each=floor(blade2),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
-      const reach=fract(blade2).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
+      const tip=place.x.mul(46).toVar(),each=floor(tip),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
+      const reach=fract(tip).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
       const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
       colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
       // Needles are dark inside the crown. Snow lies on those that see the sky.
