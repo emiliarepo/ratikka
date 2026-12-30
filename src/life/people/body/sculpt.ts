@@ -1,4 +1,4 @@
-import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
@@ -753,7 +753,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       clay.vertex([x,y,z],shade(colour,fold*(1+.14*ridge)),[bones.torso,bones.neck,weight],.024,end?.27:0)
     })
   }
-  if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes')
+  if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes',side=>
+    handStart+model.get('hands')!.groups.find(g=>g.name==='palm '+side)!.start)
   if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
     const rows=[[1.418,.077,.074,.62],[1.466,.059,.055,.87],[1.47,.056,.052,1.12],[1.462,.041,.039,.49]].map(([h,w,d,light])=>
       Array.from({length:18},(_,i)=>{
@@ -893,6 +894,24 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   if(roots.length)growBeard(clay,look,roots,beardInk)
   if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
+  // A paper cup and a rolled lid take less room than a lap bag. Build
+  // both in the hand frame so they follow the wrist without another draw.
+  if(seated&&look.cup&&look.bag==='none')clay.of('shell',()=>{
+    const right=limb(1,'hand'),bone:Skin=[right,right,0]
+    const paper=ink(0xb57840),lid=ink(0xf4eee1),band=ink(0x23595a)
+    const put=(x:number,y:number,z:number):XYZ=>{
+      const along=.577+(.077+z)*hand,out=(x-.055)*hand
+      return [jointAt+along*Math.sin(SPREAD)+out*Math.cos(SPREAD),
+        1.362-along*Math.cos(SPREAD)+out*Math.sin(SPREAD),-y*hand]
+    }
+    const rows=([[.064,.035,lid],[.06,.04,lid],[.05,.041,lid],[.048,.038,paper],[.034,.037,band],
+      [-.031,.032,band],[-.034,.032,paper],[-.05,.031,paper]] as const).map(([y,r,colour])=>
+      Array.from({length:16},(_,i)=>clay.vertex(put(r*Math.sin(i*Math.PI/8),y,r*Math.cos(i*Math.PI/8)),colour,bone)))
+    clay.sheet(rows,true)
+    clay.lid(rows[0],put(0,.064,0),lid,bone,true)
+    clay.lid(rows[rows.length-1],put(0,-.05,0),paper,bone)
+  })
+  let strap:XYZ|undefined
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
     // The rolled shoulder of the coat is higher than the plain trunk.
     // Keep the strap clear of the hip until it reaches its fastening.
@@ -906,12 +925,24 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       point[2]+=.022*chest
     }
     point[1]-=(lightClothes?.022:.006)*ease((y-.403)/.069)
+    if((look.bag==='backpack'||look.bag==='school')&&a>0&&Math.abs(y-.32)<.001)strap=[point[0],y,point[2]]
     return point
   },true))
 
   const result=clay.form()
-  result.fit={eyePivot:.022*head,blink:(.0123+.0012*child)*head*eyeSize,blinkOut:(.0058+.0041*child)*head,
-    lap:.086*(1+.11*mass-.06*form)+(coat?.022:0)}
+  // A skirt spans both legs above the trousers. Measure the front
+  // panel where the wrist will rest, before the seated pose turns it up.
+  let lap=.086*(1+.11*mass-.06*form)+(coat?.011:0)
+  if(seated&&(look.top==='dress'||look.bottom==='skirt'||look.bottom==='midi')){
+    const {position,skin}=result
+    for(let i=0;i<position.length;i+=4){
+      if(skin[i]!==drape.front)continue
+      const x=Math.abs(position[i])/UNIT,y=position[i+1]/UNIT
+      if(y>.57&&y<.77&&x<.116)lap=Math.max(lap,-position[i+2]/UNIT-(look.top==='dress'?.013:.004))
+    }
+  }
+  result.fit={strap,eyePivot:.022*head,blink:(.0123+.0012*child)*head*eyeSize,blinkOut:(.0058+.0041*child)*head,
+    lap}
   return result
 }
 

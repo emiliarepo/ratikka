@@ -117,11 +117,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,qu
 
 /** Light clothing needs open sleeves, bare legs or a skirt. Use the same
  * cuts and hanging folds over the close rig as on the rest of the street. */
-export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'shoes'){
-  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait',part)
+export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'shoes',wrist:(side:number)=>number){
+  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait',part,wrist)
 }
 
-function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes'){
+function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes',wrist?:(side:number)=>number){
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
@@ -286,7 +286,16 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // A bare elbow has fewer rows than a sleeve. Spread its bend as
       // far as the next full rows on the upper arm and forearm.
       const bend=near?.122:.055
-      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend)))),true))
+      clay.of('skin',()=>{
+        const first=wrist?.(side)
+        const rows=bare.map(t=>ring.map((_,k)=>{
+          // Stitch the forearm to the eight points around the same wrist.
+          // Repeated indices make triangles where two edges meet one.
+          if(first!==undefined&&t===.577)return first+(10+side*Math.round(8*k/count))%8
+          return clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend))
+        }))
+        clay.sheet(rows,true)
+      })
     }
   }
 

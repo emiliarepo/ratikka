@@ -1134,14 +1134,64 @@ test('a seated passenger nods off with closed eyes, then wakes up',()=>{
   assert.ok(asleep.lids>.01&&awake.lids<.002)
 })
 
+test('the bare forearm shares the whole wrist with the hand on a backpack strap',()=>{
+  const look=lookOf(29,'summer',{proportions:true})
+  const body=sculpt(model,look)!,hands=model.get('hands')!
+  assert.ok(body.fit?.strap)
+  const thumb=body.skin.findIndex((v,i)=>i%4===1&&v===limb(-1,'thumb'))>>2
+  const start=thumb-hands.groups.find(g=>g.name==='thumb -1')!.start
+  for(const side of [-1,1]){
+    const first=start+hands.groups.find(g=>g.name==='palm '+side)!.start
+    const seam=new Set<number>()
+    for(let i=0;i<body.index.length;i+=3){
+      const tri=body.index.subarray(i,i+3)
+      if(!tri.some(j=>j>=start+hands.rest.length/3))continue
+      const ring=tri.filter(j=>j>=first&&j<first+8)
+      if(ring.length===2)seam.add((ring[1]-ring[0]+8)%8===1?ring[0]:ring[1])
+    }
+    assert.equal(seam.size,8)
+  }
+})
+
+test('the cup stays level as the rider sways and turns',()=>{
+  const id=113,look=lookOf(id,'summer',{proportions:true}),b=new Float32Array(poseSize)
+  const body=sculpt(model,{...look,cup:true},true)!
+  const cup:number[]=[]
+  for(let i=0;i<body.vertices;i++){
+    if(body.skin[4*i]===limb(1,'hand')&&body.color[4*i+3]===stuffs.shell)cup.push(i)
+  }
+  assert.ok(cup.length>0)
+  for(const bank of [-.08,0,.08]){
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,bank},
+      {...look,cup:true},18+bank,0,b,0,undefined,undefined,body.fit)
+    const heights=cup.map(i=>posedPoint(body,b,i).y)
+    const top=Math.max(...heights)
+    assert.ok(top-Math.min(...heights)>.09)
+    assert.ok(heights.filter(y=>top-y<.00025).length>=16)
+  }
+})
+
+test('a seated passenger leans to the window only when the glass is beside them',()=>{
+  const id=390,look=lookOf(id,'summer',{proportions:true}),b=new Float32Array(poseSize)
+  const {fit}=sculpt(model,look,true)!
+  function lean(windowGap:number,reads:boolean){
+    const {head,torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,windowGap,reads},
+      look,5.1,0,b,0,undefined,undefined,fit)
+    return head.elements[12]-torso.elements[12]
+  }
+  assert.ok(lean(.24,false)-lean(.65,false)>.015)
+  assert.ok(Math.abs(lean(.24,true)-lean(.65,true))<.001)
+})
+
 test('the fingers support the case and only the thumb reaches the display through a scroll',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [476,184,108,390]){
     const look=lookOf(id,'summer',{proportions:true,stage:id===108?'child':undefined})
     const body=sculpt(model,look)!
-    const digits:number[]=[],thumb:number[]=[]
+    const digits:number[]=[],thumb:number[]=[],eyes:number[]=[]
     for(let i=0;i<body.vertices;i++){
       const a=body.skin[i*4],c=body.skin[i*4+1]
+      if(a===gazing.eyes)eyes.push(i)
       if(c===limb(1,'thumb'))thumb.push(i)
       else if(c===limb(1,'fingers')||a===limb(1,'fingers')||a===limb(1,'tips'))digits.push(i)
     }
@@ -1149,8 +1199,13 @@ test('the fingers support the case and only the thumb reaches the display throug
       const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose,reads:true}
       let low=Infinity,high=-Infinity
       for(let i=0;i<=60;i++){
-        const {phone}=strike(actor,look,i/20,0,b,0,undefined,undefined,body.fit)
+        const {phone,torso}=strike(actor,look,i/20,0,b,0,undefined,undefined,body.fit)
         assert.ok(phone)
+        const eye=eyes.reduce((p,v)=>p.add(posedPoint(body,b,v)),new Vector3()).divideScalar(eyes.length)
+        const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+        const distance=eye.distanceTo(screen)
+        assert.ok(distance>=.30&&distance<=.35)
+        assert.ok(Math.abs(torso.elements[9])<.03)
         const inverse=phone.clone().invert()
         const onCase=(v:number[])=>v.map(j=>posedPoint(body,b,j).applyMatrix4(inverse))
           .filter(p=>Math.abs(p.x)<.0365&&Math.abs(p.y-.033)<.0695)
