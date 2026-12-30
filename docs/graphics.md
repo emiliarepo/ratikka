@@ -95,6 +95,7 @@ What a clear, still winter night and morning look like is not an event. `tempera
 | Ice flowers on the windows of a saloon | `src/vehicles/saloon/flowers.ts` | `rime` |
 
 - A pillar is made of mirrors that hang halfway between the lamp and the eye. So lamps closer than about 100 m have hardly any, those a few hundred metres away have the brightest, and the pillar keeps its place when the eye turns. Each has its own height, strength and slow breath by the place of its lamp. Give what moves a number of its own, or its pillar flickers.
+- What the pillars cost is their number: 10,000 to 15,000 stand within 3.4 km, all round the eye. `ring` in `pillars.ts` keeps them by direction, and each camera draws only those before it. An object with `isLOD` is asked for every camera, also those of the mirrors.
 - On Ultra, draw what has no motion of its own after the picture is put together, in `over.scene`. Before that step it leaves trails.
 - An eye that looks towards the low sun through ice closes further, and the glass in front of it glares less. Otherwise the sun burns out the third of the picture where the halo is.
 - An arc lights the street in one swell, and arcs within 300 m come at least half a second apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
