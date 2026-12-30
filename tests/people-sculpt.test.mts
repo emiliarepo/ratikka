@@ -67,6 +67,50 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
+  for(const id of [64755,37,308])for(const top of ['jacket','puffer'] as const){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,top,second:0x89989a,scarf:undefined,bag:'none',bottom:'jeans'},true)!
+    let rim=0
+    const centre=new Set<number>()
+    for(let i=0;i<p.length;i+=4){
+      const x=Math.abs(p[i])/UNIT,y=p[i+1]/UNIT,z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.knit&&x<.109&&z<-.05&&y>1.44&&y<1.53)rim++
+      if(color[i+3]===stuffs.cloth&&x<.01&&z<-.11&&y>1.21&&y<1.319)centre.add(Math.round(y*100))
+    }
+    assert.ok(rim>=8&&centre.size>=5)
+  }
+})
+
+test('a pale T-shirt has stronger shading in the waist folds with the same cut and straight hem',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  const shirt=(topInk:number)=>{
+    const {position:p,color}=sculpt(model,{...look,topInk})!
+    const dye=255*Math.sqrt(ink(topInk)[1])
+    let hollow=1,ridge=0,hem=0
+    const shaded=new Set<number>()
+    for(let i=0;i<p.length;i+=4){
+      const y=p[i+1]/UNIT
+      if(color[i+3]!==stuffs.cloth||p[i+2]/UNIT>-.06||Math.abs(p[i])/UNIT>.118)continue
+      if(y>.856&&y<.906)hem=Math.max(hem,-p[i+2]/UNIT)
+      if(y<.945||y>1.135)continue
+      const light=color[i+1]/dye
+      if(light<.8)shaded.add(Math.round(p[i]/UNIT/.04))
+      hollow=Math.min(hollow,light)
+      ridge=Math.max(ridge,light)
+    }
+    assert.ok(hem>.12&&hem<.133&&ridge>.98&&hollow>.54&&hollow<.75)
+    assert.ok(shaded.size>=4)
+    return {p,hollow}
+  }
+  const pale=shirt(0xc4beb1)
+  for(const dye of [0x356a9c,0x767a7f]){
+    const dark=shirt(dye)
+    assert.deepEqual(pale.p,dark.p)
+    assert.ok(pale.hollow<dark.hollow-.08)
+  }
+})
+
 test('a seated passenger gathers cloth in front of the waist while the back lies flat',()=>{
   const look=lookOf(37,'winter',{proportions:true})
   for(const top of ['tee','jacket','hoodie'] as const){
@@ -251,17 +295,18 @@ test('tied hair clears the neck and separates into fine ends below the tie',()=>
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['bun','ponytail','pigtails'] as const){
     const {position:p,color,grain}=sculpt(model,{...look,hair,bag:'school'})!
-    let roots=0,ends=0
+    let roots=0,ends=0,temples=0
     for(let i=0;i<p.length;i+=4){
       if(color[i+3]!==stuffs.hair)continue
       const x=Math.abs(p[i])/UNIT/look.head,y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
       if(x<.045&&z>.025&&z<.09&&y<.12){
         assert.ok(y>.074)
-        roots++
+        if(y<.08&&grain[i/2+1]>.6)roots++
       }
+      if(x>.065&&Math.abs(z)<.02&&y<.132&&grain[i/2+1]>.5)temples++
       if(y<-.01&&z>.094&&grain[i/2+1]>.5)ends++
     }
-    assert.ok(roots>0)
+    assert.ok(roots>5&&temples>10)
     assert.ok(hair==='bun'?ends===0:ends>6)
   }
 })
@@ -346,6 +391,20 @@ test('hair leaves room for a school bag on both a heavy coat and a light outfit 
     }
     const bald={...look,hair:'bald'} as const
     assert.deepEqual(sculpt(model,bald),sculpt(model,bald,false,false))
+  }
+})
+
+test('the rim and inner fold of each ear stand out in the shade of a window',()=>{
+  const head=model.get('head')!
+  for(const id of [600001,64755,37]){
+    const look=lookOf(id,'summer',{proportions:true,stage:id===600001?'child':undefined})
+    const {color}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const start=head.groups.find(g=>g.name==='ear '+side)!.start
+      const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
+      // Follow a cross-section at mid-height from the helix into the bowl.
+      assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
   }
 })
 
@@ -1175,6 +1234,19 @@ test('the stand of a buttoned shirt clears the throat on a broad and a narrow ne
       assert.ok(throat-shirt>.002&&throat-shirt<.035)
     }
   }
+})
+
+test('grey hair thins along the forehead and falls in separate strands below the chin',()=>{
+  const look=lookOf(319,'summer',{proportions:true})
+  const {position:p,color,grain}=sculpt(model,look)!
+  let peak=0,chin=0
+  for(let i=0;i<p.length;i+=4){
+    if(color[i+3]!==stuffs.hair||p[i+2]/UNIT>headPivot[2]-.043*look.head)continue
+    const x=Math.abs(p[i])/UNIT/look.head,y=(p[i+1]/UNIT-headPivot[1])/look.head
+    if(x<.039&&y>.183&&grain[i/2+1]>.75)peak++
+    if(y<0&&grain[i/2+1]>.5)chin++
+  }
+  assert.ok(peak>50&&chin>25)
 })
 
 test('a beard thins to stubble and grows down from the moving jaw',()=>{

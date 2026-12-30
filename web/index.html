@@ -7,6 +7,28 @@
   <meta name="theme-color" content="#102e32">
   <meta name="color-scheme" content="light dark">
   <meta name="darkreader-lock">
+  <script>
+    // Safari on an iPhone never gives memory back to the same process, so a second game in a tab would start on top of the
+    // first and be closed. It goes through a tiny page that asks for a process of its own (scripts/package_site.py).
+    // The old game needs a moment to let go of the graphics card, or that memory is never given back either.
+    (()=>{
+      const agent=navigator.userAgent,key='ratikka.hop',LET_GO=2000
+      if(!/iPhone|iPad/.test(agent)&&!(/Macintosh/.test(agent)&&navigator.maxTouchPoints>1)||!/Version\/\S+ .*Safari\//.test(agent))return
+      const note=(...words)=>{try{sessionStorage.setItem(key,words.join(' '));return true}catch{return false}}
+      let was=[]
+      try{was=(sessionStorage.getItem(key)??'').split(' ')}catch{return}
+      const [step,at,how]=was
+      if(step==='left'&&note('out',Date.now(),performance.getEntriesByType('navigation')[0]?.type)){
+        document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
+        setTimeout(()=>location.replace('../again/'+location.search+location.hash),Math.max(0,Math.min(LET_GO,at-Date.now()+LET_GO)))
+        window.passing=true
+        return
+      }
+      if(step==='out')note('back',Date.now()-at,how)
+      else try{sessionStorage.removeItem(key)}catch{}
+      addEventListener('pagehide',()=>note('left',Date.now()))
+    })()
+  </script>
   <meta name="description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <link rel="canonical" href="https://ratikka.emiliarepo.dev/">
   <meta property="og:type" content="website">
@@ -91,6 +113,11 @@
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
     (()=>{
       const load=document.getElementById('load')
+      if(typeof passing!=='undefined'){
+        // This page only waits, so show the loading picture and leave the game out of it.
+        load.classList.add('indeterminate')
+        return document.write('<!--')
+      }
       load.hidden=true
       const say=text=>{
         load.hidden=false

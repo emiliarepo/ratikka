@@ -4,6 +4,8 @@ import type {Light} from './gpu/lit.js'
 import {initialLevel} from './levels.js'
 import {COVERED,MINGLED,SNOW,clods,rutAt,slush,snowCover,tyrePaths} from './materials.js'
 import type {SkyUniforms} from './weather.js'
+import {clearedSnow,layCleared,type Cleared} from './cleared-snow.js'
+import {cleared} from './winter-day.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -32,8 +34,9 @@ interface Street {
 }
 
 /** Snow on whatever people walk and wheels roll on, laid over the colour so far. The ground and the decks of bridges share it, so it runs
- * on over a joint. Nothing below a roof is white. */
-export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail,high,snow,falling,pavement,shared,own,joint=float(0),bank=float(0),speck,grain,grit}:Street){
+ * on over a joint. Nothing below a roof is white. A street that has been cleared hands over what it `found`, if it has looked already. */
+export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail,high,snow,falling,pavement,shared,own,joint=float(0),bank=float(0),speck,grain,grit}:Street,found?:Cleared){
+  if(cleared)return layCleared(albedo,found??clearedSnow({p,across,down,reach,pavement,own}),snow)
   const slope=vec2(0).toVar(),walk=float(pavement).toVar(),shade=float(1).toVar(),ice=float(0).toVar(),powder=float(0).toVar()
   const lain=mix(...COVERED,walk).toVar(),tone=vec3(...MINGLED).toVar(),soiled=float(.5).toVar(),open=float(1).toVar()
   // Cars bring the grit. A track of its own stays white.

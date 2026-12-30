@@ -1,4 +1,6 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Break,If,Loop,abs,dot,float,renderGroup,uniformArray} from 'three/tsl'
 import type {Cabin} from './optics/cinema.js'
 
 /** Vehicles whose insides are kept dry at once, nearest first. */
@@ -52,4 +54,19 @@ export function dryRooms(){
       return count
     }
   }
+}
+
+export type Listed={element(i:Node<'int'>):Node<'vec4'>}
+/** Vectors that a shader reads by their number. They belong to the whole picture. */
+export const listed=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as Listed
+/** Whether a place in the world lies inside one of the first `count` rooms: 1 or 0. */
+export function within(floors:Listed,ways:Listed,count:Node<'float'>,at:Node<'vec3'>){
+  const inside=float(0).toVar()
+  Loop(MOST_BODIES,({i})=>{
+    If(float(i).greaterThanEqual(count),()=>{Break()})
+    const floor=floors.element(i),way=ways.element(i).toVar(),off=at.sub(floor.xyz).toVar(),along=dot(off.xz,way.xz).toVar()
+    const aside=abs(off.x.mul(way.z).sub(off.z.mul(way.x))),up=off.y.sub(along.mul(way.y)).toVar()
+    If(abs(along).lessThan(1).and(aside.lessThan(way.w)).and(up.greaterThan(-.5)).and(up.lessThan(floor.w)),()=>{inside.assign(1);Break()})
+  })
+  return inside
 }

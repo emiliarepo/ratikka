@@ -1,11 +1,8 @@
 import * as THREE from 'three';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { attribute, cameraWorldMatrix, fwidth, normalFlat, varying, vec3, vec4 } from 'three/tsl';
 import { modelled } from '../../render/models.js';
-import { steady } from '../../render/gpu/nodes.js';
 import { initialLevel } from '../../render/levels.js';
 import { hubs } from '../../render/optics/cinema.js';
-import { skyIn, windowSun } from '../../render/rainlight/shaders.js';
+import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wiper.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
 import { CLEAR } from '../saloon/glass.js';
@@ -233,103 +230,47 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   else room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
 }
 
-/** Strips of black rubber and steel before the glass, two points a row. A pixel has four samples, too few steps between black and a lamp behind it,
- * so on a computer the edges fade over two pixels. */
-export function wiperMesh(positions: THREE.BufferAttribute) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
-  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
-  // Black rubber takes its light from the street, so it is not grey at night.
-  const rubber = skyIn.mul(0.02);
-  if (initialLevel.compact) material.fragmentNode = vec4(rubber, 1);
-  else {
-    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(Float32Array.from({ length: positions.count }, (_, i) => (i % 2 ? 1 : -1)), 1));
-    const across = varying(attribute<'float'>('edge', 'float'));
-    const inside = across.abs().oneMinus().div(fwidth(across).max(1e-4)).mul(0.5).min(1);
-    material.fragmentNode = vec4(rubber, inside.oneMinus().pow(2.5).oneMinus());
-    material.transparent = true;
-    material.forceSinglePass = true;
-  }
-  return new THREE.Mesh(geometry, material);
-}
+const arm = 0.483;
+const same = (n: number) => () => n;
+const solidPoints = 2 * (2 * barPoints(8) + barPoints(8) + barPoints(2) + turnedPoints(9) + 2 * turnedPoints(4) + bladePoints);
 
-/** The same as bars with sides, for a tram from a model. */
-function barMesh(positions: THREE.BufferAttribute) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
-  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
-  // The sky lies on their upper sides.
-  const up = cameraWorldMatrix.mul(vec4(normalFlat, 0)).y;
-  material.colorNode = vec3(skyIn).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016).mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75));
-  return new THREE.Mesh(geometry, material);
-}
-
-// Both pantographs share one dynamic mesh. Evaluate the bowed glass at
-// each strip edge so even the long blades stay against the raked surface.
+/** Two arms side by side on each half of the glass, so that the blades stay upright. */
 export function wipers(parent: THREE.Group, tip: number) {
-  // Bars with sides where somebody stands before them.
-  const solid = modelled();
-  const positions = new THREE.BufferAttribute(new Float32Array(2 * (solid ? 4 * (2 * 7 + 2 * 3 + 2 * 11) : 2 * (2 * 7 + 4 + 8)) * 3), 3);
-  const mesh = solid ? barMesh(positions) : wiperMesh(positions), { geometry } = mesh;
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
+  const glass: Glass = (at, x, y, off) => at.set(x, y, tip + 0.345 * (y - 0.97) + 0.221 * (x / 1.062) ** 2 - off);
+  const blades = new Wipers(glass, initialLevel.compact ? 104 : solidPoints), { mesh } = blades;
+  mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
   parent.add(mesh);
-  const indices: number[] = [];
-  const rounds = mesh.userData.rounds = new Rounds();
+  const rounds = (mesh.userData.rounds = new Rounds());
   let previous: number | undefined;
+  function shapes(dx: number, dy: number) {
+    for (const s of sides) {
+      const x = s * (hubs() + dx), y = 1.32 + dy;
+      if (blades.flat) {
+        for (const q of [-0.015, 0.015]) blades.strip(s * (hubs() + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
+        blades.strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
+        blades.strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
+        continue;
+      }
+      // The arm that drives, the thinner one that keeps the blade upright, and the hose of the washer along the first.
+      const bar = (q: number, wide: number, thick: number, off: number) =>
+        blades.bar({ x: s * hubs(), y: 1.32 + q, u: s * dx, v: dy, rows: 8, wide: (t) => wide * (1 - 0.3 * t), thick: same(thick), off: same(off) });
+      bar(0, 0.017, 0.009, 0.047);
+      bar(0.041, 0.0095, 0.006, 0.045);
+      bar(0.0025, 0.0055, 0.0055, 0.0545);
+      blades.turned(s * hubs(), 1.32, [[0.0001, 0], [0.036, 0.0005], [0.036, 0.022], [0.031, 0.03], [0.021, 0.034], [0.021, 0.055], [0.0125, 0.0565], [0.0125, 0.063], [0.0001, 0.0645]]);
+      blades.bar({ x, y: y - 0.022, u: 0, v: 0.085, rows: 2, wide: same(0.024), thick: same(0.012), off: same(0.0415) });
+      for (const q of [0, 0.041]) blades.turned(x, y + q, [[0.0105, 0.04], [0.0105, 0.0555], [0.0075, 0.0575], [0.0001, 0.058]]);
+      blades.blade(x, y - 0.095, y + 0.751);
+    }
+  }
   function refresh({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'> = {}) {
     const phase = Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.55 : 1.65, time) / 1.52);
     const angle = 0.245 + 1.275 * (1 - Math.cos(phase * 2 * Math.PI));
     if (angle === previous) return;
     previous = angle;
-    const dx = 0.483 * Math.cos(angle),
-      dy = 0.483 * Math.sin(angle);
-    let i = 0;
-    function vertex(x: number, y: number, d: number) {
-      positions.setXYZ(i++, x, y, tip + 0.345 * (y - 0.97) + 0.221 * (x / 1.062) ** 2 - d);
-    }
-    function strip(x: number, y: number, u: number, v: number, w: number, d: number, n: number) {
-      const k = w / Math.hypot(u, v);
-      for (let j = 0; j <= n; j++) {
-        if (j && !geometry.index) indices.push(i - 2, i - 1, i, i, i - 1, i + 1);
-        const a = x + (u * j) / n,
-          b = y + (v * j) / n;
-        vertex(a - v * k, b + u * k, d);
-        vertex(a + v * k, b - u * k, d);
-      }
-    }
-    /** A bar from one height over the glass to another, open at its ends, `w` wide at the foot and `top` above. */
-    function bar(x: number, y: number, u: number, v: number, w: number, top: number, from: number, to: number, n: number) {
-      const k = 1 / Math.hypot(u, v);
-      for (let j = 0; j <= n; j++) {
-        if (j && !geometry.index) for (let e = 0; e < 4; e++) {
-          const f = (e + 1) % 4;
-          indices.push(i - 4 + e, i - 4 + f, i + e, i + e, i - 4 + f, i + f);
-        }
-        const a = x + (u * j) / n,
-          b = y + (v * j) / n;
-        for (const [side, d] of [[-w, from], [-top, to], [top, to], [w, from]]) vertex(a - v * k * side, b + u * k * side, d);
-      }
-    }
-    for (const s of sides) {
-      const x = s * (hubs() + dx),
-        y = 1.32 + dy;
-      if (solid) {
-        for (const q of [-0.015, 0.015]) bar(s * (hubs() + q), 1.32, s * dx, dy, 0.0065, 0.004, 0.034, 0.046, 6);
-        // The joint that holds the blade, the plate over it, the frame of the blade and its rubber lip.
-        bar(x, y - 0.034, 0, 0.09, 0.019, 0.015, 0.02, 0.05, 2);
-        bar(x, y + 0.24, 0, 0.12, 0.01, 0.007, 0.018, 0.034, 2);
-        bar(x, y - 0.095, 0, 0.846, 0.0095, 0.0055, 0.012, 0.024, 10);
-        bar(x, y - 0.095, 0, 0.846, 0.0015, 0.003, 0.0005, 0.013, 10);
-        continue;
-      }
-      for (const q of [-0.015, 0.015]) strip(s * (hubs() + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
-      strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
-      strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
-    }
-    if (!geometry.index) geometry.setIndex(indices);
-    positions.needsUpdate = true;
+    blades.draw(() => shapes(arm * Math.cos(angle), arm * Math.sin(angle)));
   }
-  return { mesh, refresh, dispose: () => mesh.material.dispose() };
+  return { mesh, refresh, dispose: () => blades.dispose() };
 }

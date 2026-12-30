@@ -4,6 +4,7 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {Lens,cameras,type CameraGame} from '../web/scene/lens.js'
 import {roof} from '../web/ui/photo/roofs.js'
 import {x54} from '../web/vehicles/artic/interior.js'
+import {driverView,sights} from '../web/vehicles/desk/sight.js'
 import {Cab} from '../web/travel/drive.js'
 import {Session} from '../web/travel/session.js'
 import {DutyTable} from '../web/travel/duties.js'
@@ -58,8 +59,11 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   lens.choose(g,'cab')
   g.train.direction=-1
   update()
-  // On a wide screen the driver leans a few centimetres to the windscreen.
-  assert.ok(eye.position.z>=3&&eye.position.z<3.06)
+  // On a wide screen the driver leans to the windscreen by what the sight of this tram says, and never as far as the glass.
+  const {back,lift}=driverView(innerWidth/innerHeight,66,sights.x54)
+  assert.ok(back<=0&&back>-.35,`${back}`)
+  assert.ok(Math.abs(eye.position.z-3+back)<1e-6,`${eye.position.z}`)
+  assert.ok(Math.abs(eye.position.y-1.8-lift)<1e-6,`${eye.position.y}`)
   Object.defineProperty(globalThis,'innerWidth',{value:390})
   for(const stock of ['x54','valmet','x34'] as const){
     g.stock=stock

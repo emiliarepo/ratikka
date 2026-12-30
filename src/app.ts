@@ -8,7 +8,7 @@ import {COMPUTER,untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
-import {browserOf} from './core/browser.js'
+import {browserOf,opening} from './core/browser.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -1226,8 +1226,7 @@ async function boot(shell?:BootShell){
   trace.step('loading routes',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes,'graphics lost before':losses(),'steps down':taken})
   // Only the page that follows such an end by itself, not a visit the next day.
-  const restarted=trace.past[0]?.ended==='graphics lost'&&
-    performance.getEntriesByType('navigation').some(n=>n instanceof PerformanceNavigationTiming&&n.type==='reload')
+  const restarted=trace.past[0]?.ended==='graphics lost'&&opening().type==='reload'
   const unopened=getItem('unopened')
   if(finite(unopened)&&unopened>0){
     trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})

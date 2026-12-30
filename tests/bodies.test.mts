@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Matrix4,Object3D,PerspectiveCamera} from 'three'
 import {float,vec3} from 'three/tsl'
-import {FACES,faceShare,paintReturn,vehicleLight} from '../web/render/optics/bodies.js'
+import {FACES,createBodies,faceShare,paintReturn,vehicleLight} from '../web/render/optics/bodies.js'
 import {valueOf} from './tsl-value.mjs'
 
 type Three=readonly [number,number,number]
@@ -34,6 +35,18 @@ test('a tram and a car hide as much of the sky from the street as rays find',()=
     const exact=hidden(q,m,r),rays=counted(q,m,r)
     assert.ok(Math.abs(exact-rays)<.006,`${name}: ${exact} and ${rays}`)
   }
+})
+
+test('a parked car stands between the lamps and the wet road, from its wheels to its roof',()=>{
+  const props=new Object3D(),told:number[][]=[]
+  props.userData.parked=[{at:new Matrix4().makeRotationY(Math.PI/2).setPosition(6,2,-3),half:[.9,2.2]}]
+  const bodies=createBodies({active:new Map([['0_0',{props}]])},{body:(...row)=>{told.push(row)}})
+  bodies.update(new PerspectiveCamera(),[],[])
+  const [[i,x,y,z,long,u,v,wide,high],end]=told
+  assert.deepEqual([i,x,z],[0,6,-3])
+  assert.ok(Math.abs(y-high-2)<1e-9&&high>.5,'its box ends above the road')
+  assert.ok(long>2.1&&wide<.9&&Math.abs(u-1)<1e-9&&Math.abs(v)<1e-9)
+  assert.deepEqual([told.length,end[0],end[4]],[2,1,0],'the list does not end after it')
 })
 
 test('the shade of a tram is deep below it and gone a street away',()=>{
