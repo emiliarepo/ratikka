@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
 | A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
 | Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
@@ -114,6 +115,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
 | Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
+| Close eyes look round and startled, and wide jaws flare below the cheeks | `tests/people.test.mts` checks the lids against the irises. Compare all ages on High with `python -m qa.lineup --graphics 4 --only 56,17,234,13,5,30,1,59,83,6,82,19,8,11,87,14,88,28,24,96,365,47,308,85 --season summer --rows 1 --gap 4 --from 2 --side .12 --fov 12 --size 2100x1400`. |
 | Finer people for computers make phones draw more as well, and an iPhone loses its graphics | `tests/people.test.mts` holds the near body of a phone to the triangles and points of 3.8.0 |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | People who walk together rush to a new place, sink into the splits and spin round, or walk through a post | `tests/company.test.mts` limits the speed to the side, the turn, the drop of the hips and the distance to posts, at 15 and 60 Hz |

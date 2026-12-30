@@ -167,7 +167,7 @@ def front(level):
                             'steel', outward(lie, 0, y), lie(0, y), steps))
         # The caps on the shafts of the wipers.
         for side in (-1, 1):
-            foot, up = nose(side*.547, 1.32), outward(nose, side*.547, 1.32)
+            foot, up = nose(side*.466, 1.32), outward(nose, side*.466, 1.32)
             s.made.append(lathe([(.034, -.004), (.034, .012), (.031, .017), (.024, .019), (.022, .036), (.019, .04), (.0095, .041), (.0085, .047), (0, .048)],
                                 'plastic', up, foot, steps))
     return s.made
