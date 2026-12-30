@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {dressHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -390,7 +390,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   }
   const jacket=look.top!=='sweater'
   const wool=look.top==='coat',work=look.top==='work'
-  const fastened=(look.second>>>3)%5!==0
+  const fastened=!wool&&(look.second>>>3)%5!==0
+  const gather=gathers(look,seated)
   const buttons:{p:XYZ;bone:Skin}[]=[]
   const knit=ink(look.second),teeth=blend(knit,ink(0x838182),.64)
   const garment=(x:number,y:number,z:number,group:string,i:number)=>{
@@ -407,10 +408,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       bone=i<160?[bones.torso,arm[1],along*(arm[0]===bones.torso?arm[2]:.5+.5*arm[2])]:arm
       crease=.052*sleeveFolds(t)
       if(t>.54)colour=shade(top,.64)
-      const add=along*(padded?.15*(1-.5*ease((t-.50)/.04)):.07)
+      const quilt=padded?.5+.5*Math.cos((t-.11)*67+z*9):0
+      const add=along*(padded?(.06+.22*quilt)*(1-ease((t-.50)/.04)):.07)
       x+=add*(x-side*(jointAt+t*Math.sin(SPREAD)));z*=1+add
       if(work&&t>.39&&t<.45)colour=ink(0xc9cfbc)
-      if(padded)colour=shade(colour,1-.34*bump(Math.sin(t*35),0,.19))
+      if(padded)colour=shade(colour,.59+.48*quilt)
     }else{
       if(fastened&&group.startsWith('front')){
         // Draw both edges together over the chest. Keep the width of
@@ -426,17 +428,30 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const waist=round*bump(y,1.08,.165)
       x*=1+.105*waist
       z-=.028*waist*ease(-z/.12)
-      const share=ease((1.37-y)/.13)
+      const share=ease((1.37-y)/.13),angle=Math.atan2(x,-z)
       // The down expands between the rows of stitching. A parka instead
       // gathers at the waist and carries the roll of a hood at the neck.
-      const quilt=.5+.5*Math.cos((y-.91)*69)
+      const quilt=padded?.5+.5*Math.cos((y-.91)*69+.8*Math.cos(2*angle)):0
       const parka=look.top==='parka'
-      const padding=share*(padded?.105+.062*quilt:coat?.09:.015)
-        +(parka?.28*ease((y-1.355)/.089)-.052*bump(y,1.08,.053):0)
+      const fold=padded?0:gather(angle,y-.961)*(coat?.45:1)
+      const padding=share*(padded?.052+.147*quilt:coat?.09:.015)
+        +(parka?.28*ease((y-1.355)/.089)-.106*bump(y,1.08,.053):0)
+        +fold/.15
       x*=1+padding;z*=1+padding
+      // Roll the wool facing out over the chest. Keep its outer edge
+      // buried in the coat, and turn the lapel back in at the collar.
+      if(wool&&group.startsWith('front')){
+        const k=i%10,roll=ease((y-1.17)/.165)*ease((1.424-y)/.056)
+        x+=side*roll*Math.max(0,k-3)*.008
+        z+=roll*(k<4?0:k<8?-.009:k===8?.005:.036)
+      }
       const hem=ease((1.09-y)/.22)
       if(coat){
-        const extra=look.top==='parka'?.15:.26
+        const extra=parka?.15:.26
+        // Long, heavy panels drop from the hip. The vents spread
+        // over the legs and the lining follows the same hem.
+        const flute=hem*hem*(.044+.061*Math.cos(angle*7+look.form*3))
+        x*=1+flute;z*=1+flute
         y-=hem*extra*(seated?.12+.25*ease(-z/.12):1)
         if(seated){
           z*=1-.28*hem
@@ -447,13 +462,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(y<.84)bone=[z<0?drape.front:drape.back,limb(side,'thigh'),ease((Math.abs(x)-.042)/.115)]
       else if(y<.94)bone=joint(.91-y,.082,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
       else bone=joint(y-.961,.11,bones.pelvis,bones.waist,bones.torso)
-      if(padded)colour=shade(colour,.71+.34*quilt)
+      if(padded)colour=shade(colour,.53+.55*quilt)
       if(work&&y>.999&&y<1.064)colour=ink(0xc9cfbc)
       if(look.pattern==='block'&&y>1.24&&y<1.35)colour=knit
-      const angle=Math.atan2(x,-z)
-      crease=.061*trunkFolds(angle,y-.961)
+      crease=(padded?.021:wool?.032:.061)*trunkFolds(angle,y-.961)
       hang=ease((.94-y)/.28)*.55
-      colour=shade(colour,1-.28*bump(y,1.25,.094)*Math.sin(angle)**4-.16*bump(y,.892,.023))
+      colour=shade(colour,1-.28*bump(y,1.25,.094)*Math.sin(angle)**4-.16*bump(y,.892,.023)+fold*12)
       if(group.startsWith('front')){
         const k=i%10
         crease=0
@@ -476,8 +490,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     clay.vertex([x,y,z],shade(colour,sheen),bone,crease,hang)
   }
   if(!lightClothes){
-    part('sweater',wool?'cloth':jacket?'shell':'knit',garment)
-    if(jacket)part('facing','cloth',garment)
+    part('sweater',wool?'wool':jacket?'shell':'knit',garment)
+    if(jacket)part('facing',wool?'wool':'cloth',garment)
   }
   if(!lightClothes)part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y

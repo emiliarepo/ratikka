@@ -67,6 +67,24 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+test('a seated passenger gathers cloth in front of the waist while the back lies flat',()=>{
+  const look=lookOf(37,'winter',{proportions:true})
+  for(const top of ['tee','jacket','hoodie'] as const){
+    const outfit={...look,top,bag:'none' as const,scarf:undefined}
+    const standing=sculpt(model,outfit)!,sitting=sculpt(model,outfit,true)!
+    let front=0,back=0
+    for(let i=0;i<standing.position.length;i+=4){
+      const x=Math.abs(standing.position[i])/UNIT,y=standing.position[i+1]/UNIT,z=standing.position[i+2]/UNIT
+      // Above the jeans and clear of the zip, pocket and both sleeves.
+      if(x<.03||x>.1||y<1.02||y>1.17||Math.abs(z)<.08)continue
+      const shift=(sitting.position[i+2]-standing.position[i+2])/UNIT
+      if(z<0)front=Math.max(front,-shift)
+      else back=Math.max(back,shift)
+    }
+    assert.ok(front>.008&&back<.007,`${top} gathers ${front} m in front and ${back} m behind`)
+  }
+})
+
 function firstMaterial(form:Form){
   const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
   return (ray:Ray)=>{
