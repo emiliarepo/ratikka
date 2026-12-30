@@ -195,6 +195,25 @@ test('advanceRoads keeps default stock x54 so curved tram occupancy sweeps ahead
   assert.equal(clearance.occupied(moving,bike),true)
 })
 
+test('the first tick after underground setup still receives obstacles within the same tenth of a second',t=>{
+  const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+  const flow=new Flow(build([],[-1500,-1500,1500,1500]),flat)
+  const streets=new Streets(flow,{})
+  const cyclist:Body={x:0,y:10,z:12,tx:0,tz:-1,h:.93,w:.38,speed:0,cycle:true}
+  let now=0,increment=20
+  t.mock.method(performance,'now',()=>now+=increment)
+  flow.underground(()=>streets.advance(.05,[],undefined,10))
+  assert.ok(flow.starting)
+  increment=0
+  flow.underground(()=>streets.advance(.05,[],undefined,10.1))
+  assert.ok(!flow.starting)
+  assert.equal(flow.now,100)
+  streets.others=[cyclist]
+  streets.advance(.05,[],undefined,10.15)
+  assert.equal(flow.now,101)
+  assert.deepEqual(flow['bodies'],[cyclist])
+})
+
 test('Streets.advance gives Flow a fresh bodies array so suspended underground catchUp is not mutated',t=>{
   const way=(p:number[],rank:number,more:Partial<Way>={}):Way=>({p,rank,speed:rank===5?22:13,daily:rank===5?50000:9000,
     oneway:false,forward:1,back:1,bridge:false,ring:false,...more})

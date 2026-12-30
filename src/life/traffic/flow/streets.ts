@@ -91,20 +91,14 @@ export class Streets {
   }
   /** Who stands in front of a tram. */
   blocker(t:Tram,dir=1){const id=this.clearance.blocker(t,dir)?.id;return id===undefined?this.cycles?.blocker(t,dir):Math.floor(id/2)}
-  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.stopped.length=0;this.clearance.refresh([]);this.lastFlowGoal=NaN}
+  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.stopped.length=0;this.clearance.refresh([])}
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
   private readonly poseScratch={} as ReturnType<Route['pose']>
   private readonly prevUsers=new Map<number,Box>()
-  private lastFlowGoal=NaN
-  private lastFlowClock=0
-  private lastFlowX=0
-  private lastFlowZ=0
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
-    const goal=Math.floor(clock/.1+1e-6)
-    const flowIdle=!this.flow.starting&&goal===this.lastFlowGoal&&clock>=this.lastFlowClock&&
-      (focus.x-this.lastFlowX)**2+(focus.z-this.lastFlowZ)**2<=100**2
+    const flowIdle=this.flow.idleAt(clock,focus.x,focus.z)
     let near:TrackTram[]
     if(flowIdle){
       near=EMPTY_TRAMS
@@ -157,8 +151,6 @@ export class Streets {
       if(!flowIdle)this.cycles.cyclists(bike=>this.bodies.push(bike))
     }
     this.flow.advance(clock,focus.x,focus.z,flowIdle?EMPTY_BODIES:this.bodies,near)
-    if(this.flow.starting){this.lastFlowGoal=NaN}
-    else{this.lastFlowGoal=goal;this.lastFlowClock=clock;this.lastFlowX=focus.x;this.lastFlowZ=focus.z}
     const was=this.prevUsers
     was.clear()
     for(let i=0;i<this.users.length;i++){const u=this.users[i];was.set(u.id,u.p)}

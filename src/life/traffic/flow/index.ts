@@ -2176,6 +2176,11 @@ export class Flow{
     const goal=Math.floor(clock/tick+1e-6)
     return !this.started||goal<this.now||goal-this.now>60||(x-this.last.x)**2+(z-this.last.z)**2>120**2
   }
+  // Setup can finish one tick short of the requested clock. Only the
+  // completed tick tells Streets when it can omit the next obstacles.
+  idleAt(clock:number,x:number,z:number){
+    return !this.returning&&this.now===Math.floor(clock/tick+1e-6)&&!this.jumped(clock,x,z)
+  }
   /** Begins anew at this time and place. */
   private* restarting(clock:number,x:number,z:number):Work{
     this.empty()
