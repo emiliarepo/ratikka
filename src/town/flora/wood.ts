@@ -101,6 +101,9 @@ export class WoodMaterial extends SheenMaterial {
       // Red comes where most of the sun was, and not on every tree.
       const autumn=mix(mix(mix(vec3(...LATE),yellow,smoothstep(.46,.62,turned)),tree,smoothstep(.66,.82,turned)),red,smoothstep(.84,1.06,turned.add(fract(phase.mul(5.3)).sub(.5).mul(.3))))
       fresh.assign(mix(fresh,autumn,u.autumn))
+      // Far off the side of a leaf cannot be told. In a hard gust many of them are pale there too.
+      const turnedOver=smoothstep(.85,1.6,blows).mul(smoothstep(12,42,range)).mul(smoothstep(.25,.6,own2)).mul(leaf).mul(.6)
+      fresh.assign(mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))).mul(vec3(1.75,1.95,1.6)),turnedOver))
       blade.assign(vec4(fresh.mul(mix(vec3(.66,.72,.8),vec3(1.36,1.26,1.06),tone.div(LEAF.tones-1))).mul(grain.z.mul(.74).add(.26)),smoothstep(12,42,range)))
       return select(trade.greaterThanEqual(1),origin,p)
     })()

@@ -7,28 +7,46 @@ import type {Firelight} from './swell.js'
 /** What a willow throws on the snow. */
 const GOLDEN=[1,.58,.17] as const
 
+/** Keeps the light that the sky has worked out, so that something brighter can stand in for a while. */
+export function createHold({sun,fill,u}:Sky){
+  const held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value,u.cloudShade.value,u.vault.value].map(value=>({value,own:new T.Color()}))
+  const place=new T.Vector3(),kept={
+    lit:false,strength:0,filled:0,
+    /** Before the sky works out its own light. */
+    restore(){
+      if(!kept.lit)return
+      kept.lit=false
+      for(const {value,own} of held)value.copy(own)
+      sun.intensity=kept.strength
+      fill.intensity=kept.filled
+      sun.position.copy(place)
+    },
+    /** After it. */
+    hold(){
+      kept.restore()
+      kept.lit=true
+      for(const {value,own} of held)own.copy(value)
+      kept.strength=sun.intensity
+      kept.filled=fill.intensity
+      place.copy(sun.position)
+    },
+  }
+  return kept
+}
+
 /** What the rockets light. The strongest one takes the place of the moon, which has its shadows already, the strongest few lie in the water,
  * and all together light the sky, the haze and the open shade. */
 export function createGlow(sky:Sky){
-  const {sun,fill,u}=sky,held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value].map(value=>({value,own:new T.Color()}))
-  let lit=false,strength=0,filled=0
+  const {sun,fill,u}=sky,held=createHold(sky)
   const way=new T.Vector3(),tint=new T.Color(),powder=new T.Color(1,.9,.76)
   /** Before the sky works out its own light. */
   function restore(){
     flares.live.value=0
-    if(!lit)return
-    lit=false
-    for(const {value,own} of held)value.copy(own)
-    sun.intensity=strength
-    fill.intensity=filled
+    held.restore()
   }
   /** After it. */
   function light({chosen,level,gold,strongest,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
-    restore()
-    lit=true
-    for(const {value,own} of held)own.copy(value)
-    strength=sun.intensity
-    filled=fill.intensity
+    held.hold()
     flares.live.value=strongest.length?1:0
     flares.places.forEach((place,i)=>{
       const one=strongest[i],into=flares.tints[i]
@@ -47,7 +65,7 @@ export function createGlow(sky:Sky){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
-    if(!chosen||level<=strength*.8)return
+    if(!chosen||level<=held.strength*.8)return
     way.set(chosen.x+chosen.dx-eye.x,Math.max(12,height(chosen.x,chosen.z)+chosen.up-eye.y),chosen.z+chosen.dz-eye.z).normalize()
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
