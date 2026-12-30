@@ -143,7 +143,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(v.speed)g.train.speed=v.speed
   // Models arrive, streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
   // shadows over many pictures, if there is a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<1500&&(i<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);i++){
+  let waited=0
+  for(;waited<3000&&(waited<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
@@ -155,7 +156,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   const gl=s.gl
   if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
   const {x,y,z}=s.camera.position,r=s.display.info.render
-  return {x,y,z,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+  return {x,y,z,settled:waited<3000,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
 
 COST = """async count=>{
