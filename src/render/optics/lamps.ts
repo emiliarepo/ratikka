@@ -347,10 +347,16 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
 const POSTS=2
 /** Concentrate street lighting under the post, leaving gaps between pools. */
 export const streetPool={reach:.71,power:1.68} as const
+/** On Ultra a street lamp reaches past the middle between two posts, and gives less right below. A lamp that hangs over the track would end after
+ * 13 m otherwise, with the next one 25 m away, and the road would pulse from black to nearly white. */
+export function softPool(reach:number,watt:number){
+  const far=reach+12,down=Math.min(8,reach*.62)**2,left=(r:number)=>(1-down/(r*r))**2
+  return [far,watt*.7*left(reach)/left(far)] as const
+}
 /** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
 export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
 /** Every lamp that is lit around the eye, with its power now. */
-export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
+export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street=visit){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
   // A station deep underground has its own light.
   if((ctx.below??0)>.99)return
@@ -370,7 +376,7 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
+    for(const [x,y,z,range,watt,r,g,b] of lamps)street(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
   }
 }
 
@@ -501,16 +507,20 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
     const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS:1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
-    eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
+    const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
         if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
         else passBy(camera.position,u,y,w,watt)
       }
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
-      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+      if(watt*far>.004){
+        const [wide,power]=street&&ultra?softPool(reach,watt):[reach,watt]
+        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+      }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
-    })
+    }
+    eachLamp(city,ctx,camera.position,shared.high.value>0,give(false),give(true))
     eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
       lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane)
       mirror(u,y,w,watt,r,g,b)
