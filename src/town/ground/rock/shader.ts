@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cross,dFdx,dFdy,dot,float,floor,fract,ivec2,length,max,min,mix,normalize,pow,property,select,sign,smoothstep,sqrt,step,
   texture,vec2,vec3,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
+import {frosts} from '../../../render/rime.js'
 
 // Bedrock for the ground shader. All coordinates are world metres, sampled on
 // three axes so a cliff keeps the same grain as a flat outcrop.
@@ -220,10 +221,37 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     return vec3(.31,.305,.30).mul(cast).mul(one.sub(joint.mul(.41)).sub(jointShade.mul(.2)).sub(stain.mul(.32)))
   }
 
-  const rough=float(.7).toVar()
+  /** Wind from the sea packs the snow on low rock into tails and sweeps the backs between them bare. Spray freezes on what is
+   * bare near the water, and the waves keep the edge dark and wet. `reach` is how much of all this there is. */
+  function windswept(tone:V3,white:V3,reach:F){
+    const high=p.y,along=p.x.add(p.z.mul(.37)),over=p.z.sub(p.x.mul(.37))
+    // Rounded steps between the grains, or their grid shows as creases in low light.
+    const heap=(x:number,z:number)=>{
+      const q=vec2(along.mul(x),over.mul(z)).toVar(),f=fract(q).toVar()
+      return (seen.sample(floor(q).add(f.mul(f).mul(float(3).sub(f.mul(2)))).add(.5).div(256)) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
+    }
+    const broad=heap(.085,.26).toVar(),small=heap(.31,.93).toVar(),rugged=tri(.8),fine=tri(3.1).toVar(),grain=tri(11)
+    const heaped=broad.r.sub(.5).mul(.8).add(small.g.sub(.5).mul(.34)).add(mix(.02,.8,smoothstep(.35,2.2,high))).toVar()
+    // The snow ends in crumbs and in the hollows of the stone, not along a drawn line.
+    const depth=heaped.add(rugged.g.sub(.5).mul(.3)).add(fine.r.sub(.5).mul(.3)).add(grain.g.sub(.5).mul(.14)).sub(smoothstep(.12,.34,high).oneMinus().mul(.9)).toVar()
+    const deep=smoothstep(-.03,.11,depth).toVar()
+    const spray=smoothstep(.7,1.6,high.add(small.b.sub(.5).mul(.6))).oneMinus().toVar()
+    const crust=smoothstep(.34,.66,small.a.mul(.4).add(fine.b.mul(.4)).add(grain.r.mul(.2))).mul(smoothstep(.12,.34,high)).toVar()
+    const glazed=spray.mul(deep.oneMinus()).toVar()
+    lies.assign(deep.mul(reach))
+    ice.assign(glazed.mul(reach))
+    normal.assign(normalize(mix(normal,bump(normalize(mix(normal,n,deep.mul(.85))),max(heaped,0).mul(.7).add(deep.mul(.12)).add(fine.r.mul(.022)).add(glazed.mul(crust).mul(.03)),float(1)),reach)))
+    // A hollow between two tails sees less of the sky.
+    const packed=white.mul(smoothstep(-.1,.75,heaped.add(fine.g.sub(.5).mul(.22))).mul(.3).add(.72))
+    return mix(mix(tone.mul(mix(1.1,.8,spray)),vec3(.47,.54,.59),glazed.mul(crust).mul(.62)),packed,deep)
+  }
+
+  const rough=float(.7).toVar(),lies=float(0).toVar(),ice=float(0).toVar()
   const soft=float(0).toVar(),paved=float(0).toVar()
   return {
     rough,
+    /** Snow that the wind packed on low rock, and frozen spray. */
+    lies,ice,
     /** Runs after the ground picks its material. Leaves `id` set to whatever
      * grows around the rock, so the ground paints the uncovered part. */
     resolve(id:F,second:F,blend:F){
@@ -266,18 +294,23 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
           bent.assign(1)
         })
         If(weight.greaterThan(.12),()=>{
-          const plain=normal.toVar()
+          const plain=normal.toVar(),low=frosts()?smoothstep(2.6,4,p.y).oneMinus().mul(snow).toVar():undefined
           // Solid rock needs no ragged edge.
           cover.assign(1)
           If(weight.lessThanEqual(.985),()=>{
             const ragged=float(0).toVar()
             If(tier.greaterThan(0),()=>{ragged.assign(tri(9).r.sub(.5).mul(.34))})
             cover.assign(smoothstep(.40,.52,weight.add(tri(1.9).g.sub(.5).mul(.62)).add(ragged)))
+            // The snow lies over the edge of the stone.
+            if(low)cover.assign(max(cover,smoothstep(.12,.3,weight).mul(low)))
           })
           If(cover.greaterThan(.01),()=>{
             const look=stoneAt(near)
             const stone=mix(look.tone,vec3(.77,.81,.86).mul(patina.mul(.2).add(.88)),
-              snow.mul(smoothstep(.52,.80,normal.y.add(flake.sub(.5).mul(.3)))).mul(.94))
+              snow.mul(smoothstep(.52,.80,normal.y.add(flake.sub(.5).mul(.3)))).mul(.94)).toVar()
+            if(low)If(low.greaterThan(0),()=>{
+              stone.assign(mix(stone,windswept(look.tone,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),low),low))
+            })
             normal.assign(normalize(mix(plain,normal,cover)))
             bent.assign(1)
             ground.assign(mix(ground,stone,cover))

@@ -99,6 +99,8 @@ What a clear, still winter night and morning look like is not an event. `tempera
 - An eye that looks towards the low sun through ice closes further, and the glass in front of it glares less. Otherwise the sun burns out the third of the picture where the halo is.
 - An arc lights the street in one swell, and arcs within 300 m come at least half a second apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
 - Far sounds carry further in this air, and snow squeaks under shoes below about 10 degrees of frost.
+- What only frosty air needs belongs in the `icy` shader of the light pass in `steps.ts`. A branch that is never taken still cost 0.15 ms on every summer day.
+- Rock below 4 m carries less snow the lower it lies (`windswept` in [the rock shader](../src/town/ground/rock/shader.ts)), as the sea and its wind reach it. Under even snow a skerry looks like an ice floe.
 - Phones draw none of this. Films of it are `deep-frost` and `deep-frost-cab` in `qa.ride`.
 
 ## Lens effects on High
