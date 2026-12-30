@@ -87,7 +87,10 @@ export function surface(){
 
   // Locks, strands and single hairs. Where some are missing, the finest show first.
   const far=broad.mul(seen(.02)).toVar(),mid=small.mul(seen(.0055)).toVar(),thin=fleck.mul(seen(.0022)).toVar()
-  const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
+  // At arm’s length, let the fine strands carry more of the colour.
+  // Keep the broad pattern for fur and leave the coverage unchanged.
+  const bundle=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17))
+  const strand=(close?mix(far.mul(.22).add(mid.mul(.53)).add(thin.mul(.25)),bundle,fur):bundle).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
   // A long coat is locks that lie over each other like tiles, each dark at the root. Single hairs fray their tips,
   // because clean ones look like scales. Those that a pixel can still hold have to do it.
@@ -119,7 +122,7 @@ export function surface(){
   const portrait=initialLevel.crowd===2&&!smallCrowd()
   const blush=(close?vec3(.054,-.031,-.032):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
-  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
+  const combed=cos(strands.x.mul(close?1460:840).add(broad.mul(9))).mul(close?.22:.4).mul(seen(close?.0043:.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   // Under the nose and around the lips, light comes through the soft
   // tissue from either side. Use the rest pose so it follows the smile.

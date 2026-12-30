@@ -22,7 +22,8 @@ import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,ink,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
+import {knot} from '../web/life/people/body/locks.js'
+import {Clay,UNIT,boneCount,bones,gazing,ink,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -308,6 +309,24 @@ test('tied hair clears the neck and separates into fine ends below the tie',()=>
     }
     assert.ok(roots>5&&temples>10)
     assert.ok(hair==='bun'?ends===0:ends>6)
+  }
+})
+
+test('the last panel of a ponytail carries the same fine grain as the others',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  for(const hair of ['ponytail','pigtails'] as const){
+    const clay=new Clay()
+    clay.of('hair',()=>knot(clay,{...look,hair},ink(look.hairInk)))
+    const {index,grain}=clay.form()
+    let panels=0
+    for(let i=0;i<index.length;i+=3){
+      const ids=[index[i],index[i+1],index[i+2]]
+      if(ids.some(v=>!grain[v*2+1]))continue // End caps.
+      const across=ids.map(v=>grain[v*2])
+      assert.ok(Math.max(...across)-Math.min(...across)<.02)
+      panels++
+    }
+    assert.ok(panels>150)
   }
 })
 
