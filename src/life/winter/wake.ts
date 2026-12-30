@@ -4,6 +4,8 @@ import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,c
   select,sin,smoothstep,sqrt,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Pose} from '../../core/route.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
+import {particles} from '../../render/particles.js'
+import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
 import {among} from '../../render/gpu/nodes.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
@@ -11,7 +13,6 @@ import {wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {StreetVehicle} from '../people/index.js'
 import {drift} from '../../core/random.js'
-import {particles} from './puffs.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -30,8 +31,6 @@ const REACH=75,CLOSE=38
 const AFAR=130
 /** How deep a puddle is that splashes loudly enough to hear, and the seconds until the same wheels are heard again. */
 const DEEP=.9,AGAIN=10
-/** Half the length and half the track of the vehicles on a street. */
-export const BODY:Readonly<Record<string,readonly [number,number]>>={car:[2.2,.76],van:[2.6,.84],lorry:[4.6,1.02],bus:[5.9,1.05],artic:[8.6,1.05]}
 
 /** What the wheels throw up: spray from a wet street, slush, powder behind a tram and fallen leaves. */
 function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){

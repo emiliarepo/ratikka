@@ -1,5 +1,4 @@
 import {MathUtils,type Object3D,type Vector3} from 'three'
-import type {StreetVehicle} from '../../life/people/index.js'
 import type {Display} from '../gpu/display.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
@@ -7,6 +6,7 @@ import type {Over} from '../showers.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {rainfall,wetness} from '../wetness.js'
 import {raining,rainClock,soaking} from './air.js'
+import type {RoadCar} from './cars.js'
 import {drainWater} from './drains.js'
 import {createSplashes} from './splashes.js'
 import {createSpray} from './spray.js'
@@ -16,7 +16,7 @@ interface Now extends Pick<SkyTime,'time'|'weather'|'turning'|'wet'|'season'> {n
 /** What moves on the street in this picture. */
 interface Street {
   eye:Vector3;/** How high the ground lies below the eye. */ground:number
-  cars:Iterable<StreetVehicle>;/** Everything that rain cannot fall into. */rooms:Iterable<Object3D>
+  cars:Iterable<RoadCar>;/** Everything that rain cannot fall into. */rooms:Iterable<Object3D>
   /** Whether the pictures that rain is drawn into are there, and seconds since the last one. */
   whole:boolean;step:number}
 

@@ -2,7 +2,6 @@ import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,cross,dFdx,dFdy,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
-import type {StreetVehicle} from '../../life/people/index.js'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
@@ -10,6 +9,7 @@ import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
+import type {RoadCar} from './cars.js'
 
 type F=Node<'float'>
 /** Drops that burst at once: on the tops of cars, on those of trams and buses, on roofs of shelters, stalls and low houses, on the ground before
@@ -145,13 +145,13 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
   })()
   const rings=createRings({u},over,{tm,pour,ground},p=>cover?cover.open(p).mul(open(p)):open(p))
   const specks=createSpecks({u},over,{tm,pour,night},cover&&(p=>cover.open(p)))
-  const mesh=new T.Mesh(g,material),near:{car:StreetVehicle;d:number}[]=[]
+  const mesh=new T.Mesh(g,material),near:{car:RoadCar;d:number}[]=[]
   Object.assign(mesh,{name:'Splashes',frustumCulled:false,matrixAutoUpdate:false,visible:false})
   over.scene.add(specks.mesh,rings.mesh,mesh)
   return {
     mesh,
     /** `rain` runs from 0 to 1, and above that in a downpour. */
-    update(time:number,rain:number,dark:number,eye:T.Vector3,street:number,vehicles:Iterable<T.Object3D>,traffic:Iterable<StreetVehicle>,cabin?:Cabin|null){
+    update(time:number,rain:number,dark:number,eye:T.Vector3,street:number,vehicles:Iterable<T.Object3D>,traffic:Iterable<RoadCar>,cabin?:Cabin|null){
       mesh.visible=rings.mesh.visible=specks.mesh.visible=rain>.02
       if(!mesh.visible)return
       tm.value=time%4096

@@ -1,9 +1,8 @@
 import {MathUtils,type Vector3} from 'three'
 import {smoothstep,vec4} from 'three/tsl'
-import {BODY} from '../../life/winter/wake.js'
-import type {StreetVehicle} from '../../life/people/index.js'
 import type {Display} from '../gpu/display.js'
 import {SPARE,SPARE_SIDE,sheet,showing} from '../rainlight/around.js'
+import {BODY,type RoadCar} from './cars.js'
 import {REACH,SPAN,pushed} from './cut.js'
 import {createTrails} from './trails.js'
 
@@ -19,7 +18,7 @@ export function createWheels(){
   let round=0
   return {
     /** Once a picture, after the mirrors have been drawn. */
-    update(display:Display,seconds:number,wet:number,rain:number,eye:Vector3,cars:Iterable<StreetVehicle>){
+    update(display:Display,seconds:number,wet:number,rain:number,eye:Vector3,cars:Iterable<RoadCar>){
       pushed.value=wet>.12&&showing.value?1:0
       if(!pushed.value||!(seconds>=0))return
       round++
