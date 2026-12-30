@@ -8,6 +8,7 @@ import {showing} from '../../../render/rainlight/around.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {rainClock,raining} from '../../../render/rain/air.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 import {HEAD,SET} from '../../../core/rail.js'
 
@@ -158,6 +159,13 @@ function createFinish(){
       // distance where the scratches and the normal map disappear.
       const line=strip(ragged.mul(.5).add(526),ragged.mul(.4).add(536))
       if(clean)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)),line.mul(clean),wet).mul(mix(.45,1,use)))
+      if(initialLevel.passes===3)If(wet.greaterThan(.3),()=>{
+        // Rain breaks the shine of the head. It fills the groove, runs along it, and only here and there catches the sky.
+        const flow=seen.sample(vec2(x.mul(.11).add(rust.mul(3)),s.mul(1.3).sub(rainClock.mul(.62))).div(128)).r.toVar(),glint=smoothstep(.5,.78,flow).mul(.7).add(.1)
+        ribbon.mulAssign(one.sub(raining.mul(smoothstep(.35,.75,seen.sample(vec2(x.mul(.3),s.mul(31)).div(128)).r)).mul(.55)).mul(.72))
+        ribbon.addAssign(strip(466,501).mul(smoothstep(.3,.75,wet)).mul(glint))
+        colour.mulAssign(one.sub(strip(466,501).mul(wet).mul(.55)))
+      })
       const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band).mul(mix(1,.42,dull)))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign((clean?band.mul(clean):band).mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))

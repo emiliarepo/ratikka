@@ -1,6 +1,7 @@
 import {Matrix4,Vector3,Vector4,type Object3D,type PerspectiveCamera} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,clamp,cross,dot,float,int,max,min,mix,normalize,pow,renderGroup,sign,smoothstep,uniformArray,vec2,vec3} from 'three/tsl'
+import {BODIES as LIMIT,type Lamplight} from '../gpu/lamplight.js'
 import {number} from '../gpu/nodes.js'
 import {bounds,type MovingCar,type RoadBody} from './velocity.js'
 
@@ -10,8 +11,8 @@ type V3=Node<'vec3'>
 export interface Parked {at:Matrix4;half:readonly [number,number]}
 export interface Street {active:ReadonlyMap<string,{props?:Object3D|null}>;changed?:number}
 
-/** Boxes at a time, nearest first, and how many metres away the last may be. */
-const LIMIT=24,REACH=80
+/** How many metres away the last box may be. The nearest come first. */
+const REACH=80
 /** Metres between the ground and the underside, and the share of the height that a car fills with its cabin. */
 const GAP=.24,CABIN=.8
 /** A box is this much smaller than its body, so that no paint lies in its own shade. */
@@ -54,7 +55,7 @@ export function vehicleLight(hidden:F,returned:F,height:F){
 
 /** The trams, cars and buses around the eye as boxes, moving or not. They hide the sky from the ground beside and below them,
  * also where the picture does not show them. The points of bounced light stand too far apart to know any of them. */
-export function createBodies(city?:Street){
+export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
   const rows=Array.from({length:LIMIT*3},()=>new Vector4()),count=number()
   const boxes=uniformArray(rows,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const near:{far:number;at:Matrix4;w:number;l:number;low:number;top:number}[]=[]
@@ -99,7 +100,11 @@ export function createBodies(city?:Street){
       rows[i*3].set(spot.x,spot.y,spot.z,l-SKIN)
       rows[i*3+1].set(along.x,along.y,along.z,w-SKIN)
       rows[i*3+2].set(side.x,side.y,side.z,(top-low)/2)
+      // Between a lamp and the water in the road its wheels and sills count too.
+      const {elements:e}=at,long=Math.hypot(e[8],e[10])||1
+      lamps?.body(i,e[12],e[13]+top/2,e[14],l-SKIN,e[8]/long,e[10]/long,w-SKIN,top/2)
     }
+    if(count.value<LIMIT)lamps?.body(count.value,0,0,0,0,0,0,0,0)
   }
 
   /** How open the sky and the street are to a surface at `p` that faces `n`, both as the camera sees them. */
