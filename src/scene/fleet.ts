@@ -1,5 +1,6 @@
-import {dot,normalWorldGeometry,positionWorld,vec3} from 'three/tsl'
+import {diffuseColor,dot,float,normalWorldGeometry,positionWorld,vec3} from 'three/tsl'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
+import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
@@ -7,7 +8,7 @@ import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
-import {crewIn,passengersIn,sunOnPeople,tabled} from '../vehicles/saloon/sunlight.js'
+import {LAMPS,LIT,crewIn,passengersIn,sunOnPeople,tabled,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
 import {tramSteps} from '../vehicles/artic/index.js'
@@ -92,6 +93,9 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
 }
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
+/** Light that seats and walls throw back, as a share of the even light in which riders see each other. */
+const EVEN=.12
+
 const back=new T.Quaternion()
 /** 1 for an eye in the street and 0 for one inside the car, wherever its camera flies. Eyes get used to the light of the saloon in the last steps
  * before a door or a pane. */
@@ -102,6 +106,12 @@ export function outside(sections:readonly {group:T.Object3D;length:number}[],eye
     gap=Math.min(gap,Math.hypot(Math.max(Math.abs(tmp.x)-1.15,0),Math.max(-tmp.y,tmp.y-2.7,0),Math.max(Math.abs(tmp.z)-length/2,0)))
   }
   return T.MathUtils.smoothstep(gap,0,.8)
+}
+/** The light on people in a saloon that is `glow` times as bright as to its riders: the share of the even light that is left, and what
+ * comes from the lamps above them. */
+export const onRiders=(glow:number)=>{
+  const street=Math.min(1,(glow-1)/2)
+  return {even:1-street+street*glow*EVEN,above:street*glow*LIT}
 }
 export const makeCar=(...of:Parameters<typeof carSteps>)=>complete(carSteps(...of))
 /** The same car, made in steps. */
@@ -193,6 +203,8 @@ export class Fleet{
   private hadPassengers=false
   /** The people inside are as bright as the saloon around them. One light serves all cars, so a dim saloon close by holds it down. */
   private glow=Infinity
+  /** Light of the ceiling lamps on the people below them, for an eye in the street. */
+  private readonly above=number(0)
   get player(){
     if(!this.current)throw Error('Missing player tram')
     return this.current
@@ -223,6 +235,9 @@ export class Fleet{
       const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
       light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
       if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(.85))
+      // From the street at night the saloon is several times as bright as to a rider. Its lamps then light people from above, as they
+      // light the seats. In even light from all sides, pale faces and coats would burn out.
+      if(sharp)light.directDiffuse.addAssign(diffuseColor.rgb.mul(LAMPS).mul(underLamps(normalWorldGeometry.y.mul(.75).add(.25).max(0),float(1.2))).mul(this.above))
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
@@ -353,7 +368,9 @@ export class Fleet{
         }
       }
       this.carriages.group.visible=true
-      this.carriages.setLamps(lampLevel(ctx.night)*(Number.isFinite(this.glow)?this.glow:1))
+      const glow=Number.isFinite(this.glow)?this.glow:1,{even,above}=onRiders(glow)
+      this.above.value=above
+      this.carriages.setLamps(lampLevel(ctx.night)*even)
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.

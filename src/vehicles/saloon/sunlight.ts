@@ -271,6 +271,16 @@ export const dim=Fn(()=>{
   return mix(1,share,windowSun.mul(openSky).mul(roofed))
 })()
 
+/** What the lamps along the ceiling give a surface that looks at them by `facing`, from 0 to 1, `far` metres away, squared.
+ * What lies right under a lamp takes most of its light from others. */
+export const underLamps=(facing:F,far:F)=>{
+  const near=facing.add(.115).div(far.mul(.86).add(.74)).toVar()
+  return near.div(near.mul(1.7).add(1))
+}
+export const LAMPS=vec3(1,.83,.57)
+/** How brightly the lamps of a saloon at night light it. */
+export const LIT=2.1
+
 const bodies=Array.from({length:5},()=>({back:matrix(),room:four(-1,1,0,0)}))
 /** Everybody in this car sits behind its windows too. */
 export function passengersIn(sections:readonly {group:Object3D;length:number}[]){
