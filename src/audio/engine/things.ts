@@ -4,9 +4,9 @@ import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
 export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails'] as const
 export type Thing=typeof things[number]
 /** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
-export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:76}
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66}
 /** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
-export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97,rails:96}
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97,rails:81}
 /** Seconds until it is over. */
 export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity}
 /** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */

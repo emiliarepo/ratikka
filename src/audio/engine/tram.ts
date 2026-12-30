@@ -84,6 +84,9 @@ export interface Motion {
   rests:boolean
 }
 
+/** How far the hardest chip on a rail stands out of the others. */
+const CRACK=4
+
 /** The wheels of one or two bogies. */
 class Truck{
   private readonly modes:Modes
@@ -142,7 +145,7 @@ class Truck{
     const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2
     const step=(goal-this.roll)/push.length
     let level=this.roll
-    const grit=v*(3.5+3*nature.rattle)/rate,crack=m.far?4:22
+    const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
     this.steel.to(2100+130*v,.45)
     // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
@@ -150,9 +153,8 @@ class Truck{
     for(let i=0;i<push.length;i++){
       const w=noise.next(),x=this.smooth.run(w)
       level+=step
-      // Sand, chips and dents. Most are small, and a few crack. That is heard beside the rail. Across a street or a bay the air and
-      // the walls have worn the cracks away, or a quiet evening crackles like a loose wire.
-      const dent=noise.chance(grit)?noise.next()*Math.min(crack,3/(noise.share()+.03)):0
+      // Sand, chips and dents. Most are small. Few may stand out, or a tram that draws in crackles like a loose wire and its clicks are the loudest thing at the stop.
+      const dent=noise.chance(grit)?noise.next()*Math.min(CRACK,3/(noise.share()+.03)):0
       push[i]=level*((x-this.hum.run(x))*3+7*this.chip.low(dent))
       out[i]+=level*.36*this.steel.run(w)
     }
@@ -449,9 +451,9 @@ export class Tram{
         if(nature.air)this.blow=1
         hits.add({hz:96,end:64,level:db(76),seconds:.2,attack:.006})
         // Then the springs settle, and the air sighs out of them.
-        const sigh=db((nature.air?82:77)+this.near())
-        hits.add({hz:2700,end:1300,q:.5,level:sigh,seconds:1.05,delay:.25,attack:.07})
-        hits.add({hz:640,end:420,q:.7,level:.5*sigh,seconds:.7,delay:.25,attack:.09})
+        const sigh=db((nature.air?87:83)+this.near())
+        hits.add({hz:2700,end:1300,q:.5,level:sigh,seconds:2.4,delay:.25,attack:.09})
+        hits.add({hz:640,end:420,q:.7,level:.5*sigh,seconds:1.6,delay:.25,attack:.12})
       }else{
         this.blow=nature.air?.7:.28
         hits.add({hz:1240,q:2.5,level:db(71),seconds:.05,attack:.001})
@@ -490,7 +492,7 @@ export class Tram{
     if(nature.chime==='bell'){
       if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])this.gate({hz,level:db(77+near)*level,seconds:.3,delay,attack:.002})
     }else if(nature.chime==='soft'){
-      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(75+near),seconds:.42,delay,attack:.012})
+      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+near),seconds:.5,delay,attack:.012})
       else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(76+near),seconds:.3,delay,attack:.008})
       this.gate({hz:way>0?1480:2240,level:db(62+near),seconds:.18,delay:way>0?.15:0})
     }
@@ -570,9 +572,11 @@ export class Tram{
       this.carrier%=1
     }
     this.torque=now
-    const roll=ramp(v,.2,3)*unit(v/14)
+    const roll=ramp(v,.2,3)*unit(v/14)**(m.indoor?1:.6)
+    this.beside+=((m.far?84:91)-this.beside)*ease(dt,.8)
     if(roll>.001){
-      const loud=db(m.indoor?78:82)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
+      // Beside the track the teeth sing over the wheels, and their note falls as the tram brakes. Behind the floor they are softer.
+      const loud=db(m.indoor?78:this.beside)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
       // What is high whistles soon, so it stays behind.
       const dull=(step:number)=>1/(1+(step*rate/1300)**2),twice=.8*dull(2*step),thrice=.35*dull(3*step),pulled=(.3+.7*now)*dull(notch)*(drive?.9:0),steel=m.indoor?1:0
       for(let i=0;i<BLOCK;i++){
@@ -664,7 +668,7 @@ export class Tram{
     this.moves+=(Math.sqrt(travel)-moves)*ease(dt,.03)
     if(this.moves>.003){
       this.slide.to(700+900*travel,.8)
-      const near=this.near(),loud=db(70+near)*2,whirr=db(53+near*1.4),step=(150+130*travel)*(nature.air?.6:1)/this.rate
+      const near=this.near(),loud=db(70+near*1.6)*2,whirr=db(53+near*1.4),step=(150+130*travel)*(nature.air?.6:1)/this.rate
       let e=moves
       const slope=(this.moves-moves)/BLOCK
       for(let i=0;i<BLOCK;i++){
@@ -686,6 +690,7 @@ export class Tram{
       }
     }
   }
+  private beside=82
   private moves=0
   private whirr=0
 }
