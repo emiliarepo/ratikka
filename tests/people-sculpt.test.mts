@@ -781,6 +781,48 @@ test('the underside of a turning scarf fringe has no open tips',()=>{
   }
 })
 
+test('the jaw, cheek and chin distinguish four outlines on the same adult',()=>{
+  const look=lookOf(52,'summer',{proportions:true})
+  const skin=model.get('head')!.groups[1].start
+  function outline(width:number,jaw:number){
+    const {position}=sculpt(model,{...look,beard:'none',face:{...look.face,width,jaw}})!
+    let lower=0,cheek=0,chin=Infinity
+    for(let i=0;i<skin*4;i+=4){
+      const y=(position[i+1]/UNIT-headPivot[1])*1000/look.head
+      const span=2000*Math.abs(position[i])/UNIT/look.head
+      chin=Math.min(chin,y)
+      if(Math.abs(y-43)<5.5)lower=Math.max(lower,span)
+      if(Math.abs(y-76)<5.5)cheek=Math.max(cheek,span)
+    }
+    return {lower,cheek,chin}
+  }
+  const square=outline(1.025,1.03),round=outline(1.025,.97),long=outline(.975,1.03),tapered=outline(.975,.97)
+  assert.ok(square.lower>round.lower+8)
+  assert.ok(round.chin>long.chin+7&&round.cheek>long.cheek+10)
+  assert.ok(tapered.cheek-tapered.lower>long.cheek-long.lower+7)
+})
+
+test('in profile an older face has a heavier lid, lower cheek and lobe, longer nose and finer lips',()=>{
+  const look=lookOf(170,'winter',{proportions:true})
+  const {groups,ordinals}=model.get('head')!
+  const eye=groups.find(g=>g.name==='eye -1')!.start
+  const lid=4*ordinals.findIndex((v,i)=>i>=eye&&v===40)
+  const ear=groups.find(g=>g.name==='ear -1')!.start
+  const end=groups.find(g=>g.name==='ear 1')!.start
+  function profile(age:number){
+    const {position:p}=sculpt(model,{...look,age,head:1,beard:'none'})!
+    const mm=1000/UNIT
+    let lobe=Infinity
+    for(let i=ear;i<end;i++)lobe=Math.min(lobe,p[i*4+1]*mm)
+    return {lobe,lid:p[lid+1]*mm,nose:-p[landmark(0,80)+2]*mm,cheek:p[landmark(43,34)+1]*mm,
+      lips:(p[landmark(0,52)+1]-p[landmark(0,44)+1])*mm}
+  }
+  const young=profile(20),old=profile(85)
+  assert.ok(old.lobe<young.lobe-4&&old.lid<young.lid-1.6)
+  assert.ok(old.nose>young.nose+3&&old.cheek<young.cheek-5)
+  assert.ok(old.lips<young.lips*.7)
+})
+
 test('the resting mouth follows the two bends of the upper lip without stretching across the cheeks',()=>{
   const look=lookOf(37,'summer',{proportions:true})
   const {position:p}=sculpt(model,look)!
