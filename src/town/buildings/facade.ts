@@ -8,7 +8,7 @@ import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
-  normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
+  normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4,ceil} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -34,6 +34,8 @@ type Yes=Node<'bool'>
 type Number=F|number
 
 const one=float(1)
+/** What a ledge or the edge of a stone takes of the sun. The street still lights a narrow joint, so its shade is a dark tone of the wall and never black. */
+const SHADED=.78
 const blank=new DataTexture(new Uint8Array(4),1,1)
 blank.needsUpdate=true
 
@@ -643,11 +645,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           share.assign(nearby.mul(one.sub(base)).mul(much))
           // Stones that lean towards each other carry the wall over an opening.
           const bay=openingAt(table,offset.add(int(cell.x.clamp(0,field.w.sub(1))).mul(int(floorNo.add(.5)))).add(int(cell.y))).toVar()
-          const above=y.sub(bay.z).mul(size.y).toVar(),wide=bay.x.mul(size.x).toVar(),high=tall.mul(1.5).toVar(),spread=above.mul(.42).add(wide).toVar(),aside=uv.x.sub(.5).mul(size.x).toVar()
-          If(bay.x.greaterThan(0).and(above.greaterThan(-.01)).and(above.lessThan(high.add(.02))).and(abs(aside).lessThan(spread.add(.02))).and(wide.lessThan(1.4)),()=>{
-            const stones=floor(wide.div(.17)).mul(2).add(1).toVar(),turn=aside.div(spread).mul(stones).mul(.5).add(stones.mul(.5)).toVar(),inside=fract(turn.add(.5)).sub(.5).mul(spread.mul(2).div(stones))
-            off.assign(vec2(inside,select(high.sub(above).lessThan(.1),above.sub(high),9)))
+          // They end at a bed, so that the courses beside and above them run on.
+          const lintel=bay.z.mul(size.y).toVar(),above=y.mul(size.y).sub(lintel).toVar(),wide=bay.x.mul(size.x).toVar()
+          const high=min(ceil(lintel.add(.62).div(tall)),courses).mul(tall).sub(lintel).toVar(),spread=above.mul(.34).add(wide).toVar(),aside=uv.x.sub(.5).mul(size.x).toVar()
+          If(bay.x.greaterThan(0).and(above.greaterThan(-.01)).and(high.greaterThan(.3)).and(above.lessThan(high)).and(abs(aside).lessThan(spread)).and(wide.lessThan(1.4)),()=>{
+            const stones=max(1,floor(wide.div(.29).add(.4))).mul(2).add(1).toVar(),turn=aside.div(spread).mul(stones).mul(.5).add(stones.mul(.5)).toVar(),inside=fract(turn.add(.5)).sub(.5).mul(spread.mul(2).div(stones))
+            off.assign(vec2(inside,above.sub(high)))
             lot.assign(hash(vec2(floor(turn).add(cell.x.mul(31)),seed.add(5))))
+            // The keystone stands 4 cm in front of the others and shades the next one.
+            const half=spread.div(stones),past=aside.mul(sign(ray.x)).negate().sub(half).toVar(),thrown=abs(ray.x).mul(.04).toVar()
+            sunShare.mulAssign(one.sub(smoothstep(fine.x.negate(),fine.x,past).mul(one.sub(smoothstep(thrown.sub(fine.x),thrown.add(fine.x),past))).mul(inSun).mul(share).mul(.7)))
+            wall.mulAssign(smoothstep(half.sub(fine.x),half.add(fine.x),abs(aside)).oneMinus().mul(.09).mul(share).add(1))
           })
         }).ElseIf(ground.not().and(classic.or(jugend).or(civic)).and(headRoom.mul(size.y).greaterThan(.62)).and(field.w.greaterThan(1.5)),()=>{
           const edge=side.mul(size.x).toVar(),reach=select(fract(row.mul(.5)).lessThan(.25),.66,.44).toVar(),stands=smoothstep(fine.x.negate(),fine.x,reach.sub(edge)).toVar()
@@ -665,8 +673,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         If(share.greaterThan(0),()=>{
           const lie=groove(off.y,.017,.03,ray.y,metre.y),post=groove(off.x,.015,.03,ray.x,metre.x)
           beds.assign(max(lie.open,post.open))
-          wall.mulAssign(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(.46))),share))
-          sunShare.mulAssign(one.sub(max(lie.dark,post.dark).mul(inSun).mul(share).mul(.95)))
+          wall.mulAssign(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(.2))),share))
+          sunShare.mulAssign(one.sub(max(lie.dark,post.dark).mul(inSun).mul(share).mul(SHADED)))
           relief.addAssign(vec2(post.lean,lie.lean).mul(.95).mul(share))
         })
       }
@@ -709,7 +717,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const open=max(bed.open,post.open).toVar(),rain=exp(max(tall.sub(at.y),0).mul(-3.5)).mul(grit(metres.mul(vec2(5.3,.4))).x).mul(worn)
         wall.mulAssign(own.mul(select(prefab,.13,.06)).add(1).mul(rain.mul(-.2).add(1).mul(nearby)).add(nearby.oneMinus()))
         wall.assign(mix(wall,wall.mul(vec3(.26,.255,.25)),open.mul(nearby)))
-        sunShare.mulAssign(one.sub(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(.95)))
+        sunShare.mulAssign(one.sub(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED)))
         relief.addAssign(vec2(post.lean,bed.lean).mul(.9).mul(nearby))
       })
       // A ledge that stands out by `out` metres: its face, the dark line under it, and the shadow that it throws down the wall.
@@ -718,8 +726,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const face=smoothstep(fine.y.negate(),fine.y,down).mul(one.sub(smoothstep(tall.sub(fine.y),tall.add(fine.y),down))).mul(along).toVar()
         const below=down.sub(tall).toVar(),reach=out.mul(clamp(ray.y,.25,deep?4:3)).toVar()
         const under=smoothstep(fine.y.negate(),fine.y,below).mul(along).toVar()
-        sunShare.mulAssign(one.sub(under.mul(one.sub(smoothstep(reach.mul(.82),reach.mul(1.06).add(fine.y),below))).mul(inSun).mul(.9)))
-        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(deep?-1.1:-1.48)))).mul(deep?.5:.86)))
+        sunShare.mulAssign(one.sub(under.mul(one.sub(smoothstep(reach.mul(.82),reach.mul(1.06).add(fine.y),below))).mul(inSun).mul(aged?SHADED:.9)))
+        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(deep?-1.1:-1.48)))).mul(aged?.24:deep?.5:.86)))
         if(deep)relief.y.addAssign(line(abs(down.sub(.012)),.012,fine.y).sub(line(abs(below.add(.012)),.012,fine.y)).mul(.6).mul(along))
         // A surveyed house has the ledge itself in stone, so only its shade is painted.
         if(aged){
@@ -728,6 +736,31 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           shed(along.greaterThan(.5),below,out.mul(3.6).clamp(.35,1))
         }else if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
       }
+      // An office hangs its stone in slabs with open joints. The piers between the windows stand in front of the panels above and below them,
+      // the foot is of granite, and sheet metal covers the top.
+      if(aged)If(style.equal(11).and(brick.not()).and(offset.greaterThan(0)).and(nearby.greaterThan(0)),()=>{
+        const rows=max(3,floor(size.y.div(.78).add(.5))).toVar(),tall=size.y.div(rows).toVar(),row=floor(y.mul(rows)).toVar(),up=fract(y.mul(rows)).mul(tall).toVar()
+        const bay=openingAt(table,offset.add(int(cell.x.clamp(0,field.w.sub(1))).mul(int(floorNo.add(.5)))).add(int(cell.y))).toVar()
+        const aside=uv.x.sub(.5).mul(size.x).toVar(),half=bay.x.mul(size.x).add(.05).toVar(),off=abs(aside).sub(half).toVar(),panel=smoothstep(fine.x.negate(),fine.x,off).oneMinus().toVar()
+        const deepSet=select(bay.x.greaterThan(0).and(size.x.mul(.5).sub(half).greaterThan(.16)),nearby,0).toVar()
+        // One slab to a pier, and two to a panel that is wider than 1.8 m.
+        const post=min(select(off.greaterThan(0),size.x.mul(.5).sub(abs(aside)),abs(off)),select(half.greaterThan(.9).and(off.lessThan(0)),abs(aside),9)).toVar()
+        const bed=groove(up.sub(select(up.greaterThan(tall.mul(.5)),tall,0)),.007,.035,ray.y,metre.y),joint=groove(post,.007,.035,ray.x,metre.x)
+        const own=hash(vec2(row.add(cell.y.mul(rows)),cell.x.mul(4).add(select(off.greaterThan(0),1,2)).add(step(0,aside).mul(2)).add(seed))).sub(.5).toVar()
+        const open=max(bed.open,joint.open).toVar()
+        wall.mulAssign(own.mul(.17).add(1).mul(one.sub(panel.mul(deepSet).mul(.1))).mul(one.sub(open.mul(.5))).sub(1).mul(nearby).add(1))
+        sunShare.mulAssign(one.sub(max(bed.dark,joint.dark).mul(inSun).mul(nearby).mul(SHADED)))
+        relief.addAssign(vec2(joint.lean,bed.lean).mul(.7).mul(nearby))
+        // A pier stands out by 12 cm and throws its shade over the panel beside it.
+        const from=select(ray.x.greaterThan(0),half.sub(aside),half.add(aside)).toVar(),reach=abs(ray.x).mul(.12).toVar()
+        sunShare.mulAssign(one.sub(smoothstep(reach.sub(fine.x),reach.add(fine.x),from).oneMinus().mul(step(.004,reach)).mul(panel).mul(deepSet).mul(inSun).mul(SHADED)))
+        wall.mulAssign(one.sub(exp(min(off,0).mul(16)).mul(panel).mul(deepSet).mul(.2)))
+        relief.x.addAssign(line(abs(off),.014,fine.x).mul(sign(aside)).mul(.7).mul(deepSet))
+        const foot=rise.mul(size.y).toVar(),stone=smoothstep(float(.62).sub(fine.y),float(.62).add(fine.y),foot).oneMinus().mul(nearby).mul(select(occupied,0,1)).toVar()
+        lay(vec2(1.3,.62),.005,.25,stone)
+        relief.y.addAssign(line(abs(foot.sub(.605)),.016,fine.y).mul(.7).mul(stone))
+        ledge(headRoom.mul(size.y).sub(.01),float(.2),float(.12),vec3(.16,.165,.17),one)
+      })
       const stucco=held(aged?mix(vec3(.72,.67,.58),wall,.8).mul(.9):mix(vec3(.94,.895,.807),wall,deep?.61:.38))
       const surveyed=held(detailed.and(abs(flag).greaterThan(1.5)))
       if(deep){
@@ -785,7 +818,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             ledge(float(.225).sub(y).mul(size.y),float(.13),float(.14),stucco,one)
           })
           // The street floor ends in a string course.
-          If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,step(stoneTop,.93))})
+          If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(aged?.08:.16),aged?held(wall.mul(1.06)):stucco,step(stoneTop,.93))})
         })
       }
       If(tower.not().and(wood.not()).and(dist.lessThan(138)).and(deep?grounded.and(surveyed.not()):bool(true)),()=>{

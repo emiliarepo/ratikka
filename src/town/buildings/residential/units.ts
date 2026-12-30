@@ -1,3 +1,4 @@
+import {GREY,RED,SAWN} from '../../ground/stones.js'
 import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
@@ -88,7 +89,7 @@ const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.06
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
   const from=dice(seed,19)
-  return from<.42?new Color(.35,.25,.2):from<.8?new Color(.33,.3,.263):new Color(.2,.184,.165)
+  return from<.42?new Color(...RED).multiplyScalar(SAWN*1.1):new Color(...GREY).multiplyScalar(SAWN*(from<.8?1.25:.7))
 }
 /** The paint or varnish of the street doors. */
 export const doorPaint=(seed:number)=>oaks[Math.floor(seed/7)%oaks.length]

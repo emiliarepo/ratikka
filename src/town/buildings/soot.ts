@@ -80,7 +80,7 @@ export function soiled(wall:V3,{p,pixel,grains,worn,foot,down,gush,pipe,share}:P
   const out=wall.toVar()
   If(share.greaterThan(0),()=>{
     If(down.lessThan(9),()=>{
-      const {soot,rust}=drips(grains,p,down,pixel),lee=exp(down.mul(-9)).mul(.4)
+      const {soot,rust}=drips(grains,p,down,pixel),lee=exp(down.mul(-9)).mul(.22)
       const heavy=gush.mul(worn.mul(.7).add(.45)).mul(share).toVar()
       out.mulAssign(mix(vec3(1),vec3(.3,.285,.265),max(soot.mul(.5),lee).mul(heavy).min(.8)))
       out.mulAssign(mix(vec3(1),vec3(.72,.43,.24),rust.mul(heavy).mul(.6)))
@@ -113,7 +113,7 @@ export function cornerCrack(grains:Grains,at:V2,lot:F,pixel:F){
  * `up` is how much a face looks up. */
 export function gathered(grains:Grains,p:V2,pixel:F,up:F){
   const cloud=grains(p.mul(vec2(2.1,3.7)).add(29)).toVar(),run=threads(grains,p,pixel)
-  const face=mix(vec3(1),vec3(.42,.4,.37),run.mul(smoothstep(.35,.75,cloud.z)).mul(.75)).mul(cloud.x.sub(.5).mul(.36).add(.94)).toVar()
+  const face=mix(vec3(1),vec3(.56,.54,.51),run.mul(smoothstep(.45,.8,cloud.z)).mul(.28)).mul(cloud.x.sub(.5).mul(.07).add(.98)).toVar()
   const under=smoothstep(.2,.8,up.negate()),over=smoothstep(.45,.8,up)
   return mix(mix(face,vec3(.36,.34,.31).mul(cloud.y.mul(.5).add(.75)),under),SHEET.mul(cloud.z.mul(.7).add(.75)).mul(select(cloud.w.greaterThan(.72),1.35,1)),over)
 }
