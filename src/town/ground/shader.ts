@@ -4,7 +4,7 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
+import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,int,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {linesOf,settle} from './edges/laid.js'
@@ -22,7 +22,7 @@ import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
-import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
+import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -67,7 +67,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of cast iron, on the lids in a street. */
   iron:hold('groundIron'),
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
-  shaded:hold('groundShaded'),kerb:hold('groundKerb'),
+  shaded:hold('groundShaded'),kerb:hold('groundKerb'),/** The share of its upright side. */front:hold('groundFront'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),
   /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
@@ -258,6 +258,7 @@ export function createGround(u:GroundUniforms){
     look.iron.assign(0)
     look.shaded.assign(0)
     look.kerb.assign(0)
+    look.front.assign(0)
     look.flood.assign(0)
     look.dried.assign(0)
     look.held.assign(rain)
@@ -955,8 +956,9 @@ export function createGround(u:GroundUniforms){
       // The stone hides what the paving behind it looks like.
       for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
       look.kerb.assign(kerb.stone)
+      look.front.assign(kerb.face)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
-      look.soaked.mulAssign(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).oneMinus())
+      look.soaked.mulAssign(max(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone),kerb.face).oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
@@ -1133,6 +1135,10 @@ export function createGround(u:GroundUniforms){
 
   const world=positionLocal
   function nearLight(light:Light){
+    if(initialLevel.passes===3)If(look.front.greaterThan(0),()=>{
+      const sky=light.indirectDiffuse,above=lightFrom(world,vec3(0,1,0)).toVar()
+      sky.assign(mix(sky,frontSky(sky,mix(sky,diffuseColor.rgb.mul(above.rgb),above.w)),look.front))
+    })
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
     light.directSpecular.mulAssign(beam)
@@ -1177,7 +1183,7 @@ export function createGround(u:GroundUniforms){
     })
     // At a shallow angle, the ridges on setts and the sides of
     // wheel tracks shield the hollow behind them from direct light.
-    const rake=u.raking.mul(max(lies,look.granite))
+    const rake=u.raking.mul(max(lies,look.granite)).mul(one.sub(look.front))
     const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(initialLevel.passes===3?.12:.3)).clamp(-.74,.44)
     light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
@@ -1185,7 +1191,7 @@ export function createGround(u:GroundUniforms){
       // Use the same filtered slope as the normal so the shadow dies with it.
       const slope=dot(look.lean,u.sunDir.xz)
       const shade=clamp(slope.mul(1.65).sub(look.recess.mul(initialLevel.passes===3?.2:.64)),-.8,.34)
-      light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).add(1))
+      light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).mul(one.sub(look.front)).add(1))
     })
     addLamplight(light,world,vec3(0,1,0))
     // The phone adds lamp pools here. Let the same ridges and wheel
