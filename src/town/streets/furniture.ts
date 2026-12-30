@@ -1,11 +1,12 @@
-import {BufferGeometry,Color,Float32BufferAttribute,Matrix4,Mesh,Uint8BufferAttribute,Vector3,type Object3D} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Matrix4,Mesh,type Object3D} from 'three'
 import {attribute,cameraPosition,float,max,mix,mx_noise_float,normalGeometry,positionGeometry,positionWorld,smoothstep,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {fitting} from '../../render/lamplight.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
-import {replace,type Model} from '../../render/models.js'
+import {complete,type Work} from '../../core/works.js'
+import {modelNow,replace,type Model} from '../../render/models.js'
 import {carRain,roofSnow} from '../../vehicles/cars/paintwork.js'
 
 /** Simple shapes that a model will replace, and what comes in their place. */
@@ -61,37 +62,47 @@ function furnished(){
   return shared=material
 }
 
-const spot=new Vector3(),dye=new Color()
+const dye=new Color()
 /** All stands as one shape, or nothing if the model lacks one of them. */
-export function gathered({materials,parts}:Model,stands:readonly Stand[]){
+export function* gathering({materials,parts}:Model,stands:readonly Stand[]):Work<BufferGeometry|undefined>{
   const own=stands.map(s=>parts.get(s.part)?.[0]),points=own.reduce((n,s)=>n+(s?.open.length??0),0),corners=own.reduce((n,s)=>n+(s?.index.length??0),0)
   const position=new Float32Array(3*points),normal=new Float32Array(3*points),inks=new Uint8Array(4*points),makes=new Uint8Array(4*points),index=new Uint32Array(corners)
   let first=0,corner=0
   for(const [k,shape] of own.entries()){
     if(!shape)return
-    const {at,paint}=stands[k]
-    const chips:[number[],Finish][]=[]
+    const {at:{elements:e},paint}=stands[k],chips:(readonly [r:number,g:number,b:number,shine:number,metal:number,wears:number])[]=[]
     for(const name of materials){
       const finish=finishes[name] as Finish|undefined
       if(!finish)return
       dye.setHex(name==='paint'&&paint!==undefined?paint:finish.color).convertLinearToSRGB()
-      chips.push([[255*dye.r,255*dye.g,255*dye.b],finish])
+      chips.push([255*dye.r,255*dye.g,255*dye.b,255*finish.shine,255*(finish.metal??0),finish.bare===undefined?0:1])
     }
     for(let i=0;i<shape.open.length;i++){
-      const [rgb,finish]=chips[shape.material[i]],j=first+i
-      spot.fromArray(shape.position,3*i).applyMatrix4(at).toArray(position,3*j)
-      spot.fromArray(shape.normal,3*i).transformDirection(at).toArray(normal,3*j)
-      inks.set([...rgb,shape.open[i]],4*j)
-      makes.set([255*finish.shine,255*(finish.metal??0),finish.bare===undefined?0:shape.wear[i],255*Math.min(1,Math.max(0,shape.position[3*i+1]/1.3))],4*j)
+      const [r,g,b,shine,metal,wears]=chips[shape.material[i]],from=3*i,to=3*(first+i),four=4*(first+i)
+      const x=shape.position[from],y=shape.position[from+1],z=shape.position[from+2],u=shape.normal[from],v=shape.normal[from+1],w=shape.normal[from+2]
+      const a=e[0]*u+e[4]*v+e[8]*w,c=e[1]*u+e[5]*v+e[9]*w,d=e[2]*u+e[6]*v+e[10]*w,far=Math.hypot(a,c,d)
+      position[to]=e[0]*x+e[4]*y+e[8]*z+e[12]
+      position[to+1]=e[1]*x+e[5]*y+e[9]*z+e[13]
+      position[to+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
+      normal[to]=a/far
+      normal[to+1]=c/far
+      normal[to+2]=d/far
+      inks[four]=r
+      inks[four+1]=g
+      inks[four+2]=b
+      inks[four+3]=shape.open[i]
+      makes[four]=shine
+      makes[four+1]=metal
+      makes[four+2]=wears*shape.wear[i]
+      makes[four+3]=255*Math.min(1,Math.max(0,y/1.3))
     }
+    if(k%4===3)yield
     for(let i=0;i<shape.index.length;i++)index[corner+i]=first+shape.index[i]
     first+=shape.open.length
     corner+=shape.index.length
   }
-  const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(position,3)).setAttribute('normal',new Float32BufferAttribute(normal,3))
-    .setAttribute('ink',new Uint8BufferAttribute(inks,4,true)).setAttribute('make',new Uint8BufferAttribute(makes,4,true))
-  geometry.setIndex([...index])
-  return geometry
+  return new BufferGeometry().setAttribute('position',new BufferAttribute(position,3)).setAttribute('normal',new BufferAttribute(normal,3))
+    .setAttribute('ink',new BufferAttribute(inks,4,true)).setAttribute('make',new BufferAttribute(makes,4,true)).setIndex(new BufferAttribute(index,1))
 }
 
 /** Upright on the ground, with +Z towards those who read it and +X to their right. */
@@ -101,9 +112,12 @@ export function upright(p:LinePose,x=0,y=0,z=0){
 }
 
 /** Put the modelled furniture of a tile in the place of its simple shapes, once the model is here. */
-export function furnish(simple:Object3D,stands:readonly Stand[]){
+export function furnish(simple:Object3D,stands:readonly Stand[]){complete(furnishing(simple,stands))}
+/** The same in steps, for a whole tile. */
+export function* furnishing(simple:Object3D,stands:readonly Stand[]):Work{
+  const here=modelNow('furniture'),early=here&&(yield* gathering(here,stands))
   const release:unknown=simple.userData.dispose,leave=replace(simple,'furniture',model=>{
-    const geometry=gathered(model,stands)
+    const geometry=early??complete(gathering(model,stands))
     if(!geometry)return
     const mesh=new Mesh(geometry,furnished())
     mesh.name='street furniture'

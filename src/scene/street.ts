@@ -33,7 +33,7 @@ import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
-import {furnish,upright,type Fine} from '../town/streets/furniture.js'
+import {furnishing,upright,type Fine} from '../town/streets/furniture.js'
 import {modelled} from '../render/models.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
@@ -308,7 +308,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   }
   if(fine){
     const mesh=yield* fine.simple.adding(root,pore,'simple furniture',true)
-    if(mesh)furnish(mesh,fine.stands)
+    if(mesh)yield* furnishing(mesh,fine.stands)
   }
   return root
 }

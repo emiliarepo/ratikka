@@ -15,7 +15,7 @@ LOOKS = {
     'display': dict(parts=['display'], eye=(-.85, -.5, 1.5), aim=(0, 0, 0), fov=44),
     'case': dict(parts=['timetable'], eye=(-.35, .1, .7), aim=(0, 0, .05), fov=36),
     'flag': dict(parts=['flag-end', 'flag-rail', 'flag-clamp'], eye=(-.9, .35, 1.3), aim=(0, 0, 0), fov=48),
-    'mast': dict(parts=['mast-foot'], eye=(-1.1, 1.25, 2.1), aim=(0, .75, 0), fov=48),
+    'mast': dict(parts=['mast-foot', 'mast-tube'], eye=(-1.0, 1.5, 1.9), aim=(0, .5, 0), fov=52),
     'clamp': dict(parts=['mast-clamp'], eye=(-.4, .2, .5), aim=(0, 0, 0), fov=36),
     'stop': dict(parts=['stop-post'], eye=(-.6, .75, 1.1), aim=(0, .45, 0), fov=48),
     'post': dict(parts=['signal-post'], eye=(-.5, .85, 1.2), aim=(0, .5, 0), fov=48),
@@ -57,7 +57,7 @@ def bar(path, wide, thick, material, soft=.0016):
 
 def dome(at, out, r, material, steps=8):
     """The head of a rivet or a bolt."""
-    return lathe([(r, 0), (r*.86, r*.36), (r*.5, r*.58), (0, r*.66)], material, out, at, steps)
+    return lathe([(r, 0), (r*.74, r*.5), (0, r*.66)], material, out, at, steps)
 
 
 def nut(at, out, r, material):
@@ -109,12 +109,12 @@ def bin_near():
         parts.append(lathe(hoop, 'paint', steps=44))
         for i in range(SLATS):
             a = TAU*i/SLATS
-            parts.append(dome(around(r+.0044, a, y), around(1, a), .0058, 'zinc', 7))
+            parts.append(dome(around(r+.0044, a, y), around(1, a), .0058, 'zinc', 6))
     # A rolled rim.
     parts.append(lathe([(.2235+.0095*math.cos(t), .834+.0095*math.sin(t)) for t in (math.pi*(-.5+1.5*i/7) for i in range(8))]
                        + [(.205, .834), (.196, .8)], 'paint', steps=44))
     # The bag is folded over the rim. It hangs in creases, and its hem goes up and down.
-    n = 96
+    n = 72
 
     def crease(a, deep):
         return deep*(.5*math.sin(17*a+1.3)+.32*math.sin(31*a+.4)+.18*math.sin(53*a+2.2))
@@ -142,7 +142,7 @@ def bin_near():
     # A spun lid: a lip that turns down, a groove where water stands, and a low crown.
     lid = [(.196, .968), (.226, .966), (.2375, .9615), (.2405, .957), (.2435, .9595), (.2445, .967), (.2425, .976), (.234, .984),
            (.226, .9865), (.219, .9855), (.213, .987), (.19, .9985), (.15, 1.0115), (.105, 1.0195), (.082, 1.0215), (.079, 1.0195), (.0765, 1.0135)]
-    parts.append(rubbed(lathe(lid, 'lid', steps=48), lambda _, p: .8*(math.hypot(p.x, p.z) > .2415)+.5*(.0785 < math.hypot(p.x, p.z) < .0795)))
+    parts.append(rubbed(lathe(lid, 'lid', steps=40), lambda _, p: .8*(math.hypot(p.x, p.z) > .2415)+.5*(.0785 < math.hypot(p.x, p.z) < .0795)))
     # For cigarettes: a steel plate with holes, sunk into the crown.
     parts.append(lathe([(.0765, 1.0135), (.074, 1.0155), (.0705, 1.0145), (0, 1.0145)], 'steel', steps=40))
     for ring, count in ((.0, 1), (.021, 6), (.042, 12), (.06, 16)):
@@ -191,7 +191,7 @@ FRONT = (0, 0, 1)
 UP = (0, 1, 0)
 
 
-def loop(w, h, r, n=4):
+def loop(w, h, r, n=3):
     """A rectangle with round corners, anticlockwise as its readers see it."""
     out = []
     for k, (x, y) in enumerate(((w/2-r, h/2-r), (r-w/2, h/2-r), (r-w/2, r-h/2), (w/2-r, r-h/2))):
@@ -223,15 +223,14 @@ def casing(w, h, back, front, r, material, at=(0, 0, 0), soft=.006, taper=0.):
     return rubbed(made, lambda i, _: .75*(i//n in (1, 4)))
 
 
-def band(r, y, high, material, ears=True, n=20, bolt=.0052):
+def band(r, y, high, material, ears=True, n=14, bolt=.0052):
     """A clamp of two halves around a post, with ears at both sides and a bolt through each."""
-    parts = [lathe([(r, y-high/2), (r+.003, y-high/2+.0012), (r+.0036, y), (r+.003, y+high/2-.0012), (r, y+high/2)], material, steps=n)]
+    parts = [lathe([(r, y-high/2), (r+.0034, y-high/2+.0008), (r+.0034, y+high/2-.0008), (r, y+high/2)], material, steps=n)]
     for s in (-1, 1) if ears else ():
         for z in (-.0052, .0052):
-            parts.append(box((s*(r+.0135), y, z), (.026, high*.9, .0038), material, .001, 1))
+            parts.append(box((s*(r+.0135), y, z), (.026, high*.9, .0038), material, 0))
         parts.append(nut((s*(r+.016), y, .0072), FRONT, bolt, 'zinc'))
         parts.append(nut((s*(r+.016), y, -.0072), (0, 0, -1), bolt, 'zinc'))
-        parts.append(tube([(s*(r+.016), y, -.013), (s*(r+.016), y, .015)], bolt*.52, 'zinc', 6))
     return parts
 
 
@@ -265,10 +264,10 @@ def sign(outline, inner, rails, spot):
     for y, half in rails:
         # A rail with an open slot along it, in which the clamps slide.
         for v in (-.0125, .0125):
-            parts.append(box((0, y+v, .0322), (2*half, .0095, .0078), 'alu', .0012, 1))
+            parts.append(box((0, y+v, .0322), (2*half, .0095, .0078), 'alu', 0))
         parts.append(box((0, y, .0346), (2*half, .016, .003), 'alu', 0))
         for s in (-1, 1):
-            parts.append(dome((s*(half-.02), y, .0286), (0, 0, -1), .0052, 'zinc'))
+            parts.append(dome((s*(half-.02), y, .0286), (0, 0, -1), .0052, 'zinc', 6))
         parts += band(.0305, y, .03, 'zinc')
     x, y = spot
     parts.append(mesh([(x+u, y+v, .0353) for u, v in ((-.03, -.018), (-.03, .018), (.03, .018), (.03, -.018))], [(0, 1, 2, 3)], 'sticker-white', 'label'))
@@ -276,7 +275,7 @@ def sign(outline, inner, rails, spot):
     return parts
 
 
-def visor(x, y, z, r, long, n=18):
+def visor(x, y, z, r, long, n=16):
     """A hood over a lens: longest at the top and open below."""
     rows = []
     for depth, out in ((0, 0), (1, 0), (1, .0032), (0, .0032)):
@@ -293,12 +292,12 @@ def visor(x, y, z, r, long, n=18):
 def lens(x, y, z, r, material):
     """Coloured glass with rings pressed into it, a little hollow so that the light of the game lies in front of it."""
     profile = [(r, -.001)]
-    rings = 7
+    rings = 4
     for i in range(rings):
         a = r*(1-i/rings)
         profile += [(a-.0008, -.0022), (a-r/rings*.5, -.0046), (a-r/rings+.0006, -.0024)]
     profile = profile[:-1]+[(0, -.004)]
-    return lathe(profile, material, FRONT, (x, y, z), 24)
+    return lathe(profile, material, FRONT, (x, y, z), 20)
 
 
 def signal(step, r, tall, wide, out, lenses):
@@ -310,12 +309,12 @@ def signal(step, r, tall, wide, out, lenses):
         y = (n-1)/2*step-k*step
         parts.append(casing(wide, high-.006, max(out-.2, .088), out-.034, .028, 'paint', (0, y, 0), .008, .03))
         parts.append(casing(wide+.004, high-.004, out-.032, out-.011, .03, 'black', (0, y, 0), .004))
-        parts.append(lathe([(r+.0145, 0), (r+.0135, .006), (r+.004, .007), (r+.001, .001), (r, -.001)], 'rubber', FRONT, (0, y, out-.0105), 28))
+        parts.append(lathe([(r+.0145, 0), (r+.0135, .006), (r+.004, .007), (r+.001, .001), (r, -.001)], 'rubber', FRONT, (0, y, out-.0105), 20))
         parts.append(lens(0, y, out-.0095, r+.001, 'lens-'+colour))
         parts.append(visor(0, y, out-.009, r+.0135, .2 if step > .2 else .12))
         for s in (-1, 1):
-            parts.append(tube([(-wide/2-.004, y+s*high*.3-.012, out-.033), (-wide/2-.004, y+s*high*.3+.012, out-.033)], .0048, 'black', 8))
-        parts.append(box((wide/2+.006, y, out-.03), (.009, .022, .012), 'black', .002, 1))
+            parts.append(tube([(-wide/2-.004, y+s*high*.3-.012, out-.033), (-wide/2-.004, y+s*high*.3+.012, out-.033)], .0048, 'black', 6))
+        parts.append(box((wide/2+.006, y, out-.03), (.009, .022, .012), 'black', 0))
     for y in (tall/2-.003, -tall/2+.003):
         parts.append(lathe([(.034, 0), (.034, .007), (.026, .01), (0, .01)], 'black', (0, math.copysign(1, y), 0), (0, y, out-.12), 16))
     return parts
