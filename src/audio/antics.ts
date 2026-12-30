@@ -6,6 +6,13 @@ const tone=(hz:number,level:number,seconds:number,delay=0,end=hz,attack=.004):Hi
 /** A band of noise. */
 const rush=(hz:number,level:number,seconds:number,delay:number,q:number,end=hz,attack=.004):Hit=>({hz,level:level*.5,seconds,delay,q,end,attack})
 
+/** An arc on a frosted wire, so many metres away: dry snaps over a rough hum. Air takes the high notes first, and sound needs its time. */
+export function crackle(metres:number,seconds:number,random:()=>number):Hit[]{
+  const loud=.68/(1+metres/45),bright=1/(1+metres/160),after=metres/331
+  return [rush(320*bright+90,.34*loud,seconds+.05,after,1.1,210,.002),...Array.from({length:Math.ceil(Math.min(26,seconds*75)*bright)},()=>
+    rush((2300+random()*5200)*bright,(.35+random()*.75)*loud,.008+random()*.02,after+random()*seconds,1.3,1800*bright,.0006))]
+}
+
 /** Single effects outside the running soundscape. `seconds` stretches the whistle over a flight. */
 export function antic(kind:Antic,seconds:number,random:()=>number):Hit[]{
   if(kind==='whistle')return [tone(2350,.034,.33,0,2140,.018),tone(2440,.023,.27,.03,2300,.02)]

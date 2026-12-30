@@ -7,18 +7,18 @@ import {sendRows} from '../../render/gpu/uploads.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
-import {shadowGrain} from '../../render/levels.js'
+import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
+import {boneCount,streetBones,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
 
 /** Texels of one person: place, turn with lamps and fade, and three rows for each bone. */
-const PLACE=2,ROW=PLACE+3*boneCount
+const PLACE=2
 /** Three gives only three values of a place or a normal. So the numbers of the two bones, which are less than `BONE`,
  * share their sixteen bits with what `across`, in steps of `FINE`, and `thin` say about the point. */
 export const BONE=64
@@ -195,6 +195,7 @@ class Shelf {
 }
 
 export class Skins {
+  private readonly width=PLACE+3*(initialLevel.deep&&!smallCrowd()?boneCount:streetBones)
   readonly material:T.MeshStandardMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
@@ -219,41 +220,41 @@ export class Skins {
     }))
   }
   /** Where the bones of a row begin. */
-  bones(row:number){return row*ROW*4+8}
+  bones(row:number){return row*this.width*4+8}
   reserve(rows:number){
     if(rows<=this.rows)return
     this.rows=Math.max(8,this.rows*2,rows)
-    const next=new Float32Array(this.rows*ROW*4)
+    const next=new Float32Array(this.rows*this.width*4)
     next.set(this.data)
     this.data=next
     this.sent=new Float32Array(next.length).fill(NaN)
     this.places=new Float32Array(this.rows*PLACE*4)
     this.slack=new Float32Array(this.rows).fill(-1)
     const old=this.poses.value
-    this.poses.value=new T.DataTexture(next,ROW,this.rows,T.RGBAFormat,T.FloatType)
+    this.poses.value=new T.DataTexture(next,this.width,this.rows,T.RGBAFormat,T.FloatType)
     this.poses.value.needsUpdate=true
     old.dispose()
   }
   /** `fade` is the share of the body that is drawn, in fine dots. */
   place(row:number,x:number,y:number,z:number,yaw:number,lamps:number,fade=1){
-    const o=row*ROW*4,{data}=this
+    const o=row*this.width*4,{data}=this
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=1
     data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw);data[o+6]=lamps
     // Well over every dot, so that rounding leaves no holes in a whole body.
     data[o+7]=fade<1?fade:2
   }
   shift(row:number,[x,y,z,c,s]:readonly number[]){
-    const o=row*ROW*4,{data}=this,cos=data[o+4],sin=data[o+5]
+    const o=row*this.width*4,{data}=this,cos=data[o+4],sin=data[o+5]
     data[o]+=x;data[o+1]+=y;data[o+2]+=z
     data[o+4]=cos*c-sin*s;data[o+5]=sin*c+cos*s
   }
   private ball(row:number,ball:T.Sphere){
-    const o=row*ROW*4,{data}=this,size=data[o+3]
+    const o=row*this.width*4,{data}=this,size=data[o+3]
     ball.center.set(data[o],data[o+1]+.9*size,data[o+2])
     ball.radius=SIZE*size
     return size>0
   }
-  hide(row:number){this.data[row*ROW*4+3]=0}
+  hide(row:number){this.data[row*this.width*4+3]=0}
   /** Upload the pose texture only when at least one float changed since the last send (or after resize). On a phone each camera
    * sends what it needs instead. */
   send(){
@@ -275,7 +276,7 @@ export class Skins {
   /** Send where everybody is, as a mesh is drawn from the first to the last in view, and the limbs of those in view who moved. */
   private tell(display:object){
     if(!smallCrowd())return
-    const {data,sent,places,slack,rows,poses:{value}}=this,map=value as T.DataTexture,long=ROW*4,short=PLACE*4
+    const {data,sent,places,slack,rows,poses:{value}}=this,map=value as T.DataTexture,long=this.width*4,short=PLACE*4
     let moved=false
     for(let row=0;row<rows&&!moved;row++)moved=this.differs(row*long,short,0)
     if(moved){
@@ -287,7 +288,7 @@ export class Skins {
       if(due&&first<0)first=row
       if(due||first<0)continue
       const part=data.subarray(first*long,row*long)
-      if(sendRows(display,map,part,first,ROW))sent.set(part,first*long)
+      if(sendRows(display,map,part,first,this.width))sent.set(part,first*long)
       first=-1
     }
     slack.fill(-1)

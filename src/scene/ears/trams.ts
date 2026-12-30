@@ -30,8 +30,15 @@ class Machine{
     this.brake=approach(this.brake,clamp(brake===undefined?change<-.05?.15-change/1.5:0:Math.max(brake,-(pull??0)),0,1),dt*5)
   }
 }
-/** Metres within which a second tram is heard with everything on it. */
+/** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
+
+/** Metres from the ears to the player's own tram. They are in it, unless they follow it from outside, and that can be from across the water. */
+export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'],route:Route,s:number){
+  if(view==='cab'||view==='saloon')return 0
+  const p=route.pose(s)
+  return Math.hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z)
+}
 
 /** The trams around the ears, each as its front, middle and end and the roof with its fans. */
 export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){

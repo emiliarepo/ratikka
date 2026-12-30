@@ -7,7 +7,8 @@ import {materialOpacity} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
-import {contactShade,lampHead} from '../render/dress.js'
+import {contactShade,lampHead,painted} from '../render/dress.js'
+import {rimed} from '../render/rime.js'
 import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -33,6 +34,7 @@ import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-l
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
+import {lampTint} from '../town/streets/lamp-colour.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
@@ -63,6 +65,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
 const pore=lampLit(),contact=contactShade()
+if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
 
@@ -222,7 +225,7 @@ function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!t
 // The lamp register marks path lights with a 5 m post (PARK_SIZE).
 const isClassic=(size:number)=>size===.62
 const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
-  [...xyz(p,1.035,7.89*size),15*size,123*size*size,.95,.92,.88]
+  [...xyz(p,1.035,7.89*size),15*size,123*size*size,...lampTint(p.x,p.z)]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
 export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
@@ -493,6 +496,8 @@ export class Neighbours{
   /** What the traffic signals show, which is what everybody here does. */
   readonly lights=new Lights()
   private readonly lamps=createLamps()
+  /** The signals that are lit now, as lamps. */
+  get signalled(){return this.lamps.glows}
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],

@@ -2,6 +2,7 @@ import type {MeshStandardMaterial} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,dot,float,floor,fract,fwidth,hash,materialEmissive,max,mix,mx_noise_float,normalWorld,positionWorld,smoothstep,vec2,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
+import {rime} from '../../render/frost.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Point} from '../../core/route.js'
 
@@ -18,7 +19,8 @@ export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   const p=positionWorld,n=normalWorld,way=vec2(along[0],along[2]),above=p.y.sub(deck)
   // The lamps on the foundation light the legs, those beside the street the rest. A lamp lights little at its own height.
   const beam=(h:F)=>smoothstep(-.5,11,h).mul(float(.95).div(h.div(38).pow(2).add(1)).add(.16))
-  const height=max(beam(above),beam(above.add(15)).mul(smoothstep(4,-3,above)).mul(.8)).toVar()
+  // What they spill dies away towards the water below them.
+  const height=max(beam(above),beam(above.add(15)).add(initialLevel.compact?0:smoothstep(-26,-10,above).mul(.2)).mul(smoothstep(4,-3,above)).mul(.8)).toVar()
   // The ends face the lamps. The sides catch them at a low angle, and the slanted corners lie between.
   const facing=abs(dot(n.xz,way)),light=mix(.26,1,facing.mul(facing)).mul(n.y.mul(-.5).add(1)).mul(height)
   if(initialLevel.compact)return dress(material,{emissiveNode:painted.mul(materialEmissive as unknown as Node<'vec3'>).mul(light)})
@@ -30,7 +32,10 @@ export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   const run=mx_noise_float(vec3(across.mul(5.5),p.y.mul(.09),2)).max(0).mul(fract(panel.y)).mul(.3)
   const tone=hash(floor(panel.x).add(floor(panel.y).mul(37)).add(500)).sub(.5).mul(.1).add(hash(floor(board).add(4000)).sub(.5).mul(.09).mul(near))
     .add(cloud).sub(run).add(1).mul(line(panel.x,.012).mul(.3).oneMinus()).mul(line(board,.08).mul(near).mul(.12).oneMinus()).toVar()
-  const stone=painted.mul(tone).toVar()
+  // In deep frost the sea freezes on to the foot, and what splashes and smokes higher up turns into rime.
+  const up=p.y.sub(mx_noise_float(vec3(across.mul(.8),p.y.mul(.3),4)).mul(.7).add(mx_noise_float(vec3(across.mul(4),p.y.mul(2.5),9)).mul(.22))).toVar()
+  const ice=smoothstep(1.7,1.35,up).max(smoothstep(6.5,1,up).mul(.55)).mul(rime)
+  const stone=mix(painted.mul(tone),vec3(.72,.79,.86),ice).toVar()
   // Light from below draws the edge of every board and lift.
   const relief=tone.sub(1).mul(1.3).add(1).max(0)
   return dress(material,{colorNode:stone,emissiveNode:stone.mul(relief).mul(materialEmissive as unknown as Node<'vec3'>).mul(light)})

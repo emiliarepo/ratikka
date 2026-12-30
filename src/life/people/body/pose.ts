@@ -5,7 +5,7 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,type Fit} from './clay.js'
+import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,smile,type Fit} from './clay.js'
 import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {EYES,headPivot} from './head.js'
@@ -257,10 +257,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const outside=quiet?ease(1.7*Math.sin(time*(.31+.085*other)+beat)+.34)*(1-doze):Number(b%3===0&&!chat)
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
+  let answering=actor.mate?talks:0
   if(chat){
     // Share a pause, then take turns speaking and nodding in reply.
     const t=(time+pair%29)%(17+pair%9),reply=ease((t-2.7)/.8)
     const share=ease(t/.76)*ease((6.4-t)/.86)
+    answering=share*(id<chat.id?reply:1-reply)
     turn=lerp(turn,-chat.side*(.96+.06*glance),share)
     nod+=share*lerp(.043*Math.sin(7*t),.086*Math.sin(5.5*t),id<chat.id?reply:1-reply)
   }
@@ -287,15 +289,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
-  const lowered=texting?(fit?reading:calm):rider?ease((-nod-lean-.05)/.19):0
+  const lowered=texting?(fit?reading:calm):rider||fit?ease((-nod-lean-.05)/.19):0
   transform(head,0,eyeY-.0021*lowered,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
-    const shut=Math.max(doze,(1-open)/1.7)
-    transform(head,0,-fit.blink*shut,-.0038*shut*look.head,0,0,0,1,1,1,eyes)
+    // The upper lid follows the iris down. A blink covers what is still open.
+    const rest=.018+.073*(1-look.face.lids)+.15*lowered
+    const shut=Math.max(doze,lerp(rest,1,(1-open)/1.7))
+    transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
+  if(fit){
+    // A passing reply lifts the mouth a little more on one side.
+    const lift=answering?.0027*look.head*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
+    put(out,at,smile,head,headPivot[0],headPivot[1]-lift,headPivot[2])
+  }
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'

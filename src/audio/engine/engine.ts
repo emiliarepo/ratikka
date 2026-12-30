@@ -44,7 +44,7 @@ class Slot{
   constructor(private readonly rate:number,private readonly noise:Noise,seconds:number){
     this.voice=new Voice(rate,seconds)
     this.road=new Road(rate,noise)
-    this.steps=new Steps(rate,noise,50)
+    this.steps=new Steps(rate,noise,80)
     this.talk=new Talk(rate,noise)
     this.bird=new Bird(rate,noise)
     this.water=new Water(rate,noise)
@@ -64,7 +64,7 @@ class Slot{
     this.fresh=true
   }
   private fresh=true
-  foot(floor:number,run:number,force:number,wet:number){this.steps.land(floor,run,force,wet)}
+  foot(floor:number,run:number,force:number,wet:number,cold:number){this.steps.land(floor,run,force,wet,cold)}
   ring(type:number){if(kinds[this.kind]==='gong')this.answer?.strike(type===machines.indexOf('sparakoff'));else this.road.bell()}
   render(p:Float32Array,o:number,w:Float32Array):Float32Array{
     const get=(k:number)=>p[o+k],name=kinds[this.kind],seed=get(S.seed)
@@ -200,8 +200,8 @@ export class Engine{
     for(let i=0;i<count;i++){
       const o=EVENT_AT+1+i*EVENT,what=now[o],a=now[o+1],b=now[o+2],c=now[o+3],d=now[o+4]
       if(what===IMPACT)this.trams[a]?.impact(b,c,d)
-      else if(what===FOOT)this.slots[a]?.foot(b,c,d,w[W.rain])
-      else if(what===OWN_FOOT)this.shoes.land(b,c,d,w[W.rain])
+      else if(what===FOOT)this.slots[a]?.foot(b,c,d,w[W.rain],w[W.cold])
+      else if(what===OWN_FOOT)this.shoes.land(b,c,d,w[W.rain],w[W.cold])
       else if(what===TRAM_BELL)this.bell()
       else if(what===NOTCH)this.notch(a)
       else if(what===BIKE_BELL){if(a<0)this.bike.bell();else this.slots[a]?.ring(b)}

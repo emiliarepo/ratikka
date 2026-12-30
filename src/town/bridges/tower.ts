@@ -30,14 +30,14 @@ export function tower(b:DeckProfile,m:BridgeBatch){
   }
   m.box(at,0,-7.25,0,18,4.5,18,0x71706c)
   m.box(at,0,-3.25,0,12,3.5,12,0x868785)
-  m.loft(ring(-1.5,0,7,9),ring(5.2,0,5.6,10),0x8d8982)
+  m.loft(ring(-1.5,0,7,9),ring(5.2,0,5.6,10),skin,'tower')
   for(const sign of [-1,1]){
     const stations:Station[]=[[5,sign*2.52,5.6,5],[19.5,sign*5.25,4.2,4.45],
       [25,sign*5.38,3.92,4.21],[78,sign*2.03,3.45,3.93],[101,sign*.91,3.18,2.1]]
     for(let i=1;i<stations.length;i++)lift(stations[i-1],stations[i])
   }
   m.box(at,0,21.87,0,4.01,6.1,14.7,0xbdb9ae,'tower')
-  m.box(at,-3.68,20.8,0,14.36,1.96,4.25,0x888d90)
+  m.box(at,-3.68,20.8,0,14.36,1.96,4.25,0xbdb9ae,'tower')
   lift([101,0,3.18,3.92],[124,0,2.88,3.52])
   lift([124,0,2.88,3.52],[135,0,2.33,2.95])
   m.box(at,0,135,0,2.27,.12,2.74,0x848786)

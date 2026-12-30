@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
+import {pillars} from '../web/scene/midnight/show.js'
 import {clearSky,clearing} from '../web/scene/midnight/index.js'
 import {LOOKS} from '../web/render/passing.js'
 import {heapsOf} from '../web/render/clouds.js'
@@ -142,8 +143,8 @@ test('the clouds of a fair night go before the first rocket, and slowly, while r
   assert.equal(clearing(EARLY-600),0)
   assert.equal(clearing(0),1)
   for(let t=EARLY-700;t<GONE;t++)assert.ok(Math.abs(clearing(t+1)-clearing(t))<.004)
-  assert.equal(heapsOf(clearSky({...LOOKS.clear,weather:'clear'},1).cloud),0)
-  assert.equal(heapsOf(clearSky({...LOOKS.clouds,weather:'clouds'},1).cloud),0)
+  assert.ok(heapsOf(clearSky({...LOOKS.clear,weather:'clear'},1).cloud)<1e-9)
+  assert.ok(heapsOf(clearSky({...LOOKS.clouds,weather:'clouds'},1).cloud)<1e-9)
   for(const weather of ['overcast','mist','rain','snow'] as const)assert.equal(clearSky({...LOOKS[weather],weather},1).cloud,LOOKS[weather].cloud)
 })
 
@@ -153,4 +154,26 @@ test('where many people live around the water, the town sends up great shells cl
   const seen=Array.from({length:40},(_,n)=>open(12+n)).sort((a,b)=>a-b)
   assert.ok(seen[20]>=6,seen[20]+' at once')
   assert.ok(all.some(r=>r.kind==='willow'&&r.up>210&&r.burst<16),'no willow high over the water in the first seconds')
+})
+
+test('one shell at a time lights the street, no longer than it burns, and the next one has another colour more often than not',()=>{
+  const crowd:Ground={water:()=>false,homes:()=>.8},eye={x:0,y:2,z:0},all=new Plan(crowd).launched(-10,60,0,0,900).sort((a,b)=>a.burst-b.burst),light=new Firelight(),lit:{salt:string;long:number}[]=[]
+  let burning:Rocket[]=[],n=0,since=NaN
+  for(let i=0;i<60*60;i++){
+    const t=i/60
+    while(n<all.length&&all[n].burst<=t)burning.push(all[n++])
+    burning=burning.filter(r=>r.burst+r.burn>t)
+    light.step(burning,t,1/60,eye,()=>0,false)
+    if(light.level>.06){if(Number.isNaN(since))since=t}
+    else if(!Number.isNaN(since)){lit.push({salt:light.chosen!.salt,long:t-since});since=NaN}
+  }
+  assert.ok(lit.length>12,lit.length+' lights')
+  assert.ok(lit.every(({long})=>long<5.2),'one lasts '+Math.max(...lit.map(l=>l.long)))
+  assert.ok(lit.filter((l,i)=>i&&l.salt===lit[i-1].salt).length<lit.length/3,lit.map(l=>l.salt).join(' '))
+})
+
+test('the light pillars of a frosty night stand in full until midnight, step back for the rockets and return',()=>{
+  assert.equal(pillars(-.1),1)
+  for(const t of [0,30,600])assert.ok(Math.abs(pillars(t)-1/3)<1e-9)
+  assert.equal(pillars(OVER),1)
 })

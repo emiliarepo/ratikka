@@ -3,6 +3,7 @@ import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,property,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {Rounds} from '../../core/rounds.js'
+import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
@@ -262,8 +263,9 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       // Dust and smears on a windscreen light up around the sun.
       const dust=grain(uv.mul(vec2(aspect.mul(.013),.004))).z.mul(grain(uv.mul(vec2(.05,.019))).x)
       const specks=smoothstep(.93,1,grain(uv.mul(vec2(aspect,1)).mul(.9)).y)
-      c.addAssign(glass.mul(u.sunlight).mul(dust.mul(.75).add(specks.mul(.22))).mul(exp(r.mul(-2.1))))
-      c.mulAssign(sunSeen)
+      c.addAssign(glass.mul(u.sunlight).mul(dust.mul(.75).add(specks.mul(.22))).mul(exp(r.mul(-2.1))).mul(frost.mul(.7).oneMinus()))
+      // The halo is far dimmer than the sun. Hardly any glare lies over it.
+      c.mulAssign(sunSeen.mul(frost.mul(.55).oneMinus()))
     })
     return c
   })

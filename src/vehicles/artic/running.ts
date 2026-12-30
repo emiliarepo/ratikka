@@ -208,6 +208,8 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
   geo.setIndex(indices);
   const holder = new THREE.Group();
   holder.name = 'Collector';
+  // Where the shoe meets the wire.
+  if (!folded) Object.assign(holder.userData, { shoe: z, height: 5.5 });
   const mesh = new THREE.Mesh(geo, materials.paint);
   mesh.name = 'paint';
   mesh.castShadow = mesh.receiveShadow = true;
@@ -222,6 +224,7 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
     if (folded) height = 3.96;
     if (last === height) return;
     last = height;
+    if (!folded) holder.userData.height = height;
     const dy = (height - 0.16 - 3.49) / 2;
     const elbow = z - Math.sqrt(Math.max(0.04, 1.67 ** 2 - dy ** 2));
     for (let i = 0; i < 3; i++) {

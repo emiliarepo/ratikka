@@ -2,6 +2,10 @@ import {opastinsilta} from './opastinsilta.js'
 import {railings} from './railings.js'
 import {deckFinish,studyWeather,type DeckUniforms} from '../finish.js'
 import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial,type Object3D} from 'three'
+import {instanceColor,max} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {dress} from '../../../render/dress.js'
+import {frosts,rimed} from '../../../render/rime.js'
 import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
@@ -177,6 +181,8 @@ function details(d:Deck,fittings:MeshLambertMaterial){
 }
 export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compact=false){
   const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false})
+  // Three multiplies by the colour of each rail afterwards.
+  if(frosts())dress(fittings,{colorNode:rimed(instanceColor as unknown as Node<'vec3'>).div(max(instanceColor as unknown as Node<'vec3'>,.01))})
   markStaticLayer(root)
   // The slab has a reverse-wound soffit. Cast from that skin so the sun
   // cannot write the receiving carriageway into its own shadow footprint.

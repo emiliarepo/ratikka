@@ -8,7 +8,7 @@ import type {Lamp} from './lamps.js'
 import type {Space} from './space.js'
 
 /** What the streaks need of the sea: its height, where it is open, and its weather. `space` is the depth of the last picture. */
-export interface Water {level:number;open(x:number,z:number):boolean;u:Pick<SkyUniforms,'t'|'wind'|'snow'>;space:Pick<Space,'rangeAt'|'pixel'>}
+export interface Water {level:number;open(x:number,z:number):boolean;u:Pick<SkyUniforms,'t'|'wind'|'snow'|'sunDir'|'sunlight'|'sunBright'>;space:Pick<Space,'rangeAt'|'pixel'>}
 /** Metres from a lamp towards the eye within which its light must find open water, and the steps on the way. */
 const SHORE=90,STEP=13
 /** Crests reach this far above the level of the sea. */
