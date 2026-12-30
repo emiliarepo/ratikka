@@ -106,7 +106,7 @@ function line(c: Pen, name: string, stops: readonly StopName[]) {
     const words = rest.split(' ');
     let row = '', y = top + 29;
     for (const word of words) {
-      if (c.measureText(row + word).width > 540) {
+      if ((row + word).length > 66) {
         c.fillText(row, left, y);
         row = '';
         y += 22;
