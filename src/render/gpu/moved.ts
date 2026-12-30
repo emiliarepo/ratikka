@@ -16,14 +16,17 @@ type Numbers=BufferAttribute|InterleavedBufferAttribute['data']
 /** Several attributes can lie in one list, which has the version. */
 const listOf=(a:Attribute):Numbers=>'data' in a?a.data:a
 /** Three's own record of a draw. */
-interface Drawn {object:Object3D;material:Material;context:object;camera:Camera;drawRange:object;/** The short way filled in values that Three has not looked at. */ahead?:boolean
-  onDispose:(()=>void)|null;getNodeBuilderState():State;getMonitor():{hasNode:boolean};getBindings():{bindings:Uniforms[]}[]}
+interface Drawn {object:Object3D;material:Material;context:object;camera:Camera;lightsNode:object;drawRange:object;/** The short way filled in values that Three has not looked at. */ahead?:boolean
+  initialNodesCacheKey:number;getDynamicCacheKey():number
+  onDispose:(()=>void)|null;getNodeBuilderState():State;getMonitor():{hasNode:boolean;renderId:number};getBindings():{bindings:Uniforms[]}[]}
 type Shape=Object3D&{geometry:BufferGeometry;instanceMatrix?:BufferAttribute;instanceColor?:BufferAttribute|null}
 type Draw=(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,group:object|null,clipping:{cacheKey:string}|null,pass:string|null)=>void
 /** The parts of Three's renderer that a draw goes through. */
 export interface Steps {
   _renderObjectDirect:Draw;_currentRenderContext:object;_currentRenderBundle:object|null;_currentSourceMaterial:Material|null
-  _nodes:{nodeFrame:{renderId:number};needsRefresh(drawn:Drawn):number;getNodeFrameForRender(drawn:Drawn):{updateNode(node:Node):void}}
+  _nodes:{nodeFrame:{renderId:number};needsRefresh(drawn:Drawn):number;getNodeFrameForRender(drawn:Drawn):{updateNode(node:Node):void}
+    updateBefore(drawn:Drawn):void;updateForRender(drawn:Drawn):void;updateAfter(drawn:Drawn):void}
+  _bindings:{updateForRender(drawn:Drawn):void}
   _objects:{get(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,context:object,clipping:object|null,pass:string|null):Drawn}
   _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number;update(list:BufferAttribute,kind:number):void}
   backend:{draw(drawn:Drawn,info:object):void;updateBinding(binding:Uniforms):void}
@@ -60,17 +63,19 @@ const flips=({elements:m}:Matrix4)=>m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]
  * most of that finds nothing. This keeps the outcome and only fills in what a shape
  * has of its own: its place, and the numbers its shader reads from it or its material.
  * Everything else that may differ is compared first, and sends the draw through
- * all of Three's steps again. So does the first draw of each shader in a picture,
- * which brings up to date what all of them share, such as the eye and the lights.
+ * all of Three's steps again. The first draw of each shader in a picture also
+ * brings up to date what all of them share, such as the eye and the lights.
  * Three keeps a shader for each set of lights, fog, shadows and kind of target. One that
- * is in use in this picture therefore fits all of these, and they need no look here.
+ * is in use in this picture therefore fits all of these, and only the first draw looks at them.
  * `changed` hears of a shape that does not stand still. `built` gives the pipeline of a draw,
  * or nothing while its shader is being built, and does not count those. */
 export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:object)=>object|undefined){
-  const own={on:REVISION===KNOWN,shortened:0,kept:0}
-  const {_nodes,backend}=three,all=three._renderObjectDirect
+  const own={on:REVISION===KNOWN,shortened:0,led:0,kept:0}
+  const {_nodes,_bindings,backend}=three,all=three._renderObjectDirect
   const known=new WeakMap<Object3D,Known>(),looks=new WeakMap<Material,Look>(),begun=new Set<State>()
-  let turn=-1,surface=''
+  /** What Three makes of the lights, fog and shadows of this picture, for shapes without shadows on them, with, and for shadows. */
+  const keys:number[]=[]
+  let turn=-1,surface='',lit:object|undefined
   const {needsRefresh}=_nodes
   _nodes.needsRefresh=drawn=>{
     const need=needsRefresh.call(_nodes,drawn)
@@ -86,6 +91,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
     if(renderId===turn)return
     turn=renderId
     begun.clear()
+    lit=undefined
     // The rest that a pipeline needs to know about a target is in Three's context.
     const target=three.getRenderTarget()??three.getOutputRenderTarget(),depth=target?.depthTexture
     surface=[target?.texture?.colorSpace,depth?.format,depth?.type].join()
@@ -184,9 +190,56 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
     }
     return true
   }
+  /** Bring the lists of a repeated shape and the numbers of its own up to date. True if a recording cannot hold it. */
+  function fill(k:Known){
+    const {own:parts,spots,tints}=k
+    // A recording cannot hold what Three looks at every time.
+    let moved=k.restless
+    if(spots&&spots.version!==k.spotted){
+      three._attributes.update(spots,VERTEX)
+      k.spotted=spots.version
+    }
+    if(tints&&tints.version!==k.tinted){
+      three._attributes.update(tints,VERTEX)
+      k.tinted=tints.version
+    }
+    for(const list of parts!.uniforms){
+      if(!list.update())continue
+      moved=true
+      backend.updateBinding(list)
+      if(list.updateRanges.length)list.clearUpdateRanges()
+    }
+    return moved
+  }
+  /** Is this shader still the one for the lights, fog and shadows of this picture? */
+  function fits({drawn}:Known,{receiveShadow}:Shape,camera:Camera,lights:object){
+    if(drawn.lightsNode!==lights)return false
+    if(lit!==lights){lit=lights;keys.length=0}
+    drawn.camera=camera
+    return drawn.initialNodesCacheKey===(keys['isShadowPassMaterial' in drawn.material?2:receiveShadow?1:0]??=drawn.getDynamicCacheKey())
+  }
+  /** The first draw of a shader in this picture. It leaves out how Three finds its record and looks through it for changes. */
+  function lead(k:Known,{geometry}:Shape){
+    const {drawn}=k
+    drawn.ahead=true
+    _nodes.updateBefore(drawn)
+    // A reflection may have been drawn in between.
+    enter()
+    _nodes.updateForRender(drawn)
+    const moved=fill(k)
+    _bindings.updateForRender(drawn)
+    // Three need not do this again for the next one.
+    drawn.getMonitor().renderId=turn
+    begun.add(k.own!.state)
+    if(moved)changed(drawn)
+    drawn.drawRange=geometry.drawRange
+    own.led++
+    backend.draw(drawn,three.info)
+    _nodes.updateAfter(drawn)
+  }
   /** Fill in what is the shape's own and draw. False if a picture has changed, for which only Three knows what to do. */
   function short(k:Known,{geometry}:Shape,camera:Camera){
-    const {drawn,own:parts,spots,tints,restless}=k,{nodes,uniforms,pictures}=parts!
+    const {drawn,own:parts}=k,{nodes,pictures}=parts!
     drawn.camera=camera
     drawn.ahead=true
     const frame=_nodes.getNodeFrameForRender(drawn)
@@ -201,23 +254,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
       if(!sent||sent.version!==texture.version||sent.generation!==p.generation)return false
       p.version=texture.version
     }
-    // A recording cannot hold what Three looks at every time.
-    let moved=restless
-    if(spots&&spots.version!==k.spotted){
-      three._attributes.update(spots,VERTEX)
-      k.spotted=spots.version
-    }
-    if(tints&&tints.version!==k.tinted){
-      three._attributes.update(tints,VERTEX)
-      k.tinted=tints.version
-    }
-    for(const list of uniforms){
-      if(!list.update())continue
-      moved=true
-      backend.updateBinding(list)
-      if(list.updateRanges.length)list.clearUpdateRanges()
-    }
-    if(moved)changed(drawn)
+    if(fill(k))changed(drawn)
     drawn.drawRange=geometry.drawRange
     own.shortened++
     backend.draw(drawn,three.info)
@@ -233,13 +270,21 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:
       const context=three._currentRenderContext
       k=known.get(object)
       while(k&&(k.drawn.material!==material||k.drawn.context!==context))k=k.next
-      if(k?.own&&begun.has(k.own.state)){
+      if(k?.own){
+        const first=!begun.has(k.own.state)
         // Three passes over what is steady and stands still, which costs less than to look up its numbers.
         if(editionOf(material)!==undefined&&!k.restless&&still(k,object)){
-          all.call(three,object,material,scene,camera,lights,group,clipping,pass)
-          return
+          if(!first){
+            all.call(three,object,material,scene,camera,lights,group,clipping,pass)
+            return
+          }
+        }else if(same(k,object,material)){
+          if(!first){if(short(k,object,camera))return}
+          else if(fits(k,object,camera,lights)){
+            lead(k,object)
+            return
+          }
         }
-        if(same(k,object,material)&&short(k,object,camera))return
       }
     }
     all.call(three,object,material,scene,camera,lights,group,clipping,pass)

@@ -462,13 +462,13 @@ test('people whose places change in every picture go the short way',async()=>{
   }
   step(w)
   w.draw()
-  assert.equal(looked,4,'only the first draw in each view goes the long way')
+  assert.equal(looked,0,'not even the first draw in a view goes the long way')
   for(const {instanceMatrix} of w.people)assert.ok(sent.get(instanceMatrix))
   // While they stand, they need no upload, but still go the short way.
   sent.clear()
   looked=0
   w.draw()
-  assert.equal(looked,4)
+  assert.equal(looked,0)
   assert.ok(!sent.has(w.people[2].instanceMatrix))
 })
 
@@ -493,11 +493,12 @@ test('a texture that changes in every picture leaves the short way open',async()
     return looked
   }
   for(let i=0;i<9;i++)picture()
-  assert.equal(picture(),4,'only the first draw in each view goes the long way')
+  assert.equal(picture(),0,'not even the first draw in a view goes the long way')
   w.lamps.dispose()
-  assert.ok(picture()>=8,'every shape gets the new texture')
+  const after=picture()
+  assert.ok(after>=4,'each of the others gets the new texture, not '+after)
   picture()
-  assert.equal(picture(),4)
+  assert.equal(picture(),0)
 })
 
 test('the short way is only taken with the version of Three it was written for',()=>{
