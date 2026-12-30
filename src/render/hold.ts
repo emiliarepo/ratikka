@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createCalm,STILL} from './calm.js'
 import {glance} from './cold.js'
 import {MIRRORS} from './depth.js'
 import {paintAhead} from './drawn.js'
@@ -70,7 +71,7 @@ const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.se
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined;still?():boolean|undefined}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -226,6 +227,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       yield
     }
   }
+  const calm=phone&&createCalm(display,{scene,distance,name:shaderKey,
+    has:(material,key)=>!!known.get(material)?.has(key)||!!compiled.get(material)?.has(key),
+    skips:o=>never(o)||!!display.behind?.under(o),
+    still:()=>phone.still?.()??(display.sending?.speed??1)<STILL,
+    order:shape=>display.ahead(scene,camera,[shape],target)},now)
   function step(view:T.Camera){
     const began=now(),end=began+5
     eye.setFromMatrixPosition(view.matrixWorld)
@@ -235,6 +241,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     while(queue.length&&now()<end){
       const item=queue.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
       if(some.length>=4||phone&&some.some(item=>item.order))break
+      // On a phone that moves, only what the player is about to reach is worth a stop of the picture. The rest is built at the next halt.
+      if(calm&&display.sending&&!calm.still()&&!hurry)break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
@@ -248,6 +256,9 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     if(phone)startTogether(end)
     if(working.length||queue.length)return
+    calm?.step(eye)
+    // What nobody sees yet is no reason to stop the picture of a phone that moves.
+    if(calm&&!calm.still())return
     if(!walk&&(!place||Math.hypot(place.x-eye.x,place.z-eye.z)>40)){
       place={x:eye.x,z:eye.z}
       walk=around()
@@ -408,6 +419,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   return {
     gather,
+    calm,
     /** Prepare a stand-in outside the scene, using the target of the street pass. */
     preview:(shape:T.Mesh)=>display.ahead(scene,camera,[shape],target),
     /** Whether something in view is still left out. A paused game must keep drawing. */

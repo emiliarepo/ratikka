@@ -22,7 +22,18 @@ node qa/phone.mjs --device UDID --runs 3
 | `ride` | A minute as a passenger at 1× |
 | `fast` | A minute at 8×, then back |
 | `map` | Opens and closes the map five times during the ride |
+| `outside` | Line 12 from outside on a winter night, then a minute at 4× |
 | `reload` | Reloads in the middle of a ride and continues it |
+
+### The first ride and the next ones
+
+iOS keeps the shaders it has built. Only the first ride after an update builds them all, and Safari draws nothing meanwhile: on 30 December 2026 one ride waited 16 times for 0.5 to 1.2 s at 4×, and the next one on the same version not once. A player gets the first ride, so measure that one:
+
+```sh
+node qa/phone.mjs --device UDID --runs 1 --only outside --first
+```
+
+Each run then rides twice. Before the first ride every shader gets a number that this phone has never seen, too small to change the picture. The second ride uses the same number. Report both, and never compare the first ride of one version with a repeated ride of another.
 | `outside` | Line 12 from the outside on a winter night: a minute at 4× while a finger turns and tilts the view |
 
 The `outside` part is the heaviest ride for the graphics memory. Safari ends the graphics of a page at about 300 MB, and the picture then stays black. Use it for changes to shapes, pictures, shaders or the sharpness.

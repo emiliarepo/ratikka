@@ -1,0 +1,162 @@
+import * as T from 'three'
+import {glance} from './cold.js'
+import {missing,shapeKey,type Drawn} from './hold.js'
+import type {Display,Order} from './gpu/display.js'
+
+// Safari draws nothing while it builds a shader, also when it was asked to do so on the side. On an iPhone one takes 0.1 to
+// 0.3 s while the tram stands, and up to 1.1 s at four times the speed. iOS keeps the finished ones, so the first ride after an
+// update pays for all of them. Nearly all that a ride needs is in the scene when it starts, hidden or far away.
+
+/** Metres a second below which an eye stands. */
+export const STILL=.5
+/** Metres between two looks at what is missing. */
+const FAR=100
+/** Milliseconds between two shaders, and that as a share of what the last one took, so that the picture goes on in between. */
+const REST=150,SHARE=1.5
+/** Milliseconds of a frame for the walk through the scene. */
+const LOOK=.5
+
+type Lists=Record<string,new(length:number)=>T.TypedArray>
+
+/** A shape of three points with the same kinds of numbers. The shader is the same, and nothing large has to be sent. */
+export function tiny(o:Drawn,material:T.Material){
+  if(!(o instanceof T.Mesh)||o instanceof T.SkinnedMesh||Object.keys(o.geometry.morphAttributes).length)return
+  const shape=new T.BufferGeometry(),shared=new Map<object,T.InterleavedBuffer>(),from=o.geometry as T.BufferGeometry
+  const room=(list:T.BufferAttribute|T.InterleavedBuffer,length:number)=>{
+    // Reading the numbers themselves would unpack them.
+    const make=(globalThis as unknown as Lists)[glance(()=>list.array.constructor.name)()]
+    return new make(length)
+  }
+  for(const [name,a] of Object.entries(from.attributes)){
+    if(a instanceof T.InterleavedBufferAttribute){
+      let data=shared.get(a.data)
+      if(!data){
+        const {stride}=a.data
+        data=a.data instanceof T.InstancedInterleavedBuffer?new T.InstancedInterleavedBuffer(room(a.data,3*stride),stride,a.data.meshPerAttribute):new T.InterleavedBuffer(room(a.data,3*stride),stride)
+        shared.set(a.data,data)
+      }
+      shape.setAttribute(name,new T.InterleavedBufferAttribute(data,a.itemSize,a.offset,a.normalized))
+      continue
+    }
+    const {itemSize,normalized}=a,list=room(a,3*itemSize)
+    const own=a instanceof T.InstancedBufferAttribute?new T.InstancedBufferAttribute(list,itemSize,normalized,a.meshPerAttribute)
+      :a instanceof T.Float16BufferAttribute?new T.Float16BufferAttribute(list as Uint16Array,itemSize,normalized):new T.BufferAttribute(list,itemSize,normalized)
+    own.gpuType=a.gpuType
+    shape.setAttribute(name,own)
+  }
+  if(from.index)shape.setIndex([0,1,2])
+  shape.boundingSphere=new T.Sphere()
+  let stand:T.Mesh
+  if(o instanceof T.InstancedMesh){
+    const copies=stand=new T.InstancedMesh(shape,material,1)
+    if(o.instanceColor)copies.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3),3)
+  }else stand=new T.Mesh(shape,material)
+  stand.receiveShadow=o.receiveShadow
+  stand.castShadow=o.castShadow
+  stand.layers.mask=o.layers.mask
+  stand.matrixAutoUpdate=stand.matrixWorldAutoUpdate=false
+  if(o.matrixWorld.determinant()<0)stand.matrixWorld.makeScale(-1,1,1)
+  // A kind of shape that this does not know would build a shader that nobody needs.
+  if(shapeKey(stand)!==shapeKey(o)){shape.dispose();return}
+  return stand
+}
+
+/** The same material with pictures of one pixel, so that none has to be painted or sent. */
+export function blank(display:Pick<Display,'holds'>,material:T.Material){
+  const away=new Set(missing(display,material))
+  if(!away.size)return material
+  if([...away].some(map=>map instanceof T.CubeTexture||map instanceof T.DataArrayTexture||map instanceof T.Data3DTexture||map instanceof T.VideoTexture||map instanceof T.DepthTexture))return
+  const own=material.clone(),fields=own as unknown as Record<string,unknown>,small=new Map<T.Texture,T.Texture>()
+  // `clone` leaves out what a material got for its shader alone.
+  own.onBeforeCompile=material.onBeforeCompile
+  own.customProgramCacheKey=material.customProgramCacheKey
+  for(const [name,value] of Object.entries(material))if(value instanceof T.Texture&&away.has(value)){
+    let map=small.get(value)
+    if(!map){
+      map=new T.DataTexture(new Uint8Array(4),1,1)
+      const {wrapS,wrapT,magFilter,minFilter,colorSpace,channel,anisotropy,matrixAutoUpdate}=value
+      Object.assign(map,{wrapS,wrapT,magFilter,minFilter,colorSpace,channel,anisotropy,matrixAutoUpdate,needsUpdate:true})
+      small.set(value,map)
+    }
+    fields[name]=map
+  }
+  return own
+}
+
+interface Late {o:Drawn;material:T.Material;key:string;near:number}
+export interface Calm {
+  scene:T.Scene
+  /** Is this shader there, or not to be built from here? */
+  has(material:T.Material,key:string):boolean
+  /** The same name for materials that have the same shader. */
+  name(material:T.Material,key:string):string
+  skips(o:T.Object3D):boolean
+  distance(o:Drawn):number
+  /** Does the player stand, so that a wait hardly shows? */
+  still():boolean
+  order(shape:T.Mesh):Order
+}
+
+/** Builds the shaders of all that is in the scene while the tram stands: one at a time, the nearest first, with a rest after
+ * each. Hidden things count too. Call `step` in every frame that has nothing else to build. */
+export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,distance,still,order}:Calm,now=()=>performance.now()){
+  const built=new Set<string>()
+  // Three forgets a shader when the last shape with it goes.
+  const kept:T.Mesh[]=[]
+  let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number}|undefined
+  function* look():Generator<undefined,void>{
+    const found=new Map<string,Late>(),stack:T.Object3D[]=[scene]
+    for(let o=stack.pop();o;o=stack.pop()){
+      if(skips(o))continue
+      if(o instanceof T.Mesh){
+        const key=shapeKey(o)
+        for(const material of [o.material as T.Material|T.Material[]].flat())if(material.visible){
+          const own=name(material,key)
+          if(has(material,key)){built.add(own);found.delete(own)}
+          else if(!built.has(own)){
+            const near=distance(o),other=found.get(own)
+            if(!other||near<other.near)found.set(own,{o,material,key,near})
+          }
+        }
+      }
+      stack.push(...o.children)
+      yield
+    }
+    late=[...found.values()].sort((a,b)=>b.near-a.near)
+  }
+  function attached(o:T.Object3D|null){
+    while(o&&o!==scene)o=o.parent
+    return !!o
+  }
+  return {
+    /** How many are left to build. */
+    get left(){return late.length},
+    get done(){return kept.length},
+    still,
+    step(eye:T.Vector3){
+      const from=now()
+      if(under){
+        if(!under.order.done)return
+        rest=from+Math.max(REST,SHARE*(from-under.began))
+        under=undefined
+      }
+      if(!still()||from<rest)return
+      if(!walk&&(!place||place.distanceTo(eye)>FAR)){
+        place=eye.clone()
+        walk=look()
+      }
+      while(walk&&now()<from+LOOK)if(walk.next().done)walk=undefined
+      if(walk)return
+      for(let one=late.pop();one;one=late.pop()){
+        const {o,material,key}=one,own=name(material,key)
+        if(built.has(own)||has(material,key)||!attached(o))continue
+        built.add(own)
+        const plain=blank(display,material),shape=plain&&tiny(o,plain)
+        if(!shape)continue
+        kept.push(shape)
+        under={order:order(shape),began:from}
+        return
+      }
+    }
+  }
+}

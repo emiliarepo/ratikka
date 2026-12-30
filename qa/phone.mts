@@ -1,6 +1,6 @@
 /** Rides on a real iPhone by itself, over a cable. Read docs/phone-check.md first.
  *
- *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,outside,map,reload]
+ *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,outside,map,reload] [--first]
  *   node qa/phone.mjs --device UDID --compare OLD,NEW [--runs 5]
  *
  * Everything it collects goes to .local/phone, which Git ignores. */
@@ -133,7 +133,7 @@ export function waited({waits=[],sizes=[],builds=[],held=[],facts}:Pick<Step,'wa
 interface Step {builds?:Build[];held?:Held[];sizes?:string[];waits?:Wait[];facts?:Report['facts'];name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
-export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3,settle:6}){
+export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,maps:5,pause:3,settle:6},news=0){
   const steps:Step[]=[],heard=new Set<string>()
   let mark='',opened:string|undefined,marks=0,sizes:string[]=[],size='',last:Report|null=null
   const lines=(all:readonly (Report|null)[])=>all.flatMap(one=>one?[...one.steps,...one.ended==='open'?[]:['ended: '+one.ended]].map(line=>[one.opened,line] as const):[])
@@ -174,7 +174,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     opened=undefined
     last=null
     await go()
-    await session.run(watch,mark)
+    await (news?session.run(watch,mark,news):session.run(watch,mark))
     return until('the menu',at=>at.menu&&!at.loading,180)
   }
   const begin=async()=>{
@@ -276,7 +276,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
 }
 
 /** One table over all runs: what happened, and the frame rate. */
-export function table(runs:readonly (readonly Step[])[]){
+export function table(runs:readonly (readonly Step[])[],titles:readonly string[]=[]){
   const names=[...new Set(runs.flatMap(steps=>steps.map(one=>one.name)))]
   const cell=(steps:readonly Step[],name:string)=>{
     const all=steps.filter(one=>one.name===name),last=all.at(-1)
@@ -284,7 +284,7 @@ export function table(runs:readonly (readonly Step[])[]){
     const bad=all.find(one=>one.verdict!=='ok')
     return [bad?.verdict??'ok',...last.pace?[`${last.pace.fps} fps, ${last.pace.slow} / ${last.pace.worst} ms`]:[],...all.length>1?[all.length+' times']:[]].join(', ').replaceAll('|','/')
   }
-  return ['| Step | '+runs.map((_,i)=>'Run '+(i+1)).join(' | ')+' |','| --- |'+' --- |'.repeat(runs.length),
+  return ['| Step | '+runs.map((_,i)=>titles[i]??'Run '+(i+1)).join(' | ')+' |','| --- |'+' --- |'.repeat(runs.length),
     ...names.map(name=>`| ${name} | ${runs.map(steps=>cell(steps,name)).join(' | ')} |`),'','Frames: per second, then the slowest one in twenty and the longest gap.'].join('\n')
 }
 
@@ -390,7 +390,7 @@ export async function recoverStep(step:Step,open:()=>Promise<Session>,url:string
 
 async function main(){
   const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/play/'},
-    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,outside,map,reload'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
+    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,outside,map,reload'},compare:{type:'string'},first:{type:'boolean',default:false},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
   const {device,url}=given,runs=Number(given.runs),parts=given.only.split(',')
   if(!device||!/^[0-9A-Fa-f-]{24,40}$/.test(device))throw Error('Name the phone with --device UDID. This never picks one by itself.')
   if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','outside','map','reload'].includes(one)))throw Error('Check --runs and --only.')
@@ -405,14 +405,17 @@ async function main(){
   const driver=spawn('safaridriver',['--port',given.port],{stdio:'inherit'}),address='http://localhost:'+given.port
   let ended=false
   driver.once('exit',()=>{ended=true})
-  const all:Step[][]=[]
+  // The same shaders twice: the phone has never seen them, and then it has kept them.
+  const rides=given.first?runs*2:runs,titles=Array.from({length:rides},(_,i)=>given.first?`Run ${(i>>1)+1}, ${i%2?'repeat':'first'} ride`:'Run '+(i+1)),all:Step[][]=[]
+  let news=0
   try{
     // Another driver on this port would answer in its place, so give this one time to say that it cannot start.
     await sleep(1500)
     for(let tries=0;tries<20&&!ended&&!await fetch(address+'/status').then(answer=>answer.ok,()=>false);tries++)await sleep(500)
     if(ended)throw Error('safaridriver stopped. Try another --port.')
-    for(let i=1;i<=(versions?1:runs);i++){
-      if(!versions)console.log('Run '+i)
+    for(let i=1;i<=(versions?1:rides);i++){
+      if(given.first&&i%2)news=1+Math.floor(Math.random()*999999)
+      if(!versions)console.log(titles[i-1])
       const folder=versions?out:join(out,'run-'+i)
       mkdirSync(folder,{recursive:true})
       const open=async()=>{
@@ -434,7 +437,7 @@ async function main(){
           console.log('\n'+text)
           break
         }
-        steps=await ride(session,url,parts,folder)
+        steps=await ride(session,url,parts,folder,undefined,news)
       }finally{await session.close()}
       const last=steps.at(-1)
       if(last?.lostPage)await recoverStep(last,open,url)
@@ -445,7 +448,7 @@ async function main(){
   }finally{
     driver.kill()
     if(all.length){
-      const text=table(all)
+      const text=table(all,titles)
       writeFileSync(join(out,'table.md'),text+'\n')
       console.log('\n'+text)
     }

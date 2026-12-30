@@ -7,7 +7,7 @@ import type {AddressInfo} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Session,compare,duel,fate,memoryKill,pace,recoverStep,ride,table,testPhone,wanted} from '../qa/phone.mjs'
-import type {Look,Report,Timing} from '../qa/page/phone.mjs'
+import {watch,type Look,type Report,type Timing} from '../qa/page/phone.mjs'
 
 const ID='00000000-0000000000000001',listed=(productType:string|undefined,udid=ID)=>
   ({result:{devices:[{hardwareProperties:{udid,...productType&&{productType}}}]}})
@@ -239,4 +239,30 @@ test('versions take turns in both orders, and one that does not start leaves the
     assert.deepEqual(rows.map(row=>row.length),[2,0])
     assert.match(duel(['a','b'],rows,failed),/https:\/\/b says: No WebGPU/)
   }finally{second.stop();rmSync(again,{recursive:true,force:true})}
+})
+
+test('for a first ride every shader is new to the phone, and otherwise none is touched',()=>{
+  const sent:string[]=[],names=['window','GPUDevice','requestAnimationFrame','setInterval','addEventListener','document','navigator'],before=names.map(name=>Object.getOwnPropertyDescriptor(globalThis,name)),say=console.error
+  const set=(name:string,value:unknown)=>Object.defineProperty(globalThis,name,{configurable:true,writable:true,value})
+  const vertex='fn main() {\n\n\treturn varyings;\n\n}',fragment='fn main() {\n\n\treturn output;\n\n}'
+  try{
+    for(const news of [0,417]){
+      class Card{createShaderModule({code}:{code:string}){sent.push(code);return {}}createRenderPipelineAsync(){}createBuffer(){}createTexture(){}}
+      set('window',{addEventListener(){},requestAnimationFrame(){}})
+      set('GPUDevice',Card)
+      set('requestAnimationFrame',()=>0)
+      set('setInterval',()=>0)
+      set('addEventListener',()=>{})
+      set('document',{addEventListener(){}})
+      set('navigator',{})
+      watch('page',news)
+      for(const code of [vertex,fragment])new Card().createShaderModule({code})
+    }
+  }finally{
+    console.error=say
+    names.forEach((name,i)=>{const was=before[i];if(was)Object.defineProperty(globalThis,name,was);else Reflect.deleteProperty(globalThis,name)})
+  }
+  assert.deepEqual(sent.slice(0,2),[vertex,fragment])
+  assert.match(sent[2],/varyings\.builtinClipSpace = varyings\.builtinClipSpace \+ vec4<f32>\( 417e-24 \);\n\treturn varyings;/)
+  assert.match(sent[3],/output\.color = output\.color \+ vec4<f32>\( 417e-24 \);\n\treturn output;/)
 })

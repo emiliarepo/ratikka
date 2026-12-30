@@ -23,8 +23,10 @@ export type Build=[at:number,took:number,name:string]
 export type Held=[at:number,all:number,kinds:[name:string,mb:number][]]
 interface Marked {phoneCheck?:{mark:string;errors:string[];gaps:number[];waits:Wait[];builds:Build[];held:Held[]}}
 
-/** Mark this page, and keep its errors and the time between its frames from here on. */
-export function watch(mark:string){
+/** Mark this page, and keep its errors and the time between its frames from here on. iOS keeps the shaders that it built, so only
+ * the first ride after an update shows what they cost. Another `news` makes them all new to the phone: every point and every
+ * colour gets a number that is far too small to change the picture. */
+export function watch(mark:string,news=0){
   const at=window as unknown as Marked
   if(at.phoneCheck)return
   const errors:string[]=[],gaps:number[]=[],waits:Wait[]=[],builds:Build[]=[],held:Held[]=[],keep=(...all:unknown[])=>{
@@ -39,8 +41,10 @@ export function watch(mark:string){
   if(card){
     // The length of the code tells which shader it is: a Mac makes the same ones.
     const lengths=new WeakMap<GPUShaderModule,number>(),write=card.createShaderModule,order=card.createRenderPipelineAsync
+    const more=`vec4<f32>( ${news}e-24 )`
     card.createShaderModule=function(of){
-      const made=write.call(this,of)
+      const made=write.call(this,news?{...of,code:of.code.replace(/\n\treturn output;/,`\n\toutput.color = output.color + ${more};$&`)
+        .replace(/\n\treturn varyings;/,`\n\tvaryings.builtinClipSpace = varyings.builtinClipSpace + ${more};$&`)}:of)
       lengths.set(made,of.code.length)
       return made
     }

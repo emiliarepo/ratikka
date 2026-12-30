@@ -921,6 +921,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
+      // The view turns round a tram that stands. Somebody on foot is where the eye is.
+      still:()=>game.walking?undefined:calm(),
       first:o=>within(o,city.layers.terrain,sky.water),
       unit(o){
         let top:T.Object3D|null=o
