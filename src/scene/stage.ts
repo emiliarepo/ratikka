@@ -1541,9 +1541,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       if(sealed&&!onBoard)warmWalk(p,passes)
-      const {units}=details,mirrored=()=>surroundings.update(camera,passes===3&&reflective,aboard?3.2:0,aroundHide)
-      if(passes===3&&reflective)stationsNear(p,()=>units?units.without(mirrored):mirrored(),metroEye,onTram,sealed||atStation,true)
-      else mirrored()
+      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation,true)
+      else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
       drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>{
           // Aboard a tram or Metro train only the halls and parts that this picture shows need to
