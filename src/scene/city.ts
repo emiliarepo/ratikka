@@ -1,4 +1,5 @@
 import {updateParking} from '../town/ground/solids.js'
+import {fence} from '../town/buildings/walls.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -807,6 +808,7 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    fence(tile,props?.userData.barriers)
     const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
