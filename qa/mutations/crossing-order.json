@@ -172,8 +172,8 @@
     "file": "life/traffic/index.js",
     "from": "b.turn || crossesBody",
     "to": "dot < 0 && b.turn || crossesBody",
-    "check": "tests/crossing-order-protocol.test.mjs",
-    "fails": "a rider crossing the inside of a turn leaves room for a driver turning alongside"
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "the first rider in a queue clears a planned turn but never a parked bonnet"
   },
   {
     "name": "a driver skips the middle of a bend beside a stopped rider",

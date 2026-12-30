@@ -539,6 +539,8 @@ test('a rider already crossing the lane clears it before the driver',()=>{
   for(const x of [-5.5,-5,-4.5,-4,-3.5])for(const z of [2.5,3,3.5,4,5,6]){
     for(const distance of [0,1,2])for(const speed of [2.4,4.7])rideAcrossTurn(junction,x,z,distance,speed,'straight')
   }
+  // Half a metre earlier only the front wheel is in the lane. The rider cannot stop short of the car.
+  for(const z of [3,4])for(const speed of [2.4,4.7])rideAcrossTurn(junction,-6,z,0,speed,'straight')
 })
 
 test('a driver and a rider can both clear the second bend of a long turn',()=>{
