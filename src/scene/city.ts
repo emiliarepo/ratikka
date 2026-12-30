@@ -1,3 +1,4 @@
+import {initialLevel} from '../render/levels.js'
 import {updateParking} from '../town/ground/solids.js'
 import {overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
@@ -558,7 +559,7 @@ export class CityView {
     if(mobile)this.orderTrees(true)
     const find=trackFinder(paths.routes??{},SIZE,options.signals)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
-    this.reader=new TileReader(this.trams)
+    this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -688,7 +689,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key))):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
