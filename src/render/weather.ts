@@ -6,6 +6,7 @@ import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
 import {colour,number,pair,triple} from './gpu/nodes.js'
 import {MIRRORS,copyEye} from './depth.js'
+import type {Hollow} from './gpu/cut-map.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
@@ -17,11 +18,11 @@ import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
 import {createClouds,type Clouds} from './clouds.js'
-import {createStormMap,createStormSky,type StormSky} from './storm.js'
+import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky,snowCaps} from './gpu/lit.js'
+import {openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
@@ -205,7 +206,8 @@ export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
 
-export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
+/** `seaMask` is the text of the openings in the sea, and `hollows` are those that a level sea looks up. */
+export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:readonly Hollow[]=[]){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
@@ -228,10 +230,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
   const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined
-  const gale=clouds&&webGPU(renderer)?createStormSky(u,clouds.shape,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale):undefined
+  const towers=clouds&&webGPU(renderer)?createTowers():undefined,gale=clouds&&towers?createStormSky(u,clouds.shape,towers.look,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale,towers):undefined
   if(gale&&all)u.storm.value={close:gale,kept:all.look}
   const sky=createDome(u,u.grains.value)
-  if(all)sky.material.addEventListener('dispose',all.dispose)
+  if(all)sky.material.addEventListener('dispose',()=>{all.dispose();towers?.dispose()})
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
@@ -239,7 +241,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -605,6 +607,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Without the light pass, the shaders of a phone apply the curve themselves.
       exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
+    straight.value=1-(lighting?.tunnel??0)
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)

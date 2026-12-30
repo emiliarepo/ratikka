@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
-import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
+import {CLOTHS,HOME,clothOf,lampShare,roomLamp,roomShare} from '../web/town/buildings/glass.js'
 import {given,lanes} from '../web/town/buildings/residential/joinery.js'
 import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
-import {AGES,clothOver,diceOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
+import {AGES,clothOver,diceOf,freeOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
 import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {BoxGeometry,Color,MeshBasicMaterial} from 'three'
-import {float,property,vec2,vec3} from 'three/tsl'
+import {bool,float,property,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 
 const before=levels.indexOf(initialLevel),HIGH=4,ULTRA=5
@@ -114,6 +114,30 @@ test('the wall paints the bars of a window where its model has them',()=>{
   assert.ok(covered('jugend',-.2,1.8*.66)>.9&&covered('modern',-.2,1.8*.66)<.1)
 })
 
+test('who looks along a wall sees the glass of a deep window neither as paint nor as a model',()=>{
+  const at=vec2(property('float','x'),.9),free=freeOf({at,half:float(.35),high:float(1.8)},property('float','age'),vec2(property('float','along'),0))
+  const seen=(name:typeof AGES[number],along:number,x=0)=>{const given={x,along,age:AGES.indexOf(name)+1};return {share:valueOf(free.share,given)[0],gap:valueOf(free.gap,given)[0]}}
+  assert.ok(seen('classic',0).share>.99&&seen('classic',0).gap>.3)
+  for(const x of [-.34,0,.34])for(const along of [-4,4]){
+    assert.equal(seen('classic',along,x).share,0)
+    assert.ok(seen('classic',along,x).gap<0)
+  }
+  // The window of a newer house lies nearer to the wall and still shows half of its glass.
+  assert.ok(seen('timber',4).share>.5&&seen('timber',4).gap>0)
+})
+
+test('on a grey day a room is far darker than its wall, with its lamp on too',()=>{
+  startGraphics(ULTRA)
+  const day=(lid:number)=>valueOf(roomShare({lid:float(lid)}))[0],lamp=(up:number,cloud:number)=>valueOf(lampShare({sunDir:vec3(0,up,1),cloud:float(cloud)},HOME))[0]
+  assert.equal(day(0),1)
+  assert.ok(day(1)<.5)
+  assert.ok(lamp(.5,1)>.1&&lamp(.5,1)<.3)
+  assert.ok(lamp(.5,0)<.02&&lamp(-.2,0)>.95)
+  // As many lamps burn, but the pane mirrors more than comes through it. At night they are as bright as ever.
+  const seen=(up:number,cloud:number)=>valueOf(roomLamp({sunDir:vec3(0,up,1),cloud:float(cloud)}))[0]
+  assert.ok(seen(.11,1)<.12&&seen(.11,1)>.05&&seen(-.2,1)>.95)
+})
+
 test('both leaves of a window hang by dice of their own',()=>{
   const leaf=leafOf({at:vec2(property('float','x'),.9),half:float(.65),high:float(1.8),post:float(.49)}),dice=diceOf(leaf.right,vec3(.1,.2,.3))
   const thrown=(x:number)=>valueOf(dice,{x})
@@ -130,6 +154,13 @@ test('a painted curtain hangs or is let down as its model does',()=>{
   assert.ok(covers(.6,.4,.2,.3)>.9&&covers(0,.4,.2,.3)<.1)
   assert.ok(covers(0,1.7,.7,.9)>.9&&covers(0,.3,.7,.9)<.1)
   assert.equal(covers(.6,.4,.5,.6),0)
+})
+
+test('an office has blinds and no curtains, painted or as a model',()=>{
+  const cloth=clothOver({at:vec2(property('float','x'),property('float','y')),half:float(.65),high:float(1.8),own:vec3(.7,property('float','room'),.5),office:bool(true),pixel:vec2(.002)})
+  const covers=(x:number,y:number,room:number)=>valueOf(cloth,{x,y,room})[0]
+  for(const x of [0,.6])assert.equal(covers(x,1.7,.3),0)
+  for(const room of [.6,.9])assert.ok(covers(0,1.7,room)>.9&&covers(.6,.3,room)<.1)
 })
 
 test('all parts of a shop come and go together, and its simple front has the same frames',()=>{

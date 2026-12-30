@@ -15,6 +15,8 @@ The tools need a stage folder that holds `city/` and `release.json`. Reuse an ex
 python3 scripts/fetch_city.py .local/stage/city && mv .local/stage/city/release.json .local/stage/
 ```
 
+On Windows, [set the computer up](../../../docs/rebuilding.md#pictures-on-windows) first.
+
 ## Take the pictures
 
 1. Build the version you started from in a second worktree and point `--web` at its `web/`. Build your own version here.

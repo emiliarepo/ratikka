@@ -4,12 +4,15 @@ The game runs at a fixed step, whatever the computer manages, and takes the same
 Every call to the soundscape is kept and played again into a file afterwards, so the sound fits the picture to the frame.
 Add --web OLD for the same ride in an older build, and --list for the rides. --seconds cuts them short.
 `--sound-only` skips the pictures of a ride whose sound alone changed.
+`--log` keeps what the ears found, and `node qa/replay.mjs` makes sound of it without a browser.
 """
 import argparse
 import base64
+import gzip
 import json
 from pathlib import Path
 import subprocess
+import sys
 from time import monotonic
 
 from qa.immersion import open_game
@@ -38,6 +41,10 @@ RIDES = {
         (0, (322, -.6, .32), (285, .2, 1.5), 44), (6, (320, -.3, .42), (287, .3, 1.6), 44), (10, (315.5, 1.5, 1), (290, .6, 1.7), 47),
         (13, (308, 5.6, 1.7), (288, 1.4, 1.8), 50), (16, (299.5, 7.8, 1.75), (283, 3.2, 1.8), 50),
         (18.2, (293.5, 9.2, 1.7), (283.5, 10.5, 1.75), 48), (20, (290.3, 10.3, 1.65), (284.6, 14.4, 1.6), 46)], wet=.75),
+    # From the platform with the eyes shut: the tram comes, people get off and on, and it goes again.
+    'stop-dusk': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 27, [
+        (0, (291, 4.4, 1.65), (262, .4, 1.6), 58), (5, (291, 4.4, 1.65), (270, .6, 1.6), 58), (9, (291, 4.4, 1.65), (280, 1, 1.6), 60),
+        (19, (291, 4.4, 1.65), (284, 1, 1.6), 60), (27, (291, 4.4, 1.65), (312, .2, 1.6), 58)], wet=.75, dwell=5),
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
@@ -103,6 +110,8 @@ START = """async ([v,quality])=>{
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // So does a thunderstorm. A ride can begin at any second of one.
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
+  // And the day on which the houses put out their flags.
+  if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
@@ -269,14 +278,14 @@ HEAR = """async seconds=>{
 }"""
 
 
-def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
+def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M', log=False):
     began = monotonic()
     first = page.evaluate(START, [ride, quality])
     count = round(ride['seconds']*hz)
     silent = out/f'{name}-silent.mp4'
     if pictures:
         encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(hz), '-i', '-',
-                                    '-c:v', 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
+                                    '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
         if frame is False:
@@ -284,6 +293,8 @@ def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
             break
         if pictures:
             encoder.stdin.write(base64.b64decode(frame))
+    if log:
+        (out/f'{name}.heard.json.gz').write_bytes(gzip.compress(page.evaluate('()=>JSON.stringify(window.heard)').encode(), 4))
     if pictures:
         encoder.stdin.close()
         if encoder.wait():
@@ -318,6 +329,7 @@ def main():
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--sound-only', action='store_true')
+    parser.add_argument('--log', action='store_true', help='keep every call to the soundscape for qa/replay.mjs')
     parser.add_argument('--list', action='store_true')
     args = parser.parse_args()
     if args.list:
@@ -334,7 +346,7 @@ def main():
             page = open_game(browser, url, errors, phone=args.phone, level=ride.get('graphics', level), **shape)
             if args.height:
                 page.set_viewport_size(dict(width=args.width, height=args.height))
-            film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M')
+            film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M', args.log)
             page.close()
 
 

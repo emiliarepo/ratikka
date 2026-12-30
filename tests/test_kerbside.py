@@ -30,9 +30,9 @@ def point(ident, material, x, z):
     return [ident, material, ORIGIN[0]+x, ORIGIN[1]-z]
 
 
-def city(root, *, bays=(), points=(), utilities=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False):
+def city(root, *, bays=(), points=(), utilities=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False, road_end=106):
     ground = np.full((T+2, T+2), 6, 'u1')
-    ground[95:107] = 7                    # Carriageway from z=94 to z=106.
+    ground[95:road_end+1] = 7
     if cycle:
         ground[106:108] = kerbside.ASPHALT_CYCLE  # Starts at z=105.
     pack(root/'tiles/0_0.rc', dict(
@@ -256,3 +256,133 @@ def test_cycleway_edge_leaves_only_the_room_inside_the_marked_bay(tmp_path):
     shape = kerbside.footprint((x, z), yaw)
     assert sh.box(50, 102.8, 56.2, 105.4).covers(shape)
     assert shape.bounds[3] < 105.
+
+
+def strip(ident, x, z, length, depth=2.1):
+    return [ident, "Asfalttibetoni", bay(ident, x, z, length, depth)[3][0]]
+
+
+def test_a_parking_strip_fills_an_unmarked_kerb_without_taking_a_marked_bay(tmp_path):
+    marked = [bay(1, 30, 103.7, 12), bay(2, 60, 103.7, 12, use='Taxi')]
+    _, before = city(tmp_path, bays=marked)
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 84)]))
+    _, after = city(tmp_path, bays=marked, again=2)
+    assert [p for p in after if not p[6].startswith('bay:ylre-')] == before
+    added = [p for p in after if p[6].startswith('bay:ylre-18:')]
+    assert added and all(45 < p[1] < 57 or p[1] > 75 for p in added)
+    assert len({p[6] for p in added}) == len(added)
+
+
+def test_a_parking_strip_keeps_a_hydrant_clear_and_does_not_fill_a_wide_lot():
+    areas = [strip(77, 30, 103.7, 48), strip(81, 80, 103.7, 48, 12)]
+    hydrant = sh.Point(54, 105)
+    cars = list(kerbside.parking_strips(areas, [], [hydrant.coords[0]]))
+    assert cars and all(key.startswith('bay:ylre-77:') for _, _, key, _ in cars)
+    assert all(kerbside.footprint(p, yaw).distance(hydrant) > 3 for p, yaw, *_ in cars)
+
+
+def test_a_parking_strip_cannot_block_a_driveway_or_a_crossing(tmp_path):
+    driveway = Feature('w34', sh.LineString([(55, 100), (55, 111)]), dict(highway='service'))
+    crossing = Feature('n42', sh.Point(82, 100), dict(highway='crossing'))
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 84)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE, FOOTWAY, driveway), nodes=[crossing])
+    assert cars
+    for _, x, _, z, yaw, *_ in cars:
+        shape = kerbside.footprint((x, z), yaw)
+        assert shape.distance(driveway.g) > 1.5
+        assert shape.distance(crossing.g) > kerbside.CROSSING
+
+
+def test_parking_areas_respect_the_side_of_a_ban_and_the_direction_of_the_street():
+    roads = Layer([ROAD_LINE])
+    tags = {'w1': {'parking:right': 'no'}}
+    assert not kerbside.along_street(roads, tags, [55., 105.], 0.)
+    assert kerbside.along_street(roads, tags, [55., 95.], 0.)
+    assert not kerbside.along_street(roads, tags, [55., 95.], np.pi/2)
+
+
+def test_parking_register_requires_complete_simple_polygons():
+    from compiler.sources.kerbside.parking import rows
+    ring = strip(81, 80, 103.7, 48)[2]
+    plain = dict(properties=dict(osan_id=81), geometry=dict(type='Polygon', coordinates=[ring]))
+    island = dict(properties=dict(osan_id=82), geometry=dict(type='Polygon', coordinates=[ring, ring]))
+    assert rows(dict(numberMatched=2, features=[plain, island])) == [[81, None, ring]]
+    with pytest.raises(ValueError, match='truncated'):
+        rows(dict(numberMatched=2, features=[plain]))
+
+
+@pytest.mark.parametrize('material,expected', [('Asfalttibetoni', kerbside.ROAD), ('Noppakivi', kerbside.ROADSETTS)])
+def test_a_parking_strip_joins_the_road_and_keeps_stone_beyond_the_mirrors(tmp_path, material, expected):
+    area = strip(18, 30, 106, 28)
+    area[1] = material
+    (tmp_path/'parking.json').write_text(json.dumps([area]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,))
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    ground = np.frombuffer(base64.b64decode(tile['ground']), 'u1').reshape(T+2, T+2)
+    assert cars
+    for _, x, _, z, yaw, *_ in cars:
+        assert np.all(ground[107:109, 1+int(x)] == expected)
+        assert ground[109, 1+int(x)] == 6
+        shape = kerbside.footprint((x, z), yaw, width=kerbside.MIRRORS)
+        for run in tile['kerbRuns']:
+            points = np.cumsum(np.reshape(run, (-1, 3)), axis=0)*.01
+            if np.ptp(points[:, 0]) > 0:
+                assert np.all(points[:, 1] > z)
+            else:
+                assert min(points[:, 1]) < z and min(points[:, 2]) == .01
+            assert sh.LineString(points[:, :2]).distance(shape) > .08
+
+
+def test_a_cycleway_between_road_and_bay_is_not_parking(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 107, 28)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,), cycle=True)
+    assert not cars
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    assert 'kerbRuns' not in tile
+    ground = np.frombuffer(base64.b64decode(tile['ground']), 'u1').reshape(T+2, T+2)
+    assert np.all(ground[106:108] == kerbside.ASPHALT_CYCLE)
+
+
+def test_a_parking_area_does_not_assign_a_space_to_a_bridge_level(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 106, 28)]))
+    bridge = Feature('w34', sh.LineString([(44, 90), (44, 115)]), dict(highway='trunk', bridge='yes'))
+    _, cars = city(tmp_path, ways=(ROAD_LINE, bridge))
+    assert cars
+    assert all(abs(p[1]-44) > kerbside.LENGTH/2 for p in cars)
+
+
+def test_a_row_returns_only_at_the_two_outer_ends_and_tapers_without_a_verge(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 106, 28)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,))
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+    assert len(cars) == 5
+    returns = [r for r in runs if np.ptp(r[:, 0]) == 0]
+    assert len(returns) == 2
+    front = max(r[0, 1] for r in runs if np.ptp(r[:, 0]) > 0)
+    assert all(max(r[:, 1]) == front+20 for r in returns)
+    assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11, 11, 11]
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 28)]))
+    city(tmp_path, ways=(ROAD_LINE,))
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+    assert len(runs) == 5
+    assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11]
+
+
+def test_adjoining_register_rows_share_one_edge_and_leave_a_real_gap_open(tmp_path):
+    for gap, expected in ((.5, 2), (3., 4)):
+        rows = [strip(18, 30, 106, 28), strip(19, 58+gap, 106, 28)]
+        (tmp_path/'parking.json').write_text(json.dumps(rows))
+        _, cars = city(tmp_path, ways=(ROAD_LINE,))
+        tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+        runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+        assert len(cars) == 10
+        assert sum(np.ptp(r[:, 0]) == 0 for r in runs) == expected
+
+
+def test_parking_inside_the_road_does_not_raise_a_kerb_across_asphalt(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 106, 28)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,), road_end=112)
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    assert cars and 'kerbRuns' not in tile

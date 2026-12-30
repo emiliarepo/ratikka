@@ -627,7 +627,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
-  return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
+  return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,passages:car.passages,
     update:mouths?.update,updateHall:entrance?.update,polishedHall:entrance?.polishedHall??bole?.polishedHall,
     evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
@@ -683,7 +683,7 @@ type Station=ReturnType<typeof buildStation> extends Work<infer S>?S:never
 const LIT=150
 // Metres from a station within which its benches and clocks are drawn.
 const FURNITURE=260
-// A plant this near the height of a floor stands on it or grows through it.
+// A plant or lamp this near the height of a floor stands on it or comes through it.
 const ROOTED=1
 // Metres: start to build a station, add it to the scene, draw it, and have it ready whatever it costs.
 const START=1000,SEEN=832,DRAWN=740,SOON=400
@@ -753,6 +753,12 @@ function fitIslands(mapped:RataData,coast:boolean){
   })
   return coast?coastIslands(islands).map(island=>
     island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands
+}
+/** Every roof over a railway track, however thin the ground on it is, by the middle of what it covers. */
+export function trainTunnels(paths:unknown):Point[][]{
+  if(!record(paths)||!rataData(paths.rata))return []
+  const {tunnels=[],airportTunnel:airport,rockStation,kivisto=[]}=paths.rata
+  return [...tunnels.map(({points})=>points),...airport?[...airport.tubes,airport.airport,airport.aviapolis]:[],...rockStation?[rockStation]:[],...kivisto]
 }
 export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
@@ -1003,6 +1009,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function* fittingTo(tile:HeightTile|GroundTile,near:readonly Site[]):Work<Fit>{
     const {x,z}=tile,stations:Station[]=[]
     for(const site of near)stations.push(yield* reserve(site))
+    // The fitted paths have their own slopes. Keep the street above and cut only at walking height.
+    if('ground' in tile)for(const {passages} of stations)if(passages){
+      if(tile.key&&list(tile.retaining))tile.retaining=passages.retaining(tile.key,tile.retaining)
+      if(tile.props)tile.props=tile.props.filter(([kind,x,y,z])=>kind!=='light'||passages.clearAt(x,y,z,ROOTED))
+    }
     if('plants' in tile&&tile.plants&&stations.length){
       const kept:Tile['plants']=[]
       for(const [i,plant] of tile.plants.entries()){

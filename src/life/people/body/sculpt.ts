@@ -199,19 +199,26 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const roots:Whisker[]=[]
   const browHair=blend(hair,ink(look.hairBase),look.hairLeft*.24)
   const browInk=blend(ink(look.browInk),browHair,.55)
+  // The head is packed before the ears. Fit the folds to the width
+  // of this person's temple, after shaping the cheek and jaw.
+  let temple=0
+  const relief=[0,.004,.006,.003,.0019,.0042,.003,.0012,.0007]
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
+    // The cap at 20 closes the back of the first twenty-point ring.
+    const ring=ear&&i>20?1+Math.floor((i-21)/20):0
+    const underHair=ear&&look.hat==='none'&&(long||look.hair==='bob')&&!behindEar(look,x)
     // Keep the root embedded and let the rim and lobe clear the
     // widened cheek. The first turn of the helix is its attachment.
     if(ear){
-      const tip=i>20?1:.24
+      const tip=ring?1:.24
       y+=(.099-y)*.1*child-.005*mature*ease((.104-y)/.046)
       x+=Math.sign(x)*.0015*mature*tip
       z+=(.002-z)*.1*child
       x+=Math.sign(x)*tip*(.007-.003*child+.004*fullness+.002*ease((.11-y)/.04))
       if(covered)x*=.82
       // Loose locks press the outer rim back, except at a tucked ear.
-      if(look.hat==='none'&&(long||look.hair==='bob')&&!behindEar(look,x))x*=1-.126*tip
+      if(underHair)x*=1-.126*tip
     }
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
@@ -278,7 +285,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       }
     }
     if(group==='skin'&&grown){
-      if(cropped||gathered)z=lerp(z,napeDepth(y,z),grown)
+      if(cropped||gathered)z=napeDepth(y,z,grown)
       // Fill the corners of the chin, carry the mandible back towards the ear.
       const jaw=ease((.076-y)/.058),side=ease((a-.012)/.035),cheek=bump(y,.088,.029)
       x*=1+grown*(side*((.053-.078*softFace)*jaw+.012*cheek-.018*ease((y-.109)/.061))+.073*bump(y,.009,.014))
@@ -326,9 +333,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const chin=1-ease((a-.004)/.062)
     const growth=beard*ease((.049-y)/.048)*(.12+.88*chin)
     const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.003+.004*chin:.0018)
+    if(group==='skin'&&Math.abs(z)<.021&&Math.abs(y-.098)<.026)temple=Math.max(temple,Math.abs(x))
     if(ear){
       x-=Math.sign(x)*.0015*grown
       z-=.002*grown
+      if(ring&&!covered&&!underHair){
+        // Keep the concha clear of the cheek and let the rim rise
+        // above it. The back and root stay buried in the head.
+        const back=ease((z+.004)/.018)*ease((y-.075)/.036)
+        const floor=temple+relief[ring]+.003*back
+        x=Math.sign(x)*Math.max(Math.abs(x),floor)
+      }
     }
     const p=up(x+depth*x*7,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.014+.007*face.chin:.003),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
@@ -388,11 +403,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(ear){
       // The outer helix catches light even on the side turned away
       // from the window. A second, smaller ridge crosses the bowl.
-      // The cap at 20 closes the back of the first twenty-point ring.
-      const ring=i<21?0:1+Math.floor((i-21)/20)
-      const relief=[.79,1.04,1.2,.82,.62,1.03,.86,.54,.48][ring]
+      const light=[.65,.96,1.16,.82,.61,1.02,.86,.54,.48][ring]
       const lobe=ease((.088-y)/.016)
-      paint=shade(blend(skin,rose,.27),lerp(relief,1.05,lobe))
+      paint=shade(blend(skin,rose,.27),lerp(light,1.05,lobe))
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -918,7 +931,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   if(covered)clay.of(look.hat==='headscarf'?'cloth':look.top==='raincoat'?'shell':'knit',()=>headCover(clay,look,up))
   if(fitted)clay.of(curls?'curls':'hair',()=>{
-    crop(clay,look,hair,sweep,locks)
+    crop(clay,look,hair,sweep,grown,locks)
     if(gathered)knot(clay,look,hair)
   })
   // The finest eyes and brows take 286 points and 194 triangles.
@@ -1019,6 +1032,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const inset=(lightClothes?.013:padded?.007:.024)*chest
       point[0]-=inset*Math.sin(a)
       point[2]+=inset*Math.cos(a)
+      // The webbing turns over the shoulder sooner on a thin shirt.
+      // Pull its front bend down and back to the shoulder seam.
+      if(lightClothes){
+        const bend=ease((y-.39)/.054)*ease((1.6-Math.abs(a))/.67)
+        point[1]-=.013*bend+.005*ease((y-.425)/.053)
+        point[2]+=.014*bend
+      }
     }
     // A child's shoulder is narrower than the adult outerwear cut.
     // Bring the webbing in over the chest, clear of the collar.

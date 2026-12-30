@@ -8,7 +8,7 @@ from browser import ROOT, OUT, chromium, serve
 from graphics import IMPORTS
 
 target = ROOT / ".local/metro-sound-qa"
-subprocess.run(["node_modules/.bin/tsc", "--ignoreConfig", "--strict", "--target", "es2023",
+subprocess.run(["node", "node_modules/typescript/bin/tsc", "--ignoreConfig", "--strict", "--target", "es2023",
                 "--module", "nodenext", "--rootDir", ".", "--outDir", str(target),
                 "qa/page/metro-sound.mts"], check=True)
 pack = json.loads(gzip.decompress((ROOT / "web/city/metro.rc").read_bytes()))

@@ -63,6 +63,8 @@ TAKE = """async ([v,quality])=>{
     draw=()=>b.frame(performance.now(),0,{})
     seen={stock:j.stockFor(j.train),s:j.train.s}
   }else{
+    // Or the last view would hold the eye, and with it the streets, at its own place.
+    s.lens.operator=undefined
     await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.stands?'aisle':'saloon',stock:v.stock??undefined,number:v.number})
     g.seat=v.place==='seats'?v.across:v.seat
     if(g.seat>=g.interior.seats.length)throw Error('No such seat')
@@ -77,7 +79,7 @@ TAKE = """async ([v,quality])=>{
         lens.frame(fov)
         return true
       }}
-    }else s.lens.operator=undefined
+    }
     const seat=g.interior.seats[g.seat]
     s.lens.yaw=v.place==='glass'?0:v.place==='seats'?Math.sign(seat.x)*seat.facing:yaw
     s.lens.pitch=pitch
@@ -121,12 +123,14 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'.local/saloons/after')
     parser.add_argument('--level', type=int, default=5, help='Graphics step, counted from one')
     parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--height', type=int, help='Otherwise five eighths of the width')
+    parser.add_argument('--day', help='Hold the calendar and the lots, as qa.immersion does')
     parser.add_argument('--phone', action='store_true', help='Portrait touch page')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, phone=args.phone, level=args.level-1)
+        page = open_game(browser, url, errors, args.width, phone=args.phone, level=args.level-1, height=args.height, day=args.day)
         for name, look in args.views:
             data = page.evaluate(TAKE, [look, args.level-1])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
