@@ -87,7 +87,7 @@ def survey(tile, layers, gates):
     if green.is_empty and bike.is_empty:
         return
     cars = layer('road')
-    road = sh.union(cars, bike, grid_size=0.005)
+    road = area_only(sh.union(cars, bike, grid_size=0.005))
     if cars.is_empty or road.is_empty:
         return
     walk = layer('walk')
