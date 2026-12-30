@@ -63,12 +63,14 @@ interface Wanted {
 const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||(a.waited??Infinity)-(b.waited??Infinity)||a.near-b.near
 
 /** Points of a phone's screen. What fills fewer in the first picture does not hold up the ride. */
-const SPECK=60
+const SPECK=40
 /** Metres the eye may move until what was hidden from it may show. */
 const STAYS=5
 /** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
  * goes on turning would then see gaps for too long. */
 const CALM=500,PATIENT=1500
+/** Milliseconds between two shaders for what nobody sees yet, once the tram drives faster than this many metres a second. */
+const SELDOM=2000,DRIVES=1
 
 /** Pixels of a painted picture that never waits. */
 const SIGN=2**13
@@ -117,7 +119,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(waiting?.delete(key)&&!waiting.size)late.delete(material)
   }
   /** The ride has just begun, and what its first picture did without is still being built. */
-  let opening=false,touch=-Infinity,touching=-Infinity
+  let opening=false,touch=-Infinity,touching=-Infinity,built=-Infinity
   /** What the first picture of a ride does without, and whether it hides all of it. */
   const late=new Map<T.Material,Map<string,boolean>>(),from={at:new T.Vector3(),way:new T.Vector3()}
   /** Does the eye still look where the first picture looked, so that what was hidden there is hidden now? */
@@ -293,7 +295,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     // Many at once would delay the frames behind them.
     while(queue.length&&now()<end){
       const item=queue.reduce((a,b)=>opens(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
-      if(opening&&!free(item)&&(working.length||began-touch<CALM&&began-touching<PATIENT))break
+      if(opening&&!free(item)){
+        if(working.length||began-touch<CALM&&began-touching<PATIENT||!item.seen&&(display.sending?.speed??0)>DRIVES&&began-built<SELDOM)break
+        built=began
+      }
       if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
