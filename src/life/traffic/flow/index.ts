@@ -2453,7 +2453,10 @@ export class Flow{
       row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       const turn=this.kind[k]===TURN?k:l.length[k]-s<45?this.toward(k,this.pick[i],this.make[i]):-1
       row.right=turn<0?undefined:turn===k||this.owns(i,turn)?1:this.clash[turn].length?-1:0
-      row.turn=this.kind[k]===TURN?l.length[k]-s:this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
+      // A single turn and a chain of turns both reserve the crossing
+      // before the front of the car leaves its approach.
+      row.turn=this.kind[k]===TURN?l.length[k]-s:
+        row.right===1||this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }
