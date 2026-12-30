@@ -1,4 +1,4 @@
-import type {Node,NodeBuilder} from 'three/webgpu'
+import {LightsNode,type Node,type NodeBuilder} from 'three/webgpu'
 import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalize,positionView,positionViewDirection,smoothstep,sqrt,varyingProperty,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
@@ -28,10 +28,18 @@ export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>,deep:boolean){
   }
 }
 
+/** A street lamp also lights the underside of a cheek through the
+ * surrounding skin. Spread its light around the terminator without
+ * making a surface that faces the lamp any brighter. */
+export function lampSpread(facing:Node<'float'>){
+  return smoothstep(-.6,.12,facing).sub(max(facing,0)).mul(.34)
+}
+
 /** Light goes a little way into skin and comes out red beside the edge of the shade, and through thin ears.
  * On hair it runs in a band across the strands. One look at each lamp does it all. */
 export class FleshLight extends ShapedSheen {
   readonly glows=true
+  get lampEdge(){return initialLevel.crowd===2&&!smallCrowd()?this.of.skin.mul(-.6):undefined}
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
       const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb,initialLevel.deep)
@@ -48,16 +56,21 @@ export class FleshLight extends ShapedSheen {
     const close=initialLevel.deep&&!smallCrowd()
     const direct=input.lightColor
     const portrait=initialLevel.crowd===2&&!smallCrowd()
-    const lightColor=portrait?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.42).add(1)).toVar():direct
+    // The local lamps already roll off together in lampPool. Applying
+    // the sun curve to each of them too left the face dark at night.
+    const lamp=portrait&&input.lightNode instanceof LightsNode
+    const lightColor=portrait&&!lamp?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.42).add(1)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
     // Spread a little of the incident light to the red edge. Deduct
     // its energy from the face of the lit surface.
     const scatter=portrait?vec3(.62,.21,.095):vec3(1.15,.36,.16)
-    const soft=scatter.mul(skin).add(hair.mul(.7)).mul(exp(lit.mul(-4.5))).mul(lit).toVar()
+    const grazing=exp(lit.mul(-4.5)).mul(lit)
+    const soft=lamp?vec3(.94,1.05,1.14).mul(skin).mul(lampSpread(facing)).add(hair.mul(.7).mul(grazing)).toVar():
+      scatter.mul(skin).add(hair.mul(.7)).mul(grazing).toVar()
     const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(portrait?vec3(.32,.08,.04):vec3(.55,.13,.06))
-    if(portrait)soft.subAssign(scatter.mul(skin).mul(lit).mul(.093))
+    if(portrait&&!lamp)soft.subAssign(scatter.mul(skin).mul(lit).mul(.093))
     reflectedLight.directDiffuse.addAssign(soft.add(through).mul(lightColor).mul(diffuseColor.rgb).mul(1/Math.PI))
     // The way of the strands is where their number stays the same.
     const n=normalView,x=dFdx(positionView),y=dFdy(positionView),slope=cross(y,n).mul(dFdx(strands.x)).add(cross(n,x).mul(dFdy(strands.x)))

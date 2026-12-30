@@ -5,8 +5,8 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {skinLight,skinTint} from '../web/life/people/flesh.js'
-import {ink,UNIT,type Form} from '../web/life/people/body/clay.js'
+import {lampSpread,skinLight,skinTint} from '../web/life/people/flesh.js'
+import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
 
@@ -65,4 +65,31 @@ test('skin lighting leaves the reflections of eyes and clothing alone',()=>{
   assert.deepEqual(valueOf(sky),[1,1,1])
   assert.deepEqual(valueOf(sheen),[1])
   assert.deepEqual(valueOf(sun),[1])
+})
+
+test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{
+  let last=0
+  for(let i=-60;i<=100;i++){
+    const facing=i/100,lit=Math.max(0,facing)+valueOf(lampSpread(float(facing)))[0]
+    assert.ok(lit>=last&&lit-last<.02)
+    if(i===-60)assert.equal(lit,0)
+    if(i===0)assert.ok(lit>.25)
+    if(i===100)assert.equal(lit,1)
+    last=lit
+  }
+})
+
+test('the exposed neck inside a round collar takes the same light as the face',()=>{
+  const look={...lookOf(14,'summer',{proportions:true}),top:'tee' as const,scarf:undefined}
+  const {color,normal,position,vertices}=buildFigure(look,2,{},false,'portrait')
+  // At the inner rim, the neck continues vertically into the shirt.
+  let found=0
+  for(let i=0;i<vertices*4;i+=4){
+    const y=position[i+1]/UNIT
+    if(Math.abs(y-1.468)>.0001||Math.abs(position[i])/UNIT>.075)continue
+    assert.equal(color[i+3],stuffs.skin)
+    assert.ok(Math.abs(normal[i+1])<20)
+    found++
+  }
+  assert.ok(found>=12)
 })

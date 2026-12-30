@@ -301,7 +301,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         return clay.vertex([x*scale,y+up,z*scale],c,skinAt(x,y-TORSO))
       })
       collar([start,bind(1.02,.009,main),bind(.94,.014,dark)])
-      collar([bind(.94,.014,skin),ring(.507,.61,shade(skin,.82),-.011)])
+      // The strip above the binding belongs to the neck. Its slope
+      // towards the opening must not catch overhead light like a shelf.
+      if(!near||quality!=='portrait')collar([bind(.94,.014,skin),ring(.507,.61,shade(skin,.82),-.011)])
+      else clay.of('skin',()=>{
+        const rows=[bind(.94,.014,shade(skin,.9)),ring(.507,.61,shade(skin,.86),-.011)]
+        for(const row of rows)row.forEach((v,i)=>clay.comb(v,[Math.sin(cols[i]),.06,-Math.cos(cols[i])]))
+        collar(rows)
+      })
     }
     else if(cut.collar==='shirt')collar([start,ring(.524,.98,main,-.004),ring(.505,.84,shade(main,.6))])
     else if(cut.collar==='high'){
