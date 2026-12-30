@@ -111,7 +111,7 @@ const dirt=tread.mul(trampled).mul(film.mul(.21).add(.41))
 const foot=front.mul(smoothstep(.01,.12,pitch.add(7.5).add(trampled.sub(.5).mul(.09))).oneMinus()).mul(surfaceWater.mul(.3).add(.3))
 const soiled=initialLevel.compact?dirt:dirt.add(foot)
 const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(soiled.oneMinus())
-const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.38)).sub(meniscus.mul(.47)).sub(joint.mul(mix(1.09,.84,film))))
+const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.38)).sub(meniscus.mul(.47)).sub(joint.mul(initialLevel.compact?mix(1.09,.84,film):1.17)))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
@@ -120,14 +120,14 @@ const cover=mix(.22,drift.add(joint.mul(.17)).sub(border.mul(.17)),smoothstep(-.
 
 /** The street in the wet slabs. The front of the platform is wet too, but water runs off it. */
 const wetSlabs=seen((sum,{indirectSpecular})=>{
-  const wet=film.mul(lying.oneMinus()).mul(smoothstep(.5,.9,normalWorldGeometry.y)).mul(joint.mul(open.oneMinus()).mul(.7).oneMinus()).toVar()
+  const wet=film.mul(lying.oneMinus()).mul(smoothstep(.5,.9,normalWorldGeometry.y)).toVar()
   If(wet.greaterThan(.004),()=>{
     // No two slabs lie quite level, so each mirrors another part of the street.
     const lies=vec3(speck(floor(paving).add(7)).sub(.5),0,speck(floor(paving).add(53)).sub(.5)).mul(.05).mul(strip.oneMinus())
     const {image,share}=filmReflection(normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz.add(lies)),still)
-    // The street takes the place of the even sky that shines on dry stone.
+    // The street takes the place of the even sky that shines on dry stone. Neither reaches down into a joint at a flat angle.
     sum.subAssign(indirectSpecular.mul(wet))
-    sum.assign(mix(sum,image,share.mul(wet)))
+    sum.assign(mix(sum,image,share.mul(wet).mul(joint.mul(open.oneMinus()).mul(.8).oneMinus())))
   })
 })
 

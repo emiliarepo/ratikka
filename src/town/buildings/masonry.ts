@@ -1,6 +1,6 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import type {Texture} from 'three'
-import {If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -17,6 +17,13 @@ const clear=(size:number,pixel:F)=>one.sub(smoothstep(size*.3,size*.95,pixel))
 const MICA=.15,QUARTZ=.42
 const turned=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
+/** A read that is left out where nothing of it would show. */
+const shown=(share:F,read:()=>V4)=>Fn(()=>{
+  const out=vec4(0).toVar()
+  If(share.greaterThan(0),()=>{out.assign(read())})
+  return out
+})()
+
 /** Which crystal a place belongs to, for crystals of `size` metres that grew into each other: two random numbers of its own. */
 function crystal(grains:Grains,p:V2,size:number){
   const q=p.div(size).toVar(),from=floor(q.sub(.5)).toVar(),best=float(9).toVar(),own=vec2(0).toVar()
@@ -31,7 +38,7 @@ function crystal(grains:Grains,p:V2,size:number){
  * Only somebody who stands at the wall can tell the crystals. `dressed` is 1 for a face worked with a chisel, 0 for a sawn one. */
 export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
   const fine=clear(.0042,pixel).toVar(),middle=clear(.013,pixel).toVar()
-  const a=grains(p.mul(330)).sub(.5).toVar(),b=grains(turned(p).mul(150)).sub(.5).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
+  const a=shown(fine,()=>grains(p.mul(330)).sub(.5)).toVar(),b=shown(middle,()=>grains(turned(p).mul(150)).sub(.5)).toVar(),c=grains(p.mul(4.7).add(3)).sub(.5).toVar()
   const spar=float(1).toVar(),mica=float(0).toVar(),pink=float(0).toVar()
   If(fine.greaterThan(0),()=>{
     const own=crystal(grains,turned(p),.0043)
@@ -49,7 +56,7 @@ export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
 /** Lime plaster: sand under the float, the long sweeps of the trowel, and hairline cracks where it has settled. */
 export function plaster(grains:Grains,p:V2,pixel:F,age:F):Face{
   const sand=clear(.006,pixel).toVar(),sweep=clear(.3,pixel).toVar()
-  const a=grains(p.mul(230)).sub(.5).toVar(),b=grains(turned(p).mul(vec2(3.1,5.3))).sub(.5).toVar(),c=grains(p.mul(.83).add(7)).sub(.5).toVar()
+  const a=shown(sand,()=>grains(p.mul(230)).sub(.5)).toVar(),b=grains(turned(p).mul(vec2(3.1,5.3))).sub(.5).toVar(),c=grains(p.mul(.83).add(7)).sub(.5).toVar()
   // A crack runs along the middle value of a slow field, bent by a faster one. It keeps its shade when it gets thinner than a pixel.
   const path=abs(c.x.add(b.x.mul(.17))).div(.55),wide=pixel.mul(.8).add(.0011)
   const crack=one.sub(smoothstep(wide.mul(.4),wide,path)).mul(float(.0011).div(wide)).mul(smoothstep(.04,.19,c.y)).mul(age).toVar()
@@ -61,7 +68,7 @@ export function plaster(grains:Grains,p:V2,pixel:F,age:F):Face{
 /** Cast concrete: pores, the grain of the form and pale lime that has come out of it. */
 export function concrete(grains:Grains,p:V2,pixel:F):Face{
   const fine=clear(.012,pixel).toVar()
-  const a=grains(p.mul(95)).sub(.5).toVar(),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5).toVar()
+  const a=shown(fine,()=>grains(p.mul(95)).sub(.5)).toVar(),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5).toVar()
   const pores=smoothstep(.29,.42,a.x).mul(fine)
   return {paint:vec3(b.x.mul(.13).add(a.y.mul(.12).mul(fine)).add(1).mul(one.sub(pores.mul(.4)))),lean:a.zw.mul(.42).mul(fine).add(b.zw.mul(.05)),rough:float(.86)}
 }
@@ -90,7 +97,7 @@ interface Weather {
 /** Where water and wheels leave their marks: spray and salt in the lowest metre, soot run down from the eaves,
  * and algae on the side that never dries. */
 export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
-  const a=grains(p.mul(vec2(3.3,.21))).toVar(),b=grains(p.mul(vec2(1.7,2.9)).add(11)).toVar()
+  const a=grains(p.mul(vec2(3.3,.21))).toVar(),b=shown(max(float(1.3).sub(foot),n.z.negate().sub(.1)),()=>grains(p.mul(vec2(1.7,2.9)).add(11))).toVar()
   const low=foot.add(b.x.sub(.5).mul(.55)).toVar()
   const spray=one.sub(smoothstep(.02,.75,low)).mul(b.y.mul(.5).add(.5)),salt=smoothstep(.3,.5,low).mul(one.sub(smoothstep(.5,.95,low))).mul(smoothstep(.45,.8,b.z))
   const run=smoothstep(.5,.84,a.x.mul(.65).add(a.y.mul(.35))).mul(exp(max(0,head).mul(-.55)).mul(.85).add(.06))
@@ -98,6 +105,33 @@ export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
   return mix(vec3(1),vec3(.62,.57,.5),spray.mul(.75)).mul(mix(vec3(1),vec3(1.22,1.2,1.17),salt.mul(.5)))
     .mul(vec3(1).sub(vec3(.42,.44,.47).mul(run.mul(worn)))).mul(mix(vec3(1),vec3(.68,.8,.55),damp.mul(worn).mul(.7)))
 }
+/** The life of a house on its walls, for a camera beside it: what the street throws up, what rain carries down from the eaves, what the sun
+ * has taken and what somebody has mended. The same marks tell the paint, how much of its colour has gone, and how rough the wall is. */
+export function history({p,grains,foot,head,n,worn}:Weather):{paint:V3;faded:F;rough:F}{
+  const long=grains(p.mul(vec2(2.3,.17))).toVar(),thread=grains(p.mul(vec2(9.7,.43)).add(23)).toVar(),hand=grains(p.mul(vec2(1.9,3.1)).add(11)).toVar()
+  const cloud=grains(turned(p).mul(.24).add(5)).toVar(),under=max(0,head).toVar()
+  // Wheels and boots throw the street up to the knee. Its soot reaches the first floor.
+  const edge=long.y.mul(.55).add(hand.x.mul(.22)).add(.3),splash=one.sub(smoothstep(edge.mul(.3),edge,foot)).toVar()
+  const tide=smoothstep(edge.mul(.85),edge.mul(1.05),foot).mul(one.sub(smoothstep(edge.mul(1.1),edge.mul(1.5),foot))).mul(smoothstep(.4,.75,hand.z))
+  const soot=exp(max(0,foot).mul(-.3)).mul(cloud.z.mul(.5).add(.6)).toVar()
+  // Water comes over the gutter in a few places and dries on its way down.
+  const run=smoothstep(.5,.8,long.x.mul(.62).add(thread.x.mul(.38))).mul(exp(under.mul(-.2)).mul(.9).add(.07)).toVar(),eaves=exp(under.mul(-1.5)).mul(thread.y.mul(.5).add(.5))
+  const green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,2.4,foot.add(hand.x.sub(.5)))),exp(under.mul(-1.2)))).mul(smoothstep(.35,.75,hand.w))
+  // A repair is as wide as the arm of the mason on his plank, and its paint never quite matches.
+  const place=p.div(vec2(3.7,2.3)).add(cloud.xy.mul(.012)).toVar(),own=(grains(floor(place).add(.5)) as TextureNode).level(float(0)).toVar()
+  const inside=abs(fract(place).sub(.5)).mul(vec2(3.7,2.3)).sub(own.yz.mul(vec2(1.1,.7)).add(vec2(.35,.25))).toVar()
+  const mended=one.sub(smoothstep(-.03,.015,max(inside.x,inside.y).add(hand.y.sub(.5).mul(.06)))).mul(step(own.x,.24)).toVar()
+  const dirt=max(splash,run.mul(.8)).mul(one.sub(mended.mul(.6))).toVar()
+  return {paint:mix(vec3(1),vec3(.47,.42,.36),splash.mul(.8)).mul(mix(vec3(1),vec3(1.2,1.18,1.15),tide.mul(.5)))
+      .mul(mix(vec3(1),vec3(.66,.64,.61),soot.mul(worn))).mul(one.sub(vec3(.5,.53,.56).mul(run.mul(worn).mul(one.sub(mended.mul(.6))))))
+      .mul(one.sub(vec3(.36,.37,.38).mul(eaves.mul(worn)))).mul(mix(vec3(1),vec3(.62,.76,.48),green.mul(worn).mul(.7)))
+      .mul(vec3(cloud.x.sub(.5).mul(.34).mul(worn).add(1)).add(vec3(.1,.01,-.11).mul(cloud.y.sub(.5)).mul(worn)))
+      .mul(mix(1,own.w.mul(.3).add(.83),mended)),
+    faded:smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn),
+    rough:dirt.mul(.1).sub(mended.mul(.12))}
+}
+/** What a front makes of an evening, by metres above the pavement: the lamps of the street and the shops light its foot, and little reaches the eaves. */
+export const evening=(night:F,above:F)=>mix(vec3(1),mix(vec3(1.3,1.13,.92),vec3(.58,.62,.7),smoothstep(.5,17,above)),night)
 /** How much more or less sky a leaning face sees than an upright one. */
 export const skywards=(lean:V2)=>lean.y.mul(.5).add(1).sub(dot(lean,lean).mul(.12)).max(.3)
 

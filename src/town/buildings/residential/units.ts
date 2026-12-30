@@ -1,0 +1,306 @@
+import {Color,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type Material,type BufferGeometry} from 'three'
+import type {Node} from 'three/webgpu'
+import {attribute,length,positionGeometry,select,varying} from 'three/tsl'
+import {geometryOf,model,readied,type Model,type Shape} from '../../../render/models.js'
+import {number,triple} from '../../../render/gpu/nodes.js'
+import {grit} from '../../../render/grit.js'
+import type {SkyUniforms} from '../../../render/weather.js'
+import {CLOTHS,clothOf} from '../glass.js'
+import type {Opening,PaintedWall} from '../index.js'
+import type {Instance} from './place.js'
+import {LANES,REACH,joinery,lanes} from './joinery.js'
+
+export type Age='jugend'|'classic'|'functional'|'modern'|'timber'
+/** A part of a house that has a model as long as the camera is close. */
+export interface Unit {
+  /** Its name in the file. */
+  part:string
+  matrix:Matrix4
+  /** The middle of its front, and how close the camera must come to it. */
+  middle:Vector3
+  reach:number
+  /** What each shader reads: its size, the bay it fills, its paint and the colour of the wall's trim. */
+  size:readonly [w:number,h:number]
+  bay:readonly [column:number,row:number,seed:number,room:number]
+  coat:Color;trim:Color
+  /** Metres from the pavement to its foot. */
+  above:number
+  /** A window or a door, for which the wall has no hole. */
+  opening?:'square'|'arched'
+}
+/** The simple shapes that stand for a part as long as the camera is not close. */
+export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number;above:number}
+
+/** The size at which the scripts draw a part, how much of its rim keeps its shape in another size, and where along it a post and
+ * a rail stand that do so too. */
+interface Drawn {wide:number;high:number;edge?:number;post?:number;rail?:number}
+const window={wide:1.3,high:1.8,edge:.09},door={wide:1.5,high:2.6,edge:.09},pane={wide:2.4,high:2.72,edge:.12},stone={wide:2,high:.6},BAR=.04
+const DRAWN:Readonly<Record<string,Drawn>>={
+  'window-jugend':{...window,post:.5,rail:.66},'window-classic':{...window,post:.5},'window-functional':{...window,post:.745},'window-modern':{...window,post:.7},
+  'window-timber':{...window,post:.5,rail:.68},
+  // The wall gives an arch nearly the same share of every opening.
+  'window-jugend-arched':{...window,post:.5,rail:1-.55/1.8},'window-classic-arched':{...window,post:.5,rail:1-.55/1.8},'plug-arched':{...window,post:.5,rail:1-.55/1.8},
+  'bench-jugend':window,'bench-classic':window,
+  // Curtains and blinds hang from side to side. Plants and lamps have one size.
+  curtain:{...window,edge:0},gathered:{...window,edge:0},blind:{...window,edge:0},
+  'door-jugend':{...door,post:.5,rail:.79},'door-classic':{...door,post:.5,rail:.79},'door-timber':{...door,post:.5,rail:.79},'door-functional':{...door,post:.697},'door-modern':{...door,post:.697},
+  'surround-jugend':{...door,edge:0},'surround-classic':{...door,edge:0},
+  'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
+  jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
+  pipe:{wide:1,high:3.1,edge:.5},
+  'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
+  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
+}
+/** Within so many metres a part has all its profiles. */
+const FINE=11
+/** Cloth in full folds and what stands on the board show from closer by than the window itself. */
+const CLOTH=16,THINGS=26
+/** How many of one part there is room for. A street corner has 1,100 windows within reach, but few of them so close that they
+ * have all their profiles or show what stands on the board. */
+const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300},NEAR=300
+const PANE=-1.6,PLUG=-1.2
+/** The share of a window that the model of a blind covers. */
+const BLIND=.45
+const dyes=CLOTHS.map(rgb=>new Color(...rgb)),slate=new Color(.4,.41,.42),raise=new Matrix4()
+
+/** The dice of the wall's shader: the red of the grain picture at whole numbers. */
+const dice=(x:number,y:number)=>{
+  const {data,width,height}=grit.image as {data:Uint8Array;width:number;height:number}
+  const at=(v:number,n:number)=>((Math.floor(v)%n)+n)%n
+  return data[4*(at(y,height)*width+at(x,width))]/255
+}
+
+const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.205,.105,.052),green=new Color(.085,.135,.105),grey=new Color(.4,.385,.35)
+const pale=new Color(.94,.895,.807)
+
+/** The age of a house as its joiner saw it. */
+export function ageOf(kind:string,year?:number|null):Age|undefined{
+  if(kind==='jugend')return 'jugend'
+  if(kind==='classic'||kind==='civic')return 'classic'
+  if(kind==='timber'||kind==='small'&&!!year&&year<1945)return 'timber'
+  // The big stone houses of the twenties still have casements with bars and doors with panels.
+  if(kind==='functional'&&!!year&&year<1932)return 'classic'
+  if(kind==='functional'||kind==='apartment'||kind==='small'||kind==='office'&&!!year&&year<1970)return year&&year>=1985?'modern':'functional'
+  if(kind==='waterfront'||kind==='modern'||kind==='campus'||kind==='office')return 'modern'
+}
+
+/** The colour of what is moulded in plaster on a wall of this paint. */
+export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.3)
+const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
+/** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
+export function quarry(seed:number){
+  const from=dice(seed,19)
+  return from<.42?new Color(.35,.25,.2):from<.8?new Color(.33,.3,.263):new Color(.2,.184,.165)
+}
+/** The paint or varnish of the street doors. */
+export const doorPaint=(seed:number)=>oaks[Math.floor(seed/7)%oaks.length]
+
+export type Spot=readonly [x:number,y:number,z:number,dx:number,dz:number]
+interface Fit {
+  reach?:number
+  /** Metres in front of the wall, and how much deeper and wider than drawn. */
+  out?:number;deep?:number;wide?:number
+  coat?:number|Color;trim?:number|Color
+  bay?:Unit['bay'];opening?:Unit['opening'];round?:boolean
+}
+/** Collects the parts of a tile. `pavement` tells how high the ground is. Without it all of them are near it. */
+export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
+  const units:Unit[]=[],stands:Stand[]=[]
+  /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
+  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false}:Fit={}){
+    const middle=new Vector3(x,y+size[1]/2,z),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
+    const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),above,opening})
+    stands.push({boxes,round,middle,reach,above})
+    return boxes
+  }
+  return {units,stands,fit}
+}
+export type Fitter=ReturnType<typeof createFitter>
+
+/** For lists of faces with `stand`, the middle of the part they belong to and its reach, and `slide`, how far they move when it has a
+ * model. `real` is 1 there. */
+export function shifting(ready:Node<'float'>,eye:Node<'vec3'>){
+  const stand=attribute<'vec4'>('stand','vec4'),near=select(ready.greaterThan(0).and(length(eye.sub(stand.xyz)).lessThan(stand.w)),1,0)
+  return {place:positionGeometry.add(attribute<'vec3'>('slide','vec3').mul(near)),real:varying(near) as unknown as Node<'float'>}
+}
+
+/** The simple shapes of a tile, each with the place by which it comes and goes. */
+export function standing(shape:BufferGeometry,material:Material,stands:readonly Stand[]){
+  const count=stands.reduce((sum,{boxes})=>sum+boxes.length,0)
+  if(!count)return
+  const mesh=new InstancedMesh(shape.clone(),material,count),place=new InstancedBufferAttribute(new Float32Array(4*count),4),high=new InstancedBufferAttribute(new Float32Array(count),1),color=new Color()
+  let i=0
+  for(const {boxes,round,middle:{x,y,z},reach,above} of stands)for(const [matrix,tint] of boxes){
+    mesh.setMatrixAt(i,matrix)
+    mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
+    high.setX(i,above)
+    place.setXYZW(i++,x,y,z,round?-reach:reach)
+  }
+  mesh.geometry.setAttribute('stand',place)
+  mesh.geometry.setAttribute('above',high)
+  mesh.castShadow=mesh.receiveShadow=true
+  return mesh
+}
+
+/** The units for an opening, none for one of an odd size. They lean with the wall. An old window gets a bench under its sill if that is `free`. */
+export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,paint:number,free=false):Generator<Unit>{
+  if(!bay)return
+  const {dx,dz}=wall,h=top-bottom,old=age==='jugend'||age==='classic'||age==='timber',shade=seed%11,round=arched&&bay[2]<.07
+  const coat=shade<5?creams[old?0:1]:shade<7?brown:shade<9?green:grey,trim=old?moulded(paint):new Color(paint)
+  // A pair of casements has a pier of the wall between them.
+  const middle=(left+right)/2,pier=.041*wall.pitch
+  for(const [from,to] of bay[2]>.8?[[left,middle-pier],[middle+pier,right]]:[[left,right]]){
+    const w=to-from,{x,z}=wall.at((from+to)/2,bottom),over=wall.at((from+to)/2,top),u=(over.x-x)/h,v=(over.z-z)/h
+    if(w<.45||w>3.6||h<.55||h>4||Math.hypot(u,v)>.08)continue
+    const unit:Unit={part:'window-'+age+(round?'-arched':''),matrix:new Matrix4().set(dx,u,-dz,x,0,1,0,bottom,dz,v,dx,z,0,0,0,1),middle:new Vector3(x+u*h/2,bottom+h/2,z+v*h/2),reach:REACH,size:[w,h],
+      bay:[bay[0],bay[1],seed,wall.room],coat,trim,above:Math.max(0,bottom-wall.bottom),opening:round?'arched':'square'}
+    yield unit
+    if(free&&(age==='jugend'||age==='classic')&&unit.above>.9)yield {...unit,part:'bench-'+age,opening:undefined}
+  }
+}
+
+const FAMILIES=['windows','fronts','shops'] as const
+type Family=typeof FAMILIES[number]
+interface Pile {mesh:InstancedMesh;count:number;drawn:Drawn;room:number}
+/** Beside each part: how many levels of detail it has, and whether it has panes. */
+interface Made {levels:number;glass:boolean;plug:string}
+
+/** Whether the wall of a part turns its back to the camera, also a step further on. */
+function behind({matrix:{elements:m},middle}:Unit,at:Vector3){
+  return m[8]*(at.x-middle.x)+m[10]*(at.z-middle.z)<-Math.hypot(m[8],m[10])
+}
+
+/** Parts of houses with a shape of their own, for the walls around the camera. One set serves the whole city. */
+export function createUnits(u:SkyUniforms){
+  const group=new Group(),tiles=new Map<string,readonly Unit[]>(),piles=new Map<string,Pile>(),made=new Map<string,Made>()
+  /** 1 as soon as the models of a family are there. Until then the simple shapes stay. */
+  const ready={windows:number(),fronts:number(),shops:number()}
+  /** Where the camera stood when the parts were chosen. All that hides or shows for them goes by this place. */
+  const eye=triple(0,-1e4,0),shut=number(),last=new Vector3(Infinity)
+  const paints:Partial<Record<Family,ReturnType<typeof joinery>>>={}
+  let stale=false,left=false
+  group.name='Windows'
+
+  function pile(into:Group,name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
+    const mesh=new InstancedMesh(lanes(geometry,room),material,room)
+    mesh.name='Windows '+name
+    mesh.count=0
+    // It follows the camera, so there is nothing to gain from a look at its bounds.
+    mesh.frustumCulled=false
+    mesh.renderOrder=order
+    mesh.receiveShadow=order<=-4
+    into.add(mesh)
+    piles.set(name,{mesh,count:0,drawn,room})
+  }
+  async function build(family:Family,found:Model){
+    const paint=joinery(u,grit,eye,found.materials,family==='shops'?shut:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
+    own.visible=false
+    group.add(own)
+    for(const [name,levels] of found.parts){
+      const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
+      if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
+      levels.forEach((shape,level)=>{
+        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family])
+      })
+    }
+    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
+    // The shell of a house comes at -1, its shops at -3 and -2.
+    pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
+    // The simple shapes stand until the graphics card can draw all of these, or a street would lose its shops for a moment.
+    await readied(own,true)
+    own.visible=true
+    paints[family]=paint
+    stale=true
+  }
+  for(const family of FAMILIES)void model(family,'ultra',true).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))
+
+  function put(name:string,{matrix,size:[w,h],bay,coat,trim,above,reach}:Unit){
+    const own=piles.get(name)
+    if(!own||own.count>=own.room)return
+    const i=own.count++,{mesh:{geometry},drawn}=own
+    own.mesh.setMatrixAt(i,matrix)
+    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,above],trim:[trim.r,trim.g,trim.b,reach]} as const
+    for(const lane of LANES){
+      const [a,b,c,d]=rows[lane]
+      geometry.getAttribute(lane).setXYZW(i,a,b,c,d)
+    }
+  }
+
+  /** What hangs and stands behind the panes, by the numbers with which the wall paints its curtains. */
+  function furnish(unit:Unit,far:number){
+    const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra,{size:[w,h]}=unit
+    const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),coat=dyes[clothOf(glass)]
+    if(own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
+    else if(own>.7){
+      // It is let down as far as the wall paints it, and its model covers the upper BLIND of a window.
+      const down=1-Math.min(.95,Math.max(0,tint-.3)*1.3),high=down*h/BLIND
+      put('blind 0',{...unit,matrix:unit.matrix.clone().multiply(raise.makeTranslation(0,h-high,0)),size:[w,high],coat:glass>.8?slate:dyes[0]})
+    }
+    if(far>THINGS)return
+    const thing=Math.floor(dice(x+11,y+31)*13)
+    if(thing<3)put(`plant-${thing} 0`,unit)
+    else if(thing===3)put('inside-lamp 0',unit)
+  }
+
+  /** Choose the parts around the camera. Nothing happens while it stands still. */
+  function step(at:Vector3){
+    if(!made.size||!stale&&last.distanceToSquared(at)<.25)return
+    last.copy(at)
+    eye.value.copy(at)
+    stale=false
+    for(const family of FAMILIES)ready[family].value=paints[family]?1:0
+    for(const own of piles.values())own.count=0
+    for(const units of tiles.values())for(const unit of units){
+      const far=unit.middle.distanceTo(at),of=made.get(unit.part)
+      if(!of||far>=unit.reach||behind(unit,at))continue
+      const level=Math.min(of.levels-1,far<FINE?0:1)
+      put(`${unit.part} ${level}`,unit)
+      if(of.glass)put(`${unit.part}-glass ${level}`,unit)
+      if(!unit.opening)continue
+      const window=unit.part.startsWith('window')
+      put(unit.opening==='arched'?'plug-arched 0':window?'plug windows':of.plug,unit)
+      if(!window)continue
+      put('room',unit)
+      furnish(unit,far)
+    }
+    for(const {mesh,count} of piles.values()){
+      if(!count&&!mesh.count)continue
+      mesh.count=count
+      mesh.visible=count>0
+      mesh.instanceMatrix.needsUpdate=true
+      mesh.geometry.getAttribute(LANES[0]).needsUpdate=true
+    }
+  }
+  return {group,ready,eye,step,
+    /** The share of shops that are closed. */
+    shut,
+    /** The parts of a tile, until `drop`. */
+    offer(key:string,units:readonly Unit[]){tiles.set(key,units);stale=true},
+    drop(key:string,units:readonly Unit[]){if(tiles.get(key)===units){tiles.delete(key);stale=true}},
+    dispose(){
+      left=true
+      for(const {mesh} of piles.values()){mesh.geometry.dispose();mesh.dispose()}
+      for(const paint of Object.values(paints))for(const material of Object.values(paint))material.dispose()
+    }}
+}
+
+/** How far each point moves for a metre of growth. Bars, rails and mouldings move as a whole. */
+function stretched(shape:Shape,drawn?:Drawn){
+  const {position}=shape,count=position.length/3,by=new Int16Array(2*count)
+  /** `at` is how far along a bar stands, from one side of the opening to the other. */
+  const slide=(v:number,start:number,long:number,edge:number,at:number,from:number,to:number)=>{
+    const low=start+edge,high=start+long-edge,post=start+long*at,line=(a:number,b:number,s:number,t:number)=>v<=a?s:v>=b?t:s+(t-s)*(v-a)/(b-a)
+    if(!at)return line(low,high,from,to)
+    const middle=from+(to-from)*at
+    return v<post?line(low,post-BAR,from,middle):line(post+BAR,high,middle,to)
+  }
+  if(drawn)for(let i=0;i<count;i++){
+    const {wide,high,edge=0,post=0,rail=0}=drawn
+    by[2*i]=32767*slide(position[3*i],-wide/2,wide,edge,post,-1,1)
+    by[2*i+1]=32767*slide(position[3*i+1],0,high,edge,rail,0,1)
+  }
+  const geometry=geometryOf(shape)
+  geometry.setAttribute('stretch',new Int16BufferAttribute(by,2,true))
+  return geometry
+}

@@ -106,7 +106,14 @@ def compared(new, old, changes=()):
     """A table of both reports, and the new findings with the ways that moved. One that only moved a little is known."""
     both = {tuple(c) for c in new['cells']} & {tuple(c) for c in old['cells']}
     here = [[f for f in r['findings'] if (int(f['x']//T), int(f['z']//T)) in both] for r in (new, old)]
-    fresh, gone = unmatched(here[0], here[1]), unmatched(here[1], here[0])
+
+    def difference(now, before):
+        # The same deck may already be low a few metres further along.
+        known = {(f['what'], f['x'], f['z']) for f in before if f['kind'] == 'low headroom'}
+        low = [f for f in now if f['kind'] == 'low headroom' and (f['what'], f['x'], f['z']) not in known]
+        return unmatched([f for f in now if f['kind'] != 'low headroom'], before)+low
+
+    fresh, gone = difference(here[0], here[1]), difference(here[1], here[0])
     count = [Counter(f['kind'] for f in rows) for rows in (here[1], here[0], gone, fresh)]
     lines = ['| Finding | Before | After | Gone | New |', '| --- | ---: | ---: | ---: | ---: |']
     for kind in sorted(count[0]+count[1], key=lambda k: -(count[0]+count[1])[k]):

@@ -13,7 +13,7 @@ import {occupied} from '../../web/town/buildings/walls.js'
 import {cellKey,localSurface,type Tile} from '../../web/town/ground/spatial.js'
 import {FACES,FAULTS,Gpu,REACH,VIEWS,type Found,type Run,type View} from './gpu.mjs'
 import {BLOCK,BLOCKS,OUT,Scene} from './scene.mjs'
-import {encloses,levels,strays,walk} from './shell.mjs'
+import {encloses,headroomShortfall,levels,strays,walk} from './shell.mjs'
 
 const [,,city,file,library,...pause]=process.argv,ROOM=48,PICTURE=512,EYE=1.6,SIZE=192
 const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;stands?:string;eyes?:number[][];pictures?:string}
@@ -226,8 +226,16 @@ class Walks{
     })
     const all=walk(near.map(p=>p?levels(p.bare,p.over,bridge):[])).map((y,k)=>{
       const p=near[k]
-      // Nobody fits below a deck that is only a little higher.
-      return p&&y===p.bare&&p.over.some(d=>d>y&&d<y+2.2)?undefined:y
+      if(!p)return y
+      const missing=headroomShortfall(y,p.bare,p.over)
+      if(!missing)return y
+      // Keep the obstruction in the report even though no eye fits here.
+      const [x,z]=places[k]
+      if(!indoor(this.world,{x,z,y}))process.stdout.write(JSON.stringify({
+        t:'hit',fault:'low headroom',pixels:0,distance:0,size:r(missing),at:[x,p.bare,z].map(r),
+        eye:[x,p.bare+EYE,z].map(r),way:job.ways[this.all[5*first+4]][0]
+      })+'\n')
+      return undefined
     })
     let used=0
     return {first,heights:parts.map(p=>all.slice(used,used+=p.length))}

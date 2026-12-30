@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
-import {encloses,levels,strays,walk} from '../qa/street_scan/shell.mjs'
+import {encloses,headroomShortfall,levels,strays,walk} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -75,4 +75,11 @@ test('a way keeps its level where decks cross above or below it',()=>{
   assert.deepEqual(along([9,9,9],[[],[9.4],[]]),[9,9.4,9])
   // Nothing is known of a missing tile.
   assert.deepEqual(walk([[9],[],[9.2]]),[9,undefined,9.2])
+})
+
+test('a lost underpass is visible even beside an existing high step',()=>{
+  assert.equal(headroomShortfall(50,50,[51.5,58]).toFixed(2),'0.70')
+  assert.equal(headroomShortfall(47.75,47.75,[51.5,58]),0)
+  assert.equal(headroomShortfall(51.5,50,[51.5,58]),0)
+  assert.equal(headroomShortfall(undefined,50,[51.5]),0)
 })

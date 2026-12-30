@@ -2,7 +2,7 @@ import * as T from 'three'
 import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
-import {FAR,HIGH,LAST,MARGIN,SIZES,STARTS,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel} from './around.js'
+import {FAR,HIGH,LAST,MARGIN,SIZES,STARTS,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {street,tones} from './shaders.js'
 import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
@@ -94,6 +94,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       u.showMirror.value=0
       // Panes seen in a pane show plain sky.
       showing.value=street.live.value=0
+      viewing.value=1
       for(const o of hide)o.visible=false
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
@@ -109,6 +110,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       display.autoClear=autoClear
       hide.forEach((o,i)=>{o.visible=visible[i]})
       street.live.value=wet
+      viewing.value=0
       u.showMirror.value=water
       scene.matrixWorldAutoUpdate=matrices
       display.setRenderTarget(previous)

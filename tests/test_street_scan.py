@@ -111,6 +111,17 @@ def test_the_highest_step_of_a_place_comes_first():
     assert [(f['x'], f['size'], f['views']) for f in gathered([step(0, 1.2), step(3, 4), step(50, 2)])] == [(3, 4, 2), (50, 2, 1)]
 
 
+def test_a_new_low_deck_is_reported_even_where_the_path_already_had_a_step():
+    step = dict(t='hit', fault='step in the way', pixels=0, distance=1, size=1.28,
+                at=[10, 48, 20], eye=[11, 49.6, 20], way='w1')
+    low = dict(step, fault='low headroom', size=.7)
+    nearby = dict(low, at=[7, 48, 20])
+    before = dict(cells=[[0, 0]], findings=gathered([step, nearby]))
+    after = dict(before, findings=gathered([dict(step, size=1.51), nearby, low, low]))
+    assert [f['kind'] for f in compared(after, before)[1]] == ['low headroom']
+    assert compared(before, after)[1] == []
+
+
 def test_a_saved_report_stands_in_for_its_city(tmp_path, monkeypatch, capsys):
     def saved(name, findings):
         file = tmp_path/f'{name}.json'

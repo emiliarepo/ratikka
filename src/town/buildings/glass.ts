@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import type {MeshLambertMaterial} from 'three'
-import {abs,cameraPosition,cos,dot,exp,float,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
@@ -82,10 +82,20 @@ interface Opening {
   shop:Yes;office:Yes
   /** Metres to a pixel. */
   pixel:V2
+  /** The dye of curtains, where they have more than two. */
+  dye?:V3
+}
+/** The curtains and blinds of a street, where they have models. */
+export const CLOTHS:readonly (readonly [r:number,g:number,b:number])[]=[[.72,.71,.67],[.62,.58,.5],[.27,.31,.29],[.34,.2,.14],[.17,.24,.32],[.5,.35,.13],[.29,.33,.19],[.55,.41,.36]]
+export const clothOf=(glass:number)=>Math.floor(glass*13.3%1*CLOTHS.length)
+/** The same for the shader of the wall. */
+export const dyeOf=(glass:F)=>{
+  const own=floor(fract(glass.mul(13.3)).mul(CLOTHS.length)).toVar()
+  return CLOTHS.reduce<V3>((all,rgb,i)=>select(own.equal(i),vec3(...rgb),all) as unknown as V3,vec3(...CLOTHS[0]))
 }
 /** What hangs behind the glass and takes the daylight that never reaches the room: a net, two curtains, or a blind
  * let down some way. `through` is the share of a lamp in the room that it lets out. Shops have none. */
-export function drapes({at,half,high,own,shop,office,pixel}:Opening){
+export function drapes({at,half,high,own,shop,office,pixel,dye}:Opening){
   const kind=own.x,net=select(shop.or(office),0,step(kind,.14)).toVar(),cloth=select(shop.or(office),0,step(.14,kind).mul(step(kind,.46))).toVar()
   const blind=select(shop,0,step(select(office,.5,.7),kind)).toVar()
   const gathered=half.mul(own.y.mul(.42).add(.16)),aa=pixel.x.mul(.7).add(.002)
@@ -95,7 +105,7 @@ export function drapes({at,half,high,own,shop,office,pixel}:Opening){
   const folds=cos(at.x.mul(43).add(sin(at.y.mul(1.7).add(own.z.mul(9))).mul(.8))).mul(one.sub(smoothstep(.02,.07,pixel.x))).mul(.2).add(.8)
   const slats=cos(at.y.mul(6.2831853/.05)).mul(one.sub(smoothstep(.009,.026,pixel.y))).mul(.24).add(.74)
   const share=max(net.mul(.56),max(cloth.mul(sides).mul(.97),blind.mul(down).mul(.9)))
-  const dyed=mix(vec3(.62,.58,.5),mix(vec3(.27,.31,.29),vec3(.34,.2,.14),step(.5,own.y)),step(.62,own.z))
+  const dyed=dye??mix(vec3(.62,.58,.5),mix(vec3(.27,.31,.29),vec3(.34,.2,.14),step(.5,own.y)),step(.62,own.z))
   const paint=mix(mix(vec3(.72,.71,.67),dyed,cloth).mul(folds),mix(vec3(.7,.69,.65),vec3(.4,.41,.42),step(.8,own.z)).mul(slats),blind)
   return {share,paint,through:mix(mix(float(.8),float(.34),cloth),float(.42),blind)}
 }
