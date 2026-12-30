@@ -9,7 +9,7 @@ import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {showing} from './around.js'
-import {streetMirror,streetMirrors} from './trace.js'
+import {glassMirror,groundMirrors} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -30,7 +30,7 @@ const probe=():Probe=>{
 // belong to the page and not to a stage.
 export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
-const groundMirror=streetMirrors(street.image,false)
+const groundMirror=groundMirrors(street.image)
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
@@ -293,7 +293,7 @@ export function glazing(ray:V3,world:V3){
   }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{out.assign(streetMirror(world.add(ray.mul(.06)),ray).light())}).Else(()=>{out.assign(planar())})
+  If(showing.greaterThan(0),()=>{out.assign(glassMirror(world.add(ray.mul(.06)),ray))}).Else(()=>{out.assign(planar())})
   return out
 }
 
