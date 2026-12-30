@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.10.1',
+    date:'2026-12-30',
+    notes:[
+      'The Metro no longer stops with an error when a train leaves its last station near you, such as Vuosaari, Mellunmäki or Kivenlahti.'
+    ]
+  },
+  {
     version:'3.10.0',
     date:'2026-12-30',
     notes:[

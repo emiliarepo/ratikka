@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 3.10.1 · 2026-12-30
+
+- The Metro no longer stops with an error when a train leaves its last station near you, such as Vuosaari, Mellunmäki or Kivenlahti.
+
 ## 3.10.0 · 2026-12-30
 
 - The outside view on phones runs far smoother and no longer loses its graphics on a fast ride. Street lamps stay lit when you look down on them, and shop fronts no longer blink.
