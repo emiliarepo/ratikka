@@ -64,7 +64,7 @@ export interface Look {
   manner:Manner
 }
 /** What a scene asks of the person. */
-export interface Role {proportions?:boolean;rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
+export interface Role {driving?:boolean;proportions?:boolean;rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xdcbba8,0xd6b19c,0xcfa790,0xc79b83,0xbc8e75,0xae8068,0x9c6f59,0x89604d,0x765344,0x65483b,0x553d33,0x47342c]
@@ -88,7 +88,7 @@ const years=(stage:Stage,share:number)=>stage==='child'?6+share*6:stage==='teen'
 export const ageOf=(id:number)=>years(...stageOf(dice(id,1)))
 
 export function lookOf(id:number,season:string,role:Role={}):Look{
-  const d=dice(id,1),grown=role.towel||role.stage!=='child'&&(role.officer||role.robe||role.cycling||role.tall!==undefined)
+  const d=dice(id,1),grown=role.driving||role.towel||role.stage!=='child'&&(role.officer||role.robe||role.cycling||role.tall!==undefined)
   const [drawn,share]=stageOf(d),stage=role.stage??drawn
   const age=grown&&(stage==='child'||stage==='teen')?24+share*20:years(stage,share)
   const form=d()<.5?d()*.25:.75+d()*.25
@@ -161,6 +161,8 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     // Whoever has a hood puts it up, but not over an umbrella hand or a scarf.
     if(look.hat==='none'&&(look.top==='raincoat'||look.top==='hoodie')&&r()<.75)Object.assign(look,{hat:'hood',hatInk:look.topInk})
   }
+  if(role.driving)Object.assign(look,{hat:'none',hairInk:aged?look.hairInk:natural,hairBase:natural,top:'jacket',topInk:0x233349,
+    pattern:'plain',bottom:'slim',bottomInk:0x1d2634,shoes:'shoes',shoeInk:0x222326,gloves:undefined,scarf:undefined,bag:'none',bare:false})
   if(role.officer)Object.assign(look,{top:'uniform',topInk:0x1f2937,second:0x1f2937,pattern:'plain',bottom:'jeans',bottomInk:0x20242c,
     shoes:'boots',shoeInk:0x1f1f21,scarf:undefined,hatInk:0x18202c,bare:false})
   if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,
