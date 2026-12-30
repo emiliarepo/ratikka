@@ -101,6 +101,26 @@ export function groove(d:F,half:number,deep:number,ray:F,pixel:F){
   return {open,dark:within,lean}
 }
 
+/** What the joints do to a wall: the sun and the colour that they leave it, and how their flanks lean. */
+export interface Jointed {sun:F;tone:V3;lean:V2}
+/** The joints where something stands in the wall or on it. They end at its edge. */
+export const covered=({sun,tone,lean}:Jointed,by:F):Jointed=>({sun:mix(sun,1,by),tone:mix(tone,vec3(1),by),lean:lean.mul(one.sub(by))})
+/** The joints of a wall, kept apart from it until all of it is drawn. `cover` takes them away under whatever is drawn over the stones: glass, frames,
+ * doors, vents, ledges and pipes. Without that a joint would run on across a window. */
+export function jointing(){
+  const all={sun:float(1).toVar(),tone:vec3(1).toVar(),lean:vec2(0).toVar()}
+  return {
+    shade(share:F){all.sun.mulAssign(one.sub(share))},
+    tint(tone:F|V3){all.tone.mulAssign(tone)},
+    tilt(lean:V2){all.lean.addAssign(lean)},
+    cover(by:F){
+      const left=covered(all,by)
+      all.sun.assign(left.sun);all.tone.assign(left.tone);all.lean.assign(left.lean)
+    },
+    ...all
+  }
+}
+
 interface Weather {
   p:V2;grains:Grains
   /** Metres above the pavement and below the eaves. */
