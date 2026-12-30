@@ -131,6 +131,8 @@ export function shell(root: THREE.Group, now: THREE.Group, body: Body, livery: L
         if (o instanceof THREE.Mesh) o.material = finishes[o.name as keyof Materials];
         o.matrixAutoUpdate = true;
       });
+      // The windscreen of the model shows the same driver.
+      copy.userData = root.userData;
       copy.visible = false;
       whole.add(copy);
       shapes.push(copy);

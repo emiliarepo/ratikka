@@ -635,17 +635,21 @@ def around(name):
     return [mesh([(-9, 0, -20), (-9, 0, 20), (9, 0, 20), (9, 0, -20)], [(0, 1, 2, 3)], 'dark')] if name in GROUND else []
 
 
+#: The head of a rail in the street lies this much below the running height, as HEAD in src/core/rail.ts.
+HEAD = -.017
+
+
 def bogie(level):
     """The right half of a bogie: what shows of it under the skirt, down to the rail."""
-    out = (1, 0, 0)
+    out, axle = (1, 0, 0), .302+HEAD
     if level.far:
-        return [lathe([(.302, .435), (.302, .565), (0, .56)], 'steel', out, (0, .302, s*.87), 10) for s in (-1, 1)]
+        return [lathe([(.302, .435), (.302, .565), (0, .56)], 'steel', out, (0, axle, s*.87), 10) for s in (-1, 1)]
     fine, made = bool(level.bevel), []
     n = 48 if fine else 10
     for s in (-1, 1):
-        at = (0, .302, .87*s)
-        # Tread, flange towards the middle, and the ring of rubber that carries the tyre.
-        made.append(lathe([(.2, .436), (.312, .434), (.319, .438), (.32, .446), (.306, .458), (.3025, .468), (.301, .55), (.297, .562), (.262, .565),
+        at = (0, axle, .87*s)
+        # The tread on the head of the rail, the flange in its groove, and the ring of rubber that carries the tyre.
+        made.append(lathe([(.2, .468), (.311, .469), (.317, .473), (.318, .481), (.314, .489), (.3035, .4965), (.302, .504), (.302, .556), (.298, .563), (.262, .565),
                            (.258, .552)], 'steel', out, at, n))
         made.append(lathe([(.258, .552), (.236, .55), (.234, .556)], 'rubber', out, at, n))
         made.append(lathe([(.234, .556), (.21, .562), (.17, .55), (.09, .56), (.085, .6), (.05, .605), (0, .605)], 'metal', out, at, n))
@@ -653,7 +657,7 @@ def bogie(level):
         if fine:
             for i in range(10):
                 a = 2*math.pi*i/10
-                made.append(lathe([(.011, .552), (.011, .566), (.008, .57), (0, .57)], 'steel', out, (0, .302+.222*math.cos(a), .87*s+.222*math.sin(a)), 6))
+                made.append(lathe([(.011, .552), (.011, .566), (.008, .57), (0, .57)], 'steel', out, (0, axle+.222*math.cos(a), .87*s+.222*math.sin(a)), 6))
         made.append(box((.87, .29, .87*s), (.2, .19, .26), 'dark', .02*level.bevel, 3))
         made.append(box((.87, .4, .87*s), (.16, .06, .2), 'rubber', .01*level.bevel, 2))
         made.append(tube([(.5, .42, 1.25*s), (.5, .2, 1.235*s), (.5, .06, 1.2*s)], .017, 'rubber', 10 if fine else 5))

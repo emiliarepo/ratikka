@@ -20,7 +20,7 @@ const dark = 0x101923,
   metal = 0xb9c7ce;
 const sides = [-1, 1];
 
-export type BodySection = CarSection & { seats?: Seat[] };
+export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
 export interface DoorMotion {
   g: THREE.Group;
   s: number;
@@ -97,6 +97,7 @@ export function* bodySteps(
     end = i === 0 || rear;
   const root = new THREE.Group();
   section.group.add(root);
+  section.shell = root;
   if (rear) root.rotation.y = Math.PI;
   const b = batch(root, finishes);
   // What faces the street is apart where a model takes its place.
