@@ -24,7 +24,7 @@ const customary:ReadonlySet<string>=new Set([
   '11-6','11-20','12-8', // Swedish Day, the rights of children and Sibelius
 ])
 
-/** The hour at which the sun goes down. */
+/** The hour at which the sun of the game goes down. */
 export function sunset(date:Date){
   const {declination,noon}=sunDay('summer',date)
   const angle=(Math.sin(EDGE)-Math.sin(LATITUDE)*Math.sin(declination))/(Math.cos(LATITUDE)*Math.cos(declination))

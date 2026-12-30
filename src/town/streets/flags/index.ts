@@ -1,9 +1,8 @@
 import {Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedBufferGeometry,Mesh,PlaneGeometry,CylinderGeometry,SphereGeometry,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dot,exp,float,fwidth,abs,max,mix,normalize,positionGeometry,positionWorld,select,sin,smoothstep,uv,varying,vec3,vec4} from 'three/tsl'
+import {Fn,abs,attribute,cameraPosition,cameraViewMatrix,cos,cross,dot,float,fwidth,max,mix,normalize,positionGeometry,positionWorld,select,sin,smoothstep,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
-import {steady} from '../../../render/gpu/nodes.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {blow,wind} from '../../../render/wind.js'
@@ -32,7 +31,7 @@ const along=normalize(vec3(wall.x,1,wall.y)) as V3
  * In calm air it hangs straight down in folds. The harder it blows the higher it flies, along the wall, as the air cannot go through a house. */
 function flown(u:Pick<SkyUniforms,'t'|'rain'|'snow'>){
   const wet=u.rain.mul(u.snow.oneMinus()),foot=mast.xz as unknown as V2,size=mast.w,phase=wall.z.mul(6.28)
-  const blows=blow(foot).toVar(),cube=blows.mul(blows).mul(blows),fly=cube.div(cube.add(wet.mul(.16).add(.022))).toVar()
+  const blows=blow(foot).toVar(),cube=blows.mul(blows).mul(blows),fly=cube.div(cube.add(wet.mul(.4).add(.022))).toVar()
   const side=vec3(wall.y.negate(),0,wall.x),off=wind.way.x.mul(wall.x).add(wind.way.y.mul(wall.y)),run=wind.way.x.mul(side.x).add(wind.way.y.mul(side.z))
   const goes=normalize(side.mul(run).add(vec3(wall.x,0,wall.y).mul(max(off,off.mul(.12)).add(abs(run).oneMinus().mul(.4))))).toVar()
   const across=normalize(cross(goes,vec3(0,1,0))) as V3
@@ -51,7 +50,7 @@ function flown(u:Pick<SkyUniforms,'t'|'rain'|'snow'>){
 const WHITE=new Color(.86,.87,.88),BLUE=new Color(0x002f6c)
 /** Blue cross on white: 11 units high and 18 long, with arms 3 wide and 5 units from the pole. */
 function cross11by18(){
-  const p=uv().mul(vec3(18,11,0).xy) as unknown as V2,soft=fwidth(p).mul(.6).toVar()
+  const p=uv().mul(vec2(18,11)) as unknown as V2,soft=fwidth(p).mul(.6).toVar()
   const bar=(d:F,aa:F)=>smoothstep(float(1.5).sub(aa),float(1.5).add(aa),d).oneMinus()
   return max(bar(abs(p.x.sub(6.5)),soft.x),bar(abs(p.y.sub(5.5)),soft.y)) as F
 }
@@ -75,7 +74,7 @@ function clothOf(u:SkyUniforms){
   material.positionNode=place(at,down)
   material.normalNode=normalize(cameraViewMatrix.mul(vec4(n,0)).xyz)
   material.colorNode=mix(vec3(WHITE.r,WHITE.g,WHITE.b),vec3(BLUE.r,BLUE.g,BLUE.b),cross11by18()).mul(u.rain.mul(u.snow.oneMinus()).mul(-.28).add(1))
-  return steady(material)
+  return material
 }
 /** A white pole with a knob, in an iron socket. Along y, a metre is a metre. */
 function poleShape(sides:number){
@@ -90,7 +89,7 @@ function poleOf(u:SkyUniforms){
   material.positionNode=mast.xyz.add(turned(positionGeometry as unknown as V3).mul(mast.w))
   material.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(varying(turned(attribute<'vec3'>('normal','vec3') as unknown as V3))),0)).xyz)
   material.colorNode=mix(vec3(.05,.055,.06),vec3(.8,.8,.78),smoothstep(.225,.23,positionGeometry.y)).mul(u.rain.mul(-.1).add(1))
-  return steady(material)
+  return material
 }
 
 export interface FlagRow {props?:{visible:boolean;userData:{masts?:readonly Mast[]}}|null}
@@ -107,7 +106,7 @@ export const isOut=({roll}:Pick<Mast,'roll'>,day:FlagDay|undefined,hour:number)=
 export function createFlags(u:SkyUniforms,fine:boolean){
   const group=new Group(),known=new WeakMap<readonly Mast[],Uint8Array>()
   group.name='Flags'
-  let day:FlagDay|undefined,read=NaN,made:{masts:InstancedBufferAttribute;walls:InstancedBufferAttribute;shapes:InstancedBufferGeometry[]}|undefined,tick=0,shown=0
+  let day:FlagDay|undefined,last=NaN,made:{masts:InstancedBufferAttribute;walls:InstancedBufferAttribute;shapes:InstancedBufferGeometry[]}|undefined,tick=0,shown=0
   function make(){
     const masts=new InstancedBufferAttribute(new Float32Array(4*ROOM),4).setUsage(DynamicDrawUsage),walls=new InstancedBufferAttribute(new Float32Array(3*ROOM),3).setUsage(DynamicDrawUsage)
     const [across,down]=fine?[22,9]:[9,3],sheet=new PlaneGeometry(1,1,across,down).translate(.5,.5,0)
@@ -128,18 +127,16 @@ export function createFlags(u:SkyUniforms,fine:boolean){
     dayOf:({date}:Now)=>date&&flagDay(date),
     get count(){return shown},
     /** Once a picture. `ahead` is where the eye looks. */
-    update(now:Now,eye:{x:number;z:number},ahead:{x:number;z:number},tiles:Iterable<FlagRow>,jumped=false){
-      // The day changes at midnight, and few pictures need to know.
-      const minute=Math.floor(now.hour*60)
-      if(minute!==read||jumped){
-        read=minute
-        day=this.dayOf(now)
-      }
+    update(now:Now,eye:{x:number;z:number},ahead:{x:number;z:number},tiles:Iterable<FlagRow>){
+      // Another hour, as in the settings, changes every house at once.
+      const jumped=Math.abs(now.hour-last)>.2
+      last=now.hour
+      if(tick++%12&&!jumped)return
+      day=this.dayOf(now)
       if(!day&&!shown){
         group.visible=false
         return
       }
-      if(tick++%12&&!jumped)return
       made??=make()
       const {masts,walls,shapes}=made
       let n=0

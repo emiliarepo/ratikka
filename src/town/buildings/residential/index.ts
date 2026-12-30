@@ -27,7 +27,7 @@ import {createFitter,standing,unitsFor,type Unit,type createUnits} from './units
 import {ageOf} from './sashes.js'
 import {yields} from './joinery.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
-import {entrances} from './entrances.js'
+import {entrances,OLD} from './entrances.js'
 import {houseNumbers,type Plate} from './numbers.js'
 import {hangingBalconies,furnish,type Balcony} from './balconies.js'
 
@@ -262,11 +262,11 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
          typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
          sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
         windowSills(shell,tile,rows,frames,surround&&(city.level?.passes??0)>=2?surrounds:undefined,fitter&&joiner(b,fitter.units))
-      if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
-        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates,kit)
-      if(level===0&&initialLevel.detail===2&&ordinary(b)&&!b.decorationCut&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5){
-        const painted=paintedWalls(shell,tile.x+96,tile.z+96,rows,tile.h)
-        if(painted)masts.push(...mastsOf({rings:b.rings,seed:b.seed,base:b.base,top:b.top},painted,tile,streetRows(rows).length>0))
+      if(level===0&&ordinary(b)&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5){
+        const shops=streetRows(rows).length>0,doors=!b.landmark&&!b.sompa,flies=initialLevel.detail===2&&!b.decorationCut,own={...b,seed:b.seed,base:b.base,top:b.top}
+        const painted=flies||doors&&!shops?paintedWalls(shell,tile.x+96,tile.z+96,rows,tile.h):undefined
+        if(doors)entrances(own,painted,tile,shops,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates,kit)
+        if(flies&&painted)masts.push(...mastsOf(own,painted,tile,shops,OLD.has(b.kind)))
       }
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
         hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes,kit)
@@ -288,7 +288,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       yield
     }
     const held=fitter?.stands.filter(s=>s.boxes.length)??[]
-    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length)return null
+    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length&&!masts.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
     group.userData.masts=masts
