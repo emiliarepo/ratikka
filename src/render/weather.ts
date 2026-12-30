@@ -242,7 +242,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,swells,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,drift:land.drift,mirror,sun,renderer})
+  const {water,swells,lift,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,drift:land.drift,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -657,7 +657,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,swells,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

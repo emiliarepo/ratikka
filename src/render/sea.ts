@@ -12,6 +12,7 @@ import {clearAir,cloudsOver,createAir,moonPos,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
 import {rainVeil} from './storm.js'
+import {wakeAt} from './wakes.js'
 import {blow,wind as air} from './wind.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
@@ -345,13 +346,17 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     /** The share of the water that ice in pieces covers: in wide fields with open pools between them, and more the better a bay is sheltered. */
     const packed=(p:V2)=>{
       const fields=noise(p.mul(.0085)).mul(.65).add(noise(p.mul(.027).add(7)).mul(.35))
-      return smoothstep(.06,.3,drift(p)).mul(u.pack).mul(1.5).sub(fields.mul(1.75)).add(.36).clamp(0,.97)
+      // Wind and current tear the field open along leads: long, dark and a few metres wide, with branches.
+      const bent=noise(p.mul(.013).add(3)).sub(.5).mul(.45).toVar(),tear=(x:F,wide:number)=>smoothstep(wide*.25,wide,x.sub(.5).abs())
+      const leads=tear(noise(p.mul(vec2(.0043,.0062)).add(bent)),.035).mul(tear(noise(turn(p,.6,.8).mul(vec2(.0105,.0066)).add(bent).add(11)),.022))
+      return smoothstep(.06,.3,drift(p)).mul(u.pack).mul(1.5).sub(fields.mul(1.75)).add(.36).clamp(0,.97).mul(leads)
     }
     const moved=Fn(()=>{
       const p=flat.toVar(),d=length(vec3(p.x,0,p.y).sub(cameraPosition)).toVar(),pitch=max(.25,d.div(45)).toVar()
       const shelter=smoothstep(.04,.51,coast(96,p).r),bank=smoothstep(.02,.4,coast(6,p).r).oneMinus()
       const a=heights(p,shelter,u.snow.mul(max(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)),packed(p).mul(.8))),smoothstep(15,70,d)).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
       for(const i of [0,1])sum.addAssign((read(p,i,i).level(log2(pitch.mul(256/SQUARES[i])).max(0)) as unknown as Node<'vec4'>).xyz.mul(i?a.y:a.x))
+      sum.y.addAssign(wakeAt(p,pitch.mul(1.4)).height)
       return sum
     })().toVar()
     const vRest=varying(flat),vUp=varying(moved.y)
@@ -382,7 +387,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
-      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).toVar()
+      const wake=wakeAt(p,pixel),stirred=wake.still
+      a.yz.mulAssign(one.sub(stirred))
+      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
@@ -450,7 +457,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=pow(max(dot(sunDir.xz,v.xz.negate()),0),2).mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).toVar(),wash=float(0).toVar()
+      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime})
         wash.assign(smoothstep(.55,1,sin(metres.mul(4.8).add(u.t.mul(1.7)).add(rime.mul(5)).add(up.mul(2)))).mul(smoothstep(.16,.56,amount)).mul(smoothstep(.21,.64,chips)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
@@ -475,9 +482,18 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Foam is born where a crest breaks, stays in the water behind it and falls apart.
       const lace=noise(uv.mul(3.1).add(s.mul(2))).mul(.6).add(noise(uv.mul(11)).mul(.4)).toVar(),close=smoothstep(30,160,d).oneMinus()
       const born=foams.x.mul(a.x).add(foams.y.mul(a.y).mul(smoothstep(-.1,.5,up))).add(foams.z.mul(.35).mul(a.z)).clamp(0,1).toVar()
+      // A gale combs old foam into long threads along the wind. From afar only their mean is left.
+      const combed=smoothstep(9.5,16,breeze(strength)).mul(a.x).toVar()
+      If(combed.greaterThan(.01),()=>{
+        const q=turnBy(p,air.way).sub(vec2(u.t.mul(.4),0)).toVar(),bent=noise(q.mul(vec2(.011,.034))).sub(.5).toVar()
+        const threads=noise(vec2(q.x.mul(.021),q.y.mul(.37).add(bent.mul(5)))).mul(.7).add(noise(vec2(q.x.mul(.063),q.y.mul(.93).add(bent.mul(9)))).mul(.3))
+        const fields=smoothstep(.35,.7,noise(q.mul(vec2(.0061,.017)).add(5)))
+        born.assign(max(born,mix(smoothstep(.56,.82,threads),.13,smoothstep(.5,2,pixel)).mul(fields).mul(combed).mul(.36)))
+      })
+      born.assign(max(born,wake.foam))
       const white=mix(born,smoothstep(lace.mul(.75),lace.mul(.75).add(.6),born.pow(.6).mul(1.1)),close).mul(.86).toVar()
       // Along stone and piles a thin line of it comes and goes with the waves, and pale scum gathers where the water stands.
-      const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
+      const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)).add(wake.height.abs().mul(2.4)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
       const contact=smoothstep(swash.add(scum),swash.add(scum).mul(.25),gap.add(lace.sub(.5).mul(.42))).mul(smoothstep(.25,.6,lace.add(scum.mul(.5)))).mul(smoothstep(45,90,d).oneMinus()).toVar()
       col.assign(mix(col,light.mul(vec3(.74,.77,.75)),max(white,max(wash.mul(.6),contact.mul(.72))).mul(one.sub(max(freeze,pack)))))
       If(pack.greaterThan(.01),()=>{
@@ -492,7 +508,12 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       return vec4(col,1)
     })()
     // The plane lies on its side: its own third axis points up, and its second one to the north.
-    return {colour,place:positionLocal.add(vec3(moved.x,moved.z.negate(),moved.y))}
+    /** How high the long waves lift something at `p` that is this many metres long. */
+    const lift=(at:V2,size:number)=>{
+      const p=at.toVar(),shelter=smoothstep(.04,.51,coast(96,p).r),up=(i:number)=>(read(p,i,i).level(float(Math.max(0,Math.log2(size/2*256/SQUARES[i])))) as unknown as Node<'vec4'>).y
+      return up(0).mul(mix(1,.42,shelter)).add(up(1).mul(.6)).mul(one.sub(u.snow)) as F
+    }
+    return {colour,lift,place:positionLocal.add(vec3(moved.x,moved.z.negate(),moved.y))}
   }
 
   const material=new MeshBasicNodeMaterial()
@@ -523,5 +544,5 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     mirrorMetres.value.set(a,b,c,p[14])
     if(half)mirrorMetres.value.set(a/2,b/2,(c-1)/2,p[14]/2)
   }
-  return {water,swells,clearSea,mirrorClip,follow,gridStep:relief?4:200}
+  return {water,swells,lift:open?.lift,clearSea,mirrorClip,follow,gridStep:relief?4:200}
 }
