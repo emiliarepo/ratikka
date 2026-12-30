@@ -1,14 +1,16 @@
 import {BLOCK,Hits,Noise,db} from './dsp.js'
 
 /** What happens once at a place that somebody can see, and the beeper of a crossing. */
-export const things=['splash','slush','arc','wings','keys','spill','strap','beeper'] as const
+export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves'] as const
 export type Thing=typeof things[number]
 /** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
-export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62}
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66}
 /** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
-export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99}
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97}
 /** Seconds until it is over. */
-export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity}
+export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2}
+/** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */
+const LATE=.055
 /** Seconds from one tick of a crossing to the next while its lamp is red, and while it is green. */
 const WAIT=1.35,GO=.17
 
@@ -67,6 +69,26 @@ export class Things{
     else if(thing==='spill'){
       this.rush(900*f,.8*loud,.1,0,.8,520,.01)
       for(let i=0;i<4;i++)hits.add({hz:n.between(500,900),end:1250,level:loud*n.between(.15,.4),seconds:.045,delay:.12+i*.1+n.share()*.05,attack:.005})
+    }else if(thing==='rush'){
+      // A thin thing says little for its strength, so it gets some more. Air is pressed against the glass and let go. What is wide pushes slowly and low, and what is long keeps the air busy until its end has passed.
+      const first=Math.min(.5,.09+.35*long),low=Math.max(70,Math.min(330,48+20*pace))*f,push=loud*(1+pace/18)
+      this.rush(low,push,first+.1,LATE,.7,low*.6,first*.42)
+      this.rush(low*4.2,.3*push,first,LATE+first*.2,.6,low*2.2,first*.45)
+      if(long>.55){
+        for(let at=LATE+first*.6;at<long;at+=.19)this.rush(n.between(260,420),loud*n.between(.2,.34),.42,at,.5,240,.16)
+        this.rush(low*.8,.7*loud,.42,LATE+long,.7,low*.45,.12)
+      }
+    }else if(thing==='stick'){
+      hits.add({hz:1350*f,end:980,level:.5*loud,seconds:.032,delay:LATE,attack:.0016})
+      hits.add({hz:390*f,end:300,level:.6*loud,seconds:.05,delay:LATE,attack:.002})
+      this.rush(2600*f,.35*loud,.018,LATE,1.4,1700,.0015)
+    }else if(thing==='brake'){
+      // A pad sticks and slips on the rim, and the note sinks as the wheel slows down.
+      for(const [ratio,share] of [[1,.6],[1.008,.35],[2.02,.18]] as const)hits.add({hz:2350*f*ratio,end:1900*f*ratio,level:share*loud,seconds:long+.15,attack:.12})
+      this.rush(1500*f,.5*loud,long+.1,0,.8,900,.06)
+    }else if(thing==='leaves'){
+      this.rush(3300*f,.6*loud,.8,0,.5,2300,.16)
+      for(let i=0;i<12;i++)this.rush(n.between(2200,6200),loud*n.between(.12,.4),n.between(.012,.035),.05+n.share()*.7,1.2,2000,.003)
     }else{
       // The band gives, and the hard handle taps its neighbour.
       for(let i=0,at=0;i<5;i++){this.rush(n.between(520,760)*f,loud*n.between(.4,.8),.035,at,4,640*f,.006);at+=n.between(.02,.034)}

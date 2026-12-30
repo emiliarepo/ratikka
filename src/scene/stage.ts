@@ -697,7 +697,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
     return new Neighbours(city,routes,paths,await loadStreets(traffic),walkers,metroTracks)
   })()
-  const happenings=new Happenings(),ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed,routes,happenings})
+  const happenings=new Happenings(),ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed,routes,happenings,stands:()=>[...upright,...stopSolids(track.furniture).map(({x,y,z,r,dx,dz})=>({x,y,z,top:y+2.6,r:Math.max(r,Math.hypot(dx,dz))}))]})
   game.roads=life.traffic??undefined
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]

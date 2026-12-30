@@ -45,6 +45,9 @@ export interface Placed {
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
   ring?:boolean
+  /** Sand that a tram blows on the rail, and wheels that slip, from 0 to 1. */
+  sand?:number
+  slip?:number
 }
 /** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
 export interface Shot {
@@ -104,6 +107,8 @@ export interface SoundFrame {
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
+  wet?:number
   /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */
   cold?:number
 }
