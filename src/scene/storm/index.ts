@@ -23,6 +23,12 @@ const SOFT=.3
 const SQUALL=.9,FAIR=[.912,-.411] as const
 
 type Frame=SkyTime&{night:number}
+const fallsIn=({weather}:Turning)=>weather==='rain'||weather==='overcast'
+/** A closed sky on its way, by `k`, to one with fair clouds. */
+function opened(from:Turning,k:number):Turning{
+  const to=LOOKS.clouds,look=(key:keyof Look)=>mix(from[key],to[key],k)
+  return {cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:look('fall'),weather:k>.5?'clouds':from.weather}
+}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the plan says. */away:boolean}
 
 /** A thunderstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
@@ -59,10 +65,14 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       // The eye of the first picture is still where the last journey ended.
       if(!placed){placed=true;return rest()}
       ridden+=dt
-      const own=ctx.season+' '+weather+live
-      if(chosen&&chosen!==own)lots.end()
+      const thunder=live&&!!lots.outside?.(),own=ctx.season+' '+weather+live+thunder
+      if(chosen&&chosen!==own){
+        // Real thunder brings one to a ride that has begun without.
+        if(thunder&&!on){lots.reset();ridden=0}
+        else if(!(live&&on))lots.end()
+      }
       chosen=own
-      const sun=sunPosition(ctx.hour,ctx.season,undefined,ctx.date),at=lots.at(ridden,{hour:ctx.hour,season:ctx.season,weather,live,sun})
+      const sun=sunPosition(ctx.hour,ctx.season,undefined,ctx.date),at=lots.at(ridden,{hour:ctx.hour,season:ctx.season,weather,live,thunder,sun})
       if(at===undefined||at>LENGTH)return rest()
       if(!plan||at<t-1)plan=new StormPlan({x:eye.x,z:eye.z},sun,lots.seed)
       t=at
@@ -95,7 +105,9 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       }
       // Without a cloud of its own the whole sky darkens as it comes.
       const over=(drawn?smooth((b+70)/600):smooth((b+2600)/2700))*smooth((left-plan.under*(drawn?1:.4)-100)/700)
-      const base:Turning=ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},rain=Math.max(plan.rain(t,x,z),plan.rain(t,x-way.x*SIGHT,z-way.z*SIGHT))
+      const real:Turning=ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather}
+      // Real thunder is told of as rain. The sky opens first, so that one can see the cloud come.
+      const opens=live&&fallsIn(real)?smooth(t/40)*(1-smooth((t-LENGTH+60)/60)):0,base=opens?opened(real,opens):real,rain=Math.max(plan.rain(t,x,z),plan.rain(t,x-way.x*SIGHT,z-way.z*SIGHT))
       const look=(key:keyof Look)=>mix(base[key],UNDER[key],over)
       ctx.weather=rain>0?'rain':over>.6?'overcast':base.weather
       ctx.turning={cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:rain>0?Math.min(1,rain):base.fall,weather:ctx.weather}

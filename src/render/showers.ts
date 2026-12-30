@@ -52,7 +52,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=FEW
-  const outside=number(),lampShare=number(),mapped=number(),sunk=number(),pour=number(),tm=number(),flakes=number(),night=number(),roof=number(),blown=pair(),wind=pair(),carry=triple(),high=sky?.u.high??number(),under=sky?.u.cover??number()
+  const outside=number(),/** How far the drops keep to the way of the wind, whatever the tram does. */leans=number(),lampShare=number(),mapped=number(),sunk=number(),pour=number(),tm=number(),flakes=number(),night=number(),roof=number(),blown=pair(),wind=pair(),carry=triple(),high=sky?.u.high??number(),under=sky?.u.cover??number()
   const rooms=dryRooms(),dry=number()
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const floors=list(rooms.a),ways=list(rooms.b)
@@ -132,10 +132,10 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
       const calm=drip.oneMinus(),trail=cameraViewMatrix.mul(vec4(vec3(wind.x.mul(light).mul(calm),fall.negate(),wind.y.mul(light).mul(calm)).sub(carry).mul(mix(HELD,FLAKE,flakes)),0)).xyz.negate().toVar()
       // Rain looks parallel from a place in the street, all leaned over to one side by the wind.
-      If(outside.mul(flakes.oneMinus()).greaterThan(0),()=>{
+      If(leans.mul(flakes.oneMinus()).greaterThan(0),()=>{
         const breeze=length(wind).mul(light)
-        trail.x.addAssign(select(trail.x.lessThan(0),breeze.mul(-HELD),breeze.mul(HELD)).mul(.75))
-        trail.z.mulAssign(.1)
+        trail.x.addAssign(select(trail.x.lessThan(0),breeze.mul(-HELD),breeze.mul(HELD)).mul(leans).mul(.75))
+        trail.z.mulAssign(mix(1,.1,leans))
       })
       trail.mulAssign(outside.mul(flakes.oneMinus()).mul(close.mul(1.6).add(1.1)).add(1))
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
@@ -199,8 +199,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     const cut=!flows||before.distanceTo(way)>45*dt
     before.subVectors(way,before).divideScalar(flows?dt:1)
     if(cut)carry.value.set(0,0,0)
-    // A camera that glides along outside shows the rain as somebody who stands there sees it.
-    else carry.value.lerp(before.multiplyScalar(1-outside.value),1-Math.exp(-dt/.08))
+    // A camera that glides along outside shows the rain as somebody who stands there sees it. The heavy drops of a storm
+    // fall too fast for a tram to make them come out of one point.
+    else carry.value.lerp(before.multiplyScalar(1-leans.value),1-Math.exp(-dt/.08))
     before.copy(way)
     rainPast.way.set(wind.value.x-carry.value.x,-7-carry.value.y,wind.value.y-carry.value.z)
     if(flows)rainPast.gone=(rainPast.gone+rainPast.way.length()*dt)%4096
@@ -231,6 +232,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     night.value=ctx.night
     flakes.value=ctx.weather==='snow'?1:0
     outside.value=!phone&&view.view==='exterior'?1:0
+    leans.value=Math.max(outside.value,phone?0:.8*storm.pour.value)
     roof.value=['cab','saloon','aisle'].includes(view.view)?1:0
   },{rain})
 }

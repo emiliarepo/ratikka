@@ -79,7 +79,7 @@ test('Under the cloud most great strikes stand where somebody looks, and never o
   }
   assert.ok(all>10&&seen>all*.5,`${seen} of ${all}`)
 })
-test('It is rare, needs a warm afternoon, and never comes with the real weather',()=>{
+test('It is rare, needs a warm afternoon, and comes with the real weather only when that has thunder',()=>{
   let state=5
   const lots=new StormLots(()=>(state=state*16807%2147483647)/2147483647),when={hour:18,season:'summer',weather:'clouds',live:false,sun:evening}
   let had=0,bows=0
@@ -87,6 +87,10 @@ test('It is rare, needs a warm afternoon, and never comes with the real weather'
   assert.ok(bows>had*.25&&bows<had*.55,String(bows))
   assert.ok(had>130&&had<310,String(had))
   assert.ok(StormLots.warm(when))
+  const real={...when,weather:'rain',live:true,thunder:true}
+  lots.reset()
+  assert.ok(lots.at(200,real)!==undefined,'real thunder always brings one')
+  assert.ok(!StormLots.warm({...real,season:'winter'}))
   for(const other of [{season:'autumn'},{live:true},{weather:'rain'},{hour:9},{sun:flat(180,53)},{sun:flat(310,2)}])assert.ok(!StormLots.warm({...when,...other}))
 })
 test('The lamps of a district dip once and come back, and the rest of the town keeps its light',()=>{

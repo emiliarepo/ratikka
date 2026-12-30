@@ -220,14 +220,16 @@ export class StormPlan {
 }
 
 /** One warm summer afternoon in this many has a storm, and it begins this many seconds into the ride. */
-const CHANCE=1/14,/** Storms that leave a rainbow behind. */BOWS=.4,AFTER=[150,900] as const
+const CHANCE=1/14,/** Storms that leave a rainbow behind. */BOWS=.4,AFTER=[150,900] as const,/** The same when it thunders outside. */SOON=[20,120] as const
 /** The sun has to stand between these heights, as the sine of its angle, from the first sight of the cloud to the rainbow. */
 const LOW=.1,HIGH=.66
-export interface When {hour:number;season:string;weather:string;/** The game follows the real weather, which nobody invents. */live:boolean;sun:Readonly<{x:number;y:number;z:number}>}
+export interface When {hour:number;season:string;weather:string;/** The game follows the real weather, which nobody invents. */live:boolean;/** It thunders in the real Helsinki. */thunder?:boolean;sun:Readonly<{x:number;y:number;z:number}>}
 /** Whether this ride has a storm, and when. */
 export class StormLots {
   /** Checks and films choose it themselves: the second of the storm at which the ride begins, or none at all. */
   fixed?:number|false
+  /** Does it thunder in the real Helsinki? Asked only where the game follows that. */
+  outside?:()=>boolean
   private drawn?:number|false
   private begun=false
   private arched?:boolean
@@ -236,11 +238,11 @@ export class StormLots {
   /** Whether the drops behind this storm fall right for a rainbow. Checks and films always get one. */
   get bow(){return this.arched??=this.fixed!==undefined||this.roll()<BOWS}
   /** Is this the air in which one can grow? */
-  static warm({hour,season,weather,live,sun}:When){return season==='summer'&&!live&&(weather==='clear'||weather==='clouds')&&hour>12&&sun.y>LOW&&sun.y<HIGH}
+  static warm({hour,season,weather,live,thunder,sun}:When){return season==='summer'&&(live?!!thunder:weather==='clear'||weather==='clouds')&&hour>12&&sun.y>LOW&&sun.y<HIGH}
   /** The time of the storm after `ridden` seconds of a ride, or undefined before it. */
   at(ridden:number,when:When){
     if(this.fixed!==undefined)return this.fixed===false?undefined:this.fixed+ridden
-    this.drawn??=this.roll()<CHANCE?mix(AFTER[0],AFTER[1],this.roll()):false
+    this.drawn??=when.live&&when.thunder?mix(...SOON,this.roll()):this.roll()<CHANCE?mix(...AFTER,this.roll()):false
     if(this.drawn===false||ridden<this.drawn)return
     // Whoever has another season or weather by then has none, and it does not come later either.
     if(!this.begun&&!(this.begun=StormLots.warm(when)))return this.end()

@@ -16,7 +16,7 @@ const CORE=1,HALO=34
 /** The colour of that glow. */
 const VIOLET=[.62,.56,1.3] as const
 /** How bright it is beside the lamps of the town, and what of its light the street gets: straight, from the open sky, and in the air. */
-const BRIGHT=15,STRAIGHT=2.6,SKY=.34,AIR=.075
+const BRIGHT=15,STRAIGHT=3.9,SKY=.2,AIR=.075
 /** Metres at which a strike has lost half of its light. */
 const HALF=850
 
