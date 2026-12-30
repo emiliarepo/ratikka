@@ -1,14 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Texture,Vector3,type RenderTarget,type Vector2} from 'three'
+import {float} from 'three/tsl'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {aroundEye,eyes,sheet,showing} from '../web/render/rainlight/around.js'
 import {createSurroundings} from '../web/render/rainlight/views.js'
 import {floorBelow,reflectFloor,spread,type PolishedHall} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
+import {outshines} from '../web/render/rainlight/streaks.js'
 import {hall,mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
+import {valueOf} from './tsl-value.mjs'
 
 type Weather='rain'|'clear'
 /** One tram at the origin, pointing along z, and a display that only notes what it draws into. */
@@ -281,4 +284,11 @@ test('Ultra redraws half a side of the street a frame, most often of the one beh
   assert.ok(live.every(value=>value===0),'a pane in the mirror looks into the mirror')
   update(camera,false,0,[],1/60)
   assert.equal(showing.value,0)
+})
+
+test('a lit room lies on wet stone like a lamp at night, and on a rainy day only a lamp does',()=>{
+  // `skyIn` in autumn rain at 13:00 and at 23:00.
+  const day=.71,night=.16,room=1.5,lamp=6,over=(light:number,sky:number)=>[valueOf(outshines(float(light),float(sky)))].flat()[0]
+  assert.equal(over(room,day),0)
+  assert.ok(over(room,night)>1&&over(lamp,day)>4)
 })
