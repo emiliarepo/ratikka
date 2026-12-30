@@ -22,6 +22,8 @@ nothing.needsUpdate=true
 /** Six views in one picture, along x, y and z, and below them the other way. Alpha is one over the metres along the axis of each view:
  * that runs evenly over a flat surface, so it may be blended. Each was drawn at its own moment, from its own place in `eyes`. The eye is at `aroundEye` now. */
 export const around=pictureNode(nothing),aroundEye=triple(),eyes=Array.from({length:6},()=>triple()),showing=number()
+/** 1 while one of the six views is drawn. Glass in there shows plain sky, as nobody can tell a mirror in a mirror. */
+export const viewing=number()
 around.mergeable=false
 /** All that mirrors look into lies in one picture, as a shader has room for so few: the six views, the streaks, and the last picture of the eye. */
 export const sheet=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),texel=pair()

@@ -267,12 +267,14 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
 const dim=(ray:V3)=>mix(.35,1,smoothstep(-.29,.04,ray.y))
 /** Street and sky in the glass of a vehicle. `ray` leaves the pane at `world`. */
 export function glazing(ray:V3,world:V3){
-  const sky=vehicleView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
-  const face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
-  const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
-  // Sample the prefiltered mip level without world-space wobble so low-res
-  // planar street reflections stay steady on moving tram windows.
-  const planar=()=>mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  const planar=()=>{
+    const sky=vehicleView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
+    const face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
+    const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
+    // Sample the prefiltered mip level without world-space wobble so low-res
+    // planar street reflections stay steady on moving tram windows.
+    return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
   If(showing.greaterThan(0),()=>{out.assign(streetMirror(world.add(ray.mul(.06)),ray).light())}).Else(()=>{out.assign(planar())})

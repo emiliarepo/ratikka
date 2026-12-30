@@ -4,6 +4,7 @@ import {initialLevel} from '../levels.js'
 import {streetImage} from '../street-sky.js'
 import {four} from '../gpu/nodes.js'
 import {lying as winter} from '../materials.js'
+import {viewing} from './around.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -45,7 +46,8 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun,road,spread]:[V3,V3,V3,V3,V3
   // On compact steps a distant window is only a few pixels wide. Fade its
   // street detail to the sky before marching cells for another block.
   const limit=initialLevel.compact?68:106
-  If(range.lessThan(limit).and(r.y.lessThan(.91)),()=>{
+  const worth=range.lessThan(limit).and(r.y.lessThan(.91))
+  If(initialLevel.compact?worth:worth.and(viewing.equal(0)),()=>{
     const a=p.xz.sub(centre).div(4).add(48).toVar()
     const way=sign(r.xz).toVar(),stride=float(4).div(max(abs(r.xz),vec2(.0001))).toVar()
     const cell=floor(a).toVar(),next=abs(cell.add(way.mul(.5).add(.5)).sub(a)).mul(stride).toVar()

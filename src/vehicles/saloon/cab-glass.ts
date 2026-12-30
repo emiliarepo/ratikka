@@ -152,7 +152,7 @@ export const cabGlass=(day:V3,lamp:V3)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
   const away=clamp(abs(dot(eye,face)),0,1).oneMinus().toVar(),ray=reflect(eye,face).toVar()
   const share=away.mul(away).mul(away).mul(away).mul(.74).add(.1).mul(openSky)
-  return mix(cabBehind(day,lamp).mul(.74),truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),share),share)
+  return mix(cabBehind(day,lamp).mul(.74),truly(ray,()=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),share),share)
 }
 /** Draws `cab` on the glass of a cab and `rest` on every other pane. `among` says what is glass where one mesh holds more. A phone keeps the same plain glass all round. */
 export function glazed(cab:()=>void,rest:()=>void,among?:Node<'bool'>){
