@@ -8,12 +8,18 @@ export interface Solid {from:Three;to:Three;ink:Three}
 export type End=boolean|'glass'
 /** What decides how daylight spreads in one car body: where its panes are, what stands in it, and its two ends. An end that is
  * `open` leads on into the next body, and the other one is the wall of a cab. */
-export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [End,End];shape?:Shape}
+export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [End,End];shape?:Shape
+  /** The same things box by box, as close to their real shape as a hand is wide, for the shade where they meet. */
+  close?:readonly Pick<Solid,'from'|'to'>[]}
+/** Light for each point and each way that a face can look: RGB of the day, and how much the lamps give. */
+export interface Spread {day:Float32Array;lamps:Float32Array}
 /** The cross-section of a room: half its width, its lowest floor, the edge of the ceiling, and its middle, which is higher as far as `raised` from the middle of the car. */
 export interface Shape {half:number;floor:number;edge:number;top:number;raised:number}
 
 /** Points across the car, upwards and along it, metres between them, and where the first one lies. */
 export const ACROSS=12,UP=16,CELL=.18
+/** Numbers for each point: six ways in three colours by day, and six ways under the lamps. */
+const WAYS=24
 const LEFT=-ACROSS*CELL/2,FOOT=.27
 const ARTIC:Shape={half:1.09,floor:.36,edge:2.5,top:2.69,raised:.68}
 /** As many things as this can stand in one car. */
@@ -34,11 +40,16 @@ const BESIDE:readonly Three[]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1
 const outside=(y:number)=>y<0?.5:.62+.38*Math.min(1,Math.max(0,(y-.15)/.5))
 /** The light behind the glass of a cab, and further down the car. */
 const CAB=.2,BEYOND=.17
+/** The lamps of the next body, seen through the joint, and how much a metre of lamp gives. */
+const NEXT=.2,TUBE=1.35
+/** How far a lamp still counts, and the metres between two points of it. */
+const REACH=3.6,STEP=.4
 
 /** Follow the light that comes in through the panes, on its way over floor, seats, walls and ceiling. Gives RGB for each point and each
- * way that a face can look, as a share of what the open sky would give. The six ways lie side by side across the car. */
-export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,floor:FLOOR,edge:EDGE,top:TOP,raised:RAISED}=ARTIC}:Hall):Work<Float32Array>{
-  const deep=slices({from:start,to:end}),first=start-CELL,count=ACROSS*UP*deep,light=new Float32Array(count*18)
+ * way that a face can look, as a share of what the open sky would give. The six ways lie side by side across the car. The lamps, two rows
+ * `lampAt` metres from the middle, spread in the same way. */
+export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,floor:FLOOR,edge:EDGE,top:TOP,raised:RAISED}=ARTIC}:Hall,lampAt=.565):Work<Spread>{
+  const deep=slices({from:start,to:end}),first=start-CELL,count=ACROSS*UP*deep,light=new Float32Array(count*WAYS)
   const cellAt=(x:number,y:number,z:number)=>{
     const i=Math.min(ACROSS-1,Math.max(0,Math.floor((x-LEFT)/CELL))),j=Math.min(UP-1,Math.max(0,Math.floor((y-FOOT)/CELL)))
     return (Math.min(deep-1,Math.max(0,Math.floor((z-first)/CELL)))*UP+j)*ACROSS+i
@@ -47,16 +58,40 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
     for(const p of panes)if(p.side*u>0&&z>p.left&&z<p.right&&y>p.base&&y<p.top)return true
     return false
   }
-  const free=new Uint8Array(count),known=new Float32Array(count*18)
+  const free=new Uint8Array(count),known=new Float32Array(count*WAYS)
   if(solids.length>MOST)throw Error('Too much stands in this car')
   // Every ray that ends on something remembers the point before it, the way that face looks, and its colour.
   const met=new Int32Array(count*RAYS).fill(-1),inks=[PANEL,CEILING,RUBBER,BLACK,...solids.map(s=>s.ink)]
+  /** What the lamps give this point past all that stands in the way. */
+  const underTubes=(x:number,y:number,z:number,cell:number)=>{
+    const top=(lampAt<RAISED?TOP:EDGE)-.03,up=top-y
+    if(up<.04)return
+    for(const side of [-1,1])for(let at=Math.max(start+STEP/2,z-REACH+((start-z)%STEP+STEP)%STEP);at<Math.min(end,z+REACH);at+=STEP){
+      const u=side*lampAt-x,w=at-z,far=Math.hypot(u,up,w)
+      let free=true
+      for(let s=0,o=0;free&&s<solids.length;s++,o+=6){
+        let from=0,to=1
+        for(let axis=0;axis<3&&from<to;axis++){
+          const way=axis===0?u:axis===1?up:w,own=axis===0?x:axis===1?y:z,a=(box[o+axis]-own)/(way||1e-9),b=(box[o+3+axis]-own)/(way||1e-9)
+          from=Math.max(from,Math.min(a,b))
+          to=Math.min(to,Math.max(a,b))
+        }
+        free=from>=to
+      }
+      if(!free)continue
+      const share=TUBE*STEP/Math.PI*up/far/Math.max(far*far,.09)
+      known[cell*WAYS+18+(u>0?0:1)]+=share*Math.abs(u)/far
+      known[cell*WAYS+20]+=share*up/far
+      known[cell*WAYS+18+(w>0?4:5)]+=share*Math.abs(w)/far
+    }
+  }
   const box=Float64Array.from(solids.flatMap(({from,to})=>[...from,...to]))
   for(let k=0;k<deep;k++){
     for(let j=0;j<UP;j++)for(let i=0;i<ACROSS;i++){
       const x=LEFT+(i+.5)*CELL,y=FOOT+(j+.5)*CELL,z=first+(k+.5)*CELL,cell=(k*UP+j)*ACROSS+i
       if(Math.abs(x)>HALF||y<FLOOR||y>(Math.abs(x)<RAISED?TOP:EDGE)||z<start||z>end||solids.some(({from:a,to:b})=>x>a[0]&&x<b[0]&&y>a[1]&&y<b[1]&&z>a[2]&&z<b[2]))continue
       free[cell]=1
+      underTubes(x,y,z,cell)
       for(let r=0;r<RAYS;r++){
         const ray=rays[r],u=ray[0],v=ray[1],w=ray[2],a=1/u,b=1/v,c=1/w
         let far=(u>0?HALF-x:-HALF-x)/u,face=u>0?1:0,ink=0
@@ -84,12 +119,15 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
           face=side
         }
         const hx=x+u*far,hy=y+v*far,hz=z+w*far
-        let glow=-1
+        let glow=-1,next=0
         if(ink===0&&face<2&&through(u,hy,hz))glow=outside(v)
         else if(ink===0&&face>3){
           const end=open[w>0?1:0]
           if(end==='glass')glow=hy>1.46?outside(v):-1
-          else if(end)glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
+          else if(end){
+            glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
+            next=NEXT
+          }
           else{
             if(hy>1.36&&hy<2.55)glow=CAB
             ink=3
@@ -98,7 +136,8 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
         if(glow>=0){
           for(let d=0;d<6;d++){
             const share=glow*facing[r][d]/whole[d]
-            for(let c=0;c<3;c++)known[cell*18+d*3+c]+=share
+            for(let c=0;c<3;c++)known[cell*WAYS+d*3+c]+=share
+            known[cell*WAYS+18+d]+=next*facing[r][d]/whole[d]
           }
         }else{
           const off=(face%2?-.5:.5)*CELL
@@ -120,7 +159,7 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
         for(const [a,b,c] of BESIDE){
           const x=i+a,y=j+b,z=k+c,from=(z*UP+y)*ACROSS+x
           if(x<0||y<0||z<0||x>=ACROSS||y>=UP||z>=deep||!before[from])continue
-          for(let v=0;v<18;v++)light[cell*18+v]=(light[cell*18+v]*n+light[from*18+v])/(n+1)
+          for(let v=0;v<WAYS;v++)light[cell*WAYS+v]=(light[cell*WAYS+v]*n+light[from*WAYS+v])/(n+1)
           n++
         }
         if(n)done[cell]=1
@@ -134,14 +173,53 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
     for(let cell=0;cell<count;cell++)if(free[cell])for(let r=0;r<RAYS;r++){
       const hit=met[cell*RAYS+r]
       if(hit<0)continue
-      const ink=inks[hit&255],o=(hit>>8)*3,own=facing[r]
-      for(let d=0;d<6;d++)if(own[d])for(let c=0;c<3;c++)next[cell*18+d*3+c]+=light[o+c]*ink[c]*own[d]/whole[d]
+      const ink=inks[hit&255],own=facing[r],face=(hit>>8)%6,from=((hit>>8)-face)/6*WAYS,o=from+face*3,pale=(ink[0]+ink[1])/2
+      for(let d=0;d<6;d++)if(own[d]){
+        for(let c=0;c<3;c++)next[cell*WAYS+d*3+c]+=light[o+c]*ink[c]*own[d]/whole[d]
+        next[cell*WAYS+18+d]+=light[from+18+face]*pale*own[d]/whole[d]
+      }
     }
     light.set(next)
     yield
   }
   spread()
-  return light
+  const day=new Float32Array(count*18),lamps=new Float32Array(count*6)
+  for(let cell=0;cell<count;cell++){
+    day.set(light.subarray(cell*WAYS,cell*WAYS+18),cell*18)
+    lamps.set(light.subarray(cell*WAYS+18,cell*WAYS+WAYS),cell*6)
+  }
+  return {day,lamps}
+}
+
+/** How far from each point the nearest thing is: so many points in one of those cells, and the distance that counts as far away. */
+export const FINE=3,AWAY=.3
+/** The distance from every fine point of a room to its walls and to what stands in it, from 0 to 255. */
+export function* distances({solids,close,from:start,to:end,shape:{half,floor,edge,top,raised}=ARTIC}:Hall):Work<Uint8Array>{
+  // Boxes that only stand for the light are a little larger than what they stand for.
+  const less=close?0:.03,size=CELL/FINE,deep=slices({from:start,to:end})*FINE,wide=ACROSS*FINE,high=UP*FINE,out=new Uint8Array(wide*high*deep).fill(255)
+  const at=(i:number,j:number,k:number)=>(k*high+j)*wide+i
+  for(let j=0;j<high;j++)for(let i=0;i<wide;i++){
+    const x=Math.abs(LEFT+(i+.5)*size),y=FOOT+(j+.5)*size
+    // Below the windows the wall stands further in than the glass.
+    const off=Math.max(0,Math.min(AWAY,(y>1.14?half+.04:half-.017)-x,y-floor,(x<raised?top:edge)-y))/AWAY*255
+    for(let k=0;k<deep;k++)out[at(i,j,k)]=off
+  }
+  yield
+  for(const [n,{from,to}] of (close??solids).entries()){
+    const [a,b]=[from,to].map((p,t)=>[(p[0]-LEFT)/size,(p[1]-FOOT)/size,(p[2]-start+CELL)/size].map(v=>v+(t?-less:less)/size)),far=AWAY/size
+    const range=(axis:number,most:number)=>[Math.max(0,Math.floor(a[axis]-far)),Math.min(most-1,Math.ceil(b[axis]+far))]
+    const [[i0,i1],[j0,j1],[k0,k1]]=[range(0,wide),range(1,high),range(2,deep)]
+    const off=(axis:number,v:number)=>Math.max(a[axis]-v-.5,v+.5-b[axis],0)
+    for(let k=k0;k<=k1;k++)for(let j=j0;j<=j1;j++){
+      const across=off(2,k)**2+off(1,j)**2
+      if(across<far*far)for(let i=i0;i<=i1;i++){
+        const here=at(i,j,k),own=Math.sqrt(across+off(0,i)**2)/far*255
+        if(own<out[here])out[here]=own
+      }
+    }
+    if(n%12===11)yield
+  }
+  return out
 }
 
 /** Where a point of the car lies in that grid, in cells from its corner. */

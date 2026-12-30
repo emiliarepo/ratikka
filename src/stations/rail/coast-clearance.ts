@@ -97,6 +97,9 @@ export function clearance(areas:readonly Area[]){
     }
     return on>=TOUCH&&on>=SHARE*all
   }
+  const clearAt=(x:number,y:number,z:number,reach:number)=>
+    !near.get(Math.floor(x/TILE)+'_'+Math.floor(z/TILE))?.some(({area,box:b})=>
+      x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&contains(x,z,area.outline)&&Math.abs(area.floor(x,z)-y)<reach)
   /** Whether something from this foot to this top stands on a floor. */
   const blocks=(floors:readonly {area:Area,box:Box}[],x:number,z:number,foot:number,top:number)=>floors.some(({area,box:b})=>{
     if(x<b[0]||x>b[1]||z<b[2]||z>b[3]||!contains(x,z,area.outline))return false
@@ -135,7 +138,6 @@ export function clearance(areas:readonly Area[]){
      * stop people beside it, and nobody on the floor above. */
     below:(tile:string,houses:readonly House[])=>
       pick(tile,houses,({high},_,top)=>top<=high+KERB).map(({id,base,top}):[string,number]=>[id,Math.min(base,top-KERB-storey-.01)]),
-    plant:([x,y,z]:readonly [number,number,number,...unknown[]])=>
-      !near.get(Math.floor(x/TILE)+'_'+Math.floor(z/TILE))?.some(({area,box:b})=>
-        x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&contains(x,z,area.outline)&&Math.abs(area.floor(x,z)-y)<ROOTS)}
+    plant:([x,y,z]:readonly [number,number,number,...unknown[]])=>clearAt(x,y,z,ROOTS),
+    clearAt}
 }

@@ -47,11 +47,17 @@ export function underRoof(roofs:readonly Path[]){
     const [x,z]=[0,2].map(k=>path.map(p=>p[k]))
     return {path,x0:Math.min(...x)-HALF,x1:Math.max(...x)+HALF,z0:Math.min(...z)-HALF,z1:Math.max(...z)+HALF}
   })
-  return ({x,y,z}:Eye)=>spans.some(({path,x0,x1,z0,z1})=>x>x0&&x<x1&&z>z0&&z<z1&&path.some(([bx,by,bz],i)=>{
-    if(!i)return false
-    const [ax,ay,az]=path[i-1],dx=bx-ax,dz=bz-az,along=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)
-    if(i===1&&along<0||i===path.length-1&&along>1)return false
-    const t=Math.min(1,Math.max(0,along)),h=y-ay-t*(by-ay)
-    return h>-2&&h<TALL&&Math.hypot(ax+t*dx-x,az+t*dz-z)<HALF
-  }))
+  return ({x,y,z}:Eye)=>spans.some(({path,x0,x1,z0,z1})=>{
+    if(x<x0||x>x1||z<z0||z>z1)return false
+    // The nearest piece decides, or the one before the last would reach out of the mouth.
+    let near=HALF,under=false
+    for(let i=1;i<path.length;i++){
+      const [ax,ay,az]=path[i-1],[bx,by,bz]=path[i],dx=bx-ax,dz=bz-az,along=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)
+      const t=Math.min(1,Math.max(0,along)),h=y-ay-t*(by-ay),away=Math.hypot(ax+t*dx-x,az+t*dz-z)
+      if(away>=near)continue
+      near=away
+      under=h>-2&&h<TALL&&!(i===1&&along<0)&&!(i===path.length-1&&along>1)
+    }
+    return under
+  })
 }
