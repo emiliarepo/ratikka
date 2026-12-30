@@ -271,7 +271,7 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
       side.assign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
     })
     // Between its lamps the ceiling is a light grey, so that their edges show.
-    tone.assign(side.mul(mix(1,mix(artic.mul(-.25).add(.85),.6,dark),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
+    tone.assign(side.mul(mix(1,mix(artic.mul(-.35).add(.85),.6,dark),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
     const seen=mirrored(mix(.2,max(valmet.mul(.3).add(.012),dark.mul(calm).mul(.55)),smooth),dark,board).toVar()
     // The lacquer over the aisle also shows the seats below it.
@@ -279,8 +279,8 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     shine.assign(seen.mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.3,.95).mul(valmet.mul(-.88).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
-      // The rubber of the aisle has ribs along the car.
-      const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0035,.0105,pixel))
+      // The rubber of the aisle has ribs along the car. That of the Valmet lies to one side.
+      const aisle=one.sub(smoothstep(valmet.mul(.09).add(.279),valmet.mul(.09).add(.283),abs(p.x.sub(valmet.mul(.2))))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0035,.0105,pixel))
       rubber.mulAssign(mix(1,mix(.72,rib.mul(.95).add(.24),near),aisle))
       tone.assign(rubber.mul(mix(1.4,1,dark)))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
