@@ -251,17 +251,18 @@ test('tied hair clears the neck and separates into fine ends below the tie',()=>
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['bun','ponytail','pigtails'] as const){
     const {position:p,color,grain}=sculpt(model,{...look,hair,bag:'school'})!
-    let roots=0,ends=0
+    let roots=0,ends=0,temples=0
     for(let i=0;i<p.length;i+=4){
       if(color[i+3]!==stuffs.hair)continue
       const x=Math.abs(p[i])/UNIT/look.head,y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
       if(x<.045&&z>.025&&z<.09&&y<.12){
         assert.ok(y>.074)
-        roots++
+        if(y<.08&&grain[i/2+1]>.6)roots++
       }
+      if(x>.065&&Math.abs(z)<.02&&y<.132&&grain[i/2+1]>.5)temples++
       if(y<-.01&&z>.094&&grain[i/2+1]>.5)ends++
     }
-    assert.ok(roots>0)
+    assert.ok(roots>5&&temples>10)
     assert.ok(hair==='bun'?ends===0:ends>6)
   }
 })
@@ -1175,6 +1176,19 @@ test('the stand of a buttoned shirt clears the throat on a broad and a narrow ne
       assert.ok(throat-shirt>.002&&throat-shirt<.035)
     }
   }
+})
+
+test('grey hair thins along the forehead and falls in separate strands below the chin',()=>{
+  const look=lookOf(319,'summer',{proportions:true})
+  const {position:p,color,grain}=sculpt(model,look)!
+  let peak=0,chin=0
+  for(let i=0;i<p.length;i+=4){
+    if(color[i+3]!==stuffs.hair||p[i+2]/UNIT>headPivot[2]-.043*look.head)continue
+    const x=Math.abs(p[i])/UNIT/look.head,y=(p[i+1]/UNIT-headPivot[1])/look.head
+    if(x<.039&&y>.183&&grain[i/2+1]>.75)peak++
+    if(y<0&&grain[i/2+1]>.5)chin++
+  }
+  assert.ok(peak>50&&chin>25)
 })
 
 test('a beard thins to stubble and grows down from the moving jaw',()=>{
