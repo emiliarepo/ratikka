@@ -5,7 +5,9 @@ import {lying,surfaceWater} from '../../render/materials.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 
 // Coordinates stay with the car, including when a section swings on a curve.
-const p=varying(positionGeometry),one=float(1)
+// One varying for all who ask: a card takes sixteen in a shader, and the paint of a tram needs nearly all of them.
+export const inCar=varying(positionGeometry)
+const p=inCar,one=float(1)
 /** How much of the car a pixel spans, in metres. */
 export const pixel=length(fwidth(p))
 const visible=one.sub(smoothstep(3,8,length(positionView)))

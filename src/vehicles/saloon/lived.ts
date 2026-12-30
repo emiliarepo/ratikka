@@ -1,16 +1,16 @@
 import type {Object3D} from 'three'
-import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,positionGeometry,select,sign,sin,smoothstep,step,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
 import {lying,surfaceWater} from '../../render/materials.js'
-import {pixel,scratches} from './wear.js'
+import {inCar,pixel,scratches} from './wear.js'
 
 /* What ten years of riders leave in a saloon. Only Ultra shows it. Each trace is rare and none repeats along a car. */
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-const one=float(1),p=varying(positionGeometry)
+const one=float(1),p=inCar
 /** How much sand the shoes of spring carry in, from 0 to 1. */
 export const sandy=number(0)
 /** How far the panes of the player's tram lean at this moment, in radians, as its machines shake them. */

@@ -14,7 +14,7 @@ import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
-import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
+import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
 import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,toDoor} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
@@ -159,11 +159,10 @@ const gleam=Fn(()=>{
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 // A phone lets the sun in through an even row of windows, one after another along the car.
-const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
 const evenSun=Fn(()=>{
-  const side=abs(localSun.x).max(.06)
-  const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
-  const at=place.yz.add(localSun.yz.mul(travel))
+  const side=abs(toSun.x).max(.06)
+  const travel=float(1.13).sub(place.x.mul(sign(toSun.x))).div(side).toVar()
+  const at=place.yz.add(toSun.yz.mul(travel))
   const reach=smoothstep(3,6,travel).oneMinus().mul(smoothstep(.06,.32,side))
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
   return vec3(2.9,2.38,1.64).mul(sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky))
