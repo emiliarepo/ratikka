@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,abs,bool,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -214,6 +214,17 @@ function spreadOf(map:T.DepthTexture,at:Node<'vec3'>,off:(i:number)=>Node<'vec2'
   return (reversed?nearest.sub(at.z):at.z.sub(nearest)).div(deep).clamp(0,WIDEST/DISC).mul(DISC)
 }
 
+/** The most metres of ground along the view that one pixel looks at. */
+const REACH=1.5
+/** The piece of level ground behind a pixel, from its middle to its far end, in metres of the world. At 30 m a pixel is a few
+ * centimetres wide, but half a metre long. One place of it is either sun or shade, so the sun between leaves came out torn. */
+function underPixel(){
+  const from=(shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),far=length(from),up=normalWorldGeometry
+  const along=from.sub(up.mul(dot(from,up))),high=abs(dot(from,up)).div(far).max(.02)
+  const wide=far.mul(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
+  return along.div(length(along).max(.001)).mul(min(wide.div(high),REACH)).mul(smoothstep(.75,.95,up.y)).mul(.5)
+}
+
 interface Asked {depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>}
 
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
@@ -302,20 +313,24 @@ class LayeredShadow extends ShadowNode {
       const spread=fine?spreadOf(depthTexture,at,i=>around(i,4),metre,deep,pixels,!!this.display.reversedDepthBuffer).toVar():undefined
       const ring=(spread?max(spread.mul(metre),texel.mul(.7)):
         texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness)).toVar()
+      // The map is read from the top here too.
+      const under=fine?underPixel().toVar():undefined,strip=under?map.mul(vec4(under,0)).xy.mul(vec2(1,-1)).toVar():undefined
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
       const lit=(from:number,to:number,of:number)=>{
         let sum:Node<'float'>=float(0)
         for(let i=from;i<to;i++){
           const off=around(i,of).mul(ring).toVar()
+          // Spread over the whole piece in another order than the ring, and by another start in each pixel.
+          if(strip)off.addAssign(strip.mul(turn.div(Math.PI*2).add(i*.618034).fract().mul(2).sub(1)))
           sum=sum.add(texture(depthTexture,at.xy.add(off)).compare(z.add(dot(slope,off))) as unknown as Node<'float'>)
         }
         return sum
       }
       const share=spread?Fn(()=>{
         const some=lit(0,5,9).div(5).toVar()
-        // Only a wide edge needs more looks.
-        If(spread.greaterThan(.05),()=>{some.assign(mix(lit(5,9,9).div(4),some,5/9))})
+        // Only a wide edge or a long piece of ground needs more looks.
+        If(spread.greaterThan(.05).or(length(under!).greaterThan(.05)),()=>{some.assign(mix(lit(5,9,9).div(4),some,5/9))})
         return some
       })():lit(0,5,5).div(5)
       const edge=min(at,at.oneMinus()).toVar()

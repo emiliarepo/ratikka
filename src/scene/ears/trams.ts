@@ -5,7 +5,7 @@ import type {Placed,SoundFrame,TramVoice} from '../../audio/index.js'
 import type {Put} from './index.js'
 
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -71,6 +71,8 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.speed=speed*facing
         sound.power=m.power
         sound.brake=m.brake
+        sound.sand=tram.sand
+        sound.slip=tram.slip
         sound.bend=p.curvature
         sound.doors=doors
         sound.setts=route.bridgeAt(s+facing*at)?1:0

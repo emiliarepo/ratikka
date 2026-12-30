@@ -1,6 +1,6 @@
 import {updateParking} from '../town/ground/solids.js'
 import {overlooked,type Level} from '../render/levels.js'
-import {hydrate} from '../town/ground/spatial.js'
+import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -62,6 +62,7 @@ import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
+import {blowing,type Squall} from '../render/wind.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
@@ -122,7 +123,7 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
+type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall;
   walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
@@ -516,7 +517,7 @@ export class CityView {
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
-      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y))
+      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets))
@@ -856,10 +857,14 @@ export class CityView {
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
-    if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
+    if(blended&&tall.length){
+      groups.push(this.flora.makeTile(tall,0,true))
+      const feet=this.flora.feet?.makeTile(tile,tall)
+      if(feet)groups.push(feet)
+    }
     if(level<2){
       const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z])=>surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
@@ -1066,6 +1071,7 @@ export class CityView {
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
+    blowing(ctx.time??0,ctx.wind??.5,ctx.squall)
     this.flora.update(ctx)
     this.bridges.update(ctx,camera)
     if(cover!=='bore')this.crossings.update(p)

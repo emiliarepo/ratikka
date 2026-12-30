@@ -185,6 +185,13 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   // The cut has its own draw. Changing it must leave the face,
   // the outfit and the same passenger in another season intact.
   if(role.proportions){
+    // Keep the draw for when each person greys, but let the first
+    // grey strands come in gradually, with the brows following later.
+    if(hairLeft<1){
+      look.hairLeft=lerp(1,hairLeft,ease((age-43)/29))
+      if(look.hairLeft===1)look.hairInk=look.hairBase
+      if(aged)look.browInk=mixHex(browInk,mixHex(natural,0x3a2a20,.45),look.hairLeft)
+    }
     const cut=dice(id,7)
     if(!woman&&age>=40){
       const temples=ease((age-39)/31)+.75*(1-face.width)
@@ -223,7 +230,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
       look.girth+=.125*heavy**3
       look.belly+=.21*heavy**3
-      look.shoulders=.036*wide+.021*heavy**2
+      look.shoulders=.036*wide+.021*heavy**2-.010
       look.legs=1+.088*length+.046*spread
       // Account for the new hip height before scaling the whole rig.
       const stature=1.76+.88*(look.legs-1)
@@ -239,7 +246,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       const young=ease((17-age)/11)
       look.legs=1-.177*young+.038*length
       look.head+=.16*young
-      look.shoulders=.018*wide
+      look.shoulders=.018*wide-.006
     }
     look.manner.step*=look.legs
   }
@@ -279,6 +286,8 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     const swatch=muted.indexOf(look.topInk)
     if(swatch>=0)look.topInk=jersey[swatch]
   }
+  if(role.rain&&role.proportions&&!role.dress&&!role.robe&&!role.towel&&!role.driving)
+    look.shoeInk=mixHex(look.shoeInk,0x10151b,.38)
   return look
 }
 function mixHex(a:number,b:number,t:number){

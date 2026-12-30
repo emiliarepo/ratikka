@@ -7,17 +7,19 @@ import {blankDrawing} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
-import {atlas,type Season} from './atlas.js'
-import { seasonal, growth } from './seasons.js'
+import {atlas,repaint,type Season} from './atlas.js'
+import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
+import {createFeet} from './feet.js'
+import {createLow} from './low.js'
 import {createGrove} from './grove.js'
 import {habits} from './habits.js'
 import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
-export interface FloraFrame {time?:number;season?:Season;wind?:number}
+export interface FloraFrame {time?:number;season?:Season}
 
 const woody=(id:number)=>id<4||id>=7
 
@@ -64,7 +66,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const near=floraMaterial(leaves,0,uniforms,'out')
   const proxy=floraMaterial(leaves,2,uniforms,'in')
   const small=floraMaterial(leaves,2,uniforms,'shrub')
-  const timber=grows()?new WoodMaterial(leaves,uniforms):undefined,grove=timber&&createGrove(timber,uniforms)
+  const timber=grows()?new WoodMaterial(uniforms):undefined,close=grows()?new WoodMaterial(uniforms,true):undefined,grove=timber&&close&&createGrove(timber,close,uniforms),feet=grows()?createFeet(uniforms):undefined,low=initialLevel.deep?createLow(uniforms):undefined
   const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
@@ -86,7 +88,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     out.setRGB(level?Math.min(1.97,red)+projection*2:red,light*sg,light*(.88+r()*.24)*sb)
   }
 
-  function makeTile(plants:readonly Shoot[],level:0|2=0,blend:boolean|'small'=false,roots=false) {
+  function makeTile(plants:readonly Shoot[],level:0|2=0,blend:boolean|'small'=false,roots=false,bed?:(plant:Shoot)=>boolean) {
     const paired=initialLevel.compact&&blend===true
     const group=new Group(), buckets=new Map<number,[Shoot,number][]>()
     const patches=roots?new Batch():undefined
@@ -106,19 +108,20 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     }
     // Pack per-instance species IDs (1B) and seeds (4B) instead of retaining
     // full JS Plant tuple arrays for hundreds of thousands of resident crowns.
-    const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[],felled:(()=>void)[]=[]
+    const meshes:[InstancedMesh,Uint8Array,Int32Array,Uint8Array?][]=[],felled:(()=>void)[]=[]
     for(const [key,items] of buckets) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
       const sheet=level===2&&blend!=='small'
       const mesh=new InstancedMesh(shapes[key],paired?card:blend==='small'?small:blend?(level===0?near:proxy):level?card:whole,count)
-      const ids=new Uint8Array(count),seeds=new Int32Array(count)
+      const ids=new Uint8Array(count),seeds=new Int32Array(count),bedded=low&&bed?new Uint8Array(count):undefined
       mesh.castShadow=sheet || level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0&&!paired
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
         const [x,y,z,h,,seed,,east,south]=plant
         ids[i]=id
+        if(bedded&&bed?.(plant))bedded[i]=1
         seeds[i]=seed
         const r=random(Math.imul(seed,2654435761))
         const g=growth(id,seed)
@@ -148,17 +151,17 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       mesh.computeBoundingSphere()
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
-      meshes.push([mesh,ids,seeds])
+      meshes.push([mesh,ids,seeds,bedded])
       if(grove&&blend===true&&!level&&key in habits)felled.push(grove.plant({mesh,id:key,seeds}))
     }
     const recolour=()=>{
-      for(const [mesh,ids,seeds] of meshes) {
+      for(const [mesh,ids,seeds,bedded] of meshes) {
         // The near mesh has no species index in the shader. Mark both
         // halves of a bare tree in the sign of the existing blue tint.
-        const winter=blend===true&&!initialLevel.compact&&season==='winter'
+        const winter=blend===true&&!initialLevel.compact&&season==='winter',always=blend===true&&!!grove
         for(let i=0;i<ids.length;i++){
           colour(seeds[i],ids[i],level,tint)
-          if(winter&&crown[ids[i]]<2)tint.b=-tint.b
+          if(winter&&crown[ids[i]]<2||always&&ids[i] in habits||bedded?.[i])tint.b=-tint.b
           // The two signs let the phone draw wood and distant portraits
           // with the same material and the same vertex layout.
           if(paired){
@@ -218,9 +221,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     return group
   }
 
-  function update({time,season:next,wind}:FloraFrame={}) {
+  function update({time,season:next}:FloraFrame={}) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
-    if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.wind.value=wind
     if(!next)return
     if(packed)void load(next)
     else if(next!==season)turn(next)
@@ -233,14 +235,21 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     season=next
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
-    if(grove)loading=grove.undress(next==='winter')
+    ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
+    if(grove)loading=grove.wear(next).then(portray)
+  }
+  /** Once the trees stand, the pictures for far away are made of them. */
+  let portrayed=packed!==undefined
+  function portray(){
+    if(portrayed)return
+    portrayed=true
+    return repaint(map)
   }
   function wear(sheet:Texture){
     const old=map
     leaves.value=map=sheet
     uniforms.sheet.value++
     for(const material of materials)material.wear(sheet)
-    timber?.wear(sheet)
     old.dispose()
   }
 
@@ -248,6 +257,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
     if(!packed&&next!==season)turn(next)
+    else if(grove)loading=grove.wear(next).then(portray)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{
@@ -282,7 +292,10 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
     grove?.dispose()
+    feet?.dispose()
+    low?.dispose()
     timber?.dispose()
+    close?.dispose()
   }
-  return {makeTile,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

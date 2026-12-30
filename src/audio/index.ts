@@ -1,4 +1,4 @@
-import {antic,crackle,type Antic} from './antics.js'
+import {antic,type Antic} from './antics.js'
 import type {SoundFrame} from './frame.js'
 import {shellOf} from './pack.js'
 import {createRaves} from './raves.js'
@@ -48,7 +48,6 @@ export function createSoundscape(onCaption:(line:string|null)=>void=()=>{},light
         street.bell(bicycle)
       },
       antic(kind:Antic,seconds=1){if(!silent&&!paused)street.hit(antic(kind,seconds,random))},
-      crackle(metres:number,seconds:number){if(!silent&&!paused)street.hit(crackle(metres,seconds,random))},
       speaking(volume:number){
         glide(voice.gain,unit(volume),.025)
         return speech
@@ -109,7 +108,6 @@ export function createSoundscape(onCaption:(line:string|null)=>void=()=>{},light
     bell(bicycle=false){mix?.bell(bicycle)},
     antic(kind:Antic,seconds?:number){mix?.antic(kind,seconds)},
     /** The current jumps from a frosted wire. */
-    crackle(metres:number,seconds:number){mix?.crackle(metres,seconds)},
     async suspend(){
       paused=true
       const id=++pauseId

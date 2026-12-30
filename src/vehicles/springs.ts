@@ -4,7 +4,7 @@ import {PIVOT,Suspension,type CarSpec,type Jolt,type Offset,type Path,type Trave
 import {Aboard} from '../core/balance.js'
 import type {Coffee} from '../core/coffee.js'
 import type {LooseThings} from './desk/loose.js'
-import {Straps} from './straps.js'
+import {riding,Straps,type Stir} from './straps.js'
 import {Bottle} from './saloon/leftbehind.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
@@ -57,6 +57,8 @@ export class Springs{
   private readonly bottles:readonly (Bottle|undefined)[]
   private moved=false
   private coffee?:Coffee
+  /** Whoever hears what swings and spills in here. */
+  stir?:Stir
   constructor(private readonly sections:readonly {group:Object3D;length?:number}[],spec:CarSpec|Stock){
     this.car=new Suspension(typeof spec==='string'?springsOf(spec,sections.map(s=>s.length??0)):spec)
     this.aboard=new Aboard(this.car)
@@ -98,6 +100,7 @@ export class Springs{
     const {elements}=place.copy(group.matrixWorld).invert().multiply(cab.matrixWorld)
     loose.way=Math.sign(elements[10])
     loose.along=-elements[14]
+    loose.stir=(type,at,strong,how)=>this.stir?.(type,riding(cab,at.x,at.y,at.z),strong,how)
     this.car.loads.add(loose)
   }
   /** Stand the cup of whoever drives at the end of the car that they look out of. */
@@ -130,7 +133,7 @@ export class Springs{
         object.quaternion.premultiply(turn)
       }
       const hanging=this.straps[i]
-      if(hanging?.visible)hanging.sway()
+      if(hanging?.visible)hanging.sway(dt,this.stir)
       const lying=this.bottles[i]
       if(lying?.visible)lying.roll()
     }
