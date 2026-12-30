@@ -4,7 +4,7 @@ import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,Hemisphe
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
-import {THIN,thin} from '../web/render/gpu/beyond.js'
+import {THIN,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'

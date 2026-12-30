@@ -2,7 +2,7 @@
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
 import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,step,varying,vec4} from 'three/tsl'
 import {rime} from '../../../render/frost.js'
-import {THIN} from '../../../render/gpu/beyond.js'
+import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'

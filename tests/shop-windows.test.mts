@@ -42,14 +42,14 @@ test('homes and offices keep their curtains, blinds and lit rooms',()=>{
 test('a lamp indoors is lost at noon, shows under cloud and owns the night',()=>{
   const share=(up:number,cloud=0,lamps=HOME)=>valueOf(lampShare({sunDir:triple(0,up,0),cloud:number(cloud)},lamps))[0]
   assert.ok(share(.75)<.01)
-  // On a grey noon, in summer or autumn, one home in six burns a lamp, and shops shine.
+  // On a grey noon, in summer or autumn, a home in four or five burns a lamp, and shops shine.
   for(const up of [.75,.41]){
     const dark=share(up,1),lit=Array.from({length:600},(_,i)=>valueOf(burning(at('chance'),at('dark'),at('share')),{chance:(i+.5)/600,dark,share:awake(12)[0]})[0]).filter(x=>x>.5).length/600
-    assert.ok(lit>.08&&lit<.24&&share(up,1,SHOP)>.5,`${lit} of the homes`)
+    assert.ok(lit>.15&&lit<.28&&share(up,1,SHOP)>.5,`${lit} of the homes`)
   }
   assert.ok(share(0)>.3&&share(0)<.6)
   assert.ok(share(-.2)>.99)
-  assert.ok(share(.75,1,SHOP)>3*share(.75,1))
+  assert.ok(share(.75,1,SHOP)>2.5*share(.75,1))
   let last=0
   for(let up=.8;up>-.3;up-=.02){const now=share(up);assert.ok(now>last);last=now}
 })

@@ -15,9 +15,9 @@ const one=float(1)
 
 /** How many lux on the street drown a lamp indoors by half. A shop burns far brighter ones than a home. */
 export const HOME=300,SHOP=2200
-/** On a grey day people light their rooms as if the street never had more than so many lux, as a power of ten. One home in six burns a lamp at noon then,
- * and every shop shines. */
-const GREY=3.15
+/** On a grey day people light their rooms as if the street never had more than so many lux, as a power of ten. A home in four or five burns a lamp at noon
+ * then, and every shop shines. */
+const GREY=2.95
 /** What a lamp indoors is worth in a picture that is exposed for the street: all of it at night, almost nothing at noon.
  * The street has 80 000 lux in summer sun, 400 as the sun sets and 4 when its afterglow ends. A closed cloud takes four fifths. */
 export function lampShare({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},lamps:number|F){

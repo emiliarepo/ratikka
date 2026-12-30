@@ -125,7 +125,7 @@ function createFinish(){
       const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
       const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
       const steel=mix(vec3(.15,.143,.134),vec3(.58,.575,.555),wear)
-        .mul(detail.mul(score.sub(.5).mul(initialLevel.compact?.12:.3).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1)).mul(mix(1,.7,dull))
+        .mul(detail.mul(score.sub(.5).mul(initialLevel.compact?.12:.3).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1)).mul(mix(1,.42,dull))
       const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
       const groove=one.sub(smoothstep(0,width.add(5),abs(border))).mul(detail).toVar()
       const grain=grit.mul(.86).add(.57)
@@ -158,7 +158,7 @@ function createFinish(){
       // distance where the scratches and the normal map disappear.
       const line=strip(ragged.mul(.5).add(526),ragged.mul(.4).add(536))
       if(clean)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)),line.mul(clean),wet).mul(mix(.45,1,use)))
-      const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band).mul(mix(1,.7,dull)))
+      const far=vec3(.052,.043,.036).add(vec3(.025,.018,.012).mul(crown)).add(vec3(.4,.395,.38).mul(band).mul(mix(1,.42,dull)))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign((clean?band.mul(clean):band).mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
