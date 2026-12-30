@@ -56,7 +56,7 @@ test('a lamp rests in calm air and leans with the wind, on an arm less than on a
   const calm=lamp(),fair=lamp(),storm=lamp(),arm=lamp(false)
   for(let i=0;i<60*60;i++){swing(calm,dt,.14,way);swing(fair,dt,.5,way);swing(storm,dt,2.4,way);swing(arm,dt,2.4,way)}
   assert.equal(lean(calm),0)
-  assert.ok(lean(fair)>.02&&lean(fair)<.08,String(lean(fair)))
+  assert.ok(lean(fair)>.02&&lean(fair)<.1,String(lean(fair)))
   assert.ok(lean(storm)>.25&&lean(storm)<.4,String(lean(storm)))
   assert.ok(lean(arm)<lean(storm)/2)
   assert.ok(new Vector3(fair.east,0,fair.south).normalize().dot(new Vector3(way.x,0,way.y))>.99)

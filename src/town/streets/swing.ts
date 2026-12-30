@@ -12,7 +12,7 @@ const SWING=2.3,OMEGA=Math.PI*2/SWING
 /** The share of the critical damping: after a push some four swings are left. */
 const DAMP=.06
 /** Radians that a wind of 1 leans it, and the most that any wind does. A light air moves nothing. */
-const LEAN=.085,MOST=.38,AIR=.16
+const LEAN=.16,MOST=.38,AIR=.16
 /** An arm from a wall holds its lamp shorter than a wire does. */
 const ARM=.4
 /** The wires of the lamps hang some two metres above those of the trams, from the same walls. How a contact wire that jumps below a lamp pushes it,

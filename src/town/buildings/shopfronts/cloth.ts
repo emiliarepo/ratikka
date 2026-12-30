@@ -12,10 +12,10 @@ type V3=Node<'vec3'>
  * `out` points away from the wall or towards it. The sheet fills in a gust and falls after it. Rain makes it heavy, and under snow it keeps still. */
 export const billow=(u:Pick<SkyUniforms,'t'|'rain'|'snow'>)=>Fn(([ground,along,belly,hem,out]:[V2,F,F,F,V3])=>{
   const blows=min(blow(ground),1.5).toVar(),wet=u.rain.mul(u.snow.oneMinus()).toVar()
-  const live=smoothstep(.13,.42,blows).mul(wet.mul(.55).oneMinus()).mul(u.snow.mul(.85).oneMinus()).mul(blows).toVar()
+  const live=smoothstep(.13,.42,blows).mul(wet.mul(.55).oneMinus()).mul(u.snow.mul(.85).oneMinus()).mul(blows.mul(1.3).div(blows.add(.45))).toVar()
   const breath=sin(u.t.mul(2.3).add(ground.x.add(ground.y).mul(.5))).mul(.3).add(1)
-  const fills=live.mul(breath).mul(.1).sub(wet.mul(.03)).sub(u.snow.mul(.025)).mul(belly)
-  const flaps=sin(u.t.mul(13).add(along.mul(5.5))).mul(.6).add(sin(u.t.mul(8.3).sub(along.mul(3.1))).mul(.4)).mul(.045).mul(live)
-  const leans=dot(wind.way,out.xz).mul(live).mul(.09)
+  const fills=live.mul(breath).mul(.2).sub(wet.mul(.03)).sub(u.snow.mul(.025)).mul(belly)
+  const flaps=sin(u.t.mul(13).add(along.mul(5.5))).mul(.6).add(sin(u.t.mul(8.3).sub(along.mul(3.1))).mul(.4)).mul(.085).mul(live)
+  const leans=dot(wind.way,out.xz).mul(live).mul(.12)
   return out.mul(flaps.add(leans).mul(hem)).add(vec3(0,fills.add(live.mul(hem).mul(.012)),0))
 }) as unknown as (ground:V2,along:F,belly:F,hem:F,out:V3)=>V3
