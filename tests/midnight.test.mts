@@ -55,7 +55,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
   const all=new Plan(town).launched(0,300,0,300,2500),shells=all.filter(r=>r.calibre>=75),shop=all.filter(r=>r.calibre<75)
   assert.ok(shells.length>20&&shop.length>1000)
   for(const r of shells){
-    assert.ok(r.up>74&&r.up<320&&r.z>0,'a shell '+r.up+' m up')
+    assert.ok(r.up>74&&r.up<345&&r.z>0,'a shell '+r.up+' m up')
     assert.ok(r.burst-r.at>2.5&&r.burst-r.at<8)
   }
   for(const r of shop){
@@ -154,6 +154,10 @@ test('where many people live around the water, the town sends up great shells cl
   const seen=Array.from({length:40},(_,n)=>open(12+n)).sort((a,b)=>a-b)
   assert.ok(seen[20]>=6,seen[20]+' at once')
   assert.ok(all.some(r=>r.kind==='willow'&&r.up>210&&r.burst<16),'no willow high over the water in the first seconds')
+  // The first picture ends higher and wider than it began.
+  const before=all.filter(r=>r.burst<11),crown=all.filter(r=>r.calibre>=300&&r.burst>11&&r.burst<15)
+  assert.ok(crown.length>=3&&crown.every(r=>r.size>=300),crown.length+' in the crown')
+  assert.ok(Math.max(...crown.map(r=>r.up))>Math.max(...before.map(r=>r.up)))
 })
 
 test('one shell at a time lights the street, no longer than it burns, and the next one has another colour more often than not',()=>{

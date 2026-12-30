@@ -73,6 +73,8 @@ const LOW=2400
 const RISE=5
 /** From this many people around the water on, the town itself pays for the show. It has the great shells, and in the first minute three times as many. */
 const TOWN=.4
+/** Seconds after the first shell of an act at which its crown leaves, and between the three of it. */
+const CROWN=9.6,NEXT=.8
 /** Places in the streets of a block from which rockets go up. */
 const STREETS=8
 /** How many of each a busy block sends up in that time. */
@@ -288,6 +290,9 @@ export class Plan {
         const willow=town&&!b&&n===7+id%5
         send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),willow?limit:largest*mix(town?.5:.78,1,roll()),willow?'willow':pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
       }
+      // The first act and the last one of the wall close with a crown: three of the greatest, one after another, higher and wider than all before.
+      if(town&&(!b||b===Math.floor(WALL/ACT)))for(let n=0;n<3;n++)
+        send(140+n,CROWN+n*NEXT+first(id)*.5,(start,roll)=>shell(beside(start,(n-1)*(120+roll()*30)),mix(300,322,roll()),n>1?'willow':n?'chrysanthemum':'peony',n?other:salt,'titanium',roll))
       // Smaller ones to all sides under them. The more people look, the more there are.
       for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.
