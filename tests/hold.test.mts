@@ -4,6 +4,7 @@ import * as T from 'three'
 import {railings} from '../web/town/bridges/raised/railings.js'
 import {createHold} from '../web/render/hold.js'
 import {chill,isPacked} from '../web/render/cold.js'
+import {drawnPicture} from '../web/render/drawn.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
@@ -717,4 +718,60 @@ test('a quiet build that is stuck or fails does not hold up what the ride needs'
   s.frame()
   assert.deepEqual(s.frame(),['near'])
   assert.deepEqual(lines,['MeshLambertMaterial of near,true,near'])
+})
+
+
+test('a sign that waits to be painted does not keep back what stands behind it, and is not overtaken by other signs',()=>{
+  const {document,matchMedia}=globalThis
+  // Only a page has painted pictures with a size.
+  Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>({})})},matchMedia:()=>({matches:false})})
+  try{
+    const s=setup(()=>false,()=>false,()=>undefined)
+    let room=false
+    const signs=new Set<T.Texture>(),sign=(name:string,z:number)=>{
+      const map=drawnPicture(1024,512,()=>{})
+      signs.add(map)
+      s.mesh(name,new T.MeshBasicMaterial({map})).position.z=z
+      return map
+    }
+    const first=sign('large sign',-5)
+    sign('next sign',-9)
+    // Only the first one has to wait for room. The next one would fit, and take it again and again.
+    Object.assign(s.display,{sending:{speed:0,bytes:()=>0,shape:()=>false,picture:()=>false,travelled(){},paint:(map:T.Texture)=>map===first&&!room}})
+    for(let i=0;i<6;i++)s.mesh('house '+i).position.z=-200
+    s.scene.updateMatrixWorld()
+    s.hold.begin(0)
+    const step=()=>{s.frame();for(const order of s.orders)order.done=true}
+    for(let i=0;i<8;i++)step()
+    assert.deepEqual(s.frame().sort(),Array.from({length:6},(_,i)=>'house '+i))
+    assert.equal(s.uploaded.length,0)
+    room=true
+    for(let i=0;i<8;i++)step()
+    assert.equal(s.uploaded[0],first)
+    assert.equal(s.frame().length,8)
+  }finally{Object.assign(globalThis,{document,matchMedia})}
+})
+
+test('a sign that waited to be painted goes before nearer ones that came later',()=>{
+  const {document,matchMedia}=globalThis
+  Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>({})})},matchMedia:()=>({matches:false})})
+  try{
+    const s=setup(()=>false,()=>false,()=>undefined)
+    let room=false
+    const sign=(name:string,z:number)=>{
+      const map=drawnPicture(1024,512,()=>{})
+      s.mesh(name,new T.MeshBasicMaterial({map})).position.z=z
+      s.scene.updateMatrixWorld()
+      return map
+    }
+    Object.assign(s.display,{sending:{speed:0,bytes:()=>0,shape:()=>false,picture:()=>false,travelled(){},paint:()=>!room}})
+    const stop=sign('stop',-90)
+    s.hold.begin(0)
+    const step=()=>{s.frame();for(const order of s.orders)order.done=true}
+    for(let i=0;i<3;i++)step()
+    for(let i=0;i<6;i++){sign('nearer '+i,-80+i);step()}
+    room=true
+    for(let i=0;i<8;i++)step()
+    assert.equal(s.uploaded[0],stop)
+  }finally{Object.assign(globalThis,{document,matchMedia})}
 })
