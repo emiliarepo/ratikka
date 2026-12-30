@@ -944,8 +944,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // The people aboard are drawn together, in no place of their own.
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   // Without the normals of the shapes, whose formats differ, one shader serves them all.
-  const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
-    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
+  const plain=Object.fromEntries((['ground','water','stone','front'] as const).map(name=>
+    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone'|'front',T.MeshLambertMaterial>
+  plain.front.color.set(0x6b6d6c)
+  // The wall of a house is open where a station has its door. Without the front one would look through the house.
+  const doorways=[...halls,...components,...westRooms].flatMap(({group})=>group??[])
+  const front=(o:T.Object3D)=>within(o,...doorways)
   if(limitedMemory){
     // Not the Metro itself, whose trains move.
     const {terrain,...standing}=city.layers,roof=new T.Vector3()
@@ -964,12 +968,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       },
       standIn(o,material){
         // Facets of rock lie on the ground and get their places from their own shader.
-        if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||(material as {positionNode?:unknown}).positionNode||material.transparent||!base(o)||city.coveredFor(o))return undefined
+        if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||(material as {positionNode?:unknown}).positionNode||material.transparent||!base(o)&&!front(o)||city.coveredFor(o))return undefined
         const snow=settings.season==='winter'||settings.weather==='snow'
         plain.ground.color.set(snow?0xb4bcc4:0x6d7060)
         plain.water.color.set(0x44606e)
         plain.stone.color.set(snow?0xa9adb1:0x807d78)
-        return within(o,city.layers.terrain)?plain.ground:within(o,sky.water)?plain.water:plain.stone
+        return within(o,city.layers.terrain)?plain.ground:within(o,sky.water)?plain.water:front(o)?plain.front:plain.stone
       },
     }:undefined)
   city.hold=hold
