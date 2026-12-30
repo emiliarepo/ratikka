@@ -1,5 +1,5 @@
 import {grow,type Habit} from './grow.js'
-import {timber,type Needles} from './timber.js'
+import {timber,type Leaves,type Needles} from './timber.js'
 import {evergreenOutline,outline,profiles} from './trees.js'
 
 const linden:Habit={trunk:.0135,twig:.00019,base:.17,boughs:30,spread:[66,20],gap:[.026,.017,.0125],share:[.44,.46,.5],angle:[44,42,44],bare:[.2,.14,.1],
@@ -17,9 +17,12 @@ const spruce:Habit={trunk:.0115,twig:.0002,base:.045,boughs:92,spread:[106,46],g
   crook:[.06,.1,.12,.1],rise:[.35,-.4,-.9,-.4]}
 /** Trees that keep their needles in winter. */
 export const evergreen=(id:number)=>id===2||id===3
-const coats:Readonly<Record<number,Needles>>={
+const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
-  3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2}}
+  3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
+  0:{size:.0044,wide:.8,apart:.0062,hang:.9},1:{size:.0062,wide:.95,apart:.0068,hang:.35},7:{size:.0092,wide:1.05,apart:.0085,hang:.3},8:{size:.0068,wide:.62,apart:.0066,hang:.15},
+  9:{size:.0085,wide:.45,apart:.0085,hang:.3},10:{size:.0088,wide:.24,apart:.0055,hang:1.2},11:{size:.0092,wide:.6,apart:.0085,hang:.4},
+  12:{size:.0052,wide:.8,apart:.0058,hang:.9},13:{size:.0074,wide:.95,apart:.0074,hang:.35},14:{size:.0105,wide:1.05,apart:.0088,hang:.3},15:{size:.0078,wide:.62,apart:.007,hang:.15}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
 const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
   ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
