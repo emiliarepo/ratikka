@@ -147,6 +147,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // for it in the pigment of both the fitted hair and the loose ends.
   const dye=ink(look.hairInk)
   const silver:Ink=[dye[0]*.37,dye[1]*.41,dye[2]*.47]
+  const pale=ease((skin[0]-.36)/.27),transmission=pale*(1-ease((look.age-32)/27))
   const hair=look.hairLeft===1?dye:blend(silver,ink(look.hairBase),look.hairLeft)
   const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
@@ -329,10 +330,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const pale=ease((skin[0]-.36)/.27)
     const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.66*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
-    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale)),1-.38*line)
+    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
@@ -349,7 +349,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.55-.19*child)*nostril-
-      (.318*old)*fold-.225*old*hollow-(.083+.14*old)*grown*corners-.12*grown*philtrum
+      (.318*old)*fold-.225*old*hollow-(.083+.14*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
@@ -365,7 +365,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const plane=bump(a,.0105,.005)*bump(y,.096,.018)
       const underside=bump(y,.072+13*a*a,.0047)*bump(a,0,.013)
       const tip=bump(y,.081,.0065)*bump(a,0,.009)
-      paint=shade(paint,1+grown*(.108*bridge-.129*plane-.14*underside+.12*tip))
+      paint=shade(paint,1+grown*(.108*bridge-.129*plane-.14*underside*(1-.5*transmission)+.12*tip))
       const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
       const arc=.26+.74*Math.min(1,(a/.0255)**2.4)
       const lift=Math.max(mouth*arc*ease((.046-a)/.021),.38*part,.38*cheeks*ease((.069-a)/.023)*ease((.107-y)/.019))
@@ -935,7 +935,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     return point
   },true))
 
-  const result=clay.form(skin[0])
+  const result=clay.form(skin[0],transmission)
   // A brow and the roots of a beard lie on skin triangles. Keep
   // their own response to light, including the silver in a grey beard.
   for(const i of fibres)result.position[i*4+3]*=-1

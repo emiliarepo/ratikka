@@ -90,7 +90,7 @@ export interface Fit {
 
 export interface Form {
   fit?:Fit
-  /** Shares of `UNIT` metres. On close skin the last component holds the base red in the same units, negated under facial hair. */
+  /** Shares of `UNIT` metres. On close skin the last component holds the base red and skin transmission, negated under facial hair. */
   position:Int16Array
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */
@@ -197,7 +197,10 @@ export class Clay {
       else this.face(m,a,b)
     }
   }
-  form(complexion=0):Form{
+  form(complexion=0,transmission=0):Form{
+    // Nine bits of linear pigment and four bits for the amount of
+    // warm light returned by thin skin. Leave the sign for facial hair.
+    const pigment=Math.round(complexion*512)*16+Math.round(transmission*15)
     const {points:n,corners}=this
     sum.fill(0,0,n*3)
     for(let i=0;i<corners;i+=3){
@@ -223,7 +226,7 @@ export class Clay {
         position[i*4+j]=Math.round(at[i*3+j]*UNIT)
         color[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,paint[i*3+j])))*255)
       }
-      if(complexion&&kinds[i]===stuffs.skin)position[i*4+3]=Math.round(complexion*UNIT)
+      if(complexion&&kinds[i]===stuffs.skin)position[i*4+3]=pigment
       color[i*4+3]=kinds[i]
       skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
     }

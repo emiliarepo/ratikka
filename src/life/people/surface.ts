@@ -12,7 +12,7 @@ export const fine=()=>!initialLevel.compact
 
 /** Where a point is on the body at rest, and how sharply it is bent there, or minus the base red on close skin. Folds keep their place as the body moves. */
 export const rest=varyingProperty('vec4','personRest')
-/** The material and a seed for fabric folds. Skin is zero, down to −¼ under facial hair. */
+/** The material and a seed for fabric folds. Skin ranges from −¼ under facial hair to +¼ on the most translucent skin. */
 export const kind=varyingProperty('vec2','personKind')
 
 /** Tilt the surface by how a height in metres changes along the body at rest and across the strands of hair.
@@ -117,12 +117,17 @@ export function surface(){
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  // Under the nose and around the lips, light comes through the soft
+  // tissue from either side. Use the rest pose so it follows the smile.
+  const mouth=close?smoothstep(1.51,1.53,at.y).mul(smoothstep(1.555,1.58,at.y).oneMinus())
+    .mul(smoothstep(.021,.046,abs(at.x)).oneMinus()).mul(smoothstep(.073,.104,at.z.negate())):undefined
+  const warmth=close?stuff.mul(4).clamp(0,1).mul(skin).toVar():undefined
   return {
     tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
     roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,warmth,mouth,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

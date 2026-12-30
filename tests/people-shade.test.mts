@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor} from '../web/life/people/flesh.js'
+import {lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -99,6 +99,15 @@ test('an open sky preserves the order of light and dark planes on the same cheek
   }
   assert.equal(valueOf(skinRed(undefined,float(.31)))[0],.31)
   assert.equal(valueOf(skinRed(float(0),float(.31)))[0],.31)
+})
+
+test('thin skin returns warmer light around the mouth and lets direct sun through',()=>{
+  const shade=(warm:number,mouth:number)=>valueOf(warmShade(float(.7),float(warm),float(mouth)))
+  assert.deepEqual(shade(0,1),[.7,.7,.7])
+  const [r,g,b]=shade(1,0),lip=shade(1,1)
+  assert.ok(r>g&&g>b&&lip[0]>r&&lip[1]>g&&lip[2]>b&&lip[0]<1)
+  const divisor=(w:number)=>valueOf(sunDivisor(float(1),float(.62),float(3),true,float(w)))[0]
+  assert.ok(divisor(0)>divisor(1)&&divisor(1)>1)
 })
 
 test('the edge of a beard keeps the pigment between beard and cheek',()=>{

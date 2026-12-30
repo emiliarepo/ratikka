@@ -7,7 +7,7 @@ import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {complexion?:Node<'float'>;bare?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -44,6 +44,13 @@ export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>,
   return mix(float(1),above.mul(.37).add(.65).add(bounce),skin.mul(smoothstep(.22,.54,fill)))
 }
 
+// Light passing through a cheek travels further in red than blue.
+// The upper lip receives some of that light from both sides.
+export function warmShade(plane:Node<'float'>,warmth:Node<'float'>,mouth:Node<'float'>){
+  const lost=max(plane.oneMinus(),0).mul(warmth)
+  return vec3(.51,.21,.08).add(mouth.mul(vec3(.25,.32,.38))).mul(lost).add(plane)
+}
+
 // Use the same plateau for the cheek, neck, ears and hands, including
 // the parts turned away from the sun. The lower ramp leaves dim
 // interiors and the weak light of the sky at night alone.
@@ -53,9 +60,10 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
 
 // Pale cheeks lose their shape first in full sun. Leave the light
 // from the sky, lamps and weak sun unchanged.
-export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean){
+export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean,warmth?:Node<'float'>){
   const roll=close?smoothstep(.35,.68,red).mul(.11).add(.42):float(.42)
-  return skin.mul(max(green.sub(1),0)).mul(roll).add(1)
+  const strength=warmth?roll.mul(warmth.mul(-.53).add(1)):roll
+  return skin.mul(max(green.sub(1),0)).mul(strength).add(1)
 }
 
 /** A street lamp also lights the underside of a cheek through the
@@ -77,7 +85,8 @@ export class FleshLight extends ShapedSheen {
       if(initialLevel.deep){
         const fill=light.indirectDiffuse.g.div(max(diffuseColor.g,.018)).toVar()
         const plane=skyPlane(of.complexion&&of.bare?of.skin.mul(of.bare).mul(smoothstep(.01,.04,of.complexion)):of.skin,normalWorldGeometry.y,fill,red)
-        light.indirectDiffuse.mulAssign(skyFill(of.skin,red,light.indirectDiffuse.g).mul(plane))
+        const tint=of.warmth&&of.mouth?warmShade(plane,of.warmth,of.mouth):vec3(plane)
+        light.indirectDiffuse.mulAssign(tint.mul(skyFill(of.skin,red,light.indirectDiffuse.g)))
       }
       light.indirectDiffuse.mulAssign(sky)
       light.indirectSpecular.mulAssign(sheen)
@@ -95,7 +104,7 @@ export class FleshLight extends ShapedSheen {
     // The local lamps already roll off together in lampPool. Applying
     // the sun curve to each of them too left the face dark at night.
     const lamp=portrait&&input.lightNode instanceof LightsNode
-    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close)).toVar():direct
+    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close,this.of.warmth)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.

@@ -80,22 +80,22 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       hair==='short'?front*(10*bump(a*dir,-.32,.81)-4*split)*bump(v,.53,.34):0
     const behind=taper?back*(1.9+1.6*top):back*2.4+shortBack*5.2*bump(h,87,18)
     const clipped=taper?ease((r-.76)/.55)*ease((176-h)/62):0
-    // Clipped hair ends flush against the skin. Draw the final 25 mm
+    // Clipped hair ends flush against the skin. Draw the final 45 mm
     // inward behind the ear, where the head narrows into the neck.
-    const napeFade=taper?back*ease((hem+25-h)/25):0
-    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade
+    const napeFade=taper?back*ease((hem+45-h)/45):0
+    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+.061*around-.115*napeFade),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+.061*around-.115*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
     const short=fade?.24*(1-top):thin?.56*top:0
-    const blendAtEdge=Math.min(.94,short+.32*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const blendAtEdge=Math.min(.94,short+.46*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
     const along=.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.48*napeFade)
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
   }))
   clay.sheet(rows,!bald)
@@ -266,14 +266,14 @@ export function growBeard(clay:Clay,look:Look,roots:Whisker[],colour:Ink){
       const drift=(lip?side*.87:-.32*nx)+across*.47
       // The short hairs catch more direct sun than the skin between them.
       // Keep pale tips close to the jaw colour instead of bright streaks.
-      const shadeAtRoot=(.72+.13*random())*(1-.18*ease(paint[0]/.35)),start=.002+.008*random()
+      const shadeAtRoot=(.72+.13*random())*(1-.35*ease(paint[0]/.35)),start=.002+.008*random()
       const fibre=blend(paint,colour,shaved?.04:.04+.09*coverage)
       const height=length*(lip?.35:.23+.15*random())
       const vertex=(t:number,s:number)=>{
         const travel=drift*length*t+width*s
         const rise=t*height+.00026
         const point:XYZ=[x+rise*nx-travel*nz,y-t*length,z+rise*nz+travel*nx]
-        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.61:.18)
+        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.69:.29)
         return clay.comb(v,[nx-s*.21*nz,-.24+.29*across,nz+s*.21*nx])
       }
       clay.face(vertex(0,-1),vertex(0,1),vertex(1,0))

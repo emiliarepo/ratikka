@@ -562,10 +562,10 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
   for(const id of [29,52,170,207]){
     const look=lookOf(id,'summer',{proportions:true})
     const {position,color,skin}=sculpt(model,{...look,top:'tee',bare:true,gloves:undefined})!
-    const red=Math.round(ink(look.skin)[0]*UNIT),seen=new Set<number>()
+    const red=Math.round(ink(look.skin)[0]*512),seen=new Set<number>()
     for(let i=0;i<position.length;i+=4){
       const exposed=color[i+3]===stuffs.skin
-      assert.equal(Math.abs(position[i+3]),exposed?red:0)
+      assert.equal(Math.abs(position[i+3])>>4,exposed?red:0)
       if(!exposed)continue
       seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }

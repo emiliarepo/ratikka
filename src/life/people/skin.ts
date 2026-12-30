@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -59,10 +59,12 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // same channel, independent of the colour of the lip or crease.
       // Decode the sign before interpolation. Mixing pigment down to
       // zero would draw a bright line around a beard.
-      const close=initialLevel.deep&&!smallCrowd(),tone=vertex.w.abs()
-      rest.assign(vec4(q.xyz,close?select(tone.greaterThan(0),tone.div(-UNIT),bend):bend))
+      const close=initialLevel.deep&&!smallCrowd()
+      const pigment=vertex.w.abs().div(16).toVar(),tone=floor(pigment)
+      rest.assign(vec4(q.xyz,close?select(tone.greaterThan(0),tone.div(-512),bend):bend))
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
-      kind.assign(vec2(close?stuff.sub(step(1,vertex.w.negate()).mul(.25)):stuff,fract(at.w.mul(991)).mul(29)))
+      const material=close?select(vertex.w.lessThan(0),float(-.25),stuff.add(fract(pigment).mul(4/15))):stuff
+      kind.assign(vec2(material,fract(at.w.mul(991)).mul(29)))
       strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
     }
     return at.xyz.add(at.w.mul(turn(posed)))
