@@ -225,6 +225,24 @@ def test_a_trail_under_a_bridge_keeps_its_survey_without_a_second_exit_or_steep_
     assert at(h, 1, 0) == pytest.approx(6.+rise, abs=.1)
 
 
+@pytest.mark.parametrize('joined', [True, False])
+def test_a_path_turning_out_from_under_a_bridge_meets_the_lower_road(lay, joined):
+    ground = np.where(abs(AXIS) < 5, 11., 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1', width='12')
+    path = way('path', [(-3, -21.7), (1, -17.7), (1, 0), (1, 4), (44, 4)], highway='footway', width='1.5')
+    continuation = way('next', [(-3, -21.7), (-3, -36)], highway='footway')
+    road = way('road', [(-44, 0), (1 if joined else 2, 0), (44, 0)], highway='unclassified')
+    h, _ = lay(ground, bridge, path, continuation, road)
+    if joined:
+        assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+        assert h[R-31:R-22, R-3] == pytest.approx(6., abs=.1)
+        # Both triangles of every cell across the diagonal must be low.
+        for i in range(4):
+            assert h[R-22+i:R-19+i, R-3+i:R-1+i] == pytest.approx(6., abs=.1)
+    else:
+        assert at(h, 1, -12) > 10.
+
+
 def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):
     # The survey shows an old plateau here. The streets on both sides now run 3 m lower.
     strip = np.where(((AXIS == 0) | (AXIS == 1))[:, None], 9., np.full(len(AXIS), 6.))
