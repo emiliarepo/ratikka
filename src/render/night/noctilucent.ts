@@ -34,7 +34,7 @@ export const silverClouds=(d:V3,sun:V3,age:F,seed:F)=>Fn(()=>{
       const wave=dot(p.add(warp.mul(60)),vec2(Math.cos(1.05),Math.sin(1.05))).div(8.2).mul(Math.PI*2),where=smoothstep(.46,.62,rough(q.div(62).add(77)))
       const ripple=pow(sin(wave.add(rough(p.div(19)).mul(6.5))).mul(.5).add(.5),1.7).mul(where)
       // Now and then a bright front crosses them all.
-      const front=exp(pow(abs(rough(turned(q,-.5).div(vec2(260,90)).add(5)).sub(.5)).mul(30),2).negate()).mul(.55)
+      const front=exp(rough(turned(q,-.5).div(vec2(260,90)).add(5)).sub(.5).mul(30).pow2().negate()).mul(.55)
       const whole=drawn.mul(.3).add(fine.mul(drawn.mul(.8).add(.12)).mul(.9)).add(ripple.mul(.55).mul(drawn.mul(.6).add(.4))).add(front.mul(fine.mul(.6).add(.4))).mul(field)
       // Ice this fine throws the light on ahead, so it is brightest over the place where the sun is.
       const ahead=dot(d,sun).mul(.5).add(.5),shine=pow(ahead,3).mul(1.5).add(.35),clear=exp(vec3(.035,.06,.11).negate().div(d.y.add(.03))).mul(1.25)
