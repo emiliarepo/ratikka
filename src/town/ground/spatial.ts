@@ -65,6 +65,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   /** The same as the city has it, to make the picture again. */
   edges?:Uint8Array<ArrayBuffer>
   buildings:Building[]
+  emptyBays?:ReadonlySet<string>
   props:Prop[]
   kerbParking?:boolean
   plants:Plant[]
@@ -668,6 +669,7 @@ class TileMap extends Map<string,Tile> {
 }
 
 export class Ground{
+  declare parking?:{empty(tile:Tile):ReadonlySet<string>|undefined}
   meta:GroundMeta
   tiles:Map<string,Tile>=new TileMap()
   levels:Levels

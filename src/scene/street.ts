@@ -274,15 +274,33 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
   for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
-  const parked=level===0?parkedCars(tile,shade):null
-  shade.add(root,contact,'contact shade')
-  if(parked){
-    // The street lets go of its parts itself, and asks each of them.
-    parked.userData.dispose=parked.dispose
-    root.add(parked)
-    root.userData.approach=parked.approach
-    root.userData.parked=parked.standing
-  }
+  if(level===0&&tile.props.some(p=>p[0]==='parked_car')){
+    // Traffic may arrive after the street. Rebuild the shared contact shade
+    // only when the set of occupied bays changes, keeping the lamp footprints.
+    const lamps={p:shade.p.slice(),c:shade.c.slice(),i:shade.i.slice()}
+    let empty=tile.emptyBays,parked=parkedCars(tile,shade),shadow=shade.add(root,contact,'contact shade')
+    function install(){
+      if(parked){
+        parked.userData.dispose=parked.dispose
+        root.add(parked)
+      }
+      root.userData.parked=parked?.standing
+    }
+    install()
+    root.userData.parking=true
+    root.userData.approach=(...args:Parameters<NonNullable<typeof parked>['approach']>)=>{
+      if(empty!==tile.emptyBays){
+        empty=tile.emptyBays
+        parked?.removeFromParent();parked?.dispose()
+        shadow?.removeFromParent();shadow?.userData.dispose()
+        shade.p=lamps.p.slice();shade.c=lamps.c.slice();shade.i=lamps.i.slice()
+        parked=parkedCars(tile,shade)
+        shadow=shade.add(root,contact,'contact shade')
+        install()
+      }
+      parked?.approach(...args)
+    }
+  }else shade.add(root,contact,'contact shade')
   yield
   const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
   hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
