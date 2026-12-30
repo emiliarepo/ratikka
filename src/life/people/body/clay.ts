@@ -79,6 +79,8 @@ export const UNIT=8192
 export interface Fit {
   /** Height of the front of the thigh above its bone when seated. */
   lap:number
+  /** Centre of the backpack strap on the chest, relative to the hips. */
+  strap?:XYZ
   /** Pivot for the arc that the two irises follow, behind the chin. */
   eyePivot:number
   /** Travel down and out over the cornea at a full blink. */

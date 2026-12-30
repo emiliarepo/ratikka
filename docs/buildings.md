@@ -33,6 +33,8 @@ Cuts that fall between centimetres go into the optional `cuts` field, which only
 
 [`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
 
+The survey was thinned out, and sometimes a corner of a long wall ended up at the setback behind it. The triangles that hang from that corner lean, and their windows with them. [`upright.ts`](../src/town/buildings/upright.ts) puts them into the plane of the wall beside them or above their foot before a house is drawn, near and far, and closes the gap with a level ledge. Row numbers stay, so `cuts` still fit. A face with a neighbour in its own plane, as in a mansard, is left alone, and a foot may move only where the outline of the house allows it. A house with a station doorway keeps the survey nearby, because the doorway was fitted to it. `node qa/leaning_fronts.mjs CITY [LIVE]` lists what still leans, along the trams first. On the map of 3.11.0 what `slant` measures fell by half. The rest are mostly walls whose foot and eaves turn at different corners, which needs the unthinned survey.
+
 `python qa/facades.py --audit` checks ownership, winding and coverage. About 379 tiny slivers collapse when the cuts are rounded to Float32. That is a known precision limit.
 
 ## Walls that meet the ground

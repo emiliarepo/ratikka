@@ -285,3 +285,32 @@ test('wet pavement can mirror a facing shop in place of a more distant street la
   assert(chosen.some(([lamp])=>lamp[8]===front[8]))
   assert(!chosen.some(([lamp])=>lamp[8]===back[8]))
 })
+
+test('a dense square evicts the earliest weakest lamp on ties and keeps exact beam and mirror order across frames',()=>{
+  const lamps=new Lamplight()
+  lamps.wet.value=1
+  lamps.begin(eye)
+  // Fill one square with 16 identical-strength lamps so tie-breaking must replace slot 0 first, then slot 1, then slot 2.
+  for(let i=0;i<16;i++)lamps.add(4,8,4,15,50,1,1,1,1)
+  // Equal strength must not replace any existing entry.
+  lamps.add(4,8,4,15,50,1,1,1,1)
+  // Strictly stronger lamps must replace slots 0, 1, 2 in order.
+  lamps.add(4,8,4,15,80,1,1,1,1)
+  lamps.add(4,8,4,15,90,1,1,1,1)
+  lamps.add(4,8,4,15,100,1,1,1,1)
+  // A lamp beyond mirror range (130 m) is skipped from mirrors, while one at 120 m is mirrored.
+  lamps.add(0,8,135,15,120,1,1,1,1)
+  lamps.add(0,8,120,15,120,1,1,1,1)
+  assert.equal(lamps.end(),true)
+  const ids=listed(lamps,square(4,4))
+  assert.deepEqual(ids.slice(0,5),[17,18,19,3,4])
+  assert.ok(!ids.includes(16),'equal strength must not evict')
+  const mir=listed(lamps,direction(0))
+  assert.ok(mir.includes(21)&&!mir.includes(20),'130 m mirror cutoff preserved')
+  // A second frame with fewer lamps must not retain any stale cell from the first frame.
+  lamps.begin(eye)
+  lamps.add(40,8,40,15,120,1,1,1,0)
+  assert.equal(lamps.end(),true)
+  assert.deepEqual(listed(lamps,square(4,4)),[])
+  assert.deepEqual(listed(lamps,square(40,40)),[0])
+})
