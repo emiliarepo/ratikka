@@ -73,21 +73,21 @@ const allow=(text:string)=>/enable f16;/.test(text)?text:text+'\nenable f16;'
 writer._getWGSLVertexCode=function(text){
   const names=halves(this)
   if(names.length)text={...text,directives:allow(text.directives)}
-  for(const name of names){
-    const own=new RegExp(`\\bvaryings\\.${name}\\b`,'g')
+  for(const [i,name] of names.entries()){
+    const full='_f'+i,own=new RegExp(`\\bvaryings\\.${name}\\b`,'g')
     text.varyings=text.varyings.replace(new RegExp(`\\b${name} : vec3<f32>`),`${name} : vec3<f16>`)
-    text.vars+=`\nvar<private> full_${name} : vec3<f32>;`
-    text.codes=text.codes.replace(own,'full_'+name)
-    text.flow=`${text.flow.replace(own,'full_'+name)}\n\tvaryings.${name} = vec3<f16>( full_${name} );`
+    text.vars+=`\nvar<private> ${full} : vec3<f32>;`
+    text.codes=text.codes.replace(own,full)
+    text.flow=`${text.flow.replace(own,full)}\n\tvaryings.${name} = vec3<f16>( ${full} );`
   }
   return _getWGSLVertexCode.call(this,text)
 }
 writer._getWGSLFragmentCode=function(text){
   const names=halves(this)
   if(names.length)text={...text,directives:allow(text.directives)}
-  for(const name of names){
-    text.varyings=text.varyings.replace(new RegExp(`\\b${name} : vec3<f32>`),`half_${name} : vec3<f16>`)
-    text.flow=`let ${name} = vec3<f32>( half_${name} );\n\t${text.flow}`
+  for(const [i,name] of names.entries()){
+    text.varyings=text.varyings.replace(new RegExp(`\\b${name} : vec3<f32>`),`_h${i} : vec3<f16>`)
+    text.flow=`let ${name} = vec3<f32>( _h${i} );\n\t${text.flow}`
   }
   return _getWGSLFragmentCode.call(this,text)
 }

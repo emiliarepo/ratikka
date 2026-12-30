@@ -57,8 +57,8 @@ test('colours and directions travel in half precision, and are whole again in th
   const {code}=await handed(copies(new T.MeshLambertMaterial())),pixels=last
   for(const name of ['vInstanceColor','v_normalViewGeometry']){
     assert.match(code,new RegExp(`\\b${name} : vec3<f16>`))
-    assert.match(code,new RegExp(`varyings\\.${name} = vec3<f16>\\( full_${name} \\);`))
-    assert.match(pixels,new RegExp(`let ${name} = vec3<f32>\\( half_${name} \\);`))
+    assert.match(code,new RegExp(`varyings\\.${name} = vec3<f16>\\( _f\\d \\);`))
+    assert.match(pixels,new RegExp(`let ${name} = vec3<f32>\\( _h\\d \\);`))
   }
   assert.match(code,/v_positionView : vec3<f32>/)
   for(const text of [code,pixels])assert.match(text,/^enable f16;$/m)
