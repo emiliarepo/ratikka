@@ -62,8 +62,8 @@ export const piping=(edge:F,along:F,pixel:F)=>Fn(()=>{
 })()
 /** The same for smooth leather cloth, with its fine grain and the creases of use. */
 export const leather=(at:V2,pixel:F,creased=.1)=>{
-  const near=one.sub(smoothstep(.0009,.0026,pixel)),crease=smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5)))
-  return grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14)).sub(crease.mul(creased)).add(1)
+  const near=one.sub(smoothstep(.0009,.0026,pixel)),even=grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14))
+  return creased?even.sub(smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5))).mul(creased)).add(1):even.add(1)
 }
 /** A seam `inset` metres from the round edge of a pad, drawn into the leather, with a row of stitches beside it. */
 export const stitched=(edge:F,along:F,inset:number,pixel:F)=>Fn(()=>{
