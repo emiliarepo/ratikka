@@ -5,7 +5,8 @@ import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
 import type {FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
-import {ageOf,moulded,quarry,type Fitter} from './units.js'
+import {moulded,quarry,type Fitter} from './units.js'
+import {ageOf} from './sashes.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -219,7 +220,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
 
 // Cut the casing back to a zinc sill where the wall cannot take a full surround.
 // The doors and shopfronts have their own thresholds and glazing.
-export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number},free:boolean)=>boolean){
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number;office:boolean},free:boolean)=>boolean){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -246,7 +247,7 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
         bottom-h*.07<reserved||h>painted.storey*.87)continue
       if(!wall.covers(left-.06,right+.06,bottom-.055,bottom+.01))continue
       const {x,z}=at
-      if(surrounds&&(own||!modelled)&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
+      if(surrounds&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
         wall.covers(left-w*.09,right+w*.09,bottom-h*.065,top+h*.061)){
         frame(surrounds,x,z,wall.dx,wall.dz)(0,bottom,0,w,h,.235,0xbfb8ab)
       }else if(!own)frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)

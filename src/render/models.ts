@@ -73,12 +73,15 @@ export type Least='high'|'ultra'
 export const modelled=(least:Least='ultra')=>initialLevel.models>=(least==='high'?1:2)
 
 const files=new Map<string,Promise<ArrayBuffer>>(),models=new Map<string,Promise<Model|undefined>>(),there=new Map<string,Model>()
-let begin=()=>{}
-const begun=new Promise<void>(done=>{begin=done})
+let near=()=>{},begin=()=>{}
+const nearing=new Promise<void>(done=>{near=done}),begun=new Promise<void>(done=>{begin=done})
 let riding=false,coming=0
+/** A ride is being made ready behind its cover. What comes `first` uses that time, or the player would see it change. */
+export function rideNears(){near()}
 /** A ride is on the screen, so models no longer hold up its start. */
 export function rideBegun(){
   riding=true
+  near()
   begin()
 }
 /** Whether models that the ride asked for are still on their way. */
@@ -89,15 +92,27 @@ async function fetched(name:string,first:boolean){
   if(!answer.ok||!answer.body)throw Error(`No model ${name} (${answer.status})`)
   return new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
+/** Run steps behind the cover, where no frame waits for them. */
+async function behindCover<T>(steps:Steps<T>){
+  for(let end=performance.now()+12;;){
+    const step=steps.next()
+    if(step.done)return step.value
+    if(step.value!=='wait'&&performance.now()<end)continue
+    await new Promise(resolve=>setTimeout(resolve,0))
+    end=performance.now()+12
+  }
+}
 /** Run steps in the frames of the ride, among everything else that is built there. What comes `first` goes before the other models. */
-const during=<T>(steps:()=>Steps<T>,first=false)=>new Promise<T>((done,fail)=>{
+const during=<T>(steps:()=>Steps<T>,first=false)=>first&&!riding?behindCover(steps()):new Promise<T>((done,fail)=>{
   works.add(function*(){
     try{done(yield* steps())}catch(error){fail(error instanceof Error?error:Error(String(error)))}
   },first?10:20)
 })
 
-/** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it. */
+/** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it.
+ * Before the ride the cover stays until all is drawn, so there is nothing to do. */
 export async function readied(made:Object3D,first=false){
+  if(!riding)return
   coming++
   try{await during(function*(){if(works.prepare)yield* works.prepare(made)},first)}finally{coming--}
 }
@@ -108,7 +123,7 @@ export function model(name:string,least?:Least,first=false):Promise<Model|undefi
   let own=models.get(name)
   if(!own){
     coming++
-    own=begun.then(()=>{
+    own=(first?nearing:begun).then(()=>{
       const file=files.get(name)??fetched(name,first)
       files.set(name,file)
       return file

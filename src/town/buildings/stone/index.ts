@@ -226,7 +226,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       }else if(!oriel&&j===1&&early)box(0,head+.14,2*r+.37,.11,.21,trim)
     }
   }
-  if(!near||!ground||!admitted[0]||b.ratu===360||cap>y0||style===3||style===2||count<2)return
+  // The street floor has windows with models too, or a real shop front.
+  if(modelled()||!near||!ground||!admitted[0]||b.ratu===360||cap>y0||style===3||style===2||count<2)return
   const entry=i===Math.floor(count*.51),r=w*(entry?.32:.417)
   const sill=y0+h*(entry?.012:.103),head=y0+h*.85,stop=palace?head-h*.175:head
   if(!entry)band(y0+.05*h,.105*h,.143,granite)

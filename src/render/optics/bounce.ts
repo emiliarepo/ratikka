@@ -24,6 +24,8 @@ const CALM=28,HASTY=10
 const REST=4
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
 const LOOKS=12,GROW=10
+/** Settled pictures after which the eye has seen enough of a new place to begin a ride there. */
+const SEEN=3
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
 /** Places of the picture that it measures on a clear day. */
@@ -282,7 +284,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
     if(!fine)filled[0]=false
     if(!share){filled=[false,false];grown=0;waiting=false;show();return}
-    const {position}=camera,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
+    const {position}=camera,{unseen}=display,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
     // The maps end 384 m away. Beyond half of that they are of no use at the new place.
     if(far>190)placed=false
@@ -295,8 +297,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       hasty=Math.max(hasty,TURNS[1]*4)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
-    waiting=!placed
-    if(!placed){filled=[false,false];grown=0;show();return}
+    if(!placed){filled=[false,false];grown=0;waiting=true;show();return}
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
@@ -313,16 +314,19 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     hasty--
     picture++
     const early=looks[1]>0||!filled[1]
-    follow(1,position)
+    /** Behind the cover all looks fit into one picture. */
+    const look=(k:number)=>{do follow(k,position);while(unseen&&looks[k])}
+    look(1)
     // One grid at a time has all of its points look around.
-    const settled=!early&&!looks[1]
-    if(fine&&settled)follow(0,position)
+    const settled=unseen||!early&&!looks[1]
+    if(fine&&settled)look(0)
     surroundings!.fine.value=fine?1:0
-    grown=!settled||fine&&looks[0]?0:Math.min(1,grown+1/GROW)
+    grown=!settled||fine&&looks[0]?0:unseen?1:Math.min(1,grown+1/GROW)
     show()
     const now=performance.now()
     // Right after a jump the light still settles, and the eye with it.
     since=grown<1?0:since+1
+    waiting=since<SEEN
     pace.value=since<40?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
     then=now
     eyeAt.value.copy(position)

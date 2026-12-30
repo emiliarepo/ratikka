@@ -41,6 +41,7 @@ RIDES = {
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
+    'drive-dusk': drive('12-0', 120, 19.1, 'clear', 'autumn'),
     'drive-rain-night': drive('12-0', 234, 22.8, 'rain', 'autumn'),
     'drive-snow': drive('12-1', 1400, 12, 'snow', 'winter'),
     'saloon-rain': drive('12-0', 700, 21.5, 'rain', 'autumn', 'saloon'),
@@ -159,8 +160,11 @@ START = """async ([v,quality])=>{
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return (window.rideFilm?.()??s.display.domElement).toDataURL('image/jpeg',.93).split(',')[1]
   }
-  // Models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
-  const long=path?3000:20
+  // The cover of the game lifts here, so a ride shows whatever still changes then.
+  const {COMPUTER,untilWhole}=await import('/render/whole.js')
+  await untilWhole(s.display,()=>{s.frame(0,{})},s.display.gathers?COMPUTER:undefined)
+  // For a flight models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
+  const long=path?3000:0
   let waited=0
   for(;waited<long&&(waited<70||s.city.changingStreets);waited++){
     s.frame(path?1e-3:1/60,{})
