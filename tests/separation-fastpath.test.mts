@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {routesFrom,type Point} from '../web/core/route.js'
 import {bodySections,DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {dutyDistance,Separation,type RoadTram,type TrafficEntry} from '../web/travel/separation.js'
+import {RunningChart} from '../web/travel/service.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {docking,shiftAt} from '../web/vehicles/commuter/coupling.js'
@@ -268,4 +269,51 @@ test('Session.dress cache follows changed run.number and entry.number',()=>{
   const third=g.dress(entry)
   assert.equal(third.stock,'valmet')
   assert.equal(third.number,73)
+})
+
+test('RunningChart.sampleInto hint matches fresh sampling bit-for-bit across MARK boundaries, layovers and backward seeks',()=>{
+  const {table}=buildNetwork()
+  const chart=table.charts['I-0']
+  const run=table.runs['I-0'][0][0]
+  const start=run.arrive[0],end=run.depart[run.depart.length-1]
+  // Advance forward at 60 Hz across every MARK block, then seek backward, jump forward, and step again.
+  const times:number[]=[]
+  for(let t=start-1;t<=end+1;t+=1/60)times.push(t)
+  for(let t=end;t>=start;t-=3.7)times.push(t)
+  for(let t=start;t<=end;t+=17.3)times.push(t)
+  // Also hit exact leg departure/arrival timestamps.
+  for(let k=0;k<run.arrive.length;k++){
+    times.push(run.arrive[k],run.depart[k],run.depart[k]+1e-6,run.arrive[k]-1e-6)
+  }
+  const freshChart=new RunningChart(chart.route)
+  const out={s:0,speed:0,acceleration:0,doors:0,doorSide:1 as 1|-1,stop:-1,until:0,active:true}
+  for(const t of times){
+    chart.sampleInto(run,t,out)
+    // Compare against an unhinted chart whose WeakMap never caches across calls (fresh object wrapper).
+    const ref=freshChart.sample({...run},t)
+    for(const k of ['s','speed','acceleration','doors','doorSide','stop','until','active'] as const){
+      assert.ok(Object.is(out[k],ref[k]),`t=${t} ${k}: ${out[k]} vs ${ref[k]}`)
+    }
+  }
+})
+
+test('createClearance numeric sweep cache stays exact across >512-entry FIFO eviction',()=>{
+  const {routes}=buildNetwork()
+  const clearance=createClearance(routes,x54Lengths,bodySections,overlaps,a=>a.p)
+  const r6=routes['6-0']
+  const p=r6.pose(500)
+  const actor={p:{x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:2,w:1},prev:{x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:2,w:1},speed:0}
+  clearance.refresh([actor])
+  const first=clearance.room({key:'6-0',uid:'u1',s:470,speed:5,stock:'x54',flip:false})
+  // Flood >512 distinct (route, stock, flip, span) sweep blocks to force FIFO eviction & compaction.
+  const stocks=['x54','x34','valmet',undefined] as const
+  for(let k=0;k<600;k++){
+    const key=k%2?'6-0':'12-0'
+    const s=40+(k%75)*10
+    const stock=stocks[(k>>1)%stocks.length]
+    clearance.room({key,uid:'flood-'+k,s,speed:0,stock,flip:Boolean((k>>3)&1)})
+  }
+  const after=clearance.room({key:'6-0',uid:'u1',s:470,speed:5,stock:'x54',flip:false})
+  assert.ok(Number.isFinite(first)&&first<30)
+  assert.ok(Object.is(first,after),`room changed after eviction: ${first} vs ${after}`)
 })
