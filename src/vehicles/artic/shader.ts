@@ -2,7 +2,7 @@ import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
 import {ceiling,heater,moulded,moulding,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
@@ -185,10 +185,18 @@ const coachLight=Fn(()=>{
   const night=modelled()?mix(1.09,LIT,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
   return vec3(.6,.79,1).mul(sky).add(LAMPS.mul(tube).mul(night))
 })
+/** Where a point of a seat lies on its cover, in metres: across the seat and along the cloth. A face takes the cloth by the way it looks.
+ * With one way for all, the grain of the others is drawn out into lines, as in wood. */
+const laid=(near:Node<'float'>)=>{
+  // A phone hands on no normal of the shape. It draws flat facets, so theirs will do.
+  const n=(initialLevel.compact?cross(dFdx(place),dFdy(place)):vec3(normalLocal)).toVar(),long=dot(n,n)
+  // The cloth goes over the edges of a seat. Where height and depth cancel out, it takes their difference.
+  return select(n.x.mul(n.x).greaterThan(long.mul(.52)),vec2(place.z,place.y),vec2(near,place.y.add(place.z.mul(select(n.y.mul(n.z).greaterThan(long.mul(.3)),-1,1)))))
+}
 /** The leather of the seats: its grain and creases, its seams, and the stitches beside them. */
 const hide=Fn(()=>{
   const p=place,aside=abs(p.x).toVar(),inner=abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))).toVar(),near=select(inner,aside.sub(row.x),aside.sub(row.y)).toVar()
-  const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),half=select(inner,places[0][1],places[1][1])
+  const sewn=laid(near).toVar(),half=select(inner,places[0][1],places[1][1])
   const back=near.div(one.sub(p.y.sub(TAPER.from).div(TAPER.to-TAPER.from).clamp(0,1).mul(TAPER.by)))
   // One more seam runs across the back below the shoulders.
   const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
@@ -196,10 +204,10 @@ const hide=Fn(()=>{
   // It is new and smooth, with a grain that only shows from close by.
   return mix(1,leather(sewn,pixel,.012),.35).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
 })
-/** The woven covers of the X34 and the Valmet: their shade, and their colour with the red lines on it. The red parts of the X34 are smooth. */
+/** The woven covers of the X34 and the Valmet: their shade, and their colour with the red lines on it. */
 const woven=()=>{
   const {rgb}=diffuseColor,p=place,aside=abs(p.x).toVar(),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y)).toVar()
-  const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),red=calm.mul(step(rgb.g.mul(3),rgb.r)).toVar()
+  const sewn=laid(near).toVar(),red=calm.mul(step(rgb.g.mul(3),rgb.r)).toVar()
   // The red is woven too, and turns dark where it is drawn round the edge of a pad.
   const edge=one.sub(smoothstep(.135,.182,abs(near)).mul(.42).mul(red))
   return {tone:cover(sewn,mix(row.z,TWILL,red),pixel).mul(edge),ink:mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red)))}
@@ -330,15 +338,16 @@ const saloon=seen((sum,light)=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
         const aside=abs(p.x).toVar(),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y)).toVar()
-        const compact=initialLevel.compact,hide=row.z.lessThan(HIDE+.5),along=vec2(near,p.y.add(p.z))
-        const sewn=(compact?along:select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),along)).toVar()
+        const compact=initialLevel.compact,hide=row.z.lessThan(HIDE+.5),sewn=laid(near).toVar()
         const covered=()=>{
           // The red parts of the X34 are smooth, and to a phone all leather cloth is.
           const red=calm.mul(step(rgb.g.mul(3),rgb.r)),smooth=(compact?max(red,float(hide)):red).toVar(),hem=calm.add(valmet).min(1)
-          sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel),smooth))
-          if(follows())sum.mulAssign(mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red))))
+          if(follows()){
+            const {tone,ink}=woven()
+            sum.mulAssign(ink.mul(tone))
+          }else sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel,.03),smooth))
           sum.mulAssign(mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem))
-          sum.addAssign(pile.mul(one.sub(smooth)))
+          sum.addAssign(follows()?pile:pile.mul(one.sub(smooth)))
           // Double-stitched side panels, measured from the nearest seat centre.
           const x=abs(p.x),old=valmet.greaterThan(.5)
           const u=min(abs(x.sub(select(old,.427,places[0][0]))),abs(x.sub(select(old,.857,places[1][0])))).toVar()
