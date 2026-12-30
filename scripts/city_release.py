@@ -161,10 +161,11 @@ def check_pages(origin, dist, live, *, client_only=False):
             require(f'name="ratikka-city-producer" content="{producer}"'.encode() in html,
                     'Wrong city producer identity')
     if live:
-        # Without these an iPhone starts the game again on top of the old one.
-        require(fetch_header(origin, 'play/', 'Cross-Origin-Opener-Policy') == 'same-origin', 'The game shares a process')
+        # Without these an iPhone starts a second game on top of the first.
+        require(fetch_header(origin, 'again/', 'Cross-Origin-Opener-Policy') == 'same-origin', 'A second game shares a process')
         require(fetch_header(origin, 'play/', 'Cache-Control') == 'no-store', 'A left game is kept')
-        require(not fetch_header(origin, 'again/', 'Cross-Origin-Opener-Policy'), 'A reload stays in its process')
+        # With it here, the old game is cut off before it has let go of the graphics card.
+        require(not fetch_header(origin, 'play/', 'Cross-Origin-Opener-Policy'), 'A left game is cut off')
         for name in ('index.html', 'play/index.html', 'again/index.html', 'data.html', 'news.html'):
             require(fetch(name.removesuffix('index.html')) == (dist / name).read_bytes(), 'Stale ' + name)
         scripts = sorted(path.relative_to(dist).as_posix() for path in (dist / 'app').glob('*.js'))

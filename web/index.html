@@ -8,23 +8,25 @@
   <meta name="color-scheme" content="light dark">
   <meta name="darkreader-lock">
   <script>
-    // Safari on an iPhone never gives memory back to the same process, so a reloaded game would start on top of the old one
-    // and be closed. The game's address asks for a process of its own (scripts/package_site.py), but a reload stays in it.
-    // So it goes through a tiny page that does not ask. Only a reload does, and a page that comes back never does.
+    // Safari on an iPhone never gives memory back to the same process, so a second game in a tab would start on top of the
+    // first and be closed. It goes through a tiny page that asks for a process of its own (scripts/package_site.py).
+    // The old game needs a moment to let go of the graphics card, or that memory is never given back either.
     (()=>{
-      const agent=navigator.userAgent,key='ratikka.hop'
+      const agent=navigator.userAgent,key='ratikka.hop',LET_GO=2000
       if(!/iPhone|iPad/.test(agent)&&!(/Macintosh/.test(agent)&&navigator.maxTouchPoints>1)||!/Version\/\S+ .*Safari\//.test(agent))return
-      try{
-        const [way,at]=(sessionStorage.getItem(key)??'').split(' ')
-        if(way==='out')return sessionStorage.setItem(key,'back '+(Date.now()-at))
-        sessionStorage.removeItem(key)
-        if(performance.getEntriesByType('navigation')[0]?.type!=='reload')return
-        sessionStorage.setItem(key,'out '+Date.now())
-      }catch{return}
-      document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
-      location.replace('../again/'+location.search+location.hash)
-      // The rest of this page must not start the game meanwhile.
-      document.write('<!--')
+      const note=(...words)=>{try{sessionStorage.setItem(key,words.join(' '));return true}catch{return false}}
+      let was=[]
+      try{was=(sessionStorage.getItem(key)??'').split(' ')}catch{return}
+      const [step,at,how]=was
+      if(step==='left'&&note('out',Date.now(),performance.getEntriesByType('navigation')[0]?.type)){
+        document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
+        setTimeout(()=>location.replace('../again/'+location.search+location.hash),Math.max(0,Math.min(LET_GO,at-Date.now()+LET_GO)))
+        // The rest of this page must not start the game meanwhile.
+        return document.write('<!--')
+      }
+      if(step==='out')note('back',Date.now()-at,how)
+      else try{sessionStorage.removeItem(key)}catch{}
+      addEventListener('pagehide',()=>note('left',Date.now()))
     })()
   </script>
   <meta name="description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">

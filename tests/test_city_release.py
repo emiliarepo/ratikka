@@ -171,7 +171,7 @@ class CityRelease(unittest.TestCase):
             (dist / name).parent.mkdir(parents=True, exist_ok=True)
             (dist / name).write_bytes(data)
         live = {**site, '': site['index.html'], 'play/': site['play/index.html'], 'again/': b'again', 'city/city.json': b'{"cells":["0_0"]}', 'city/tiles/0_0.rc': b'0' * 65}
-        headers = {('play/', 'Cross-Origin-Opener-Policy'): 'same-origin', ('play/', 'Cache-Control'): 'no-store'}
+        headers = {('again/', 'Cross-Origin-Opener-Policy'): 'same-origin', ('play/', 'Cache-Control'): 'no-store'}
         with patch.object(release, 'git', return_value=b'commit'), patch.object(release, 'pinned_city', return_value=None), \
                 patch.object(release, 'fetch_public', side_effect=lambda _, path: live[path]), \
                 patch.object(release, 'fetch_header', side_effect=lambda _, path, name: headers.get((path, name))):
@@ -180,7 +180,7 @@ class CityRelease(unittest.TestCase):
             live['app/hall-BBBB.js'] = b'<!doctype html>'
             with self.assertRaisesRegex(ValueError, 'Stale app/hall-BBBB.js'):
                 release.check_pages('https://test.invalid', dist, True)
-            headers.pop(('play/', 'Cross-Origin-Opener-Policy'))
+            headers.pop(('again/', 'Cross-Origin-Opener-Policy'))
             with self.assertRaisesRegex(ValueError, 'shares a process'):
                 release.check_pages('https://test.invalid', dist, True)
 
