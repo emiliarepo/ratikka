@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {normalWorldGeometry} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
@@ -300,7 +301,7 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry()
-  const material=sky?Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),carved(sky.grains.value)):new T.MeshLambertMaterial()
+  const material=sky?steady(Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),carved(sky.grains.value)),sky.grains.value):new T.MeshLambertMaterial()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     let measured=cache.get(tile)
