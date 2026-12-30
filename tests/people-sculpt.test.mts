@@ -1035,6 +1035,51 @@ test('children have a short nose and larger, lower eyes than the same face when 
   }
 })
 
+test('folded and resting forearms stay in front of the waistband',()=>{
+  for(const pose of ['stand','sit'] as const)for(const id of [96,1486,251]){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,pose==='sit')!
+    const {index,skin,color}=body,b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose,look:[.08,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    // Transform the two straight segments from the spread bind pose.
+    // The upper arm hangs near the ribs, the forearm reaches forward.
+    for(const side of [-1,1]){
+      const down=(part:'upper'|'fore')=>{
+        const i=12*limb(side,part)
+        const row=(k:number)=>side*Math.sin(SPREAD)*b[i+k]-Math.cos(SPREAD)*b[i+k+1]
+        return new Vector3(row(0),row(4),row(8)).normalize()
+      }
+      const upper=down('upper'),fore=down('fore')
+      assert.ok(Math.abs(upper.x)<.4&&upper.y<-.83&&fore.z<-.64,`${id} bows the arms out`)
+      assert.ok(upper.angleTo(fore)>1,`${id} has a straight elbow`)
+    }
+    const points=Array.from({length:body.vertices},(_,i)=>posedPoint(body,b,i))
+    const chest:Triangle[]=[],arm=[-1,1].flatMap(s=>[limb(s,'fore'),limb(s,'hand')])
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]
+      if(color[v*4+3]===stuffs.skin||points[v].z>0)continue
+      if([bones.pelvis,bones.waist,bones.torso].some(j=>j===skin[v*4]))
+        chest.push(new Triangle(points[v],points[index[i+1]],points[index[i+2]]))
+    }
+    const ray=new Ray(new Vector3(),new Vector3(0,0,-1)),hit=new Vector3()
+    const fingers=[limb(-1,'fingers'),limb(1,'fingers')]
+    let overlap=0,gap=Infinity
+    for(const [v,p] of points.entries()){
+      const folded=pose==='stand'&&fingers.includes(skin[v*4])
+      if((!folded&&!arm.includes(skin[v*4]))||Math.abs(p.x)>.165*look.height)continue
+      ray.origin.set(p.x,p.y,.3)
+      for(const {a,b,c} of chest)if(ray.intersectTriangle(a,b,c,false,hit)){
+        if(folded){gap=Math.min(gap,hit.z-p.z);continue}
+        assert.ok(hit.z>=p.z-.002,`passenger ${id} arm is inside the shirt`)
+        overlap++
+      }
+    }
+    if(pose==='stand')assert.ok(gap>=-.003&&gap<.016,`passenger ${id} finger gap ${gap}`)
+    assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
+  }
+})
+
 test('a short sleeve hangs close around the upper arm and covers its outside',()=>{
   for(const id of [476,57,99,159,237]){
     const look=lookOf(id,'summer',{proportions:true})
