@@ -557,3 +557,19 @@ test('near bodies stay light on a phone',()=>{
     assert.ok(points<=6070,`${points.toFixed(0)} points in ${season}`)
   }
 })
+
+test('the close street portrait reshapes the jaw without moving the eyes or adding triangles',()=>{
+  const look=lookOf(184,'winter')
+  const face=(chin:number)=>buildFigure({...look,face:{...look.face,chin}},2,{},false,'portrait')
+  const short=face(0),long=face(1)
+  assert.deepEqual(short.index,long.index)
+  const bottom=(form:typeof short)=>{
+    let chin=Infinity
+    for(let i=0;i<4*form.vertices;i+=4){
+      if(form.skin[i]===gazing.eyes)assert.deepEqual(short.position.subarray(i,i+3),long.position.subarray(i,i+3))
+      if(form.skin[i]===bones.head&&form.color[i+3]===stuffs.skin&&form.position[i+2]/UNIT<-.07)chin=Math.min(chin,form.position[i+1]/UNIT)
+    }
+    return chin
+  }
+  assert.ok(bottom(short)>bottom(long)+.006)
+})

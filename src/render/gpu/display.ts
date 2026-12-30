@@ -298,6 +298,8 @@ export class Display extends WebGPURenderer {
   readonly limitedMemory=limitedMemory
   /** On a phone, what stands behind the houses. */
   behind?:Behind
+  /** The same for the picture that a window mirrors. */
+  aside?:Behind
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */

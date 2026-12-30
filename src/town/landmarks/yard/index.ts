@@ -146,15 +146,26 @@ export function* yardSteps(data:YardData,ring=false){
       g.box((inner+outer)/2,4.105,z+.14,Math.abs(outer-inner),.022,.27,0xd7cebd)
     }
   }
-  const ties=new T.InstancedMesh(new T.BoxGeometry(2.58,.15,.245),
-    new T.MeshLambertMaterial({color:0x938e84}),sleepers.length)
-  const matrix=new T.Matrix4()
-  for(const [i,[x,z,yaw]] of sleepers.entries()){
-    if(i%512===0)yield
-    ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z))
+  // Ten thousand sleepers are 100,000 triangles. In rows of 60 m only those in view are drawn.
+  const tie=new T.BoxGeometry(2.58,.15,.245),wood=new T.MeshLambertMaterial({color:0x938e84}),matrix=new T.Matrix4()
+  // They lie on the gravel, so nobody sees them from below. The fourth of the six sides is the bottom.
+  tie.clearGroups()
+  tie.setIndex([...tie.index!.array].filter((_,i)=>i<18||i>=24))
+  const rows=new Map<number,typeof sleepers>()
+  for(const at of sleepers){
+    const k=Math.floor(at[1]/60),row=rows.get(k)
+    if(row)row.push(at)
+    else rows.set(k,[at])
   }
-  ties.receiveShadow=true
-  group.add(ties)
+  for(const row of rows.values()){
+    yield
+    const ties=new T.InstancedMesh(tie,wood,row.length)
+    for(const [i,[x,z,yaw]] of row.entries())ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z))
+    ties.name='sleepers'
+    ties.receiveShadow=true
+    ties.userData.still=true
+    group.add(ties)
+  }
   for(const target of [deck,bed,studs,g]){
     const mesh=yield* target.finishing()
     // The white edge and the plain lip are in the same batch as the rails.

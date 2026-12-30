@@ -3,6 +3,7 @@ import test from 'node:test'
 import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,type Object3D} from 'three'
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
+import {cabDriver} from '../web/scene/fleet.js'
 import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
 import {createValmet} from '../web/vehicles/valmet/index.js'
@@ -104,4 +105,28 @@ test('of a long-distance train only the vehicle in front has a driver',()=>{
     facing(coaches[0].group,cars)
   }
   stock.dispose()
+})
+
+test('the street sees one seated driver close to the active tram cab, never in the driving view',()=>{
+  const tram=createTram({detail:'high'})
+  try{
+    tram.group.rotation.y=1.3
+    for(const reverse of [false,true]){
+      tram.update({reverse})
+      tram.group.updateMatrixWorld(true)
+      for(const {body,seat,room} of cabsOf(tram.group)){
+        const point=(d:number)=>body.localToWorld(new Vector3(seat.x,seat.y,seat.z-d))
+        const driver=cabDriver(body,point(2.5),12)
+        assert.equal(!!driver,seat.w===1)
+        assert.equal(room.w,Number(!!driver))
+        if(!driver)continue
+        assert.ok(driver.driving&&driver.hands?.left&&driver.hands.right)
+        assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).distanceTo(new Vector3(seat.x,seat.y-1.18,seat.z+.18))<1e-5)
+        for(const eye of [point(0),point(5.1),undefined]){
+          assert.equal(cabDriver(body,eye,12),undefined)
+          assert.equal(room.w,0)
+        }
+      }
+    }
+  }finally{tram.dispose()}
 })

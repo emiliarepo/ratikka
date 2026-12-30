@@ -55,8 +55,45 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
     assert.ok(body.index.every(v=>v<body.vertices))
   }
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
-  assert.equal(sculpt(model,lookOf(124,'winter',{wears:'helmet'})),undefined)
+  assert.equal(sculpt(model,lookOf(124,'winter',{wears:'hardhat'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('a short haircut covers the crown on children as the parting moves',()=>{
+  for(const id of [108,144,184]){
+    const look=lookOf(id,'summer',{stage:'child',proportions:true})
+    const form=sculpt(model,look)!
+    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    for(const y of [.196,.21])for(let i=-5;i<=5;i++){
+      const ray=new Ray(new Vector3(i*.009*look.head,1.483+y*look.head,-.4),new Vector3(0,0,1))
+      const hit=new Vector3()
+      let nearest=Infinity,material
+      for(let j=0;j<form.index.length;j+=3){
+        const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+        if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&hit.z<nearest){
+          nearest=hit.z;material=form.color[4*a+3]
+        }
+      }
+      assert.equal(material,stuffs.hair)
+    }
+  }
+})
+
+test('the close rig keeps children, helmets and drivers on the same head and hand bones',()=>{
+  for(const id of [184,144,4801]){
+    const driver=lookOf(id,'summer',{driving:true,tall:1})
+    assert.ok(driver.age>=18&&driver.gloves===undefined&&driver.scarf===undefined)
+    assert.equal(driver.hairInk,driver.hairBase)
+    const rider=lookOf(id,'summer',{cycling:true})
+    const pupil=lookOf(id,'winter',{stage:'child',proportions:true})
+    for(const look of [driver,rider,{...pupil,hat:'earflaps'} as const]){
+      const body=sculpt(model,look,look===driver)
+      assert.ok(body?.fit)
+      assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=3*rooms[2].faces)
+      const joints=new Set(body.skin.filter((_,i)=>i%4<2))
+      for(const joint of [gazing.lids,gazing.eyes,limb(-1,'thumb'),limb(1,'fingers')])assert.ok(joints.has(joint))
+    }
+  }
 })
 
 test('shoes rest on the floor, palms meet the thighs and fabric stops at the seat',()=>{
@@ -323,7 +360,7 @@ test('the lips can widen and fill out independently, with both corners at rest',
     const face={...look.face,mouth,lips,smile:-.9}
     const {position:p}=sculpt(model,{...look,face})!
     assert.ok(Math.abs(p[left+1]-p[right+1])/UNIT<.001)
-    assert.ok(Math.abs(p[centre+1]-p[right+1])/UNIT<.002)
+    assert.ok(p[right+1]>=p[centre+1]&&(p[right+1]-p[centre+1])/UNIT<.002)
     return {width:(p[right]-p[left])/UNIT,height:(p[top+1]-p[bottom+1])/UNIT}
   }
   const narrow=measure(.86,.7),wide=measure(1.16,.7),full=measure(.86,1.35)
@@ -488,5 +525,54 @@ test('in dry weather boots stay home until winter and sandals come out in summer
     }
     assert.equal(sole,0)
     assert.equal(skin>0,look.shoes==='sandals')
+  }
+})
+
+test('sandals have separate toe tips and the leather covers the ball of the foot',()=>{
+  for(const id of [10,14]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    assert.equal(look.shoes,'sandals')
+    const scale=(look.age<12?.92:1)*(1-.07*look.form)
+    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    const faces=[]
+    for(let i=0;i<form.index.length;i+=3){
+      const a=form.index[i],b=form.index[i+1],c=form.index[i+2]
+      if(points[a].y<.12)faces.push({a:points[a],b:points[b],c:points[c],stuff:form.color[a*4+3]})
+    }
+    for(const side of [-1,1]){
+      const x=side*(.092*.94+.008),hit=new Vector3()
+      for(const depth of [.103,.112,.121])for(const offset of [-.03,-.015,0,.015,.03]){
+        const ray=new Ray(new Vector3(x+offset*scale,.12,-depth*scale),new Vector3(0,-1,0))
+        let top=0,material
+        for(const {a,b,c,stuff} of faces){
+          if(ray.intersectTriangle(a,b,c,false,hit)&&hit.y>top){top=hit.y;material=stuff}
+        }
+        assert.equal(material,stuffs.hard)
+      }
+      // The ankle strap must reach the sole on both sides of the arch.
+      for(const edge of [-1,1])for(const y of [.034,.05,.067]){
+        const ray=new Ray(new Vector3(x+.09*edge,y,-.064*scale),new Vector3(-edge,0,0))
+        let nearest=Infinity,material
+        for(const {a,b,c,stuff} of faces){
+          if(ray.intersectTriangle(a,b,c,false,hit)&&ray.origin.distanceTo(hit)<nearest){
+            nearest=ray.origin.distanceTo(hit);material=stuff
+          }
+        }
+        assert.equal(material,stuffs.hard)
+      }
+      // Count distinct patches of skin beyond the edge of the strap.
+      const tips=new Set(faces.filter(f=>f.stuff===stuffs.skin&&f.a.x*side>0)
+        .flatMap(f=>[f.a,f.b,f.c]).filter(p=>p.z<-.14*scale))
+      let groups=0
+      while(tips.size){
+        const patch=new Set([tips.values().next().value!])
+        for(const p of patch){
+          tips.delete(p)
+          for(const {a,b,c} of faces)if(a===p||b===p||c===p)for(const v of [a,b,c])if(tips.has(v))patch.add(v)
+        }
+        groups++
+      }
+      assert.equal(groups,5)
+    }
   }
 })
