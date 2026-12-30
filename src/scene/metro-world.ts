@@ -34,7 +34,7 @@ import {enter,lookThrough} from '../vehicles/desk/driver.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
 import {MetroJourney} from '../travel/metro/journey.js'
-import {callAt,outOfService,type MetroService} from '../travel/metro/service.js'
+import {outOfService,platformOf,type MetroService} from '../travel/metro/service.js'
 import type {MetroData} from '../travel/metro/data.js'
 import type {Stage} from './stage.js'
 import type {ClearGround} from './clearance.js'
@@ -502,8 +502,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
       const r=j.routeFor(direction,frame.run)
-      const i=frame.stop??frame.next,call=callAt(frame.run,i)
-      if(!call)return []
+      const i=platformOf(frame)
+      if(i===undefined)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
     mix?.level(settings)
