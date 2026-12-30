@@ -1032,9 +1032,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const old=deep?!!b.year&&b.year<1940:plaster&&(b.year?b.year<1960:!b.postwar)
   // Above the ground-line and cornice flags, reserve two bits for the
   // construction period. Zero keeps an undated elevation unclassified.
-  // On Ultra a tall block of flats without a year counts as one of concrete slabs, like most of those with a year, unless its wall is known.
-  const slabs=deep&&modelled()&&!b.year&&!b.postwar&&b.kind==='apartment'&&(b.facade==='concrete'||!b.facade&&(b.floors??0)>=4)
-  const era=slabs?2:!b.year?0:b.year<1960?1:b.year<1990?2:3
+  const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
   // Windows that have models close by are painted as those are. The part of the style after the point says how old they look.
   const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6&&coursed(b)
   // The ledge above the street floor is a model on some houses. The half step after the age says so, and then the wall does not paint one too.
