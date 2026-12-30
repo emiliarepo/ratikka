@@ -117,6 +117,13 @@ def fetch_public(origin, path):
         return response.read()
 
 
+def fetch_header(origin, path, name):
+    request = urllib.request.Request(origin.rstrip('/') + '/' + path, headers={'User-Agent': 'ratikka-ci-smoke/1.0'})
+    with urllib.request.urlopen(request, timeout=40) as response:
+        require(response.status == 200, 'Bad response: ' + path)
+        return response.headers.get(name)
+
+
 def check_pages(origin, dist, live, *, client_only=False):
     commit = git('rev-parse', 'HEAD').decode().strip()
     revision = pinned_city(commit)
@@ -154,7 +161,11 @@ def check_pages(origin, dist, live, *, client_only=False):
             require(f'name="ratikka-city-producer" content="{producer}"'.encode() in html,
                     'Wrong city producer identity')
     if live:
-        for name in ('index.html', 'play/index.html', 'data.html', 'news.html'):
+        # Without these an iPhone starts the game again on top of the old one.
+        require(fetch_header(origin, 'play/', 'Cross-Origin-Opener-Policy') == 'same-origin', 'The game shares a process')
+        require(fetch_header(origin, 'play/', 'Cache-Control') == 'no-store', 'A left game is kept')
+        require(not fetch_header(origin, 'again/', 'Cross-Origin-Opener-Policy'), 'A reload stays in its process')
+        for name in ('index.html', 'play/index.html', 'again/index.html', 'data.html', 'news.html'):
             require(fetch(name.removesuffix('index.html')) == (dist / name).read_bytes(), 'Stale ' + name)
         scripts = sorted(path.relative_to(dist).as_posix() for path in (dist / 'app').glob('*.js'))
         require(scripts, 'Missing scripts')

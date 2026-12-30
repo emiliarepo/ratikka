@@ -163,20 +163,25 @@ class CityRelease(unittest.TestCase):
 
     def test_live_check_compares_every_deployed_script(self):
         dist = self.city / 'dist'
-        site = {'index.html': b'front page', 'news.html': b'news',
+        site = {'index.html': b'front page', 'news.html': b'news', 'again/index.html': b'again',
                 'play/index.html': b'<meta name="ratikka-app" content="commit">',
                 'data.html': b'<meta name="ratikka-app" content="commit">',
                 'identity/ratikka-helsinki.png': b'png', 'app/main-AAAA.js': b'main', 'app/hall-BBBB.js': b'hall'}
         for name, data in site.items():
             (dist / name).parent.mkdir(parents=True, exist_ok=True)
             (dist / name).write_bytes(data)
-        live = {**site, '': site['index.html'], 'play/': site['play/index.html'], 'city/city.json': b'{"cells":["0_0"]}', 'city/tiles/0_0.rc': b'0' * 65}
+        live = {**site, '': site['index.html'], 'play/': site['play/index.html'], 'again/': b'again', 'city/city.json': b'{"cells":["0_0"]}', 'city/tiles/0_0.rc': b'0' * 65}
+        headers = {('play/', 'Cross-Origin-Opener-Policy'): 'same-origin', ('play/', 'Cache-Control'): 'no-store'}
         with patch.object(release, 'git', return_value=b'commit'), patch.object(release, 'pinned_city', return_value=None), \
-                patch.object(release, 'fetch_public', side_effect=lambda _, path: live[path]):
+                patch.object(release, 'fetch_public', side_effect=lambda _, path: live[path]), \
+                patch.object(release, 'fetch_header', side_effect=lambda _, path, name: headers.get((path, name))):
             release.check_pages('https://test.invalid', dist, True)
             # Pages answers a script that is not there yet with a page.
             live['app/hall-BBBB.js'] = b'<!doctype html>'
             with self.assertRaisesRegex(ValueError, 'Stale app/hall-BBBB.js'):
+                release.check_pages('https://test.invalid', dist, True)
+            headers.pop(('play/', 'Cross-Origin-Opener-Policy'))
+            with self.assertRaisesRegex(ValueError, 'shares a process'):
                 release.check_pages('https://test.invalid', dist, True)
 
     def test_pages_pretty_url_only_for_credits(self):

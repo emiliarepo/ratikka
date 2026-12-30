@@ -7,6 +7,26 @@
   <meta name="theme-color" content="#102e32">
   <meta name="color-scheme" content="light dark">
   <meta name="darkreader-lock">
+  <script>
+    // Safari on an iPhone never gives memory back to the same process, so a reloaded game would start on top of the old one
+    // and be closed. The game's address asks for a process of its own (scripts/package_site.py), but a reload stays in it.
+    // So it goes through a tiny page that does not ask. Only a reload does, and a page that comes back never does.
+    (()=>{
+      const agent=navigator.userAgent,key='ratikka.hop'
+      if(!/iPhone|iPad/.test(agent)&&!(/Macintosh/.test(agent)&&navigator.maxTouchPoints>1)||!/Version\/\S+ .*Safari\//.test(agent))return
+      try{
+        const [way,at]=(sessionStorage.getItem(key)??'').split(' ')
+        if(way==='out')return sessionStorage.setItem(key,'back '+(Date.now()-at))
+        sessionStorage.removeItem(key)
+        if(performance.getEntriesByType('navigation')[0]?.type!=='reload')return
+        sessionStorage.setItem(key,'out '+Date.now())
+      }catch{return}
+      document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
+      location.replace('../again/'+location.search+location.hash)
+      // The rest of this page must not start the game meanwhile.
+      document.write('<!--')
+    })()
+  </script>
   <meta name="description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <link rel="canonical" href="https://ratikka.emiliarepo.dev/">
   <meta property="og:type" content="website">

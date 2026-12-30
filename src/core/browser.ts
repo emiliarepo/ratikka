@@ -8,3 +8,14 @@ export function browserOf(agent:string){
   const system=/\bOS (\d+(?:_\d+)*) like Mac/.exec(agent)?.[1].replaceAll('_','.')
   return `${name?names[name]+' '+seen.get(name):'another browser'} on ${machine??'another machine'}${system?', which says iOS '+system:''}`
 }
+
+/** How this page was opened. A reload on an iPhone passes through another page, which web/index.html writes down. */
+export function opening():{type:string;hop?:number}{
+  const entry=performance.getEntriesByType('navigation')[0]
+  const type=typeof PerformanceNavigationTiming!=='undefined'&&entry instanceof PerformanceNavigationTiming?entry.type:'navigate'
+  try{
+    const [way,ms]=(sessionStorage.getItem('ratikka.hop')??'').split(' ')
+    if(way==='back')return {type:'reload',hop:Number(ms)}
+  }catch{/* No storage, and so no detour either. */}
+  return {type}
+}
