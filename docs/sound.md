@@ -81,7 +81,7 @@ Whoever stands on the platform with closed eyes knows what happens: the rails si
 | The note of teeth and motors | [tram.ts](../src/audio/engine/tram.ts) | It falls and climbs with the speed and is louder beside the track than inside |
 | A brake that sings on the last metres | `Halt` in [tram.ts](../src/audio/engine/tram.ts) | Two stops of five in the dry and three of four in the wet. One bogie, at most 2.6 seconds, so a tram that creeps does not sing all the way |
 | The sigh of the springs | [tram.ts](../src/audio/engine/tram.ts) | A quarter of a second after it stands, if it has driven before. Soft inside |
-| Warning, doors and rubber | `gate` in [tram.ts](../src/audio/engine/tram.ts) | Front, middle and end each from their own place, up to 90 ms apart. Inside from everywhere. The warning stays 5 dB or more over the noise in its own band |
+| Warning, doors and rubber | `gate` in [tram.ts](../src/audio/engine/tram.ts) | Front, middle and end each from their own place, up to 90 ms apart. Inside from everywhere. Outside the warning has to stand out of the passing cars |
 | Steps on the floor of the car, and voices through open doors | `onStep` and `riders` in [the ears](../src/scene/ears/index.ts) | Hollow steps inside. Voices as many as the street has people |
 
 A strong falling note between 200 and 300 Hz and thuds of doors below 400 Hz are what the spectrograms of recorded trams in Tampere and Nottingham on Freesound show. Only their pictures were looked at.
