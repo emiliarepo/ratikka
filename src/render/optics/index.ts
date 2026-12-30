@@ -25,6 +25,9 @@ import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
 /** Taps and sizes for each of the three grades of light. `drawn` is the share of the points of the screen, along each side,
  * at which the city is drawn. The rest comes from the pictures before. */
+/** How much further the film of Ultra opens below a closed sky. It is the brightest thing in the picture and close to white, and the street is several
+ * stops below it, as in a photograph. */
+const GREY_DAY=.4
 const GRADES=[
   {drawn:1,scale:3,taps:5,steps:8,windows:false,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
   {drawn:1,scale:2.5,taps:6,steps:9,windows:true,far:0,gather:14,reach:5.2,near:4,smear:6},
@@ -72,7 +75,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=sky.clouds?createMist(display,space,sky.u,u,sky.clouds,loaded,cover):undefined
-  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),lit:pictureNode(lit.texture),range:pictureNode(range.texture)}):undefined
+  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),lit:pictureNode(lit.texture),range:pictureNode(range.texture),
+    seat:(at,z)=>u.world.mul(vec4(space.ray(at).mul(z),1)).xyz}):undefined
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const clear=(ahead:Node<'float'>)=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)
@@ -227,8 +231,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=known*street*lid.value,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    const tune=(globalThis as unknown as {tune?:Record<string,number|undefined>}).tune??{}
-    loadFilm(filmOf(1.55-.05*dull+.35*clear+((tune.contrast??1.55)-1.55)*closed,.27+.15*dull-.14*clear+((tune.meet??.27)-.27)*closed,.88*clear+(tune.bend??0)*closed,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear,.88*clear,balanceOf(sky.sun.color,.9*clear)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -258,7 +261,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
-      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(tune.key??1)**closed
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.distant.value=active?reach:0

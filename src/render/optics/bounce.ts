@@ -8,7 +8,8 @@ import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
-import {createAir,vaultAt} from '../sky.js'
+import {vaultAt} from '../overcast.js'
+import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import {LEAF} from './lumps.js'
@@ -41,13 +42,20 @@ const ABOARD=2.4
 const WIDER=1.3
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
- * `hidden`. That pass leaves nothing on the other levels and before its first picture. */
+ * `hidden`. That pass leaves nothing before its first picture. */
 export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(lit.lessThan(drawn)),mix(drawn,lit,hidden),drawn)
+
+/** What is left of the light in a place that gets the share `sunlit` of the sun when a cloud takes that. Most walls and paving face the sun by half. */
+export const shadeOf=(sunlit:F,beam:F,sky:F)=>float(1).sub(sunlit.mul(beam.mul(.5).div(beam.mul(.5).add(sky).max(.001))))
+/** Beyond so many metres lies the sky, or what no map of the sun knows. */
+const FAR_AWAY=900
 
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
-export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode;lit:TextureNode;range:TextureNode}){
+export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode;lit:TextureNode;range:TextureNode;
+  /** Where in the world the point of the last picture lies that is `z` metres away. */
+  seat(at:V2,z:F):V3}){
   const {surroundings,lamps}=display
   if(!surroundings||!city)return
   const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
@@ -108,7 +116,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
    * closed one brightest there. Its light on a surface is pi times what the eye sees of it. */
   const domeAt=(d:V3)=>{
     const seen=skyAt(d).toVar()
-    If(sky.u.lid.greaterThan(0),()=>{seen.assign(mix(seen,vaultAt(sky.u,d).mul(Math.PI),sky.u.lid))})
+    If(sky.u.lid.greaterThan(0),()=>{seen.assign(seen.mul(sky.u.lid.oneMinus()).add(vaultAt(sky.u,d).mul(Math.PI)))})
     if(initialLevel.passes===3)If(painted.greaterThan(0),()=>{
       seen.assign(mix(seen,air.gradient(d).add(air.glow(float(1).sub(dot(d,sunDir)).max(0))).mul(Math.PI),sky.u.daylit.mul(painted)))
     })
@@ -263,8 +271,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
-        const shown=measured(luminance(pick(maps.picture,at,size).rgb).toVar(),luminance(pick(maps.lit,at,size).rgb).toVar(),hidden)
-        sum.addAssign(vec2(log2(shown.clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
+        const drawn=luminance(pick(maps.picture,at,size).rgb).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar()
+        if(initialLevel.passes===3)lit.assign(luminance(pick(maps.lit,at,size).rgb))
+        // On High the light and the film are one pass, so ask the maps of the sun what the cloud takes from here.
+        else If(hidden.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{lit.mulAssign(shadeOf(sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3)))),luminance(beam),luminance(skyFill)))})
+        sum.addAssign(vec2(log2(measured(drawn,lit,hidden).clamp(.1,16)),1).mul(step(ABOARD,z)))
       })
       const seen=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,WIDER,sky.u.traced.mul(sky.u.noon)))
       wanted.assign(mix(wanted,seen,sky.u.daylit.mul(step(1,sum.y))))

@@ -4,7 +4,7 @@ import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} f
 import type {Display} from '../gpu/display.js'
 import {ultraShare} from '../levels.js'
 import {FAR,HIGH,LAST,MARGIN,SIZES,STARTS,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
-import {street,tones} from './shaders.js'
+import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
 
@@ -31,7 +31,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   // The left half waits here for the right one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, left half',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
   let begun:View|undefined
-  const streaks=createStreaks(tones.horizon),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
+  const streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
   const views=[0,1].flatMap(row=>[0,1,2].map((axis):View=>{

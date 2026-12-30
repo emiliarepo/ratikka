@@ -51,8 +51,6 @@ export const BARE=.05
 /** The share of the sky with heaps in it, and how far a closed deck covers it. A few heaps stand in clear air by day. */
 export const heapsOf=(cloud:number)=>cloud<.23?.34*smooth((cloud-BARE)/(.23-BARE)):cloud<.59?between(.34,.8,smooth((cloud-.23)/.36)):between(.8,0,smooth((cloud-.64)/.27))
 export const deckOf=(cloud:number)=>smooth((cloud-.6)/.3)
-/** How far that deck has gathered for rain, with dark folds hanging out of it. An ordinary grey day has none. */
-export const heavyOf=(cloud:number)=>smooth((cloud-.94)/.05)
 
 const lift=(x:F)=>clamp(x,0,1)
 /** How far along a view of this slope the clouds reach a height. */
@@ -318,7 +316,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     spent.value=y<-.13?0:afterglow(y)
     fall.value=u.deck.value
     deck.value=deckOf(cloud)
-    calm.value=1-heavyOf(cloud)
+    calm.value=1-u.folds.value
     // Heaps of fair weather grow over warm ground, and few are left at night. Under rain hang rags.
     const day=between(1,between(.45,1,smooth((y+.03)/.22)),smooth((.5-cloud)/.2))
     heaps.value=Math.max(heapsOf(cloud)*day,.85*fall.value)

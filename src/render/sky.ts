@@ -1,9 +1,10 @@
 import {BackSide,Mesh,SphereGeometry,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,exp2,float,floor,fract,max,min,mix,normalize,
+import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,max,min,mix,normalize,
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {MOON} from './clouds.js'
 import {flatClouds,flatShade} from './flat-clouds.js'
+import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
 import {initialLevel} from './levels.js'
 
@@ -56,25 +57,6 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   return fog(mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),depth)
 }
 
-/** The light that the thinner places of a closed deck let through more or less, in stops, from -1 to 1 of `THIN`: long slow waves, `far` metres from
- * above the eye, which stands at `phases` in them. */
-const WAVES=[[.00098,.00041,.6,.052],[-.00037,.00125,.4,.037]] as const
-export const THIN=.19
-const thinner=({thin}:Pick<SkyUniforms,'thin'>,far:Node<'vec2'>)=>{
-  const [one,two]=WAVES.map(([x,z,share],i)=>sin(dot(far,vec2(x,z)).add(i?thin.y:thin.x)).mul(share))
-  return one.add(two)
-}
-/** The same above the eye, `at` a place and after `passed` on the clock of the clouds. */
-export function thinAbove({thin}:Pick<SkyUniforms,'thin'>,{x,z}:{x:number;z:number},passed:number){
-  const phases=WAVES.map(([a,b,,pace])=>(a*x+b*z-passed*pace)%(2*Math.PI))
-  thin.value.set(phases[0],phases[1],thin.value.z)
-  return WAVES.reduce((sum,[,,share],i)=>sum+Math.sin(phases[i])*share,0)
-}
-/** A closed sky as bright as the light that the street gets from it. It is brighter overhead than at the horizon, less so over snow, which lights it
- * from below, with a pale place before the sun. */
-export const vaultAt=(u:Pick<SkyUniforms,'vault'|'rise'|'pale'|'sunDir'>,d:Node<'vec3'>)=>
-  u.vault.mul(max(d.y,0).sub(2/3).mul(u.rise).add(1).add(u.pale.mul(exp(max(0,float(1).sub(dot(d,u.sunDir))).mul(-7)))))
-
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
  * panorama for everything else that mirrors ask here, so they agree. Flat clouds are in the sky alone. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
 export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide?:number){
@@ -90,8 +72,8 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     const {sunny,open,share}=clouds.look(up)
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()
     If(u.lid.greaterThan(0),()=>{
-      const thin=thinner(u,up.xz.mul(far)).sub(thinner(u,vec2(0))).mul(exp(far.div(-9000))).mul(u.thin.z)
-      tint.assign(mix(tint,vaultAt(u,up).mul(exp2(thin)).mul(open.sub(.5).mul(mix(.4,1.1,u.heavy)).add(1)),u.lid))
+      const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open))
+      tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
     })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
     const near=exp(far.negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
