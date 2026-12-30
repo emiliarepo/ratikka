@@ -7,7 +7,7 @@ import {Street} from './street.js'
 import {glider,seeded,unit} from './voices.js'
 
 export type {Antic} from './antics.js'
-export type {Call,Drum,Floor,Placed,Room,SoundFrame,TramVoice,Wheels} from './frame.js'
+export type {Call,Drum,Floor,Placed,Room,Shot,SoundFrame,TramVoice,Wheels} from './frame.js'
 
 /** All sound of the street lives in one context, which the first touch or key makes. `light` is for phones. */
 export function createSoundscape(onCaption:(line:string|null)=>void=()=>{},light=false){

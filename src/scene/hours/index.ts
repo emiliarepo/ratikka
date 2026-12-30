@@ -210,7 +210,8 @@ export class Night extends Bird {
     this.hours.street=(1-height)**2*(1-between(rate,2,60)*.6)
     // It ends with the film.
     const whole=1-smooth((this.t-LENGTH+.7)/.7)
-    this.sound?.frame({height,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),first:!this.homeward&&before<this.first&&this.clock>=this.first,
+    const {rockets}=this.hours
+    this.sound?.frame({height,rockets:rockets&&Number.isFinite(rockets.t)?rockets.share:0,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),first:!this.homeward&&before<this.first&&this.clock>=this.first,
       volume:settings.volume*(settings.effects??1)*whole*(1-smooth((this.homeward?.passed??0)*2)),departures:this.runs.fresh.map(({line,x,z})=>{
         const dx=x-position.x,dz=z-position.z,far=Math.hypot(dx,dz)
         return {line,pan:(dx*e[0]+dz*e[2])/Math.max(far,1),near:1/(1+far/1500)}

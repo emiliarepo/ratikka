@@ -44,7 +44,8 @@ export function createGlow(sky:Sky){
     way.set(chosen.x+chosen.dx-eye.x,Math.max(12,height(chosen.x,chosen.z)+chosen.up-eye.y),chosen.z+chosen.dz-eye.z).normalize()
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
-    sun.color.copy(tint.setRGB(...SALTS[chosen.salt]).lerp(powder,.1))
+    const [cr,cg,cb]=SALTS[chosen.salt]
+    sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.1))
     sun.intensity=level*2.4*open
   }
   return {restore,light}

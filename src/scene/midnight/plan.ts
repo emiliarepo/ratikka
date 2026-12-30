@@ -70,9 +70,9 @@ const LOW=2400
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
 /** Places in the streets of a block from which rockets go up. */
-const STREETS=4
+const STREETS=8
 /** How many of each a busy block sends up in that time. */
-const SINGLE=3.4,BATTERIES=1
+const SINGLE=5,BATTERIES=1
 
 const stir=(h:number,p:number)=>{
   h=Math.imul(h^p,0x85ebca6b)
@@ -100,7 +100,7 @@ function made(start:Start,kind:Kind,calibre:number,salt:Salt,second:Salt,up:numb
 /** A rocket from a shop burns for a second and coasts on, to between 30 and 70 metres. */
 function rocket(start:Start,next:()=>number){
   const calibre=mix(24,40,next()),up=mix(30,70,.65*(calibre-24)/16+.35*next()),kind=pick(HOME,next())
-  return made(start,kind,calibre,pick(LIT,next()),pick(LIT,next()),up,mix(15,30,(up-30)/40),next()*.24,next()*Math.PI*2,.9+up/42,next())
+  return made(start,kind,calibre,pick(LIT,next()),pick(LIT,next()),up,mix(15,30,(up-30)/40),next()*.15,next()*Math.PI*2,.9+up/42,next())
 }
 /** A shell leaves a mortar at a speed that takes it just to its height: 75 to 300 mm, 80 to 300 m up, 50 to 300 m across. */
 function shell(start:Start,calibre:number,kind:Kind,salt:Salt,second:Salt,next:()=>number){
@@ -138,7 +138,7 @@ export class Plan {
     const {i,k}=block,next=random(hash(i,k,3))
     // The first ones are in streets where there are any, so that a street full of houses has some of its own above it.
     const streets=Array.from({length:STREETS},()=>this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next())).filter(place=>place!==undefined)
-    return block.yards=[...streets,...Array.from({length:3},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const)].filter(([x,z])=>!this.ground.water(x,z))
+    return block.yards=[...streets,...Array.from({length:2},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const)].filter(([x,z])=>!this.ground.water(x,z))
   }
   /** The raft of a bay: a place with water all round it, and people on a shore who look. The wider the water, the greater its shells. */
   private raft(i:number,k:number){

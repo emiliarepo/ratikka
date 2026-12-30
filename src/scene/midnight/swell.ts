@@ -9,8 +9,9 @@ export function shining({burst,burn,kind}:Pick<Rocket,'burst'|'burn'|'kind'>,t:n
 }
 
 /** Seconds from the beginning of one quick rise to that of the next, and for which one lasts. More than three flashes a second over much of the
- * picture can harm people with photosensitive epilepsy, so there are never more than two, however many shells open. */
-const APART=.52,QUICK=.15
+ * picture can harm people with photosensitive epilepsy, so there are never more than two, however many shells open.
+ * A rise may begin late in its own moment, so two times the first less the second has to be more than a second. */
+const APART=.58,QUICK=.15
 /** What each light may gain in a second at any other time, and lose at most, as a share of its full strength. */
 const CREEP=.12,FALL=1.1
 
