@@ -25,5 +25,9 @@ export const withBeyond=vec4(output.rgb,select(outputMode.lessThan(-1.5),log2(ma
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
 export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
 export const swapping=(mark:F)=>mark.greaterThan(3)
+/** So much of the mark behind it does a wire leave. Most of what lies behind shows through a wire, but the depth is that of the wire. */
+export const THIN=.99
+/** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. */
+export const thin=(mark:F)=>mark.greaterThan(.8).and(mark.lessThan(.9985))
 /** The metres in a mark. */
 export const metresBeyond=(mark:F)=>select(mark.lessThan(1.3),exp2(max(mark.sub(1),0).div(EACH)).sub(1),float(0))
