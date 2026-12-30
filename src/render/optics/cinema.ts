@@ -269,10 +269,21 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
   })
 
   // Ultra also follows the movement of each passing car.
-  const exposed=(samples:number,moving:boolean)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
+  /** `crisp` gives back the contrast between neighbours that a picture put together from several loses. */
+  const exposed=(samples:number,moving:boolean,crisp=false)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
     // Raw HDR and settled history both reserve alpha above one for
     // lettering. It stays sharp even beyond the dashboard depth cutoff.
     const centre=look(image,uv).toVar(),c=centre.rgb.toVar()
+    if(crisp){
+      const lo=c.toVar(),hi=c.toVar(),sum=vec3(0).toVar()
+      for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]]){
+        const beside=look(image,uv.add(pixel.mul(vec2(x,y)))).rgb.toVar()
+        sum.addAssign(beside)
+        lo.assign(min(lo,beside))
+        hi.assign(max(hi,beside))
+      }
+      c.assign(clamp(c.mul(1.43).sub(sum.mul(.1075)),lo,hi))
+    }
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
       const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).mul(one.sub(smoothstep(12,45,z))).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()

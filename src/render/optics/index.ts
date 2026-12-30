@@ -3,7 +3,7 @@ import {initialLevel,ultraShare} from '../levels.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import {pair} from '../gpu/nodes.js'
-import {vec4} from 'three/tsl'
+import {clamp,screenUV,vec2,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
@@ -13,6 +13,7 @@ import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createLast} from '../rainlight/trace.js'
+import type {Over} from '../showers.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
@@ -45,7 +46,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture(),lit=passPicture()
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
-  const targets=[hdr,disc,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo,lit,small,smallRange]
+  // Rain and snow, on their own at the size of the screen.
+  const drops=passPicture()
+  const targets=[drops,hdr,disc,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo,lit,small,smallRange]
   // The sun map appears with the first lit shader. Until then nothing is read of this one.
   const noSun=lightMap(display).depthTexture
   const space=createSpace(hdr.texture,range.texture),metres=pair()
@@ -68,8 +71,23 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
-    bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,
+    bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU')
+  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),
+    clear:ahead=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)}:undefined
+  /** Draws them, if any fall. */
+  function rain(){
+    const falls=over?.scene.children.some(drop=>drop.visible)
+    u.over.value=falls?1:0
+    if(!over||!falls)return
+    const alpha=display.getClearAlpha()
+    display.getClearColor(plain)
+    display.setClearColor(0,0)
+    display.setRenderTarget(drops)
+    try{display.render(over.scene,camera)}
+    finally{display.setClearColor(plain,alpha)}
+  }
+  const plain=new T.Color()
   const visibility=new Pass('Visible sun',steps.visibility,T.NormalBlending)
   visibility.material.transparent=true
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
@@ -101,10 +119,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const {scale,near:q,drawn}=GRADES[tier-1],share=history?drawn:1,far=tier>=2?24:Infinity
     const w=Math.max(1,Math.round(size.x*share)),h=Math.max(1,Math.round(size.y*share))
     const fit=(target:T.RenderTarget,by:number)=>target.setSize(Math.max(1,Math.ceil(w/by)),Math.max(1,Math.ceil(h/by)))
-    space.pixel.value.set(1/w,1/h)
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
+    if(tier===3&&over)drops.setSize(size.x,size.y)
+    else drops.dispose()
     if(tier>=2)history?.resize(size.x,size.y,tier===3?{x:w,y:h}:undefined)
     else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4*share],[wide,8*share],[glow,8*share],[near,q],[indirect,q],[small,tier>=2?4:Infinity],[smallRange,tier>=2?4:Infinity],[spread,far*share],[halo,far*share],
@@ -195,6 +214,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // Balanced takes the far grid only.
       bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
       display.setRenderTarget(hdr)
+      space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
       rebuilt?.shake(camera,hdr.width,hdr.height)
       try{display.render(scene,camera)}
@@ -259,8 +279,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
+        // From here on the points are those of the screen, and the lens looks straight ahead.
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+        space.pixel.value.set(1/made.x,1/made.y)
         kept?.draw(display)
+        rain()
       }else{
         // Keep rails, wires and window edges stable through the windscreen.
         // The history pass rejects the desk in the nearest 1.2 metres.
@@ -293,5 +316,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const passes=[visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
+  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,render,warmStreet,resize,again,whole,release,dispose}
 }

@@ -29,13 +29,17 @@ export function gustAt(time:number,wind:number){
 /** How the rain goes past the eye: metres a second in the world, how far it has fallen that way, and how hard it rains. */
 export const rainPast={way:new T.Vector3(0,-7,0),gone:0,amount:0}
 
+/** Where rain and snow go when the city itself is put together from several pictures: a drop is somewhere else in each of them. `clear` tells
+ * how much shows of what is so many metres along the view. */
+export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>}
+
 /** Rooms in one frame, turned from the axes of the city, where nothing falls. */
 export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly {u0:number;u1:number;v0:number;v1:number;top:number}[]}
 
 // Tile two seeded cubes about the observer. World-space drift avoids
 // gluing the drops to the windscreen. The opaque depth buffer hides indoor rain,
 // and the map of `cover` ends each drop at the roof above it.
-export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false,shelter?:Shelter){
+export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false,shelter?:Shelter,over?:Over){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const rich=!!cover&&!phone,steps=rich?MOST:phone?PHONE:FEW, data=new Float32Array(steps*4)
@@ -58,10 +62,10 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   // cube overlaps the near one before its edges fade out.
   const box=phone?mix(mix(NEAR,23,flakes),mix(WIDE,49,flakes),wide):mix(NEAR,WIDE,wide)
   const half=box.mul(.5),one=float(1),corner=positionGeometry
-  const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),slim=varyingProperty('float','rainSlim'),across=varying(vec2(corner.x,corner.y.sub(.5)))
+  const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),slim=varyingProperty('float','rainSlim'),across=varying(vec2(corner.x,corner.y.sub(.5))),deep=varyingProperty('float','rainAhead')
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
-    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:rich?T.ConstantAlphaFactor:T.ZeroFactor,blendAlpha:0,blendDstAlpha:T.OneFactor})
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   mat.vertexNode=Fn(()=>{
     // Few drops are large. Those fall fast, and small ones drift with every gust.
     const heavy=seed.w.mul(seed.w).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
@@ -134,13 +138,14 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
       const near=cover?one.sub(smoothstep(7,22,range).mul(mapped)):one
       shown.assign(alpha.mul(one.sub(high.mul(smoothstep(.01,.92,under)).mul(near))).mul(one.sub(sunk)))
+      if(over)deep.assign(mv.z.negate())
       place.assign(cameraProjectionMatrix.mul(mv))
     })
     return place
   })()
   // A drop shows a small wide picture of the whole street. Before the sky it hardly shows, and by night only lamps bring it out.
   const air=sky?mix(sky.u.skyMid,sky.u.horizon,.4):mix(vec3(.74,.82,.92),vec3(.05,.07,.10),night)
-  mat.fragmentNode=Fn(()=>{
+  const streak=Fn(()=>{
     // A streak with round ends. A flake that hardly moves is a dot.
     const off=vec2(across.x,max(0,abs(across.y).sub(.5).add(slim.mul(.5))).div(max(slim,.001))).toVar()
     const v=shown.mul(one.sub(smoothstep(mix(mix(.05,.15,flakes),0,blurred),.5,length(off)))).toVar()
@@ -150,6 +155,13 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     const tint=mix(air,mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),flakes)
     return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(1.7,.9,flakes))),cover)
   })()
+  mat.fragmentNode=streak
+  let above:NodeMaterial|undefined
+  if(over){
+    above=new NodeMaterial()
+    Object.assign(above,{name:'Rain over the city',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
+      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:mat.vertexNode,fragmentNode:streak.mul(over.clear(deep))})
+  }
   const rain=new T.Mesh(g,mat)
   rain.name='Sade'
   rain.renderOrder=9000
@@ -184,8 +196,11 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     g.instanceCount=Math.ceil((phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY)*amount)
     if(eye)dry.value=rooms.collect(vehicles,eye.position,(phone||rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
-    // Ultra keeps part of the last pictures. A drop has no depth, so this mark tells where the picture is new.
-    mat.blendAlpha=rich&&quality>2?.1:0
+    const apart=!!above&&quality>2,home=apart&&over?over.scene:scene
+    if(rain.parent!==home){
+      home.add(rain)
+      rain.material=apart&&above?above:mat
+    }
     sunk.value=ctx.below??0
     lampShare.value=quality<2&&!phone?0:ctx.night*.9
     drift(ctx.time,ctx.wind??.6,eye)

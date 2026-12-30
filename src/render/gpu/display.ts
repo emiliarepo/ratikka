@@ -300,7 +300,7 @@ interface Sampler {shaderStage:string|null
 /** A picture with fewer points than the screen would also get coarser scans of stone and leaves. Read them as finely as the
  * screen asks for: the pictures before bring the points in between. */
 function readFiner(backend:{createNodeBuilder(...args:unknown[]):object},share:number){
-  const {createNodeBuilder}=backend,by=Math.log2(share).toFixed(3)
+  const {createNodeBuilder}=backend,by=(Math.log2(share)-.5).toFixed(3)
   backend.createNodeBuilder=(...args)=>{
     const builder=createNodeBuilder.apply(backend,args) as Sampler,plain=builder._generateTextureSample.bind(builder)
     builder._generateTextureSample=(map,name,at,layer,offset,stage=builder.shaderStage)=>stage==='fragment'&&!(map instanceof DepthTexture)?

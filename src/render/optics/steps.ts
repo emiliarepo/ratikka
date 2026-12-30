@@ -26,9 +26,11 @@ export const opticsUniforms=()=>({
   misty:number(),
   /** The size of a metre in the depth maps of the sun, for `softSun`. */
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
-  distantTexel:number()})
+  distantTexel:number(),
+  /** Does rain or snow fall over the picture? */
+  over:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -234,9 +236,16 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return light
   }
   /** `lit` when the picture has the light of the lamps already. */
+  /** The rain and snow over the rebuilt picture. */
+  const rained=(c:V3,uv:V2)=>If(u.over.greaterThan(0),()=>{
+    const drops=look(picture('over'),uv).toVar()
+    c.assign(c.mul(one.sub(drops.a)).add(drops.rgb))
+  })
   const extract=(lit=false)=>Fn(()=>{
     const bright=(uv:V2)=>{
-      const seen=look(image,uv).rgb,c=min(lit?seen:seen.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
+      const seen=look(image,uv).rgb.toVar()
+      if(lit)rained(seen,uv)
+      const c=min(lit?seen:seen.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
       const threshold=mix(mix(1.1,1.8,sky.daylit),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
@@ -335,8 +344,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         })
       })
     })
-    if(part==='lens')c.assign(exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))))
-    else{
+    if(part==='lens'){
+      c.assign(exposed(smear,moving,true)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))))
+      rained(c,uv)
+    }else{
     // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
     If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()

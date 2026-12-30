@@ -1,6 +1,6 @@
 import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaUniforms} from './cinema.js'
@@ -116,10 +116,8 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(mix(1.35,.95,clamp(speed.div(12),0,1))).add(.002)
       const off=old.sub(mean).toVar(),out=abs(off).div(wide).toVar(),beyond=max(out.x,max(out.y,out.z)).toVar()
       old.assign(mean.add(off.div(max(beyond,1))))
-      // Rain and snow leave no metres, only a mark in the fourth channel. A drop is somewhere else in every picture.
-      const passing=smoothstep(.004,.03,first.a.sub(1)).mul(select(print,0,.6))
       const fresh=max(weight,0).mul(share).mul(share).mul(.1).add(clamp(speed.div(40),0,1).mul(.10)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
-      now.assign(mix(old,now,clamp(max(fresh,passing),.02,1)))
+      now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
   })()
