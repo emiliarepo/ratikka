@@ -283,8 +283,8 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
         hi.assign(max(hi,beside))
       }
       // The edge of a bright rail or a wire has all its contrast, and would only get steps.
-      const more=smoothstep(.35,.85,hi.g.sub(lo.g).div(hi.g.add(.05))).oneMinus()
-      c.assign(clamp(c.add(c.sub(sum.mul(.25)).mul(more).mul(.43)),lo,hi))
+      const more=smoothstep(.6,1,hi.g.sub(lo.g).div(hi.g.add(.05))).oneMinus()
+      c.assign(clamp(c.add(c.sub(sum.mul(.25)).mul(more).mul(.8)),lo,hi))
     }
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
@@ -380,7 +380,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // translating the camera. Never reproject the old view across a cut.
     orientation.setFromRotationMatrix(camera.matrixWorld)
     const travel=eye.distanceToSquared(before)
-    // A slow zoom is no cut, and neither is the wider view of a cyclist who speeds up: the last picture is found through its own lens.
+    // A slow zoom is no cut, such as the wider view of a cyclist who speeds up: the last picture is found through its own lens.
     const lens=camera.projectionMatrix.elements,last=projection.elements
     const cut=!(dt>0&&dt<.25)||travel>9||Math.abs(orientation.dot(previousView))<.9994||(initialLevel.compact?!projection.equals(camera.projectionMatrix):
       Math.abs(lens[5]/last[5]-1)>.03||Math.abs(lens[0]*last[5]/lens[5]/last[0]-1)>1e-4||Math.hypot(lens[8]-last[8],lens[9]-last[9])>.03)

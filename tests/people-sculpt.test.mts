@@ -59,22 +59,42 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+function firstMaterial(form:Form){
+  const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+  return (ray:Ray)=>{
+    const hit=new Vector3()
+    let nearest=Infinity,material
+    for(let j=0;j<form.index.length;j+=3){
+      const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+      if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&ray.origin.distanceToSquared(hit)<nearest){
+        nearest=ray.origin.distanceToSquared(hit);material=form.color[4*a+3]
+      }
+    }
+    return material
+  }
+}
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
-    const form=sculpt(model,look)!
-    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    const first=firstMaterial(sculpt(model,look)!)
     for(const y of [.196,.21])for(let i=-5;i<=5;i++){
       const ray=new Ray(new Vector3(i*.009*look.head,1.483+y*look.head,-.4),new Vector3(0,0,1))
-      const hit=new Vector3()
-      let nearest=Infinity,material
-      for(let j=0;j<form.index.length;j+=3){
-        const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
-        if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&hit.z<nearest){
-          nearest=hit.z;material=form.color[4*a+3]
-        }
-      }
-      assert.equal(material,stuffs.hair)
+      assert.equal(first(ray),stuffs.hair)
+    }
+  }
+})
+
+test('the helmet covers the upper forehead and keeps hair under the recessed vents',()=>{
+  for(const id of [144,184,4801]){
+    const look=lookOf(id,'summer',{cycling:true,proportions:true}),h=look.head
+    const first=firstMaterial(sculpt(model,look)!)
+    const front=(y:number)=>first(new Ray(new Vector3(0,1.483+y*h,-.4),new Vector3(0,0,1)))
+    assert.equal(front(.155),stuffs.hard)
+    assert.notEqual(front(.145),stuffs.hard)
+    for(const x of [-.048,-.024,0,.024,.048])for(const z of [-.07,-.04,-.025,.02]){
+      const ray=new Ray(new Vector3(x*h,2,-.036+(.015+z)*h),new Vector3(0,-1,0))
+      assert.equal(first(ray),stuffs.hard)
     }
   }
 })
@@ -600,5 +620,33 @@ test('bare elbows bend without a sharp fold when the hands reach the handlebars'
       }
     }
     assert.ok(shared>0)
+  }
+})
+
+test('a waiting passenger touches the scarf with the fingertips through the lift',()=>{
+  const b=new Float32Array(poseSize),near=new Vector3()
+  // Start of a scarf adjustment on both sides, in a coat and a lighter jacket.
+  for(const [id,start,side] of [[1,71,1],[10,109,-1],[144,88,1],[5,105,1]]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+    assert.ok(form?.fit&&look.scarf!==undefined)
+    const {index,skin,color}=form,tip=limb(side,'tips')
+    const fingers:number[]=[],knit:number[][]=[]
+    for(let i=0;i<skin.length;i+=4){
+      if(skin[i]===tip||skin[i+1]===tip&&skin[i+2]>32767)fingers.push(i/4)
+    }
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]*4
+      if(color[v+3]===stuffs.knit&&skin[v]===bones.torso&&skin[v+1]===bones.neck)knit.push([index[i],index[i+1],index[i+2]])
+    }
+    for(const t of [.7,1,1.3]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}},look,start+t,0,b,0,undefined,undefined,form.fit)
+      const tips=fingers.map(v=>posedPoint(form,b,v))
+      let gap=Infinity
+      for(const tri of knit){
+        const [p,q,r]=tri.map(v=>posedPoint(form,b,v)),fold=new Triangle(p,q,r)
+        for(const v of tips)gap=Math.min(gap,fold.closestPointToPoint(v,near).distanceTo(v))
+      }
+      assert.ok(gap<.003,`passenger ${id} at ${t} s leaves ${Math.round(1000*gap)} mm of air`)
+    }
   }
 })
