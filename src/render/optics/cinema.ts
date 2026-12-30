@@ -380,8 +380,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // translating the camera. Never reproject the old view across a cut.
     orientation.setFromRotationMatrix(camera.matrixWorld)
     const travel=eye.distanceToSquared(before)
-    const cut=!(dt>0&&dt<.25)||travel>9||Math.abs(orientation.dot(previousView))<.9994||
-      !projection.equals(camera.projectionMatrix)
+    // A slow zoom is no cut, and neither is the wider view of a cyclist who speeds up: the last picture is found through its own lens.
+    const lens=camera.projectionMatrix.elements,last=projection.elements
+    const cut=!(dt>0&&dt<.25)||travel>9||Math.abs(orientation.dot(previousView))<.9994||(initialLevel.compact?!projection.equals(camera.projectionMatrix):
+      Math.abs(lens[5]/last[5]-1)>.03||Math.abs(lens[0]*last[5]/lens[5]/last[0]-1)>1e-4||Math.hypot(lens[8]-last[8],lens[9]-last[9])>.03)
     projection.copy(camera.projectionMatrix)
     previousView.copy(orientation)
     u.smear.value=on&&blur&&!cut&&!ctx.tracking&&travel>dt*dt?Math.min(1,SHUTTER/dt):0
