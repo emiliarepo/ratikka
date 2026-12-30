@@ -129,7 +129,11 @@ export function createTowers(){
   let built=false
   return {
     /** Metres that a place lies inside one of the heads, below zero outside. */
-    look:(p:V3)=>volume.sample(vec3(storm.along.add(p.z.mul(storm.inward.x)).sub(p.x.mul(storm.inward.y)).div(ROW*TOWER),p.y.sub(FOOT).div(TALL),leftAt(p.xz).sub(FRONT).div(DEEP))).level(float(0)).r as unknown as F,
+    look:Fn(([p]:[V3])=>{
+      const place=vec2(p.y.sub(FOOT),leftAt(p.xz).sub(FRONT)).toVar(),inside=place.clamp(vec2(0),vec2(TALL,DEEP)).toVar(),along=storm.along.add(p.z.mul(storm.inward.x)).sub(p.x.mul(storm.inward.y))
+      // Outside the volume its last texels go on, and the noise would grow columns out of them.
+      return volume.sample(vec3(along.div(ROW*TOWER),inside.x.div(TALL),inside.y.div(DEEP))).level(float(0)).r.sub(length(place.sub(inside)))
+    }) as unknown as (p:V3)=>F,
     build(display:Display){if(!built){built=true;display.compute(build)}},
     dispose(){grid.dispose();build.dispose()},
   }
