@@ -97,11 +97,13 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
   })
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown, and the dirt sinks between the crumbs. Where nobody drives it is grey at worst, and what lies thick stays white on top.
-  const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.85).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
+  const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.95).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
   const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)),.04,1).mul(fresh.mul(.86).oneMinus()).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
+    // What wheels leave between them has been ground up with sand for weeks.
+    tone.mulAssign(smoothstep(.02,.16,here.r).mul(pavement.oneMinus()).mul(fresh.oneMinus()).mul(-.3).add(1))
     // Exhaust, grit and salt stain what lies for weeks, here more and there less.
     tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())))
     // The last centimetres are slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it. Here a hand of it
@@ -121,7 +123,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
     /** Little light reaches the hollows and the foot of a rim. */
     shade:clamp(old?open.mul(.85).add(lump.mul(.3)).add(1.03):lump.mul(.55).add(1.03).sub(slope.length().min(1.4).mul(.2)),.4,1.3).mul(seen).add(seen.oneMinus()).toVar(),
     foot:smoothstep(old?-.012:-.035,.004,high).mul(cover.oneMinus()).mul(seen).toVar(),
-    sand:vec4(old?mix(vec3(.085,.074,.062),vec3(.2,.18,.155),grains.b):mix(vec3(.17,.135,.1),vec3(.52,.45,.36),grains.b),max(single,laid.mul(.1)).mul(mix(.3,1,pavement)).mul(smoothstep(20,60,reach).oneMinus())).toVar()}
+    sand:vec4(old?mix(vec3(.085,.074,.062),vec3(.2,.18,.155),grains.b):mix(vec3(.17,.135,.1),vec3(.52,.45,.36),grains.b),max(single,laid.mul(.1)).mul(mix(old?smoothstep(.02,.16,here.r).mul(.5).add(.3):.3,1,pavement)).mul(smoothstep(20,60,reach).oneMinus())).toVar()}
 }
 export type Cleared={[K in keyof ReturnType<typeof clearedSnow>]:Node<K extends 'cast'|'high'|'known'|'cover'|'dirt'|'shade'|'foot'?'float':K extends 'slope'?'vec2':K extends 'tone'|'clean'?'vec3':'vec4'>}
 /** A place that no plough has looked at yet, for a shader that finds out in a branch. */

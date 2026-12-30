@@ -21,7 +21,7 @@ const round=(a:number,b:number,x:number)=>{const t=1-Math.min(1,Math.max(0,(x-a)
 // The blade cuts a steep face to the road. Towards the houses it is trodden down and runs out.
 const CUT=[-1.02,-.46] as const,TAIL=[1.95,.15] as const
 /** Corners across the ledge and how much of its height it has there. The outer ones carry only lumps that rolled clear of it. */
-export const ledge:readonly (readonly [number,number])[]=[-1.8,-1.55,-1.35,-1.2,-1.08,-.98,-.89,-.8,-.71,-.62,-.52,-.4,-.26,-.12,.02,.16,.3,.45,.6,.75,.9,1.06,1.22,1.4,1.6,1.82,2.05,2.3]
+export const ledge:readonly (readonly [number,number])[]=[-1.8,-1.66,-1.54,-1.42,-1.31,-1.2,-1.09,-.98,-.89,-.8,-.71,-.62,-.52,-.4,-.26,-.12,.02,.16,.3,.45,.6,.75,.9,1.06,1.22,1.4,1.6,1.82,2.05,2.3]
   .map(z=>[z,round(...CUT,z)*round(...TAIL,z)])
 /** The same with fewer corners, for the middle distance. */
 export const simpler=ledge.filter((_,i)=>i%2===0||i===ledge.length-1)
@@ -67,7 +67,9 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     }
     const here=spot(along,across).toVar(),up=normalize(cross(spot(along,across.add(.1)).sub(here).xyz,spot(along.add(.045),across).sub(here).xyz)).toVar()
     normalLocal.assign(mix(up.mul(sign(up.y)),vec3(0,1,0),.12))
-    const lump=rolled(here.xz).z.mul(smoothstep(-1.75,-1.4,across)).mul(smoothstep(1.9,2.25,across).oneMinus()).mul(min(1,mix(from.w,to.w,along).mul(8))).mul(smoothstep(.01,.07,here.w)).mul(away.oneMinus()).toVar()
+    // Clods that broke off the face lie along its foot, large ones and twice as many small ones.
+    const foot=smoothstep(-1,-1.15,across).toVar(),fallen=rolled(here.xz.mul(1.9).add(7)).z.mul(foot).mul(.62)
+    const lump=rolled(here.xz).z.mul(foot.mul(.35).add(1)).add(fallen).mul(smoothstep(-1.75,-1.4,across)).mul(smoothstep(1.9,2.25,across).oneMinus()).mul(min(1,mix(from.w,to.w,along).mul(8))).mul(mix(smoothstep(.01,.07,here.w),smoothstep(-.05,-.03,here.w),foot)).mul(away.oneMinus()).toVar()
     at.assign(here.xyz.add(vec3(0,lump,0)))
     lie.assign(vec4(here.w.add(lump),across,away,here.w.add(lump).add(smoothstep(KERB-.06,KERB+.03,across).mul(STEP))))
     return at
@@ -80,7 +82,7 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const high=lie.x.add(broken.high.mul(rough).mul(smoothstep(.07,.01,lie.x).mul(2).add(1))).add(coarse.x.sub(.5).mul(.022).add(fine.y.sub(.5).mul(.008)).mul(close)).toVar()
     // Its rim follows the lumps. Were it to end where it meets the ground, its corners would show.
     Discard(high.lessThan(mix(.016,0,lie.z)).and(lie.z.lessThan(.6)))
-    const slope=coarse.zw.sub(.5).mul(.2).add(fine.xz.sub(.5).mul(.12)).add(broken.lean.mul(rough).mul(1.25)).toVar(),print=float(0).toVar()
+    const slope=coarse.zw.sub(.5).mul(.2).add(fine.xz.sub(.5).mul(.12)).add(broken.lean.mul(rough).mul(1.7)).toVar(),print=float(0).toVar()
     If(pixel.lessThan(.05),()=>{
       const near=smoothstep(.02,.05,pixel).oneMinus(),back=smoothstep(-.75,-.35,lie.y)
       print.assign(prints(p).mul(back))
@@ -88,19 +90,20 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     })
     facing.assign(normalize(smooth.add(vec3(slope.x,0,slope.y))))
     // A closed sky has no sun to shape it, only a brighter side.
-    shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.14).oneMinus()).mul(open.mul(.6).add(1).clamp(.45,1.2)))
+    shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.14).oneMinus()).mul(open.mul(.85).add(1).clamp(.38,1.22)))
     // Wheels throw brown water at its foot, less of it the higher up. Feet carry grit over the rest, and where it is thin the stone shows.
-    const front=smoothstep(-.45,.35,lie.y.add(old.x.sub(.5).mul(.7))).oneMinus(),low=smoothstep(.03,.27,lie.w.add(old.y.sub(.5).mul(.1)).add(coarse.y.sub(.5).mul(.07))).oneMinus()
-    const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.86,.95,read(p.mul(150/256)).x.add(old.z.sub(.5).mul(.12))).mul(smoothstep(.002,.008,pixel).oneMinus())
+    const front=smoothstep(-.45,.35,lie.y.add(old.x.sub(.5).mul(.7))).oneMinus(),low=smoothstep(.1,.36,lie.w.add(old.y.sub(.5).mul(.1)).add(coarse.y.sub(.5).mul(.07))).oneMinus()
+    const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.86,.95,read(p.mul(150/256)).x.add(old.z.sub(.5).mul(.12)).add(front.mul(low).mul(.16))).mul(smoothstep(.002,.008,pixel).oneMinus())
     // What each plough brought lies in streaks along the road, and the dirt sinks between the lumps.
     const streak=smoothstep(.45,.62,read(vec2(lie.y.mul(4.3).add(old.x.mul(3)),old.w.mul(9)).div(256)).x.mul(.55).add(old.z.mul(.45))).mul(smoothstep(-.1,1.2,lie.y).oneMinus().mul(.8).add(.2))
     // Every snowfall and every load of sand left a layer, and the blade cut through them.
     const face=smoothstep(-.6,-.34,lie.y.add(old.y.sub(.5).mul(.16))).oneMinus().mul(smoothstep(.72,.92,smooth.y).oneMinus()).mul(close).toVar()
     const layer=smoothstep(.44,.58,read(vec2(p.x.add(p.y).mul(1.3),lie.w.mul(31).add(old.z.mul(5))).div(256)).x).mul(face).toVar()
     shade.mulAssign(layer.mul(-.2).add(1))
-    const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.42)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
+    const dirt=max(max(front.mul(low.mul(.92).add(.08)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.42)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
     clean.assign(one.sub(dirt.mul(.8)))
-    return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt)
+    const lit=u.night.mul(dirt).mul(-.34).add(1)
+    return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt).mul(lit)
   })()
   const material=new SheenMaterial(light=>{
     light.indirectDiffuse.mulAssign(streetFill(u,at))

@@ -37,7 +37,15 @@ const reader=({round,along,right,down}:Omit<Lie,'kind'>)=>
 function furrows(lie:Lie){
   const noise=reader(lie),cells=byKind(GRAIN,lie.kind).toVar(),slow=noise(5,3.1).toVar()
   const net=noise(cells.x,cells.y,slow.g.sub(.5).mul(1.5),slow.b.mul(2)).toVar()
-  return {slow,net,furrow:smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))).toVar()}
+  // The cracks of an old birch and a pine run up the trunk. Two sets of them lean across each other, so that they fork and leave long pointed plates.
+  const upright=step(lie.kind,.5).add(step(5.5,lie.kind).mul(step(lie.kind,6.5))).toVar(),many=mix(16,12,step(1,lie.kind)).toVar()
+  const sway=noise(3.5,4.6,31,7).toVar(),jag=noise(26,34,5,61).toVar(),bend=jag.b.sub(.5).mul(.2)
+  const line=(at:F)=>fract(at).sub(.5).abs().mul(2),one=line(lie.round.mul(many).add(sway.r.mul(2.3)).add(bend)),two=line(lie.round.mul(many).mul(.82).sub(sway.g.mul(2.5)).add(bend))
+  // Some of them heal and end in a point.
+  const thin=line(lie.round.mul(many).mul(2.3).add(sway.b.mul(3.1)).add(jag.g.sub(.5).mul(.5))).mul(1.5).add(smoothstep(.35,.65,jag.a).mul(.3)).add(.13)
+  const crack=min(min(one.add(smoothstep(.55,.85,sway.b).mul(.3)),two.add(smoothstep(.4,.75,sway.a).mul(.42))),thin).toVar()
+  const wide=lie.right.x.abs().add(lie.down.x.abs()).mul(many).toVar(),plates=mix(smoothstep(.04,.46,crack.add(jag.r.sub(.5).mul(.16))),.74,smoothstep(.3,.8,wide))
+  return {slow,net,furrow:mix(smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))),plates,upright).toVar()}
 }
 /** How deep the furrows of a kind are at most, in metres. Of a birch only the foot has any. */
 export const deepest=(kind:F,high:F)=>byKind(GRAIN,kind).z.mul(.001).mul(mix(smoothstep(1.4,.4,high),1,step(.5,kind)))
@@ -111,13 +119,13 @@ export function bark({kind,round,along,high,right,down,share,radius,north}:Place
 export function leafEdge(kind:F,u:F,v:F){
   const a=v.abs().toVar(),teeth=(n:number,deep:number)=>fract(u.mul(n)).sub(.5).abs().mul(deep)
   // A heart: the two sides reach back beside the stalk.
-  const back=u.add(.1).max(0),heart=min(sin(back.div(1.12).clamp(0,1).pow(.66).mul(Math.PI)).pow(.8).mul(1.02).sub(teeth(17,.07)),1).sub(a).sub(smoothstep(.13,0,a).mul(smoothstep(.07,-.06,u)).mul(3))
+  const back=u.add(.1).max(0),heart=min(sin(back.div(1.12).clamp(0,1).pow(.66).mul(Math.PI)).max(0).pow(.8).mul(1.02).sub(teeth(17,.07)),1).sub(a).sub(smoothstep(.13,0,a).mul(smoothstep(.07,-.06,u)).mul(3))
   const rhomb=min(u.add(.02).mul(3.4),u.oneMinus().mul(1.42)).min(.97).sub(teeth(13,.13)).sub(a).mul(step(0,u))
   // Five lobes around the stalk, with a point each.
   const x=u.sub(.2),y=v.mul(.55),angle=y.abs().atan(x).toVar(),lobe=angle.div(.98).toVar(),near=floor(lobe.add(.5)),apart=lobe.sub(near).abs()
   const long=select(near.lessThan(.5),.8,select(near.lessThan(1.5),.66,.42)),palm=long.mul(float(1).sub(apart.mul(1.24)).add(fract(apart.mul(5)).mul(.07))).max(.17).sub(x.mul(x).add(y.mul(y)).sqrt())
-  const lobed=sin(u.clamp(0,1).pow(1.25).mul(Math.PI)).pow(.7).mul(sin(u.mul(23)).mul(.2).add(.79)).sub(a)
-  const oval=sin(u.clamp(0,1).pow(.85).mul(Math.PI)).pow(.75).sub(teeth(15,.1)).sub(a)
+  const lobed=sin(u.clamp(0,1).pow(1.25).mul(Math.PI)).max(0).pow(.7).mul(sin(u.mul(23)).mul(.2).add(.79)).sub(a)
+  const oval=sin(u.clamp(0,1).pow(.85).mul(Math.PI)).max(0).pow(.75).sub(teeth(15,.1)).sub(a)
   const lance=sin(u.clamp(0,1).pow(.75).mul(Math.PI)).sub(a)
   return select(kind.lessThan(.5),rhomb,select(kind.lessThan(1.5),heart,select(kind.lessThan(2.5),palm,select(kind.lessThan(3.5),lobed,select(kind.lessThan(4.5),oval,lance)))))
 }

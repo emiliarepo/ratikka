@@ -308,6 +308,8 @@ type Point={x:number;y?:number;z:number}
 type Eye=Point
 type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number;bridge?:boolean}>
 
+/** Metres from the middle of a track within which trams and cars wear down the snow of a cleared street. */
+const SWEPT=2.1
 // Outside winter the footfall channel is free. Lay the concrete and its
 // expansion joints there, so they cannot float over the ground or rails.
 function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
@@ -322,19 +324,25 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
     const surface=tile&&surfaceId(tile,cx,cz)
     const col=(a.x-x+RADIUS)*SCALE,row=(a.z-z+RADIUS)*SCALE
     const endX=col+dx*l*SCALE,endZ=row+dz*l*SCALE
-    const u0=Math.max(0,Math.floor(Math.min(col,endX)-5)),u1=Math.min(SIDE,Math.ceil(Math.max(col,endX)+5))
-    const v0=Math.max(0,Math.floor(Math.min(row,endZ)-5)),v1=Math.min(SIDE,Math.ceil(Math.max(row,endZ)+5))
+    // On a cleared street the snow beside a track suffers too.
+    const reach=winter&&cleared?SWEPT:1.12,hem=Math.ceil(reach*SCALE)
+    const u0=Math.max(0,Math.floor(Math.min(col,endX)-hem)),u1=Math.min(SIDE,Math.ceil(Math.max(col,endX)+hem))
+    const v0=Math.max(0,Math.floor(Math.min(row,endZ)-hem)),v1=Math.min(SIDE,Math.ceil(Math.max(row,endZ)+hem))
     for(let v=v0;v<v1;v++)for(let u=u0;u<u1;u++){
       const a=u+.5-col,b=v+.5-row
       const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
-      if(m<-.035||m>l+.035||side>1.12)continue
+      if(m<-.035||m>l+.035||side>reach)continue
       const offset=(v*SIDE+u)*DEPTH+1
       if(winter){
         // The flange clears a furrow either side of the crown. A faint
         // pressure across the whole bed keeps prints out of the gauge,
         // well below the threshold for a visible wheel track.
         const pressure=fade(1-Math.abs(side-.5)/.39)
-        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure))
+        // Trams brush what stands higher than their floor allows, cars cross it, and salt drips on it. So it is as low and dirty as what
+        // lies between the wheels of cars, here more and there less, and thick only in the middle between two tracks.
+        const X=(u+.5)/SCALE+x-RADIUS,Z=(v+.5)/SCALE+z-RADIUS
+        const rubbed=cleared?fade((SWEPT-side)/.7)*(.1+.24*smooth((drift(X/2.3,Z/2.3)*.6+drift(X/9+31,Z/9)*.4-.3)*2.5)):0
+        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure),Math.round(255*rubbed))
         continue
       }
       if(surface===1){

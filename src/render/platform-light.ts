@@ -77,7 +77,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
     const bright=dot(image.sample(mirror),weights).toVar()
     const gloss=smoothstep(.012,.13,diffuseColor.g).mul(smoothstep(.9,.99,level))
     const fade=smoothstep(0,.7,ray.y.negate()).mul(smoothstep(8,38,length(ray)).oneMinus())
-    light.addAssign(bright.pow(2).mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y))).mul(glossScale)).mul(lying.oneMinus()))
+    light.addAssign(bright.pow2().mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y))).mul(glossScale)).mul(lying.oneMinus()))
     // High receives the near lamps in the renderer. On compact levels
     // use the same local light and wet streaks as the street outside.
     const near=vec3(0).toVar()

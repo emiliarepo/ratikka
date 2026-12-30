@@ -143,7 +143,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       const projected=place.add(shift.mul(float(western?5.8:3.65).div(rise)))
       const edge=projected.min(projected.oneMinus())
       const valid=smoothstep(0,.04,edge.x.min(edge.y))
-      const sheen=sample.sample(projected).r.pow(2).mul(valid).mul(smoothstep(.06,.46,base.g))
+      const sheen=sample.sample(projected).r.pow2().mul(valid).mul(smoothstep(.06,.46,base.g))
         .mul(smoothstep(9,34,length(ray)).oneMinus()).mul(paving).mul(contact)
       const reflection=vec3(.31,.28,.23).mul(sheen)
       const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)

@@ -2265,7 +2265,7 @@ export class Flow{
     this.focus.z=this.last.z+(z-this.last.z)*Math.min(1,Math.max(0,t))
     this.step()
   }
-  // Drawn one tick behind, straight between the two last positions.
+  // Drawn one tick behind, straight between the two last positions. The next call fills the same rows again, so copy what has to last.
   visible(clock:number,x:number,z:number,past=0,radius=Infinity,underground?:Set<number>):readonly FlowCar[]{
     if(this.returning)return []
     const c=this.cars,l=this.links,lag=tick*(1-Math.min(1,Math.max(0,clock/tick-this.now))),out=this.shown
