@@ -7,7 +7,7 @@ import {chill,isPacked} from '../web/render/cold.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined,more:{still?():boolean|undefined;idle?():boolean}={}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
   const versions=new Map<T.Texture,number>()
@@ -29,7 +29,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
       root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
     },
   }
-  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn,first:o=>o.name.startsWith('ground')})
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn,first:o=>o.name.startsWith('ground'),...more})
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -578,5 +578,28 @@ test('a whole first picture can show while the last off-camera batch finishes',a
   s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['street','house'])
+  assert.equal(s.orders.length,1)
+})
+
+test('a phone that moves builds nothing for what is out of view, and hidden things get their shaders at a halt',()=>{
+  let still=false
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>still})
+  s.hold.begin(0)
+  s.mesh('hidden').visible=false
+  for(let i=0;i<5;i++)s.frame()
+  assert.equal(s.orders.length,0)
+  still=true
+  for(let i=0;i<5;i++)s.frame()
+  assert.equal(s.orders.length,1)
+})
+
+test('what a ride will need is built in the menu, but not behind a loading cover',()=>{
+  let idle=false
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>true,idle:()=>idle})
+  s.mesh('hidden').visible=false
+  for(let i=0;i<5;i++)s.frame()
+  assert.equal(s.orders.length,0,'the cover is up')
+  idle=true
+  for(let i=0;i<5;i++)s.frame()
   assert.equal(s.orders.length,1)
 })

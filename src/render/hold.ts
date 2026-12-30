@@ -71,7 +71,7 @@ const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.se
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined;still?():boolean|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined;still?():boolean|undefined;idle?():boolean}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -351,6 +351,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
     finally{if(own)display.patient=false}
+    // Nobody rides yet, so what the ride will need can be built. Behind a loading cover it would only be in the way.
+    if(own&&!on&&phone?.idle?.())calm?.step(eye.setFromMatrixPosition(view.matrixWorld))
     if(!own||!on)return
     if(after>0)after--
     else step(view)

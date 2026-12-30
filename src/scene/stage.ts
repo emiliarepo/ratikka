@@ -923,6 +923,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       // The view turns round a tram that stands. Somebody on foot is where the eye is.
       still:()=>game.walking?undefined:calm(),
+      idle:()=>game.mode==='menu'&&!busy,
       first:o=>within(o,city.layers.terrain,sky.water),
       unit(o){
         let top:T.Object3D|null=o
