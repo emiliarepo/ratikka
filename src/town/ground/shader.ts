@@ -24,6 +24,7 @@ import {carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
+import {BALD,LEVEL,WALKS,baldness,patchAt,turfTone} from '../flora/sward.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import {storm} from '../../render/storm.js'
@@ -265,6 +266,15 @@ export function createGround(u:GroundUniforms){
     look.tone.assign(.5)
     look.recess.assign(0)
     if(initialLevel.passes===3)look.even.assign(vec3(1))
+    // Nobody paves a bank. Where the map lets a path run up one, the grass beside it goes on.
+    const climbs=float(0).toVar()
+    if(initialLevel.passes===3)If(among(id,...WALKS).and(normalLocal.y.add(grown(p,2.3).sub(.5).mul(.05)).lessThan(LEVEL)),()=>{
+      id.assign(0)
+      second.assign(0)
+      blend.assign(0)
+      turf.assign(0)
+      climbs.assign(1)
+    })
     painter.resolve(id,second,blend)
     const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
     if(initialLevel.passes===3)look.run.assign(vec2(0))
@@ -792,6 +802,13 @@ export function createGround(u:GroundUniforms){
       const cut=mix(select(id.equal(3),vec3(.205,.184,.073),fresh),vec3(.058,.094,.027),lush)
       const dry=mix(cut,vec3(.225,.192,.086),parched.mul(mix(.62,.2,lush)))
       const green=mix(dry,vec3(.071,.128,.041),lawn.y.mul(one.sub(parched))).mul(light).toVar()
+      if(initialLevel.passes===3){
+        // The blades above have these colours too. Between them one looks down on dead grass, moss and earth.
+        const sward=turfTone(p,id,(p,pace)=>grown(p,pace)),fibre=fines.b.mul(.55).add(lawn.x.mul(.45))
+        const thatch=mix(mix(vec3(.07,.054,.032),vec3(.235,.19,.108),fibre),vec3(.07,.09,.026).mul(fibre.add(.5)),smoothstep(.5,.68,grown(p,2.9)).mul(.7))
+        const open=smoothstep(3,20,reach).oneMinus().mul(.5).add(.1).mul(one.sub(sward.lush.mul(.4)))
+        green.assign(mix(sward.tone.mul(light.mul(.6).add(.4)),thatch,open))
+      }
       const {tread,mark}=tyrePaths(p,across,down)
       const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
       const stripe=green.mul(one.add(mark.mul(.13).mul(painted)))
@@ -801,7 +818,7 @@ export function createGround(u:GroundUniforms){
         // Whoever turns a corner cuts it, and wears the grass inside it down to earth.
         // Broken edges come from asking a little to one side.
         const aside=mineral.gb.sub(.5).mul(1.5).add(vec2(speck,fines.b).sub(.5).mul(.7))
-        trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)))
+        trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)).mul(climbs.oneMinus()))
         const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),fines.r.mul(.6).add(patina.mul(.4)))
         summer.assign(mix(summer,vec3(.196,.166,.078).mul(light),smoothstep(0,.6,trod).mul(.8)))
         summer.assign(mix(summer,earth,smoothstep(.46,.86,trod.add(fines.b.sub(.5).mul(.3)))))
@@ -810,8 +827,8 @@ export function createGround(u:GroundUniforms){
       // taller clumps rise through it, in groups rather than single tips.
       const soil=vec3(.076,.047,.029).mul(light)
       const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
-      const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),vec3(1.06,.9,.86),autumn))
-      albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),.61,.92))))
+      const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),initialLevel.passes===3?vec3(1.2,.96,.76):vec3(1.06,.9,.86),autumn))
+      albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),initialLevel.passes===3?.92:.61,.92))))
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
@@ -982,9 +999,13 @@ export function createGround(u:GroundUniforms){
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
       const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
       const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
-      // Along the traced line the grass ends in straw and moss. A dark rim all round would look burnt.
-      const soil=mix(vec3(.172,.143,.063),lines?vec3(.088,.078,.038):vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
-      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(lines?.65:1).mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+        const soil=mix(vec3(.172,.143,.063),vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
+      if(lines){
+        // Bare earth where no blade stands, and a crumbling line of it everywhere else.
+        const off=float(.5).sub(turf).div(origin.z).add(speck.sub(.5).mul(.05)).add(fines.r.sub(.5).mul(.06))
+        const bare=smoothstep(-.03,.04,max(baldness(patchAt(p,BALD)),.035).sub(off)),earth=mix(vec3(.105,.078,.05),vec3(.215,.17,.118),fines.b.mul(.6).add(patina.mul(.4)))
+        albedo.assign(mix(albedo,earth,bare.mul(.9).mul(one.sub(snow)).mul(one.sub(smoothstep(20,34,reach)))))
+      }else albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.

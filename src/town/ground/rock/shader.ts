@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cross,dFdx,dFdy,dot,float,floor,fract,ivec2,length,max,min,mix,normalize,pow,property,select,sign,smoothstep,sqrt,step,
   texture,vec2,vec3,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
+import {initialLevel} from '../../../render/levels.js'
 import {frosts} from '../../../render/rime.js'
 
 // Bedrock for the ground shader. All coordinates are world metres, sampled on
@@ -210,6 +211,16 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     normal.assign(bump(n,tuft.r.mul(.10).add(blade.g.mul(.02)),mix(.3,1,near).mul(.8)))
     return mix(grass,stony,bare.mul(.86))
   }
+  /** A bank of Ultra keeps the colours of the lawn at its foot, since the same blades stand on both. Only where it is too steep for soil to
+   * hold does earth show, and under it granite. */
+  function meadowBank(lawn:V3){
+    const broad=tri(.8),tuft=tri(4.6),blade=tri(23),steep=one.sub(n.y)
+    const bare=smoothstep(.36,.56,steep.add(broad.r.sub(.5).mul(.42)).add(tuft.g.sub(.5).mul(.22)))
+    const earth=vec3(.15,.108,.068).mul(tuft.b.mul(.5).add(blade.r.mul(.5)).add(.5))
+    const granite=mix(vec3(.27,.262,.25),vec3(.31,.245,.21),broad.b).mul(blade.b.mul(.5).add(tuft.r.mul(.3)).add(.6))
+    normal.assign(bump(n,tuft.r.mul(.05).add(blade.g.mul(.012)),float(.7)))
+    return mix(lawn.mul(tuft.r.mul(.24).add(.88)),mix(earth,granite,smoothstep(.5,.72,steep.add(broad.g.sub(.5).mul(.5)))),bare)
+  }
   // Paving on a wall-steep metre is a retaining wall the survey smoothed over.
   function wallAt(){
     const broad=tri(.5),fine=tri(19)
@@ -287,6 +298,12 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
           ground.assign(wallAt())
           bent.assign(1)
         }).ElseIf(bank.and(weight.lessThan(.95)),()=>{
+          if(initialLevel.passes===3){
+            // The snow slides off the steepest places.
+            ground.assign(mix(albedo,mix(meadowBank(albedo),vec3(.77,.8,.84),snow.mul(.8).mul(smoothstep(.35,.7,n.y))),smoothstep(.74,.86,n.y).oneMinus()))
+            bent.assign(1)
+            return
+          }
           const lean=one.sub(smoothstep(.74,.86,n.y))
           const turf=bankAt(select(among(id,9,15),vec3(.17,.17,.07),base),near)
           const aged=mix(turf,turf.mul(vec3(1.42,.9,.7)),autumn)

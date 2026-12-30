@@ -17,7 +17,7 @@ const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
 const TRACK=2.3,VERGE=1.7
 
 export const kinds=['hawthorn','currant','spiraea','cotoneaster','dogwood'] as const
-export const herbs=['dandelion','clover','plantain','tuft'] as const
+export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow'] as const
 /** Where shoots stand and which way they look. `root` holds the place and the rank, from 0 for the last to go; `way` the
  * direction and how much sky there is; `sort` the kind, or the size of a weed. */
 export interface Shoots {n:number;root:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>;sort:Float32Array<ArrayBuffer>}
@@ -48,6 +48,7 @@ const unkempt=(x:number,z:number)=>Math.max(0,vary(x/42,z/42,5)*1.5-.5)
 
 /** The neighbours of a point that come before it and after it in the grid, with their distance in steps. */
 const BEFORE=[[-1,0,1],[0,-1,1],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2]] as const,AFTER=[[1,0,1],[0,1,1],[1,1,Math.SQRT2],[-1,1,Math.SQRT2]] as const
+const FEET=[[.45,0],[-.45,0],[0,.45],[0,-.45]] as const
 const BESIDE=[[.2,0],[-.2,0],[0,.2],[0,-.2]] as const
 
 function gather(rows:number[][],r:()=>number):Shoots {
@@ -156,11 +157,14 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
     if(n%300===299)yield
     const x=x0+r()*CELL,z=z0+r()*CELL,pick=r(),size=r(),id=surfaceId(tile,x,z)
     if(id===1||id===0){
-      // Dandelions stand in companies and clover in mats, and neither of them everywhere.
-      if(pick>=.79)continue
-      const thick=pick<.55?vary(x/2.1,z/2.1,21)*.6+vary(x/9,z/9,22)*.4:vary(x/3.7,z/3.7,23)*.5+vary(x/21,z/21,24)*.5
-      const herb=pick<.55?thick>.64&&size<.6?1:-1:pick<.75?thick>.62&&size<.6?0:-1:thick<.42?2:-1
-      if(herb>=0&&free(x,z))stand(herb,x,z,.7+.7*size)
+      // Every herb keeps company with its own kind: clover in mats, plantain where feet press the earth, buttercups in the moist
+      // places and yarrow in the dry ones. By late June most dandelions have gone to seed.
+      const herb=pick<.42?vary(x/2.1,z/2.1,21)*.6+vary(x/9,z/9,22)*.4>.62&&size<.7?1:-1:
+        pick<.52?vary(x/1.7,z/1.7,23)*.45+vary(x/17,z/17,24)*.55>.6?size<.3?0:4:-1:
+        pick<.62?vary(x/2.6,z/2.6,27)*.5+vary(x/31,z/31,28)*.5>.63?5:-1:
+        pick<.69?vary(x/1.9,z/1.9,29)*.5+vary(x/23,z/23,30)*.5>.66?6:-1:
+        pick<.92&&FEET.some(([a,b])=>PAVED.has(surfaceId(tile,x+a,z+b)))&&vary(x/1.1,z/1.1,32)>.52?2:-1
+      if(herb>=0&&free(x,z))stand(herb,x,z,.65+.75*size)
     }else if(id===KERB||PAVED.has(id)){
       // Weeds come up where the kerb meets the paving or the gutter.
       if(pick>unkempt(x,z))continue
@@ -188,7 +192,8 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
   return {body,shoots:gather(shoots,r),weeds:weeds.map(rows=>gather(rows,r))}
 }
 
-function within(poly:readonly (readonly [number,number][])[],x:number,z:number){
+/** Whether a place lies inside a house of several rings. */
+export function within(poly:readonly (readonly [number,number][])[],x:number,z:number){
   let odd=false
   for(const ring of poly){
     let [a,b]=ring[ring.length-1]

@@ -79,7 +79,7 @@ function shoot(){
 }
 
 // The colours of weeds, and in the last place 1 on what blooms.
-const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0]
+const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0],DOWN=[.42,.41,.38,1]
 const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   dandelion(){
     const r=random(5),{tri,leaf,stalk,build}=pieces()
@@ -119,6 +119,48 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
       const a=i*2.1+r(),h=.1+.09*r(),x=Math.cos(a)*.03,z=Math.sin(a)*.03
       stalk([0,0,0],[x,h,z],.002,PALE)
       stalk([x*.6,h*.5,z*.6],[x*1.05,h*1.05,z*1.05],.0045,[.13,.12,.05,0])
+    }
+    return build()
+  },
+  clock(){
+    const r=random(34),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<8;i++)leaf([0,.004,0],i*2.4+r()*.4,.09+.08*r(),.013+.005*r(),.25+.35*r(),.2,GREEN,3)
+    for(let i=0;i<3;i++){
+      const a=i*2.3+r(),d=.03+.06*r(),h=.15+.13*r(),x=Math.cos(a)*d,z=Math.sin(a)*d,w=.015
+      stalk([0,0,0],[x,h,z],.0022,PALE)
+      // The last one has lost its seeds.
+      if(i<2)for(let j=0;j<6;j++)for(const y of [-1,1]){
+        const b=j*1.047,c=b+1.047
+        tri([x+Math.cos(b)*w,h,z+Math.sin(b)*w],[x+Math.cos(c)*w,h,z+Math.sin(c)*w],[x,h+y*w,z],DOWN)
+      }
+    }
+    return build()
+  },
+  buttercup(){
+    const r=random(55),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++)leaf([0,.01,0],i*2.4+r(),.07+.05*r(),.007,.7+.5*r(),.15,GREEN,2)
+    for(let i=0;i<4;i++){
+      const a=i*1.7+r(),d=.03+.09*r(),h=.2+.2*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
+      stalk([0,0,0],[x,h,z],.0011,PALE)
+      leaf([x*.5,h*.5,z*.5],a+1.5,.05,.004,.8,.1,GREEN,1)
+      for(let j=0;j<5;j++){
+        const b=j*1.257+a,at=(q:number,far:number,up:number)=>[x+Math.cos(q)*far,h+up,z+Math.sin(q)*far]
+        tri(at(b,0,0),at(b+.6,.0105,.004),at(b-.6,.0105,.004),YELLOW)
+      }
+    }
+    return build()
+  },
+  yarrow(){
+    const r=random(89),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++)leaf([0,.005,0],i*2.4+r(),.08+.05*r(),.006,.7+.5*r(),.2,GREEN,2)
+    for(let i=0;i<2;i++){
+      const a=1+i*2.6,h=.24+.12*r(),x=Math.cos(a)*.04,z=Math.sin(a)*.04
+      stalk([0,0,0],[x,h,z],.0014,PALE)
+      for(let j=0;j<8;j++){
+        const b=j*2.4,d=.0085*Math.sqrt(j),u=x+Math.cos(b)*d,v=z+Math.sin(b)*d,y=h+.02-d*.25,w=.0065
+        stalk([x,h-.02,z],[u,y,v],.0006,PALE)
+        for(let k=0;k<4;k++)tri([u,y+.002,v],[u+Math.cos(k*1.57)*w,y,v+Math.sin(k*1.57)*w],[u+Math.cos(k*1.57+1.57)*w,y,v+Math.sin(k*1.57+1.57)*w],WHITE)
+      }
     }
     return build()
   },
