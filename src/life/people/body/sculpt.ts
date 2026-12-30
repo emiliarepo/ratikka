@@ -10,6 +10,7 @@ interface Part {
   triangles:Uint16Array
   groups:{name:string;start:number}[]
 }
+const pieces=['head','neck','brows','hair','beanie','sweater','facing','trousers','hands','shoes','scarf'] as const
 type Model=Map<string,Part>
 
 /** Millimetres in sixteenths, then zero or one signed offset per shape key.
@@ -40,6 +41,9 @@ export function unpack(bytes:ArrayBuffer):Model {
     }
     parts.set(name,{ordinals,rest,keys,triangles,groups})
   }
+  for(const name of pieces){
+    if(!parts.has(name))throw Error('Missing passenger part '+name)
+  }
   return parts
 }
 
@@ -58,7 +62,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   const upper:Skin=[bones.torso,bones.neck,0]
   let base=0
   const eyes:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
-  function part(name:string,stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
+  function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
     const part=model.get(name)!
     const {rest,keys,triangles,groups}=part,points=new Float32Array(rest.length)
     for(let i=0;i<rest.length;i++)points[i]=rest[i]/16

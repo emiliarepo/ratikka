@@ -8,12 +8,23 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
 import {rooms} from '../web/life/people/skin.js'
+import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
 import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
+
+test('all winter model buffers fit the space reserved in the figure cache',()=>{
+  const buffers=new Set<ArrayBufferLike>()
+  for(const part of model.values()){
+    for(const array of [part.rest,part.ordinals,part.triangles,...part.keys.map(k=>k.offset)])buffers.add(array.buffer)
+  }
+  assert.ok([...buffers].reduce((n,b)=>n+b.byteLength,0)<=400_000)
+  // A transfer can end exactly between parts, where no out-of-range read catches it.
+  assert.throws(()=>unpack(Uint8Array.from(data.subarray(0,4)).buffer))
+})
 
 function posedPoint({skin,position}:Form,b:Float32Array,v:number){
   const i=4*v,t=skin[i+2]/65535
@@ -159,6 +170,26 @@ test('the jacket hides the fingers in the pocket and releases them for a hand po
   const layers={form,under,body}
   assert.equal(faults(layers,look,{id,pose:'stand'},0).through,0)
   assert.ok(faults(layers,look,{id,pose:'stand',hands:{}},0).through>0)
+})
+
+test('High, Balanced and small crowds skip the winter model download',async()=>{
+  const level=levels.indexOf(initialLevel),small=smallCrowd(),fetch0=globalThis.fetch
+  let requests=0
+  try{
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{}})
+    globalThis.fetch=async()=>{requests++;return new Response(Uint8Array.from(data))}
+    for(const step of [3,4,5]){
+      startGraphics(step)
+      setSmallCrowd(step===5)
+      await prepareSculptor()
+    }
+    assert.equal(requests,0)
+  }finally{
+    Reflect.deleteProperty(globalThis,'document')
+    globalThis.fetch=fetch0
+    startGraphics(level)
+    setSmallCrowd(small)
+  }
 })
 
 test('the first frame with a new mesh already uses its own blink and hand pose',async()=>{
