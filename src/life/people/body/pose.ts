@@ -409,13 +409,19 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     if(waiting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
       const t=(time+beat)%(21+b%13)
       if(t<2.1){
-        // Pinch the near fold and pull it up under the chin.
+        // Touch the near fold with curled fingers. The thinner jacket
+        // leaves the end of the scarf closer to the chest.
         const adjust=ease(t/.66)*ease((2.1-t)/.72)
-        bar.set(s*.072,.43+.033*ease((t-.62)/.54),-.135-.18*(1-adjust)).applyMatrix4(torso)
+        const depth=look.top==='jacket'?.135:.145
+        bar.set(s*.07,.425+.02*ease((t-.62)/.54),-depth-.18*(1-adjust)).applyMatrix4(torso)
         const e=fore[i].elements
         const reach=(k:0|1|2)=>(goal?.[k]??e[12+k]-.318*e[4+k])
         goal=[lerp(reach(0),bar.x,adjust),lerp(reach(1),bar.y,adjust),lerp(reach(2),bar.z,adjust)]
-        curl=lerp(curl,.94,adjust);pocket*=1-adjust;elbowOut+=.33*adjust
+        // A hand coming out of a pocket needs the same wrist and
+        // elbow as one that was hanging by the side.
+        palm=lerp(palm,.52,adjust);curl=lerp(curl,.8,adjust)
+        elbowOut=lerp(elbowOut,.75,adjust);elbowBack=lerp(elbowBack,.4,adjust)
+        share=lerp(share,1,adjust);pocket*=1-adjust
       }
     }
     if(goal){
