@@ -636,3 +636,82 @@ test('a sign that waited to be painted goes before nearer ones that came later',
     assert.equal(s.uploaded[0],stop)
   }finally{Object.assign(globalThis,{document,matchMedia})}
 })
+
+test('a ride begins without what is hidden or tiny, and gets it afterwards, one shader at a time',async()=>{
+  const s=setup(undefined,undefined,()=>undefined),kinds=[T.MeshBasicMaterial,T.MeshLambertMaterial,T.MeshPhongMaterial,T.MeshStandardMaterial]
+  const [street,station,train,speck]=['street','station','train','speck'].map((name,i)=>s.mesh(name,new kinds[i]()))
+  const twin=s.mesh('twin',new T.MeshBasicMaterial())
+  for(const [o,z] of [[street,-5],[station,-90],[train,-60],[speck,-300],[twin,-80]] as const){o.position.z=z;o.updateMatrixWorld()}
+  const keep=s.hold.sift(new Map([[street,9000],[station,0],[train,0],[speck,20],[twin,0]]))
+  assert.deepEqual([street,station,train,speck,twin].map(keep),[true,false,false,false,true],'what shares a shader costs nothing')
+  assert.deepEqual(s.frame(),['street','twin'],'also before the ride')
+  s.hold.begin(0)
+  const came:string[]=[]
+  for(let i=0;i<30;i++){
+    s.frame()
+    const open=s.orders.filter(order=>!order.done)
+    assert.ok(open.length<=1&&open.every(order=>order.shapes.length===1),'one at a time')
+    for(const order of open){came.push(order.shapes[0].name);order.done=true}
+  }
+  assert.deepEqual(came.slice(0,3),['speck','train','station'],'first what shows, then the nearest')
+  assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
+})
+
+test('after a turn of the head, what fills most of the picture gets its shader first',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>()
+  let measured=0,gone=0
+  const eyes={measure:()=>{measured++;return Promise.resolve(points)},dispose(){gone++}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const street=s.mesh('street'),sign=s.mesh('sign',new T.MeshLambertMaterial()),pavilion=s.mesh('pavilion',new T.MeshPhongMaterial())
+  hold.sift(new Map([[street,9000],[sign,0],[pavilion,0]]))
+  s.frame()
+  points.set(street,0).set(sign,50).set(pavilion,4000)
+  hold.begin(0)
+  s.camera.rotation.y=Math.PI
+  s.camera.updateMatrixWorld()
+  hold.touched()
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(measured,0,'not while the player turns')
+  for(let i=0;i<20;i++){s.frame();await Promise.resolve()}
+  assert.equal(measured,1)
+  assert.deepEqual(s.orders.map(order=>order.shapes[0].name),['pavilion'])
+  for(let i=0;i<9;i++){for(const order of s.orders)order.done=true;s.frame()}
+  assert.deepEqual(s.orders.map(order=>order.shapes[0].name),['pavilion','sign'])
+  assert.ok(gone>0,'nothing is kept for later')
+})
+
+test('after a turn of the head, what comes into view goes first',()=>{
+  const s=setup(undefined,undefined,()=>undefined)
+  const near=s.mesh('near',new T.MeshLambertMaterial()),far=s.mesh('far',new T.MeshPhongMaterial()),seen=s.mesh('street')
+  near.position.z=-20;far.position.z=-200
+  s.scene.updateMatrixWorld()
+  s.hold.sift(new Map([[seen,9000],[near,0],[far,0]]))
+  near.visible=false
+  s.hold.begin(0)
+  s.frame()
+  s.camera.rotation.y=Math.PI
+  s.camera.updateMatrixWorld()
+  s.frame()
+  assert.equal(s.hold.busy,true,'what was hidden may show now')
+})
+
+test('while a ride opens, nothing is built in the half second after a touch, but nobody turns for long before a gap',()=>{
+  const s=setup(undefined,undefined,()=>undefined),street=s.mesh('street'),late=s.mesh('late',new T.MeshPhongMaterial())
+  s.hold.sift(new Map([[street,9000],[late,20]]))
+  s.frame()
+  s.hold.begin(0)
+  s.hold.touched()
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(s.orders.length,0)
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(s.orders.length,1)
+  s.orders[0].done=true
+  s.frame();s.frame()
+  const other=setup(undefined,undefined,()=>undefined),place=other.mesh('street'),gap=other.mesh('late',new T.MeshPhongMaterial())
+  other.hold.sift(new Map([[place,9000],[gap,20]]))
+  other.frame()
+  other.hold.begin(0)
+  let pictures=0
+  for(;!other.orders.length&&pictures<500;pictures++){other.hold.touched();other.frame()}
+  assert.ok(pictures>80&&pictures<110,String(pictures))
+})

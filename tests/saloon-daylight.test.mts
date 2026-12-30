@@ -5,8 +5,8 @@ import {complete} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {handedOn} from './fixtures/shader-uniforms.mjs'
-import {furniture} from '../web/vehicles/artic/saloon.js'
-import {ACROSS,UP,cellOf,gather,type Hall} from '../web/vehicles/saloon/gather.js'
+import {furniture,standing} from '../web/vehicles/artic/saloon.js'
+import {ACROSS,FINE,UP,cellOf,distances,gather,type Hall} from '../web/vehicles/saloon/gather.js'
 import {doorsOf} from '../web/vehicles/saloon/daylit.js'
 import {Bottle,leftBehind} from '../web/vehicles/saloon/leftbehind.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -16,7 +16,7 @@ const room=(hall:Partial<Hall>={}):Hall=>({from,to:2.5,open:[true,true],solids:f
   panes:[-1,1].flatMap(side=>[-2,-.6,.8].map(left=>({side,left,right:left+1.3,base:1.2,top:2.3}))),...hall})
 const RIGHT=0,LEFT=1,ABOVE=2,BELOW=3
 const look=(hall:Hall)=>{
-  const light=complete(gather(hall))
+  const light=complete(gather(hall)).day
   return (x:number,y:number,z:number,way:number)=>{
     const [i,j,k]=cellOf(x,y,z,hall.from).map(Math.floor),at=((k*UP+j)*ACROSS+i)*18+way*3
     return [...light.slice(at,at+3)]
@@ -46,6 +46,28 @@ test('light comes from the side that has a window',()=>{
 test('a saloon without windows stays dark',()=>{
   const dark=look(room({panes:[],open:[false,false]}))
   assert.ok(dark(0,1.5,0,ABOVE)[1]<.08)
+})
+
+test('the lamps light what looks up at them, less under a seat, and something of it reaches the ceiling',()=>{
+  const hall=room(),{lamps}=complete(gather(hall)),at=(x:number,y:number,z:number,way:number)=>{
+    const [i,j,k]=cellOf(x,y,z,hall.from).map(Math.floor)
+    return lamps[((k*UP+j)*ACROSS+i)*6+way]
+  }
+  const aisle=at(0,.45,1.5,ABOVE),cushion=at(.7,.95,0,ABOVE),ceiling=at(0,2.6,1,BELOW)
+  assert.ok(aisle>.3&&aisle<1,`${aisle}`)
+  assert.ok(cushion>aisle*.9&&cushion<2,`${cushion}`)
+  assert.ok(ceiling>.04&&ceiling<aisle/2,`${ceiling}`)
+  assert.ok(at(.99,.45,.5,ABOVE)<aisle*.8)
+})
+test('distances are short beside a seat and long in the aisle',()=>{
+  const hall=room({close:standing(rows)}),far=complete(distances(hall)),at=(x:number,y:number,z:number)=>{
+    const [i,j,k]=cellOf(x,y,z,hall.from).map(v=>Math.floor(v*FINE))
+    return far[(k*UP*FINE+j)*ACROSS*FINE+i]
+  }
+  assert.equal(at(0,1.2,1.5),255)
+  assert.ok(at(.5,.9,0)<60)
+  assert.equal(at(.5,.82,0),0)
+  assert.ok(at(0,.4,1.5)<70)
 })
 
 test('doors are found by their low panes, and two leaves are one door',()=>{

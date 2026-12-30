@@ -5,6 +5,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import re
+import shutil
+import sys
 from threading import Thread
 from playwright.sync_api import sync_playwright
 
@@ -43,6 +45,19 @@ class Quiet(SimpleHTTPRequestHandler):
         with path.open('rb') as file:
             file.seek(start)
             self.wfile.write(file.read(end-start+1))
+
+def link(path, target):
+    """Let path stand for target. Windows gives symbolic links only to administrators, so there a folder
+    becomes a junction and a file a hard link, or a copy when it lies on another disk."""
+    if sys.platform != 'win32':
+        return path.symlink_to(target)
+    if target.is_dir():
+        import _winapi
+        return _winapi.CreateJunction(str(target.resolve()), str(path))
+    try:
+        path.hardlink_to(target.resolve())
+    except OSError:
+        shutil.copyfile(target, path)
 
 @contextmanager
 def serve(root):
@@ -86,13 +101,14 @@ def refusals(browser):
     return heard
 
 # GitHub's Linux machines have no graphics card. SwiftShader draws there, on the processor.
-GPU = (['--enable-gpu', '--use-angle=metal'] if os.uname().sysname == 'Darwin' else
+GPU = (['--enable-gpu', '--use-angle=metal'] if sys.platform == 'darwin' else
+       ['--enable-gpu'] if sys.platform == 'win32' else
        ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader',
         '--use-vulkan=swiftshader', '--use-angle=swiftshader'] if os.environ.get('CI') else
        ['--enable-gpu', '--enable-unsafe-webgpu', '--enable-features=Vulkan'])
 
 # How much longer a machine without a graphics card may take for the same steps.
-PATIENCE = 4 if os.environ.get('CI') and os.uname().sysname != 'Darwin' else 1
+PATIENCE = 4 if os.environ.get('CI') and sys.platform != 'darwin' else 1
 
 @contextmanager
 def chromium():

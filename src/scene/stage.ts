@@ -43,6 +43,7 @@ import {markets} from './market.js'
 import {pavement} from './pavement.js'
 import {frontWalks} from '../town/buildings/shopfronts/pavement.js'
 import {lampPlaces} from '../render/optics/lamp-places.js'
+import {createFlags} from '../town/streets/flags/index.js'
 import {hangingLight} from '../town/streets/hanging-lamps.js'
 import {shine,swingingLamps} from './street.js'
 import {createSignals} from '../town/streets/signals/index.js'
@@ -81,6 +82,7 @@ import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
+import {createEyes} from '../render/unseen.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -852,6 +854,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On High and Ultra a pantograph lifts its wire, and lamps swing from theirs.
   const gives=level.detail===2,swinging=gives?swingingLamps():undefined
   if(swinging)objects.add(swinging.group)
+  const flags=gives?createFlags(sky.u,level.deep):undefined
+  if(flags)objects.add(flags.group)
   function contactHeight(p:Parameters<typeof track.clearances.height>[0]){
     const high=track.clearances.height(p)
     return gives?high+pressed(high):high
@@ -984,8 +988,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const there=new T.Vector3()
   // The people aboard are drawn together, in no place of their own.
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
+  // Without the normals of the shapes, whose formats differ, one shader serves them all.
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
-    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
+    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   if(limitedMemory){
     // Not the Metro itself, whose trains move.
     const {terrain,...standing}=city.layers,roof=new T.Vector3()
@@ -993,10 +998,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.behind=behind(()=>display.domElement.height)
     display.aside=behind(()=>windowPane.target.height)
   }
+  const eyes=createEyes(display,scene,camera,o=>!!display.own?.(o))
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
+      eyes,
       first:o=>within(o,city.layers.terrain,sky.water),
+      // Rails, bridges, the sea and distant land have a stand-in.
+      wall:o=>within(o,city.layers.terrain,city.layers.buildings)&&reaches(o,150),
       unit(o){
         let top:T.Object3D|null=o
         while(top&&top.parent!==fleet.group)top=top.parent
@@ -1026,7 +1035,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     surroundings.again()
     lastMirror=false
   }
-  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined)
+  const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined,undefined,
+    limitedMemory?eye=>eye===camera?eyes.measure().then(hold.sift):undefined:undefined)
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */
@@ -1118,6 +1128,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     stories.reset(()=>0)
     midnight.reset()
     thunder.reset()
+    flags?.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1183,7 +1194,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(limitedMemory){
         await display.drawn()
         await collect()
-        await hold.gather(AROUND,base,12000,'follow')
+        await hold.gather(AROUND,o=>base(o)&&reaches(o,150),12000,'follow')
       }
       hold.begin(limitedMemory?0:undefined)
       covered=false
@@ -1215,6 +1226,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     happenings.clear()
     spells.reset()
     thunder.reset()
+    flags?.reset()
     passing.reset()
     scenes.reset()
     yard.reset()
@@ -1517,6 +1529,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
+    // Behind the menu too the calendar decides, if the game follows the real clock.
+    flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){
       pressWires(step,camera.position,runners())
       swinging?.update(step,camera.position,city.active.values(),settings.reduced)
@@ -1779,7 +1793,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,midnight,thunder,
+    stories,scenes,hold,passing,damp,spells,midnight,thunder,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

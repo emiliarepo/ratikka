@@ -59,8 +59,8 @@ test('no window opens into a passage, and the fronts keep theirs',()=>{
 
 test('the frame of a gateway leaves the whole opening free',()=>{
   for(const h of [0,-60,40]){
-    const solids:Instance[]=[],b=built(house())
-    entrances(b as unknown as Parameters<typeof entrances>[0],b,street(h),undefined,solids,0xffffff)
+    const solids:Instance[]=[],b=built(house()),tile=street(h)
+    entrances(b as unknown as Parameters<typeof entrances>[0],paintedWalls(b,tile.x+96,tile.z+96,undefined,tile.h),tile,false,solids,0xffffff)
     assert.ok(solids.length>20)
     for(const [{elements:m}] of solids){
       const half=[Math.abs(m[0])+Math.abs(m[8]),Math.abs(m[5]),Math.abs(m[2])+Math.abs(m[10])].map(v=>v/2)

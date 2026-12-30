@@ -55,10 +55,28 @@ interface Wanted {
   soon?:boolean
   /** Its place among those that wait until the page may paint their pictures. */
   waited?:number
+  /** The ride began without it. */
+  spare?:boolean
+  /** Names its shader. */
+  shader?:string
 }
 
 /** What the player soon reaches goes first, then what is seen now, the ground, what waited to be painted, and what is near. */
 const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||(a.waited??Infinity)-(b.waited??Infinity)||a.near-b.near
+
+/** Points of a phone's screen. What fills fewer in the first picture does not hold up the ride. */
+const SPECK=40
+/** Metres the eye may move until what was hidden from it may show. */
+const STAYS=5
+/** Points for what may stand anywhere, and as many as count. */
+const SOME=400,PLENTY=1e6
+/** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
+ * goes on turning would then see gaps for too long. */
+const CALM=500,PATIENT=1500
+/** Milliseconds between two shaders for what is hidden or far away, once the tram drives faster than this many metres a second. */
+const SELDOM=2000,DRIVES=1
+/** Metres beyond which a driving tram's first picture may lack something for longer. Whether houses still hide it is not known. */
+const AFAR=80
 
 /** Pixels of a painted picture that never waits. */
 const SIGN=2**13
@@ -75,7 +93,7 @@ const SIGN=2**13
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;wall?(o:Drawn):boolean;eyes?:{measure():Promise<ReadonlyMap<T.Object3D,number>>;dispose():void};unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -102,7 +120,49 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const keys=to.get(material)
     if(keys)keys.add(key)
     else to.set(material,new Set([key]))
-    if(!phone)shaders.add(shaderKey(material,key))
+    if(!phone||!on||opening)shaders.add(shaderKey(material,key))
+    const waiting=late.get(material)
+    if(waiting?.delete(key)&&!waiting.size)late.delete(material)
+  }
+  /** The ride has just begun, and what its first picture did without is still being built. */
+  let opening=false,touch=-Infinity,touching=-Infinity,built=-Infinity
+  /** What the first picture of a ride does without. */
+  const late=new Map<T.Material,Set<string>>()
+  /** How many points of the screen everything filled when it was last measured, and where the eye was. */
+  const shown=new Map<T.Material,Map<string,number>>(),from={at:new T.Vector3(),way:new T.Vector3()}
+  let measuring=false,measured=-Infinity
+  /** Does the eye still look the same way as then? */
+  let still=false,sifted=false
+  const hidden=(material:T.Material,key:string)=>still&&!!late.get(material)?.has(key)&&shown.get(material)?.get(key)===0
+  const fills=({material,key}:Wanted)=>Math.min(PLENTY,shown.get(material)?.get(key)??0)
+  function noteShown(points:ReadonlyMap<T.Object3D,number>,view:T.Matrix4){
+    shown.clear()
+    for(const [o,n] of points)if(drawable(o)){
+      const key=shapeKey(o)
+      for(const m of [o.material].flat()){
+        const keys=shown.get(m)??new Map<string,number>()
+        // What may be anywhere is mostly a crowd or the traffic.
+        shown.set(m,keys.set(key,(keys.get(key)??0)+(n===Infinity?SOME:n)))
+      }
+    }
+    from.at.setFromMatrixPosition(view)
+    from.way.setFromMatrixColumn(view,2)
+    still=true
+  }
+  /** The player has turned round or gone on. Look again at what fills the picture, and build that first. */
+  function lookAgain(view:T.Camera,turned:boolean,time:number){
+    if(measuring||!phone?.eyes||time-touch<CALM||!turned&&time-measured<SELDOM)return
+    measuring=true
+    measured=time
+    const then=view.matrixWorld.clone()
+    void phone.eyes.measure().then(points=>{
+      if(!opening)return
+      noteShown(points,then)
+      for(const item of queue){
+        const n=shown.get(item.material)?.get(item.key)
+        if(n!==undefined)item.seen=n>0
+      }
+    },()=>{}).finally(()=>{measuring=false})
   }
   /** Its pictures have left the graphics card, so it is new again. */
   const gone=(material:T.Material)=>!!display.idlePictures?.gone(material)
@@ -121,7 +181,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
-  function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false){
+  function want(o:Drawn,material:T.Material,key:string,seen:boolean,soon=false,spare=false){
     const item=asked(material,key)
     if(item){
       // A shape that moved into view during warmup keeps the cover up.
@@ -129,7 +189,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       item.seen||=seen
       item.soon||=soon
     }
-    else queue.push({...wanted(o,material,key,seen),soon})
+    else queue.push({...wanted(o,material,key,seen),soon,spare:spare||!!late.get(material)?.has(key)})
   }
   /** The material to draw this with now. None if it has to wait. */
   function look(o:T.Object3D,material:T.Material){
@@ -138,8 +198,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(last.get(o)===material&&!away)return material
     const key=shapeKey(o)
     if(away||!known.get(material)?.has(key)){
-      if(on&&after<=0&&!never(o)&&!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key)))){
-        want(o,material,key,true)
+      if(late.get(material)?.has(key)||on&&after<=0&&!never(o)&&!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key)))){
+        want(o,material,key,!hidden(material,key))
         return standIn(o,material)
       }
       add(known,material,key)
@@ -150,7 +210,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const whole=new WeakSet<T.Object3D>(),lacking=new Set<T.Object3D>()
   /** Can all of the thing be drawn that this shape belongs to? Asks for what is missing. */
   function complete(o:T.Object3D,material:T.Material){
-    if(!phone?.unit||!on||after>0||last.get(o)===material||never(o))return true
+    if(!phone?.unit||!(on&&after<=0||late.size)||last.get(o)===material||never(o))return true
     const unit=phone.unit(o)
     if(!unit||whole.has(unit))return true
     // One look in each picture.
@@ -158,8 +218,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     unit.traverseVisible(part=>{
       if(!drawable(part)||!part.layers.test(camera.layers)||never(part))return
       const key=shapeKey(part)
-      for(const m of [part.material].flat())if(m.visible&&!known.get(m)?.has(key)){
-        want(part,m,key,true,true)
+      for(const m of [part.material].flat())if(m.visible&&(on?!known.get(m)?.has(key):late.get(m)?.has(key))){
+        want(part,m,key,true,!hidden(m,key))
         lacking.add(unit)
       }
     })
@@ -253,16 +313,44 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       yield
     }
   }
+  /** Does nobody have to wait for the shader of this? */
+  const free=(item:Wanted)=>shaders.has(item.shader??=shaderKey(item.material,item.key))
+  /** While a ride opens, what needs no new shader goes first. The rest goes one at a time, so that pictures come between. */
+  const opens=(a:Wanted,b:Wanted)=>opening&&(Number(free(b))-Number(free(a))||(a.seen&&b.seen&&!a.soon===!b.soon&&a.first===b.first&&still?fills(b)-fills(a):0))||before(a,b)
+  /** Has this to wait, so that pictures come between the shaders that a ride began without? */
+  function rests(item:Wanted){
+    if(!opening||!item.spare||free(item))return false
+    const time=now()
+    return working.length>0||measuring||time-touch<CALM&&time-touching<PATIENT||(!item.seen||distance(item.o)>AFAR)&&(display.sending?.speed??0)>DRIVES&&time-built<SELDOM
+  }
+  function looksStill(view:T.Camera){
+    if(!shown.size)return false
+    at.setFromMatrixPosition(view.matrixWorld)
+    way.setFromMatrixColumn(view.matrixWorld,2)
+    const turned=from.way.angleTo(way)>=TURN/3,stays=from.at.distanceTo(at)<STAYS&&!turned
+    if(opening&&!stays)lookAgain(view,turned,now())
+    return stays
+  }
+  /** All that the ride began without is there. */
+  function settled(){
+    opening=still=false
+    shown.clear()
+    phone?.eyes?.dispose()
+  }
   function step(view:T.Camera){
     const began=now(),end=began+5
+    still=looksStill(view)
     eye.setFromMatrixPosition(view.matrixWorld)
     // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
     working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
     turn=false
     const later:Wanted[]=[]
     // Many at once would delay the frames behind them.
-    while(queue.length&&now()<end){
-      const item=queue.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
+    while(now()<end){
+      const able=opening?queue.filter(item=>!rests(item)):queue
+      if(!able.length)break
+      const item=able.reduce((a,b)=>opens(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
+      if(opening&&item.spare&&!free(item))built=began
       if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
@@ -279,6 +367,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     queue.push(...later)
     if(phone)startTogether(end)
     if(working.length||queue.length)return
+    if(opening)settled()
     if(!walk&&(!place||Math.hypot(place.x-eye.x,place.z-eye.z)>40)){
       place={x:eye.x,z:eye.z}
       walk=around()
@@ -352,8 +441,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const drawnIn=look(object,material)
     if(!drawnIn)return
     if(drawnIn!==material){
+      display.makeshift(!late.get(material)?.has(shapeKey(object as Drawn)))
       material=drawnIn
-      display.makeshift()
     }
     if(display.idle?.gone(geometry))comeBack(object,geometry,()=>draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId))
     else draw.call(display,object,root,from,geometry,material,group,lightsNode,clippingContext,passId)
@@ -408,6 +497,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     if(sampled)items.push(...sampled.values())
     // `seen` stands for what `all` names here.
+    if(sifted&&mode==='follow'){
+      // The ride begins without what would need another shader and leaves no hole.
+      sifted=false
+      for(const item of items.splice(0))if(item.seen||never(item.o)||phone?.wall?.(item.o)||free(item))items.push(item)
+        else want(item.o,item.material,item.key,false,false,true)
+    }
     items.sort(before)
     const alone=new Set(plain.values())
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
@@ -444,9 +539,40 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     /** Whether something in view is still left out. A paused game must keep drawing. */
     get busy(){return on&&(after>0||[...working,...queue].some(item=>item.seen))},
     /** Start holding once a few whole pictures have been drawn. */
-    begin(pictures=3){on=true;after=pictures},
+    begin(pictures=3){on=true;after=pictures;opening=!!phone&&queue.length>0;if(!opening)settled()},
+    /** Which shapes the first picture of a ride has to wait for, from the `points` each of them fills. What is hidden or tiny
+     * comes later, unless it shares its shader with others or would leave a hole. */
+    sift(points:ReadonlyMap<T.Object3D,number>){
+      late.clear()
+      const units=new Map<T.Object3D,number>(),needed=new Set<string>(),rest:Drawn[]=[]
+      for(const [o,n] of points){
+        const unit=phone?.unit?.(o)
+        if(unit)units.set(unit,(units.get(unit)??0)+n)
+      }
+      for(const [o,own] of points){
+        if(!drawable(o))continue
+        const unit=phone?.unit?.(o),n=unit?units.get(unit)!:own
+        if(!phone||n>=SPECK||never(o)||phone.wall?.(o))for(const m of [o.material].flat())needed.add(shaderKey(m,shapeKey(o)))
+        else rest.push(o)
+      }
+      for(const o of rest){
+        const key=shapeKey(o)
+        for(const m of [o.material].flat())if(!needed.has(shaderKey(m,key))){
+          late.set(m,(late.get(m)??new Set<string>()).add(key))
+        }
+      }
+      sifted=late.size>0
+      noteShown(points,camera.matrixWorld)
+      return (o:T.Object3D)=>!drawable(o)||[o.material].flat().some(m=>!late.get(m)?.has(shapeKey(o)))
+    },
+    /** The player taps or turns the view. */
+    touched(){
+      if(!opening)return
+      if(now()-touch>CALM)touching=now()
+      touch=now()
+    },
     /** Draw everything at once again, as behind a loading cover. */
-    end(){on=false},
+    end(){on=false;late.clear();settled()},
     /** Whether this has been in the picture as it is now, and so will not be left out. */
     drawn:(o:T.Mesh)=>last.get(o)===o.material,
     /** Whether none of these would be left out of this picture. Gets ready what is missing. For what is drawn together with

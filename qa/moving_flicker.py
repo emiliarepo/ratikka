@@ -74,7 +74,7 @@ KNOWN: dict[str, tuple[int, float]] = {}
 
 
 def script():
-    subprocess.run(['node_modules/.bin/tsc', '-p', 'tsconfig.browser-tools.json'], cwd=ROOT, check=True)
+    subprocess.run(['node', 'node_modules/typescript/bin/tsc', '-p', 'tsconfig.browser-tools.json'], cwd=ROOT, check=True)
     return (ROOT/'.local/browser-tools/qa/page/flicker.js').read_text().removeprefix('"use strict";\n').rstrip().removesuffix(';')
 
 
