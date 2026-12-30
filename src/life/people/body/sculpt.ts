@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import type {Look} from './look.js'
 
@@ -48,9 +48,12 @@ export function unpack(bytes:ArrayBuffer):Model {
 }
 
 export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
-  if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.bare||look.vest||
-    !['jacket','puffer','sweater','parka','coat','work','raincoat'].includes(look.top)||!['wide','slim','jeans','work'].includes(look.bottom)||
-    !['none','beanie','pompom'].includes(look.hat))return
+  if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.vest||
+    !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
+    !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
+    !['none','beanie','pompom','sunhat','cap','beret'].includes(look.hat))return
+  const lightClothes=['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
+  const brim=look.hat==='cap'||look.hat==='sunhat'
   const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
   const child=ease((17-look.age)/10),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
   const axes=[form*(1-.45*child),old,mass,(face.width-1)*6,(face.bridge-.5)*1.1,(face.cheek-.5)*1.25]
@@ -213,13 +216,25 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])
   })
-  if(look.hat!=='none')part('beanie','knit',(x,y,z,_,i)=>{
+  if(look.hat!=='none')part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
     const row=Math.floor(i/40)
+    if(look.hat==='beret'){
+      const crown=ease((y-.155)/.085),flared=.26*bump(y,.205,.048)
+      clay.vertex(up(x*(1+flared)+.007*crown,.156+(y-.15)*.76+.14*x,z*(1+flared)-.028*crown),
+        shade(ink(look.hatInk),row<5?.67:1),onHead)
+      return
+    }
+    if(brim){
+      // Pull the slouch out of the knitted crown and flatten its cuff.
+      const rise=ease((y-.155)/.112)
+      clay.vertex(up(x-.017*rise,.159+(y-.146)*.78,z-.032*rise),shade(ink(look.hatInk),row<5?.74:1),onHead)
+      return
+    }
     const rib=row<=6?(i%2?1.13:.76):1
     const light=row<2?.58:row===6?1.21:row===7||row===8?.54:1
     clay.vertex(up(x,y,z),shade(ink(look.hatInk),light*rib),onHead)
   })
-  part('neck','skin',(x,y,z)=>{
+  if(!lightClothes)part('neck','skin',(x,y,z)=>{
     const t=ease((y+.05)/.11)
     const bone:Skin=y<-.05?[bones.torso,bones.neck,ease((y+.12)/.07)]:[bones.neck,bones.head,t]
     const fit=1-.6*ease((-y-.037)/.061)
@@ -322,9 +337,11 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
     clay.vertex([x,y,z],shade(colour,sheen),bone,crease,hang)
   }
-  part('sweater',wool?'cloth':jacket?'shell':'knit',garment)
-  if(jacket)part('facing','cloth',garment)
-  part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
+  if(!lightClothes){
+    part('sweater',wool?'cloth':jacket?'shell':'knit',garment)
+    if(jacket)part('facing','cloth',garment)
+  }
+  if(!lightClothes)part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y
     const tuck=ease((.22-y)/.062)
     x-=tuck*.49*(x-side*.092)
@@ -356,7 +373,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
     clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
   })
-  part('shoes','hard',(x,y,z,group,i)=>{
+  if(!lightClothes)part('shoes','hard',(x,y,z,group,i)=>{
     const leather=ink(look.shoeInk),side=Math.sign(x)
     const lace=group.startsWith('lace'),row=Math.floor(i/18)
     const sole=blend(leather,ink(0x161717),.82)
@@ -365,7 +382,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const shaft=ease((y-.096)/.064)
     clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
   })
-  if(look.scarf!==undefined){
+  if(lightClothes)dressFigure(clay,look,seated)
+  else if(look.scarf!==undefined){
     const scarf=ink(look.scarf)
     part('scarf','knit',(x,y,z,group,i)=>{
       const fringe=group==='fringe',end=group==='end'||fringe,row=Math.floor((i-1)/16)
@@ -413,6 +431,17 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     }
     buildGlasses(clay,look,2,([x,y,z])=>up(x,y,z-.005))
   })
+  if(brim)clay.of('cloth',()=>{
+    const cap=look.hat==='cap',cloth=ink(look.hatInk),n=cap?16:28
+    const rows=[0,.92,1,.98,0].map((t,j)=>Array.from({length:cap?n+1:n},(_,i)=>{
+      const a=(2*i/n-1)*(cap?.99:Math.PI),c=Math.cos(a)
+      const reach=t*(cap?.069*(1-.88*Math.sin(a)**2):.056)
+      const x=(.085+reach)*Math.sin(a),z=.006-(.095+reach)*c
+      const y=.161+.015*c-.32*reach-(j>=3?.004:0)+(cap?-.016*Math.sin(a)**2:.007*Math.sin(3*a)*t)
+      return clay.vertex(up(x,y,z),shade(cloth,[.62,1,1.3,.52,.33][j]),onHead)
+    }))
+    clay.sheet(rows,!cap)
+  })
   if(look.hat==='pompom')clay.of('knit',()=>{
     const cap=ink(look.hatInk)
     const rows=Array.from({length:6},(_,j)=>{
@@ -425,7 +454,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.sheet(rows.reverse(),true)
   })
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
-    const point=trunk(look,a,y,lift+(padded?.042:.032))
+    const point=trunk(look,a,y,lift+(lightClothes?.015:padded?.042:.032))
     // Let the strap die into the bag even where a broad coat narrows at the hip.
     if(look.bag==='crossbody'&&y<.095){
       const blend=ease((.095-y)/.058)

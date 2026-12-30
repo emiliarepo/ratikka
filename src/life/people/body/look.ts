@@ -173,7 +173,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       scarf:undefined,gloves:undefined,glasses:'none',bag:'none',bare:true})
   }
   if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
-  if(role.proportions&&cold&&!grown&&!role.suit&&!role.wears&&!role.dress){
+  if(role.proportions&&!grown&&!role.suit&&!role.wears&&!role.dress){
     // Use the same build at every distance. The coat can change mesh,
     // but the height of the shoulders and the length of a step must agree.
     const build=dice(id,5),wide=build()-.5,length=build()-.5

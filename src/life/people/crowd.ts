@@ -278,7 +278,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
-    const detailed=quality==='portrait'&&initialLevel.deep&&season==='winter'&&!person.cityBike&&!wears&&!person.singing
+    const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!person.cityBike&&!wears&&!person.singing
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))

@@ -96,10 +96,23 @@ const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',r
 
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
 export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,quality:'spare'|'normal'|'portrait'='normal'):Form{
+  const clay=new Clay()
+  appendFigure(clay,look,detail,omit,seated,quality)
+  return clay.form()
+}
+
+/** Light clothing needs open sleeves, bare legs or a skirt. Use the same
+ * cuts and hanging folds over the close rig as on the rest of the street. */
+export function dressFigure(clay:Clay,look:Look,seated:boolean){
+  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait')
+}
+
+function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait'){
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
-  const clay=new Clay(),near=detail===2,spare=quality==='spare',fine=near&&!spare
+  const near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
-  const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
+  const rolled=quality==='portrait'&&look.legs&&look.top==='shirt'&&look.bare
+  const plain=rolled?{...cuts.shirt,sleeve:.245}:cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
@@ -713,7 +726,6 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,qu
     else if(!omit.feet)clay.of('hard',()=>shoe(side))
   }
   if(!omit.bag)clay.of('shell',()=>buildBag(clay,look,detail,seated,surface))
-  return clay.form()
 }
 
 const spread=(from:number,to:number,k:number)=>Array.from({length:k},(_,i)=>lerp(from,to,i/(k-1)))

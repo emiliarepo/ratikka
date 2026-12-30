@@ -374,3 +374,33 @@ test('an approaching tram draws the gaze and the reader lowers the phone without
   }
   assert.ok(height(0)>height(1)+.08)
 })
+
+test('season changes the clothes but keeps the close face, build and page',()=>{
+  const head=model.get('head')!.ordinals.length*4
+  const summer=new Set<string>()
+  for(const id of [108,308,291,184,144,4801,390,164,6,71,216]){
+    const winter=lookOf(id,'winter',{proportions:true})
+    const face=sculpt(model,winter)!.position.subarray(0,head)
+    for(const season of ['spring','summer','autumn']){
+      const look=lookOf(id,season,{proportions:true})
+      if(season==='summer')for(const item of [look.top,look.bottom,look.hat])summer.add(item)
+      assert.deepEqual([look.height,look.legs,look.shoulders],[winter.height,winter.legs,winter.shoulders])
+      for(const seated of [false,true]){
+        const body=sculpt(model,look,seated)
+        assert.ok(body?.fit)
+        assert.deepEqual(body.position.subarray(0,head),face)
+        assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
+        assert.ok(body.index.every(v=>v<body.vertices))
+        // Skin on the arm should reach from the hem to the wrist.
+        if(look.bare)for(const side of [-1,1]){
+          let arm=0
+          for(let i=0;i<body.skin.length;i+=4){
+            if(body.color[i+3]===stuffs.skin&&body.skin[i]===limb(side,'fore'))arm++
+          }
+          assert.ok(arm>12)
+        }
+      }
+    }
+  }
+  for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
+})
