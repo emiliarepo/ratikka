@@ -1,4 +1,5 @@
 import './core/arrived.js'
+import {askAhead} from './core/ahead.js'
 import {part,recovering,restart} from './core/part.js'
 import {liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
@@ -92,6 +93,10 @@ function mountShell():BootShell{
   const begin=()=>{
     if(!launch||started)return
     started=true
+    askAhead()
+    // scripts/bundle.mjs lists what the game imports, which a browser otherwise learns file by file.
+    const scripts=document.getElementById('game-scripts')
+    if(scripts instanceof HTMLTemplateElement)document.head.append(scripts.content)
     void boot(shell)
   }
   const rawPrefs=getItem('preferences'),prefs=plain(rawPrefs)?rawPrefs:{}

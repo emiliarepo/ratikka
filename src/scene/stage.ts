@@ -30,10 +30,11 @@ import {crossedStreetPortal,StreetPortals,type StreetPortal} from '../stations/p
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../stations/metro/admission/native-activation.js'
 import {registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
 import {checkPassageOwner} from '../stations/metro/admission/native-west.js'
+import {askAhead,cityFetch,forgetAhead} from '../core/ahead.js'
 import {cityFiles} from '../stations/metro/admission/release.js'
 import type {createTrace} from '../core/trace.js'
 import {cityRevision,cityProducer} from '../core/city-url.js'
-import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../stations/metro/admission/contract.js'
+import {activateReleasedEast,easternParts,guardTiles,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../stations/metro/admission/contract.js'
 import {canSharpen,createCadence,drawingRatio} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {awake} from '../render/lit-windows.js'
@@ -273,8 +274,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
+  // The routes need these in turn, so have them come together with the files. Their readers hear of a failure.
+  if(launch){
+    for(const module of [import('./west-extension.js'),import('./east-extension.js'),easternParts()])module.catch(()=>{})
+    askAhead(guardTiles)
+  }
   const getBytes=(name:string)=>patiently(async()=>{
-    const response=await fetch(asset(name),{redirect:'error'})
+    const response=await cityFetch(asset(name),{redirect:'error'})
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   })
@@ -667,6 +673,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
+  forgetAhead()
   await settleDown()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
