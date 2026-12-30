@@ -11,6 +11,7 @@ import {atlas,type Season} from './atlas.js'
 import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
+import {createFeet} from './feet.js'
 import {createGrove} from './grove.js'
 import {habits} from './habits.js'
 import {WoodMaterial} from './wood.js'
@@ -64,7 +65,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const near=floraMaterial(leaves,0,uniforms,'out')
   const proxy=floraMaterial(leaves,2,uniforms,'in')
   const small=floraMaterial(leaves,2,uniforms,'shrub')
-  const timber=grows()?new WoodMaterial(uniforms):undefined,close=grows()?new WoodMaterial(uniforms,true):undefined,grove=timber&&close&&createGrove(timber,close,uniforms)
+  const timber=grows()?new WoodMaterial(uniforms):undefined,close=grows()?new WoodMaterial(uniforms,true):undefined,grove=timber&&close&&createGrove(timber,close,uniforms),feet=grows()?createFeet(uniforms):undefined
   const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
@@ -282,8 +283,9 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
     grove?.dispose()
+    feet?.dispose()
     timber?.dispose()
     close?.dispose()
   }
-  return {makeTile,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,feet,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

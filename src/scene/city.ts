@@ -853,7 +853,11 @@ export class CityView {
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
-    if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
+    if(blended&&tall.length){
+      groups.push(this.flora.makeTile(tall,0,true))
+      const feet=this.flora.feet?.makeTile(tile,tall)
+      if(feet)groups.push(feet)
+    }
     if(level<2){
       const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
       if(small.length)groups.push(this.flora.makeTile(small,2,'small'))

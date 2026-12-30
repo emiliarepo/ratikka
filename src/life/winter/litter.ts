@@ -1,0 +1,214 @@
+import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,Loop,attribute,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,fract,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
+import {random} from '../../core/random.js'
+import {SheenMaterial} from '../../render/gpu/lit.js'
+import {number,steady,triple} from '../../render/gpu/nodes.js'
+import type {Sky} from '../../render/weather.js'
+import {blow,wind} from '../../render/wind.js'
+import {leafEdge,leafVein} from '../../town/flora/bark.js'
+import {foliage,growth} from '../../town/flora/seasons.js'
+import {kindOf} from '../../town/flora/habits.js'
+import {species,widthOf} from '../../town/flora/trees.js'
+import {cellKey,localSurface,surfaceId,type Tile} from '../../town/ground/spatial.js'
+
+type F=Node<'float'>
+type V3=Node<'vec3'>
+/** Leaves under a tree, those of them that are on their way down, and trees that have any. */
+const EACH=420,FALLING=9,TREES=84
+/** Metres from the eye to the last tree with leaves, and to where a single leaf ends. */
+const REACH=46,LAST=40
+/** Vehicles near the eye that stir them up. */
+const MOVERS=8
+/** The carriageway, tracks and cycle ways, by their numbers in a tile. Wheels and brooms leave few leaves there. */
+const SWEPT=new Set([7,8,13,20,22,24,25]),PATHS=new Set([6,9,10,11,16,18,19,23])
+const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
+
+/** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
+ * wheel or a broom has taken it away. */
+export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number,r:()=>number):readonly [x:number,z:number,drift:boolean]|undefined {
+  const own=surfaceId(tile,x,z),swept=SWEPT.has(own)
+  if(!swept&&!PATHS.has(own))return [x,z,false]
+  if(r()<(swept?.07:.3))return [x,z,false]
+  // The nearest edge between what is swept and what is not.
+  let best:readonly [x:number,z:number,far:number]|undefined
+  for(const [u,v] of SIDES)for(let d=.33;d<5.5&&d<(best?.[2]??9);d+=.33){
+    if(SWEPT.has(surfaceId(tile,x+u*d,z+v*d))===swept)continue
+    // They lie on the lower side of the kerb, close to it, and fewer further out.
+    const off=(swept?d-.33:d)-(swept?1:-1)*.42*r()**2.2
+    best=[x+u*off,z+v*off,d]
+    break
+  }
+  return best?[best[0],best[1],true]:r()<.25?[x,z,false]:undefined
+}
+
+/** One thing that drives past. */
+export interface Mover {x:number;z:number;speed:number;half:number}
+
+/** The leaves of autumn on the ground around the eye. They lie under the tree that they come from, in its colours, and along the kerbs. Now and
+ * then one more comes down. What drives past lifts those beside it. */
+export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
+  const count=TREES*EACH,g=new T.InstancedBufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,-1,-.11,0,1,1.02,0,-1,1.02,0,1,-.11,0,0,1.02,0,0],3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(Array.from({length:18},(_,i)=>Number(i%3===1)),3))
+  g.setIndex([0,4,5,0,5,2,4,1,3,4,3,5])
+  const rows={
+    /** Where it lies, and how it is turned. */
+    spot:new T.InstancedBufferAttribute(new Float32Array(count*4),4),
+    /** Its colour, and its kind with its lot from 0 to 1 behind the point. */
+    dye:new T.InstancedBufferAttribute(new Float32Array(count*4),4),
+    /** Its length in metres, how much it curls, how it is tilted, and from how high it falls. That is 0 for one that has been here for long. */
+    form:new T.InstancedBufferAttribute(new Float32Array(count*4),4)
+  }
+  for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
+  g.instanceCount=count
+  g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
+  const u={time:number(),eye:triple()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
+  material.positionNode=Fn(()=>{
+    const spot=attribute<'vec4'>('spot','vec4'),own=attribute<'vec4'>('dye','vec4'),form=attribute<'vec4'>('form','vec4'),lot=fract(own.w).toVar(),corner=positionGeometry
+    at.assign(corner.xz)
+    dye.assign(own)
+    const long=form.x.mul(smoothstep(LAST,LAST-9,length(spot.xz.sub(u.eye.xz)).add(lot.mul(5)))).toVar()
+    // One that comes down swings from side to side, takes some seconds and then lies for a while.
+    const cycle=fract(u.time.div(lot.mul(17).add(21)).add(lot.mul(37))).toVar(),falls=step(.01,form.w).toVar(),down=min(cycle.div(.36),1).toVar(),up=down.oneMinus().mul(falls).toVar()
+    const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
+    long.mulAssign(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls))
+    const p=vec3(spot.x,spot.y.add(up.mul(form.w)),spot.z).toVar()
+    p.xz.subAssign(wind.way.mul(up.mul(form.w).mul(blows.mul(.35).add(.12))))
+    p.x.addAssign(swing.mul(.34).mul(min(1,up.mul(12))))
+    // A gust skids it along the ground, and a tram throws it up from beside the rails.
+    const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
+    Loop(MOVERS,({i})=>{
+      const one=passing.element(i),d=spot.xz.sub(one.xy).toVar(),far=length(d).toVar(),near=exp(far.div(one.w.add(.01)).pow(2).mul(-1.1)).mul(one.z)
+      stir.addAssign(near)
+      aside.addAssign(d.div(max(far,.3)).mul(near))
+    })
+    stir.assign(min(1.3,stir))
+    const wild=sin(u.time.mul(lot.mul(5).add(5)).add(lot.mul(90))).toVar(),lifted=max(hop.mul(.13),stir.mul(wild.mul(.5).add(.55)).mul(lot.mul(.75).add(.12))).toVar()
+    p.y.addAssign(lifted)
+    p.xz.addAssign(aside.mul(.5).add(wind.way.mul(hop.mul(.5))))
+    const loose=min(1,up.mul(9).add(lifted.mul(7))).toVar(),yaw=spot.w.add(loose.mul(wild).mul(1.6)).add(up.mul(form.w).mul(1.9)).toVar(),tilt=form.z.add(loose.mul(swing).mul(1.25)).toVar()
+    const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
+    // Dry leaves curl up along both edges and at the tip.
+    const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
+    const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,.3)))
+    p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
+    facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
+    return p
+  })()
+  const kind=dye.w.floor()
+  material.colorNode=Fn(()=>{
+    leafEdge(kind,at.x,at.y).lessThan(0).discard()
+    const lot=fract(dye.w),vein=leafVein(kind,at.x,at.y),spots=smoothstep(.6,.95,sin(at.x.mul(19).add(lot.mul(60))).mul(sin(at.y.mul(11).add(lot.mul(90)))))
+    // The side that lay below is pale. Wet leaves are dark.
+    const colour=dye.rgb.mul(vein.mul(.22).add(.94)).toVar()
+    colour.assign(mix(colour,vec3(.085,.042,.02),spots.mul(.55)))
+    colour.assign(mix(colour,colour.mul(.75).add(.05),step(faceDirection as unknown as F,0)))
+    return vec4(colour.mul(sky.u.rain.mul(-.38).add(1)),1)
+  })()
+  material.normalNode=normalize(facing).mul(faceDirection as unknown as F) as V3
+  material.roughnessNode=mix(.78,.34,sky.u.rain)
+  material.side=T.DoubleSide
+  steady(material)
+  const mesh=new T.Mesh(g,material)
+  mesh.name='Fallen leaves'
+  mesh.frustumCulled=false
+  mesh.matrixAutoUpdate=false
+  mesh.receiveShadow=true
+  mesh.visible=false
+
+  interface Shed {x:number;y:number;z:number;height:number;id:number;seed:number;tile:Tile}
+  const groves=new WeakMap<Tile,Shed[]>(),slots=new Map<Shed,number>(),free=Array.from({length:TREES},(_,i)=>i),tint=new T.Color()
+  const grove=(tile:Tile)=>{
+    let all=groves.get(tile)
+    if(!all)groves.set(tile,all=tile.plants.flatMap(([x,y,z,height,name,seed])=>{
+      const id=species.indexOf(name as typeof species[number])
+      return height>3&&id>=0&&id!==2&&id!==3&&!(id>3&&id<7)?[{x,y,z,height,id,seed,tile}]:[]
+    }))
+    return all
+  }
+  /** Lay the leaves of a tree around it. */
+  function shed({x,y,z,height,id,seed,tile}:Shed,slot:number){
+    const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
+    const {spot,dye,form}=rows,size=[.055,.075,.105,.095,.06,.08][shape]??.07
+    for(let n=0;n<EACH;n++){
+      const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
+      const home=falls?[px,pz,false] as const:settle(tile,px,pz,r)
+      const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
+      if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
+      const age=r(),pile=home[2]?.035*r():.008*r()
+      spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],r()*Math.PI*2)
+      // Yellow when they fall, some still green, and brown after some days on the ground.
+      tint.setRGB(...own).multiplyScalar(.75+.5*r())
+      if(age>.55)tint.lerp(new T.Color(.17,.08,.032),Math.min(.92,(age-.55)*2.3))
+      else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
+      dye.setXYZW(i,tint.r,tint.g,tint.b,shape+.02+.96*r())
+      form.setXYZW(i,size*(.72+.6*r()),.35+1.1*r()*(age>.55?1.5:1),(r()-.5)*(home[2]?.9:.45),falls?height*(.45+.4*r()):0)
+    }
+    for(const row of Object.values(rows)){
+      row.addUpdateRange(slot*EACH*4,EACH*4)
+      row.needsUpdate=true
+    }
+  }
+  function drop(slot:number){
+    rows.form.array.fill(0,slot*EACH*4,(slot+1)*EACH*4)
+    rows.form.addUpdateRange(slot*EACH*4,EACH*4)
+    rows.form.needsUpdate=true
+    free.push(slot)
+  }
+  let lastX=Infinity,lastZ=Infinity,waiting:Shed[]=[]
+  /** Which trees are near enough to have leaves. */
+  function look(x:number,z:number){
+    lastX=x;lastZ=z
+    const near:[Shed,number][]=[]
+    for(const key of new Set([-1,1].flatMap(a=>[-1,1].map(b=>cellKey(x+a*REACH,z+b*REACH))))){
+      const tile=tiles.get(key)
+      if(tile)for(const one of grove(tile)){
+        const d=Math.hypot(one.x-x,one.z-z)
+        if(d<REACH)near.push([one,d])
+      }
+    }
+    near.sort((a,b)=>a[1]-b[1])
+    const wanted=new Set(near.slice(0,TREES).map(([one])=>one))
+    for(const [one,slot] of slots)if(!wanted.has(one)){slots.delete(one);drop(slot)}
+    waiting=[...wanted].filter(one=>!slots.has(one)).reverse()
+  }
+  function clear(){
+    for(const [,slot] of slots)drop(slot)
+    slots.clear()
+    waiting=[]
+    lastX=Infinity
+  }
+  return {
+    mesh,
+    /** One tree sheds its leaves in a picture. After a jump all of them do. */
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>){
+      if(!autumn){
+        if(mesh.visible)clear()
+        mesh.visible=false
+        return
+      }
+      const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
+      if(!(jump<3))look(eye.x,eye.z)
+      else if(waiting.length+slots.size===0)lastX=Infinity
+      for(let left=jump<30?1:TREES;left>0&&waiting.length;left--){
+        const one=waiting.pop(),slot=free.pop()
+        if(!one||slot===undefined)break
+        shed(one,slot)
+        slots.set(one,slot)
+      }
+      mesh.visible=slots.size>0
+      u.time.value=time%4096
+      u.eye.value.copy(eye)
+      let n=0
+      for(const {x,z,speed,half} of near){
+        if(n===MOVERS)break
+        if(Math.hypot(x-eye.x,z-eye.z)<REACH+10)movers[n++].set(x,z,Math.min(1.2,Math.max(0,speed-1.5)/7),half)
+      }
+      for(;n<MOVERS;n++)movers[n].set(0,0,0,1)
+    },
+    clear,
+    dispose(){g.dispose();material.dispose();mesh.removeFromParent()}
+  }
+}

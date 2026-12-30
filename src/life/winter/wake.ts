@@ -134,6 +134,7 @@ export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(d
 export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight){
   const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
   const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>()
+  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
   /** The vehicle, or half of a tram, that throws now. */
   const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,dist:0},eye=new T.Vector3()
   /** Leaves lie where a tree stands within some ten metres. */
@@ -154,6 +155,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
   function turn(id:string|number,x:number,y:number,z:number,tx:number,tz:number,speed:number,half:number,wide:number,tram:boolean){
     w.dist=(x-eye.x)**2+(z-eye.z)**2
     if(speed<2||w.dist>REACH*REACH||Math.abs(y-eye.y)>25)return false
+    near.push({x,z,speed,half,dist:w.dist})
     w.id=id;w.x=x;w.y=y;w.z=z;w.tx=tx;w.tz=tz;w.speed=speed;w.half=half;w.wide=wide;w.tram=tram
     return true
   }
@@ -204,8 +206,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
   }
   return {
     mesh:pool.mesh,
+    /** What drove past the eye in the last picture, the nearest first. */
+    near,
     update(clock:number,step:number,ctx:Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number},from:T.Vector3,cars:Iterable<StreetVehicle>,trams:Iterable<Tram>,own?:Tram){
       eye.copy(from)
+      near.length=0
       const flows=step>0&&step<.5,wet=wetness(ctx),snow=ctx.season==='winter'||ctx.weather==='snow',autumn=ctx.season==='autumn'
       if(flows&&(snow||autumn||wet>.12)){
         for(const {id,x,y,z,yaw,speed,type='car'} of cars){
@@ -227,6 +232,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         if(own)tram(own)
         if(splashed.size>400)splashed.clear()
       }
+      near.sort((a,b)=>a.dist-b.dist)
       pool.update(clock,ctx.night)
     },
     clear(){pool.clear();splashed.clear()},
