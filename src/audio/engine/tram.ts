@@ -36,8 +36,8 @@ interface Nature {
 }
 
 // Rubber inside the wheels of a new tram keeps them from ringing. `tone` is how much of the bell is left.
-const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.12],[96*hz,2.6,.2],[178*hz,1.8,.34],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.82],
-  [1640*hz,2.6+2*tone,.64],[2380*hz,2.8+3*tone,.74],[3420*hz,3+4*tone,.74],[4900*hz,3+3*tone,.7],[7100*hz,2.5,.62]]
+const street=(hz:number,tone:number):readonly Mode[]=>[[58*hz,3,.6],[96*hz,2.6,.5],[178*hz,1.8,.44],[330*hz,1.8,.6],[540*hz,2,.95],[790*hz,2.2,1],[1130*hz,2.4,.82],
+  [1640*hz,2.6+2*tone,.64],[2380*hz,2.8+3*tone,.6],[3420*hz,3+4*tone,.5],[4900*hz,3+3*tone,.38],[7100*hz,2.5,.26]]
 const artic:Nature={rail:street(1,1),roll:1,squeal:[1240,1910,2740,3980],
   drive:{turn:6.3,free:1040,until:33,steps:[[21,50],[15,72],[9,112],[5,170]],level:86,body:1650,buzz:0},
   mesh:53,growl:1,fan:[182,640,1],air:false,rattle:.35,pump:24.3,chime:'soft'}
@@ -86,6 +86,10 @@ export interface Motion {
 
 /** How far the hardest chip on a rail stands out of the others. */
 const CRACK=4
+/** Seconds in which wheels and rail have rung out. */
+const RUNG=1.5
+/** How hard steel cracks on steel where a rail has a gap. */
+const CLACK=14
 
 /** The wheels of one or two bogies. */
 class Truck{
@@ -94,7 +98,11 @@ class Truck{
   private readonly push=new Float32Array(BLOCK)
   private readonly knock=new Float32Array(BLOCK)
   private readonly knocks:Knocks
+  private readonly cracks:Knocks
   private readonly smooth:Low
+  /** A wheel irons out what is finer than where it rests, and the rubber in it takes the hiss off its edge. */
+  private readonly worn:Low
+  private readonly edge:Low
   private readonly hum:Low
   private readonly chip:Band
   private readonly rough:Drift
@@ -105,12 +113,18 @@ class Truck{
   private roll=0
   private flat=0
   private hollow=0
+  /** How many dents it still is until the next one, and seconds since anything last moved the wheels. */
+  private until=0
+  private quiet=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
     this.deck=new Modes(rate,3)
     this.deck.set([[61,5,1],[97,6,1],[158,5,.8]])
     this.knocks=new Knocks(rate,24)
+    this.cracks=new Knocks(rate,24)
     this.smooth=new Low(rate)
+    this.worn=new Low(rate,1100)
+    this.edge=new Low(rate,1900)
     this.hum=new Low(rate,40)
     this.chip=new Band(rate)
     this.rough=new Drift(noise,1)
@@ -128,6 +142,9 @@ class Truck{
     knocks.add(delay,3*f,.0068)
     knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
     knocks.add(delay+.0007,1.5*f*noise.between(.6,1.3),.0006)
+    // Steel on steel: a crack that needs no mode to be heard, and that few joints have as hard as a crossing.
+    this.cracks.add(delay+.0003,CLACK*f*noise.between(.7,1.3),.00016)
+    this.cracks.add(delay+.0021,-.5*CLACK*f*noise.between(.5,1.2),.0003)
   }
   render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
@@ -142,6 +159,9 @@ class Truck{
     this.patch.rate=v/26
     // One rail was ground last summer and the next one was not.
     const worn=10**((3.2*this.patch.step(dt)+1.6*this.rough.step(dt))/20)*(1+(.07+.05*nature.rattle)*wave(this.turn)+.04*wave(3*this.turn+.2))
+    // What stands and has rung out needs no work.
+    this.quiet=v<.05&&!this.knocks.busy?this.quiet+dt:0
+    if(this.quiet>RUNG)return
     const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2
     const step=(goal-this.roll)/push.length
     let level=this.roll
@@ -154,14 +174,21 @@ class Truck{
       const w=noise.next(),x=this.smooth.run(w)
       level+=step
       // Sand, chips and dents. Most are small. Few may stand out, or a tram that draws in crackles like a loose wire and its clicks are the loudest thing at the stop.
-      const dent=noise.chance(grit)?noise.next()*Math.min(CRACK,3/(noise.share()+.03)):0
-      push[i]=level*((x-this.hum.run(x))*3+7*this.chip.low(dent))
-      out[i]+=level*.36*this.steel.run(w)
+      let dent=0
+      if((this.until-=grit)<0){
+        dent=noise.next()*Math.min(CRACK,3/(noise.share()+.03))
+        this.until=-Math.log(noise.share()+1e-9)
+      }
+      push[i]=level*(4*this.worn.run(x-this.hum.run(x))+7*this.chip.low(dent))
+      out[i]+=level*.42*this.edge.run(this.steel.run(w))
     }
     this.knock.fill(0)
     this.knocks.run(this.knock)
     for(let i=0;i<push.length;i++)push[i]+=this.knock[i]*db(86)
     this.modes.run(push,out)
+    this.knock.fill(0)
+    this.cracks.run(this.knock)
+    for(let i=0;i<push.length;i++)out[i]+=this.knock[i]*db(86)
     // A deck with nothing under it drones along.
     this.hollow+=(bridge-this.hollow)*ease(dt,.12)
     if(this.hollow>.01)this.deck.run(push,out,.6*this.hollow)
@@ -311,6 +338,8 @@ export class Tram{
   private readonly luck=new Noise(5501)
   private readonly fan:Band
   private readonly breeze:Low
+  /** The air of the fans comes through a duct, which keeps the hiss. */
+  private readonly duct:Low
   private readonly brakes:Band
   private readonly slide:Band
   private readonly vent:Band
@@ -322,6 +351,8 @@ export class Tram{
   private readonly idle:Drift
   private readonly wander:Drift
   private readonly jitter:Drift
+  /** Teeth never meet twice alike, so their note is a narrow noise and no organ pipe. */
+  private readonly rasp:Low
   private readonly shake:Knocks
   private readonly panels:Modes
   private readonly jolt=new Float32Array(BLOCK)
@@ -362,7 +393,8 @@ export class Tram{
     this.gates=[0,1,2].map(()=>new Hits(rate,noise,16))
     this.halt=new Halt(rate,noise)
     this.fan=new Band(rate)
-    this.breeze=new Low(rate,900)
+    this.breeze=new Low(rate,420)
+    this.duct=new Low(rate,900)
     this.brakes=new Band(rate,620,1.6)
     this.slide=new Band(rate,1500,.9)
     this.vent=new Band(rate,4300,.6)
@@ -374,9 +406,10 @@ export class Tram{
     this.idle=new Drift(noise,.4)
     this.wander=new Drift(noise,1.3)
     this.jitter=new Drift(noise,45)
+    this.rasp=new Low(rate,40)
     this.shake=new Knocks(rate,24)
-    this.panels=new Modes(rate,6)
-    this.panels.set([[146,9,.6],[262,11,.5],[705,16,.4],[1340,22,.38],[2230,26,.3],[3150,30,.2]])
+    this.panels=new Modes(rate,7)
+    this.panels.set([[146,9,.6],[262,11,.5],[705,16,.4],[1340,22,.38],[2230,26,.3],[3150,30,.2],[5400,34,.16]])
   }
   get nature():Nature{return natures[machines[this.motion.type]]}
   /** Another vehicle took over this place. */
@@ -485,6 +518,13 @@ export class Tram{
       }
     }
   }
+  /** A hand grip, a lamp glass, a bottle under a seat: something in the car is always loose, and the rail finds it now and then. */
+  private loose(v:number,dt:number){
+    const {luck,motion:{indoor},nature}=this
+    if(!indoor||v<1.5||!luck.chance(dt*(.1+.5*nature.rattle)*v/9))return
+    const strong=luck.between(.05,.3)*(.6+nature.rattle)
+    for(let i=0,at=0,n=2+Math.floor(5*luck.share());i<n;i++)this.shake.add(at+=luck.between(.018,.06),strong*luck.between(.4,1)/(1+.4*i),luck.between(.00025,.0007))
+  }
   /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In dB. */
   private near(){return this.motion.indoor?0:9}
   /** In the car a door sounds from everywhere. On the platform each one has its own place. */
@@ -523,12 +563,13 @@ export class Tram{
     const loud=db(m.indoor?72:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
-      body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
+      body[i]+=loud*(this.duct.run(this.fan.run(noise.next()))*2.1+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
     }
     this.blade%=6
     this.compressor(body,nature,m,v,dt,lazy)
     this.valves(body,parts,m,v,dt)
     this.grit(parts,m,v,dt)
+    this.loose(v,dt)
     if(!m.indoor){
       this.halt.run(parts[m.far?0:this.halt.part],nature,m,v)
       for(const [part,gate] of this.gates.entries())gate.run(parts[part])
@@ -543,7 +584,7 @@ export class Tram{
   /** The switching of the current, the field that it makes and the teeth that carry it to the wheels. The switching is
    * loud while the car starts. From there on teeth and motors tell the speed: their pitch climbs and falls with the wheels. */
   private motors(out:Float32Array,front:Float32Array,rear:Float32Array,body:Float32Array,nature:Nature,m:Motion,v:number,dt:number){
-    const {rate}=this,{drive}=nature,pull=Math.max(m.power,m.brake*.8*ramp(v,1,2.6)),drift=this.wander.step(dt)
+    const {rate,noise}=this,{drive}=nature,pull=Math.max(m.power,m.brake*.8*ramp(v,1,2.6)),drift=this.wander.step(dt)
     const was=this.torque
     let now=was+(pull-was)*ease(dt,.07)
     if(drive){
@@ -587,13 +628,13 @@ export class Tram{
     this.beside+=((m.far?84:91)-this.beside)*ease(dt,.8)
     if(roll>.001){
       // Beside the track the teeth sing over the wheels, and their note falls as the tram brakes. Behind the floor they are softer.
-      const loud=db(m.indoor?78:this.beside)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
+      const loud=db(m.indoor?75:this.beside-4)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
       // What is high whistles soon, so it stays behind.
       const dull=(step:number)=>1/(1+(step*rate/1300)**2),twice=.8*dull(2*step),thrice=.35*dull(3*step),pulled=(.3+.7*now)*dull(notch)*(drive?.9:0),steel=m.indoor?1:0
       for(let i=0;i<BLOCK;i++){
         const p=this.mesh+=step,w=this.hum+=spin,s=this.slot+=notch
         // Worn teeth and shafts out of true make it waver with each turn.
-        const worn=wave(w*6),x=loud*(1+.16*worn)*(wave(p+.05*worn)+twice*wave(2*p)+thrice*wave(3*p)+.3*wave(p*.5)+pulled*wave(s+.08*worn))
+        const worn=wave(w*6),x=loud*(1+.16*worn+9*this.rasp.run(noise.next()))*(wave(p+.05*worn)+twice*wave(2*p)+thrice*wave(3*p)+.3*wave(p*.5)+pulled*wave(s+.08*worn))
         front[i]+=x*.6
         out[i]+=x*.6
         rear[i]+=x*.6
@@ -692,7 +733,7 @@ export class Tram{
     }
     const wire=ramp(v,1,14)
     if(wire>.01&&!m.far){
-      const loud=db(63)*wire*1.7
+      const loud=db(58)*wire*1.7
       // On an icy wire the current jumps.
       const spark=m.snow*wire*.0012
       for(let i=0;i<BLOCK;i++){

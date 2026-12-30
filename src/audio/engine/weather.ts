@@ -1,6 +1,7 @@
 import {BLOCK,Band,Drift,Low,Modes,Noise,db,ease,wave} from './dsp.js'
 import type {Floor} from './people.js'
 import {Awning,Drops} from './rain.js'
+import {Beyond} from './beyond.js'
 
 export interface Air {
   rain:number;wind:number;snow:number
@@ -29,6 +30,8 @@ class Side{
   private readonly far:Low
   private readonly farther:Low
   private readonly air:Low
+  /** Air and corners swallow what is high in a city that nobody sees. */
+  private readonly haze:Low
   private readonly slow:Drift
   private readonly blow:Drift
   private readonly flicker:Drift
@@ -46,6 +49,7 @@ class Side{
     this.far=new Low(rate,130)
     this.farther=new Low(rate,420)
     this.air=new Low(rate,1700)
+    this.haze=new Low(rate,850)
     this.slow=new Drift(noise,.11)
     this.blow=new Drift(noise,.31)
     this.flicker=new Drift(noise,1.3)
@@ -65,7 +69,7 @@ class Side{
     const chance=4200*Math.max(1,rain)/rate,small=Math.min(1,Math.sqrt(rain)),thick=db(57)*rain*(1-.4*roof),near=db(73)*Math.sqrt(rain)*(1-.72*roof),foliage=db(70.5)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
-      let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
+      let s=1.25*this.haze.run(low*this.rumble.run(x)+mid*this.gust.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y)))+rustle*this.rustle.run(y)
       if(whistle>0)s+=whistle*this.gap.run(x)
       if(rain>0){
         const drop=3*this.drop.run(noise.chance(chance)?noise.next()*1.1*small:0)
@@ -94,6 +98,7 @@ export class Weather{
   private readonly awning:Awning
   private readonly drops:Drops
   private readonly swell:readonly [Drift,Drift]
+  private readonly beyond:Beyond
   private phase=0
   private rub=0
   private half=0
@@ -122,6 +127,7 @@ export class Weather{
     this.veil=new Drift(noise,1.1)
     this.awning=new Awning(rate,noise)
     this.drops=new Drops(rate,noise)
+    this.beyond=new Beyond(rate)
     this.swell=[new Drift(noise,.17),new Drift(noise,.6)]
   }
   /** What everybody in the street hears. */
@@ -131,6 +137,7 @@ export class Weather{
     const rain=air.rain*10**(.21*slow.step(dt)+.15*fast.step(dt))
     sides[0].render(left,air,rain)
     sides[1].render(right,air,rain)
+    this.beyond.run(left,right,air.city*(1-.5*air.snow))
     if(!rain||air.inside)return
     if(air.roof>.02)this.awning.run(left,right,air.drum,rain,air.roof)
     this.drops.run(left,right,air.floor,rain,air.roof,air.tin)
@@ -146,7 +153,7 @@ export class Weather{
     if(rain>0){
       // Thousands of small drops melt into one wash, and the few that stand out of it are soft and much alike.
       // Single sharp ones out of silence would crackle like a loose wire. A moving car runs into more of them.
-      const many=rain*(1+v*(cab?.07:.035)),chance=Math.min(.05,90*many/rate),wash=.085*Math.sqrt(many)*(1+.2*this.veil.step(BLOCK/rate))
+      const many=rain*(1+v*(cab?.07:.035)),chance=Math.min(.05,90*many/rate),wash=.12*Math.sqrt(many)*(1+.2*this.veil.step(BLOCK/rate))
       for(let ear=0;ear<2;ear++){
         const soft=this.soft[ear],own=push[ear]
         for(let i=0;i<BLOCK;i++)own[i]=3.6*soft.low(wash*noise.next()+(noise.chance(chance)?noise.next()*1.6:0))
@@ -166,7 +173,7 @@ export class Weather{
   /** Air hisses past the seams of the cab, the more the faster it goes. In the rain the glass right before the face
    * answers each drop with a small bright tick, and there are so many that they hiss as well. */
   private hiss(left:Float32Array,right:Float32Array,many:number,v:number){
-    const {noise,pane:[a,b]}=this,chance=Math.min(.06,1900*many/this.rate),drops=db(66)*Math.sqrt(many),wash=Math.hypot(drops,db(56)+db(69)*(v/11)**1.4)*.5
+    const {noise,pane:[a,b]}=this,chance=Math.min(.06,1900*many/this.rate),drops=db(70.5)*Math.sqrt(many),wash=Math.hypot(drops,db(56)+db(69)*(v/11)**1.4)*.5
     for(let i=0;i<BLOCK;i++){
       const mid=noise.next()*wash+(noise.chance(chance)?noise.next()*3*drops:0),side=noise.next()*wash
       left[i]+=a.run(mid+side)

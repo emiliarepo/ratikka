@@ -7,7 +7,7 @@ import {Bird,Event,Water} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
-import {Around,Hall,Shell,cabin,street} from './room.js'
+import {Around,Blur,Hall,Shell,cabin,street} from './room.js'
 import {Things} from './things.js'
 import {Tram,machines} from './tram.js'
 import {Voice} from './voice.js'
@@ -28,6 +28,10 @@ const ASIDE=.45,AROUND=.24
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
 const SHAKE=.45,SHAKEN=.3
+/** What goes on without a pause. Where it has to leave its place, it ends slowly, unless something short wants to be heard there now, and what takes a place comes in slowly too. */
+const LASTING:ReadonlySet<string>=new Set(['road','vent','gutter','shore','crowd']),LEAVES=.35,COMES=.45
+/** How far a loud place is turned down and a quiet one up, and in how many seconds. The night of the rockets needs an ear that is quicker. */
+const EAR={down:-.34,up:-.3,rise:1.6,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
@@ -76,6 +80,8 @@ class Slot{
     this.fresh=true
   }
   private fresh=true
+  /** What it last heard of its sound, for the moment in which it leaves. */
+  readonly kept=new Float32Array(VOICE)
   foot(floor:number,run:number,force:number,wet:number,cold:number){this.steps.land(floor,run,force,wet,cold)}
   ring(type:number){if(kinds[this.kind]==='gong')this.answer?.strike(type===machines.indexOf('sparakoff'));else this.road.bell()}
   render(p:Float32Array,o:number,w:Float32Array):Float32Array{
@@ -147,6 +153,10 @@ export class Engine{
   private readonly shell:Shell
   private readonly around:Around
   private readonly out=new Float32Array(BLOCK)
+  /** What each wall sends back, before the wall has smeared it. */
+  private readonly wallLeft=new Float32Array(BLOCK)
+  private readonly wallRight=new Float32Array(BLOCK)
+  private readonly rough:readonly (readonly Blur[])[]
   private readonly indoors=new Float32Array(BLOCK)
   private readonly openLeft=new Float32Array(BLOCK)
   private readonly openRight=new Float32Array(BLOCK)
@@ -181,6 +191,8 @@ export class Engine{
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
     this.around=new Around(rate)
+    // A clean copy of a sound a moment later sweeps a comb through whatever passes. Stone has windows, ledges and joints, so it sends back many. A phone does without.
+    this.rough=[[.00137,.00311,.00673],[.00151,.00287,.00719]].map(row=>row.map(s=>new Blur(s*rate)))
     this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700),new Low(rate,700),new Low(rate,700)]
     this.boom=[new Low(rate,80),new Low(rate,80)]
     this.body=[new Band(rate,46,1.6),new Band(rate,84,1.6)]
@@ -275,8 +287,10 @@ export class Engine{
     this.finish(goal,dt)
   }
   private places(){
-    const {now,w,out,indoors,openLeft,openRight,echoes,turned,nowhere,left,right}=this
+    const {now,w,out,indoors,openLeft,openRight,echoes,turned,nowhere,left,right,wallLeft,wallRight,rough}=this
     out.fill(0)
+    wallLeft.fill(0)
+    wallRight.fill(0)
     indoors.fill(0)
     openLeft.fill(0)
     openRight.fill(0)
@@ -288,15 +302,27 @@ export class Engine{
       const o=VOICE_AT+i*VOICE,slot=this.slots[i],{voice}=slot,id=now[o],kind=now[o+S.kind]
       if((id!==slot.id||kind!==slot.kind)&&voice.silent)slot.become(id,kind)
       if(!slot.id){voice.straight.fill(0);continue}
-      const wanted=slot.id===id&&slot.kind===kind
+      const wanted=slot.id===id&&slot.kind===kind,leaves=!wanted&&LASTING.has(kinds[slot.kind])&&(!id||LASTING.has(kinds[kind])||kinds[kind]==='tram')
       let sound:Float32Array=nowhere
       if(wanted){
         sound=kinds[slot.kind]==='tram'?this.trams[now[o+S.machine]].parts[now[o+S.part]]:slot.render(now,o,w)
         voice.x=now[o+S.x];voice.y=now[o+S.y];voice.z=now[o+S.z]
         voice.gain=now[o+S.gain];voice.cut=now[o+S.cut]
+        voice.ends=.03
+        voice.begins=LASTING.has(kinds[slot.kind])?COMES:.05
+        slot.kept.set(now.subarray(o,o+VOICE))
+      }else if(leaves){
+        voice.ends=LEAVES
+        sound=slot.render(slot.kept,0,w)
       }
       const inside=wanted&&now[o+S.indoor]>0
-      voice.run(sound,left,right,openLeft,openRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:14,inside?1:open)
+      voice.run(sound,left,right,wallLeft,wallRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:14,inside?1:open,leaves)
+    }
+    for(const [ear,blurs] of rough.entries()){
+      const to=ear?openRight:openLeft
+      let x:Float32Array=ear?wallRight:wallLeft
+      if(!turned)for(const blur of blurs)x=blur.run(x)
+      for(let i=0;i<BLOCK;i++)to[i]+=x[i]
     }
     this.myself()
   }
@@ -444,8 +470,9 @@ export class Engine{
     if(!this.turned)for(const s of straight)for(let i=0;i<BLOCK;i+=4)placed+=s[i]*s[i]
     if(this.midnight)for(const s of this.sky)for(let i=0;i<BLOCK;i+=4)placed+=.25*s[i]*s[i]
     const level=sum/BLOCK+placed*4*TURN**2/BLOCK
-    this.heard+=(level-this.heard)*ease(dt,level>this.heard?.5:2.2)
-    const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?-.55:-.4)))
+    const used=this.midnight?ROCKETS:EAR
+    this.heard+=(level-this.heard)*ease(dt,level>this.heard?used.rise:used.fall)
+    const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?used.down:used.up)))
     this.adapt+=(aim-this.adapt)*ease(dt,.6)
     const was=this.volume
     // Glass and steel keep the street out of the cab, and whoever drives leans in to hear the machine.

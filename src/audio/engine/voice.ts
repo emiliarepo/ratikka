@@ -12,6 +12,10 @@ export class Voice{
   x=0;y=0;z=1
   gain=0
   cut=2e4
+  /** Seconds in which it ends when another needs its place. What has gone on for long must not break off. */
+  ends=.03
+  /** Seconds in which it comes in. */
+  begins=.05
   private near=NaN
   private nearer=0
   private lag=0
@@ -46,10 +50,11 @@ export class Voice{
     for(const w of this.walls){w.lag=NaN;w.loud=0}
   }
   /** `turned` puts it to its side here, and otherwise the browser does that with `straight`. */
-  run(input:Float32Array,left:Float32Array,right:Float32Array,echoLeft:Float32Array,echoRight:Float32Array,send:Float32Array,now:ArrayLike<number>,echoes:number,sounds:boolean,turned:boolean,spread:number,open:number){
-    const {line,mask,rate,straight}=this,dt=BLOCK/rate,most=mask-BLOCK-4
+  run(input:Float32Array,left:Float32Array,right:Float32Array,echoLeft:Float32Array,echoRight:Float32Array,send:Float32Array,now:ArrayLike<number>,echoes:number,sounds:boolean,turned:boolean,spread:number,open:number,leaves=false){
+    const {line,mask,rate,straight,at,air}=this,dt=BLOCK/rate,most=mask-BLOCK-4
     // Whoever falls silent at once leaves a step in the air, so the last sample fades.
-    for(let i=0;i<BLOCK;i++)line[this.at+i&mask]=this.last=sounds?input[i]:this.last*.985
+    if(sounds||leaves){for(let i=0;i<BLOCK;i++)line[at+i&mask]=input[i];this.last=input[BLOCK-1]}
+    else for(let i=0;i<BLOCK;i++)line[at+i&mask]=this.last*=.985
     const {x,y,z}=this,far=Math.sqrt(x*x+y*y+z*z)
     // Nothing in a street jumps this far. The view changed, so the sound ends here and begins again over there.
     const jumps=!(Math.abs(far-this.near)<JUMP)
@@ -67,19 +72,19 @@ export class Voice{
     this.nearer+=(this.near-this.nearer)*k
     const lag=Math.min(most,Math.max(2,this.nearer/SOUND*rate)),from=this.lag
     this.lag=lag
-    this.shown=wanted?Math.min(1,this.shown+dt/.05):Math.max(0,this.shown-dt/.03)
+    this.shown=wanted?Math.min(1,this.shown+dt/this.begins):Math.max(0,this.shown-dt/this.ends)
     const was=this.loud,goal=this.gain*this.shown/Math.max(.8,this.nearer)
-    const loud=this.loud=was+(goal-was)*ease(dt,this.shown<1&&!wanted?.006:.02)
+    const loud=this.loud=was+(goal-was)*ease(dt,this.shown<1&&!wanted?this.ends/5:.02)
     // Air swallows what is high, and a wall more than that.
     const cut=Math.min(this.cut,22e3/(1+this.nearer/42))
     this.filtered+=(cut-this.filtered)*(this.filtered?ease(dt,.06):1)
-    this.air.to(this.filtered,.62)
+    air.to(this.filtered,.62)
     const slide=(lag-from)/BLOCK,rise=(loud-was)/BLOCK
     for(let i=0;i<BLOCK;i++){
-      const d=from+slide*(i+1),p=this.at+i-d,n=Math.floor(p),u=p-n
+      const d=from+slide*(i+1),p=at+i-d,n=Math.floor(p),u=p-n
       const a=line[n-1&mask],b=line[n&mask],c=line[n+1&mask],e=line[n+2&mask]
       const h=b+.5*u*(c-a+u*(2*a-5*b+4*c-e+u*(3*(b-c)+e-a)))
-      straight[i]=this.air.low(h)*(was+rise*(i+1))
+      straight[i]=air.low(h)*(was+rise*(i+1))
     }
     // The street answers with nearly the same strength to a sound that is near and one that is far.
     const near=Math.max(.8,this.nearer),reach=open*near/(1+near/spread)
@@ -99,10 +104,11 @@ export class Voice{
       w.lag+=Math.max(-BLOCK*.06,Math.min(BLOCK*.06,step))
       w.pan+=((path?ix/path:0)-w.pan)*ease(dt,.08)
       const l=Math.sqrt(.5-.42*w.pan),r=Math.sqrt(.5+.42*w.pan),move=(w.lag-before)/BLOCK,grow=(next-w.loud)/BLOCK
+      const {low}=w
       let e=w.loud
       for(let i=0;i<BLOCK;i++){
-        const p=this.at+i-before-move*(i+1),n=Math.floor(p),u=p-n
-        const s=w.low.run(line[n&mask]*(1-u)+line[n+1&mask]*u)*(e+=grow)
+        const p=at+i-before-move*(i+1),n=Math.floor(p),u=p-n
+        const s=low.run(line[n&mask]*(1-u)+line[n+1&mask]*u)*(e+=grow)
         echoLeft[i]+=s*l
         echoRight[i]+=s*r
       }
@@ -123,12 +129,13 @@ export class Voice{
     b.to(Math.max(1400,(16e3-10e3*this.back)*(1-.88*far)))
     const l=.72+.28*far,r=.72*(1-.62*far)
     const whole=Math.floor(late),u=late-whole
-    for(let i=0;i<BLOCK;i++){
-      const s=straight[i],n=this.hold
-      delayed[n&63]=s
-      this.hold=n+1&63
+    let n=this.hold
+    for(let i=0;i<BLOCK;i++,n=n+1&63){
+      const s=straight[i]
+      delayed[n]=s
       near[i]+=l*a.run(s)
       away[i]+=r*b.run(delayed[n-whole&63]*(1-u)+delayed[n-whole-1&63]*u)
     }
+    this.hold=n
   }
 }
