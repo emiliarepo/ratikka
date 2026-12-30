@@ -208,7 +208,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
     const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
-    const key=person.windowSide===undefined?appearance:'carriage '+appearance
+    const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
+      !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
+      (seed(id+533)>>>11)%9===0
+    const key=person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
     let body=bodies.get(id)
     // The lead goes to where the dog is now.
     if(person.dog)walk(person,person.dog,time,away,unseen)
@@ -287,6 +290,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
     const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
+    if(detailed&&key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
@@ -297,11 +301,15 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     show(person,body,time,distance)
   }
   /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
-  function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer}:StreetPerson,{look,wet,key}:Body,time:number){
+  function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer,watch,covered,sill}:StreetPerson,{look,wet,key}:Body,time:number){
     const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
     air.cold=outside&&key.includes('winter')?1:0
-    air.umbrella=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look)?rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0:0
+    const waiting=!!(watch||sill)&&initialLevel.deep&&!smallCrowd()
+    air.stop=waiting?(covered||sill?'folded':'raised'):undefined
+    const carries=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look,waiting)
+    air.umbrella=!carries?0:rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0
     air.wet=rain&&outside&&!wet?1-air.umbrella:0
+    if(rain&&outside&&air.stop)air.wet=air.stop==='folded'?0:1-.55*air.umbrella
     return air
   }
   function poseFor(person:StreetPerson,body:Body,time:number,distance:number,advance:boolean){
@@ -349,7 +357,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level||smallCrowd())
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
-    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella)
+    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part,initialLevel.deep&&!smallCrowd()))(standing(person),id,at.umbrella,air.umbrella,air.stop,time)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
     person.worn?.(at.head,size)

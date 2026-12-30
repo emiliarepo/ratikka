@@ -3,7 +3,7 @@ import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAt
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
   referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {withSwap} from '../../../render/gpu/beyond.js'
+import {withSwap} from '../../../render/gpu/marks.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {addLamplight} from '../../../render/lamplight.js'

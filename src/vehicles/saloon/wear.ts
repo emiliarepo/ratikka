@@ -5,7 +5,9 @@ import {lying,surfaceWater} from '../../render/materials.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 
 // Coordinates stay with the car, including when a section swings on a curve.
-const p=varying(positionGeometry),one=float(1)
+// One varying for all who ask: a card takes sixteen in a shader, and the paint of a tram needs nearly all of them.
+export const inCar=varying(positionGeometry)
+const p=inCar,one=float(1)
 /** How much of the car a pixel spans, in metres. */
 export const pixel=length(fwidth(p))
 const visible=one.sub(smoothstep(3,8,length(positionView)))
@@ -55,7 +57,7 @@ export const tread=max(.18,one.add(lane.mul(.3).sub(.16).add(wash.mul(.17)).add(
   .add(shine).add(dirt).add(water.mul(shine.mul(2.6).sub(.27))).mul(visible)))
 
 /** Short scratches, each its own way: one in a part `share` of the squares of `size` metres, and `thick` metres to each side. */
-const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{
+export const scratches=(size:number,offset:number,thick=.0007,share=.44)=>{
   const at=vec2(p.x.add(p.z),p.y.add(p.z.mul(.32))).div(size).add(offset),cell=floor(at),own=speck(cell.add(offset)).toVar()
   const turn=own.mul(37),way=vec2(cos(turn),sin(turn)),from=fract(at).sub(.5)
   const across=abs(dot(from,vec2(way.y.negate(),way.x))).mul(size),along=abs(dot(from,way).add(sin(own.mul(91)).mul(.1)))

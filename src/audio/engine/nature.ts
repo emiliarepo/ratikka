@@ -29,7 +29,7 @@ function notes(call:Call,n:Noise):Note[]{
   }
   return list
 }
-const loudness:Record<Call,number>={gull:87,sparrow:71,crow:82,magpie:78,pigeon:62,tit:74,goose:80,duck:76,blackbird:78}
+const loudness:Record<Call,number>={gull:94,sparrow:71,crow:82,magpie:78,pigeon:62,tit:74,goose:80,duck:76,blackbird:78}
 
 /** A bird that calls when it feels like it. */
 export class Bird{

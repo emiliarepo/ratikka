@@ -16,6 +16,8 @@ interface Model {
 }
 interface Platforms extends NonNullable<Ground['terminus']> {
   travellers?:Group
+  /** Suitcases that roll now. */
+  rolling?:readonly {id:number;x:number;y:number;z:number;speed:number}[]
   stock:readonly {pad:{track:number},sm5:{group:Group}}[]
   models:readonly Model[]
   update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum):void
@@ -118,6 +120,7 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
   return {group,prepare,underground,update,surface,blocks,dispose,
     get models(){return [...(facades.current?.models??[]),...(detail.current?.models??[])]},
     get travellers(){return detail.current?.travellers},
+    get rolling(){return detail.current?.rolling},
     get stock(){return detail.current?.stock??[]}}
 }
 

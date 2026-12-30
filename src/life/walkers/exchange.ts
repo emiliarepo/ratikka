@@ -5,7 +5,7 @@ import {angle,clamp,mix,smooth,type Routes,type Section} from '../../core/route.
 import {complete,type Work} from '../../core/works.js'
 import {centres,doors,lengths,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
-import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
+import {clearOfStop,isIsland,passesStop,shelterBack,shelterFront,sheltered} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
 import {centres as offsets,foldedUp} from '../../vehicles/valmet/interior.js'
 import {owner} from '../people/aid.js'
@@ -33,7 +33,7 @@ type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
 /** `at` is where they are now. A tram that has stopped calls them to its door, and `face` is how they stand at home. */
-type Waiting=Person & {home:Point,at:Point,face:number,claimed:boolean,ride?:Ride,door?:Point,called?:number}
+type Waiting=Person & {home:Point & {covered?:boolean},at:Point,face:number,claimed:boolean,ride?:Ride,door?:Point,called?:number}
 export interface Roads {revision:number;waitingRoom(center:Foot,radius:number):(p:Point)=>boolean}
 type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,watch:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
@@ -56,7 +56,7 @@ type Motion={
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
 type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
-type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point)=>void
+type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point,covered?:boolean)=>void
 /** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
@@ -131,7 +131,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     for(const bay of bays){bay.queue.length=0;bay.left.length=0;bay.loaded=false;bay.visit=0}
     cars.clear();serial=0
   }
-  function begin(focus:Point,density:number,preferred:Layout=x54,roads?:Roads){
+  function begin(focus:Point,density:number,preferred:Layout=x54,roads?:Roads,rain=false){
     frame++
     for(const [key,car] of cars)if(frame-car.last>1)cars.delete(key)
     for(const [i,bay] of bays.entries()){
@@ -173,7 +173,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
         const id=510000+i*100+j+bay.visit%20*5
         if(queue.some(a=>a.id===id))continue
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
-        const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way)
+        const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way,rain&&sheltered(p.width))
         const face=parts[d.section].yaw+d.side*(.8+.6*random(id+7))
         if(home)queue.push({...person(id,face),home,at:home,face,claimed:false})
       }
@@ -241,7 +241,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
   }
   // People use the whole depth of the platform beside their door. They leave
   // every doorway, the way out of it and the furniture of the stop clear.
-  function waitingSpot(bay:Bay,layout:Layout,parts:Section[],d:Door,id:number,turn:number,keep:readonly Point[],way:readonly Point[]){
+  function waitingSpot(bay:Bay,layout:Layout,parts:Section[],d:Door,id:number,turn:number,keep:readonly Point[],way:readonly Point[],seekRoof:boolean){
     const {platform:p,queue}=bay,part=parts[d.section],z=opening(layout,d),side=d.side
     const near=2.05,far=Math.max(near,Math.min(1.05+p.width,3.7)),beside=d.width/2+doorRoom
     const depth=mix(near,far,clamp(rows[turn%rows.length]+.2*random(id)-.1,0,1)),away=beside+.9*random(id+1)
@@ -259,16 +259,32 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     }
     spots.sort((a,b)=>a.cost-b.cost)
     const others=layout.doors.filter(o=>o.side===side)
+    const island=isIsland(p.code),end=island?5.95:3.55
+    const roof=seekRoof&&p.s!==undefined&&edge&&Math.abs((edge.s??0)+p.start-p.s)<end+reach
+    let outside:Point|undefined
     for(const spot of spots){
+      // Never trade a clear exit for a place out of the rain.
+      if(outside&&spot.cost>=5)break
       const deck=platformPoint(part,spot,bay)
       if(!deck||bay.free&&!bay.free(deck)||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
       if(queue.some(q=>gap(q.home,deck)<1.1)||keep.some(q=>gap(q,deck)<.85)||bay.acts?.some(q=>gap(q,deck)<stage))continue
-      if(p.s!==undefined&&!clearOfStop(p.width,p.code,Math.abs(deck.lateral??0)-1.35,(deck.s??0)+p.start-p.s))continue
+      const deep=Math.abs(deck.lateral??0)-1.35,along=(deck.s??0)+p.start-(p.s??0)
+      const covered=p.s!==undefined&&!clearOfStop(p.width,p.code,deep,along)
+      if(covered){
+        if(!roof||Math.abs(along)>end||deep<shelterFront(p.width,island)+.08||
+          deep>shelterBack(p.width)-.55||!passesStop(p.width,p.code,deep,along,.32))continue
+        if(island&&Math.abs(Math.abs(along)-3.3)<.4)continue
+      }else if(outside)continue
       if(others.every(o=>{
         const at=local(parts[o.section],deck),oz=opening(layout,o)
         return Math.abs(at.z-oz)>=o.width/2+doorRoom-.02&&Math.hypot(at.x-side*landing.x,at.z-oz+side*landing.z)>=.9
-      }))return deck
+      })){
+        if(covered)return {...deck,covered:true}
+        if(!roof)return deck
+        outside=deck
+      }
     }
+    return outside
   }
   function platformPoint(part:Section,p:Foot,bay:Bay){
     const point=world(part,p),deck=ground.surface(point.x,point.z,point.y)
@@ -489,7 +505,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
           a.speed=go/dt
         }
         turn(a,far>.3?face(a.at,to):a.face,dt*.55)
-        submit(a.id,a.at,a.yaw,a.speed,false,0,0,undefined,a.wheels&&{aid:a.wheels},bay.watch)
+        submit(a.id,a.at,a.yaw,a.speed,false,0,0,undefined,a.wheels&&{aid:a.wheels},bay.watch,a.home.covered)
       }
       for(const a of bay.left){
         turn(a,a.look,dt*.35)
