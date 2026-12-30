@@ -5,7 +5,9 @@ export const east=345.16,south=-56.18,yaw=.054
 const c=Math.cos(yaw),s=Math.sin(yaw)
 export const landing=17.26,lip=39.95,foot=58,half=29.2,count=46
 export const going=(foot-lip)/count,rise=(landing-9.49)/(count+1)
-export const tread=(n:number,u:number)=>landing-n*rise-.0047*u
+/** How far the square falls for every metre to the side, and the steps with it. */
+export const slant=.0047
+export const tread=(n:number,u:number)=>landing-n*rise-slant*u
 export const pavilions=[
   {x:-60.78,z:45.71,w:9.62,d:15.36},
   {x:60.39,z:46.34,w:9.22,d:15.47}
