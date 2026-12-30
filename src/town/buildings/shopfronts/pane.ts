@@ -1,9 +1,10 @@
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,materialEmissive,max,mix,mod,normalWorldGeometry,positionWorld,property,select,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {shopGlazing,tones} from '../../../render/rainlight/shaders.js'
-import {showing,streetSeen} from '../../streets/furniture/shader.js'
+import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
-import {speck} from '../../../render/gpu/grain.js'
+import {grain,speck} from '../../../render/gpu/grain.js'
+import {initialLevel} from '../../../render/levels.js'
 import {SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
 import {shopRoom} from './room.js'
 
@@ -18,13 +19,8 @@ const place=varying(attribute<'vec4'>('room','vec4')) as unknown as Node<'vec4'>
 const day=property('vec3','shopDay'),lamps=property('vec3','shopLamps')
 
 /** What a pane at street level mirrors along `ray`. Near the camera that is the street as it is. */
-export function shopMirror(ray:V3,n:V3,bend:ReturnType<typeof lean>){
-  const image=shopGlazing(ray,positionWorld,n,bend).toVar()
-  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
-    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
-  })
-  return image
-}
+export const shopMirror=(ray:V3,n:V3,bend:ReturnType<typeof lean>)=>
+  trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n,bend))
 
 /** The glass of a fitted shop front. With `real` at 1 there are real panes in front, and this is only the room behind. `drawing` is the painted room that takes over far off, `shut` the share of shops that are closed. */
 export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:SkyUniforms,real?:Node<'float'>){
@@ -49,7 +45,9 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
       day.assign(mix(room.day.mul(reveal),day,far))
       lamps.assign(mix(room.lamps.mul(reveal),lamps,far))
     })
-    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))).mul(glazed).mul(glass)
+    const [dirt,run]=initialLevel.compact?[speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))]
+      :[grain(place.xy.mul(vec2(6.1,9.7)).add(own)),grain(vec2(place.x.mul(17),place.y.mul(.8).add(own)))]
+    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),dirt,run).mul(glazed).mul(glass)
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
   const mirror=Fn(()=>{

@@ -65,7 +65,7 @@ import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
-import {createSurroundings} from '../town/streets/furniture/index.js'
+import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
@@ -764,7 +764,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group]
-  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
+  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()

@@ -247,7 +247,7 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
       if(surrounds&&(own||!modelled)&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
         wall.covers(left-w*.09,right+w*.09,bottom-h*.065,top+h*.061)){
         frame(surrounds,x,z,wall.dx,wall.dz)(0,bottom,0,w,h,.235,0xbfb8ab)
-      }else frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
+      }else if(!own)frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
     }
   }
 }

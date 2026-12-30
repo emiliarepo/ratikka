@@ -5,6 +5,7 @@ import {geometryOf,model,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
 import type {SkyUniforms} from '../../../render/weather.js'
+import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
 import {LANES,REACH,joinery,lanes} from './joinery.js'
@@ -54,6 +55,9 @@ const CLOTH=16,THINGS=26
 /** How many of one part there is room for. A street corner has 1,100 windows within reach. */
 const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300}
 const PANE=-1.6,PLUG=-1.2
+/** The share of a window that the model of a blind covers. */
+const BLIND=.45
+const dyes=CLOTHS.map(rgb=>new Color(...rgb)),slate=new Color(.4,.41,.42),raise=new Matrix4()
 
 /** The dice of the wall's shader: the red of the grain picture at whole numbers. */
 const dice=(x:number,y:number)=>{
@@ -196,12 +200,12 @@ export function createUnits(u:SkyUniforms){
   }
   for(const family of FAMILIES)void model(family).then(found=>{if(found&&!left)build(family,found)})
 
-  function put(name:string,{matrix,size:[w,h],bay,coat,trim,reach}:Unit,cloth=0){
+  function put(name:string,{matrix,size:[w,h],bay,coat,trim,reach}:Unit){
     const own=piles.get(name)
     if(!own||own.count>=own.room)return
     const i=own.count++,{mesh:{geometry},drawn}=own
     own.mesh.setMatrixAt(i,matrix)
-    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,cloth],trim:[trim.r,trim.g,trim.b,reach]} as const
+    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,0],trim:[trim.r,trim.g,trim.b,reach]} as const
     for(const lane of LANES){
       const [a,b,c,d]=rows[lane]
       geometry.getAttribute(lane).setXYZW(i,a,b,c,d)
@@ -210,10 +214,14 @@ export function createUnits(u:SkyUniforms){
 
   /** What hangs and stands behind the panes, by the numbers with which the wall paints its curtains. */
   function furnish(unit:Unit,far:number){
-    const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra
-    const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),cloth=glass>.62?tint>.5?.24:.34:.62
-    if(own>.14&&own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),unit,cloth)
-    else if(own>.7)put('blind 0',unit,.66)
+    const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra,{size:[w,h]}=unit
+    const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),coat=dyes[clothOf(glass)]
+    if(own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
+    else if(own>.7){
+      // It is let down as far as the wall paints it, and its model covers the upper BLIND of a window.
+      const down=1-Math.min(.95,Math.max(0,tint-.3)*1.3),high=down*h/BLIND
+      put('blind 0',{...unit,matrix:unit.matrix.clone().multiply(raise.makeTranslation(0,h-high,0)),size:[w,high],coat:glass>.8?slate:dyes[0]})
+    }
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
     if(thing<3)put(`plant-${thing} 0`,unit)

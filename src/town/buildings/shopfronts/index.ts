@@ -322,12 +322,12 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   }
   const sign=streetSign(row)
   if(row.street&&sign){
-    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory)
+    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory),size=height/.55
     box(x,y,out,w+.044,height,out,iron)
     // The board shines like the letters, over its whole width.
-    panel(x,y,out+.007,w,.507,0xffffff,blank,ink)
-    text(fi,x,y+.117,out+.017,w-.064,.244,ivory)
-    text(sv,x,y-.115,out+.017,w-.064,.244,ivory)
+    panel(x,y,out+.007,w,height-.043,0xffffff,blank,ink)
+    text(fi,x,y+.117*size,out+.017,w-.064*size,.244*size,ivory)
+    text(sv,x,y-.115*size,out+.017,w-.064*size,.244*size,ivory)
   }
 }
 
@@ -348,7 +348,11 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(glass)print.maskNode=pane.there
-    else print.outputNode=inkOutput
+    else{
+      print.outputNode=inkOutput
+      // On a board with a shape and paint of its own only the letters are left.
+      if(shift)print.maskNode=shift.real.lessThan(.5).or(drawing.g.greaterThan(.52))
+    }
     return steady(print)
   }
   const print=material(atlas.texture,true)

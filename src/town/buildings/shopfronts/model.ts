@@ -130,10 +130,11 @@ export function streetSign(row:StreetRow){
   const {wall:[x,z,u,v],shops,street,doorway}=row
   if(!street)return
   const {right,fi,sv,y}=street,length=Math.hypot(u-x,v-z)
-  const width=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+  // Beside windows with sills of their own there is only room for a plate of the true size.
+  const size=modelled()?.64:1,width=Math.min(length-.3,(.14*Math.max(fi.length,sv.length)+.31)*size)
   const middle=right?length-width/2-.24:width/2+.24
   const shop=shops.some(s=>Math.abs(s.x-middle)<(s.width+width)/2)
-  return {x:middle,y:y+(shop||doorway?3.82:3.18),width,height:.55,out:.13}
+  return {x:middle,y:y+(shop||doorway?3.82:3.18),width,height:.55*size,out:.13}
 }
 
 function panel(value:unknown):value is DisplayPanel {

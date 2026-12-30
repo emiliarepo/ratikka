@@ -9,7 +9,7 @@ import {modelled} from '../../../render/models.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
 import {survey,type SurveyBuilding} from './survey.js'
-import {generatedRows,streetRows,type StreetRow} from '../shopfronts/model.js'
+import {generatedRows,streetRows,streetSign,type StreetRow} from '../shopfronts/model.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 
@@ -37,7 +37,7 @@ function surveyed(value:Building):value is KivitaloBuilding {
 const brass=0xbb9258,iron=0x32383b,granite=0x716860,cream=0xede4cf
 // Phones draw no shadow under a sill, so its underside is painted dark there.
 const zinc=initialLevel.compact?iron:0x848b8d,dark=initialLevel.compact?.34:.74
-const sides=[-1,1],models=modelled()
+const sides=[-1,1]
 
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
 // one unit cube and a single material, including sloping and splayed pieces.
@@ -78,7 +78,8 @@ function reserved(rows:readonly StreetRow[],X:number,Z:number,w:number){
     if(Math.abs((X-x)*(v-z)-(Z-z)*(u-x))>l*1.35)continue
     for(const shop of row.shops)if(Math.abs(along-shop.x)<w+shop.width/2+.24)y=Math.max(y,shop.y+3.68)
     for(const door of row.doors)if(Math.abs(along-door.x)<w+1)y=Math.max(y,door.y+2.7)
-    if(row.street&&Math.abs(along-(row.street.right?l:0))<w+4)y=Math.max(y,row.street.y+4.13)
+    const sign=streetSign(row)
+    if(sign&&Math.abs(along-sign.x)<w+sign.width/2+.1)y=Math.max(y,sign.y+sign.height/2+.05)
   }
   return y
 }
@@ -175,7 +176,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     if(head>H-.09||sill-.23<cap)continue
     if(!admitted[j])continue
     // Windows with models bring their own trim.
-    if(models&&!(oriel&&j<endFloor))continue
+    if(modelled()&&!(oriel&&j<endFloor))continue
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){

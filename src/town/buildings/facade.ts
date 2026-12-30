@@ -12,11 +12,12 @@ import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {showing,streetSeen} from '../streets/furniture/shader.js'
+import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {ashlar,concrete,cut,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
-import {HOME,SHOP,drapes,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
+import {HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
+import {homeLight} from './residential/rooms.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
 
@@ -194,8 +195,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(mix(wall,vec3(.12),rim),mix(panel,vec3(.07,.09,.10),lights),inner))
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
-          const gloss=twoPanes(facing(v,n)).toVar(),reflected=houseView(surface,refl,skySeen(u,refl),sunDir).toVar()
-          If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
+          const gloss=twoPanes(facing(v,n)).toVar()
+          const reflected=trueMirror(inner.greaterThan(.01).and(dist.lessThan(120)),surface.add(n.mul(.2)),refl,()=>houseView(surface,refl,skySeen(u,refl),sunDir))
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
           mullion.mulAssign(one.sub(smoothstep(.02,.12,dd.x)))
@@ -801,6 +802,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const facade=mod(seed,7).toVar()
           const byHouse=(a:V3,b:V3,c:V3)=>select(facade.lessThan(3),a,select(facade.lessThan(5),b,c))
           If(rhythm.greaterThan(.5).and(rhythm.lessThan(.8)),()=>{
+            // A stair window with a model has a frame of its own and needs no coloured field.
+            if(aged)return
             const tile=byHouse(vec3(.105,.181,.177),vec3(.257,.14,.091),vec3(.258,.279,.268))
             // The strip runs from the sill of the lowest stair window to the head of the highest one.
             const stair=(by:number)=>{const w=openingAt(table,offset.add(int(cell.x).mul(int(floorNo.add(.5)))).add(int(cell.y).add(int(by)))).w;return w.greaterThan(.5).and(w.lessThan(.8))}
@@ -931,11 +934,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const away=thrown(v,n,by).toVar(),height=max(0,wp.y).mul(size.y)
           const reflected=opposite(u,away,n,height).toVar()
           If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
-            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),away))})
-              .ElseIf(dist.lessThan(rooms?106:68),()=>{
+            reflected.assign(trueMirror(bool(true),surface.add(n.mul(.2)),away,()=>{
+              If(dist.lessThan(rooms?106:68),()=>{
                 const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
                 reflected.assign(mix(reflected,houseView(surface,away,skySeen(u,away),sunDir),near))
               })
+              return reflected
+            }))
           })
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
           const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
@@ -944,10 +949,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
           const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
           const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
-            own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
+            own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size),dye:aged?dyeOf(glassID):undefined})
           const drape=(deep?mix(hung.share,.24,far):hung.share).toVar(),cloth=hung.paint.toVar()
           const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
           windowLight(warmth,lit,{office,tint,room,glassID,fade,drape,lamp,inset,ang,sill,lintel,halfW})
+          // Close by the homes have rooms with lamps of many kinds, and each keeps its own from afar.
+          if(aged)If(shop.or(office).or(entry).not(),()=>{
+            const {colour,power}=homeLight(vec3(tint,room,glassID))
+            warmth.assign(colour)
+            lit.assign(power.mul(lamplit).mul(on).mul(.75))
+          })
           // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
           const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
           if(rooms)If(shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)),()=>{
