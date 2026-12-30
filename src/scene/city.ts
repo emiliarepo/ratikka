@@ -1,3 +1,4 @@
+import {updateParking} from '../town/ground/solids.js'
 import {overlooked,type Level} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -1098,7 +1099,8 @@ export class CityView {
     this.banks.update(camera.position,this.active,snowy,simple)
     this.eaves.update(camera.position,this.active,snowy,simple)
     // Parked cars take their round bodies as one comes close.
-    for(const {props} of this.active.values()){
+    for(const {props,tile} of this.active.values()){
+      if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))
       const approach:unknown=props?.userData.approach
       if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
     }

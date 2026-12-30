@@ -173,6 +173,7 @@ export const createStreets=(...args:Parameters<typeof createStreetsSteps>)=>comp
 export function* createStreetsSteps(net:Net,data:TrafficData,routes:Record<string,Route>,ground:Parameters<typeof createSite>[0],land:Parameters<typeof createSite>[1]):Work<Streets>{
   reserveMotorway(net,ground)
   const flow=new Flow(net,{...createSite(ground,land),track:kerbed(data.kerbs)})
+  ground.parking=flow.parking
   yield
   const cycles=yield* createTrafficSteps({version:data.version,modes:{cycle:data.modes.cycle}},ground,routes)
   return new Streets(flow,routes,cycles)

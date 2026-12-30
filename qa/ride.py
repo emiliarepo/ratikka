@@ -50,10 +50,10 @@ RIDES = {
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
-    # The time-lapse of a day, out of the window and back into the seat.
-    'day-saloon': drive('12-0', 245, 16.5, 'clear', 'autumn', 'saloon', 68, day=True),
-    'day-cab': drive('12-1', 1400, 9, view='cab', seconds=68, day=True),
-    'day-walk': walk([94, -210], [202, -315], 13, seconds=68, day=True),
+    # The time-lapse from dusk to dawn, out of the window and back into the seat.
+    'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
+    'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
+    'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
 START = """async ([v,quality])=>{
@@ -104,7 +104,7 @@ START = """async ([v,quality])=>{
   // A calm driver: up to the limit, off the power early, one even brake to the mark, doors open for a while, and on.
   let served=-1,dwell=0
   const input=t=>{
-    if(v.day)return {}
+    if(v.night)return {}
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
     const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
     const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
@@ -141,8 +141,9 @@ START = """async ([v,quality])=>{
     // The timetable waits while the camera flies, so move the game here.
     if(path){g.advance(1/hz,input(clock));Object.assign(s.lens.free,lead(clock))}
     s.frame(1/hz,path?{}:input(clock))
+    if(window.rideOver?.())return false
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
-    if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
+    if(picture)return (window.rideFilm?.()??s.display.domElement).toDataURL('image/jpeg',.93).split(',')[1]
   }
   // Models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
   const long=path?3000:20
@@ -153,11 +154,28 @@ START = """async ([v,quality])=>{
   }
   if(path&&waited===long)throw Error('The street never came to rest')
   heard.length=0
-  if(v.day){
-    const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()
-    // The day makes its own sound a moment later. This one stays in its place and writes the calls down.
-    const kept={frame:frame=>heard.push([clock,'day',[plain(frame)]]),stream(){},leave(){}}
-    Object.defineProperty(day,'sound',{get:()=>kept,set(){}})
+  if(v.night){
+    const {Night}=await import('/scene/hours/index.js'),night=new Night(a),from=s.camera.matrixWorld.toArray()
+    // The night makes its own sound a moment later. This one stays in its place and writes the calls down.
+    const kept={frame:frame=>heard.push([clock,'night',[plain(frame)]]),stream(){},leave(){}}
+    Object.defineProperty(night,'sound',{get:()=>kept,set(){}})
+    // The clock is part of the film, but not of the canvas.
+    const film=document.createElement('canvas'),pen=film.getContext('2d',{alpha:false}),{dial}=night
+    window.rideFilm=()=>{
+      const {domElement:from}=s.display,{width,height}=from
+      if(film.width!==width||film.height!==height)Object.assign(film,{width,height})
+      pen.drawImage(from,0,0)
+      dial.paint(pen,width,height,s.lens.bird===night?night.dialled:0)
+      return film
+    }
+    // The seconds of this ride between which the game would keep the film, and an end soon after the camera is home.
+    const span=window.rideKept=[]
+    window.rideOver=()=>{
+      if(night.t>=.25)span[0]??=clock
+      if(night.homeward)span[1]??=clock
+      if(s.lens.bird!==night)span[2]??=clock
+      return clock>span[2]+.4
+    }
     // How far the eye is from where it left, in metres and in the parts of its bearing.
     window.rideHome=()=>s.camera.matrixWorld.toArray().map((x,i)=>Math.abs(x-from[i])).reduce((a,b)=>Math.max(a,b))
   }
@@ -165,16 +183,16 @@ START = """async ([v,quality])=>{
 }"""
 
 STATE = """()=>{const g=player.game,p=player.stage.camera.position
-  return {home:window.rideHome?.(),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
+  return {home:window.rideHome?.(),film:window.rideKept?.slice(0,2),track:window.track.join(' '),s:g.train?.s,speed:g.train?.speed,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),lost:player.stage.gl.isContextLost(),errors:player.stage.gl.getError()}}"""
 
 HEAR = """async seconds=>{
-  const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='day')?(await import('/audio/day.js')).createDaySound:undefined
+  const {createSoundscape}=await import('/audio/index.js'),above=heard.some(([,name])=>name==='night')?(await import('/audio/night.js')).createNightSound:undefined
   const rate=48000,c=new OfflineAudioContext(2,rate*seconds,rate),Real=window.AudioContext
   window.AudioContext=function(){return new Proxy(c,{get(t,k){if(k==='resume'||k==='close'||k==='suspend')return async()=>{};if(k==='state')return 'running';const v=t[k];return typeof v==='function'?v.bind(t):v}})}
   try{
-    const sound=createSoundscape(),day=above?.(c),log=window.heard,step=128/rate
+    const sound=createSoundscape(),night=above?.(c),log=window.heard,step=128/rate
     let i=0
-    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];name==='day'?day.frame(...args):sound[name](...args)}}
+    const play=until=>{for(;i<log.length&&log[i][0]<=until;i++){const [,name,args]=log[i];name==='night'?night.frame(...args):sound[name](...args)}}
     play(0)
     await sound.start()
     const times=[...new Set(log.map(([t])=>Math.ceil(t/step)*step))].filter(t=>t>0&&t<seconds-step)
@@ -198,6 +216,9 @@ def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
                                     '-c:v', 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
+        if frame is False:
+            ride = ride | dict(seconds=i/hz)
+            break
         if pictures:
             encoder.stdin.write(base64.b64decode(frame))
     if pictures:
@@ -228,6 +249,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'.local/rides')
     parser.add_argument('--quality', type=int, default=5, help='graphics step counted from zero, 5 is Ultra')
     parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--height', type=int, help='five eighths of the width if left out')
     parser.add_argument('--screen', action='store_true', help='2560 x 1440, as a screen of that size gets it')
     parser.add_argument('--hz', type=int, default=30)
     parser.add_argument('--seconds', type=float)
@@ -247,6 +269,8 @@ def main():
             level = 1 if args.phone else args.quality
             shape = dict(width=1280, scale=2, height=720) if args.screen else dict(width=args.width)
             page = open_game(browser, url, errors, phone=args.phone, level=ride.get('graphics', level), **shape)
+            if args.height:
+                page.set_viewport_size(dict(width=args.width, height=args.height))
             film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M')
             page.close()
 

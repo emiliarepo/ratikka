@@ -3,6 +3,7 @@ import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {burning} from '../../render/lit-windows.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
+import {LAND_ENDS} from '../../render/land.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
@@ -150,7 +151,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
     const tree=block.w.lessThan(0)
     const nearTree=block.w.lessThan(-64)
-    const show=smoothstep(radius.sub(75),radius.add(90),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,4300),select(nearTree,2040,5000),d).oneMinus())
+    const show=smoothstep(radius.sub(75),radius.add(90),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,LAND_ENDS[0]),select(nearTree,2040,LAND_ENDS[1]),d).oneMinus())
     // The roof goes on above the front, from one to two.
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
     size.assign(vec2(select(tree,seed.mul(11).add(20),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))

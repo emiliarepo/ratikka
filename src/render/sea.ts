@@ -238,9 +238,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const sweep=uv.mul(vec2(.019,.094)).add(vec2(drift,drift.mul(1.7).add(folds.mul(.14))))
       const driftEdge=noise(sweep).mul(.79).add(folds.mul(.16)).add(rime.mul(.05)).toVar()
       const snow=smoothstep(.22,.273,driftEdge).toVar()
-      const direct=sunBright.mul(one.sub(shade))
-      const light=mix(vec3(.49,.59,.79),vec3(.04,.074,.16),night).add(sunlight.mul(direct.mul(.46)))
-      const powder=vec3(.865,.89,.93).mul(light).mul(folds.mul(.14).add(.91)).toVar()
+      // The same light as on the snow ashore, or the bay looks like another country at dusk and at sunrise.
+      const light=mix(u.open,u.shaded,shade).toVar()
+      // The snow on it is thin, so some of the dark below comes through.
+      const powder=vec3(.74,.765,.8).mul(light).mul(folds.mul(.14).add(.91)).toVar()
       // The water pass already resolved the houses and lamps at this
       // angle. Keep their luminance in the dark polished ice.
       const ice=mix(vec3(.045,.062,.093).mul(light),sky,mix(.37,.84,fresnel)).toVar()

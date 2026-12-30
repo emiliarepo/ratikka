@@ -254,14 +254,14 @@ export class Controls{
   draw(){
     const a=this.app,g=a.stage.game
     const mode=metroControlMode(a.metro)??g.mode
-    const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,!!g.bicycle,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
+    const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,!!g.bicycle,g.standing,!!a.stage.lens.bird,!!a.stage.lens.bird?.hours,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch
     t.hidden=!a.playing||!a.settings.touch||!!a.stage.lens.free||a.hidden
     for(const id of this.holds.keys())this.release(id)
     if(t.hidden)return
-    if(a.stage.lens.bird)t.innerHTML=birdPad
+    if(a.stage.lens.bird)t.innerHTML=a.stage.lens.bird.hours?'':birdPad
     else if(mode==='walk'||(!a.metro&&g.standing)){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="${g.bicycle?'Pedal, brake and steer':'Walk'}"><i id="lever"></i></div>`
       if(g.bicycle)t.innerHTML+=`<div class="fixed">${button('bell','Bell','bell')}</div>`

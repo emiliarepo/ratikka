@@ -102,11 +102,11 @@ Press **Space**, **A** on a gamepad or the camera button to save a PNG without t
 
 Photo mode is not available inside the Metro.
 
-## A day in a minute
+## A night in 15 seconds
 
-Choose **A day in a minute** in Pause or in Photo mode. The camera leaves through the window, rises over the roofs and shows the next 24 hours in 68 seconds. From Photo mode it starts and ends with your picture, in its season and weather. The journey stands still, and you are back in the same seat at the same second.
+Choose **A night in 15 seconds** in Pause or in Photo mode. Dusk falls, the camera leaves through the window and rises over the roofs, and the city passes from dusk to dawn below you. The clock counts the trams and trains on the move, and the blue line is the tram you sit in. The hours of darkness are those of your journey's season, or of today if the game follows the real one. The journey stands still, and you are back in the same seat at the same second. From Photo mode it starts and ends with your picture.
 
-**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the day as a video with the line, the stop and the date. It appears on computers whose browser can write films.
+**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the night as a video, upright on a phone and wide on a computer, small enough to send. It appears if your browser can write films.
 
 It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
 

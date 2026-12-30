@@ -20,6 +20,8 @@ type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'|'bu
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
 const CELL=3
 export const MIRROR_REACH=480
+/** The far land and its houses sink away between these distances from the eye, in metres. Nothing is drawn beyond. */
+export const LAND_ENDS=[4300,5000] as const
 // Fraction of land around a point at which the winter sheet is solid.
 export const ICE_COVER=.47
 const PER=SIZE/CELL

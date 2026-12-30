@@ -2,7 +2,7 @@ import type {Node} from 'three/webgpu'
 import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {strands,type Flesh} from './flesh.js'
+import {skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -110,13 +110,17 @@ export function surface(){
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
     .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.084:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+  // Leave room for sunlight on the lightest skin. The same pigment
+  // goes on exposed arms and hands as under the cap.
+  const portrait=initialLevel.crowd===2&&!smallCrowd()
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
+  const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000078:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
-    tint:blush.add(tone),
+    tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
