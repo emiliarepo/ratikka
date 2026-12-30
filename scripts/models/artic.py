@@ -675,19 +675,11 @@ def bogie(level):
 
 
 def eye(level):
-    """A camera that looks back along the side, on its foot. It stands on the skin at the origin."""
-    fine = bool(level.bevel)
-    n = 28 if fine else 6 if level.far else 12
-    foot = lathe([(.06, -.01), (.06, .004), (.055, .01), (.046, .014), (.042, .04)], 'plastic', (1, 0, 0), steps=n)
-    # A round head, a little longer than wide, cut off flat behind for the lens.
-    rows = []
-    for i in range(13 if fine else 6):
-        k = i/(12 if fine else 5)
-        r = .06*math.sin(math.pi/2*min(1, k*1.6))**.7 if k < .62 else .06-.004*((k-.62)/.38)**2
-        rows.append((max(r, 1e-4), -.085+.16*k))
-    head = lathe(rows+[(.051, .079), (.048, .076)], 'plastic', (0, 0, 1), (.074, 0, 0), n)
-    face = lathe([(.048, .076), (.03, .076), (.028, .079), (.02, .082), (0, .084)], 'lens', (0, 0, 1), (.074, 0, 0), n)
-    return [foot, head, face]
+    """A camera that looks back along the side, in a low housing. It stands on the skin at the origin."""
+    n = 20 if level.bevel else 6 if level.far else 12
+    housing = box((.028, 0, -.01), (.076, .07, .16), 'plastic', .024*level.bevel, 5)
+    face = lathe([(.029, .068), (.029, .072), (.027, .0745), (.019, .0745), (.017, .077), (0, .08)], 'lens', (0, 0, 1), (.03, 0, 0), n)
+    return [housing, face]
 
 
 def shapes(levels=3):
