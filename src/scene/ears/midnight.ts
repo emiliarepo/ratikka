@@ -68,7 +68,7 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
   }
   function fetch({plan,t,eye,dt}:MidnightMoment){
     // A quarter of a second at a time, and each only once. Whoever has just arrived catches up within a second.
-    const to=Math.min(asked+Math.max(.5,Math.ceil(dt*15)),Math.floor(t*4+1)/4)
+    const to=Math.min(asked+Math.max(.5,Math.round(dt*128)/4),Math.floor(t*4+1)/4)
     if(to<=asked)return
     for(const r of plan.launched(asked,to,eye.x,eye.z,SHOP,REACH)){
       const away=Math.hypot(r.x-eye.x,r.z-eye.z)

@@ -14,7 +14,7 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.36,ECHO=.55,SKY=8,THROUGH=.5
+const LOUDEST=.36,ECHO=.55,SKY=11,THROUGH=.5
 /** A windscreen keeps out less of a bang than the steel keeps out of the street. */
 const PANE=2.4
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
@@ -105,6 +105,7 @@ export class Engine{
   private readonly skyLeft=new Float32Array(BLOCK)
   private readonly skyRight=new Float32Array(BLOCK)
   private readonly deep:readonly [Low,Low,Low,Low]
+  private readonly boom:readonly [Low,Low]
   private readonly now=new Float32Array(PACKET)
   private readonly w=new Float32Array(WALL_AT)
   private readonly noise:Noise
@@ -154,6 +155,7 @@ export class Engine{
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
     this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700)]
+    this.boom=[new Low(rate,80),new Low(rate,80)]
     this.ear=[new Low(rate,260),new Low(rate,260)]
   }
   hit(hits:readonly Hit[]){if(this.w[W.level]>0)for(const hit of hits)this.hits.add(hit)}
@@ -260,7 +262,7 @@ export class Engine{
   }
   /** What goes up over the city. Out of doors each bang keeps its bearing, and a car lets in what is low. */
   private rockets(){
-    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep}=this
+    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep,boom}=this
     for(const s of sky)s.fill(0)
     if(!midnight)return
     const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.5,shell*PANE)
@@ -273,7 +275,8 @@ export class Engine{
       for(let i=0;i<BLOCK;i++){left[i]*=lean;right[i]*=lean;indoors[i]*=lean}
     }
     // The echo of the street and the rattle of its walls. The street answers as loudly as to a sound that is near.
-    for(let i=0;i<BLOCK;i++)out[i]+=midnight.all[i]*SKY
+    // The longest waves of a great shell pass over a street and do not stay in it.
+    for(let i=0;i<BLOCK;i++){const x=midnight.all[i],y=x-boom[0].run(x);out[i]+=(y-boom[1].run(y))*SKY}
     midnight.rattle(now,openLeft,openRight)
     if(!this.turned&&!inside)for(const [i,s] of sky.entries())s.set(midnight.sectors[i])
     else{
