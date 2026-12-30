@@ -154,7 +154,7 @@ export const streaking=(dark:F)=>Fn(()=>{
   const view=normalize(sight).toVar(),out=vec3(0).toVar(),turn=float(.7).toVar()
   Loop(8,()=>{
     const one=roomSeen(place.add(vec3(0,.004,0)),normalize(vec3(view.x,abs(view.y).mul(turn),view.z)),.03,dark).toVar()
-    out.addAssign(one.add(one.sub(.85).max(0).mul(6)))
+    out.addAssign(one.add(vec3(1,.9,.76).mul(dot(one,vec3(.3,.5,.2)).sub(.8).max(0)).mul(6)))
     turn.mulAssign(1.105)
   })
   return out.div(8)
