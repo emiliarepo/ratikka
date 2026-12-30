@@ -7,7 +7,7 @@ import {Steps,floors} from '../web/audio/engine/people.js'
 import {Packer} from '../web/audio/pack.js'
 import {Trackbed} from '../web/core/trackbed.js'
 import {createArcs,type Runner} from '../web/life/winter/arcs.js'
-import {Spells,freeze,frost,iceIn,rime,rimeIn,temperature} from '../web/render/frost.js'
+import {STEAMING,Spells,freeze,frost,iceIn,rime,rimeIn,steamIn,steaming,temperature} from '../web/render/frost.js'
 import {SIDE,grow} from '../web/vehicles/saloon/flowers.js'
 
 const winter={season:'winter',weather:'clear'} as const
@@ -57,9 +57,20 @@ test('With the real weather the air is as cold as the station reads, until the p
   assert.equal(spells.now(true).degrees,-21)
   assert.equal(spells.now(false).degrees,undefined)
 })
+test('A few chimneys steam in a hard frost, fewer in a mild one and none above five degrees of it',()=>{
+  const share=(degrees:number)=>steamIn({...winter,hour:9,spell:{depth:1,degrees}})
+  for(const mild of [-5,-3,4])assert.equal(share(mild),0)
+  assert.ok(share(-12)>.07&&share(-12)<.15,String(share(-12)))
+  assert.ok(share(-25)>=.2&&share(-25)<=.25&&share(-25)===STEAMING,String(share(-25)))
+  for(let degrees=-30;degrees<0;degrees+=.1){
+    const step=share(degrees)-share(degrees+.1)
+    assert.ok(step>=0&&step<.003,`${degrees} ${step}`)
+  }
+  assert.equal(steamIn({...winter,hour:9,weather:'snow',spell:{depth:1,degrees:-25}}),0)
+})
 test('Nothing freezes in a tunnel',()=>{
   freeze({...winter,hour:3,below:1})
-  assert.deepEqual([frost.value,rime.value],[0,0])
+  assert.deepEqual([frost.value,rime.value,steaming.value],[0,0,0])
 })
 
 /** Energy of a pair of steps on snow between the pitches of a squeak, and in all. */

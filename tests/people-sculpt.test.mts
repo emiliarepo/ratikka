@@ -22,7 +22,8 @@ import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,ink,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
+import {knot,looseHair} from '../web/life/people/body/locks.js'
+import {Clay,UNIT,boneCount,bones,gazing,ink,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -309,6 +310,55 @@ test('tied hair clears the neck and separates into fine ends below the tie',()=>
     assert.ok(roots>5&&temples>10)
     assert.ok(hair==='bun'?ends===0:ends>6)
   }
+})
+
+test('tied hair covers the round back of a child’s head down to the nape on both sides of the parting',()=>{
+  for(const id of [600001,57]){
+    const look=lookOf(id,'summer',{proportions:true})
+    for(const hair of ['pigtails','ponytail','bun'] as const){
+      const first=firstMaterial(sculpt(model,{...look,hair,hat:'none'},true)!)
+      for(const h of [.098,.115,.135,.15])for(const x of [-.045,-.024,-.004,0,.004,.024,.045]){
+        const at=new Vector3(x*look.head,headPivot[1]+h*look.head,.4)
+        assert.equal(first(new Ray(at,new Vector3(0,0,-1)),true),stuffs.hair,`${hair} at ${x},${h} on ${id}`)
+      }
+    }
+  }
+})
+
+test('the last panel of a ponytail carries the same fine grain as the others',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  for(const hair of ['ponytail','pigtails'] as const){
+    const clay=new Clay()
+    clay.of('hair',()=>knot(clay,{...look,hair},ink(look.hairInk)))
+    const {index,grain}=clay.form()
+    let panels=0
+    for(let i=0;i<index.length;i+=3){
+      const ids=[index[i],index[i+1],index[i+2]]
+      if(ids.some(v=>!grain[v*2+1]))continue // End caps.
+      const across=ids.map(v=>grain[v*2])
+      assert.ok(Math.max(...across)-Math.min(...across)<.02)
+      panels++
+    }
+    assert.ok(panels>150)
+  }
+})
+
+test('loose hair keeps fine strands on both sides and thins at the forehead',()=>{
+  const look=lookOf(1486,'summer',{proportions:true})
+  const clay=new Clay()
+  clay.of('hair',()=>looseHair(clay,look,ink(look.hairInk),[]))
+  const {grain,position}=clay.form()
+  const sides=[new Set<number>(),new Set<number>()]
+  let fringe=0
+  for(let i=0;i<position.length;i+=4){
+    const across=grain[i/2]
+    assert.ok(across>=0&&across<=.3,'strand falls outside the packed range')
+    const y=(position[i+1]/UNIT-headPivot[1])/look.head,z=(position[i+2]/UNIT-headPivot[2])/look.head
+    if(y<.08)sides[Number(position[i]>0)].add(across)
+    if(z<-.055&&y>.14&&y<.205&&grain[i/2+1]>.4)fringe++
+  }
+  assert.ok(sides.every(side=>side.size>=6))
+  assert.ok(fringe>5)
 })
 
 test('a fringe and the parting of loose hair follow the forehead in profile',()=>{
@@ -1077,6 +1127,59 @@ test('folded and resting forearms stay in front of the waistband',()=>{
     }
     if(pose==='stand')assert.ok(gap>=-.003&&gap<.016,`passenger ${id} finger gap ${gap}`)
     assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
+  }
+})
+
+test('a slim and a broad adult keep a gentle slope at the neck and taper from the elbow to the wrist',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look)!
+    const joint=shoulderOf(look),fore=limb(1,'fore'),upper=limb(1,'upper')
+    let base=0,throat=0,width=0,high=0
+    const sections=[.22,.265,.355,.518].map(at=>({at,front:1,back:-1}))
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1],z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.cloth&&x>.1&&y>.37&&y<.5){
+        width=Math.max(width,x)
+        high=Math.max(high,y)
+      }
+      if(color[i+3]!==stuffs.skin)continue
+      if(Math.abs(x)<.1&&Math.abs(z)<.08){
+        if(y>.505&&y<.525)base=Math.max(base,x)
+        if(y>.533&&y<.545)throat=Math.max(throat,x)
+      }
+      if(![skin[i],skin[i+1]].some(b=>b===fore||b===upper))continue
+      const down=(x-joint)*Math.sin(SPREAD)+(SHOULDER-y)*Math.cos(SPREAD)
+      for(const row of sections)if(Math.abs(down-row.at)<.004){
+        row.front=Math.min(row.front,z)
+        row.back=Math.max(row.back,z)
+      }
+    }
+    const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
+    // Keep the 3.15 shoulder line and a small rise above the armhole.
+    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
+    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
+  }
+})
+
+test('a change of stripe at the armhole keeps the same surface normal',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,normal}=sculpt(model,{...look,bag:'none',pattern:'stripes'})!
+    const points=new Map<string,number>()
+    let shared=0
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1]
+      if(color[i+3]!==stuffs.cloth||x<.118||y<.245||y>.47)continue
+      const key=p.subarray(i,i+3).join(),other=points.get(key)
+      if(other===undefined)points.set(key,i)
+      else{
+        assert.deepEqual(normal.subarray(i,i+3),normal.subarray(other,other+3))
+        shared++
+      }
+    }
+    assert.ok(shared>100)
   }
 })
 

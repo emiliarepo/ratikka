@@ -68,7 +68,8 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
   shaded:hold('groundShaded'),kerb:hold('groundKerb'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
-  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),tar:hold('groundTar'),
+  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),
+  /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact'),
   /** On a cleared street: how much snow lies at this very place, and how wet it is beside it. */
@@ -282,6 +283,10 @@ export function createGround(u:GroundUniforms){
     const loose=among(id,5,9,15,20).toVar()
     look.loose.assign(select(loose,1,0))
     const walked=select(among(id,7,8,13,22,24,25),0,1),paved=slab.or(sett).or(asphalt).or(id.equal(25)).toVar()
+    if(initialLevel.passes===3){
+      look.worn.assign(-1)
+      If(u.night.greaterThan(.01).and(rain.greaterThan(.1)).and(walked.lessThan(.5)).and(reach.lessThan(20)),()=>{look.worn.assign(tyrePaths(p,across,down).mark)})
+    }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
       sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25)})
@@ -1118,10 +1123,6 @@ export function createGround(u:GroundUniforms){
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
     light.directSpecular.mulAssign(beam)
-    if(initialLevel.passes===3){
-      light.directDiffuse.mulAssign(one.sub(look.shaded))
-      light.directSpecular.mulAssign(one.sub(look.shaded))
-    }
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
     const above=varying(Fn(()=>{
@@ -1225,7 +1226,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,run:initialLevel.passes===3?look.run:undefined})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{run:look.run,worn:look.worn,setts:look.granite}:{}})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
@@ -1278,6 +1279,8 @@ export function createGround(u:GroundUniforms){
     If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
+  // The light of a lamp comes from elsewhere, so only the sun loses what the kerb keeps off.
+  const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
     let paint=paints.get(kind)
@@ -1295,6 +1298,7 @@ export function createGround(u:GroundUniforms){
     m.normalNode=bentNormal
     m.roughnessNode=roughness
     m.side=FrontSide
+    if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:pastKerb})
     if(facets){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})

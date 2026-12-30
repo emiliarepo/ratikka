@@ -8,7 +8,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
-import {AGES,type Age} from './sashes.js'
+import {AGES,BLINDS,CURTAINS,OFFICE_BLINDS,type Age} from './sashes.js'
 import {LANES,REACH,SEEDS,given,joinery,lanes,packed,taken} from './joinery.js'
 
 /** A part of a house that has a model as long as the camera is close. */
@@ -235,15 +235,16 @@ export function createUnits(u:SkyUniforms){
   function furnish(unit:Unit,far:number){
     const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra,{size:[w,h]}=unit
     const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),coat=dyes[clothOf(glass)]
-    if(own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
-    else if(own>.7){
+    const office=!!unit.kind?.office
+    if(own<CURTAINS&&!office)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
+    else if(own>(office?OFFICE_BLINDS:BLINDS)){
       // It is let down as far as the wall paints it, and its model covers the upper BLIND of a window.
       const down=1-Math.min(.95,Math.max(0,tint-.3)*1.3),high=down*h/BLIND
       put('blind 0',{...unit,matrix:unit.matrix.clone().multiply(raise.makeTranslation(0,h-high,0)),size:[w,high],coat:glass>.8?slate:dyes[0]})
     }
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
-    if(thing<6)put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
+    if(thing<(office?3:6))put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
