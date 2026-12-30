@@ -1,4 +1,5 @@
-import {stranded} from '../order.js'
+import {lookahead,stranded} from '../order.js'
+import type {Box} from '../index.js'
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
 import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
@@ -12,11 +13,14 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;waitingFor?:number;ahead?:(seconds:number,accelerate?:boolean)=>{x:number;z:number;tx:number;tz:number}}
+export interface Body extends Box {
+  id?:number;uid?:string;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;waitingFor?:number
+  ahead?:(seconds:number,accelerate?:boolean)=>{x:number;z:number;tx:number;tz:number}
+}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
-  speed:number;braking:boolean;d:number
+  speed:number;braking:boolean;d:number;turn?:number
   bend:number       // how far a tractor turns from its trailer
   signal:-1|0|1     // the indicator: left, none or right
   right?:-1|0|1     // at a junction close by: has to wait, meets nobody there, or may go
@@ -144,7 +148,9 @@ export class Flow{
   // A tram stopped by a driver must leave that driver's cyclist an exit.
   /** Optional per-step record of reservation decisions for ride checks. */
   delays?:Map<number,{why:string;by?:number|string}>
+  private waitingForTurn=new Map<number,number>()
   private waitingForCycle=new Map<number,number>()
+  private blockedByOwnQueue=new Set<number>()
   private waitingForSpace=new Map<number,number>()  // the last car in a queue beyond the rails
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
@@ -678,6 +684,8 @@ export class Flow{
   }
   private remove(i:number){
     this.waitingForSpace.delete(i)
+    if(this.waitingForTurn.size)this.waitingForTurn.delete(this.id[i])
+    if(this.waitingForCycle.size)this.waitingForCycle.delete(this.id[i])
     this.unlink(i);this.release(i);this.drop(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
@@ -1132,6 +1140,8 @@ export class Flow{
             if(driver>=0)return this.deny(i,'conflicting crossing before turn',u,driver)
             return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
           }
+          // A rider waiting beyond this lane can block the whole crossing.
+          if(this.blocked(i,u,'grant',begin+rest+h+(lane?0:setback)))return false
           turns.push(u)
         }
         pass(u,true)
@@ -1158,7 +1168,13 @@ export class Flow{
           const u=c.link[i]===a||c.ahead[i]>=0?c.ahead[i]:this.tail[a]
           const rear=u<0?Infinity:c.link[u]===a?c.s[u]-c.half[u]:0
           if(Math.min(rear,rears(this.zones[a],this.trams,at))-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
-        }else if(this.full(i,b,Math.max(0,end-begin),true)){
+        }
+        const blocked=b===a?this.riderInQueue(i,a,at,at+end+2*h+1.5):this.full(i,b,Math.max(0,end-begin),true)
+        if(blocked){
+          if(blocked!==true){
+            if(via<0&&blocked.id!==undefined&&c.v[i]<.05)this.waitingForCycle.set(this.id[i],blocked.id)
+            return this.deny(i,'rider in receiving lane',b)
+          }
           // A queue whose first driver needs this lane cannot drain
           // while we wait here. Test the full crossing via another exit.
           const last=this.tail[b]
@@ -1397,6 +1413,23 @@ export class Flow{
     const a=this.source[t],j=this.head[a]
     return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
+  // A stopped approach cannot ask the driver it needs to move to yield.
+  // Follow the last decisions until each neighbour is checked again.
+  private needsDriver(j:number,id:number){
+    if(!this.waitingForCycle.size)return false
+    for(let n=0;n<=this.waitingForTurn.size;n++){
+      const by=this.waitingForTurn.get(j)
+      if(by===undefined)break
+      j=by
+    }
+    let rider=this.waitingForCycle.get(j)
+    for(let n=0;rider!==undefined&&n<this.bodies.length;n++){
+      const next=this.bodies.find(b=>b.cycle&&b.id===rider)?.waitingFor
+      if(next===id)return true
+      rider=next
+    }
+    return false
+  }
   private may(i:number,t:number,rest:number){
     const c=this.cars,l=this.links,v=c.v[i],clash=this.clash[t]
     const time=(rest+l.length[t]+2*c.half[i])/Math.max(3.4,Math.min(v+1.5,12))
@@ -1481,17 +1514,48 @@ export class Flow{
           const driver=this.crossingDriver(u)
           if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
         }
+        if(v<.05&&c.v[j]<.05){
+          if(this.needsDriver(this.id[j],this.id[i]))continue
+          this.waitingForTurn.set(this.id[i],this.id[j])
+        }
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
         return false
       }
     }
     return !this.blocked(i,t)
   }
+  // If we keep this turn, can the rider still get away? Follow the
+  // whole queue, including other riders and their stopped drivers.
+  private closesExit(i:number,t:number,rider:Body){
+    const c=this.cars
+    return stranded<Body|number>(i,b=>{
+      if(b===i)return [rider]
+      if(typeof b!=='number'){
+        if(b.waitingFor===undefined)return []
+        if(b.waitingFor===this.id[i]){
+          this.blockedByOwnQueue.add(i)
+          return [i]
+        }
+        const next=this.bodies.find(o=>o.cycle&&o.id===b.waitingFor)
+        if(next)return [next]
+        const j=this.id.indexOf(b.waitingFor)
+        return j>=0&&c.link[j]>=0?[j]:[b]
+      }
+      const k=c.link[b],j=c.ahead[b]
+      if(j>=0)return [j]
+      const u=this.kind[k]===TURN?this.goal[k]:this.toward(k,this.pick[b],this.make[b])
+      if(u<0)return [b]
+      if(this.tail[u]>=0)return [this.tail[u]]
+      if(this.clash[t].includes(u))return [i]
+      const driver=this.kind[k]===TURN?-1:this.crossingDriver(u)
+      return driver<0?[]:[driver]
+    })?.has(i)
+  }
   // Whether a pedestrian or cyclist is in the way of a turn. The permit over the tracks looks after trams.
-  private blocked(i:number,t:number,recheck=false){
+  private blocked(i:number,t:number,mode:'grant'|'recheck'|'probe'='grant',approach=this.links.length[this.source[t]]-this.cars.s[i]){
     if(this.inTunnel(t))return false
     const l=this.links,p=l.first[t],n=l.count[t]
-    if(recheck){
+    if(mode==='recheck'){
       // A through lane can shift sideways across the junction. Recheck
       // when the exit lies outside the strip swept by the entering car.
       const dx=l.x[p+1]-l.x[p],dz=l.z[p+1]-l.z[p]
@@ -1507,8 +1571,8 @@ export class Flow{
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>reach**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       // A bicycle beside the car can turn into its lane. Include riders
       // travelling in either direction, even if they have stopped to yield.
-      if(recheck&&!o.cycle)continue
-      const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
+      if(mode==='recheck'&&!o.cycle)continue
+      const distance=approach+l.length[t]+this.cars.half[i]
       const horizon=o.cycle?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
       // cycle path. Check the planned curve as well as the tangent.
@@ -1517,7 +1581,9 @@ export class Flow{
           const dx=x-l.x[j],dz=z-l.z[j]
           return Math.abs(dx*tx+dz*tz)<o.h+1.6&&Math.abs(dx*tz-dz*tx)<o.w+1.4
         }
-        for(let q=0;q<=n;q+=2)if(meets(p+q))return true
+        // The middle of a bend can pass through the rider even when
+        // both neighbouring samples miss the bicycle.
+        for(let q=0;q<=n;q+=o.cycle?1:2)if(meets(p+q))return true
         // The bike path can cross just beyond the curve. Allow the
         // driver to straighten up and clear the bend with the rear too.
         const exit=l.first[this.goal[t]]
@@ -1527,22 +1593,44 @@ export class Flow{
       // the bend. Do not predict a start through a car in their way.
       const approaching=o.cycle&&o.waitingFor===undefined&&
         (l.x[p+n]-l.x[p])*o.tx+(l.z[p+n]-l.z[p])*o.tz<0
-      for(let s=0;s<=horizon+(recheck?1:0);s++){
+      for(let s=0;s<=horizon+(mode==='recheck'?1:0);s++){
         const bike=o.cycle&&s?o.ahead?.(s,approaching):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
+          if(mode==='probe')return true
           // A rider holding the turn can be beyond the stopped driver's braking range.
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05){
             this.waitingForCycle.set(this.id[i],o.id)
-            // Give up priority only if the rider needs a conflicting approach to move.
-            if(o.waitingFor!==undefined&&!this.owns(i,t)&&
-              this.clash[t].some(u=>this.id[this.head[this.source[u]]]===o.waitingFor))this.barred[i]=3
+            if(o.waitingFor!==undefined&&this.closesExit(i,t,o)){
+              // The driver can still stop before the line. An occupied
+              // turn or a track under the vehicle stays protected.
+              if(this.held[i]===t&&!this.cars.v[i]&&this.cars.link[i]===this.source[t]){
+                this.release(i)
+                if(this.plans.get(i)?.start===t)this.drop(i)
+                this.until[t]=0
+              }
+              if(!this.owns(i,t))this.barred[i]=3
+            }
           }
           return true
         }
       }
     }
     return false
+  }
+  // A stopped rider can shorten a receiving lane just as a car can.
+  // Reserve only up to the rear wheel, including the cars on their way in.
+  private riderInQueue(i:number,k:number,from:number,need:number){
+    const l=this.links,p=l.first[k],width=flanks[this.make[i]]
+    for(const o of this.bodies){
+      if(!o.cycle||o.speed>=.05||(o.x-l.x[p])**2+(o.z-l.z[p])**2>(need+o.h+2)**2)continue
+      for(let d=Math.max(0,from);d<need&&d<=l.length[k];d++){
+        pose(l,k,d,this.rear,0)
+        const dx=o.x-this.rear[0],dz=o.z-this.rear[2]
+        if(Math.abs(this.rear[1]-o.y)<2.6&&Math.abs(dx*o.tx+dz*o.tz)<o.h+.7&&
+          Math.abs(dx*o.tz-dz*o.tx)<o.w+width+.5)return o
+      }
+    }
   }
   // Whether the queue on a lane, with everyone who is on the way there, leaves too little room for one more.
   private full(i:number,b:number,beyond=0,strict=false){
@@ -1554,6 +1642,10 @@ export class Flow{
     if(j<0&&!strict)return false
     for(const g of this.entries[b])for(let k=this.tail[g];k>=0;k=c.ahead[k])if(k!==i)behind(k)
     for(let k=c.ahead[i];k>=0&&this.held[k]>=0&&this.goal[this.held[k]]===b;k=c.ahead[k])behind(k)
+    if(strict){
+      const rider=this.riderInQueue(i,b,0,need)
+      if(rider)return rider
+    }
     for(;j>=0&&(strict||need<60);j=c.ahead[j]){
       if(strict||c.v[j]<3)return c.s[j]-c.half[j]<need
       behind(j)
@@ -1654,6 +1746,8 @@ export class Flow{
     for(const u of this.turns[k]){
       const b=this.goal[u],last=this.tail[b]
       if(u===t||!this.allows(u,this.make[i])||last>=0&&c.s[last]-c.half[last]<2*c.half[i]+3.5||this.links.length[b]<2*c.half[i]+9)continue
+      // Trying a turn must not replace the current refusal or release a grant.
+      if(this.blockedByOwnQueue.has(i)&&this.blocked(i,u,'probe'))continue
       this.target(i,u);this.barred[i]=0
       return u
     }
@@ -1668,6 +1762,8 @@ export class Flow{
     // A stopped neighbour may be checked first. Keep the last refusal
     // until we check this driver's way out again.
     if(this.waitingForSpace.size)this.waitingForSpace.delete(i)
+    if(this.waitingForTurn.size)this.waitingForTurn.delete(this.id[i])
+    if(this.waitingForCycle.size)this.waitingForCycle.delete(this.id[i])
     const c=this.cars,l=this.links,k=c.link[i],v=c.v[i],half=c.half[i]
     c.cap[i]=Infinity;c.brake[i]=0
     // Give the junction back once the rear is clear of it.
@@ -1702,11 +1798,11 @@ export class Flow{
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
       const through=!!this.smooth[cur]&&!this.zones[cur].length
-      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through)){
+      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through?'recheck':'grant')){
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
-        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3)cur=this.detour(i,k,cur)
+        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3&&!this.blockedByOwnQueue.has(i))cur=this.detour(i,k,cur)
       }
       // A driver cannot keep a turn after the leader loses the way out.
       // Only give up a track permit if it starts at this turn. An earlier
@@ -1736,6 +1832,9 @@ export class Flow{
           else press=Math.max(press,term(v,rest,0))
         }
       }
+      // A bicycle queue can block the track permit, the reserved exit
+      // or the turn at the stop line. Give up the unused route in each case.
+      if(first&&this.blockedByOwnQueue.has(i))cur=this.detour(i,k,cur)
       const other=first?this.left[k]:-1,at=other<0?-1:this.parting(other,k,cur)
       if(at>=0)press=Math.max(press,term(v,rem+at-half-c.half[other],c.v[other]))
     }
@@ -1894,6 +1993,34 @@ export class Flow{
         else return
       }
     }
+  }
+  private footprint(i:number,[x,y,z,tx,,tz]:Float64Array):Box{
+    return {x,y,z,tx,tz,h:this.cars.half[i],w:flanks[this.make[i]]}
+  }
+  // Sample the same approach, turn and exit as the driver. Choosing a
+  // new route is the driver's job, so this query cannot change a target.
+  through(driver:number){
+    const c=this.cars,l=this.links,j=this.id.indexOf(driver),out=[]
+    if(j<0||c.link[j]<0)return []
+    const k=c.link[j]
+    const turns=this.plans.get(j)?.turns
+    let link=k,s=c.s[j],next=0
+    const end=this.kind[k]===TURN?Math.max(lookahead,l.length[k]-s):lookahead
+    for(let d=0;d<=end;d++,s++){
+      // A single grant can cross several short blocks. A rider must
+      // see the exit turn even before the car reaches the joining lane.
+      while(s>l.length[link]){
+        s-=l.length[link]
+        if(this.kind[link]===TURN)link=this.goal[link]
+        else if(turns&&next<turns.length&&this.source[turns[next]]===link)link=turns[next++]
+        else if(link===k)link=this.toward(k,this.pick[j],this.make[j])
+        else return out
+        if(link<0||this.inTunnel(link))return out
+      }
+      pose(l,link,Math.min(s,l.length[link]),this.spot,0)
+      out.push(this.footprint(j,this.spot))
+    }
+    return out
   }
   riderAhead(driver:number){return this.waitingForCycle.get(driver)}
   // A creeping queue also needs the player to pull over. Keep moving drivers
@@ -2137,7 +2264,7 @@ export class Flow{
     const c=this.cars
     this.stops()
     this.followingPlayer=false
-    this.waitingForCycle.clear()
+    this.blockedByOwnQueue.clear()
     this.delays?.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
@@ -2156,6 +2283,7 @@ export class Flow{
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
     this.blocks.clear();this.drift.clear();this.exitsNeeded.clear()
+    this.waitingForTurn.clear();this.waitingForCycle.clear()
     this.used=this.high=this.population=0
     this.started=false
   }
@@ -2312,6 +2440,7 @@ export class Flow{
       row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       const turn=this.kind[k]===TURN?k:l.length[k]-s<45?this.toward(k,this.pick[i],this.make[i]):-1
       row.right=turn<0?undefined:turn===k||this.owns(i,turn)?1:this.clash[turn].length?-1:0
+      row.turn=this.kind[k]===TURN?l.length[k]-s:this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }
