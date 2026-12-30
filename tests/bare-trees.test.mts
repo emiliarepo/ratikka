@@ -120,6 +120,22 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   flora.dispose()
 })
 
+test('a tree is there before the shader of its close copy is',async()=>{
+  const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:12},(_,i)=>[i*4,0,0,14,'birch',i*7])
+  city.add(flora.makeTile(plants,0,true))
+  await flora.load('summer')
+  const rings=(ring:number)=>(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible&&m.geometry===bareTree(0,0)[ring]||m.visible&&[1,2].some(form=>m.geometry===bareTree(0,form)[ring])).reduce((sum,m)=>sum+m.count,0)
+  let there=false
+  const look=()=>{flora.eye(0,0,135,0,()=>there);return [rings(0),rings(1)]},[none,plain]=look()
+  assert.equal(none,0,'the close copies wait')
+  assert.deepEqual(look(),[0,plain],'nothing changes while they do')
+  there=true
+  const [close,rest]=look()
+  assert.equal(close,plants.filter(([x])=>x<18).length)
+  assert.equal(close+rest,plain,'every tree stands in one copy, before and after')
+  flora.dispose()
+})
+
 test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
   const flora=createFlora(),city=new Group(),wood:Plant[]=Array.from({length:900},(_,i)=>[i%30*5-75,0,Math.floor(i/30)*5-75,15,'birch',i*7])
   const avenue:Plant[]=Array.from({length:30},(_,i)=>[500+i%2*12,0,Math.floor(i/2)*9-65,14,'street linden',i*7])

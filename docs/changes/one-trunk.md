@@ -1,1 +1,1 @@
-A tree beside you no longer has a pale flat copy of its trunk behind it, neither in a dense park on High nor after you start a walk or change the view.
+On High, a tree beside you in a dense park no longer has a pale flat copy of its trunk behind it.
