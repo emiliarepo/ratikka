@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
+import {pillars} from '../web/scene/midnight/show.js'
 import {clearSky,clearing} from '../web/scene/midnight/index.js'
 import {LOOKS} from '../web/render/passing.js'
 import {heapsOf} from '../web/render/clouds.js'
@@ -169,4 +170,10 @@ test('one shell at a time lights the street, no longer than it burns, and the ne
   assert.ok(lit.length>12,lit.length+' lights')
   assert.ok(lit.every(({long})=>long<5.2),'one lasts '+Math.max(...lit.map(l=>l.long)))
   assert.ok(lit.filter((l,i)=>i&&l.salt===lit[i-1].salt).length<lit.length/3,lit.map(l=>l.salt).join(' '))
+})
+
+test('the light pillars of a frosty night stand in full until midnight, step back for the rockets and return',()=>{
+  assert.equal(pillars(-.1),1)
+  for(const t of [0,30,600])assert.ok(Math.abs(pillars(t)-1/3)<1e-9)
+  assert.equal(pillars(OVER),1)
 })

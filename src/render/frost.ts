@@ -27,6 +27,8 @@ export const iceIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-18,-13))
 export const rimeIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-16,-8))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.45,.7))
 /** The same for this picture. */
 export const frost=number(),rime=number()
+/** What the light pillars over the lamps keep beside something far brighter in the sky, from 0 to 1. */
+export const outshone=number(1)
 /** Looks up the air of this picture. Nothing of it reaches a tunnel or a hall deep `below`. */
 export function freeze(air:Omit<Air,'season'>&{season?:Season;below?:number}){
   const share=1-(air.below??0),own={...air,season:air.season??'summer'}

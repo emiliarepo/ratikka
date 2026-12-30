@@ -19,8 +19,8 @@ const SCRAPS=9
 /** The same for a veil, which many rockets have made together. */
 const HANGS=210,TOWN=5200
 /** When a veil is born, in seconds after midnight. The wall of the first minute makes many at once. */
-const DENSE=60
-const bornAt=(n:number,every:number)=>n<0?14+n*every:n<DENSE?14+n*.7:14+DENSE*.7+(n-DENSE)*every
+const DENSE=60,FIRST=4,QUICK=.45
+const bornAt=(n:number,every:number)=>n<0?FIRST+n*every:n<DENSE?FIRST+n*QUICK:FIRST+DENSE*QUICK+(n-DENSE)*every
 /** Metres by which the wind draws smoke out in a second, as it blows faster above than below. */
 const SHEAR=7
 /** The picture of a cloud: soft lumps, made once. */
@@ -73,7 +73,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
       const wide=f.x.mul(mix(.5,.72,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
       const long=age.mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),0)).toVar()
       const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar()
-      thick.assign(smoothstep(.6,select(life.greaterThan(LASTS+1),9,3.5),age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
+      thick.assign(smoothstep(.6,select(life.greaterThan(LASTS+1),6,3.5),age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
       If(thick.greaterThan(.004).and(eye.z.lessThan(wide)),()=>{
         // Seen from the side it is a band, and along the wind only its round end.
         // It never blows quite straight, so there is always some width to see.
@@ -116,7 +116,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
   const seen=new Set<number>(),every=HANGS/veils
   /** One more veil over a quarter where people live, or over the water beside it. The more of them, the more smoke. */
   function veil(n:number,eye:{x:number;z:number}){
-    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=bornAt(n,every),full=busy(since-9)
+    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=bornAt(n,every),full=busy(since)
     let x=0,z=0,homes=0
     for(let k=0;k<8;k++){
       const way=roll()*Math.PI*2,far=700+(TOWN-700)*roll()**.8
@@ -132,7 +132,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
     mesh,
     update(flying:readonly (Rocket|undefined)[],{strongest,share:gain}:Firelight,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
       u.share.value=share
-      if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear();born=Math.floor((t-14-HANGS)/every)}
+      if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear();born=Math.floor((t-FIRST-HANGS)/every)}
       // It is there already for whoever comes later.
       for(;bornAt(born,every)<=t;born++)veil(born,eye)
       filled=t
