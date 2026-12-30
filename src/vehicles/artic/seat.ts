@@ -60,16 +60,20 @@ const back = 1.1025, top = headrest.y, bends = sharp ? 5 : fine ? 3 : 1;
 /** How far behind the middle of its row the back of a seat is. */
 const lean = (y: number) => 0.197 - thin + 0.095 * (y - 0.85);
 
+/** How much narrower the back of a seat is at a height, as a share of its width at the cushion. */
+export const TAPER = { from: 0.95, to: 1.4, by: sharp ? 0.17 : 0 } as const;
+const narrow = (y: number) => 1 - TAPER.by * Math.max(0, Math.min(1, (y - TAPER.from) / (TAPER.to - TAPER.from)));
+
 /** One seat in leather cloth with a round edge, a moulded shell behind it and an almost oval headrest. */
 export function seat(b: Batch, color: number, side: number, [middle, half]: typeof places[number], z: number, facing: number) {
   const { surface, rod } = b, x = side * middle;
   const wrap = (u: number) => 0.026 * (u / half) ** 2;
   // Points run anticlockwise as seen from the side that shows.
   const front = (y: number, thicker: (y: number) => number) => (u: number, v: number, w: number): Vector3Tuple =>
-    [x - facing * u, y + v, z + facing * (lean(y + v) - w * thicker(y + v) - wrap(u))];
+    [x - facing * u * narrow(y + v), y + v, z + facing * (lean(y + v) - w * thicker(y + v) - wrap(u))];
   surface(5);
   pad(b, shell, { across: half + 0.011, along: 0.334, corner: 0.082, thick: 0.058 - thin, bends }, moulded, (u, v, w) =>
-    [x + facing * u, 1.085 + v, z + facing * (lean(1.085 + v) - 0.02 + w - wrap(u))]);
+    [x + facing * u * narrow(1.085 + v), 1.085 + v, z + facing * (lean(1.085 + v) - 0.02 + w - wrap(u))]);
   pad(b, shell, { across: 0.144, along: sharp ? 0.07 : 0.093, corner: sharp ? 0.068 : 0.078, thick: 0.03 }, moulded, (u, v, w) =>
     [x + facing * u, top + v, z + facing * (0.288 + w)]);
   surface(2);

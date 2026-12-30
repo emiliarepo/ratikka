@@ -31,7 +31,7 @@ export const bend = (a: Vector2Tuple, b: Vector2Tuple, c: Vector2Tuple, r: numbe
 };
 
 /** The hoop beside a door: how far its two legs are from the middle of the car, its ends, and the heights of the bars that hold it. */
-export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 2, bars: [0.62, 1.13, 1.7], radius: 0.02 } as const;
+export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.02 } as const;
 export function hoop(b: Batch, s: number, z: number) {
   const { inner, outer, foot, top, bars, radius } = HOOP, r = (outer - inner) / 2, middle = (inner + outer) / 2;
   const line: Vector2Tuple[] = [];
@@ -64,9 +64,37 @@ function doorPanel(b: Batch, s: number, { z, width }: Opening) {
   });
 }
 
+/** A closed line around a rectangle with round corners, across and along the car. */
+function rounded([x, z]: Vector2Tuple, [across, along]: Vector2Tuple, r: number, steps = 7) {
+  const line: Vector2Tuple[] = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i <= steps; i++) {
+    const a = ((k + i / steps) * Math.PI) / 2;
+    line.push([x + (k % 3 ? -1 : 1) * (across - r) + r * Math.cos(a), z + (k < 2 ? 1 : -1) * (along - r) + r * Math.sin(a)]);
+  }
+  return [...line, line[0]];
+}
+/** What seats stand on: a smooth box that widens a little towards the cushions, over a black foot that steps back. */
+function plinth(b: Batch, s: number, from: number, to: number) {
+  const centre: Vector2Tuple = [s * 0.7, (from + to) / 2], half = (to - from) / 2;
+  const ring = (inset: number) => rounded(centre, [0.392 - inset, half - inset], 0.05);
+  const [foot, low, high, rim] = [0.05, 0.024, 0, 0.012].map(ring);
+  b.grid(0x050608, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
+  const rows = [[low, 0.488], [low, 0.5], [high, 0.77], [rim, 0.786], [rim, 0.79]] as const;
+  b.grid(0x9fabb0, low.length, rows.length + 1, (i, j) => {
+    if (j === rows.length) return [centre[0], 0.79, centre[1]];
+    const [line, y] = rows[j];
+    return [line[i][0], y, line[i][1]];
+  });
+}
+
 /** What stands and hangs beside the doors, the poles between two seats back to back, and the floor below the seats. */
 export function fittings(b: Batch, start: number, stop: number, rows: Record<number, Row[]>, openings: Record<number, Opening[]>, press: (x: number, y: number, z: number, d: number) => void) {
   const { box, strip, surface } = b;
+  // A smoke detector looks down from the middle of the ceiling.
+  surface(3);
+  const middle = (start + stop) / 2 + 0.45;
+  b.rod(0xe8e8e2, [0, 2.668, middle], [0, 2.688, middle], 0.056, 'paint', 24);
+  b.rod(0xd9d9d2, [0, 2.645, middle], [0, 2.668, middle], 0.036, 'paint', 24);
   for (const s of sides) {
     for (const door of openings[s]) {
       doorPanel(b, s, door);
@@ -81,7 +109,7 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
         strip(0xffffff, [[s * 1.0605, 1.76, z - s * 0.035], [s * 1.0605, 1.76, z + s * 0.035]], [[s * 1.0605, 2.1, z - s * 0.035], [s * 1.0605, 2.1, z + s * 0.035]], 'chart', [u, v, U, V]);
         hoop(b, s, z);
         surface(3);
-        press(s * HOOP.inner, 1.45, z, -t);
+        press(s * HOOP.inner, 1.4, z, -t);
       }
     }
     const row = [...rows[s]].sort((a, b) => a[0] - b[0]);
@@ -89,23 +117,28 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
       const next = row[i + 1];
       if (!next || facing !== 1 || next[1] !== -1 || next[0] - z > 1) continue;
       const at = (z + next[0]) / 2, foot: Vector2Tuple = [s * 0.5, 0.4], knee: Vector2Tuple = [s * 0.5, 2.12], top: Vector2Tuple = [s * 0.33, 2.688];
-      // One plinth carries both seats, over the wheel below them.
-      surface(5);
-      box(0xabb7bb, s * 0.711, 0.59, at, 0.781, 0.265, next[0] - z);
-      box(0x08090b, s * 0.711, 0.418, at, 0.713, 0.115, next[0] - z);
       surface(4);
       tube(b, at, [foot, ...bend(foot, knee, top, 0.16), top], 0.0175);
       b.rod(steel, [s * 0.336, 2.662, at], [s * 0.336, 2.69, at], 0.036, 'paint', 20);
       surface(3);
-      press(s * 0.5, 1.79, at, 1);
+      press(s * 0.5, 1.72, at, 1);
+    }
+    // One plinth carries two seats back to back, over the wheel below them.
+    surface(5);
+    for (let i = 0; i < row.length; i++) {
+      const [z, facing] = row[i], next = row[i + 1], pair = !!next && facing === 1 && next[1] === -1 && next[0] - z < 1;
+      plinth(b, s, z - 0.205, (pair ? next[0] : z) + 0.205);
+      if (pair) i++;
     }
     if (row.length) {
       const from = Math.max(start, row[0][0] - 0.36), to = Math.min(stop, row[row.length - 1][0] + 0.36), middle = (from + to) / 2;
       surface(5);
-      box(black, s * 0.69, 0.368, middle, 0.8, 0.022, to - from);
+      // The floor below the seats is a little higher, with round corners and an edge of steel.
+      const ring = (inset: number) => rounded([s * 0.69, middle], [0.4 - inset, (to - from) / 2 - inset], 0.13 - inset);
+      const rim = ring(0), lip = ring(0.012);
+      b.grid(black, rim.length, 2, (i, j) => (j ? [s * 0.69, 0.379, middle] : [lip[i][0], 0.379, lip[i][1]]));
       surface(4);
-      box(steel, s * 0.288, 0.369, middle, 0.01, 0.024, to - from);
-      for (const z of [from, to]) box(steel, s * 0.69, 0.369, z, 0.81, 0.024, 0.01);
+      b.grid(steel, rim.length, 3, (i, j) => (j < 2 ? [rim[i][0], j ? 0.381 : 0.36, rim[i][1]] : [lip[i][0], 0.381, lip[i][1]]));
     }
   }
 }

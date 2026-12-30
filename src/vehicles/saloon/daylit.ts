@@ -77,8 +77,8 @@ export const facing=normalize(vec4(normalWorldGeometry,0).mul(modelWorldMatrix).
 /** The light of the day on this face, for its colour to throw back. */
 export const daylit=()=>reaching(place,facing).mul(day).mul(GAIN)
 
-/** Two white lamps and the warm ones beside them, as X and half the width. */
-export const WHITE=[.565,.0625] as const,WARM=[.462,.013] as const
+/** Two slim lamps and the warmer lines of light beside them, as X and half the width. */
+export const WHITE=[.565,.029] as const,WARM=[.462,.009] as const
 const LAMPS_AT=2.65,CEILING=2.69,FLOOR=.36,HALF=1.12
 const PANEL=vec3(.6,.62,.62)
 /** What the lamps give the panels after dark. */
@@ -104,7 +104,7 @@ export const roomSeen=(p:V3,towards:V3,rough:F|number,dark:F=float(0),shown?:Sho
   }).ElseIf(way.y.greaterThan(0),()=>{
     const aside=abs(at.x),strip=([x,half]:readonly [number,number])=>smoothstep(soft.negate(),soft,float(half).sub(abs(aside.sub(x)))).mul(min(1,float(half).div(soft)))
     const ceiling=vec3(.72).mul(around(at,vec3(0,-1,0),dark))
-    out.assign(ceiling.add(vec3(2.2,2.1,1.9).mul(strip(WHITE))).add(vec3(2.6,1.8,1).mul(strip(WARM))))
+    out.assign(ceiling.add(vec3(2.4,2.05,1.6).mul(strip(WHITE))).add(vec3(2.6,1.8,1).mul(strip(WARM))))
   }).Else(()=>{out.assign(vec3(.03).mul(around(at,vec3(0,1,0),dark)))})
   if(shown){
     const end=select(way.z.greaterThan(0),plan.w.sub(BOARD[3]),plan.y.add(BOARD[3])).sub(p.z).div(way.z).toVar(),q=p.add(way.mul(end)).toVar()
@@ -125,9 +125,9 @@ export const glancing=(straight:number,along=1)=>pow(one.sub(abs(dot(normalize(s
 /** What the lamps add by day, when they are weaker than the windows: a glow on the ceiling between them, and a little on all that looks up. */
 export const lampsByDay=()=>{
   const {x,y}=place,aside=abs(x),up=facing.y
-  const above=smoothstep(2.6,2.66,y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(WARM[0])).mul(-7))
+  const above=smoothstep(2.6,2.66,y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(WARM[0])).mul(-10))
   const from=vec2(aside.sub(WHITE[0]),y.sub(LAMPS_AT)).toVar(),below=max(0,up).mul(.1).div(dot(from,from).add(.55))
-  return vec3(1,.76,.45).mul(above).mul(beside).mul(.3).add(LAMPS.mul(below))
+  return vec3(1,.76,.45).mul(above).mul(beside).mul(.5).add(LAMPS.mul(below))
 }
 /** How far the light of the day rules the room, from 0 to 1. */
 export const ruling=(daylight:F)=>smoothstep(.2,.75,daylight).mul(followed).mul(openSky)

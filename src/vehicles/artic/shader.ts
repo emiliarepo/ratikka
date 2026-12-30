@@ -16,7 +16,7 @@ import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
 import {daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet} from '../saloon/daylit.js'
-import {headrest,places} from './seat.js'
+import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -187,10 +187,12 @@ const coachLight=Fn(()=>{
 const hide=Fn(()=>{
   const p=place,aside=abs(p.x).toVar(),inner=abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))).toVar(),near=select(inner,aside.sub(row.x),aside.sub(row.y)).toVar()
   const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),half=select(inner,places[0][1],places[1][1])
+  const back=near.div(one.sub(p.y.sub(TAPER.from).div(TAPER.to-TAPER.from).clamp(0,1).mul(TAPER.by)))
   // One more seam runs across the back below the shoulders.
   const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
-    rim(vec2(near,p.y.sub(headrest.y)),vec2(.15,headrest.along),headrest.corner),min(rim(vec2(near,p.y.sub(1.1025)),vec2(half,.3025),.07),abs(p.y.sub(1.285).add(near.mul(near).mul(.7))).add(SEAM))))
-  return leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
+    rim(vec2(near,p.y.sub(headrest.y)),vec2(.15,headrest.along),headrest.corner),min(rim(vec2(back,p.y.sub(1.1025)),vec2(half,.3025),.07),abs(p.y.sub(1.285).add(near.mul(near).mul(.7))).add(SEAM))))
+  // It is new and smooth, with a grain that only shows from close by.
+  return mix(1,leather(sewn,pixel,.012),.35).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
 })
 /** The displays, as smooth panels mirror them. */
 const board=(u:Node<'float'>,v:Node<'float'>)=>(atlas.sample(vec2(u,v.mul(.25))) as unknown as {level(l:Node<'float'>):Node<'vec4'>}).level(float(2)).rgb.mul(1.6)
@@ -202,7 +204,9 @@ const coved=()=>{
   for(let i=1;i<COVE.length;i++)tone=mix(tone,COVE[i][1],x.sub(COVE[i-1][0]).div(COVE[i][0]-COVE[i-1][0]).clamp(0,1))
   return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed))
 }
-const WORN=vec3(.6,.79,1.9)
+const WORN=vec3(.7,.77,1.05)
+/** The panels below the windows are a darker grey than those above. */
+const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
 /** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
 const byDay=(floor:Node<'float'>)=>Fn(()=>{
   const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
@@ -221,7 +225,7 @@ const byDay=(floor:Node<'float'>)=>Fn(()=>{
     const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
     // Between its lamps the ceiling is a light grey, so that their edges show.
-    tone.assign(side.mul(mix(1,.74,smooth)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)))
+    tone.assign(side.mul(mix(1,.6,smooth)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(shady(floor)))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
     shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
     If(floor.greaterThan(.5),()=>{
@@ -376,7 +380,7 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),WORN,followed))})
+      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor),followed))})
       const bright=ruling(daylight).toVar()
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
     }

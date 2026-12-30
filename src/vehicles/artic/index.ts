@@ -3,7 +3,8 @@ import { lengths as x54, type Seat } from '../saloon/layout.js';
 import type { Train } from '../../travel/session.js';
 import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.js';
 import * as THREE from 'three';
-import { finishes } from './finishes.js';
+import { finishes, slimLamps } from './finishes.js';
+import { follows } from '../saloon/daylit.js';
 import { joint } from './joint.js';
 import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
@@ -86,7 +87,7 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setNext, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
+  const { materials, daylight, map, setService, setNext, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() }, false, classic || !follows() ? undefined : slimLamps);
   setStops(line, stops);
   let z = -length / 2;
   const sections: BodySection[] = [];

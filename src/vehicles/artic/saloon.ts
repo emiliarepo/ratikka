@@ -4,7 +4,7 @@ import { initialLevel } from '../../render/levels.js';
 import { strap, Straps } from '../straps.js';
 import type { Row, Opening } from '../saloon/layout.js';
 import type { Solid } from '../saloon/gather.js';
-import { WARM, follows } from '../saloon/daylit.js';
+import { WARM, WHITE, follows } from '../saloon/daylit.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 import { places, seat } from './seat.js';
@@ -92,10 +92,10 @@ export function saloon(
       if (!lit || !end) rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
-    box(lit ? 0x6b7478 : trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
+    box(lit ? 0x6b7478 : trim, s * 0.565, 2.672, z, lit ? 0.1 : 0.175, 0.038, d);
     // A warm lamp shines up along the edge of the raised ceiling.
-    if (lit) box(0xffdca8, s * WARM[0], 2.671, z, 2 * WARM[1], 0.016, d - 0.01, 'glow');
-    box(lit ? 0xe0dacb : 0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
+    if (lit) box(0xffcf8c, s * WARM[0], 2.671, z, 2 * WARM[1], 0.016, d - 0.01, 'glow');
+    box(lit ? 0xf2dfc0 : 0xece6db, s * WHITE[0], 2.65, z, lit ? 2 * WHITE[1] : 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
     if (!lit || !end) rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
     for (const door of openings[s]) {
@@ -107,7 +107,6 @@ export function saloon(
         stopButton(b, s * 0.606, 1.408, pos, -t);
         surface(4);
       }
-      surface(3);
       surface(lit ? 5 : 3);
       box(lit ? shell : trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
     }
@@ -115,16 +114,18 @@ export function saloon(
       const centre = s * 0.711;
       surface(5);
       // Kick space and soft penumbra beneath each cantilevered bank.
-      box(lit ? 0x08090b : 0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
-      box(lit ? 0x0c0e10 : 0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
-      box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
-      box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
-      if (!lit) grid(0x555e68, 4, 4, (i, j) => [
-        centre + s * [-0.56, -0.39, 0.31, 0.42][i],
-        0.364,
-        p + [-0.369, -0.19, 0.19, 0.369][j],
-        i === 0 || j === 0 || j === 3 ? 1 : 0.16,
-      ]);
+      if (!lit) {
+        box(0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
+        box(0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
+        box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
+        box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
+        grid(0x555e68, 4, 4, (i, j) => [
+          centre + s * [-0.56, -0.39, 0.31, 0.42][i],
+          0.364,
+          p + [-0.369, -0.19, 0.19, 0.369][j],
+          i === 0 || j === 0 || j === 3 ? 1 : 0.16,
+        ]);
+      }
       for (const place of places) seat(b, cloth, s, place, p, facing);
       surface(4);
       const hand = (u: number, y: number): Vector3Tuple => [s * u, y, p + facing * (0.172 + 0.09 * (y - 0.74))];

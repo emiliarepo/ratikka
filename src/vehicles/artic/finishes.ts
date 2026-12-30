@@ -19,6 +19,8 @@ const saloonBehind: Behind = {
   fittings: { glass: 1.15, ceiling: 2.66, driver: 2.87, strip: [0.565, 0.063, 2.2], rail: [0.412, 2.383, 1.66], light: 0xfff0d2 },
   row: [places[0][0], places[1][0], HIDE],
 };
+/** The same with the slim lamps of the Artic on Ultra. */
+export const slimLamps: Behind = { ...saloonBehind, fittings: { ...saloonBehind.fittings, strip: [WHITE[0], WHITE[1], 2.2] } };
 
 // Shared by all trams, like every shader of theirs. The step of the graphics is not known yet when this file loads.
 const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = lampCover(mirror.strip);
@@ -27,7 +29,7 @@ const lampColour = painted.mul(select(ceilingLamp, cover, 1));
 const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
 import { prints } from './prints.js';
-import { chartLight, follows } from '../saloon/daylit.js';
+import { WHITE, chartLight, follows } from '../saloon/daylit.js';
 export type Materials = ReturnType<typeof finishes>['materials'];
 const own = (get: (material: { coat: { daylight: { value: number } } }) => number) => ownNumber(get);
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
