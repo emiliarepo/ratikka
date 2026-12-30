@@ -25,6 +25,8 @@ export const opticsUniforms=()=>({
   towardsSun:number(),distantEnd:number(900),
   /** Is the air in the grid of mist.ts? */
   misty:number(),
+  /** Does the sun throw shadows? Without them Ultra has no use for the picture of shade. */
+  sunny:number(),
   /** The size of a metre in the depth maps of the sun, for `softSun`. */
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number(),
@@ -60,8 +62,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   /** Where the surface stands that the small picture has at `q`. */
   const eyeOf=(q:V2)=>ray(kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))).mul(pick(smallRange,q,sizes.small).r)
 
-  /** Contact shade in X, unless `surround` has it, sunbeams in Y and metres in Z. W is shopfront light at night, and by day, below zero, the sun
-   * that something small keeps from a surface close behind it. */
+  /** Contact shade in X, sunbeams in Y and metres in Z. W is shopfront light at night, and by day, below zero, the sun that something
+   * small keeps from a surface close behind it. Without `taps` X and the light of the shopfronts are left to `surround` and to the windows. */
   function field(taps:number,steps:number,windows:boolean,far:number,apart=false){
     const small=apart?picture('small'):undefined
     const contact=(uv:V2,p:V3,seed:F)=>{
@@ -102,8 +104,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           // On upward-facing surfaces, look just above the receiver for visible
           // shopfronts. Use depth to bound the light to the first few metres of
           // pavement. A distant window above a roof cannot light the parapet.
+          // On Ultra the windows throw their own light, and this would light the pavement twice.
           const upward=smoothstep(.22,.85,dot(n,u.vertical)).toVar()
-          If(high.mul(night).greaterThan(.005).and(upward.greaterThan(0)).and(depth.greaterThan(2)),()=>{
+          if(taps)If(high.mul(night).greaterThan(.005).and(upward.greaterThan(0)).and(depth.greaterThan(2)),()=>{
             // A stratified arc on the image plane, rotated with the camera.
             const axis=u.vertical.xy.add(u.vertical.z.mul(p.xy).div(depth)).toVar()
             axis.mulAssign(inverseSqrt(max(dot(axis,axis),.0001)))
@@ -410,7 +413,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       rained(c,uv)
     }else{
     // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
-    If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
+    If(surrounded?u.sunny.greaterThan(0).and(z.lessThanEqual(112)):z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
         const q=base.add(vec2(x,y)).toVar(),s=look(lighting,q.add(.5).div(size)).toVar()
@@ -457,7 +460,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.addAssign(near.rgb.mul(mix(2.25,.7,day)).mul(c).div(c.add(mix(.24,1,day))))
       }
     })
-    If(high.greaterThan(0),()=>{
+    if(!surrounded)If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))
       c.addAssign(high.mul(dusk).mul(clamp(fx.z.mul(1.44),0,.20)).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
     })

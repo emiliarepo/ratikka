@@ -97,19 +97,19 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
     spread:new Pass('Halo 1',steps.blur('glow',1.5,blurred.spread)),halo:new Pass('Halo 2',steps.blur('spread',1.5,blurred.halo))}
   // Most people stay at one grade, so the others are made when first asked for.
-  const graded=new Map<number,{field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass}>()
+  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass}>()
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
       const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2),apart=tier===3&&!!history,near=apart&&!!bounce
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(near?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
+      graded.set(tier,own={surrounded:near,field:new Pass('Shade and beams',steps.field(near?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
         gather:new Pass('Bounce',near?steps.surround(g.reach):steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light',near)):undefined,
         finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole'))})
     }
     return own
   }
-  let tier=0,sunSeen=false
+  let tier=0,sunSeen=false,shadeSeen=false
   /** The size of the screen for which the pictures were made. */
   const made=new T.Vector2()
 
@@ -234,6 +234,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.height.value=world[13]
       const sunEye=u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
       const fade=T.MathUtils.smoothstep(-sunEye.z,.12,.58)
+      u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.distant.value=active?reach:0
@@ -269,8 +270,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
           shrink.draw(display,small)
           shrinkRange.draw(display,smallRange)
         }
-        own.field.draw(display,raw)
-        denoise.draw(display,lighting)
+        // On Ultra it only has shade from the sun. Once in the first picture too, like the sun above.
+        if(!own.surrounded||u.sunny.value||!shadeSeen){
+          shadeSeen=true
+          own.field.draw(display,raw)
+          denoise.draw(display,lighting)
+        }
         if(film){
           own.gather.draw(display,near)
           settle.draw(display,indirect)
@@ -318,7 +323,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     mist?.dispose()
     bounce?.dispose()
     cover?.dispose()
-    const passes=[visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
+    const passes=[visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     for(const resource of [...targets,...passes])resource?.dispose()
   }
   return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,render,warmStreet,resize,again,whole,release,dispose}

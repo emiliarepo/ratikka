@@ -14,6 +14,7 @@ type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;li
 /** Light goes a little way into skin and comes out red beside the edge of the shade, and through thin ears.
  * On hair it runs in a band across the strands. One look at each lamp does it all. */
 export class FleshLight extends ShapedSheen {
+  readonly glows=true
   constructor(private readonly of:Flesh,shape?:Shape){super(shape)}
   override direct(input:Direct,builder:NodeBuilder){
     const {lightDirection:to,reflectedLight}=input,{skin,hair,strand}=this.of

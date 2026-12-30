@@ -57,14 +57,17 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
   // The lamps burn all day. Beside a sunny street they hardly count, and at night their dark corners stay dark.
   const burning=(materialEmissive as unknown as V3).mul(lamps.mul(lamps.mul(2).add(.25))).mul(clear).mul(trading).mul(lampShare(sky??{sunDir:tones.sunDir,cloud:float(0)},SHOP))
   const mirror=Fn(()=>{
+    const share=gloss.mul(glazed).toVar()
     const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y)
     const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(own,3)),speck(vec2(own,19)),speck(vec2(own,41))),old:float(.12),metres}).toVar()
-    const image=shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(gloss).mul(glazed)
-    if(!rebuilt)return image
-    const seen=image.toVar()
+    const street=()=>shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(share)
+    if(initialLevel.compact)return street()
+    // Behind a real front, and on doors, nobody sees it. It is one of the dearest things on a wall.
+    const image=vec3(0).toVar()
+    If(share.greaterThan(0),()=>{image.assign(street())})
     // The dark letters of a notice stay on their paper, and do not follow the street in the glass.
-    beyond.assign(select(taped,0,select(seen.g.greaterThan(burning.g.add(day.g.mul(clear).mul(sky?.skyMid.g??0))),mirrored,deep)))
-    return seen
+    if(rebuilt)beyond.assign(select(taped,0,select(image.g.greaterThan(burning.g.add(day.g.mul(clear).mul(sky?.skyMid.g??0))),mirrored,deep)))
+    return image
   })()
   return {colour,glow:burning.add(mirror),there:taped.not().or(ink.greaterThan(.5))}
 }
