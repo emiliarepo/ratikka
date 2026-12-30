@@ -80,6 +80,7 @@ import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
 import {createSettle} from '../render/settle.js'
+import {createEarly} from './early.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../town/ground/files.js'
@@ -974,6 +975,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
   }
   const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined)
+  const early=limitedMemory&&post&&display.api==='WebGPU'?createEarly(display,scene,camera,optics.city,()=>[sky.sky,sky.water,...rideShapes(),life.group,marine.group]):undefined
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */
@@ -1071,6 +1073,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else{
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
+      if(early){
+        const eye=camera.clone()
+        eye.position.set(pos.x,pos.y+3,pos.z)
+        eye.lookAt(pos.x+pos.tx,pos.y+3,pos.z+pos.tz)
+        display.adopt(eye)
+        early.begin(eye)
+      }
     }
     // What loading left behind goes while the tiles come, and what the tiles left before the first frame.
     if(limitedMemory)void collect()
@@ -1116,7 +1125,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
-    else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
+    else if(gameMode!=='menu')await warm(()=>frame(0,{}),note,early&&(async()=>{await early.stop();note(early.built+' shaders ordered early')}))
     cadence.forgive()
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false

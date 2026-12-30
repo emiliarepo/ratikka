@@ -1,41 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {askEarly,dedupeReads} from '../web/core/early.js'
+import {BoxGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,RenderTarget,Scene,type Object3D} from 'three'
+import {createEarly,firstOfEach} from '../web/scene/early.js'
 
-test('files are asked for at once, and each answer goes to its first reader',async()=>{
-  const calls:string[]=[]
-  let broken=true
-  const source={roles:['a','b','c'],size:3,checked:async(name:string)=>{
-    calls.push(name)
-    if(name==='b'&&broken){broken=false;throw Error('lost')}
-    return new Uint8Array([calls.length]).buffer
-  }}
-  const early=askEarly(source,['a','b','none'])
-  assert.deepEqual([calls,early.size],[['a','b'],3])
-  assert.equal(new Uint8Array(await early.checked('a'))[0],1)
-  assert.deepEqual(calls,['a','b'])
-  assert.equal(new Uint8Array(await early.checked('b'))[0],3)
-  await early.checked('a')
-  await early.checked('c')
-  assert.deepEqual(calls,['a','b','b','a','c'])
+Object.assign(globalThis,{document:{hidden:false}})
+const eye=()=>{const e=new PerspectiveCamera(60,.6,.1,1000);e.updateProjectionMatrix();return e}
+const box=(material:MeshBasicMaterial,z:number,size=1)=>{const m=new Mesh(new BoxGeometry(size,size,size),material);m.position.z=z;m.geometry.computeBoundingSphere();m.updateMatrixWorld();return m}
+
+test('One shape is enough for each shader, the largest in view first',()=>{
+  const scene=new Scene(),[a,b,c]=[1,2,3].map(()=>new MeshBasicMaterial())
+  const far=box(a,-90),near=box(a,-80),large=box(b,-60,20),behind=box(c,40)
+  scene.add(far,near,large,behind)
+  assert.deepEqual(firstOfEach([scene],eye(),new WeakMap).map(f=>f.o),[large,far])
 })
 
-test('dedupeReads shares startup reads, retries failures, and releases on stop',async()=>{
-  const calls:string[]=[]
-  let fail=true
-  const {source,stop}=dedupeReads({checked:async(name:string)=>{
-    calls.push(name)
-    if(name==='b'&&fail){fail=false;throw Error('lost')}
-    return new Uint8Array([calls.length]).buffer
-  }})
-  const [a1,a2]=await Promise.all([source.checked('a'),source.checked('a')])
-  assert.equal(new Uint8Array(a1)[0],1)
-  assert.equal(a1,a2)
-  await assert.rejects(source.checked('b'),/lost/)
-  assert.equal(new Uint8Array(await source.checked('b'))[0],3)
-  assert.equal(new Uint8Array(await source.checked('a'))[0],1)
-  assert.deepEqual(calls,['a','b','b'])
-  stop()
-  assert.equal(new Uint8Array(await source.checked('a'))[0],4)
-  assert.deepEqual(calls,['a','b','b','a'])
+/** Holds each order until the test lets it go. */
+function card(){
+  const orders:{shapes:readonly Object3D[];finish():void}[]=[]
+  return {orders,sent:0,
+    holds:()=>true,initTexture(){},sendShape(){this.sent++;return 0},drawn:async()=>{},
+    ahead(_scene:unknown,_view:unknown,shapes:readonly Object3D[]){
+      let finish=()=>{}
+      const ready=new Promise<void>(done=>{finish=done})
+      orders.push({shapes,finish})
+      return {ready,done:false,dropped:()=>false}
+    }}
+}
+const soon=()=>new Promise(done=>setTimeout(done,5))
+
+test('A few at a time, and nothing more once the ride wants its own',async()=>{
+  const scene=new Scene(),display=card()
+  for(let i=0;i<12;i++)scene.add(box(new MeshBasicMaterial(),-20-i))
+  const early=createEarly(display as unknown as Parameters<typeof createEarly>[0],scene,eye(),new RenderTarget(1,1),()=>[scene])
+  early.begin(eye())
+  await soon()
+  assert.deepEqual(display.orders.map(o=>o.shapes.length),[5])
+  display.orders[0].finish()
+  await soon()
+  assert.equal(display.orders.length,2)
+  const stopped=early.stop()
+  display.orders[1].finish()
+  await stopped
+  assert.equal(display.orders.length,2)
+  assert.equal(early.built,10)
+  assert.equal(new Set(display.orders.flatMap(o=>o.shapes)).size,10)
 })

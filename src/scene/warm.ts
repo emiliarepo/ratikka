@@ -95,12 +95,14 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     for(const shape of found?.shapes??[])await sent(display.sendShape(shape))
     await display.drawn()
   }
-  return async function warm(frame:()=>void,note:(step:string)=>void=()=>{}){
+  /** `sent` is called once the pictures are on the graphics card and before the shaders are ordered. */
+  return async function warm(frame:()=>void,note:(step:string)=>void=()=>{},sent?:()=>Promise<unknown>){
     if(document.hidden)return
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
     note('pictures')
     await send(frame,note)
+    await sent?.()
     let view=0
     const next=()=>display.alone(async()=>{
       const ready=collect(view++,frame,note)
