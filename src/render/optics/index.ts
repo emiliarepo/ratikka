@@ -82,7 +82,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     let own=graded.get(tier)
     if(!own){
       const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2),apart=tier===3&&!!history
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
+      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
         gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light')):undefined,
         finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole'))})
@@ -236,10 +236,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const own=grade(tier)
       const shade=()=>{
         lights.draw(ctx,hdr.width,hdr.height)
+        if(film||own.light)shrink.draw(display,small)
         own.field.draw(display,raw)
         denoise.draw(display,lighting)
         if(film){
-          shrink.draw(display,small)
           own.gather.draw(display,near)
           settle.draw(display,indirect)
         }
