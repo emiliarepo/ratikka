@@ -429,3 +429,22 @@ test('a picture that is thrown away lets go of its records, and one of a new siz
   assert.deepEqual(display.built,[],'the shaders are still there when it comes back')
   display.setRenderTarget(null)
 })
+
+test('repeated recordings cache draw counts and keep exact order for shuffled small and large squares',()=>{
+  const s=setup()
+  const small=Array.from({length:6},(_,i)=>s.item('s'+i))
+  const large=Array.from({length:20},(_,i)=>s.item('l'+i,800))
+  const all=[...small,...large]
+  settle(s,all)
+  const expected=s.frame(all)
+  let paramCalls=0
+  for(const d of s.drawn.values()){
+    const orig=d.getDrawParameters
+    d.getDrawParameters=()=>{paramCalls++;return orig()}
+  }
+  const beforeCounted=s.counted
+  // Shuffling input order must reuse both recorded squares without re-querying getDrawParameters.
+  assert.equal(s.frame([...small].reverse().concat([...large].reverse())),expected)
+  assert.equal(paramCalls,0)
+  assert.equal(s.counted,beforeCounted+all.length)
+})
