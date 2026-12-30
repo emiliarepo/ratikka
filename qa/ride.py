@@ -12,6 +12,7 @@ import gzip
 import json
 from pathlib import Path
 import subprocess
+import sys
 from time import monotonic
 
 from qa.immersion import open_game
@@ -282,7 +283,7 @@ def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M', log=F
     silent = out/f'{name}-silent.mp4'
     if pictures:
         encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(hz), '-i', '-',
-                                    '-c:v', 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
+                                    '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
         if frame is False:
