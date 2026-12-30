@@ -1,0 +1,85 @@
+import * as T from 'three'
+import {NodeMaterial,type Node} from 'three/webgpu'
+import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,floor,float,fract,max,mix,normalize,positionGeometry,smoothstep,sqrt,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {rime} from '../../../render/frost.js'
+import {number} from '../../../render/gpu/nodes.js'
+import {grit} from '../../../render/grit.js'
+import {tones,windowSun} from '../../../render/rainlight/shaders.js'
+
+type V2=Node<'vec2'>
+/** Metres to which the tallest columns stand, and metres that they rise in a second. */
+const TALL=46,RISE=2.6
+/** One chimney in so many has a fire or a warm shaft below it. */
+const WARM=.55
+/** Smooth noise with cells of one unit. */
+const puffy=(p:V2)=>{
+  const cell=floor(p).toVar(),f=fract(p).toVar()
+  return texture(grit,cell.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).level(float(0))
+}
+
+/** Steam over the chimneys. On a still, freezing day it stands up straight from every roof, turns over as it cools, and dries up high above the street. */
+export function createSteam(){
+  const quad=new T.BufferGeometry(),time=number(),material=new NodeMaterial()
+  quad.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3))
+  quad.setIndex([0,1,2,2,1,3])
+  const at=varyingProperty('vec2','steamAt'),own=varyingProperty('vec2','steamOwn'),side=varyingProperty('vec2','steamSide'),place=varyingProperty('vec3','steamPlace')
+  material.vertexNode=Fn(()=>{
+    const flue=attribute<'vec4'>('flue','vec4'),to=cameraPosition.xz.sub(flue.xz).toVar(),across=normalize(vec2(to.y,to.x.negate()).add(1e-4)).toVar()
+    const tall=flue.w.mul(.7).add(.3).mul(TALL).toVar(),high=positionGeometry.y.mul(tall).toVar(),wide=high.mul(.17).add(1.1)
+    at.assign(vec2(positionGeometry.x.mul(wide),high))
+    own.assign(vec2(flue.w.mul(211),tall))
+    side.assign(across)
+    place.assign(flue.xyz.add(vec3(across.x.mul(at.x),high,across.y.mul(at.x))))
+    return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))
+  })()
+  material.fragmentNode=Fn(()=>{
+    const {x,y}=at,look=vec4(0).toVar()
+    If(rime.greaterThan(.01),()=>{
+      const rises=y.sub(time.mul(RISE)).toVar(),big=puffy(vec2(x.div(3.1).add(own.x),rises.div(3.6))).toVar(),small=puffy(vec2(x.add(big.g.sub(.5).mul(2.2)).div(1.05).add(own.x),rises.div(1.2))).toVar()
+      // It leans to and fro a little with its height, as one long rope.
+      const radius=y.mul(.085).add(.34).toVar(),middle=puffy(vec2(own.x.add(3.7),rises.div(9))).r.sub(.5).mul(y).mul(.09),r=x.sub(middle).div(radius).toVar()
+      const lumps=big.r.mul(.62).add(small.r.mul(.38)).toVar(),body=smoothstep(.05,.75,float(1).sub(r.mul(r)).mul(.75).add(lumps.sub(.5).mul(1.7))).toVar()
+      const share=y.div(own.y).toVar(),dries=smoothstep(share.mul(1.15).sub(.25),share.mul(1.15).add(.2),lumps.mul(.75).add(.2))
+      const thick=body.mul(dries).mul(smoothstep(0,.7,y)).mul(exp(share.mul(-1.5))).mul(smoothstep(1,.8,share)).mul(rime).mul(.86).toVar()
+      thick.lessThan(.004).discard()
+      // Round lumps of cloud: one side in the sun, the other in the blue of the sky, and all of it aglow before the sun.
+      const nx=clamp(r.mul(.8).add(big.b.sub(.5).mul(.9)).add(small.b.sub(.5).mul(.7)),-1,1).toVar(),toEye=normalize(cameraPosition.sub(place)).toVar(),out=sqrt(max(float(1).sub(nx.mul(nx)),0))
+      const sun=vec3(tones.sunDir),turned=vec3(side.x.mul(nx),small.a.sub(.5).mul(.5),side.y.mul(nx)).add(vec3(toEye.x,0,toEye.z).mul(out)),facing=clamp(dot(turned,sun).mul(.6).add(.4),0,1).toVar()
+      const before=max(dot(toEye,sun).negate(),0).pow(8),low=smoothstep(.5,.05,sun.y),gold=mix(vec3(1,.95,.88),vec3(1,.74,.47),low)
+      const colour=vec3(tones.horizon).mul(.85).add(.008).add(gold.mul(windowSun).mul(facing.mul(.85).add(before.mul(1.5).mul(thick.oneMinus().mul(.6).add(.4)))))
+      look.assign(vec4(colour.mul(thick),thick))
+    })
+    return look
+  })()
+  Object.assign(material,{name:'Chimney steam',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,premultipliedAlpha:true,
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+  const all=new Set<T.Mesh>()
+  return {time,
+    /** `flues` has x, y, z and a number of its own from 0 to 1 for each chimney. */
+    over(flues:readonly number[]){
+      const warm:number[]=[]
+      for(let i=0;i<flues.length;i+=4)if(flues[i+3]!<WARM)warm.push(flues[i]!,flues[i+1]!,flues[i+2]!,flues[i+3]!/WARM)
+      if(!warm.length)return
+      const g=new T.InstancedBufferGeometry(),rows=new T.InstancedBufferAttribute(new Float32Array(warm),4)
+      g.index=quad.index
+      g.setAttribute('position',quad.getAttribute('position')!)
+      g.setAttribute('flue',rows)
+      g.instanceCount=warm.length/4
+      const box=new T.Box3().setFromArray(warm.filter((_,i)=>i%4<3))
+      box.min.addScalar(-8);box.max.addScalar(8);box.max.y+=TALL
+      g.boundingBox=box
+      g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+      const mesh=new T.Mesh(g,material)
+      mesh.name='Chimney steam'
+      mesh.renderOrder=19
+      mesh.visible=rime.value>0
+      mesh.userData.dispose=()=>{all.delete(mesh);g.dispose()}
+      all.add(mesh)
+      return mesh
+    },
+    update(clock:number){
+      time.value=clock%4096
+      for(const mesh of all)mesh.visible=rime.value>.01
+    },
+    dispose(){quad.dispose();material.dispose()}}
+}
