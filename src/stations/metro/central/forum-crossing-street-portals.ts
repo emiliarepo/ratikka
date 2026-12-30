@@ -17,7 +17,8 @@ function project(d:typeof profiles[number]['d'],x:number,z:number){
 }
 export function cutForumGroundFrontage(tile:Tile){
   return cutStreetShell(tile,{owner:forumGBuilding,tile:'-3_0',sourceFaces:555,
-    sourceSha256:'597b89f275135fc075d4bb8fbb388daaef57e68db572d37ac5e01f0c3f2183d6',prisms:[forumGAperture]})
+    sourceSha256:'597b89f275135fc075d4bb8fbb388daaef57e68db572d37ac5e01f0c3f2183d6',
+    upright:{faces:869,sha256:'be78cf18d0895899bf447f0263be1260075b31b8e57876fd7c3c76184f38a543'},prisms:[forumGAperture]})
 }
 /** G West, G East and H share one real junction and must mount one mesh,
  * one terrain composer and one owner clip, not a component per planner pin. */
