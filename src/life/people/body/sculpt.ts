@@ -673,6 +673,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(group==='collar')colour=shade(top,.72)
       if(group==='lining')colour=shade(top,.21)
     }
+    if(y>1.19){
+      // Shape both sides of the stitched seam together.
+      const slope=ease((Math.abs(x)-.055)/.119)*ease((y-1.19)/.17)
+      y-=(.013-.007*bump(Math.abs(x),.147,.026))*slope
+      x*=1-.063*slope
+    }
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
     // The edge rolls into the lining. Keep the outside normal facing
     // out instead of averaging it with the underside of the coat.
@@ -761,10 +767,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes',side=>
     handStart+model.get('hands')!.groups.find(g=>g.name==='palm '+side)!.start)
   if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
-    const rows=[[1.418,.077,.074,.62],[1.466,.059,.055,.87],[1.47,.056,.052,1.12],[1.462,.041,.039,.49]].map(([h,w,d,light])=>
+    const rows=[[1.414,.078,.062,.92],[1.45,.063,.059,1.03],[1.457,.059,.058,1.15],[1.45,.043,.041,.59]].map(([h,w,d,light])=>
       Array.from({length:18},(_,i)=>{
         const a=i*Math.PI/9
-        return clay.vertex([w*Math.sin(a),h-.015*Math.cos(a),-.013-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
+        return clay.vertex([w*Math.sin(a),h-.017*Math.cos(a),-.014-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
       }))
     clay.sheet(rows.reverse(),true)
   })

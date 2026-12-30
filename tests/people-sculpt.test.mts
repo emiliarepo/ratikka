@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {shoulderOf} from '../web/life/people/body/figure.js'
+import {hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -865,6 +865,52 @@ test('children have a short nose and larger, lower eyes than the same face when 
     assert.ok(young.eye<adult.eye-.004&&young.size>adult.size*1.08)
     assert.ok(young.tip>.09&&young.tip<.101,`${id} nose reaches ${young.tip} m`)
   }
+})
+
+test('a short sleeve hangs close around the upper arm and covers its outside',()=>{
+  for(const id of [476,57,99,159,237]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,{...look,bag:'none'})!
+    const joint=shoulderOf(look),upper=limb(1,'upper')
+    let front=Infinity,back=-Infinity,hem=0
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.cloth||skin[i]!==upper&&skin[i+1]!==upper)continue
+      const x=p[i]/UNIT-joint,y=hip[1]+SHOULDER-p[i+1]/UNIT,z=p[i+2]/UNIT
+      const down=x*Math.sin(SPREAD)+y*Math.cos(SPREAD)
+      if(down<.127||down>.212)continue
+      if(x*Math.cos(SPREAD)-y*Math.sin(SPREAD)>.035)hem=Math.max(hem,down)
+      front=Math.min(front,z)
+      back=Math.max(back,z)
+    }
+    assert.ok(hem>.174&&hem<.19)
+    assert.ok(back-front>.105&&back-front<.15)
+  }
+})
+
+test('the arm stays joined to the hem when the hands go behind the back',()=>{
+  for(const id of [129,476,57,99,159,237]){
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const arm=limb(side,'upper'),cloth=new Set<string>(),bare=new Set<string>()
+      for(let i=0;i<p.length;i+=4){
+        if(skin[i]!==arm&&skin[i+1]!==arm)continue
+        const seam=[p[i],p[i+1],p[i+2],skin[i],skin[i+1],skin[i+2]].join()
+        if(color[i+3]===stuffs.cloth)cloth.add(seam)
+        if(color[i+3]===stuffs.skin)bare.add(seam)
+      }
+      assert.equal([...bare].filter(v=>cloth.has(v)).length,18,`open sleeve on ${id}, side ${side}`)
+    }
+  }
+})
+
+test('a long lock follows the chest below the collar',()=>{
+  const look=lookOf(159,'summer',{proportions:true})
+  const {color,position:p}=sculpt(model,look)!
+  let front=Infinity
+  for(let i=0;i<p.length;i+=4){
+    if(color[i+3]===stuffs.hair&&p[i+1]/UNIT<1.46)front=Math.min(front,p[i+2]/UNIT)
+  }
+  assert.ok(front>-.16&&front<-.09)
 })
 
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
