@@ -16,6 +16,7 @@ const maths:Record<string,(a:number,b:number,c:number)=>number>={
   '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,'&':(a,b)=>a&b,'|':(a,b)=>a|b,
   abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,inversesqrt:a=>1/Math.sqrt(a),exp:Math.exp,sign:Math.sign,
   fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:(a,b)=>Math.min(a,b),max:(a,b)=>Math.max(a,b),pow:Math.pow,step:(edge,x)=>+(x>=edge),
+  atan:(a,b=1)=>Math.atan2(a,b),
   mix:(a,b,t)=>a+(b-a)*t,clamp,
   smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},
 }

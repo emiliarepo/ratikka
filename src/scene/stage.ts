@@ -772,10 +772,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let shading:ReturnType<typeof standing>=[]
   function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false){
     // Between two units nothing lights the track.
-    if(lamps==='both'||lamps==='front'){
-      if(initialLevel.passes===3)for(const side of [-.75,.75])tramLamps.push(cabBeam(car.sections,beam*.5,false,flip,side))
-      else tramLamps.push(cabBeam(car.sections,beam,lampmap,flip))
-    }
+    if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,lampmap,flip))
     if(lamps==='front'||lamps==='none')return
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])

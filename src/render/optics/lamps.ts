@@ -36,9 +36,9 @@ export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:num
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
 /** The leading body can already be through a bend while the centre is still on the straight. */
-export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false,aside=0):Lamp{
+export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
   const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
-  group.localToWorld(nose.set(aside,1.05,sign*length/2))
+  group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
   // The compact map spreads the beam across a long pool. On lit
@@ -50,7 +50,7 @@ const SHOP=1.8
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
-  return initialLevel.passes===3?[x,y,z,10,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
+  return initialLevel.passes===3?[x,y,z,8,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
 }
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]

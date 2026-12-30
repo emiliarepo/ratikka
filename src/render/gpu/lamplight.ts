@@ -7,7 +7,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
-import {SHADES,away as gapTo,behind,glossWay,lampWay,left as spared,seen,thrown,type Pane} from './panes.js'
+import {SHADES,away as gapTo,behind,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -24,7 +24,7 @@ const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
-const GLOSS=.6,POWER=2.8,STREAK=.36,OPEN=.8
+const POWER=2.8,STREAK=.36,OPEN=.8
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
 const BEAM=50
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
@@ -186,6 +186,7 @@ export class Lamplight {
       for(const [x,y,z,high,radius] of shades)if(this.standing<Math.min(WIDE,from+SHADES))data.set([x,y,z,Math.round(high*16)+radius],(UPRIGHT*WIDE+this.standing++)*4)
       data.set([wide,tall,face,parts+16*(this.standing-from+8*from)],(SIZES*WIDE+id)*4)
       // A shop far away is a stronger lamp than the window of a tram, but the tram lights the ground beside it far more.
+      data[o+3]=Math.round((reach+wide)*16)+mirrored*.9
       return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,mirrored,NEARBY)
     }
     this.enter(id,x,z,reach,power,ahead,mirrored)
@@ -318,35 +319,26 @@ export class Lamplight {
         this.each(first,MOST,(place,light,size)=>{
           if(initialLevel.passes<3)return lamp(place,light)
           If(light.w.greaterThan(WINDOW),()=>{
-            const delta=place.xyz.sub(p).toVar(),turn=light.w.sub(4+WINDOW).toVar(),reach=floor(place.w).div(16),pane=size()
-            const gap=gapTo(delta,turn,pane.x).toVar(),left=float(1).sub(gap.div(reach.mul(reach))).toVar()
-            const before=delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).negate().toVar()
-            If(left.greaterThan(0).and(before.greaterThan(0)),()=>{
-              const parts=pane.w.mod(16),row=behind(parts).toVar(),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,turn,pane.y,before,row).toVar(),free=float(1).toVar()
-              Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
-                const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
-                free.mulAssign(spared(way,one.xz.sub(p.xz),one.y.sub(p.y),floor(one.w).div(16),fract(one.w)))
-              })
-              const lit=(n:V3)=>seen(delta,n,turn,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,turn,pane.x,pane.y,parts,before,row).mul(free))
-              const part=lit(normalWorld).toVar()
-              // Leaves glow on both sides.
-              if(seesThrough)part.assign(max(part,lit(normalWorld.negate())))
-              // An awning and the edge above the glass keep the light off the houses opposite.
-              const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(max(dot(delta,delta),.0001)))).mul(.9).add(.1)
-              // The frame around the glass shades what lies right beside it, and the wall it sits in gets none of its light.
-              const framed=smoothstep(0,.35,before.mul(inverseSqrt(max(gap,.0001)))).mul(smoothstep(.04,.15,before)).toVar()
-              const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
-              const bright=light.rgb.mul(pane.z.mul(left).mul(left).mul(down)).toVar()
-              sum.addAssign(own.mul(bright).mul(part.mul(framed).div(Math.PI)))
-              // Wet stone and paint that are too rough for a mirror still shine where one would show the window.
-              if(finish)If(roughness.lessThan(.75),()=>{
-                const to=glossWay(delta,normalWorld,normalize3(cameraPosition.sub(p)),turn,pane.x,pane.y,before).toVar(),far=dot(to,to).toVar(),l=to.mul(inverseSqrt(far)).toVar()
-                const kept=sum.toVar(),size=pane.x.mul(pane.y).mul(4).mul(max(dot(l,vec3(sin(turn),0,cos(turn))).negate(),0)).div(far).toVar()
-                // A window wider than the gloss is no brighter in it than it is.
-                const rough=roughness.pow(4).toVar(),level=dot(normalWorld,normalize3(cameraPosition.sub(p))).toVar()
-                const most=rough.mul(4*Math.PI).mul(mix(level.mul(level),1,rough).sqrt()).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
-                lights.setupDirectLight(builder,lights,{lightDirection,lightColor:bright.div(Math.PI).mul(size.mul(most).div(size.add(most))).mul(smoothstep(.2,.36,roughness)).mul(free).mul(framed).mul(GLOSS).toVar()})
-                sum.assign(kept)
+            const turn=light.w.sub(4+WINDOW),front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(place.xyz.sub(p),front).toVar(),reach=floor(place.w).div(16).toVar()
+            // The wall around a window gets none of its light, nor does what lies behind it.
+            If(delta.z.greaterThan(.04).and(dot(delta,delta).lessThan(reach.mul(reach))),()=>{
+              const pane=size(),gap=gapTo(delta,pane.x).toVar(),room=reach.sub(pane.x),left=float(1).sub(gap.div(room.mul(room))).toVar()
+              If(left.greaterThan(0),()=>{
+                const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,pane.y,behind(parts)).toVar(),free=float(1).toVar()
+                Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
+                  const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
+                  free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
+                })
+                const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free))
+                const facing=turned(normalWorld,front).toVar(),part=lit(facing).toVar()
+                // Leaves glow on both sides.
+                if(seesThrough)part.assign(max(part,lit(facing.negate())))
+                // An awning and the edge above the glass keep the light off the houses opposite.
+                const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(dot(delta,delta)))).mul(.9).add(.1)
+                // The frame around the glass shades what lies right beside it.
+                const framed=smoothstep(0,.35,delta.z.mul(inverseSqrt(gap))).mul(smoothstep(.04,.15,delta.z))
+                const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
+                sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(left).mul(left).mul(down).mul(part).mul(framed).div(Math.PI)))
               })
             })
           }).Else(()=>lamp(place,light))

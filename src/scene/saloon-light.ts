@@ -11,8 +11,8 @@ import {isTrain} from '../vehicles/train-type.js'
 interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;length:number}[]}
 /** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted windows and through a shut door. */
 const FACE=25,GLASS=.2,SHUT=.18
-/** Metres that this light reaches, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
-const REACH=9,WATT=1/(2.8*Math.PI)
+/** Metres that this light reaches from an open door and from the rest, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
+const REACH=9,NEAR=6,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */
 const PITCH=1.5,CAB=1.9,WALL=.3
 const at=new T.Vector3(),out=new T.Vector3()
@@ -33,7 +33,7 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
         if(before>0&&before<4&&aside<1.5&&Math.abs(one[1]-y)<3)near.push([Math.hypot(before,Math.max(0,aside)),one])
       }
       near.sort(([a],[b])=>a-b)
-      list.push([x,y,z,REACH,beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
+      list.push([x,y,z,NEAR+(REACH-NEAR)*(glow-SHUT)/(1-SHUT),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
     }
     for(const side of [-1,1]){
       const own=doors.filter(d=>d.section===i&&d.side===side).map(d=>({z:d.z-centres[i],half:d.width/2,step:d.sill??sill})).sort((a,b)=>a.z-b.z)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {float,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
-import {away,behind,lampWay,left,seen,thrown} from '../web/render/gpu/panes.js'
+import {away,behind,lampWay,left,seen,thrown,turned} from '../web/render/gpu/panes.js'
 import {MOVING,WINDOW} from '../web/render/gpu/lamplight.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {saloonLight} from '../web/scene/saloon-light.js'
@@ -11,7 +11,9 @@ import {interior} from '../web/vehicles/stock.js'
 import {Solids} from '../web/town/ground/solids.js'
 
 type P=readonly [number,number,number]
-const share=(delta:P,normal:P,turn:number,wide:number,tall:number)=>valueOf(seen(vec3(...delta),vec3(...normal),float(turn),float(wide),float(tall)))[0]
+const front=(turn:number)=>vec2(Math.sin(turn),Math.cos(turn))
+const share=(delta:P,normal:P,turn:number,wide:number,tall:number)=>
+  valueOf(seen(turned(vec3(...delta),front(turn)),turned(vec3(...normal),front(turn)),float(wide),float(tall)))[0]
 /** The same, added up over small pieces of the window. */
 function counted([dx,dy,dz]:P,[nx,ny,nz]:P,turn:number,wide:number,tall:number){
   const n=60,rx=Math.cos(turn),rz=-Math.sin(turn),fx=Math.sin(turn),fz=Math.cos(turn)
@@ -36,15 +38,15 @@ test('a window lights the ground and a person before it as its true shape would'
 })
 
 test('the light of a long window fades from its nearest point',()=>{
-  const gap=(x:number,z:number)=>valueOf(away(vec3(x,0,z),float(0),float(4)))[0]
+  const gap=(x:number,z:number)=>valueOf(away(turned(vec3(x,0,z),front(0)),float(4)))[0]
   assert.ok(Math.abs(gap(3,-2)-4)<1e-6)
   assert.ok(Math.abs(gap(7,-4)-25)<1e-6)
 })
 
-/** The patch on the ground `out` metres before a window that faces -z, `u` metres to the side of its middle. */
+/** The patch on the ground `out` metres before a window, `u` metres to the side of its middle. */
 function patch(u:number,out:number,[wide,tall,middle,parts]:readonly [number,number,number,number]){
-  const delta=vec3(-u,middle,out),turn=float(Math.PI),before=float(out),row=behind(float(parts))
-  return valueOf(thrown(delta,vec3(0,1,0),lampWay(delta,turn,float(tall),before,row),turn,float(wide),float(tall),float(parts),before,row))[0]
+  const delta=vec3(-u,middle,out)
+  return valueOf(thrown(delta,vec3(0,1,0),lampWay(delta,float(tall),behind(float(parts))),float(wide),float(tall),float(parts)))[0]
 }
 test('a door throws a patch with an edge, and windows throw panes with dark posts in between',()=>{
   const door=[.65,.925,.925,1] as const,windows=[2.25,.6,1.4,3] as const
@@ -59,7 +61,7 @@ test('a door throws a patch with an edge, and windows throw panes with dark post
 
 test('somebody in the light throws a shadow away from the tram and none towards it',()=>{
   const way=vec3(0,2,3)
-  const share=(x:number,z:number,high=1.74)=>valueOf(left(way,vec2(x,z),float(0),float(high),float(.2)))[0]
+  const share=(x:number,z:number,high=1.74)=>valueOf(left(way,vec3(x,0,z),float(high),float(.2)))[0]
   assert.ok(share(0,.6)<.05)
   assert.equal(share(0,-.6),1)
   assert.equal(share(1,.6),1)
