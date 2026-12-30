@@ -10,6 +10,8 @@ import type {SkyTime} from './weather.js'
 export const cleared=initialLevel.passes===3
 /** How much of the last snowfall still lies as it fell, from 0 to 1. */
 export const fresh=number()
+/** 1 in winter where streets are cleared, and 0 elsewhere. */
+export const wintry=number()
 
 /** Seconds of thick snowfall that bury a cleared street, and seconds in which it is ploughed, sanded and trodden again. */
 const BURY=260,WORK=1100
@@ -31,6 +33,7 @@ export function createWinterDay(){
   return {
     /** Returns how wet the street is, or nothing where winter has no say in it. */
     step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>){
+      wintry.value=cleared&&sky.season==='winter'?1:0
       if(!cleared||sky.season!=='winter'){
         level=undefined
         fresh.value=0

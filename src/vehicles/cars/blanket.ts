@@ -92,5 +92,5 @@ export function blanketSnow(){
     const p=positionWorld.xz,bump=read(p.mul(9/256)).xy.sub(.5).mul(.3).add(read(p.mul(61/256)).xy.sub(.5).mul(.22))
     return normalize(cameraViewMatrix.mul(vec4(normalize(normalWorldGeometry.add(vec3(bump.x,0,bump.y))),0)).xyz)
   })()
-  return steady(Object.assign(material,{roughness:.88,metalness:0}),fresh)
+  return steady(Object.assign(material,{roughness:.88,metalness:0}))
 }

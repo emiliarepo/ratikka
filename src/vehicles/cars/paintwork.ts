@@ -139,7 +139,7 @@ function lacquer(parked:boolean){
   })()
   paint.roughnessNode=mix(finish.y,.9,film.mul(.85))
   paint.metalnessNode=finish.z.mul(film.oneMinus())
-  steady(paint,roofSnow,carRain,fresh)
+  steady(paint,roofSnow,carRain)
   return paint
 }
 

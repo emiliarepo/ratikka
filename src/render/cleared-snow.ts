@@ -2,7 +2,7 @@ import type {Node,TextureNode,VarNode} from 'three/webgpu'
 import {If,clamp,float,max,min,mix,select,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {grit} from './grit.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
-import {fresh} from './winter-day.js'
+import {fresh,wintry} from './winter-day.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -66,6 +66,14 @@ export const untouched=()=>({cover:(float(0) as F).toVar(),tone:(vec3(0) as V3).
 export function sweep(into:ReturnType<typeof untouched>,place:Swept){
   const {cover,tone,slope,dirt,shade,foot,sand}=clearedSnow(place)
   into.cover.assign(cover);into.tone.assign(tone);into.slope.assign(slope);into.dirt.assign(dirt);into.shade.assign(shade);into.foot.assign(foot);into.sand.assign(sand)
+}
+
+/** What still lies on the ledges, sills and cornices of a house: its colour, and how much of it there is. Here and there one has thawed. `up`
+ * is how much a face looks up. */
+export function onLedges(p:V3,up:F){
+  const at=(scale:number)=>texture(grit).sample(p.xz.add(p.y.mul(.37)).mul(scale/256)) as unknown as Node<'vec4'>
+  const wide=at(.9).toVar(),fine=at(37),lies=smoothstep(.3,.36,wide.x.mul(.75).add(fine.y.mul(.25)).add(fresh.mul(.3)))
+  return vec4(vec3(...SNOW).mul(fine.x.mul(.2).add(.86)),lies.mul(smoothstep(.55,.85,up)).mul(wintry))
 }
 
 /** Lays it over the colour of the stone. `snow` is how much of it is winter. */
