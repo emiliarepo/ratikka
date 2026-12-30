@@ -1,11 +1,11 @@
 import type {Node} from 'three/webgpu'
-import {Fn,If,Loop,abs,clamp,dot,exp,float,fract,length,max,min,mix,pow,select,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,abs,clamp,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,screenCoordinate,select,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Clouds} from '../clouds.js'
 import {rime} from '../frost.js'
 import type {FarLamps} from '../gpu/far-lamps.js'
 import {Pass,place} from '../gpu/passes.js'
 import {SEA,type SkyUniforms} from '../weather.js'
-import {speckle,type Space} from './space.js'
+import type {Space} from './space.js'
 import type {OpticsUniforms} from './steps.js'
 
 type F=Node<'float'>
@@ -20,14 +20,16 @@ const BANKS=190,WISPS=43,SHREDS=13
 /** Sea smoke. Open water is close to zero, and air at fifteen below that touches it takes up damp, rises and freezes it out again a few metres up.
  * So wisps stand on the water, gather into banks, lean with the wind and end in shreds. Near the eye the water shows between them, and far away
  * they close to a white band before the shore. The sun gilds them from behind, and after dark they glow over the lamps of the quay.
- * Drawn at half size with a pattern that turns from picture to picture, and settled over time with the rest. */
+ * Drawn at half size. On Ultra it also settles over time with the rest. */
 export function createSmoke({ray,rangeAt}:Pick<Space,'ray'|'rangeAt'>,sky:SkyUniforms,u:OpticsUniforms,clouds:Clouds,water:(at:V2)=>F,lamps?:FarLamps){
   const look=Fn(()=>{
+    // Nine starts that fill every block of three by three points, so the mean of any such block has no pattern left. steps.ts takes it.
+    const point=floor(screenCoordinate.xy).toVar(),ninth=mod(point.x.add(point.y),3).mul(3).add(mod(point.x.add(point.y.mul(2)),3)).add(.5).div(9)
     const z=rangeAt(place).toVar(),view=ray(place).toVar(),long=length(view).toVar(),way=u.world.mul(vec4(view.div(long),0)).xyz.toVar(),eye=u.world.mul(vec4(0,0,0,1)).xyz.toVar()
     const rise=select(abs(way.y).lessThan(1e-5),1e-5,way.y).toVar(),a=float(SEA+TALL).sub(eye.y).div(rise).toVar(),b=float(SEA).sub(eye.y).div(rise).toVar()
     const from=max(min(a,b),1.5).toVar(),to=min(min(max(a,b),z.mul(long)),REACH).toVar(),light=vec3(0).toVar(),left=float(1).toVar()
     If(to.greaterThan(from),()=>{
-      const grow=pow(to.div(from),1/STEPS).toVar(),t=from.toVar(),seed=fract(speckle().add(u.turn)).toVar()
+      const grow=pow(to.div(from),1/STEPS).toVar(),t=from.toVar(),seed=fract(ninth.add(u.turn)).toVar()
       // Drops of a hundredth of a millimetre throw most light on, so the smoke before the sun is the brightest.
       const facing=max(dot(way,sky.sunDir),0).toVar(),gilt=pow(facing,5).mul(1.1).add(pow(facing,42).mul(3.4)).add(.42).toVar()
       const sun=sky.sunlight.mul(u.beam.r.add(u.beam.g).add(u.beam.b).mul(.33)).mul(sky.night.oneMinus()).mul(gilt).mul(.3).toVar()

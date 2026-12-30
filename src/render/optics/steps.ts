@@ -476,10 +476,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     if(frosty)If(u.smoky.greaterThan(0),()=>{
       // Smoke that ends at a pier must not bleed over it, so take the looks that went as far as this one.
-      const smoke=picture('smoke'),size=sizes.smoke,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
-      for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
-        const q=base.add(vec2(x,y)).toVar(),to=q.add(.5).div(size).toVar(),dz=rangeAt(to).sub(z).div(z.mul(.08).add(.3)).toVar(),d=abs(q.sub(at)).toVar(),rest=float(1.5).sub(d)
-        const k=mix(float(.75).sub(d.mul(d)),rest.mul(rest).mul(.5),step(vec2(.5),d)).toVar(),w=k.x.mul(k.y).add(.001).div(dz.mul(dz).mul(4).add(1)).toVar()
+      const smoke=picture('smoke'),size=sizes.smoke,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
+      // The mean of exactly three by three points, which their pattern fills.
+      for(let y=-1;y<=2;y++)for(let x=-1;x<=2;x++){
+        const q=base.add(vec2(x,y)).toVar(),to=q.add(.5).div(size).toVar(),dz=rangeAt(to).sub(z).div(z.mul(.08).add(.3)).toVar()
+        const k=clamp(vec2(2).sub(abs(q.sub(at))),0,1).toVar(),w=k.x.mul(k.y).add(.001).div(dz.mul(dz).mul(4).add(1)).toVar()
         sum.addAssign(look(smoke,to).mul(w))
         total.addAssign(w)
       }
