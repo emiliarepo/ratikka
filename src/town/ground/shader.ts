@@ -562,8 +562,8 @@ export function createGround(u:GroundUniforms){
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
-            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(.08)).add(select(slab,.06,.03)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15))
-            puddle.assign(smoothstep(0,.04,standing({patina,scatter,speck},low)))
+            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(.08)).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15))
+            puddle.assign(smoothstep(0,.05,standing({patina,scatter,speck},low)))
           })
           look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
         })

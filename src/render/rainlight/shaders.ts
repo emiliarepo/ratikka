@@ -34,6 +34,8 @@ export const street=probe(),pane=probe(),hall=probe()
 const groundMirror=groundMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
 const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
+/** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
+const tempered=(light:V3,share:F)=>light.div(max(light.r,max(light.g,light.b)).mul(share).div(.6).add(1))
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
@@ -111,14 +113,14 @@ export function steelReflection(ray:V3){
 export function filmReflection(up:V3,still:F):{image:V3;share:F}{
   const eye=normalize(positionWorld.sub(cameraPosition)).toVar(),face=normalize(mix(up,vec3(0,1,0),still)).toVar(),turned=reflect(eye,face).toVar()
   turned.y.assign(max(turned.y,.012))
+  // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Of rough stone some part always leans to the eye.
+  const away=one.sub(clamp(dot(eye,face).negate(),0,1)),share=pow(away,mix(3.6,5,still)).mul(mix(.62,.95,still)).add(mix(.045,.025,still)).toVar()
   const ray=normalize(turned).toVar(),image=vec3(0).toVar()
   If(showing.greaterThan(0),()=>{
     If(still.greaterThan(.01),()=>{image.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),ray,float(.006)).min(6))})
-    If(still.lessThan(.99),()=>{image.assign(mix(groundStreak(ray,float(.42)),image,still))})
+    If(still.lessThan(.99),()=>{image.assign(mix(tempered(groundStreak(ray,float(.42)).toVar(),share),image,still))})
   }).Else(()=>{image.assign(seenIn(street,skyAt(tones,ray).mul(openSky),positionWorld.add(ray.mul(AWAY)),undefined,mix(3.4,.8,still)))})
-  // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Of rough stone some part always leans to the eye.
-  const away=one.sub(clamp(dot(eye,face).negate(),0,1))
-  return {image:image.mul(vec3(.87,.95,1)),share:pow(away,mix(3.6,5,still)).mul(mix(.62,.95,still)).add(mix(.045,.025,still))}
+  return {image:image.mul(vec3(.87,.95,1)),share}
 }
 
 /** Paint follows the water surface over the adjacent pavement. The white
@@ -135,7 +137,7 @@ export function wetMarking(lean:V2,wear:F){
     const way=reflect(view,normalize(vec3(lean.x.mul(.25),1,lean.y.mul(.25)))).toVar()
     way.y.assign(max(way.y,.012))
     image.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),normalize(way),float(.03)))
-    halo.assign(groundStreak(normalize(way),float(.3)))
+    halo.assign(tempered(groundStreak(normalize(way),float(.3)).toVar(),one))
   })
   const lit=smoothstep(.1,.55,max(image.r,max(image.g,image.b)))
   const shine=wear.mul(.54).add(.23).add(pow(one.sub(clamp(ray.y,0,1)),3).mul(.22))
@@ -289,13 +291,13 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(pool.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.03,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
-  If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),float(.005)).min(6),pool))})
+  If(pool.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
+  If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,.005,pool)).min(6),pool))})
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground.
-  const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(2.4).add(pour).mul(dark))).mul(.8).add(.02).add(damp.mul(.1).add(pour.mul(.12)).mul(dark)).mul(free).mul(one.sub(joint.mul(.92))).mul(film)
+  const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(dark)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(dark)).mul(free).mul(one.sub(joint.mul(.92))).mul(film)
   const shine=mix(stone,pow(one.sub(clamp(dot(view,up),0,1)),5).mul(.98).add(.02),pool).toVar()
   // Lamps graze the street, and part of their light stays on the water. Wet stone is dark in them too, but never black.
-  const wet=mix(dry.mul(mix(.94,mix(.56,.45,night).sub(pour.mul(.08)),film)).mul(one.sub(joint.mul(.35))),env.mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
+  const wet=mix(dry.mul(mix(.94,mix(.56,.45,night).sub(pour.mul(.08)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(pool.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
