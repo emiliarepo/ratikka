@@ -383,7 +383,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const above=cloudsOver(u,ref,plain).toVar()
       // Close by the edge of a cloud would lie on the water like a map.
       If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
-      above.assign(mix(vec4(plain,1),above,mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d))))
+      // Seen from above, water shows the depth and hardly a single cloud. A closed deck has no edges to show.
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -437,12 +438,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const col=mix(deep,sky,fresnel).toVar()
       // The path of the sun: every face that sends it here.
       const beam=max(u.open.sub(u.shaded),0).mul(Math.PI).div(max(sunDir.y,.06)).toVar()
+      // Far out it is made of single faces too. A sharper look at the ripples takes them out of the mean, so the path falls apart at its sides and near its end.
+      const crisp=((read(p,1,4) as unknown as {bias(n:F):Node<'vec4'>}).bias(float(-2)).xy.sub(middle.xy)).mul(a.y).mul(1.35).toVar(),facets=s.add(crisp).toVar()
       const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).toVar()
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(facets).toVar(),wide=rough.mul(.5).add(.0006).toVar()
         const share=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y)).mul(2*Math.PI)).div(half.y.pow(4))
         return share.mul(pow(one.sub(clamp(dot(half,v),0,1)),5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(9)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(9).mul(.62)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(moonPos).min(9)).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
