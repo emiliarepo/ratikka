@@ -64,6 +64,10 @@ export interface StreetPerson extends MovingActor {
   reads?:boolean
   /** Where the tram that somebody waits for will come from. */
   watch?:Position
+  /** One short step away from the platform edge, drawn inside the standing pose. */
+  stepBack?:number
+  /** The passenger in the other half of a double seat, and on which side. */
+  beside?:{id:number;side:number}
   /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */
   reach?:number
   /** Forward bend at the hips in radians. */
