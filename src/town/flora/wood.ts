@@ -10,7 +10,7 @@ import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
-import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
+import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP,LATE} from './seasons.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {COARSE,FAR_FULL,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
@@ -42,7 +42,7 @@ export class WoodMaterial extends SheenMaterial {
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
       const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(u.sparing),step(own.z,-.5).mul(RINGS[RINGS.length-1])).toVar()
       // Leaves, twigs and last the trunk go one by one while the picture for far away comes in.
-      const lot=select(grain.y.lessThanEqual(0),1,fract(grain.y.mul(91.7))).toVar(),trade=smoothstep(bareEnd(u,phase).sub(TRADE),bareEnd(u,phase),away),still=smoothstep(trade.mul(1.12).sub(.12),trade.mul(1.12),lot.add(.0001)).toVar()
+      const lot=select(grain.y.lessThanEqual(0),1,fract(grain.y.mul(91.7))).toVar(),trade=bareTrade(u,phase,away).toVar(),still=smoothstep(trade.mul(1.12).sub(.12),trade.mul(1.12),lot.add(.0001)).toVar()
 
       // The gust runs through the crown. The trunk leans, boughs swing, twigs tremble, and each is faster than the last.
       const {sway}=gale(u,origin,phase,tall,place.y),out=matrix.mul(vec4(place.x,0,place.z,0)).xyz.toVar(),blows=blow(origin.xz.add(out.xz)).toVar(),arm=length(out.xz).toVar()

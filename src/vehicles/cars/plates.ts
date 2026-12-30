@@ -1,6 +1,6 @@
 import {DataTexture,LinearFilter,NoColorSpace,RedFormat,type Color} from 'three'
 import type {Node} from 'three/webgpu'
-import {float,floor,fract,fwidth,mix,mod,select,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {float,floor,fract,fwidth,max,mix,mod,select,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
 /** Consonants that spell nothing. No plate starts its number with a zero either, so none of these belongs to anybody. */
@@ -40,8 +40,8 @@ export const registered=(marks:Node<'vec3'>)=>{
 }
 
 let shared:DataTexture|undefined
-/** The colour of a plate at `at`, from its lower left corner, for the numbers that `register` gave. */
-export function plateInk(at:Node<'vec2'>,first:F,second:F){
+/** The colour of a plate at `at`, from its lower left corner, for the numbers that `register` gave. `bold` ones have strokes as wide as stamped ones. */
+export function plateInk(at:Node<'vec2'>,first:F,second:F,bold=false){
   const map=shared??=draw(),n=letters.length
   const place=at.x.sub(.125).mul(7/.845),cell=floor(place),code=first.sub(1)
   const pick=(k:number,value:F,rest:F)=>select(cell.lessThan(k+.5),value,rest)
@@ -51,7 +51,8 @@ export function plateInk(at:Node<'vec2'>,first:F,second:F){
   const u=glyph.add(fract(place).mul(.86).add(.03)).div(glyphs.length)
   // The stamped edge is as sharp as the picture allows, and from far away a grey line is left.
   const soft=fwidth(at.y).mul(5).clamp(.12,1)
-  const shape=smoothstep(float(.5).sub(soft.mul(.5)),float(.5).add(soft.mul(.5)),texture(map,vec2(u,up)).level(float(0)).r)
+  const read=(aside:number)=>texture(map,vec2(u.add(aside/WIDE/glyphs.length),up)).level(float(0)).r,middle=bold?.42:.5
+  const shape=smoothstep(float(middle).sub(soft.mul(.5)),float(middle).add(soft.mul(.5)),bold?max(read(-.3),read(.3)):read(0))
   const dark=shape.mul(inside).mul(step(0,up)).mul(step(up,1))
   const strip=step(at.x,.082)
   return mix(mix(vec3(.8,.81,.78),vec3(.02,.022,.026),dark),vec3(.02,.06,.24),strip)

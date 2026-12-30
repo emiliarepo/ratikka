@@ -8,7 +8,7 @@ import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
-import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
+import {bodyOf,colourOf,SCULPTS,sculptOf,sizesOf,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade} from '../../../render/dress.js'
 import {headlit} from '../../../render/overcast.js'
@@ -16,6 +16,8 @@ import {driverReach,initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
+import {enamel,pane as sculptedPane} from '../../../vehicles/cars/enamel.js'
+import {FINEST,LINGER,sculpted} from '../../../vehicles/cars/sculpted.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {PIN} from '../hitch.js'
@@ -115,11 +117,15 @@ const pulled=round.tractorWheels(PIN)
 const axles:readonly Wheels[]=[...coachworks.map(carWheels),round.VAN,round.LORRY,round.TRAILER,round.BUS,pulled]
 const lights=[...coachworks.map(carLights),round.lamps.van,round.lamps.lorry,round.lamps.artic,round.lamps.bus]
 const gloomy:readonly round.Shade[]=[...coachworks.map(({w,l}):round.Shade=>[w+.06,-l,l]),round.shades.van,round.shades.lorry,round.shades.artic,round.shades.bus,round.tractorShade(PIN)]
+/** The same for the sculpted bodies, which stand on larger wheels. */
+const stands:readonly Wheels[]=Array.from({length:SCULPTS},(_,i)=>carWheels(sizesOf(i)))
 const span=({axles}:Wheels)=>axles[axles.length-1]-axles[0]
 
 /** Three writes the number of places of a crowd into its shader. All crowds of a material have the same number, or a body
  * would wait for a shader of its own while its wheels are drawn. */
 const PLACES=32
+/** Lamps of a sculpted car shine in its own bowls up to here. Beyond, their glare is larger than their glass. */
+const BOWLS=30
 /** This much further away than the round bodies start, their parts are made ready. */
 const AHEAD=1.5
 
@@ -163,11 +169,18 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color(),plain=new T.Color(0xffffff),smoke=new T.Color(0x577483),amber=new T.Color(0xff9a1c)
   const carPane=windscreen(.72),pane=windscreen(.6,false),busPane=windscreen(.88,false),panes=new Set<T.Material>([carPane,pane,busPane])
-  function crowd(geometry:T.BufferGeometry,material:T.Material,name:string,shade=false,places=PLACES){
+  function crowd(geometry:T.BufferGeometry,material:T.Material,name:string,shade=false,places=PLACES,lamps=false){
     const meshes:T.InstancedMesh[]=[],owners:number[][]=[]
     let count=0
     function more(){
-      const m=new T.InstancedMesh(geometry,material,places)
+      let own=geometry
+      if(lamps){
+        // The lists of the shape are shared by all. Only the state of the lamps belongs to these cars.
+        own=new T.BufferGeometry().setIndex(geometry.index)
+        for(const [name,list] of Object.entries(geometry.attributes))own.setAttribute(name,list)
+        own.setAttribute('lit',new T.InstancedBufferAttribute(new Float32Array(places*4),4).setUsage(T.DynamicDrawUsage))
+      }
+      const m=new T.InstancedMesh(own,material,places)
       m.name=name;m.count=0;m.frustumCulled=false;m.matrixAutoUpdate=false;m.castShadow=shade
       // Before the panes in front of it.
       if(name==='far side')m.renderOrder=-1
@@ -185,7 +198,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       first:meshes[0],
       reset(){count=0;for(const m of meshes)m.count=0},
       // Yaw, pitch and lean, written straight into the instance buffer.
-      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0,offset?:T.Matrix4){
+      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0,offset?:T.Matrix4,lit?:readonly number[]){
         const k=Math.floor(count++/places),mesh=meshes[k]??more()
         owners[k][mesh.count]=glide?.slot??-1
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch),a=Math.sin(lean),b=Math.cos(lean)
@@ -194,6 +207,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         m[o+8]=s*q*sz;m[o+9]=-p*sz;m[o+10]=c*q*sz;m[o+11]=0
         m[o+12]=x;m[o+13]=y;m[o+14]=z;m[o+15]=1
         if(offset)driver!.at.fromArray(m,o).multiply(offset).toArray(m,o)
+        if(lit)mesh.geometry.attributes.lit.array.set(lit,mesh.count*4)
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
       },
       flush(){
@@ -208,6 +222,12 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
             ic.clearUpdateRanges()
             ic.addUpdateRange(0,mesh.count*ic.itemSize)
             ic.needsUpdate=true
+            if(lamps){
+              const lit=mesh.geometry.attributes.lit as T.InstancedBufferAttribute
+              lit.clearUpdateRanges()
+              lit.addUpdateRange(0,mesh.count*4)
+              lit.needsUpdate=true
+            }
           }
         }
       },
@@ -249,7 +269,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
   const riders=[3,7,13].map(n=>crowd(round.riders(n,id=>lookOf(id,'autumn')),inside,'riders'))
   // At night the far side of the saloon hides the dark street behind it.
   const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,'far side')
-  const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
+  const all:Pick<ReturnType<typeof crowd>,'reset'|'flush'|'step'|'dispose'>[]=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
   // Prepare only the faces and car shapes that actually come within
   // reach. Until both parts can draw, keep the complete simpler car.
   const reachHead=driverReach()
@@ -259,7 +279,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
   }:undefined
   const driverIds=[108,144,184,291] as const
   const driverPair:[T.Mesh,T.Mesh]=[fine[0].first,fine[0].first]
-  function driven(shape:number,h:number,a:FleetCar,tilt:number,lean:number){
+  function driven(shape:number,h:number,a:FleetCar,tilt:number,lean:number,place?:ReturnType<typeof driverPlace>){
+    // A sculpted car brings its own driver and only needs the face.
+    const headOnly=!!place
     if(!driver||smallCrowd())return false
     const {faces,cabs,angle,local,size}=driver,id=driverIds[h%4]
     let face=faces.get(id),car=cabs.get(shape)
@@ -269,18 +291,18 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       face=crowd(geometry,paint,'driver '+id)
       faces.set(id,face);all.push(face)
     }
-    if(!car){
+    if(!car&&!headOnly){
       car=crowd(separateDriver(fine[shape].first.geometry),paint,'car '+shape+' close cabin',true)
       cabs.set(shape,car);all.push(car)
     }
-    driverPair[0]=car.first;driverPair[1]=face.first
+    driverPair[0]=headOnly?face.first:car!.first;driverPair[1]=face.first
     if(!able(driverPair))return false
     const {x,y,z,h:height}=driverPlace(coachworks[shape])
     // Glance beside the lane, with a different rhythm in each car.
     const phase=h%53
     angle.set(.024*Math.sin(1.73*now+phase),.09*Math.sin(1.29*now+phase),0,'YXZ')
     local.makeRotationFromEuler(angle).scale(size.set(1,height/.143,1)).setPosition(x,y,z)
-    car.add(a.x,a.y,a.z,a.yaw,tilt,1,1,ink,1,lean)
+    if(!headOnly)car?.add(a.x,a.y,a.z,a.yaw,tilt,1,1,ink,1,lean)
     face.add(a.x,a.y,a.z,a.yaw,tilt,1,1,plain,1,lean,local)
     return true
   }
@@ -306,10 +328,33 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     const first=whole(shape,level)
     return artic?whole(TRACTOR,level)&&first:first
   }
+  type Crowd=ReturnType<typeof crowd>
+  const fresh=new Map<number,{body:Crowd;glass:Crowd;wheel:Crowd;head?:Crowd;meshes:T.Mesh[]}>(),sculptAnswers=new Map<number,boolean>()
+  /** The sculpted body of a car, if all of it can be drawn. Its crowds are made when the first of them comes near. */
+  function sculpt(shape:number,h:number,close:NonNullable<ReturnType<typeof near.advance>>,d:number){
+    const own=sculptOf(shape,h),made=sculpted(own)
+    if(!made)return
+    close.finest=d<(FINEST*(close.finest?LINGER:1))**2
+    for(const level of close.finest?[0,1]:[1]){
+      const key=own*2+level,name='car '+own+(level?' street':' near')
+      if(!fresh.has(key)){
+        const parts={body:crowd(made.driven[level],enamel('driving'),name,true,PLACES,true),glass:crowd(made.glass[level],sculptedPane(),name+' glass'),
+          wheel:crowd(made.wheel[level],enamel('part'),name+' wheels',true),...level?{}:{head:crowd(made.head,enamel('part'),name+' head')}}
+        const crowds=Object.values(parts)
+        fresh.set(key,{...parts,meshes:crowds.map(part=>part.first)})
+        all.push(...crowds)
+      }
+      const parts=fresh.get(key)!
+      let answer=sculptAnswers.get(key)
+      if(answer===undefined)sculptAnswers.set(key,answer=able(parts.meshes))
+      if(answer)return parts
+    }
+  }
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
-  function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number){
+  function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number,own?:Crowd){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
-    const size=r/(steel?round.LORRY:round.VAN).r,rim=rims[+steel],first=axles[0]
+    // A sculpted wheel already has the size of its car.
+    const size=own?1:r/(steel?round.LORRY:round.VAN).r,rim=own??rims[+steel],first=axles[0]
     for(let i=0;i<axles.length;i++){
       const z=axles[i],along=p*r+q*z,turn=z===first?steer:0,by=at.y+q*r-p*z
       rim.add(at.x-c*x+s*along,by,at.z+s*x+c*along,yaw+Math.PI+turn,metres/r-pitch,size,size,plain,size)
@@ -347,19 +392,19 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     if(!separate)(close?fine[shape]:models[shape][level]).add(x,y,z,yaw,tilt,1,1,ink,1,lean)
     if(close)windowByShape[shape]?.add(x,y,z,yaw,tilt,1,1,smoke,1,lean)
   }
-  const rollInput={id:0,yaw:0,speed:0,d:0},pinPos={x:0,y:0,z:0}
+  const rollInput={id:0,yaw:0,speed:0,d:0},pinPos={x:0,y:0,z:0},lenses=[0,0,0,0]
   const pools:Lamp[]=[]
   let count=0,now=0,reach=CLOSE
   return {
     group,pools,
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
-    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();answers.fill(-1);pools.length=0;count=0;now=time;reach=within},
+    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;now=time;reach=within},
     add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const a=glide?.place('car',car)??car
       const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=seed(a.id+311),pitch=a.pitch??0
       const artic=type==='artic',shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=artic?pulled:axles[shape]
-      ink.set(type==='car'?carColours[h%carColours.length]:type==='lorry'||artic?liveries[h%liveries.length]:tint(h,type))
+      ink.set(type==='car'?colourOf(h):type==='lorry'||artic?liveries[h%liveries.length]:tint(h,type))
       register(ink,h,axles[shape].axles)
       const level:0|1=a.d<150*150?0:1
       const ready=a.d<(reach*AHEAD)**2&&wholeAll(shape,artic)
@@ -369,9 +414,17 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       if(!close&&!wholeAll(shape,artic,level))return
       // The body swings on its springs. The wheels and the shade stay on the road, and a trailer only leans.
       const lean=close?.lean??0,tilt=pitch+(artic?0:close?.dive??0)
-      drawBody(shape,h,a,a.x,a.y,a.z,a.yaw,tilt,lean,!!close,level)
+      const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45)
+      const signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
+      const best=close&&type==='car'?sculpt(shape,h,close,a.d):undefined
+      if(best){
+        lenses[0]=lenses[1]=litLens;lenses[2]=a.braking?1:0;lenses[3]=signal
+        best.body.add(a.x,a.y,a.z,a.yaw,tilt,1,1,ink,1,lean,undefined,lenses)
+        best.glass.add(a.x,a.y,a.z,a.yaw,tilt,1,1,ink,1,lean)
+        if(best.head&&!(driver&&a.d<=reachHead*reachHead&&driven(shape,h,a,tilt,lean,sculpted(sculptOf(shape,h))?.face)))best.head.add(a.x,a.y,a.z,a.yaw,tilt,1,1,plain,1,lean)
+      }else drawBody(shape,h,a,a.x,a.y,a.z,a.yaw,tilt,lean,!!close,level)
       if(close){
-        roll(axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer)
+        roll(best?stands[sculptOf(shape,h)]:axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel)
       }
       if(!level&&!(boxed&&close))shade(gloomy[shape],a,a.yaw,pitch,!!close)
       if(type==='bus'){
@@ -427,10 +480,15 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45),dull=shone<=.04&&!a.braking
+      const dull=shone<=.04&&!a.braking
       slim=.3+.7*litLens
+      if(best&&a.d<BOWLS*BOWLS){
+        ink.set(0xff301e).multiplyScalar(1+6*litLens)
+        if(a.braking)third(a,shape,tilt,1)
+        return
+      }
       if(close){
-        const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
+        const {front,back}=lights[shape],glare=night>.34?1.15:1
         ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
         lamp(front,x,a.y,z,a.yaw+bend,tilt,1,glare,signal,-1,lean)
         ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518).multiplyScalar(1+6*litLens)
