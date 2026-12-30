@@ -105,6 +105,7 @@ The register covers streets and parks that Helsinki maintains. Espoo, Vantaa and
 The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 
 - An OpenStreetMap pole within 8 m of a registered pole keeps its position and ID. New poles have IDs starting `ylre:`.
+- A registered pole whose place is taken, mostly by our carriageway or a low wall, moves to the nearest free pavement within 3 m. It stands behind the kerb, 0.6 m from the line of a path and 2.4 m from a track. Without such a place it is left out. On map 18 this brings back 511 of the 1,188 missing street lamps and 104 of the 163 missing park lamps.
 - Registered hanging lamps, and lamps of unknown type over a carriageway, hang between the two nearest facing walls. The lantern is 8 to 11 m above the street, within the 7 to 11 m of the city's lighting guide. A lamp without two walls is left out, since the register does not locate the posts that carry it.
 - Dark streets with facades at least 9 m high on both sides, 8 to 32 m apart, get estimated lamps about 26 m apart. Their IDs start `estimated-hanging:`. Bridges, squares and streets with lamps are left alone.
 - Dark main streets between tall buildings that are too wide for a wire get estimated lamps too. A lamp arm on a tram mast comes first, with an `estimated-mast:` ID. Poles at the kerb fill the rest at about 28 m, with `estimated-pole:` IDs, clear of crossings, platforms, rails and doors.
