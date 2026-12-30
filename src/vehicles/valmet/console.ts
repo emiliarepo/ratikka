@@ -115,7 +115,7 @@ function lever(kit:CabKit){
     for(let i=-4;i<=4;i++)kit.on([-.052,-i*.023,.0055],0,()=>kit.block(i%2?.008:.016,.0024,.0004,.0001))
     kit.turned([[.052,.005,.5],[.052,.01],[.048,.0125,.5],[.045,.019],[.0405,.021,.5],[.0375,.028],[.032,.03,.5],[.029,.037],[.022,.039,.5],[.019,.045]])
   })
-  kit.control('lever',{pivot:LEVER,swing:-.49,grip:[LEVER[0],LEVER[1]+.174,LEVER[2]+.004]},()=>{
+  kit.control('lever',{pivot:LEVER,swing:-.49,grip:[LEVER[0],LEVER[1]+.168,LEVER[2]],girth:.0275},()=>{
     kit.use(METAL,STEEL,.9)
     kit.on([x,y,z],-Math.PI/2,()=>kit.turned([[.0125,.03,.6],[.0125,.15]]))
     kit.on([x,y+.168,z],0,()=>{

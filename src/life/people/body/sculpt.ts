@@ -127,6 +127,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const broad=face.width>=1,angular=face.jaw>=1
   const square=broad&&angular,roundFace=broad&&!angular,longFace=!broad&&angular
   const chinDrop=(square?.001:roundFace?-.0038:longFace?.0045:.001)*grown
+  // The broader skull already carries extra width below the ears.
+  // Keep the angle of the jaw inside the cheekbone on heavy builds.
+  const taper=grown*ease((face.jaw-1.025)/.1)*(.047+.064*ease(mass))
+  // A narrower mandible turns inward below the ear. Leave the
+  // zygomatic arch and its attachment to the ear where they are.
+  const narrow=grown*ease((1.015-face.jaw)/.067)*(.027+.064*softFace)
   const jawWidth=(square?.06:roundFace?.046:longFace?-.019:-.044)*grown
   const cheekWidth=(square?.027:roundFace?.04:longFace?-.021:.018)*grown
   const eyeSpacing=.017*(face.eyes-1)*(1-child)
@@ -186,9 +192,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // The lips share the surrounding pigment, with less green in
   // the thin skin and a cooler lower lip.
   const lip:Ink=[skin[0]*(.9+.09*child),skin[1]*(.43+.18*child),skin[2]*(.63+.2*child)]
-  const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.24)
+  // Short roots catch less light than the crown. Keep the grey of
+  // the temples and temper the gold in pale hair with its own midtone.
+  const ash=hair[1],flax=ease((ash-.09)/.28)
+  const beardInk=shade(blend(hair,[ash,ash,ash],.46*flax),.83-.36*flax)
   const roots:Whisker[]=[]
-  const browInk=blend(ink(look.browInk),beardInk,.55)
+  const browHair=blend(hair,ink(look.hairBase),look.hairLeft*.24)
+  const browInk=blend(ink(look.browInk),browHair,.55)
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
     // Keep the root embedded and let the rim and lobe clear the
@@ -212,7 +222,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     let whiskers=0
     if(group==='skin'&&z<-.011&&look.beard!=='none'&&y<.098){
       const fringe=.0033*Math.sin(x*352+face.chin*9)+.0017*Math.cos(x*643)
-      whiskers=ease((.041+.051*ease((a-.011)/.056)+fringe-y)/.016)*ease((.078-a)/.017)*ease((-.011-z)/.02)
+      whiskers=ease((.044+.051*ease((a-.011)/.056)+fringe-y)/.024)*ease((.078-a)/.017)*ease((-.011-z)/.02)
     }
     const beard=full||trimmed?whiskers:0
     if(z<-.035)x+=Math.sign(x)*eyeSpacing*ease((a-.004)/.009)*ease((.065-a)/.012)*ease((y-.084)/.015)*ease((.144-y)/.016)
@@ -224,8 +234,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // together as the jaw widens or tapers towards the chin.
       const side=ease((a-.02)/.039)
       const angle=bump(y,square?.032:.041,.048)
-      x*=1+side*(jawWidth*angle+cheekWidth*cheek*ease((.11-y)/.033))
-      if(square)y-=.004*grown*angle*side
+      x*=1+side*((jawWidth-taper)*angle+cheekWidth*cheek*ease((.11-y)/.033)-narrow*bump(y,.048,.031))
+      if(square)y-=(.004*grown-.075*taper)*angle*side
       if(roundFace)z-=.003*grown*cheek
       x*=1+.17*fullness*jaw+.041*round*bump(y,.045,.027)*side
       x*=1+.041*fullness*cheek
@@ -281,10 +291,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         z+=.0024*softFace*grown*bump(a,.022,.023)*bump(y,.13,.011)
         const wing=bump(a,.014,.0076)*bump(y,.077,.0078)
         const nares=bump(a,.0094,.0039)*bump(y,.0723,.0026)
-        const furrow=.018+.42*(.073-y)-.0007*Math.sign(x)
-        const fold=bump(y,.059,.019)
         z+=grown*(.0022*nares-.0025*wing-.00375*bump(y,.08,.0088)*bump(a,0,.01)-.0018*bump(a,0,.008)*bump(y,.103,.015))
-        z+=old*fold*(.0014*bump(a,furrow,.0033)-.0018*bump(a,furrow+.006,.008))
         z-=.0015*grown*width*(bump(seam,.004,.0033)+1.08*bump(seam,-.0039,.0034))
         z+=.00067*width*bump(seam,0,.00115)+.0012*bump(a,.024,.004)*mouth
         y+=.3*grown*(1-mature)*seam*bump(seam,0,.009)*width
@@ -314,13 +321,16 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       z+=rim*grown*(.0011+.00205*radius*radius)
     }
     const down=Math.max(0,.097-y)
-    const growth=beard*ease((.049-y)/.048)
-    const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.009:.0025)
+    // Growth runs down at the chin and lies close at the angle of
+    // the jaw. A uniform drop across the cheeks squares off the beard.
+    const chin=1-ease((a-.004)/.062)
+    const growth=beard*ease((.049-y)/.048)*(.12+.88*chin)
+    const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.003+.004*chin:.0018)
     if(ear){
       x-=Math.sign(x)*.0015*grown
       z-=.002*grown
     }
-    const p=up(x+depth*x*13,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.016+.011*face.chin:.004),z-depth*ease(-z/.052))
+    const p=up(x+depth*x*7,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.014+.007*face.chin:.003),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
       if(i===22)eyes.push(p)
       const white=blend(ink(0xa69b95),skin,.19)
@@ -330,7 +340,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.66*cheeks))
+    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.48*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
@@ -349,7 +359,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.55-.19*child)*nostril-
-      (.318*old)*fold-.12*old*hollow-(.083+.14*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
+      .19*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
@@ -400,10 +410,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // A broken edge thins through stubble to skin, with the darkest
       // growth under the jaw. Keep the centre of the lips clear.
       const grain=Math.sin(x*413+y*773)*Math.cos(y*287-x*641)
-      stubble=coverage*(shaved?.037:.103)
+      stubble=coverage*(shaved?.023:.103)
       bearded=!shaved&&coverage>.13
-      const density=shaved?.032:(full?.948:.79)+.048*grain
-      paint=blend(paint,shade(beardInk,.86+.28*grain),coverage*density)
+      const density=shaved?.023:(full?.906:.72)+.084*grain
+      paint=blend(paint,shade(beardInk,.84+.4*grain),coverage*density)
       if(locks&&coverage>.17&&lips<.16)roots.push({p,bone,paint,coverage,lip:y>.046&&a<.031})
     }
     const freckles=group==='skin'&&z<-.054?Math.max((freckled?.105:0)*grown*bump(y,.084,.013),

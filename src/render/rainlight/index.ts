@@ -1,10 +1,11 @@
 import type {Level} from '../levels.js'
+import {cleared} from '../winter-day.js'
 import {wetness} from '../wetness.js'
 import {floorBelow,reflectFloor,drawReflection,spread,type PolishedHall} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {streetSun,windowSun,shopPlane,mirrorNormal,skyIn,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {streetSun,windowSun,shopPlane,mirrorNormal,skyIn,wideEye,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import type {ShopLight} from '../optics/lamps.js'
 import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
@@ -173,6 +174,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const {r:red,g:green,b:blue}=sky.u.vault.value,{value:low}=tones.horizon
+    wideEye.value=sky.u.lid.value*(1-sky.u.snow.value)
     skyIn.value.setRGB(low.r+.75*red,low.g+.75*green,low.b+.75*blue)
     // The filter sits before the lens. What a window mirrors never went through it.
     const {r,g,b}=sky.u.held.value
@@ -198,7 +200,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
     const live=quality!==false,compact=quality===0
-    const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
+    const wet=live&&wetness(ctx)>.01&&(cleared||ctx.season!=='winter')
     const high=live&&quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality

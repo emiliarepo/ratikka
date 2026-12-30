@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,DoubleSide,FloatType,FrontSide,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Material,type Object3D,type Side} from 'three'
-import type {Node} from 'three/webgpu'
+import {MeshLambertNodeMaterial,type Node} from 'three/webgpu'
 import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
@@ -593,4 +593,74 @@ test('without a sun a phone gives the memory of both sun maps back, and has them
   for(let i=0;i<20&&shadows.starting;i++)await frame()
   assert.equal(shadows.starting,false)
   assert.equal(await frame(),2,'in steps on a phone')
+})
+
+// Curtains hang behind a wall without a hole, and ask outside their window. Three writes the lookup for the wall, which comes first,
+// and every other material gets the same one.
+test('a material that asks for the sun at a place of its own is heard',async()=>{
+  const {display,pipelines,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200),sun=new DirectionalLight(0xffffff,2),scene=new Scene()
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  createShadows(display,sun)
+  const wall=new Mesh(new BoxGeometry(),new MeshLambertNodeMaterial())
+  const curtain=new Mesh(new BoxGeometry(),Object.assign(new MeshLambertNodeMaterial(),{receivedShadowPositionNode:positionWorld.add(vec3(0,0,7.125))}))
+  wall.renderOrder=-1
+  for(const mesh of [wall,curtain])mesh.castShadow=mesh.receiveShadow=true
+  scene.add(sun,wall,curtain)
+  reset();display.beginFrame();display.render(scene,cam)
+  const lit=pipelines.map(p=>p.fCode).filter(code=>/textureSampleCompare/.test(code)),own=lit.filter(code=>/7\.125/.test(code))
+  assert.equal(lit.length,2)
+  assert.equal(own.length,1,'the wall keeps its place')
+  const [,place]=/(\w+) = .*7\.125/.exec(own[0])??[]
+  assert.ok(place)
+  const reads=own[0].split('\n').filter(line=>new RegExp(`\\b${place}\\b(?! [=:])`).test(line))
+  assert.ok(reads.length>0,'the lookup reads the place of the curtain')
+})
+
+test('only Ultra draws nearby people together for the sunlight that gets through',async()=>{
+  const {initialLevel,levels,startGraphics}=await import('../web/render/levels.js')
+  const {portraitPage}=await import('../web/render/people-sun.js')
+  const previous=levels.indexOf(initialLevel),{display}=await setup()
+  const view=new PerspectiveCamera(50,1,.05,200),sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(128,128)
+  const scene=new Scene(),group=new Group()
+  scene.add(sun,group)
+  let draws=0
+  const rider=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  rider.position.z=-2
+  rider.receiveShadow=true
+  rider.onBeforeShadow=()=>{draws++}
+  group.add(rider)
+  const forget=portraitPage(rider,centre=>centre.distanceTo(rider.position)<4)
+  try{
+    startGraphics(4)
+    assert.equal(createShadows(display,sun).people,undefined)
+    startGraphics(5)
+    const shadows=createShadows(display,sun)
+    shadows.moving.add(group)
+    const frame=(day:number)=>{
+      draws=0
+      view.updateMatrixWorld()
+      shadows.people!.prepare(view,day)
+      display.beginFrame()
+      display.render(scene,view)
+      assert.equal(rider.castShadow,false)
+      return draws
+    }
+    assert.equal(frame(.1),0)
+    assert.equal(frame(1),1)
+    group.visible=false
+    assert.equal(frame(1),0)
+    group.visible=true
+    view.position.z=12
+    assert.equal(frame(1),0)
+    view.position.z=0
+    assert.equal(frame(1),1)
+    forget()
+    assert.equal(frame(1),0)
+  }finally{
+    forget()
+    startGraphics(previous)
+  }
 })

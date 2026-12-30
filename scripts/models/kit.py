@@ -306,6 +306,38 @@ def span(a, b, most):
     return [a+(b-a)*i/n for i in range(n+1)]
 
 
+def slab(w, h, radius, steps, material, arc=6, open_=False, name='slab'):
+    """A flat shape with round corners, wide along x and high along y: pairs of an inset from its rim and a height along z, from its foot
+    upwards. The last pair is closed, unless it is `open_`."""
+    rows = []
+    for inset, z in steps:
+        r, row = max(.0003, radius-inset), []
+        for q, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for k in range(arc):
+                a = (q+k/(arc-1))*math.pi/2
+                row.append((sx*(w/2-inset-r)+r*math.cos(a), sy*(h/2-inset-r)+r*math.sin(a), z))
+        rows.append(row)
+    o = sheet(rows, material, round_=True, name=name)
+    if open_:
+        return o
+    top = steps[-1][1]
+    return edit(o, lambda bm: bmesh.ops.contextual_create(bm, geom=[e for e in bm.edges if e.is_boundary and all(abs(v.co.z-top) < 1e-7 for v in e.verts)]))
+
+
+def net(o, step, ways='XY'):
+    """Cut the faces of a shape along a grid. Shade changes only at points, so a large flat face needs some."""
+    def cuts(bm):
+        for way in ways:
+            axis = 'XYZ'.index(way)
+            normal = Vector([float(i == axis) for i in range(3)])
+            places = [v.co[axis] for v in bm.verts]
+            low, high = min(places), max(places)
+            n = max(1, round((high-low)/step))
+            for i in range(1, n):
+                bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=normal*(low+(high-low)*i/n), plane_no=normal, dist=1e-6)
+    return edit(o, cuts)
+
+
 def edit(o, change):
     """Work on the points and faces of a shape with bmesh."""
     bm = bmesh.new()

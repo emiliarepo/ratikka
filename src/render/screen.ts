@@ -163,7 +163,8 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
     row.version=versionOf(mesh)
     row.count=mesh instanceof T.InstancedMesh?mesh.count:0
     row.at.set(e)
-    row.x=NaN
+    // Without a box it is drawn. One number that is none would not do: the others still tell of the last shape.
+    row.x=row.z=NaN
     if(!shape||shape.isEmpty())return
     const {min,max}=shape,{geometry}=mesh,own=geometry.boundingSphere
     let x=(min.x+max.x)/2,y=(min.y+max.y)/2,z=(min.z+max.z)/2,u=max.x-x,v=max.y-y,w=max.z-z

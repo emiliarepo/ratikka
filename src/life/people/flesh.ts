@@ -1,5 +1,6 @@
 import {LightsNode,type Node,type NodeBuilder} from 'three/webgpu'
 import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalWorldGeometry,normalize,positionView,positionViewDirection,select,smoothstep,sqrt,varyingProperty,vec3} from 'three/tsl'
+import {personSun} from '../../render/people-sun.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
@@ -110,7 +111,15 @@ export class FleshLight extends ShapedSheen {
     // The local lamps already roll off together in lampPool. Applying
     // the sun curve to each of them too left the face dark at night.
     const lamp=portrait&&input.lightNode instanceof LightsNode
-    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close,this.of.warmth,this.of.hairLight)).toVar():direct
+    const incident=close&&!lamp?direct.mul(personSun(skin,direct.g)):direct
+    const pigment=skinRed(this.of.complexion,diffuseColor.r,this.of.bare)
+    const lightColor=portrait&&!lamp?incident.div(sunDivisor(skin,pigment,direct.g,close,this.of.warmth,this.of.hairLight)).toVar():direct
+    // In full sun keep the warmth of the sky bounce from doubling
+    // the red tint of the transmitted light on medium and dark skin.
+    if(close&&!lamp){
+      const sun=skin.mul(smoothstep(1,3,direct.g)).mul(smoothstep(.22,.48,pigment).oneMinus())
+      lightColor.mulAssign(vec3(-.134,.038,.135).mul(sun).add(1))
+    }
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.

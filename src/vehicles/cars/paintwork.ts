@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,distance,float,floor,fwidth,instanceColor,luminance,max,min,mix,normalGeometry,positionGeometry,positionLocal,property,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraPosition,distance,float,floor,fwidth,instanceColor,luminance,max,min,mix,normalGeometry,positionGeometry,positionLocal,positionWorld,property,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {dress} from '../../render/dress.js'
 import {both,bodyPaint,plainPaint,tintedGlass} from '../../render/rainlight/lacquer.js'
@@ -11,6 +11,7 @@ import {plateInk,registered} from './plates.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {keepTint} from '../../render/gpu/varyings.js'
 import {initialLevel} from '../../render/levels.js'
+import {cleared,fresh} from '../../render/winter-day.js'
 
 export const roofSnow=number()
 /** How wet the cars are, from 0 to 1. */
@@ -128,7 +129,9 @@ function lacquer(parked:boolean){
     film.assign(max(film,line))
     if(parked){
       // Snow settles on the upper pressings. The moving fleet keeps its cleared glass and roof.
-      const snow=roofSnow.mul(enamel).mul(smoothstep(.72,.96,spot.w.abs())).mul(smoothstep(.66,1.3,p.y))
+      // Close by on Ultra it lies on the car as a blanket of its own.
+      const flat=cleared?max(fresh,smoothstep(70,100,distance(positionWorld,cameraPosition))):1
+      const snow=roofSnow.mul(enamel).mul(smoothstep(.72,.96,spot.w.abs())).mul(smoothstep(.66,1.3,p.y)).mul(flat)
       c.assign(mix(c,vec3(.78,.83,.88),snow))
       film.assign(max(film,snow))
     }
