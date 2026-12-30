@@ -1,4 +1,6 @@
 import {retail} from './retail.js'
+import {looksOf} from './looks.js'
+import type {Look} from './looks.js'
 import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
@@ -107,9 +109,10 @@ export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:Stre
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */
-export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id,store}:StreetRow['shops'][number]):ShopLight[]{
+export function frontLights({wall:[x0,z0,x1,z1],shops}:StreetRow,shop:StreetRow['shops'][number]):ShopLight[]{
+  const {x,y,width,kind,id,store}=shop
   const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
-  const cool=eatery(kind)?.2:kind==='pharmacy'?1:number%5/5
+  const cool=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)?.cool??.4
   const shuts=eatery(kind)?.85:store&&kind==='supermarket'?.78:number*37%80/100
   const count=Math.max(1,Math.round(width/4)),part=width/count
   return Array.from({length:count},(_,i)=>{
