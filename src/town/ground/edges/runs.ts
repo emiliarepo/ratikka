@@ -24,6 +24,27 @@ export function kerbRuns(value:unknown):RunPoint[][]{
   return out
 }
 
+/** What wheels go on: carriageway, cycle track, tram bed, and those of setts, of asphalt and of slabs. */
+const WHEELS=new Set([7,8,13,22,24,25])
+/** The kerbs of the map that part a street from what lies beside it. Where the ground has an island wider than the register does, one of them ends up in the middle of its
+ * paving. The street already has a kerb at the edge of that paving, so a second one a metre behind it is left out. */
+export function standing({kerbRuns:value,ground,factor}:{kerbRuns?:unknown;ground:Uint8Array;factor:number}){
+  const n=factor*192+2,wheels=(x:number,z:number)=>WHEELS.has(ground[Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))])
+  return kerbRuns(value).filter(run=>{
+    let all=0,beside=0
+    for(let i=1;i<run.length;i++){
+      const [ax,az]=run[i-1],dx=run[i][0]-ax,dz=run[i][1]-az,long=Math.hypot(dx,dz)
+      for(let s=.25;s<long;s+=.5){
+        const x=ax+dx*s/long,z=az+dz*s/long
+        all++
+        if([.1,.4,.7].some(out=>wheels(x+dz/long*out,z-dx/long*out)))beside++
+      }
+    }
+    // A stub at the edge of a tile goes on in the next one.
+    return beside>all*.4||lengthOf(run)<1
+  })
+}
+
 /** The place on a run that is nearest to another: how far away, metres along the run, how high the stone is, which way the pavement lies, and whether the run goes on past it. */
 export function nearestOn(run:readonly RunPoint[],x:number,z:number){
   let best={away:Infinity,s:0,x:0,z:0,high:0,nx:0,nz:0,inside:false},length=0

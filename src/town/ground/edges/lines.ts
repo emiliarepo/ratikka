@@ -1,6 +1,6 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {decodeBase64} from './index.js'
-import {between,cornered,kerbRuns,lengthOf,nearestOn,type RunPoint} from './runs.js'
+import {between,cornered,lengthOf,nearestOn,standing,type RunPoint} from './runs.js'
 
 /** Texels in a metre of the picture of lines, and metres to either side of a line within which they know it. */
 export const LINE_SCALE=2,LINE_REACH=.9
@@ -12,6 +12,8 @@ export const NOTHING=0,LOWERED=1,RAISED=2,LEVEL=3,MAPPED=4
 export const RUN=32
 /** Metres that a kerb stands above the street, at most. */
 export const MOST=.11
+/** Metres behind the front of a stone of the map where the paving below it begins. The traced line may lie a little off, and no paving may show at the foot. */
+export const BELOW=.06
 
 const ROADS=new Set([7,22,25]),WALKS=new Set([6,10,11,12,23])
 const TRAMWAY=13,KERBSTONE=12,POND=31
@@ -352,7 +354,7 @@ export function trace(tile:LineTile):Traced {
     }
     return kind
   })
-  const surveyed=kerbRuns(tile.kerbRuns),runs=surveyed.map(run=>cornered(run,surveyed,0))
+  const surveyed=standing(tile),runs=surveyed.map(run=>cornered(run,surveyed,0))
   const highs:(Float32Array|undefined)[]=[]
   if(runs.length)for(const [i,line] of kerbs.entries()){
     const laid=onRuns(line,kinds[i],runs)

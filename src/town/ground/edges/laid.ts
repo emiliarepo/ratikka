@@ -1,15 +1,13 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cos,dot,float,floor,fract,ivec2,max,normalize,select,sin,smoothstep,uint,uvec4,vec2} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
-import {LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
+import {BELOW,LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
 import {verge} from './shader.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type Four=Node<'vec4'>
 
-/** Metres behind the front of a stone of the map where the paving below it begins. The traced line may lie a little off, and no paving may show at the foot. */
-const BELOW=.06
 /** How high a lowered stone stands, as a share of a full one. */
 const LOW=.18
 const CORNERS=[[0,0],[1,0],[0,1],[1,1]] as const

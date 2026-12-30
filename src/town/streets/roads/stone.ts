@@ -1,13 +1,13 @@
 import {BufferAttribute,BufferGeometry,Mesh} from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,cameraViewMatrix,dFdx,dFdy,diffuseColor,float,floor,length,min,mix,normalWorldGeometry,normalize,positionWorld,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
-import {lampLit,nightLight,sunWay} from '../../../render/lamplight.js'
+import {Fn,attribute,cameraViewMatrix,dFdx,dFdy,diffuseColor,float,floor,length,min,mix,normalWorldGeometry,normalize,positionWorld,property,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {lampLit,nightLight,sunOnGround,sunWay} from '../../../render/lamplight.js'
 import {lightFrom} from '../../../render/gpu/surroundings.js'
 import {grain} from '../../../render/gpu/grain.js'
 import {grit} from '../../../render/grit.js'
 import {SNOW,lying,surfaceWater} from '../../../render/materials.js'
 import type {Tile} from '../../ground/spatial.js'
-import {cornered,kerbRuns,lengthOf} from '../../ground/edges/runs.js'
+import {cornered,lengthOf,standing} from '../../ground/edges/runs.js'
 import {STONE,frontLean,frontSky,frontSun,stoneOf} from '../../ground/kerb.js'
 import {ground} from './record.js'
 
@@ -20,7 +20,7 @@ const ROUND=.024,SUNK=.02
  * same line. For each corner `stone` holds the metres along the row, from the front edge to the back
  * and below zero down the front, above the street, and to the nearest end. */
 export function stoneShape(tile:StoneTile){
-  const runs=kerbRuns(tile.kerbRuns)
+  const runs=standing(tile)
   if(!runs.length)return
   const position:number[]=[],normal:number[]=[],stone:number[]=[],index:number[]=[]
   for(const run of runs.map(own=>cornered(own,runs,STONE))){
@@ -63,17 +63,21 @@ function granite(){
   const crystals=texture(grit,p.mul(340/256)).rgb,clouds=texture(grit,p.mul(97/256)).rgb
   const {paint}=stoneOf({along:at.x,row:floor(place.x.add(place.z).div(256)),chance,ahead,behind:across.sub(STONE),pixel,end:at.w})
   const dry=paint({up,face,edge:across,speck,patina,crystals,clouds}).mul(surfaceWater.mul(-.28).add(1))
-  const n=normalWorldGeometry,front=smoothstep(.3,.7,n.y).oneMinus()
+  const n=normalWorldGeometry,front=smoothstep(.3,.7,n.y).oneMinus(),reached=property('float','kerbstoneReached')
   // The upright side has the same light as that of the painted stones.
   material=lampLit({vertexColors:false},({indirectDiffuse:sky})=>{
     const above=lightFrom(place,vec3(0,1,0)).toVar()
-    sky.assign(mix(sky,frontSky(sky,mix(sky,diffuseColor.rgb.mul(above.rgb),above.w),above.rgb),front))
+    sky.assign(mix(sky,frontSky(sky,{albedo:diffuseColor.rgb,above,sun:sunOnGround()??vec3(0),reached}),front))
   })
   material.colorNode=mix(dry,vec3(...SNOW),lying.mul(smoothstep(.3,.8,normalWorldGeometry.y)).mul(min(1,speck.mul(.6).add(.6))))
   material.roughnessNode=mix(.74,.3,surfaceWater)
   const night=nightLight()??float(0),sun=sunWay()
   material.normalNode=cameraViewMatrix.transformDirection(normalize(n.add(vec3(0,float(1).div(frontLean(night)),0).mul(n.y.clamp(0,1).oneMinus()))))
-  if(sun)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>shadow.mul(mix(1,frontSun(n.xz.negate(),sun,night),front))})
+  if(sun)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>Fn(()=>{
+    const free=shadow.toVar()
+    reached.assign(free.g)
+    return free.mul(mix(1,frontSun(n.xz.negate(),sun,night),front))
+  })()})
   return material
 }
 export function kerbstones(tile:StoneTile){

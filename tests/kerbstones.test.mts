@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {stoneShape} from '../web/town/streets/roads/stone.js'
 
 const N=194
-const tile=(kerbRuns:unknown)=>({x:0,z:0,h:new Int16Array(193**2).fill(300),dim:N,factor:1,ground:new Uint8Array(N*N),kerbRuns})
+const tile=(kerbRuns:unknown)=>({x:0,z:0,h:new Int16Array(193**2).fill(300),dim:N,factor:1,ground:new Uint8Array(N*N).fill(7,0,N*41).fill(6,N*41),kerbRuns})
 
 test('the stones of the map stand on the ground with their front on its line and the pavement behind',()=>{
   const shape=stoneShape(tile([[2000,4000,11,300,0,0,100,0,-10]]))
@@ -29,6 +29,14 @@ test('the stones of the map stand on the ground with their front on its line and
     const cross=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],out=cross.reduce((sum,v,k)=>sum+v*(normal.getComponent(a,k)+normal.getComponent(b,k)+normal.getComponent(c,k)),0)
     assert.ok(out>0,`triangle ${i/3} looks inwards`)
   }
+})
+
+test('a kerb in the middle of the paving is left out, for the street has one at its edge',()=>{
+  const run=[2000,4000,11,300,0,0],inside=[2000,4150,11,300,0,0],stub=[2000,4150,11,50,0,0]
+  const ends=(...runs:number[][])=>stoneShape(tile(runs))?.getAttribute('position').count
+  assert.equal(ends(run,inside),ends(run))
+  assert.equal(ends(inside),undefined)
+  assert.ok(ends(stub))
 })
 
 test('a tile without kerbs from the map has no stones',()=>{

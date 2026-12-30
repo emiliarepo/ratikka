@@ -92,6 +92,8 @@ export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
 export const nightLight=()=>daylight?.night
 /** The way to the sun. */
 export const sunWay=()=>daylight?.sunDir
+/** What the sun gives to level ground in the open. */
+export const sunOnGround=()=>daylight?.open.sub(daylight.shaded)
 /** For fittings of the street. */
 export const fitting=(light:Light)=>{
   addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)

@@ -1,6 +1,6 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import type {Lines} from './edges/laid.js'
-import {MOST} from './edges/lines.js'
+import {BELOW,MOST} from './edges/lines.js'
 import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,length,max,min,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {GREY,RED,SAWN} from './stones.js'
 
@@ -52,11 +52,15 @@ export function frontSun(way:V2,sun:V3,night:F){
 /** How bright the light from around is on the front, at least and at most, as a share of that on the top. A photograph has a darker front under every sky, but the grid
  * of bounced light is too coarse for a side 12 cm high: beside a sunlit street it found more light there than on the top. */
 const DIMMEST=.6,BRIGHTEST=.72
-/** The light from around on the front of a kerb, of which `above` is what comes to the top. It keeps the hue of the light on the `top`, so that both are sides of one
- * stone. In the shade of a clear day, where nearly all light is the blue of the sky, more of that comes in below, as on the asphalt. */
-export function frontSky(own:V3,top:V3,above:V3){
-  const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),blue=smoothstep(1.2,1.55,above.b.div(above.r.max(1e-4)))
-  return top.mul(bright(own).div(bright(top).max(1e-5)).clamp(DIMMEST,BRIGHTEST)).mul(mix(vec3(1),vec3(1.31,1.42,1.62),blue))
+/** What a sunlit street throws back at the front, as a share of the sun on the top. */
+const BACK=.13
+/** The light from around on the front of a kerb: `own` as the grid has it for that side, `above` what comes to the top and how far that is known. It keeps the hue of
+ * the top, so that both are sides of one stone. In the shade of a clear day, where nearly all light is the blue of the sky, more of that comes in below, as on the
+ * asphalt. Where the sun has `reached` the street, that lights a front which looks away from the sun, or it is a navy stripe beside a bright top. `sun` is what the sun
+ * gives to level ground. */
+export function frontSky(own:V3,{albedo,above,sun,reached}:{albedo:V3;above:V4;sun:V3;reached:F}){
+  const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),top=mix(own,albedo.mul(above.rgb),above.w),blue=smoothstep(1.2,1.38,above.b.div(above.r.max(1e-4))).mul(reached.oneMinus())
+  return top.mul(bright(own).div(bright(top).max(1e-5)).clamp(DIMMEST,BRIGHTEST)).mul(mix(vec3(1),vec3(1.31,1.47,1.62),blue)).add(albedo.mul(sun).mul(reached).mul(BACK))
 }
 /** One stone of a row, for the kerbs in the ground and those that the map brings as shapes. `along` is metres along the row, `behind` metres to the back of the stone and
  * `up` metres above the street. `edge` is metres from the front edge, below zero on the upright side. `ahead` and `pixel` are how far the next pixel is along the row and across it. */
@@ -152,7 +156,8 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
   If(near.not().and(mapped),()=>{
     // The stone is a shape of its own here. The street beside it has the same dirt and shade.
     const pixel=max(abs(dot(way,across)).add(abs(dot(way,down))),.0015).toVar()
-    away.assign(k0)
+    // As far as the street reaches below it, or a pale line shows between the stone and its shade.
+    away.assign(select(k0.lessThan(BELOW),k0.min(-.004),k0))
     shade.assign(shadow(tall,d=>d.div(pixel).add(.5).clamp(0,1)))
   })
   return {away,stone,face,shade,colour,lean,flush}

@@ -1,5 +1,5 @@
 import {GREY,SAWN} from '../../ground/stones.js'
-import {kerbRuns} from '../../ground/edges/runs.js'
+import {standing} from '../../ground/edges/runs.js'
 import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
@@ -262,7 +262,7 @@ const stones=[1,.94,1.08,.97].map(granite),edge=granite(1.14),back=granite(.75)
 function surveyedKerbs(tile:RoadTile,solid:Sink){
   // On Ultra they are stones with joints. See stone.ts.
   if(initialLevel.passes===3)return
-  for(const points of kerbRuns(tile.kerbRuns)){
+  for(const points of standing(tile)){
     let previous:Vertex[]|undefined
     for(const [i,[u,v,height]] of points.entries()){
       const a=points[i-1]??points[i],b=points[i+1]??points[i]
