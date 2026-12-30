@@ -81,7 +81,7 @@ const puddles=(size:F)=>Fn(()=>{
   for(const x of [0,1])for(const z of [0,1]){
     const cell=near.add(vec2(x,z)),lot=speck(cell).toVar(),middle=vec2(speck(cell.add(17)),speck(cell.add(43))).mul(.4).sub(.2).add(vec2(x,z))
     const far=fract(bent).sub(middle).toVar(),wide=size.mul(lot.mul(.45).add(.55)).mul(.78).toVar()
-    deep.addAssign(one.sub(dot(far,far).div(wide.mul(wide).max(1e-4))).max(0).pow(2).mul(step(.3,lot)))
+    deep.addAssign(one.sub(dot(far,far).div(wide.mul(wide).max(1e-4))).max(0).pow(2).mul(step(.45,lot)))
   }
   return deep
 })()
@@ -94,7 +94,9 @@ export const carriedIn=(door:F)=>Fn(()=>{
   const rain=smoothstep(.35,1,surfaceWater).mul(one.sub(lying)).toVar()
   // Rain drips off coats into a few large, round puddles, and the floor around them is damp for some centimetres.
   const deep=puddles(reach.mul(1.2).min(1)).toVar(),snowy=step(.02,lying)
-  const pool=max(smoothstep(.3,.33,deep),smoothstep(.02,.31,deep).mul(.36)).mul(step(.35,surfaceWater))
+  // Soles drag a thin film along on the way to the door.
+  const drag=smoothstep(.5,.8,grain(at.mul(vec2(2.3,21)).add(whose))).mul(smoothstep(.3,.6,grain(at.mul(vec2(3.1,4.3)).add(whose)))).mul(reach).mul(.42)
+  const pool=max(max(smoothstep(.3,.33,deep),smoothstep(.02,.31,deep).mul(.36)),drag).mul(rain)
   const water=max(mix(pool,smoothstep(edge,edge.add(lying.mul(.03).add(.015)),shape),snowy).mul(step(.02,wet)),prints(door,rain)).toVar()
   const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
   // Slush falls off the shoes in crumbs, and half of it has melted.
