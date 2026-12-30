@@ -22,7 +22,7 @@ type Goal=readonly [number,number,number]
 
 /** Matrices of the last person that was posed, for things they wear or hold. */
 /** The weather as one person feels it, each from 0 to 1: cold, rain on the head, and how far an umbrella is open. */
-export interface Air {cold:number;wet:number;umbrella:number}
+export interface Air {cold:number;wet:number;umbrella:number;stop?:'folded'|'raised'}
 const mild:Air={cold:0,wet:0,umbrella:0}
 
 type Palm=[right:number,up:number,back:number]
@@ -405,7 +405,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       curl=actor.routine||actor.dog?1.35:.5;share=reach
     }
     else if(s===1&&air.umbrella){
-      goal=[.185*h,(hipY+.305)*h,-.19*h];curl=1.3;palm=.1;elbowOut=.3;share=ease(air.umbrella*2)
+      goal=air.stop==='folded'?[.254*h,(hipY+.025)*h,-.145*h]:[.185*h,(hipY+.305)*h,-.19*h]
+      curl=1.3;palm=.1;elbowOut=.3;share=ease(air.umbrella*2)
       stance.umbrella=goal
     }
     else if(aid==='pram'){

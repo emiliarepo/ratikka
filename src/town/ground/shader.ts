@@ -779,7 +779,7 @@ export function createGround(u:GroundUniforms){
         const litter=chance(floor(p.mul(6)))
         const leaf=length(vec2(chip.x.add(chip.y.mul(.43)),chip.y.mul(1.7))).sub(.31)
         const visibility=one.sub(smoothstep(.012,.049,width))
-        const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility)
+        const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility).mul(autumn)
         albedo.mulAssign(one.sub(dust.mul(.59)))
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })

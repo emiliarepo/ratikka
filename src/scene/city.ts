@@ -1,6 +1,6 @@
 import {updateParking} from '../town/ground/solids.js'
 import {overlooked,type Level} from '../render/levels.js'
-import {hydrate} from '../town/ground/spatial.js'
+import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -517,7 +517,7 @@ export class CityView {
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
-      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y))
+      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets))
@@ -857,10 +857,14 @@ export class CityView {
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
-    if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
+    if(blended&&tall.length){
+      groups.push(this.flora.makeTile(tall,0,true))
+      const feet=this.flora.feet?.makeTile(tile,tall)
+      if(feet)groups.push(feet)
+    }
     if(level<2){
       const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z])=>surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups

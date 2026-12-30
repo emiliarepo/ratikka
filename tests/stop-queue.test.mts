@@ -5,14 +5,42 @@ import {createExchange,x54} from '../web/life/walkers/exchange.js'
 import {bodySections} from '../web/travel/duties.js'
 import {Route} from '../web/core/route.js'
 
-test('people who wait walk to the doors of a tram that has stopped, and nobody jumps',()=>{
-  const platform:Platform={track:'4-0',code:'stop',side:1,width:3.6,start:45,end:95,s:70,
+function stop(width:number,code:string,random:(n:number)=>number){
+  const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:70,
     points:Array.from({length:17},(_,i)=>[45+i*50/16,10,0,1,0])}
   const ground=new Ground({cells:[]},{bridges:[],platforms:[platform]})
-  const route=new Route('4-0',{length:240,first:0,last:240,line:'4',stops:[{s:70,side:1,code:'stop'}],
+  const route=new Route('4-0',{length:240,first:0,last:240,line:'4',stops:[{s:70,side:1,code}],
     points:Array.from({length:241},(_,x)=>[x,10,0]),speed:Array(241).fill(25)})
-  let lot=1
-  const exchange=createExchange({'4-0':route},[platform],ground,n=>{lot=Math.imul(n^(n>>>15),0x846ca68b);return ((lot^(lot>>>16))>>>0)/2**32})
+  const exchange=createExchange({'4-0':route},[platform],ground,random)
+  return {exchange,route}
+}
+
+test('rain sends a waiting passenger under the roof, clear of the bench and the ends of the glass',()=>{
+  for(const [width,code] of [[2.45,'stop'],[3.6,'stop'],[5,'H0872']] as const){
+    const {exchange,route}=stop(width,code,()=>.5)
+    for(const rain of [false,true]){
+      exchange.reset()
+      exchange.begin(route.pose(70),1,x54,undefined,rain)
+      let total=0,under=0
+      exchange.platform((_id,p,_yaw,_speed,_aboard,_hand,_grip,_sill,_wheels,_watch,covered)=>{
+        total++
+        const x=Math.abs(p.x-70),depth=p.z-1.35
+        if(covered){
+          under++
+          assert.ok(x<3.6&&depth>(width===5?2:1.53)&&depth<width-1.1)
+        }else if(width>3)assert.ok(x>4.5||depth<1.53)
+      },0)
+      assert.equal(total,5)
+      assert.equal(under,rain&&width>3?1:0)
+    }
+  }
+})
+
+test('people who wait walk to the doors of a tram that has stopped, and nobody jumps',()=>{
+  const {exchange,route}=stop(3.6,'stop',n=>{
+    const lot=Math.imul(n^(n>>>15),0x846ca68b)
+    return ((lot^(lot>>>16))>>>0)/2**32
+  })
   const focus=route.pose(70),dt=1/30
   interface Seen {x:number;z:number;speed:number}
   function step(tram:boolean){

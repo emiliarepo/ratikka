@@ -199,7 +199,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
     const seam=Math.abs(Math.sin(a)),turn=near?.19*seam**4:0
-    const wrinkle=gather?gather(a,y)*8:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
+    const wrinkle=gather?gather(a,y)*17:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
     return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }
@@ -928,7 +928,10 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
       // Flat on the cloth, across the way it runs. On the shoulder the cloth faces up.
       const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*(out+(pack?.38*up:0)),nz=-Math.cos(fine[i][0])*out
-      const ux=dy*nz-dz*up,uy=dz*nx-dx*nz,uz=dx*up-dy*nx,l=wide/(Math.hypot(ux,uy,uz)||1),skin=ends?rigid:skinAt(0,Math.min(y,.4))
+      // A narrow belt runs up from the base of the pack. Only the
+      // part bearing on the chest and shoulder is padded.
+      const width=pack?wide*(.55+.45*ease((y-.17)/.068)):wide
+      const ux=dy*nz-dz*up,uy=dz*nx-dx*nz,uz=dx*up-dy*nx,l=width/(Math.hypot(ux,uy,uz)||1),skin=ends?rigid:skinAt(0,Math.min(y,.4))
       // The edges go down into the cloth.
       return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):y>.214&&y<.244?shade(strapInk,.35):strapInk,skin))
     })
@@ -954,9 +957,9 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       clay.sheet([...hoop].reverse(),false)
     }
     if(detail)for(const side of [-1,1]){
-      const under=sculpted?[[2.6,.128],[2.12,.154],[1.55,.175],[1.04,.19],[.71,.211]]:[[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16]]
+      const under=sculpted?[[2.6,.081],[2.12,.106],[1.55,.133],[1.04,.16],[.75,.199]]:[[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16]]
       const path=[...under,[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]]
-      strap(path.map(([a,y])=>[side*a,y]),.019,sculpted?[[side*.099,TORSO+.126,z-.018],[side*.071,TORSO+.384,z-.028]]:undefined)
+      strap(path.map(([a,y])=>[side*a,y]),.019,sculpted?[[side*.099,TORSO+.081,z-.018],[side*.071,TORSO+.384,z-.028]]:undefined)
     }
   }else if(bag==='tote'){
     const x=trunk(look,Math.PI/2,.1,cut.ease)[0]+.06
