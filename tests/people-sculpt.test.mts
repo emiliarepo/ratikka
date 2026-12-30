@@ -312,6 +312,19 @@ test('tied hair clears the neck and separates into fine ends below the tie',()=>
   }
 })
 
+test('tied hair covers the round back of a child’s head down to the nape on both sides of the parting',()=>{
+  for(const id of [600001,57]){
+    const look=lookOf(id,'summer',{proportions:true})
+    for(const hair of ['pigtails','ponytail','bun'] as const){
+      const first=firstMaterial(sculpt(model,{...look,hair,hat:'none'},true)!)
+      for(const h of [.098,.115,.135,.15])for(const x of [-.045,-.024,-.004,0,.004,.024,.045]){
+        const at=new Vector3(x*look.head,headPivot[1]+h*look.head,.4)
+        assert.equal(first(new Ray(at,new Vector3(0,0,-1)),true),stuffs.hair,`${hair} at ${x},${h} on ${id}`)
+      }
+    }
+  }
+})
+
 test('the last panel of a ponytail carries the same fine grain as the others',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['ponytail','pigtails'] as const){
