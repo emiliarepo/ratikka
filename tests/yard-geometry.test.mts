@@ -21,7 +21,13 @@ test('yard keeps rail, platform, sleeper and catenary geometry with original tex
   assert.ok(yard && typeof yard==='object' && 'group' in yard && yard.group instanceof Group)
   assert.ok('dispose' in yard && typeof yard.dispose==='function')
   assert.ok(overhead && typeof overhead==='object' && 'mesh' in overhead && 'bases' in overhead)
-  const actual=[...yard.group.children,overhead.mesh].map(mesh=>{
+  // The sleepers come in rows, so that only those in view are drawn. All together they lie where they always did.
+  const rows=yard.group.children.filter(o=>o instanceof InstancedMesh),places=rows.flatMap(({count,instanceMatrix:{array}})=>
+    Array.from({length:count},(_,i)=>[...array.slice(i*16,i*16+16)].join())).sort()
+  assert.equal(places.length,387)
+  assert.equal(createHash('sha256').update(places.join('|')).digest('hex'),'fbbf411d84a08c41305e12474752aa27e5a1b887880466c8c3b2801272a7f4da')
+  assert.ok(rows.length>1&&rows.every(({userData})=>userData.still===true))
+  const actual=[...yard.group.children.filter(o=>!(o instanceof InstancedMesh)),overhead.mesh].map(mesh=>{
     assert.ok(mesh instanceof Mesh)
     const geometry:unknown=mesh.geometry,material:unknown=mesh.material
     assert.ok(geometry instanceof BufferGeometry && material instanceof Material)
@@ -31,7 +37,6 @@ test('yard keeps rail, platform, sleeper and catenary geometry with original tex
       hash.update(JSON.stringify([name,attr.itemSize,attr.count])).update(bytes(attr.array))
     }
     if(geometry.index)hash.update(bytes(geometry.index.array))
-    if(mesh instanceof InstancedMesh)hash.update(bytes(mesh.instanceMatrix.array))
     if('map' in material && material.map instanceof DataTexture){
       const image:unknown=material.map.image
       assert.ok(image && typeof image==='object' && 'data' in image && ArrayBuffer.isView(image.data))
@@ -39,9 +44,8 @@ test('yard keeps rail, platform, sleeper and catenary geometry with original tex
     }
     return [hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type]
   })
-  // Yard buffers including the new rail profile, instancing matrices and texture pixels.
+  // Yard buffers including the new rail profile and texture pixels.
   assert.deepEqual(actual,[
-    ['744212d5cda2f3e8b50166e7d1f938093756407e5164a8b6b77fc362df8a24e8',false,true,'MeshLambertMaterial'],
     ['b6a976108ed45245d92478dd9f1eb4996482c3c889c418d29376b1cd40277ed7',false,true,'MeshPhongMaterial'],
     ['bc692cf4c7c5b0aedbcd2edacc507c5b31f616d2f90d2049e71656c3f52cea26',false,true,'MeshPhongMaterial'],
     ['991b95518e856ad958a54d24332e1780afd776a6a49ce07f4a1e9d8b7824611f',false,true,'MeshPhongMaterial'],
