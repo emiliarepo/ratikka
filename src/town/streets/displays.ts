@@ -110,6 +110,8 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 /** What the shader does with a point: dyed cloth, thin leaves, lime on clay, the grain of wood, the skin of fruit, earth, zinc or chipped paint. */
 const PLAIN=0,CLOTH=1,LEAF=2,CLAY=3,WOOD=4,FRUIT=5,EARTH=6,ZINC=7,PAINT=8
+/** Added to that number where the point takes the colour of its piece. Stems and hearts of flowers keep their own. */
+const DYED=128
 interface Finish {color:number;shine:number;kind?:number;metal?:number;dyed?:true}
 const leaf=(color:number,dyed?:true):Finish=>({color,shine:.35,kind:LEAF,dyed}),fruit=(color:number):Finish=>({color,shine:.62,kind:FRUIT})
 const finishes:Readonly<Record<string,Finish>>={
@@ -127,7 +129,7 @@ const finishes:Readonly<Record<string,Finish>>={
 const ink=attribute<'vec4'>('ink','vec4'),make=attribute<'vec4'>('make','vec4'),dye=attribute<'vec4'>('dye','vec4')
 
 function finished({t}:Pick<SkyUniforms,'t'>){
-  const p=positionGeometry,shine=make.x,metal=make.y,wear=make.z,open=ink.w,kind=make.w.mul(255/16).round().toVar(),chance=dye.w
+  const p=positionGeometry,shine=make.x,metal=make.y,wear=make.z,open=ink.w,code=make.w.mul(255).round().toVar(),dyed=step(DYED-.5,code).toVar(),kind=code.sub(dyed.mul(DYED)).toVar(),chance=dye.w
   const is=(k:number)=>abs(kind.sub(k)).lessThan(.5),when=(k:number)=>select(is(k),float(1),float(0)) as F
   const near=smoothstep(4,11,positionWorld.distance(cameraPosition)).oneMinus().toVar()
   const seat=p.add(vec3(chance.mul(37),chance.mul(11),chance.mul(23))).toVar()
@@ -137,8 +139,8 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   const striped=step(.8,fract(chance.mul(7.3))).mul(cloth),band=smoothstep(.42,.5,abs(fract(p.y.mul(26)).sub(.5)).mul(2).oneMinus()).mul(striped)
   const weave=sin(p.y.mul(2600)).mul(sin(p.z.add(p.x).mul(2600))).mul(near).mul(.05)
   const grain=mx_noise_float(seat.mul(vec3(7,230,7))).mul(.5).add(mx_noise_float(seat.mul(vec3(3,60,3))).mul(.5)).toVar()
-  const base=ink.rgb.pow(2.2).mul(dye.rgb).toVar()
-  const dyed=mix(base,mix(vec3(.78,.76,.7),vec3(.03,.035,.06),step(.25,base.g)),band).mul(weave.add(blotch.mul(.05)).add(1))
+  const base=ink.rgb.pow(2.2).mul(mix(vec3(1),dye.rgb,dyed)).toVar()
+  const woven=mix(base,mix(vec3(.78,.76,.7),vec3(.03,.035,.06),step(.25,base.g)),band).mul(weave.add(blotch.mul(.05)).add(1))
   // Water that seeps through the pot leaves lime behind, most of it below the rim and at the foot.
   const lime=smoothstep(.02,.5,blotch.add(mx_noise_float(seat.mul(vec3(60,16,60))).mul(.5)).add(smoothstep(.12,0,p.y).mul(.5)).add(smoothstep(.2,.27,p.y).mul(.22))).mul(clay).toVar()
   const chipped=smoothstep(.55,.78,wear.add(blotch.mul(.45)).add(fine.mul(.3))).mul(paint).toVar()
@@ -146,7 +148,7 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   const spangle=mx_noise_float(seat.mul(70)).mul(when(ZINC))
   const crumbs=mx_noise_float(seat.mul(130)).mul(when(EARTH))
   const rust=mix(vec3(.23,.1,.045),vec3(.32,.32,.31),smoothstep(-.2,.3,fine.add(blotch)))
-  let colour=mix(base,dyed,cloth).mul(grain.mul(wood).mul(.42).add(spangle.mul(.35)).add(crumbs.mul(.55)).add(skin.mul(.32)).add(1)).mul(blotch.mul(thin).mul(.3).add(1)) as V3
+  let colour=mix(base,woven,cloth).mul(grain.mul(wood).mul(.42).add(spangle.mul(.35)).add(crumbs.mul(.55)).add(skin.mul(.32)).add(1)).mul(blotch.mul(thin).mul(.3).add(1)) as V3
   colour=mix(mix(colour,vec3(.62,.58,.52),lime.mul(.62)),rust,chipped) as V3
   const up=normalWorldGeometry.y,wet=carRain.mul(cloth.mul(.5).add(.5)).toVar()
   const snow=smoothstep(.55,.85,up.add(blotch.mul(.2))).mul(smoothstep(.4,.75,open)).mul(roofSnow).toVar()
@@ -174,9 +176,9 @@ function finished({t}:Pick<SkyUniforms,'t'>){
 export function shapeOf(shape:Shape,materials:readonly string[],text?:string):BufferGeometry{
   const from=text?written(shape,text):shape,count=from.open.length,inks=new Uint8Array(4*count),makes=new Uint8Array(4*count)
   for(let i=0;i<count;i++){
-    const name=from.material[i]===INK?'ink':materials[from.material[i]],{color,shine,metal=0,kind=PLAIN}=finishes[name]
+    const name=from.material[i]===INK?'ink':materials[from.material[i]],{color,shine,metal=0,kind=PLAIN,dyed=false}=finishes[name]
     inks.set([color>>16,color>>8&255,color&255,from.open[i]],4*i)
-    makes.set([255*shine,255*metal,from.wear[i],kind*16],4*i)
+    makes.set([255*shine,255*metal,from.wear[i],kind+(dyed?DYED:0)],4*i)
   }
   const geometry=geometryOf(from)
   geometry.deleteAttribute('baked')
