@@ -8,7 +8,7 @@ import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
 import {SHADES,away as gapTo,behind,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
-import {EVEN,HEAD,POWER,alongNode,over,road,softPool,streetPool} from './street-pool.js'
+import {EVEN,HEAD,POWER,over,road,roadLight,softPool,streetPool} from './street-pool.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -163,7 +163,7 @@ export class Lamplight {
   readonly car=four()
   readonly way=four()
   /** The street lamps beyond those. */
-  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS):new FarLamps(over(POWER,HEAD,EVEN))
+  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.4,.8,lines)):new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
@@ -412,12 +412,16 @@ export class Lamplight {
                 if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
-              if(initialLevel.passes===3)If(light.w.lessThan(0),()=>{
-                const far=float(2).sub(left)
-                shape.mulAssign(far.mul(far).mul(mix(1,alongNode(l.y),smoothstep(.3,.9,dot(normalView,up)))))
+              const gloss=initialLevel.passes===3?float(1).toVar():null
+              if(gloss)If(light.w.lessThan(0),()=>{
+                const {wall,all}=roadLight({up:l.y,left,d,reach,flat:smoothstep(.3,.9,dot(normalView,up))}),given=all.toVar()
+                shape.mulAssign(given)
+                // Light that comes in this low would make dry asphalt shine like a wet one.
+                gloss.assign(wall.div(max(given,.0001)))
               })
               const oldShine=shine.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              if(gloss)shine.assign(mix(oldShine,shine,gloss))
               // Dipped beams meet wet stone at grazing incidence. A point
               // source would leave an unbounded white patch on polished slabs.
               If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{

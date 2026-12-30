@@ -116,7 +116,8 @@ export class FarLamps {
   /** The streets around the eye, `texel` metres to a texel, and those out to the horizon, 16 m to a texel. */
   readonly near:LampMap
   readonly wide:LampMap
-  constructor(shape:Shape,texel=4,span:Span=reach=>reach,private readonly stronger=STRONGER){
+  /** `wall` is how much of the light on the road beside it a wall gets, for how far pools have flowed together. */
+  constructor(shape:Shape,texel=4,span:Span=reach=>reach,private readonly stronger=STRONGER,private readonly wall:(lines:F)=>F|number=()=>.8){
     this.near=new LampMap(texel,shape,span)
     this.wide=new LampMap(16,broad(shape,span),reach=>Math.max(span(reach),16*SPREAD),this.near)
   }
@@ -136,7 +137,7 @@ export class FarLamps {
         })
         // Roofs stay dark above the lamps, and walls a little higher.
         const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
-        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(.8,1,flat)))
+        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(this.wall(lines),1,flat)))
       })
     })
   }

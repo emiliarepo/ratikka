@@ -11,7 +11,7 @@ import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
-import {along,alongNode,over,road,softPool,streetPool} from '../web/render/gpu/street-pool.js'
+import {along,over,road,roadLight,softPool,streetPool} from '../web/render/gpu/street-pool.js'
 import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
@@ -301,8 +301,14 @@ test('on Ultra a row of street lamps lights the whole road, and none glares belo
   assert.equal(road(high,40,15),0)
   // A small lamp on a wall stays a small lamp.
   assert.ok(softPool(12*streetPool.reach,70)[1]<70*.5)
-  // The shader and the map of far streets throw it the same way.
-  for(const up of [0,.1,.3,.45,.7,1])assert.ok(Math.abs(valueOf(alongNode(float(up)))[0]-along(up))<1e-6)
+  // The shader throws as much of it along the road as the map of far streets, and gives a wall no more than its short pool did.
+  const [reach]=softPool(15*streetPool.reach,1)
+  for(const far of [2,6,10,15,20,30]){
+    const d=high*high+far*far,up=high/Math.sqrt(d),left=1-d/(reach*reach),short=Math.max(0,1-d/(15*streetPool.reach+12)**2)
+    const at=(flat:number)=>valueOf(roadLight({up:float(up),left:float(left),d:float(d),reach:float(reach),flat:float(flat)}).all)[0]*left*left
+    assert.ok(Math.abs(at(1)-(1-(1-left)**2)**2*along(up))<1e-5,`the road ${far} m away`)
+    assert.ok(Math.abs(at(0)-1.25*short*short)<1e-5,`a wall ${far} m away`)
+  }
 })
 
 test('temporal edges read the last frame and discard it on reset or resize',async()=>{
