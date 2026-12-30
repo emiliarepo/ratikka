@@ -17,7 +17,7 @@ export const LARGE=[.125,.19] as const,SMALL=[.1,.1] as const
  * as its white houses, and brown. */
 export const GREY=[.073,.063,.054] as const,RED=[.097,.0655,.0515] as const,YELLOW=[.096,.075,.051] as const
 /** How much brighter the same stone is where it was sawn: kerbs and the edges of platforms. */
-export const SAWN=1.7
+export const SAWN=2
 /** What fills the joints nearly to the top: sand, and the dirt that makes it dark. */
 export const SAND=[.078,.061,.044] as const,DIRT=[.037,.03,.0225] as const
 /** Metres of a joint between two setts, where they stand closest and where they stand widest. */
