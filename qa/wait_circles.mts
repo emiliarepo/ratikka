@@ -140,16 +140,16 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     const focus=game.pose
     const rows=traffic.visible(game.clock,focus)
-    const scene=key==='9-1'&&game.clock>59000?[61615,1597985093,1814583494,12000008]:undefined
-    if(scene&&game.clock>=scene[0]-130&&game.clock<=scene[0]+110){
+    const scene=key==='6-1'?(wanted<28000?[28793,1499123138,12000027,12000003,12000005]:[30611,1604515624,12000027,12000003,12000006]):undefined
+    if(scene&&game.clock>=scene[0]-80&&game.clock<=scene[0]+100){
       const f=traffic.flow,c=f.cars,drivers:Int32Array=f['id']
-      const us=Array.from(drivers).filter((id,j)=>c.link[j]>=0&&(scene.includes(id)||f['owner'][c.link[j]]===16228||f['owner'][c.link[j]]===126528)).map(id=>{
+      const us=Array.from(drivers).filter((id,j)=>c.link[j]>=0&&(scene.includes(id))).map(id=>{
         const j=drivers.findIndex((a,k)=>a===id&&c.link[k]>=0)
         if(j<0)return null
         const k=c.link[j],pos=f['placed'](j)
-        return [id,k,f['owner'][k],f['source'][k]>=0?f['owner'][f['source'][k]]:-1,c.s[j],c.v[j],...pos,f['pick'][j],f.riderAhead(id),f.delays?.get(id)?.why,f['held'][j],f['plans'].get(j)?.start,f['plans'].get(j)?.turns,f['barred'][j],f.delays?.get(id)?.by,c.half[j],f['turns'][k]?.map((t:number)=>[t,f['owner'][f['goal'][t]]])]
+        return [id,k,f['owner'][k],f['source'][k]>=0?f['owner'][f['source'][k]]:-1,c.s[j],c.v[j],...pos,f['pick'][j],f.riderAhead(id),f.delays?.get(id)?.why,f['held'][j],f['plans'].get(j)?.start,f['plans'].get(j)?.turns,f['barred'][j],f.delays?.get(id)?.by,c.half[j],f['turns'][k]?.map((t:number)=>[t,f['owner'][f['goal'][t]]]),f.through(id),f['blockedByOwnQueue'].has(j),f.links.length[k],f['bodies'].filter((o:{cycle?:boolean;id?:number})=>o.cycle&&o.id!==undefined&&scene.includes(o.id))]
       })
-      const riders=traffic.cycles?.inspect(focus,2000).filter((a:{id:number;x:number;z:number})=>scene.includes(a.id)||Math.hypot(a.x+823,a.z-262)<45)
+      const riders=traffic.cycles?.inspect(focus,2000).filter((a:{id:number;x:number;z:number})=>scene.includes(a.id)||Math.hypot(a.x+564,a.z-1343)<45)
       console.log('  STEP',key,JSON.stringify([game.clock,us,riders]))
     }
     for(const rider of rows){
