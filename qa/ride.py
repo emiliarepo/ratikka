@@ -59,6 +59,8 @@ RIDES = {
     'midnight-crown': drive('12-1', 3300, 46/3600, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
     'midnight-street': walk([93.6, -220.2], [182, -328.4], EVE, 'clear', 'winter', 20, midnight=True, up=.27),
+    # On foot among the people on the square by the station, through the end of the minute.
+    'midnight-people': walk([-284, -84], [-330, -101], 38/3600, 'clear', 'winter', 30, midnight=True, up=.2),
     # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.
     'midnight-bell': drive('12-1', 3380, 23.9955, 'clear', 'winter', seconds=45, speed=9, midnight=True, bell=25),
     'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
