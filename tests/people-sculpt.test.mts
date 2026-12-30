@@ -394,6 +394,20 @@ test('hair leaves room for a school bag on both a heavy coat and a light outfit 
   }
 })
 
+test('the rim and inner fold of each ear stand out in the shade of a window',()=>{
+  const head=model.get('head')!
+  for(const id of [600001,64755,37]){
+    const look=lookOf(id,'summer',{proportions:true,stage:id===600001?'child':undefined})
+    const {color}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const start=head.groups.find(g=>g.name==='ear '+side)!.start
+      const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
+      // Follow a cross-section at mid-height from the helix into the bowl.
+      assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
+  }
+})
+
 test('the ear rim clears the cheek on both sides, and short hair meets a child’s nape',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144,37]){
