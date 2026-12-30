@@ -5,12 +5,14 @@ import {initialLevel} from '../../render/levels.js'
 import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {register} from '../../vehicles/cars/plates.js'
-import {paintwork,windscreen} from '../../vehicles/cars/paintwork.js'
+import {blanket,blanketSnow} from '../../vehicles/cars/blanket.js'
+import {paintwork,roofSnow,windscreen} from '../../vehicles/cars/paintwork.js'
+import {cleared} from '../../render/winter-day.js'
 import {localSurface,type Tile} from '../ground/spatial.js'
 
 // Cars that stand at the kerb all day. The yaw of the city data points along the street.
-const kit:{round:T.BufferGeometry[];light:T.BufferGeometry[];panes:T.BufferGeometry[]}={round:[],light:[],panes:[]}
-let windows:ReturnType<typeof windscreen>|undefined
+const kit:{round:T.BufferGeometry[];light:T.BufferGeometry[];panes:T.BufferGeometry[];snow:T.BufferGeometry[]}={round:[],light:[],panes:[],snow:[]}
+let windows:ReturnType<typeof windscreen>|undefined,snow:ReturnType<typeof blanketSnow>|undefined
 const hash=(id:string|number)=>{
   let h=0
   for(const c of String(id))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
@@ -91,7 +93,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     panes.boundingSphere=round.boundingSphere
     for(let i=0;i<cars.length;i++)panes.setColorAt(i,ink.set(0x20303a))
     round.add(panes)
-    return {cars,round,panes,
+    return {shape,cars,round,panes,snow:undefined as T.InstancedMesh|undefined,
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
   }))
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
@@ -101,25 +103,47 @@ export function parkedCars(tile:Tile,shade?:Batch){
     mesh.instanceMatrix.needsUpdate=true
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
+  /** The snow of winter follows the bodies nearby. Far ones are only white on top. */
+  function snowed(){
+    const lies=cleared&&roofSnow.value>0
+    for(const kind of kinds){
+      const {round,shape}=kind
+      if(lies&&!kind.snow){
+        const mesh=kind.snow=new T.InstancedMesh(kit.snow[shape]??=blanket(coachworks[shape]),snow??=blanketSnow(),PLACES)
+        mesh.name='snow on parked cars'
+        mesh.instanceMatrix=round.instanceMatrix
+        mesh.instanceColor=round.instanceColor
+        mesh.boundingSphere=round.boundingSphere
+        mesh.receiveShadow=true
+        round.add(mesh)
+      }
+      if(kind.snow){
+        kind.snow.visible=lies
+        kind.snow.count=round.count
+      }
+    }
+  }
   let from:{x:number;z:number}|undefined,waiting=false
   /** Give the cars near a viewer their round bodies. They stay as they are until `able` says that the others can be drawn. */
   function approach(x:number,z:number,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
     const close=closeTo()
+    snowed()
     if(from&&!waiting&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
     waiting=false
-    for(const {cars,round,panes,light} of kinds){
+    for(const {cars,round,panes,light,snow} of kinds){
       const now=cars.map(car=>Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)),turned=cars.filter((car,i)=>car.near!==now[i])
       if(!turned.length&&!first)continue
-      if(turned.some(car=>car.near)&&!able([light])||turned.some(car=>!car.near)&&!able([round,panes])){waiting=true;continue}
+      if(turned.some(car=>car.near)&&!able([light])||turned.some(car=>!car.near)&&!able(snow?.visible?[round,panes,snow]:[round,panes])){waiting=true;continue}
       cars.forEach((car,i)=>{car.near=now[i]})
       fill(round,cars.filter(c=>c.near))
       panes.count=round.count
+      if(snow)snow.count=round.count
       fill(light,cars.filter(c=>!c.near))
     }
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
+  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light,snow} of kinds){round.dispose();panes.dispose();light.dispose();snow?.dispose()}}})
 }

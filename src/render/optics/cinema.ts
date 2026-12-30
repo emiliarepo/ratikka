@@ -32,8 +32,8 @@ const SHUTTER=1/160
  * bars of a railing become a veil. Drawn sharp in every picture they would flash. */
 const GLANCE=1/60
 export const TRAM_SIDE=1.33
-/** Metres from the middle of a windscreen to the hubs of its two wipers. Close enough, their blades meet and leave no strip between them. */
-export const hubs=()=>initialLevel.compact?.547:.466
+/** Metres from the middle of a windscreen to the hubs of its two wipers. Close enough, the rubber of their blades meets and leaves no strip between them. */
+export const hubs=()=>initialLevel.compact?.547:.457
 /** What the camera and the glass around it tell the last pass. */
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),

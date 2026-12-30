@@ -109,6 +109,13 @@ test('hidden things come back for the shadows and as soon as they move into view
   assert.equal(listed(),true,'a house still waiting for its shader hides nothing')
   ready=true
   assert.equal(listed(),false)
+  tram.geometry=new T.BoxGeometry(2,2,2)
+  tram.position.z=-12
+  assert.equal(listed(),true,'a new shape has no box yet, and its old place says nothing')
+  assert.equal(listed(),true)
+  tram.geometry.computeBoundingBox()
+  tram.position.z=-60
+  assert.equal(listed(),false)
   house.visible=false
   assert.equal(listed(),true,'a house that is not drawn hides nothing')
   house.visible=true

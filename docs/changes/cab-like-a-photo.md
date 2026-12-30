@@ -1,0 +1,3 @@
+On Ultra, the desk of the articulated trams looks like a real one: one grey moulded hood with joints and screws, rows of small lit keys, toggles and ringed buttons, and screens that lie deep behind glass with finger marks and the light of the windows on it.
+The screens of the articulated trams also show small signal lamps and the cameras over the doors. The driver sits a little lower and closer, so more of the desk is in the picture.
+In every cab, the driver’s fingers now close around the lever. The hands have the skin of the people in the street, and on Ultra joints, veins and tendons and a sleeve with folds, a seam and buttons.
