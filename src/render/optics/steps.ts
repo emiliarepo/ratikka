@@ -429,9 +429,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const n=normal.mul(inverseSqrt(max(dot(normal,normal),1e-18))).toVar()
     return {n,facing:sunFacing(dot(n,u.sunEye).toVar(),close).toVar()}
   }
+  /** The share of `light` that a rough surface mirrors from the sky. A road seen along its length sends back as much sky as sun,
+   * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
+  const mirrors=(p:V3,z:F,n:V3,light:V3)=>{
+    const steep=max(0,dot(n,p).negate().div(max(z,.01))),back=one.sub(steep).pow(5).mul(.96).add(.04)
+    return min(.85,back.mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
+  }
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
-  const sunShare=Fn(([p,z,at]:[V3,F,V2])=>{
+  const sunShare=Fn(([p,z,at,light]:[V3,F,V2,V3])=>{
     const {n,facing}=receiver(p,z,at),free=float(1).toVar(),sea=onSea(p,z,.25)
     If(facing.greaterThan(0),()=>{
       const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
@@ -442,7 +448,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       })
     })
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
-    return select(sea,.15,luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus())
+    const share=luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus()
+    return select(sea,.15,initialLevel.compact?share:share.mul(one.sub(mirrors(p,z,n,light))))
   })
   // The last picture in one pass, or in two around the pass that rebuilds the picture over time: `light` is what reaches the
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
@@ -509,7 +516,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
     If(initialLevel.compact?far:far.and(seated.not()),()=>{
-      sunny.assign(sunShare(p,z,lies))
+      sunny.assign(sunShare(p,z,lies,c))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
         c.mulAssign(one.sub(hidden))

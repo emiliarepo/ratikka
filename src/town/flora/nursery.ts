@@ -62,7 +62,7 @@ function dents(seed:number){
 /** The wood of one tree of a kind. */
 export function growWood(id:number,form=0){
   const habit=aged(habits[id],form),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed)
-  return grow(habit,evergreen(id)?y=>evergreenOutline(id===2,y):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z),seed)
+  return grow(habit,evergreen(id)?(y,x,z)=>evergreenOutline(id===2,y)*(id===2?Math.min(1,Math.max(0,(1-y)/.13))**.5*hollow(y,x,z):1):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z),seed)
 }
 /** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
 export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coats[id])

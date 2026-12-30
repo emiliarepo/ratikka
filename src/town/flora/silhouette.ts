@@ -66,7 +66,8 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
   const haze=(list:readonly Piece[])=>{
     for(const lying of [false,true]){
       const some=list.filter(({lie})=>lie>.42===lying).sort((a,b)=>a.r-b.r)
-      draw(some,css(TWIG[kind],snowy?lying?.18:.03:0))
+      // The shoots of a conifer are under their needles.
+      draw(some,css(evergreen(id)?TWIG[kind].map((v,i)=>v*.25+NEEDLE[id===2?2:3][i]*.4):TWIG[kind],snowy?lying?.18:.03:0))
     }
   }
   green(true)
@@ -120,7 +121,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
       if(!some)continue
       const colour=tone<0?css(SNOW):css(own.map((v,i)=>(season==='autumn'&&!needles?v+(LATE[i]-v)*Math.max(0,.75-tone*(1.6/TONES)):v)*(needles?.3+.7*(tone+.5)/TONES:.2+.95*(tone+.5)/TONES)*(needles?1:1.25)/BRIGHT))
       if(needles){
-        c.lineWidth=1.6*radius(index.getX(userData.wood))
+        c.lineWidth=2.6*radius(index.getX(userData.wood))
         c.strokeStyle=colour
         c.stroke()
       }else{
