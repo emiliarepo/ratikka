@@ -1,3 +1,5 @@
+import {Parking,touchesBay} from '../web/life/traffic/flow/parking.js'
+import {Solids,updateParking} from '../web/town/ground/solids.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
@@ -329,4 +331,42 @@ test('a parked car keeps its light shape until its body and its glass can be dra
   assert.equal(cars,300)
   group.dispose()
   full.dispose()
+})
+
+test('a lane can brush a bay corner or run straight through its middle',()=>{
+  assert.equal(touchesBay(-10,0,10,0,.95),true)
+  assert.equal(touchesBay(0,-10,0,10,.95),true)
+  assert.equal(touchesBay(-6,2.1,6,2.1,1.02),false)
+  assert.equal(touchesBay(-6,2.1,6,2.1,1.25),true)
+  assert.equal(touchesBay(3.43,1.95,6,3,1.28),false,'a square margin would cut the corner')
+  assert.equal(touchesBay(3.03,1.55,6,3,.95),true)
+})
+
+test('a lane arriving across a tile edge clears only its own level, including shadows and walking obstacles',()=>{
+  const zeros=(bytes:number)=>Buffer.alloc(bytes).toString('base64')
+  const tile=hydrate({version:1,i:0,k:0,factor:1,h:zeros(193**2*2),ground:zeros(194**2),blocked:zeros(4657),plants:[],buildings:[],rails:[],
+    props:[['parked_car',191,0,50,Math.PI/2,1,'bay:1:0'],['parked_car',191,5,50,Math.PI/2,1,'bay:2:0']]})
+  const links={first:Int32Array.of(0),count:Int32Array.of(1),length:Float32Array.of(20),x:Float32Array.of(193.2,193.2),
+    z:Float32Array.of(40,60),y:new Float32Array(2),v:new Float32Array(2)}
+  const parking=new Parking(links),street=streetScene(tile,0)!
+  const solids=new Solids({tiles:new Map([[tile.key,tile]]),move:()=>true})
+  function check(cars:number){
+    updateParking(tile,parking.empty(tile))
+    street.userData.approach(190,50)
+    assert.equal(street.userData.parked.length,cars)
+    const shade=street.getObjectByName('contact shade')
+    assert(shade instanceof Mesh)
+    assert.equal(shade.geometry.attributes.position.count,20*cars)
+    assert.equal(solids.ahead({x:191,y:0,z:49},0,1).length,cars-1)
+    assert.equal(tile.props.length,2,'the lane survey still sees both bays')
+  }
+  check(2)
+  parking.set(0,1.02);check(2)
+  parking.set(0,1.28);check(1)
+  links.x.fill(194)
+  parking.set(0,1.28);check(2)
+  links.x.fill(193.2)
+  parking.set(0,1.28);check(1)
+  parking.remove(0);check(2)
+  street.userData.dispose()
 })
