@@ -6,6 +6,7 @@ import {number,triple} from '../gpu/nodes.js'
 import {lightMap,pictureNode} from '../gpu/passes.js'
 import {SEA} from '../weather.js'
 import type {CasterCity,Casters} from './distance.js'
+import {WAYS} from './glints.js'
 
 type V2=Node<'vec2'>
 type V4=Node<'vec4'>
@@ -38,6 +39,8 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   const pictures=sets.map(({paint})=>new T.DataTexture(paint,ACROSS*2,ACROSS,T.RGBAFormat))
   const heights=[pictureNode(sets[0].solid.depthTexture),pictureNode(sets[0].deck.depthTexture)],tint=pictureNode(pictures[0])
   const next=new T.Vector3()
+  /** How much wall faces each way, in squares of the colours. What is near counts most. */
+  let facing=new Float32Array(WAYS)
   let shown=0,stage=-1,tries=0,bridged=0
   const read=(k:0|1,at:V2)=>{
     const q=at.sub(middle.xz).div(TEXEL).add(SIZE/2),d=(heights[k].load(ivec2(q.clamp(vec2(0),vec2(SIZE-1)))) as unknown as V4).r
@@ -55,12 +58,13 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   }
   function colour(paint:Uint8Array){
     paint.fill(0)
+    const ways=new Float32Array(WAYS)
     const west=Math.round((next.x-HALF)/STEP),north=Math.round((next.z-HALF)/STEP)
     for(const {tile,house} of city.active.values()){
       if(!tile)continue
       const x0=Math.round(tile.x/STEP)-west,z0=Math.round(tile.z/STEP)-north
       if(x0<=-TILE||z0<=-TILE||x0>=ACROSS||z0>=ACROSS)continue
-      const {ground,dim,factor}=tile,{skyline,walls}=house?.userData??{}
+      const {ground,dim,factor}=tile,{skyline,walls,planes}=house?.userData??{}
       for(let k=0;k<TILE;k++)for(let i=0;i<TILE;i++){
         const x=x0+i,z=z0+k
         if(x<0||z<0||x>=ACROSS||z>=ACROSS)continue
@@ -68,8 +72,13 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
         const [r,g,b]=skyline&&skyline[at]>NOTHING?ROOF:palette[id]??POND
         put(paint,x,z,r,g,b)
         if(walls?.[at*4+3])for(let c=0;c<4;c++)paint[(z*ACROSS*2+ACROSS+x)*4+c]=walls[at*4+c]
+        if(planes?.[at*4+3]){
+          const way=Math.round(Math.atan2(planes[at*4+1]-128,planes[at*4]-128)/(2*Math.PI)*WAYS+WAYS)%WAYS
+          ways[way]+=1/(1+((x-ACROSS/2)**2+(z-ACROSS/2)**2)*(STEP/60)**2)
+        }
       }
     }
+    return ways
   }
   /** A ray may end a square beside the wall that it met. */
   function spread(paint:Uint8Array){
@@ -111,7 +120,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
       // Light through a missing roof would stay until the next maps. One lost shader must not keep them all away.
       if(!casters.complete(map)&&++tries<PATIENCE)return false
       tries=0
-    }else if(stage===2)colour(paint)
+    }else if(stage===2)facing=colour(paint)
     else{
       spread(paint)
       pictures[to].needsUpdate=true
@@ -128,7 +137,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
     return false
   }
   return {
-    start,step,stop(){stage=-1},middle,colourAt,decks,
+    start,step,stop(){stage=-1},middle,colourAt,decks,facing:()=>facing,
     /** Where the maps that are being drawn will lie. */
     next:()=>stage<0?undefined:next,
     /** The height of the roof, the ground or the sea at a place. */
