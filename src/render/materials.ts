@@ -181,11 +181,15 @@ async function fetchScans(display:Unpacks,set:Bank){
   return {colour,slope}
 }
 
-/** The stones of a street at `p`, in metres. Two shifted pieces of the scan meet along the stones that stand higher, so that no stone comes back every few metres. */
-export function setts(p:V2,x:V2,y:V2){
+/** The footprint of a pixel, longer by `by`. */
+export const widened=(v:V2,by:F)=>v.mul(by.div(max(v.length(),1e-6)).add(1))
+/** The stones of a street at `p`, in metres. Two shifted pieces of the scan meet along the stones that stand higher, so that no stone comes back every few metres.
+ * Their slope may be read `blunt` metres wider, without the grain of the stone. */
+export function setts(p:V2,x:V2,y:V2,blunt?:F){
   const size=METRES[SETT],layer=float(SETT),at=p.div(size).toVar(),ux=x.div(size).toVar(),uy=y.div(size).toVar(),other=at.add(vec2(.37,.5)).toVar()
   const large=(metres:number)=>scan(float(PLASTER),p.div(metres),x.div(metres),y.div(metres)).w
   const one=scan(layer,at,ux,uy).toVar(),two=scan(layer,other,ux,uy).toVar()
   const share=smoothstep(.5,.6,large(9.7).mul(.55).add(large(4.3).mul(.45)).add(two.w.sub(one.w).mul(.2))).toVar()
-  return {seen:mix(one,two,share).toVar(),slope:mix(scanSlope(layer,at,ux,uy),scanSlope(layer,other,ux,uy),share).toVar()}
+  const [sx,sy]=blunt?[widened(ux,blunt.div(size)),widened(uy,blunt.div(size))]:[ux,uy]
+  return {seen:mix(one,two,share).toVar(),slope:mix(scanSlope(layer,at,sx,sy),scanSlope(layer,other,sx,sy),share).toVar()}
 }

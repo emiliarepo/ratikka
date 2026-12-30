@@ -446,11 +446,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
   }
   /** Hand the lamps to the materials, before the city is drawn. */
-  function light(ctx:LightTime&CinemaFrame){
+  function light(ctx:LightTime&CinemaFrame&{season?:string}){
     const {lamps}=display
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
     lamps.wet.value=wetness(ctx)*(1-(ctx.below??0))
+    lamps.film.value=ctx.season==='winter'?0:lamps.wet.value
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1

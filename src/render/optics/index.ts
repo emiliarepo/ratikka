@@ -193,7 +193,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
-  function render(ctx:LightTime&CinemaFrame,quality=2,smear=false){
+  function render(ctx:LightTime&CinemaFrame&{season?:string},quality=2,smear=false){
     sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
       if(quality<1)release()
