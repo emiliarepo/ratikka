@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The shade of a clear day is violet, or sunlit paving, faces and white cloth share one flat white, as the film is tuned against the last build instead of a photograph | `tests/film.test.mts` puts setts, white paint, a face, cloth and a cloud through the eye and the film, and holds their tints and tones to those of photographs of Helsinki streets |
 | A street in the shade of a cloud is almost black, with white dashes along its wires, as something reads the city before the light pass has taken the sun away | `tests/bounce.test.mts` asks the eye for a street before and after that pass, and the wire on Ultra for its mark in every sample of a point. |
 | All wheel tracks in the snow appear at once half a second after a ride starts or the camera changes, as their map is drawn a little in each picture | `tests/roads.test.mts` wants the whole map in the first picture after a cut, and more than a second for marks that come later. |
 | Something bright makes the whole picture flicker, which can set off a seizure | `tests/frost.test.mts` counts how often the arcs of a pantograph light the street in one second. More than three flashes over a quarter of the picture are too many. |
