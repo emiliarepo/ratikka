@@ -1,6 +1,6 @@
 import './core/arrived.js'
 import {part,recovering} from './core/part.js'
-import {liveTitle} from './render/levels.js'
+import {liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import type {MetroStart} from './travel/metro/journey.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
@@ -357,6 +357,9 @@ window.addEventListener('pagehide',()=>trace.end('closed'))
 window.addEventListener('pageshow',()=>trace.end(document.hidden?'background':'open'))
 
 answerLongPress(document)
+// Many files of the game build something for the graphics step while they load, so choose it before the first of them comes.
+const preferred=getItem('preferences'),wish=plain(preferred)?preferred.graphics:undefined,step=validLevel(wish)?wish:recommended
+startGraphics(step-startingReduction(step))
 if(shouldBypass())void boot()
 else{
   const shell=mountShell()
