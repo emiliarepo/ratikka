@@ -448,3 +448,23 @@ test('repeated recordings cache draw counts and keep exact order for shuffled sm
   assert.equal(paramCalls,0)
   assert.equal(s.counted,beforeCounted+all.length)
 })
+
+test('a nested draw inside direct (such as a mirror) does not clobber the outer recorded bundles',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera(),water=s.item('water')
+  water.object.onBeforeRender=()=>{}
+  settle(s,[water,...still])
+  let outerLog=''
+  const origDraw=s.recorder.draw.bind(s.recorder)
+  // Run a nested Recorder.draw for another camera during the outer direct(first) pass.
+  let entered=false
+  s.recorder.draw=(items,eye,scene,lights,direct,spare)=>origDraw(items,eye,scene,lights,batch=>{
+    if(!entered&&eye===s.camera){
+      entered=true
+      origDraw(still,mirror,scene,lights,direct,spare)
+    }
+    direct(batch)
+  },spare)
+  outerLog=s.frame([water,...still])
+  assert.equal(entered,true)
+  assert.ok(outerLog.includes('[ground house kerb lamp]'),'outer recording must still execute: '+outerLog)
+})

@@ -109,6 +109,7 @@ export class Recorder {
   private readonly dueBuf:Cell[]=[]
   private readonly moreBuf:Item[]=[]
   private readonly keysBuf:Keys=[undefined,undefined]
+  private depth=0
   /** Records that Three has ended, with their buffers. Another view may still have them in a recording. */
   private readonly ended=new WeakSet<Drawn>()
   constructor(private readonly host:Host){}
@@ -148,20 +149,31 @@ export class Recorder {
     if(!this.on||list.length<few(spare)||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn
-    const keys=this.keysBuf
+    const nested=this.depth++>0
+    const keys:Keys=nested?[undefined,undefined]:this.keysBuf
     keys[0]=undefined;keys[1]=undefined
-    // Three has sorted by order. What has the same one is drawn together, before the next.
-    for(let from=0,to=0;from<list.length;from=to){
-      const {groupOrder,renderOrder}=list[from]
-      while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
-      this.drawOrder(list,from,to,camera,view,context,keys,direct,spare?scene:undefined)
+    try{
+      // Three has sorted by order. What has the same one is drawn together, before the next.
+      for(let from=0,to=0;from<list.length;from=to){
+        const {groupOrder,renderOrder}=list[from]
+        while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
+        this.drawOrder(list,from,to,camera,view,context,keys,direct,spare?scene:undefined,nested)
+      }
+      if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
+    }finally{
+      this.depth--
     }
-    if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
   }
   /** Draw the part of a list that has one order. */
-  private drawOrder(list:readonly Item[],from:number,to:number,camera:Camera,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void,spare:Scene|undefined){
-    const {host,sorted,firstBuf:first,nearBuf:near,readyBuf:ready,dueBuf:due}=this,{turn}=view
+  private drawOrder(list:readonly Item[],from:number,to:number,camera:Camera,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void,spare:Scene|undefined,nested:boolean){
+    const {host}=this,{turn}=view
     const {groupOrder,renderOrder}=list[from]
+    const sorted:Item[]=nested?[]:this.sorted
+    const first:Item[]=nested?[]:this.firstBuf
+    const near:Cell[]=nested?[]:this.nearBuf
+    const ready:object[]=nested?[]:this.readyBuf
+    const due:Cell[]=nested?[]:this.dueBuf
+    const moreBuf:Item[]=nested?[]:this.moreBuf
     first.length=0;near.length=0;ready.length=0;due.length=0
     try{
       for(let i=from;i<to;i++){
@@ -198,7 +210,7 @@ export class Recorder {
             }
           }else sorted.sort(byShape)
         }
-        const more=this.lacks(cell,sorted,camera,view,spare),{bundle}=cell,held=cell.items.length
+        const more=this.lacks(cell,sorted,camera,view,spare,moreBuf),{bundle}=cell,held=cell.items.length
         // What only passes the edge of the view would be recorded for nothing.
         const stays=(spare||more?.length===0)&&cell.asked===turn-1&&nLen>=few(spare)
         cell.asked=turn
@@ -233,12 +245,13 @@ export class Recorder {
       if(ready.length)this.repeat(context,ready)
     }finally{
       for(let ni=0;ni<near.length;ni++)near[ni].next.length=0
-      sorted.length=0;first.length=0;near.length=0;ready.length=0;due.length=0;this.moreBuf.length=0
+      if(!nested){
+        sorted.length=0;first.length=0;near.length=0;ready.length=0;due.length=0;moreBuf.length=0
+      }
     }
   }
   /** Which of these shapes are not among those of the square. Undefined if a shape of the square is not to be drawn, or not as it was. */
-  private lacks({key,items}:Cell,sorted:readonly Item[],camera:Camera,view:View,spare:Scene|undefined){
-    const more=this.moreBuf
+  private lacks({key,items}:Cell,sorted:readonly Item[],camera:Camera,view:View,spare:Scene|undefined,more:Item[]){
     more.length=0
     let i=0
     for(let j=0;j<items.length;j++){
