@@ -802,13 +802,13 @@ export function createGround(u:GroundUniforms){
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
-    if(!initialLevel.compact)If(high.and(elsewhere(among(id,7,8,13,22,24))).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
+    if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
       const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
       // Loose road grit and windblown leaves settle along the kerb.
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
       If(border.greaterThan(.015),()=>{
         const dust=border.mul(clear).mul(smoothstep(.26,.64,patina.add(speck.sub(.5).mul(.42)))).toVar()
-        albedo.mulAssign(one.sub(dust.mul(.59)))
+        albedo.mulAssign(one.sub(road?select(driven,0,dust.mul(.59)):dust.mul(.59)))
         // In summer the wind finds hardly any.
         const leaf=fallenLeaves({p,share:border.mul(autumn.mul(.5).add(.012)),pixel:width,chance})
         albedo.assign(mix(albedo,leaf.colour,leaf.covered.mul(one.sub(smoothstep(.012,.049,width)))))

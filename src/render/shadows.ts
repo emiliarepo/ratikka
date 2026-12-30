@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,abs,bool,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,bool,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -261,8 +261,8 @@ class LayeredShadow extends ShadowNode {
    * walls. This is the normal of the surface itself. */
   override setupShadowCoord(builder:NodeBuilder){
     const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
-    // A curtain asks for the sun outside its window.
-    const at=(builder.material as Partial<{receivedShadowPositionNode:Node<'vec3'>|null}>).receivedShadowPositionNode??positionWorld
+    // Three writes this once for all materials. So it reads the place that each of them hands over, as a curtain asks outside its window.
+    const at=shadowPositionWorld as Node<'vec3'>
     return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(at.add(off),1)))
   }
   /** Five looks around the place, turned from pixel to pixel, as Three does. Three compares them all at one depth. On a wall
