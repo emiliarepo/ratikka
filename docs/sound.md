@@ -134,6 +134,7 @@ Every source has the level that it has in real life. `db(94)` stands for about 9
 | Artic at 6 m, standing with its fans on | 55 |
 | Cab, standing and at 45 km/h | 52 and 68 |
 | Heavy rain in the street | 61 |
+| Gull at 31 m | 64 |
 
 The engine bends what goes above 0.6 of full scale and lets nothing past 0.98. Inside a car the bell, the doors and the joints together reach 0.88, also when somebody rings as fast as the button allows. The bell hangs outside, so whoever sits inside hears it 6 dB softer. There is no horn.
 
