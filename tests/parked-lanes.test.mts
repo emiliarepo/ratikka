@@ -1,3 +1,4 @@
+import {centreBays,keepsRoom} from '../web/life/traffic/flow/bays.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readdirSync,readFileSync} from 'node:fs'
@@ -175,4 +176,32 @@ test('the mapped centre holds at the end of a stone divider',()=>{
   }
   assert.equal(course(net,0,site).shift.at(-1),0)
   assert.equal(course(net,1,site).shift[0],0)
+})
+
+test('both lanes centre between parking and the kerb, or stay together if either would lose clearance',()=>{
+  const net=build([{p:[0,100,100,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,200,200])
+  function fit(pinch:boolean,parked=true){
+    const site:Site={surface:()=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,
+      parked:(_,z)=>parked&&z>102.6&&z<104.5,
+      paving:(x,z)=>z>(pinch&&Math.abs(x-42.5)<.3?97:96.5)&&z<102.625?7:10}
+    const n=21,values=(v:number)=>new Float64Array(n).fill(v)
+    const row={x:values(0).map((_,i)=>5*i),z:values(100),nx:values(0),nz:values(1),y:values(0),
+      width:values(7),shift:values(0),rough:false,open:true,step:5}
+    centreBays(net,0,row,[values(Infinity),values(2.75)],site,0,0,()=>1.28)
+    return [false,true].map(back=>laneLine(net,0,row,back,0,0,0).z)
+  }
+  const ordinary=fit(false,false),clear=fit(false)
+  assert.ok(clear[0][10]<101.34&&clear[1][10]>=97.78)
+  assert.ok(clear[0][10]-clear[1][10]>=3)
+  assert.deepEqual(fit(true),ordinary,'a short pinch between samples on the opposite side vetoes the whole move')
+  assert.deepEqual(ordinary[0],Array(21).fill(101.75))
+})
+
+test('an existing narrow spot can improve, but cannot get worse',()=>{
+  const site:Site={surface:()=>({y:0}),deck:()=>undefined,relief:()=>0,paving:(_,z)=>z>=0&&z<=6?7:10}
+  const path=(z:number)=>({x:[0,5],z:[z,z],y:[0,0],v:[],length:5})
+  assert.equal(keepsRoom(site,path(.5),path(1),1.28),true)
+  assert.equal(keepsRoom(site,path(1),path(.5),1.28),false)
+  assert.equal(keepsRoom(site,path(1.7),path(1.1),1.02),true)
+  assert.equal(keepsRoom(site,path(1.7),path(1.1),1.28),false)
 })

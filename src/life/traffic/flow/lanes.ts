@@ -16,6 +16,7 @@ export interface Course {
   nx:Float64Array;nz:Float64Array      // unit vector to the right of the line
   shift:Float64Array;width:Float64Array
   step:number
+  bays?:Sides
   rough:boolean     // some of it still rests on the distant relief
   open:boolean
 }
@@ -343,7 +344,10 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
   if(!(net.flags[e]&BRIDGE))for(let i=0;i<n;i++)
     if(!Number.isFinite(y[i])||i&&!rough&&Math.abs(y[i]-y[i-1])>(net.rank[e]>2?3:1.1)+ds*.16)open=false
   if(!(net.flags[e]&BRIDGE)&&rough)for(let i=1;i<m;i++)y[i]=(y[i-1]+2*y[i]+y[i+1])/4
-  return {x,y,z,nx,nz,shift,width,step:ds,rough,open}
+  const result:Course={x,y,z,nx,nz,shift,width,step:ds,rough,open}
+  if(own.cars&&!rough&&!own.trams&&!own.divided&&!(net.flags[e]&(BRIDGE|RING))&&net.rank[e]<5&&net.forward[e]+net.back[e]<=2)
+    result.bays=own.cars
+  return result
 }
 
 // Distance of one lane from the middle of the carriageway, positive to the

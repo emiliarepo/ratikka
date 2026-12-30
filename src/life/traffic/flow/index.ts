@@ -1,3 +1,4 @@
+import {centreBays} from './bays.js'
 import {Parking} from './parking.js'
 import {stranded} from '../order.js'
 import {playerId} from '../../../town/ground/solids.js'
@@ -231,6 +232,10 @@ export class Flow{
     return k
   }
   private path(e:number,c:Course,back:boolean,lane:number,head:number,tail:number){
+    if(c.bays){
+      centreBays(this.net,e,c,c.bays,this.site,head,tail,(reverse,k)=>this.widest(this.lane(e,reverse,k)))
+      delete c.bays
+    }
     const line=laneLine(this.net,e,c,back,lane,head,tail)
     if(!(this.net.flags[e]&TUNNEL)&&this.tracks?.settle(line))speeds(line,this.net.speed[e])
     return line
