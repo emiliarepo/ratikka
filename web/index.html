@@ -143,5 +143,32 @@
     })()
   </script>
   <script type="module" src="../main.js"></script>
+  <script>
+    // Throwaway: starts line 12 by itself, rides 10 s and leaves, three times. Never for main.
+    (()=>{
+      const S=JSON.parse(localStorage.getItem('self')??'null');if(!S||S.done)return
+      const keep=()=>localStorage.setItem('self',JSON.stringify(S)),last=S.log.at(-1)
+      if(last&&!last.left)last.lost=true
+      const R={n:S.log.length+1,opened:Date.now(),auto:navigator.webdriver};S.log.push(R);keep()
+      const mark=(k,v=Math.round(performance.now()))=>{R[k]=v;keep()}
+      addEventListener('pagehide',e=>mark('hide',[Date.now(),e.persisted]))
+      addEventListener('error',e=>mark('error',String(e.message).slice(0,120)))
+      navigator.wakeLock?.request('screen').catch(()=>{})
+      const see=s=>[...document.querySelectorAll(s)].find(x=>x.getClientRects().length)
+      const leave=why=>{clearInterval(t);mark('left',why);if(S.log.length>=3||S.how==='blank'){if(S.log.length>=3){S.done=true;keep()}location.href='../self.html'}else location.reload()}
+      const t=setInterval(()=>{
+        const now=performance.now(),bad=document.querySelector('#problem')
+        if(bad?.getClientRects().length){mark('problem',(document.querySelector('#reason')?.textContent??'').slice(0,120));return leave('problem')}
+        if(now>100000)return leave('too slow')
+        if(!R.trip){const x=see('#journeys [data-do="trip"]')??see('#menu [data-do="trip"]');if(x){mark('trip');x.click()}return}
+        if(!R.line){const x=see('#page .line-tile[data-line="12"]');if(x){mark('line');x.click()}return}
+        if(!R.ride){if(now-R.line<5000)return;const x=see('#page [data-do=launch][data-mode=ride]');if(x&&!x.disabled&&x.getAttribute('aria-disabled')!=='true'){mark('ride');x.click()}return}
+        const l=document.querySelector('#load')
+        if(!R.cover){if(l.getClientRects().length)mark('cover');else if(now-R.ride<15000)return}
+        if(!R.picture){if(l.hidden&&document.body.dataset.mode==='ride')mark('picture');return}
+        if(now-R.picture>=10000)leave('as planned')
+      },50)
+    })()
+  </script>
 </body>
 </html>
