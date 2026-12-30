@@ -12,7 +12,7 @@ import { BEHIND, cab } from './cab.js';
 import { shell, type Shell } from './shell.js';
 import { modelled } from '../../render/models.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
-import { furniture, hangStraps, saloon } from './saloon.js';
+import { furniture, standing, hangStraps, saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
 const dark = 0x101923,
@@ -78,7 +78,7 @@ function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolea
     out.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
     if (fine) {
       b.surface(4);
-      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', 12);
+      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', follows() ? 28 : 12);
       b.surface(0);
     } else box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
@@ -203,8 +203,15 @@ export function* bodySteps(
         b.box(0xc9ceca, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
         for (const t of sides) b.box(0xc9ceca, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
         b.box(0xc9ceca, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        // The cloth has a hem and two seams, runs in a rail at each side and rolls into a box above.
+        for (const y of [low + 0.034, low + 0.186, low + 0.322]) b.box(0xa9ada6, s * (x - 0.002), y, board, 0.002, 0.0024, 1.19);
+        for (const t of sides) {
+          b.box(0x777d7f, s * (x - 0.003), (low + high) / 2, board + t * 0.604, 0.016, high - low, 0.02);
+          for (const y of [low + 0.03, high - 0.05]) b.rod(0x4a5053, [s * (x - 0.01), y, board + t * 0.604], [s * (x - 0.0128), y, board + t * 0.604], 0.0048, 'paint', 12);
+        }
+        b.box(0xa5aaab, s * (x - 0.014), high - 0.012, board, 0.05, 0.052, 1.225);
         b.surface(4);
-        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 12);
+        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 16);
         b.surface(0);
       }
     }
@@ -339,7 +346,7 @@ export function* bodySteps(
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
     letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
-    if (street) yield* dayIn(root, { panes: lights, solids: furniture(rows), from: a, to: h, open: [!end, true] });
+    if (street) yield* dayIn(root, { panes: lights, solids: furniture(rows), close: standing(rows), from: a, to: h, open: [!end, true] });
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;

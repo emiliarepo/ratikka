@@ -5,6 +5,8 @@ const WIDE = 3072, HIGH = 1232, MAP = 736, FOOT = 768;
 const region = (x: number, y: number, w: number, h: number): Region => [x / WIDE, 1 - (y + h) / HIGH, (x + w) / WIDE, 1 - y / HIGH];
 /** The map of the line, a panel without one, the notice on the wall of the cab, and the signs beside a door. */
 export const map = region(0, 0, WIDE, MAP), plain = region(2, 0, 4, MAP), notice = region(16, FOOT, 384, 454), button = region(432, FOOT, 92, 448), zone = region(552, FOOT, 240, 454);
+/** What hangs on the walls around a joint: how to ride together, seats to give up, and a camera. */
+export const poster = region(812, FOOT, 308, 454), give = region(1140, FOOT, 300, 300), camera = region(1460, FOOT, 300, 220);
 
 const teal = '#0b6470', ink = '#1c2c33';
 type Pen = CanvasRenderingContext2D;
@@ -204,6 +206,76 @@ function wayOut(c: Pen) {
   c.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+/** Three prints of our own: a blue poster, a yellow sign beside the seats to give up, and a small one about the camera. */
+function wallPrints(c: Pen) {
+  const lines = (text: readonly string[], x: number, y: number, size: number, step: number, most: number, bold = false) => {
+    c.font = `${bold ? 'bold ' : ''}${size}px Arial, sans-serif`;
+    text.forEach((row, i) => c.fillText(row, x, y + i * step, most));
+  };
+  c.textBaseline = 'middle';
+  c.translate(812, FOOT);
+  c.fillStyle = '#1f78b8';
+  c.fillRect(0, 0, 308, 454);
+  c.fillStyle = 'white';
+  c.textAlign = 'left';
+  lines(['Reppu syliin,', 'tilaa muille'], 24, 46, 36, 42, 262, true);
+  lines(['Ryggsäcken i famnen', 'ger plats åt andra'], 24, 136, 24, 30, 262);
+  // A rider with a bag on their knees.
+  c.beginPath();
+  c.arc(118, 236, 25, 0, 2 * Math.PI);
+  c.fill();
+  c.beginPath();
+  c.roundRect(92, 266, 54, 92, 20);
+  c.roundRect(92, 326, 118, 34, 14);
+  c.roundRect(180, 326, 32, 92, 12);
+  c.fill();
+  c.fillStyle = '#f5b32a';
+  c.beginPath();
+  c.roundRect(150, 262, 66, 62, 14);
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,.8)';
+  lines(['Kiitos · Tack · Thank you'], 24, 434, 18, 20, 262);
+  c.setTransform(1, 0, 0, 1, 1140, FOOT);
+  c.fillStyle = '#f2b51f';
+  c.fillRect(0, 0, 300, 300);
+  c.fillStyle = ink;
+  c.beginPath();
+  c.arc(112, 58, 21, 0, 2 * Math.PI);
+  c.fill();
+  c.beginPath();
+  c.roundRect(92, 84, 40, 84, 18);
+  c.fill();
+  c.lineWidth = 9;
+  c.lineCap = 'round';
+  c.strokeStyle = ink;
+  c.beginPath();
+  c.moveTo(122, 104);
+  c.lineTo(176, 122);
+  c.lineTo(180, 182);
+  c.moveTo(102, 160);
+  c.lineTo(96, 186);
+  c.moveTo(122, 160);
+  c.lineTo(132, 186);
+  c.stroke();
+  c.lineCap = 'butt';
+  c.textAlign = 'center';
+  lines(['Anna paikka sille,', 'joka tarvitsee sitä'], 150, 214, 26, 29, 276, true);
+  lines(['Ge plats åt den som behöver'], 150, 274, 19, 20, 276);
+  c.setTransform(1, 0, 0, 1, 1460, FOOT);
+  c.fillStyle = '#eceeea';
+  c.fillRect(0, 0, 300, 220);
+  c.fillStyle = ink;
+  c.beginPath();
+  c.roundRect(92, 36, 92, 52, 8);
+  c.moveTo(190, 62);
+  c.lineTo(216, 42);
+  c.lineTo(216, 84);
+  c.fill();
+  lines(['Tallentava kamera'], 150, 128, 29, 30, 276, true);
+  lines(['Inspelande kamera', 'Camera recording'], 150, 162, 21, 27, 276);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 const known = new Map<string, Texture>();
 /** The prints in the saloon of a line, shared by all its trams. */
 export function prints(name: string, stops: readonly StopName[]) {
@@ -218,6 +290,7 @@ export function prints(name: string, stops: readonly StopName[]) {
   rules(c);
   wayOut(c);
   sticker(c);
+  wallPrints(c);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
