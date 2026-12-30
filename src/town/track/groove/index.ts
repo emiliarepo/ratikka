@@ -8,16 +8,22 @@ import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
+/** The city lays the paving 35 mm below the running height of the wheels. A grooved rail lies in it with little more than its head,
+ * so the steel is drawn this much lower. At its full height the sides of the rail stand up as dark ridges. */
+const SET=.018
+/** Where the joints on either side of a rail end, inside and outside of the gauge, and how high they are drawn. */
+export const JOINT={inner:.429,outer:.594,top:-.011-SET,head:-.002-SET}
+
 // Absolute lateral distances from the track axis, then the two edge heights.
 // Filter the groove and bevels in the shader on a continuous surface.
 // Separate millimetre-wide faces leave gaps and change normals within a
 // single pixel at grazing angles. Keep the running crown and seam heights.
 const section = [
-  [.413, .510, -.013,  .001],
+  [JOINT.inner, .510, -.013,  .001],
   [.510, .559,  .001,  .001],
-  [.559, .612,  .001, -.011],
-  [.413, .413, -.013, -.086],
-  [.612, .612, -.086, -.011]
+  [.559, JOINT.outer,  .001, -.011],
+  [JOINT.inner, JOINT.inner, -.013, -.086],
+  [JOINT.outer, JOINT.outer, -.086, -.011]
 ] as const
 
 /** The tag that the shader reads: worn steel and its groove. `use` says from 0 to 1 how many trams polish it. */
@@ -32,10 +38,10 @@ function face(batch:Batch,a:LinePose,b:LinePose,from:number,to:number,[l,r,y,h]:
   const wall=l===r
   const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
   const i=batch.p.length/3
-  batch.vertex(xyz(a,at('a',l),y),{r:u,g:from,b:tag})
-  batch.vertex(xyz(a,at('a',r),h),{r:v,g:from,b:tag})
-  batch.vertex(xyz(b,at('b',r),h),{r:v,g:to,b:tag})
-  batch.vertex(xyz(b,at('b',l),y),{r:u,g:to,b:tag})
+  batch.vertex(xyz(a,at('a',l),y-SET),{r:u,g:from,b:tag})
+  batch.vertex(xyz(a,at('a',r),h-SET),{r:v,g:from,b:tag})
+  batch.vertex(xyz(b,at('b',r),h-SET),{r:v,g:to,b:tag})
+  batch.vertex(xyz(b,at('b',l),y-SET),{r:u,g:to,b:tag})
   batch.i.push(i,i+1,i+2,i,i+2,i+3)
 }
 
@@ -104,10 +110,10 @@ function createFinish(){
       const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
       // Sealing compound laps over the ballast shoulder in a ragged bead.
       // Measure from either pavement edge, keeping all wear off the running crown.
-      const edge=min(x.sub(413),float(612).sub(x)).toVar()
-      const bead=rust.mul(11).add(grit.mul(5)).add(15).toVar()
+      const edge=min(x.sub(429),float(594).sub(x)).toVar()
+      const bead=rust.mul(9).add(grit.mul(4)).add(5).toVar()
       const border=edge.sub(bead).toVar()
-      const shoulder=strip(413,446).add(strip(567,612)).toVar()
+      const shoulder=strip(429,446).add(strip(567,594)).toVar()
       const seal=one.sub(smoothstep(width.mul(-.5),width.mul(.5),border)).mul(shoulder).toVar()
       const contact=shoulder.sub(seal).toVar()
       const facing=abs(dot(positionViewDirection,normalView)).toVar()
@@ -118,7 +124,8 @@ function createFinish(){
       const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
       const groove=one.sub(smoothstep(0,width.add(5),abs(border))).mul(detail).toVar()
       const grain=grit.mul(.86).add(.57)
-      const seam=vec3(.026,.023,.022).mul(grain).mul(one.sub(groove.mul(.62)))
+      // Dust from the street settles on the bitumen, and rain washes it off.
+      const seam=mix(vec3(.026,.023,.022),vec3(.155,.138,.118),rust.mul(.8).add(.2).mul(one.sub(wet.mul(.85)))).mul(grain).mul(one.sub(groove.mul(.62)))
       const chips=smoothstep(.6,.91,grit).mul(rust).mul(detail)
       const bed=mix(oxide,vec3(.29,.255,.21),chips).mul(one.sub(groove.mul(.73)))
       const part=(tone:Node<'vec3'>,share:F)=>{colour.addAssign(tone.mul(share))}
@@ -135,7 +142,8 @@ function createFinish(){
       part(vec3(.1,.088,.076),strip(506,510).mul(detail))
       part(vec3(.07,.05,.037),strip(559,563).mul(detail))
       colour.mulAssign(one.sub(wet.mul(float(.28).sub(band.mul(.22)))))
-      part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
+      // Snow stays beside the head, broken where shoes and sand reach it.
+      colour.assign(mix(colour,vec3(.5,.53,.57),snowCover.mul(contact.add(seal)).mul(smoothstep(.16,.62,rust).mul(.86))))
       // Even at a grazing angle the running face catches a ribbon of
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
