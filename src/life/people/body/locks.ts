@@ -48,6 +48,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const buzz=hair==='buzz',fade=buzz||hair==='undercut'
   const part=hair==='side',dir=face.bridge>.5?1:-1
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
+  const capped=look.hat==='cap'||look.hat==='sunhat'
   const taper=!curly&&!tied&&!bald
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
@@ -70,7 +71,9 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     // single diagonal from the widest part of the skull to the collar.
     const shortBack=!bald&&!curly?back:0
     const level=v+.059*shortBack*bump(v,.839,.175)*ease((1-v)/.125)
-    const h=bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
+    // Only the band below a brim shows. Its upper rim turns into the
+    // scalp inside the cap, leaving the full width just above the ear.
+    const h=capped?lerp(171,Math.min(hem,166),level):bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
     const top=taper?ease((h-148)/53):ease((h-136)/67),end=ease((v-.7)/.3)
     const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?3.4+24*top:
       tied?6:curly?(coils?33:19):part?4+19*top:2.9+9*top
@@ -85,7 +88,8 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const napeFade=taper?back*ease((hem+45-h)/45):0
     const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
-    const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
+    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth
+    const [x,y,z]=scalp(h,a+comb,width,tuck?-6:lift)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
     const p:XYZ=[x*(1+.061*around-.115*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
@@ -104,7 +108,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     // last ring of the actual cut for their roots and the lay of the comb.
     const rand=dice(look.hairBase,18)
     // Keep space for the crown, straps, bag, tied ends and the beard.
-    const hairs=locks&&!tied&&!curly?Math.floor(Math.min(295,
+    const hairs=locks&&!tied&&!curly?Math.floor(Math.min(capped?64:295,
       (clay.freeVertices-bagVertices-360)/5,(clay.freeFaces-bagFaces-310)/3)):0
     for(let i=0;i<hairs;i++){
       const u=40*(i+rand())/hairs,lo=Math.floor(u),f=u-lo
@@ -133,6 +137,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       const a=point(0,-1),b=point(0,1),c=point(.57,-.7),d=point(.57,.7),e=point(1,0)
       clay.face(a,b,c);clay.face(b,d,c);clay.face(c,d,e)
     }
+    if(capped)return
     const lift=coils?33:curly?23:part||hair==='undercut'?24:tied||thin||buzz?6:high?9:12
     clay.lid(rows[0],hairPoint(look,[0,.229+lift*.001,.004]),colour,crown,true)
   }

@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.13.0',
+    date:'2026-12-30',
+    notes:[
+      'Passengers near you on Ultra look like people you might really meet on a tram. They smile with their eyes, have proper haircuts and age gradually. They scroll on their phones, hold a coffee or lean towards the window.',
+      'In heavy rain, rivers creep down the windows of a waiting tram on Ultra. Once it moves, they tremble and lean back. At the stops people stand under umbrellas, or in the shelter with a folded one that drips.',
+      'A grey day has the soft, bright sky that one knows from Helsinki. Shops and some homes keep their lamps on under it, and cars and trams drive with theirs.',
+      'Trees near you have real leaves on real twigs. Gusts run down the rows, and in autumn leaves gather along the kerbs until a tram stirs them up.',
+      'You hear more of what you see: tyres hiss on wet streets and rattle with studs in winter, a tram sounds from the corner that it will come round, tunnels roar, and people murmur at the stop. On a quiet night a red light lets you hear the driver breathe.',
+      'The Artic looks used on Ultra, with scratched steel, worn seats and wet floors by the doors. Windows on long house fronts, such as Unioninkatu 45, no longer lean.'
+    ]
+  },
+  {
     version:'3.12.0',
     date:'2026-12-30',
     notes:[
