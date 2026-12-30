@@ -41,6 +41,8 @@ const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as co
  * `depth` has the four samples of the city, `metres` turns it into metres, and `reversed` says that near is above far. */
 export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms){
   const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),moved=pictureNode(moves)
+  /** Where a place before the eye was in the last picture. */
+  const then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar()
   moved.mergeable=depth.mergeable=false
   const read=(map:TextureNode,at:V2)=>map.load(ivec2(at.clamp(vec2(0),inner.sub(1)))) as unknown as Node<'vec4'>
 
@@ -61,7 +63,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     }
     const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
-    const p=space.ray(seen).mul(z).toVar(),then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar(),old=then(p)
+    const p=space.ray(seen).mul(z).toVar(),old=then(p)
     // What shows in a pane lies behind it, and slips along the glass.
     const image=then(p.mul(metresBeyond(read(source,where).a).div(length(p).max(.1)).add(1)))
     const to=image.xy.div(max(image.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
@@ -101,10 +103,10 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       square.addAssign(c.mul(c))
       return c
     })
-    // A point drawn now speaks for the points of the screen close to it. Without a past it speaks for all around, and so it does at the
-    // strong edge of a rail or a wire that moves: read more sharply, that edge would show the steps of the smaller picture.
-    const share=select(known,min(screen.x.div(inner.x),1.99),1).toVar()
-    const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,1,strong).toVar()
+    // A point drawn now speaks for the points of the screen close to it. At the strong edge of a rail or a wire that moves it speaks for all
+    // around: read more sharply, that edge would show the steps of the smaller picture. Without a past every edge would, so look wider still.
+    const share=select(known,min(screen.x.div(inner.x),1.99),.65).toVar()
+    const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,min(share,1),strong).toVar()
     const sum=vec3(0).toVar(),weight=float(0).toVar()
     for(const [i,[x,y]] of AROUND.entries()){
       const d=at.sub(tap).sub(vec2(x+.5,y+.5)).sub(beside).mul(narrow).toVar(),d2=dot(d,d).toVar(),taper=max(0,d2.mul(.25).oneMinus()).toVar()
@@ -116,13 +118,24 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3)
     If(known,()=>{
       const old=before(from).toVar()
+      // All around a wire has its motion. The window frame behind it has not, and got a notch.
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      If(apart,()=>{
+        const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
+        If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
+          const behind=before(there).toVar()
+          old.assign(select(length(behind.sub(now)).lessThan(length(old.sub(now))),behind,old))
+        })
+      })
       // Only colours that are still around here may stay.
       const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(1.35).add(.002)
       const off=old.sub(mean).toVar(),out=abs(off).div(wide).toVar(),beyond=max(out.x,max(out.y,out.z)).toVar()
       // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
-      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
+      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
       now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
