@@ -450,7 +450,7 @@ const saloon=seen((sum,light)=>{
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
-    const face=abs(dot(normalView,positionViewDirection)).toVar()
+    const face=abs(dot(normalView,positionViewDirection)).min(1).toVar()
     const ray=paneRay()
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.

@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sign,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
 import {rutCentre} from '../../render/ruts.js'
 import {CRACK,LID,OIL,PATCH,SLAB} from './repairs.js'
@@ -35,6 +35,42 @@ function marksAt(p:V2,reach:F,visit:(mark:Mark)=>void){
     visit({kind:kind.z,value:kind.w,seed,t,side,half,at:vec2(dot(from,t),dot(from,side)).toVar()})
   }))
 }
+
+/** A lid or a grate: how much of the pixel it covers, and its iron. `disc` gives the same for the place around it, out to a radius for a lid and a
+ * border for a grate. */
+function ironwork(round:Node<'bool'>,half:V2,at:V2,foot:V2,rough:F){
+  const far=length(at).max(.01).toVar(),blur=dot(foot,abs(at)).div(far).max(.002).toVar(),fine=max(foot.x,foot.y)
+  const box=(half:V2)=>{
+    const part=half.sub(abs(at)).div(foot).add(.5).clamp(vec2(0),min(half.mul(2).div(foot),vec2(1)))
+    return part.x.mul(part.y)
+  }
+  const disc=(radius:number,hem:number)=>select(round,float(radius).sub(far).div(blur).add(.5).clamp(0,1).mul(min(1,float(radius*2).div(fine))),box(half.add(hem)))
+  // The pattern of a lid, and the slots of a grate. Further off they are one grey.
+  const clear=smoothstep(.012,.04,fine).oneMinus()
+  const stud=abs(fract(at.div(.062)).sub(.5)),knobs=smoothstep(.2,.32,max(stud.x,stud.y)).mul(select(far.lessThan(.235),1,0))
+  const slot=smoothstep(.24,.3,abs(fract(at.x.div(.062)).sub(.5))).oneMinus().mul(select(max(abs(at.x),abs(at.y)).lessThan(FRAME),1,0))
+  const relief=select(round,mix(.12,knobs.mul(-.45).add(smoothstep(.24,.25,far).mul(smoothstep(.262,.268,far).oneMinus()).mul(-.6)).add(.16),clear),mix(-.42,slot.mul(-.94).add(.1),clear))
+  return {plate:disc(.29,0).toVar(),cast:IRON.mul(relief.add(1)).mul(rough.mul(.5).add(.75)),disc,far}
+}
+/** The lid or the grate in the setts of a place. The setts around it are cut, and a lid has a ring of them. */
+export function ironAmong(p:V2,x:V2,y:V2,reach:F,rough:F){
+  const plate=float(0).toVar(),metal=vec3(0).toVar(),from=vec2(9,0).toVar(),off=float(9).toVar(),round=float(0).toVar(),seed=float(0).toVar()
+  marksAt(p,reach,mark=>{If(mark.kind.greaterThanEqual(LID),()=>{
+    const {t,side,half,at}=mark,lid=mark.kind.equal(LID).toVar(),foot=max(vec2(abs(dot(x,t)).add(abs(dot(y,t))),abs(dot(x,side)).add(abs(dot(y,side)))),vec2(.002)).toVar()
+    const {plate:own,cast,far}=ironwork(lid,half,at,foot,rough),box=abs(at).sub(half).toVar()
+    metal.assign(mix(metal,cast,own))
+    plate.assign(max(plate,own))
+    const gone=select(lid,far.sub(.3),max(box.x,box.y)).toVar()
+    If(gone.lessThan(off),()=>{
+      off.assign(gone)
+      from.assign(select(lid,t.mul(at.x).add(side.mul(at.y)),select(box.x.greaterThan(box.y),t.mul(sign(at.x)),side.mul(sign(at.y)))))
+      round.assign(select(lid,1,0))
+      seed.assign(mark.seed)
+    })
+  })})
+  return {plate,metal,/** The way from its middle, or from its side. */from,/** Metres to its frame. */off,round,seed}
+}
+export type Iron=ReturnType<typeof ironAmong>
 
 /** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
  * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
@@ -94,19 +130,13 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       tar.assign(max(tar,select(open,0,band)))
       tone.mulAssign(select(open,band.mul(-.62),0).add(1))
     }).Else(()=>{
-      const round=kind.equal(LID),far=length(at).max(.01).toVar(),blur=dot(foot,abs(at)).div(far).max(.002).toVar(),fine=max(foot.x,foot.y)
-      const disc=(radius:number)=>float(radius).sub(far).div(blur).add(.5).clamp(0,1).mul(min(1,float(radius*2).div(fine)))
-      const plate=select(round,disc(.29),within(half,at,foot)).mul(near).toVar()
+      const {plate,cast,disc}=ironwork(kind.equal(LID),half,at,foot,rough)
+      plate.mulAssign(near)
       // Bitumen and wet dirt lie around the frame.
-      const ring=select(round,disc(.41),within(half.add(.1),at,foot)).mul(near).sub(plate).max(0)
+      const ring=disc(.41,.1).mul(near).sub(plate).max(0)
       tone.mulAssign(ring.mul(-.42).mul(rough.mul(.8).add(.6)).add(1))
       tar.assign(max(mix(tar,0,plate),ring.mul(.4)))
-      // The pattern of a lid, and the slots of a grate. Further off they are one grey.
-      const clear=smoothstep(.012,.04,fine).oneMinus()
-      const stud=abs(fract(at.div(.062)).sub(.5)),knobs=smoothstep(.2,.32,max(stud.x,stud.y)).mul(select(far.lessThan(.235),1,0))
-      const slot=smoothstep(.24,.3,abs(fract(at.x.div(.062)).sub(.5))).oneMinus().mul(select(max(abs(at.x),abs(at.y)).lessThan(FRAME),1,0))
-      const relief=select(round,mix(.12,knobs.mul(-.45).add(smoothstep(.24,.25,far).mul(smoothstep(.262,.268,far).oneMinus()).mul(-.6)).add(.16),clear),mix(-.42,slot.mul(-.94).add(.1),clear))
-      metal.assign(mix(metal,IRON.mul(relief.add(1)).mul(rough.mul(.5).add(.75)),plate))
+      metal.assign(mix(metal,cast,plate))
       iron.assign(max(iron,plate))
     })
   })

@@ -53,7 +53,7 @@ const film=Fn(()=>{
   // The sun on the coat is a broad pale patch around the place where a mirror would show it.
   const view=normalize(eye.sub(p)).toVar(),spread=(ray:Node<'vec3'>)=>{
     const k=normalize(view.add(ray)).dot(n).max(0).toVar()
-    return float(.05).div(k.mul(k).mul(-.95).add(1).pow(2)).mul(.011)
+    return float(.05).div(k.mul(k).mul(-.95).add(1).pow2()).mul(.011)
   }
   const patch=sunLight().mul(direct).mul(spread(sun)).add(lampLight().mul(passed).mul(clear.y).mul(spread(lamp)))
   return room(n).add(patch).add(got.mul(touched(at).mul(.026).add(cloth.mul(.008)).add(grain(at.mul(47)).mul(.0045)).add(dust.mul(.05)).add(.004)).mul(mix(one,vec3(.93,.98,1.06),openSky)))

@@ -84,7 +84,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         const tip=at.add(cameraViewMatrix.transpose().mul(vec4(corner,0,0)).xyz.mul(.7)).toVar(),sum=vec3(u.air.r,u.air.g,u.air.b).toVar()
         Loop(LIGHTS,({i})=>{
           const from=where.element(i),light=what.element(i),d=length(from.xyz.sub(tip)),r=max(from.w,1)
-          sum.addAssign(light.rgb.div(d.div(r).pow(2).mul(3).add(1)))
+          sum.addAssign(light.rgb.div(d.div(r).pow2().mul(3).add(1)))
         })
         // What burns behind a veil over the town is too small to name. Its colours come and go slowly.
         const own=(k:number)=>{const w=cos(u.t.mul(1.9-k*.37).add(f.y.mul(61+k*37))).mul(.5).add(.5);return w.mul(w)}
