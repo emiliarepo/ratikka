@@ -15,10 +15,16 @@ export const groundPalette:readonly number[]=[
 const WORN:Readonly<Record<number,readonly number[]>>={
   6:[.72,.69,.64],10:[.72,.7,.68],11:[.74,.7,.64],13:[.74,.7,.64],19:[.8,.77,.72],22:[.9,.86,.8],23:[.86,.84,.84],25:[.62,.58,.52]
 }
-/** The same colours as light. */
-export const groundColours:readonly (readonly number[])[]=groundPalette.map((v,i)=>new Color(v).toArray().map((part,k)=>part*(initialLevel.passes===3?WORN[i]?.[k]??1:1)))
+/** The same colours as light. Ask once the step of the graphics is known. */
+export const groundColours=():readonly (readonly number[])[]=>
+  groundPalette.map((v,i)=>new Color(v).toArray().map((part,k)=>part*(initialLevel.passes===3?WORN[i]?.[k]??1:1)))
 
 // Keep the 32 swatches in uniforms. A texture here would leave no slot for the sky on WebGPU.
-const colours=Array.from({length:32},(_,i)=>new Vector3().fromArray(groundColours[i]??[0,0,0]))
-const swatches=uniformArray(colours,'vec3').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec3'>}
-export const groundTint=(id:Node<'float'>)=>swatches.element(int(id))
+let swatches:{element(i:Node<'int'>):Node<'vec3'>}|undefined
+export function groundTint(id:Node<'float'>){
+  if(!swatches){
+    const light=groundColours()
+    swatches=uniformArray(Array.from({length:32},(_,i)=>new Vector3().fromArray(light[i]??[0,0,0])),'vec3').setGroup(renderGroup) as unknown as NonNullable<typeof swatches>
+  }
+  return swatches.element(int(id))
+}

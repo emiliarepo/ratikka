@@ -65,9 +65,9 @@ const behind=(lamps:V3)=>{
   return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),
     emissiveNode:lamps.add(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(gloss))}
 }
-const plain=behind(materialEmissive as unknown as V3)
+let plain:ReturnType<typeof behind>|undefined
 /** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
-export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain)
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3))
 
 /** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
 export function grime(at:V2,dirt:F,run:F){
