@@ -4,11 +4,11 @@ import {RepeatWrapping, SRGBColorSpace} from 'three'
 import {texture} from '../web/town/bridges/mesh.js'
 
 test('bridge procedural textures build DataTextures without DOM canvas or getImageData', () => {
-  for (const kind of ['glow', 'wash', 'fins', 'grain', 'pave', 'stone'] as const) {
+  for (const kind of ['glow', 'fins', 'grain', 'pave', 'stone'] as const) {
     const map = texture(kind)
     const image = map.image as {width: number; height: number; data: Uint8Array}
-    // The glow and the fins change only from left to right, and the wash only from top to bottom.
-    const [width, height] = kind === 'wash' ? [1, 512] : [512, kind === 'glow' || kind === 'fins' ? 1 : 512]
+    // The glow and the fins change only from left to right.
+    const width = 512, height = kind === 'glow' || kind === 'fins' ? 1 : 512
     assert.deepEqual([image.width, image.height, image.data.length], [width, height, width * height * 4])
     assert.equal(map.colorSpace, SRGBColorSpace)
     assert.equal(map.flipY, true)

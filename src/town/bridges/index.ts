@@ -6,7 +6,9 @@ import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type Mesh
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
 import {supports} from './supports.js'
-import {tower} from './tower.js'
+import {tower as diamond} from './tower.js'
+import {pylon} from './profile.js'
+import {floodlit} from './floodlight.js'
 
 type Lighting={time?:number;night?:number;weather?:string}
 
@@ -30,21 +32,26 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const glow=texture('glow')
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const plain=material()
+  const tower=material({emissive:0xffd9ae,emissiveIntensity:0}),cable=bridges.find(b=>b.kind==='cable')
+  if(cable){
+    const at=frame(cable,pylon(cable)),[x,y,z]=at(0),[u,v,w]=at(0,0,1)
+    floodlit(tower,y,[u-x,v-y,w-z])
+  }
   const materials={
     plain, fine:plain, stay:plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
-    tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
+    tower,
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),
     lamp:material({emissive:0xffe6c6,emissiveIntensity:0})
   }
   for(const b of bridges){
     const finish=b.kind==='granite'?{...materials,grain:materials.pitka}:materials
-    const m=batch(b.name,group,finish,frame(b,b.pylon||0)(0))
+    const m=batch(b.name,group,finish)
     deck(b,m)
     supports(b,m)
-    if(b.kind==='cable')tower(b,m)
+    if(b.kind==='cable')diamond(b,m)
     m.finish()
     yield
   }
@@ -66,7 +73,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
     materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*4.3
     materials.pier.emissiveIntensity=night*.14
     materials.lamp.emissiveIntensity=night*5.2
-    materials.tower.emissiveIntensity=night*1.15
+    materials.tower.emissiveIntensity=night*1.3
     materials.beacon.emissiveIntensity=.2+night*(Math.cos(time*Math.PI)> .78?3:.2)
   }
   function dispose(){
