@@ -14,8 +14,8 @@ import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Tile} from '../../ground/spatial.js'
-import {createFitter,shifting,type Fitter,type createUnits} from '../residential/units.js'
-import {BACK,fitOut,type Place} from './fitout.js'
+import {ageOf,createFitter,shifting,type Age,type Fitter,type createUnits} from '../residential/units.js'
+import {BACK,fitOut,houseDoor,type Place} from './fitout.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -104,7 +104,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number}){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -291,6 +291,10 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   solid.with()
   print.with()
   for(const {x,y,label} of row.doors){
+    // The door of the house itself. Beside a tram it is a model of wood and glass in its stone frame.
+    const real=fitter&&house&&houseDoor(fitter,house,(u,up=0)=>[...pt(x+u,y+up,0),dx,dz])
+    solid.with(real&&{place:real})
+    print.with(real&&{place:real})
     box(x,y+1.22,.092,1.67,2.66,.09,iron)
     panel(x,y+1.28,.103,1.39,2.26,0xffffff,atlas.panes[8])
     if(detailed){
@@ -310,8 +314,10 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       box(x-.61,y+1.38,.143,.115,.245,.04,iron)
       for(let j=0;j<4;j++)panel(x-.61,y+1.3+j*.046,.148,.066,.015,ivory)
     }
-    box(x,y+2.37,.382,.54,.27,.28,ivory)
-    text(label,x,y+2.37,.388,.50,.23,ivory)
+    solid.with()
+    print.with()
+    box(x,y+(real?2.95:2.37),real?.2:.382,.54,.27,real?.1:.28,ivory)
+    text(label,x,y+(real?2.95:2.37),real?.206:.388,.50,.23,ivory)
   }
   const sign=streetSign(row)
   if(row.street&&sign){
@@ -326,7 +332,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
 
 export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<typeof createUnits>){
   const atlas=makeAtlas()
-  const shift=units&&shifting(units.ready.shops,units.eye)
+  const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
   const solid=Object.assign(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shift&&{positionNode:shift.place})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
@@ -357,7 +363,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     if(level>1)return null
     const walls=tile.buildings.flatMap(b=>{
       const address=addressOf(b)
-      return shopsOf(data,tile,b).map(row=>({row,address}))
+      const age=typeof b.kind==='string'?ageOf(b.kind,finite(b.year)?b.year:null):undefined,house=age&&finite(b.seed)?{age,seed:b.seed}:undefined
+      return shopsOf(data,tile,b).map(row=>({row,address,house}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
@@ -368,7 +375,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter)
+    for(const {row,address,house} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7

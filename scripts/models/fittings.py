@@ -1,10 +1,11 @@
 """What hangs on the wall of a house: balconies, rain pipes, vents, lamps, and the long mouldings."""
 import math
+import random
 
 import numpy as np
 
 from doors import console, turned_out
-from shape import BULB, IRON, METAL, PLASTER, STONE, TURN, WOOD, Shape, box, rect, run, tube, turned
+from shape import BULB, GRANITE, IRON, METAL, PLASTER, STONE, TURN, WOOD, Shape, box, rect, run, tube, turned
 from windows import smooth
 
 
@@ -236,6 +237,39 @@ def flag():
     bar(s, [(0, .07, .01), (0, .045, .1)], .012)
     for y in (-.075, .075):
         turned_out(s, 0, y, .01, [(.008, 0), (.007, .004)], IRON, 6)
+    return s
+
+
+#: Where the joints of a course of stones are, over 2 m.
+COURSES = ((-1, .08, 1), (-1, -.42, .47, 1))
+
+
+def stones(course, detail=2, rough=True, out=.045, high=.6):
+    """Two metres of the granite foot of a house. The mason leaves the face as it broke, inside a margin that he works flat.
+    Without `rough` the blocks are sawn."""
+    s, dice = Shape(), random.Random(course * 7 + 3)
+    for a, b in zip(COURSES[course], COURSES[course][1:]):
+        x0, y0, x1, y1 = a + .005, .005, b - .005, high - .005
+        run(s, rect(x0, y0, x1, y1), [(0, 0), (0, out - .008), (-.008, out)] if detail > 1 else [(0, 0), (0, out)], GRANITE)
+        d = .008 if detail > 1 else 0
+        if not rough:
+            s.face([(x0 + d, y0 + d, out), (x1 - d, y0 + d, out), (x1 - d, y1 - d, out), (x0 + d, y1 - d, out)], GRANITE)
+            continue
+        run(s, rect(x0, y0, x1, y1), [(-d, out), (-.032, out)], GRANITE)
+        n, m = (round((x1 - x0) / .1), 6) if detail > 1 else (3, 3)
+        rows = []
+        for j in range(m + 1):
+            row = []
+            for i in range(n + 1):
+                edge = i in (0, n) or j in (0, m)
+                row.append((x0 + .032 + (x1 - x0 - .064) * i / n + (0 if edge else dice.uniform(-.02, .02)), y0 + .032 + (y1 - y0 - .064) * j / m + (0 if edge else dice.uniform(-.018, .018)),
+                            out if edge else out + (dice.uniform(.012, .04) if detail > 1 else .027)))
+            rows.append(row)
+        for p, q in zip(rows, rows[1:]):
+            for i in range(n):
+                # Broken stone has flat facets, so each square is two of them.
+                s.face([p[i], p[i + 1], q[i + 1]], GRANITE)
+                s.face([p[i], q[i + 1], q[i]], GRANITE)
     return s
 
 

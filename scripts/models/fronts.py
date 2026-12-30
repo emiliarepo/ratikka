@@ -16,6 +16,7 @@ LOOKS = {
     'balcony-'+age: dict(parts=['balcony-'+age], eye=(-2.4, -.5, 3.2), aim=(0, .3, .4), fov=46) for age in (*OLD, 'functional')
 } | {
     'pipes': dict(parts=['shoe'], eye=(-.7, 1.1, 1.5), aim=(0, .8, .1), fov=52),
+    'stones': dict(parts=['rock-1'], eye=(-1.2, 1.1, 1.7), aim=(0, .3, 0), fov=52),
 }
 
 
@@ -36,6 +37,9 @@ def shapes():
     for name in ('pipe', 'foot', 'shoe', 'hopper'):
         make = getattr(fittings, name)
         put(parts, name, make(), make(1))
+    for i in range(len(fittings.COURSES)):
+        put(parts, f'rock-{i}', fittings.stones(i), fittings.stones(i, 1))
+        put(parts, f'slab-{i}', fittings.stones(i, rough=False), fittings.stones(i, 1, rough=False))
     put(parts, 'vent', fittings.vent())
     put(parts, 'flag', fittings.flag())
     return parts

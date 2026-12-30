@@ -1,7 +1,7 @@
 import {Color,Vector3} from 'three'
 import {TRADES} from './room.js'
 import {eatery} from './model.js'
-import type {Fitter,Spot} from '../residential/units.js'
+import {doorPaint,moulded,type Age,type Fitter,type Spot} from '../residential/units.js'
 
 /** Metres from the camera within which a shop has a real front. */
 export const REACH=42
@@ -31,8 +31,8 @@ export interface Place {middle:Vector3;reach:number}
 export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,entrance,shuts}:ShopFront):Place{
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
   const [x,y,z]=spot(0),shop={reach:REACH,coat,trim:cloths[seed%cloths.length],bay:[seed%97,shuts,trade,0]} as const
-  // A door takes 1.15 m at one end, and the panes share the rest.
-  const door=entrance&&width>3?1.15:0,left=seed%2,from=-width/2+(left?door:0),rest=width-door,n=Math.max(1,Math.min(count,Math.round(rest/1.3))),bay=rest/n
+  // A door takes 1.15 m at one end, less in a narrow shop, and the panes share the rest.
+  const door=entrance&&width>2.1?Math.min(1.15,width*.43):0,left=seed%2,from=-width/2+(left?door:0),rest=width-door,n=Math.max(1,Math.min(count,Math.round(rest/1.3))),bay=rest/n
   for(let i=0;i<n;i++)fit('bay-'+style,spot(from+(i+.5)*bay),[bay,HEAD],{...shop,opening:'square'})
   fit('stage-'+style,spot(from+rest/2),[rest,HEAD],shop)
   if(door){
@@ -55,6 +55,14 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   if(awning)fit('awning',spot(0,HEAD),[width,.6],{...shop,trim:canvas})
   else if(timber||eatery(kind))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)fit('swan',spot(-width/2+(i+.5)*width/k,HEAD+.6),[1,1],shop)
   return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH}
+}
+/** The street door of a house between its shops, with its frame and its lamp. */
+export function houseDoor({fit}:Fitter,{age,seed}:{age:Age;seed:number},spot:ShopFront['spot']):Place{
+  const old=age==='jugend'||age==='classic',size=[1.5,2.62] as const,[x,y,z]=spot(0),stone=moulded(0xb5afa5)
+  fit('door-'+age,spot(0),size,{reach:REACH,coat:doorPaint(seed),trim:stone,bay:[0,0,seed%251,0],opening:'square'})
+  if(old)fit('surround-'+age,spot(0),size,{reach:REACH,trim:stone,deep:1.3})
+  fit('lamp-'+(old?age:'functional'),spot(old?1.27:1.05,2.38),[1,1],{reach:36})
+  return {middle:new Vector3(x,y+size[1]/2,z),reach:REACH}
 }
 /** How far the painted room moves back when the shop has a real front, from the plane of its panes. */
 export const BACK=DEEP+.1-.02

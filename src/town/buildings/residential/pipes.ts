@@ -5,6 +5,7 @@ import {streetRows,type StreetRow} from '../shopfronts/model.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {finite} from '../../../core/rc.js'
 import {measured} from '../stone/survey.js'
+import {modelled} from '../../../render/models.js'
 import type {Finish} from './dress.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Instance} from './place.js'
@@ -22,6 +23,8 @@ const zinc=0x8f9798,brown=0x5a4438,cream=0xd9d2c1,black=0x3c4144,iron=0x43484a
 const OUT=.15,RADIUS=.055
 /** Metres between pipes on a long wall, and from a pipe to a window. */
 const APART=22,CLEAR=.13
+/** Metres from a pipe to a shop, whose sign hangs out over the pavement just beside it. */
+const BLADE=.32
 /** Metres between the pipes of one house, also around a corner or along a curved front, and from those of its neighbours. */
 const OWN=12,NEXT=2.6
 
@@ -33,11 +36,11 @@ function tube(tubes:Tubes,a:Point,b:Point,radius:number,color:number){
 }
 
 /** Flat roofs of blocks after the 1950s drain through the house. Everything older or pitched has pipes on its walls.
- * The surveyed fronts of the centre carry their own thick trim, which would swallow a pipe. */
+ * The surveyed fronts of the centre carry their own thick trim, which would swallow a pipe. On Ultra their trim is a model that leaves room. */
 export function drained(b:Building,styled?:{finish:Finish & {kind?:string;postwar?:boolean};roof?:unknown}){
   const {year,ratu,landmark,base,top}=b
   if(landmark||!(Number(top)-Number(base)>3.4))return false
-  if(finite(ratu)&&measured({ratu,year:finite(year)?year:null,landmark:null}))return false
+  if(finite(ratu)&&!modelled()&&measured({ratu,year:finite(year)?year:null,landmark:null}))return false
   if(!styled)return OLD.has(b.kind)||finite(year)&&year>0&&year<1960
   const {type,kind,postwar}=styled.finish
   return type!=='outbuilding'&&(!!styled.roof||type==='block'&&kind==='apartment'&&!postwar)
@@ -68,7 +71,7 @@ function shopHere(rows:readonly StreetRow[],x:number,z:number){
   return rows.some(({wall:[a,c,u,v],shops,doors})=>{
     const l=Math.hypot(u-a,v-c),along=((x-a)*(u-a)+(z-c)*(v-c))/l
     if(Math.abs((x-a)*(v-c)-(z-c)*(u-a))>l*1.35)return false
-    return shops.some(s=>Math.abs(along-s.x)<s.width/2+CLEAR+.05)||doors.some(d=>Math.abs(along-d.x)<1)
+    return shops.some(s=>Math.abs(along-s.x)<s.width/2+BLADE)||doors.some(d=>Math.abs(along-d.x)<1)
   })
 }
 

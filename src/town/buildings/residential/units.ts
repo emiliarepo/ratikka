@@ -42,7 +42,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'door-jugend':{...door,post:.5,rail:.79},'door-classic':{...door,post:.5,rail:.79},'door-timber':{...door,post:.5,rail:.79},'door-functional':{...door,post:.697},'door-modern':{...door,post:.697},
   'surround-jugend':{...door,edge:0},'surround-classic':{...door,edge:0},
   'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
-  jugend:{wide:2,high:.42},classic:{wide:2,high:.5},course:{wide:2,high:.165},plinth:{wide:2,high:.055},
+  jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':{wide:2,high:.6},'rock-1':{wide:2,high:.6},'slab-0':{wide:2,high:.6},'slab-1':{wide:2,high:.6},course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
   'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
@@ -79,6 +79,11 @@ export function ageOf(kind:string,year?:number|null):Age|undefined{
 /** The colour of what is moulded in plaster on a wall of this paint. */
 export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.43)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
+/** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
+export function quarry(seed:number){
+  const from=dice(seed,19)
+  return from<.42?new Color(.35,.25,.2):from<.8?new Color(.33,.3,.263):new Color(.2,.184,.165)
+}
 /** The paint or varnish of the street doors. */
 export const doorPaint=(seed:number)=>oaks[Math.floor(seed/7)%oaks.length]
 
