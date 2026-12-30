@@ -25,7 +25,7 @@ export class Bottle extends Group implements Load{
   private way=1
   private parts:{to:BufferAttribute;rest:Float32Array;turns:boolean}[]=[]
   private car?:Suspension
-  constructor(private readonly spot:Spot,private readonly middle:number){
+  constructor(private readonly spot:Spot,readonly middle:number){
     super()
     this.name='Bottle'
   }

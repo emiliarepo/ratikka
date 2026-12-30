@@ -4,12 +4,11 @@ import { steel, dark, seal, yellow, lining } from './panels.js';
 import { inside } from '../artic/finishes.js';
 import { seats as layout } from './interior.js';
 import { valmetSpec } from './spec.js';
-import { follows } from '../saloon/daylit.js';
 
 export type ValmetSeat = Omit<typeof layout[number], 'localZ'>;
 
 function deck(b: Batch, x: number, z: number, w: number, d: number, y: number) {
-  b.box(follows() ? 0x2b2f31 : 0x454947, x, y - 0.057, z, w, 0.114, d);
+  b.box(0x454947, x, y - 0.057, z, w, 0.114, d);
 }
 export function floor(b: Batch, index: number, start: number, end: number) {
   b.surface(5);

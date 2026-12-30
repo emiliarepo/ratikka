@@ -1,5 +1,4 @@
 import { smoothNormals } from '../artic/pleats.js';
-import { follows } from '../saloon/daylit.js';
 import { jointHalf } from './interior.js';
 import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
@@ -105,9 +104,6 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
       [0.819, 0.91],
       [-0.819, 0.91],
     );
-  // On Ultra the light of the saloon falls on folds of dark rubber and on the plate between the cars.
-  const lit = !low && follows();
-  if (lit) profile.push(null, [-0.78, 0.9145], [0.78, 0.9145]);
   const m = profile.length,
     geo = new T.BufferGeometry(),
     indices: number[] = [],
@@ -116,18 +112,17 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
   for (let i = 0; i <= n; i++)
     for (let j = 0; j < m; j++) {
       const k = i * m + j,
-        c = lit && j >= 8 ? (j > 15 ? 0.035 : i % 2 ? 0.04 : 0.15) : j >= 8 ? 0.235 : i % 2 ? 0.103 : 0.023;
+        c = j >= 8 ? 0.235 : i % 2 ? 0.103 : 0.023;
       colors.push(c, c * 1.04, c * 1.06);
       if (i && j && profile[j] && profile[j - 1]) indices.push(k - m - 1, k - m, k, k - m - 1, k, k - 1);
     }
   geo.setAttribute('position', xyz);
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  if (lit) geo.setAttribute('surfaceId', new T.Uint8BufferAttribute(Array.from({ length: (n + 1) * m }, (_, k) => (k % m > 7 ? 5 : 0)), 1));
   geo.setIndex(indices);
   const normals = new T.BufferAttribute(new Float32Array(xyz.array.length), 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('normal', normals);
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.9, a.length / 2), 2.6);
-  const mesh = new T.Mesh(geo, lit ? materials.paint : materials.rubber);
+  const mesh = new T.Mesh(geo, materials.rubber);
   mesh.name = 'Bellows';
   a.group.add(mesh);
   const matrix = new T.Matrix4(),
@@ -145,7 +140,7 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
         const point = profile[j];
         if (!point) continue;
         const [x, y] = point,
-          r = i % 2 && (j < 7 || (lit && j < 16)) ? 0.044 : 0;
+          r = i % 2 && j < 7 ? 0.044 : 0;
         v.set(x + Math.sign(x) * r, y + (y > 3 ? r : 0), a.length / 2 - jointHalf);
         w.set(v.x, v.y, -b.length / 2 + jointHalf).applyMatrix4(matrix);
         v.lerp(w, i / n);

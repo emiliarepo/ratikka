@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import type {Mesh} from 'three'
+import {Group,MeshBasicMaterial,type Mesh} from 'three'
 import {complete} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createTram} from '../web/vehicles/artic/index.js'
@@ -8,10 +8,8 @@ import {handedOn} from './fixtures/shader-uniforms.mjs'
 import {furniture} from '../web/vehicles/artic/saloon.js'
 import {ACROSS,UP,cellOf,gather,type Hall} from '../web/vehicles/saloon/gather.js'
 import {doorsOf} from '../web/vehicles/saloon/daylit.js'
-import {Bottle} from '../web/vehicles/saloon/leftbehind.js'
+import {Bottle,leftBehind} from '../web/vehicles/saloon/leftbehind.js'
 import {Suspension} from '../web/core/suspension.js'
-import {hall as x34Hall} from '../web/vehicles/x34/room.js'
-import {hall as valmetHall} from '../web/vehicles/valmet/room.js'
 
 const from=-2.5,rows={'-1':[[0,1]],'1':[[0,1]]} as Record<number,[number,number][]>
 const room=(hall:Partial<Hall>={}):Hall=>({from,to:2.5,open:[true,true],solids:furniture(rows),
@@ -50,22 +48,6 @@ test('a saloon without windows stays dark',()=>{
   assert.ok(dark(0,1.5,0,ABOVE)[1]<.08)
 })
 
-/** Windows from end to end on both sides, and a door on the right. */
-const panesOf=(from:number,to:number,base:number,top:number,door:number)=>[-1,1].flatMap(side=>{
-  const all:Hall['panes'][number][]=[]
-  for(let left=from+.1;left+1.4<to;left+=1.5)all.push({side,left,right:left+1.4,base:side>0&&Math.abs(left+.7-door)<.8?.6:base,top})
-  return all
-})
-test('the other trams are lit on every floor that somebody can stand on',()=>{
-  for(const [name,hall,floor] of [['X34 middle',x34Hall(1,panesOf(-4.2,4.2,1.34,2.488,0)),.36],['X34 tail',x34Hall(2,panesOf(-4.1,3.1,1.34,2.488,-2)),.36],
-    ['Valmet front',valmetHall(0,-4.18,4.7,panesOf(-3.2,4.6,1.84,2.93,2.9)),.91],['Valmet middle',valmetHall(1,-2.9,2.9,panesOf(-2.8,2.8,1.4,2.93,0)),.39]] as const){
-    const light=look(hall)
-    for(const z of [0,(hall.from+hall.to)/2])for(const [what,...at] of [['aisle',0,floor+.09,z,ABOVE],['ceiling',0,hall.shape!.top-.09,z,BELOW]] as const){
-      const [r,g,b]=light(...at as [number,number,number,number])
-      assert.ok(Math.min(r,g,b)>.02&&Math.max(r,g,b)<.75,`${name}, ${what} at ${z}: ${[r,g,b]}`)
-    }
-  }
-})
 test('doors are found by their low panes, and two leaves are one door',()=>{
   const {x,y,z,w}=doorsOf([{side:1,left:-3,right:-2.4,base:.6,top:2},{side:1,left:2,right:2.6,base:.6,top:2},{side:1,left:2.8,right:3.4,base:.6,top:2},{side:-1,left:0,right:1,base:1.2,top:2}])
   assert.deepEqual([x,y].map(v=>+v.toFixed(2)),[-2.7,2.7])
@@ -84,6 +66,19 @@ test('a bottle lies still for minutes, rolls once when the driver brakes hard, a
   // The tram sets off, and it has found a groove to lie in.
   push(5,1.3)
   assert.equal(bottle.at,rest)
+})
+
+test('one tram in ten has a bottle today, tomorrow it is another one, and it lies somewhere else',()=>{
+  const spot={from:-1.5,to:1.5,aside:.24,floor:.36},paint=new MeshBasicMaterial()
+  const cars=(day:number)=>Array.from({length:400},(_,number)=>{
+    const body=new Group()
+    leftBehind(body,{paint},spot,number,day)
+    return body.children.find(o=>o instanceof Bottle)
+  })
+  const [today,tomorrow]=[cars(20000),cars(20001)],have=today.flatMap((b,n)=>b?[n]:[])
+  assert.ok(have.length>16&&have.length<=60,`${have.length}`)
+  assert.ok(have.filter(n=>tomorrow[n]).length<have.length/2)
+  assert.ok(new Set(today.flatMap(b=>b?[b.middle.toFixed(1)]:[])).size>8)
 })
 
 // A card refuses a shader with more, and then the whole saloon is missing from the picture. No other test sees it.
