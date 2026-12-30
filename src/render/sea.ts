@@ -8,7 +8,7 @@ import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {clearAir,cloudsOver,createAir,moonPos,rimmed,stormy} from './sky.js'
+import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {rainVeil} from './storm.js'
 import {blow,wind as air} from './wind.js'
@@ -310,8 +310,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const glitter=exp(angle.mul(-270)).mul(.24).add(exp(angle.mul(-2300)).mul(1.64)),gold=mix(sunlight,vec3(1,.61,.22),amber)
     col.addAssign(gold.mul(sunBright).mul(openSky).mul(glitter.add(path.mul(amber.mul(1.72).add(.06)).mul(max(0,chop.y.mul(1.84).add(swell.y.mul(1.12)).add(.5))))))
     If(night.greaterThan(.25),()=>{
-      const moon=max(0,one.sub(dot(ref,moonPos))).toVar(),silver=exp(moon.mul(-66)).mul(.044).add(exp(moon.mul(-770)).mul(.64))
-      col.addAssign(vec3(.64,.83,1).mul(silver).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
+      const moon=max(0,one.sub(dot(ref,u.moon))).toVar(),silver=exp(moon.mul(-66)).mul(.044).add(exp(moon.mul(-770)).mul(.64))
+      col.addAssign(vec3(.64,.83,1).mul(silver).mul(u.moonlight).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
     })
     if(relief)If(flares.live.greaterThan(0),()=>{
       col.addAssign((flaresOnWater as unknown as (at:Node<'vec3'>,eye:Node<'vec3'>,ripple:V2,away:F)=>Node<'vec3'>)(surface,v,r,d).mul(fresnel.mul(.8).add(.12)).mul(one.sub(freeze.mul(.5))))
@@ -444,7 +444,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       }
       col.addAssign(beam.mul(path(sunDir).min(9)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
-        col.addAssign(vec3(.64,.83,1).mul(path(moonPos).min(9)).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
+        col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(9)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
       If(flares.live.greaterThan(0),()=>{
         col.addAssign((flaresOnWater as unknown as (at:Node<'vec3'>,eye:Node<'vec3'>,ripple:V2,away:F)=>Node<'vec3'>)(surface,v,s.negate(),d).mul(fresnel.mul(.8).add(.12)).mul(one.sub(freeze.mul(.5))))
