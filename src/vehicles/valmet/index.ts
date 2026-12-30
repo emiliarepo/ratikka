@@ -30,6 +30,8 @@ export interface Valmet extends Vehicle {
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
   update(state?: VehicleState): void;
+  /** Is told where the eye is, or nothing while it is inside. */
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -176,7 +178,7 @@ export function* valmetSteps({
     seats: ValmetSeat[] = [],
     moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials: finishesByName, map, daylight, setService, setLamps } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService, setLamps, look } = finishes(line, destination, number, low, {
     mark: 0xffffff,
   }, false, behind);
   finishesByName.paint.userData.valmet = true;
@@ -302,6 +304,7 @@ export function* valmetSteps({
   const orientation = new T.Quaternion();
   return {
     group,
+    look,
     sections,
     length: spec.length,
     livery: 'valmet',

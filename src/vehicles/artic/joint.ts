@@ -1,21 +1,30 @@
 import * as THREE from 'three';
 import type { CarSection } from './index.js';
 import { smoothNormals } from './pleats.js';
+import { modelled } from '../../render/models.js';
+
+/** Folds of the bellows, and the points along each where they are round. */
+const FOLDS = 9, ROUND = 6;
+/** The round shoulder between side and roof, from the outside in. */
+const shoulder = [[1.171, 2.9], [1.158, 3.07], [1.123, 3.19], [1.062, 3.27], [0.97, 3.305]] as const;
 
 // Loft each pleat between the independently posed section ends, including grade changes.
 export function joint(front: CarSection, back: CarSection, material: THREE.Material, low: boolean) {
-  const count = low ? 2 : 16;
+  const round = !low && modelled(),
+    count = low ? 2 : round ? FOLDS * ROUND : 16;
+  const top: readonly (readonly [number, number])[] = round ? shoulder : [[1.171, 2.94], [1.072, 3.305]];
   const profile: (THREE.Vector2Tuple | null)[] = [
     [-1.124, 0.197],
     [-1.171, 0.53],
-    [-1.171, 2.94],
-    [-1.072, 3.305],
-    [1.072, 3.305],
-    [1.171, 2.94],
+    ...top.map(([x, y]): THREE.Vector2Tuple => [-x, y]),
+    ...top.toReversed().map(([x, y]): THREE.Vector2Tuple => [x, y]),
     [1.171, 0.53],
     [1.124, 0.197],
     [-1.124, 0.197],
   ];
+  const outside = profile.length;
+  /** How far a fold has risen, from its groove to its back. */
+  const risen = (i: number) => round ? Math.sin((Math.PI * (i % ROUND)) / ROUND) ** 0.6 : i % 2;
   if (!low)
     profile.push(
       null,
@@ -37,7 +46,7 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
   for (let i = 0; i <= count; i++)
     for (let j = 0; j < N; j++) {
       const k = i * N + j,
-        c = j > 9 ? 0.19 : i % 2 ? 0.103 : 0.036;
+        c = j > outside ? 0.19 : 0.036 + 0.067 * risen(i);
       colors.push(c, c * 1.1, c * 1.19);
       if (i && profile[j] && profile[j - 1]) indices.push(k - N - 1, k - N, k, k - N - 1, k, k - 1);
     }
@@ -83,8 +92,8 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
         const point = profile[j];
         if (!point) continue;
         const [x, y] = point,
-          r = i % 2 ? 0.049 : 0;
-        v.set(x + Math.sign(x) * r, y + (y > 2.9 ? r : 0), front.length / 2 - 0.397);
+          r = 0.049 * risen(i);
+        v.set(x + Math.sign(x) * r, y + (y >= 2.9 ? r * (round ? Math.min(1, (y - 2.9) / 0.3) : 1) : 0), front.length / 2 - 0.397);
         w.set(v.x, v.y, -back.length / 2 + 0.397).applyMatrix4(matrix);
         v.lerp(w, i / count);
         positions.setXYZ(i * N + j, v.x, v.y, v.z);

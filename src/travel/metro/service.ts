@@ -70,6 +70,12 @@ export interface MetroFrame {
 // Calls and legs are trip-local. Frames and saved holds use route indices.
 export const callAt=(run:MetroRun,index:number)=>callOf(run.departs[index-run.first])
 
+/** The platform a train stands at or runs towards. None once it has left its last one. */
+export function platformOf({run,stop,next}:MetroFrame){
+  const i=stop??next
+  return i>run.last?undefined:i
+}
+
 export const dropOffOnly=(run:MetroRun,index:number|undefined)=>
   run.trip.tapiolaCall==='drop-off only'&&index===run.last
 
