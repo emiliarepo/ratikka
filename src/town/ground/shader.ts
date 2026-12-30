@@ -937,7 +937,7 @@ export function createGround(u:GroundUniforms){
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked({rain,snow},reach)))))
     if(lines){
       const crystals=grains.sample(p.mul(340/256)).rgb.toVar(),clouds=grains.sample(p.mul(97/256)).rgb.toVar(),pixel=max(metre.x,metre.y).toVar()
-      const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,crystals,clouds,chance})
+      const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,night:u.night,speck,patina,crystals,clouds,chance})
       If(among(id,7,22).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water),pixel}))})
       // The map knows no distance to a kerb that is a strip of its own. It is the same stone, with dirt along both sides.
       If(id.equal(12).and(snow.lessThan(.1)),()=>{
@@ -1139,10 +1139,6 @@ export function createGround(u:GroundUniforms){
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
     light.directSpecular.mulAssign(beam)
-    if(initialLevel.passes===3){
-      light.directDiffuse.mulAssign(one.sub(look.shaded))
-      light.directSpecular.mulAssign(one.sub(look.shaded))
-    }
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
     const above=varying(Fn(()=>{
@@ -1299,6 +1295,8 @@ export function createGround(u:GroundUniforms){
     If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
+  // The light of a lamp comes from elsewhere, so only the sun loses what the kerb keeps off.
+  const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
     let paint=paints.get(kind)
@@ -1316,6 +1314,7 @@ export function createGround(u:GroundUniforms){
     m.normalNode=bentNormal
     m.roughnessNode=roughness
     m.side=FrontSide
+    if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:pastKerb})
     if(facets){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})

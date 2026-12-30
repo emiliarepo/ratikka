@@ -11,6 +11,7 @@ import {closedLight,closedShops,type Season,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
+import {POSTS,ULTRA,softPool,streetPool} from '../gpu/street-pool.js'
 import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
@@ -345,16 +346,6 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
     }
   }
 }
-/** How many times as strong street lamps are on Ultra, where each leaves a pool. */
-const POSTS=2
-/** Concentrate street lighting under the post, leaving gaps between pools. */
-export const streetPool={reach:.71,power:1.68} as const
-/** On Ultra a street lamp reaches past the middle between two posts, and gives less right below. A lamp that hangs over the track would end after
- * 13 m otherwise, with the next one 25 m away, and the road would pulse from black to nearly white. */
-export function softPool(reach:number,watt:number){
-  const far=reach+12,down=Math.min(8,reach*.62)**2,left=(r:number)=>(1-down/(r*r))**2
-  return [far,watt*.7*left(reach)/left(far)] as const
-}
 /** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
 export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
 /** Every lamp that is lit around the eye, with its power now. */
@@ -511,7 +502,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       if(icy)dust?.add(u-x,y-camera.position.y,w-z,watt,r,g,b)
     }
     // The light of a closed sky by day drowns them.
-    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS*(1-.6*shared.water!.u.lid.value):1)*sooner
+    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
@@ -521,8 +512,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004){
-        const [wide,power]=street&&ultra?softPool(reach,watt):[reach,watt]
-        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+        const soft=street&&ultra,[wide,power]=soft?softPool(reach,watt):[reach,watt]
+        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,soft)
       }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
