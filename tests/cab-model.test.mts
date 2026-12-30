@@ -2,9 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Mesh} from 'three'
+import {BoxGeometry,Mesh,MeshBasicMaterial} from 'three'
 import {startGraphics} from '../web/render/levels.js'
-import {readModel} from '../web/render/models.js'
+import {works} from '../web/core/works.js'
+import {model,modelNow,readModel,rideBegun,rideNears} from '../web/render/models.js'
+import type {CabMaterial} from '../web/vehicles/desk/light.js'
+import type {ShellModel} from '../web/vehicles/desk/parts.js'
 
 const noop=()=>{},brush:object=new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:1})},{get:(own,key)=>Reflect.get(own,key)??noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>brush})}})
@@ -53,4 +56,38 @@ test('a desk on Ultra has as many small switches as a real one, and all that a h
   for(const [action,count] of [['doors',4],['bell',2],['reverse',1],['wiper',1],['emergency',1],['lever',1]] as const)assert.ok(parts.filter(part=>part.action===action).length>=count,action)
   assert.ok(parts.every(part=>!part.grip||part.girth))
   tram.dispose()
+})
+
+/** A cab of two boxes whose shell a model of this name replaces. */
+function plainCab(name:string){
+  const box=()=>new BoxGeometry(),shell={name,parts:['desk'],glass:{} as ShellModel['glass'],split:()=>[box(),box()]}
+  return new Cab(box(),new MeshBasicMaterial() as unknown as CabMaterial,{controls:[],fitted:{},resting:undefined,loosened:[],shifted:[],shell},[0,0,0],()=>[])
+}
+const shells=(cab:Mesh)=>cab.children.filter(o=>o.name==='Cab shell').map(o=>o.visible)
+async function until(done:()=>boolean){
+  for(let i=0;i<400&&!done();i++){
+    works.run(50)
+    await new Promise(resolve=>setTimeout(resolve,2))
+  }
+  assert.ok(done(),'nothing happened')
+}
+test('a desk takes its model behind the cover, and later only while nobody looks',async()=>{
+  const file=readFileSync(new URL('../web/models/desk-artic.bin',import.meta.url))
+  globalThis.fetch=()=>Promise.resolve(new Response(new Uint8Array(file)))
+  rideNears()
+  const early=plainCab('desk-early')
+  void model('desk-early','ultra',true)
+  early.look(true)
+  assert.deepEqual(shells(early),[true])
+  await until(()=>shells(early).length===2)
+  assert.deepEqual(shells(early),[false,true],'the ride has not begun, so it changes at once')
+  rideBegun()
+  const late=plainCab('desk-late')
+  late.look(true)
+  await until(()=>!!modelNow('desk-late'))
+  await new Promise(resolve=>setTimeout(resolve,5))
+  assert.deepEqual(shells(late),[true],'it keeps its shape while the player looks')
+  late.look(false)
+  late.look(true)
+  assert.deepEqual(shells(late),[false,true])
 })

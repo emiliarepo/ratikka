@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {initialLevel} from '../../render/levels.js'
-import {replace} from '../../render/models.js'
+import {model,modelNow,rideShown} from '../../render/models.js'
 import {fineShape} from './fine.js'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
@@ -37,7 +37,10 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private time?:number
   private seen?:readonly T.Mesh[]
   private tall=false
+  /** The shell from the code while no model has taken its place, and whether the eye was in here at the last look. */
+  private plain?:T.Mesh
   private modelled=false
+  private inside=false
   /** Where the free hand lies now. Without a place on the desk it lies in the lap. */
   rest?:Rest
   readonly loose:LooseThings
@@ -124,19 +127,27 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
     const {shell}=this.made
     if(inside&&shell&&!this.modelled){
       this.modelled=true
-      const whole=this.geometry,[rest,plain]=shell.split(),now=this.dressed(plain)
+      const whole=this.geometry,[rest,plain]=shell.split()
       this.geometry=rest
-      this.add(now)
-      const leave=replace(now,shell.name,model=>{
-        const shape=fineShape(model,shell.parts)
-        return shape&&this.dressed(shape)
-      })
-      this.material.addEventListener('dispose',()=>{
-        leave()
-        whole.dispose()
-      })
+      this.add(this.plain=this.dressed(plain))
+      this.material.addEventListener('dispose',()=>whole.dispose())
+      // Behind the cover it may still come after the first picture.
+      void model(shell.name).then(()=>{if(this.plain&&this.inside&&!rideShown())this.refine(shell,this.plain)})
     }
+    // A model that comes late waits until the player looks into the cab again, or the desk would change its shape before their eyes.
+    if(inside&&!this.inside&&shell&&this.plain)this.refine(shell,this.plain)
+    this.inside=inside
     for(const thing of this.seen??[])thing.visible=inside
+  }
+  /** Put the model in the place of the shell from the code, if it is here. */
+  private refine({name,parts}:ShellModel,plain:T.Mesh){
+    const found=modelNow(name)
+    if(!found)return
+    this.plain=undefined
+    const shape=fineShape(found,parts)
+    if(!shape)return
+    this.add(this.dressed(shape))
+    plain.visible=false
   }
   /** The other end of the tram. */
   twin(){

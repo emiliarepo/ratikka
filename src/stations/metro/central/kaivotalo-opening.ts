@@ -8,6 +8,7 @@ import {kaivotaloArcadeBounds,kaivotaloArcadeBuilding,kaivotaloArcadeVertical} f
 export const kaivotaloOpening={
   owner:kaivotaloArcadeBuilding,tile:'-2_-1',sourceFaces:236,
   sourceSha256:'d2c13d4e27148a548e6a3321fb86838bf8b6e321024fdc77fd616e617e1ace4c',
+    upright:{faces:285,sha256:'f870c63dcbae344a965cc79983d50a4a5e8bd563023a3e02e9a5c1bfe975ae25'},
   boxes:[
     ...kaivotaloArcadeBounds.map(([a,b,c,d])=>[
       [a,kaivotaloArcadeVertical[0],c],[b,kaivotaloArcadeVertical[1],d],

@@ -6,6 +6,7 @@ cut across corners, so whole facades lean and fold. The leaves hold the surveyed
 Run python -m compiler.leikkaus before a full bake. scripts/regional_bake.py does. It needs the
 network once and the Draco decoder. The bake itself needs neither.
 """
+from base64 import b64decode
 from functools import lru_cache
 import hashlib
 from itertools import permutations
@@ -66,7 +67,7 @@ def leaning(mesh):
 def straighter(coarse, fine):
     """The registry numbers already match. Simplifying cut towers off, so only the foot must agree."""
     return (abs(coarse[:, :, 1].min()-fine[:, :, 1].min()) <= 2.5
-            and leaning(fine) < .8*leaning(coarse))
+            and leaning(coarse) > CROOKED and leaning(fine) < .8*leaning(coarse))
 
 
 def snap(values, weight, reach):
@@ -196,6 +197,18 @@ def named():
                      for name in re.findall(r"\bb[a-z]*\d{5,}\b", path.read_text('utf-8')))
 
 
+@lru_cache(maxsize=1)
+def pins():
+    """Digests in the client. A station names every shell that it can cut its doorway into."""
+    return frozenset(digest for path in (ROOT/'src').rglob('*.ts')
+                     for digest in re.findall(r'\b[0-9a-f]{64}\b', path.read_text('utf-8')))
+
+
+def admitted(name, tri):
+    """Whether the client can draw this packed shell. It takes any for most houses, and a pinned one for those it knows."""
+    return name not in named() or hashlib.sha256(b64decode(tri)).hexdigest() in pins()
+
+
 # Houses with a station door that the client cuts into a shell of any height (planSha256).
 RESIZED = {'bw8034765'}
 
@@ -220,10 +233,16 @@ def identity(f):
     return [f.get(k) for k in ('ratu', 'gml_id', 'vtj_prt')]
 
 
-def compatible(footprint, mesh):
-    # Reject both missing geometry and large unregistered overhangs.
+def agreement(footprint, mesh):
+    """Falls with both missing geometry and unregistered overhangs."""
     projection = sh.union_all(sh.polygons(mesh[:, :, [0, 2]]))
-    return projection.intersection(footprint).area >= .95 * projection.union(footprint).area
+    return projection.intersection(footprint).area / projection.union(footprint).area
+
+
+def compatible(footprint, mesh, coarse=None):
+    """The registry can lag behind both surveys. Then the finest one only has to fit it as well as the coarse one."""
+    match = agreement(footprint, mesh)
+    return match >= .95 or coarse is not None and match >= agreement(footprint, coarse)-.02
 
 
 @lru_cache(maxsize=1)
@@ -244,13 +263,13 @@ def save(path, rows):
                         millimetres=np.rint(np.concatenate([m for _, _, m in rows])*1000).astype('i4'))
 
 
-def replacement(f):
+def replacement(f, coarse=None):
     rows, triangles = shells(DETAIL/'shells.npz')
     who, start, end = rows.get(f.id, (None, 0, 0))
     if who != identity(f):
         return None
     mesh = triangles[start:end]/1000
-    return chords(mesh) if compatible(f.g, mesh) else None
+    return chords(mesh) if compatible(f.g, mesh, coarse) else None
 
 
 def prepare():
