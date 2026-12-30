@@ -7,11 +7,12 @@ import {four,number,triple} from '../gpu/nodes.js'
 import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
-import {closedLight,closedShops,type SkyTime} from '../weather.js'
+import {closedLight,closedShops,type Season,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
 import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {frost,iceIn} from '../frost.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
@@ -446,7 +447,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
   }
   /** Hand the lamps to the materials, before the city is drawn. */
-  function light(ctx:LightTime&CinemaFrame&{season?:string}){
+  function light(ctx:LightTime&CinemaFrame&{season?:Season}){
     const {lamps}=display
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
@@ -456,6 +457,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
+    frost.value=iceIn({...ctx,season:ctx.season??'summer'})*(1-(ctx.below??0))
     darkCar(ctx.below)
     const open=sightline(city)
     const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS:1)*sooner

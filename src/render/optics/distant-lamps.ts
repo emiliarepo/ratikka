@@ -2,8 +2,10 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import type {Overlook} from '../weather.js'
+import {frost} from '../frost.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
 import {createLampDots} from './lamp-dots.js'
+import {createPillars} from './pillars.js'
 import {createSeaLamps,type Water} from './sea-lamps.js'
 import type {Lamp,LightCity} from './lamps.js'
 
@@ -12,12 +14,16 @@ const TILE=192
 const EACH=200
 /** Lamps on the sea, and the metres from which their streaks show. */
 const AFLOAT=2048,ACROSS=2200
+/** Lamps with a light pillar in deep frost, and the metres from which they show. */
+const PILLARS=24576,TOWERS=3400
 
 /** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
 export function createDistantLamps(display:Pick<Display,'initTexture'>,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1],water?:Water){
   const sea=water&&createSeaLamps(AFLOAT,haze,water,tint)
   const dots=createLampDots(sight>1500?24576:8192,haze,tint)
   if(sea)dots.mesh.add(sea.mesh)
+  const pillars=water&&createPillars(PILLARS,haze)
+  if(pillars)dots.mesh.add(pillars.mesh)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
   /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
@@ -64,6 +70,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       dots.night.value=night*(over?.shutter??1)
       dots.mesh.visible=night>0
       if(sea)sea.night.value=dots.night.value
+      if(pillars){pillars.night.value=night;pillars.mesh.visible=frost.value>0}
       if(!night)return
       // The list of all lamps may come later than the first street.
       const changed=(city.changed??0)*2+Number(!!city.places)
@@ -80,8 +87,12 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       }
       dots.end()
       sea?.end()
+      if(!pillars)return
+      pillars.begin()
+      for(const [[x,y,z,,watt,r,g,b]] of around(x0,z0,TOWERS))if(Math.hypot(x-x0,z-z0)<TOWERS)pillars.add(x,y,z,watt,r*tint[0],g*tint[1],b*tint[2])
+      pillars.end()
     },
     off(){far.level.value=0;dots.mesh.visible=false},
-    dispose(){dots.dispose();sea?.dispose()}}
+    dispose(){dots.dispose();sea?.dispose();pillars?.dispose()}}
 }
 export type DistantLamps=ReturnType<typeof createDistantLamps>

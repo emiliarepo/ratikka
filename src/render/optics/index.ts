@@ -5,7 +5,7 @@ import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNod
 import {pair} from '../gpu/nodes.js'
 import {clamp,screenUV,vec2,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
-import {SEA,type Sky} from '../weather.js'
+import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createBodies,type Street} from './bodies.js'
@@ -193,7 +193,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
-  function render(ctx:LightTime&CinemaFrame&{season?:string},quality=2,smear=false){
+  function render(ctx:LightTime&CinemaFrame&{season?:Season},quality=2,smear=false){
     sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
       if(quality<1)release()
