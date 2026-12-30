@@ -13,7 +13,7 @@ function setup(){
   let maps=0,points=0,lacks=false,due=false
   const surroundings=new Surroundings()
   type Work={name:string}
-  const display={surroundings,adopt(){},compute(work:Work|Work[],size?:number[]){
+  const display={surroundings,unseen:false,adopt(){},compute(work:Work|Work[],size?:number[]){
     if(!size)return
     assert.ok(Array.isArray(work))
     assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
@@ -25,7 +25,7 @@ function setup(){
     {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
-  return {surroundings,city,eye,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
+  return {surroundings,city,eye,display,bounce,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
     maps=points=0
     bounce.update(eye,1,fine)
     return {maps,points,share:surroundings.share.value}
@@ -36,6 +36,17 @@ test('the first light grid is gathered and published in one submission',()=>{
   const {step}=setup()
   const fills=Array.from({length:12},()=>step().points)
   assert.ok(fills.includes(1))
+})
+
+test('behind the loading cover all looks around fit into a few pictures, and the ride begins with the settled light',()=>{
+  const {display,bounce,step}=setup()
+  display.unseen=true
+  let pictures=0
+  do{step();pictures++}while(bounce.waiting()&&pictures<60)
+  const share=step().share
+  assert.ok(pictures<16,`${pictures} pictures`)
+  display.unseen=false
+  for(let i=0;i<30;i++)assert.equal(step().share,share)
 })
 
 test('no picture carries more than one map or one look around, also after a jump',()=>{

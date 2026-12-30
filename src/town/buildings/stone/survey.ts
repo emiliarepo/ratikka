@@ -87,7 +87,7 @@ function walls<B extends SurveyBuilding>(builder:SurveyBuilder<B>,tile:SurveyTil
     let p=planes.get(key)
     if(!p){
       p={offset:key,faces:[],step:0,count:f.getW(i),
-        levels:f.getZ(i),wall:color.array.slice(i*3,i*3+3),style:houseInfo.getX(i)}
+        levels:f.getZ(i),wall:color.array.slice(i*3,i*3+3),style:Math.floor(houseInfo.getX(i))}
       planes.set(key,p)
     }
     const tri=[]

@@ -49,6 +49,19 @@ const one=float(1),TURN=6.2831853
 /** Looks further apart than this many pixels read the small picture. */
 const APART=16
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
+/** Forward and backward differences along one axis of the sun receiver,
+ * expressed in view metres. Ignore a difference that crosses a silhouette. */
+export function sunSlope(a:V3,b:V3,reach:F){
+  return mix(a,b,smoothstep(reach.negate(),reach,abs(a.z).sub(abs(b.z))))
+}
+
+/** Average the positive part of the cosine over the small range of
+ * directions on a curved patch. Outside it the usual cosine is exact. */
+export function sunFacing(cosine:F,close:F){
+  const edge=max(0,float(.36).sub(abs(cosine)))
+  return max(0,cosine).add(edge.mul(edge).mul(close).div(4*.36))
+}
+
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
 const both=(p:V2)=>min(p,vec2(1).sub(p))
@@ -370,10 +383,34 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return share
   })
+  // One pixel on a close cheek may sit entirely on a single triangle.
+  // Read the same four depths over a wider patch for the share of direct
+  // light. Opposite slopes balance on a curve. At a silhouette keep
+  // only the neighbour at the depth of the surface.
+  const receiver=(p:V3,z:F)=>{
+    if(!initialLevel.deep){
+      const n=normalAt(p,place).toVar()
+      return {n,facing:max(0,dot(n,u.sunEye)).toVar()}
+    }
+    // A radius of 21 mm reaches across the fold under the eye. Taper
+    // back to a one-sided difference as it shrinks to a single pixel.
+    const metres=pixel.y.mul(frustum.y).mul(2).mul(z).toVar()
+    const span=clamp(round(float(.021).div(metres)),1,40).toVar()
+    const close=smoothstep(.003,.009,metres).oneMinus().toVar()
+    const reach=max(.000001,span.mul(metres).mul(2.6).mul(close)).toVar()
+    const slope=(step:V2)=>{
+      const offset=step.mul(span)
+      const a=eyeAt(place.add(offset)).sub(p).toVar(),b=p.sub(eyeAt(place.sub(offset))).toVar()
+      return sunSlope(a,b,reach)
+    }
+    const normal=cross(slope(vec2(pixel.x,0)),slope(vec2(0,pixel.y))).toVar()
+    const n=normal.mul(inverseSqrt(max(dot(normal,normal),1e-18))).toVar()
+    return {n,facing:sunFacing(dot(n,u.sunEye).toVar(),close).toVar()}
+  }
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
   const sunShare=Fn(([p,z]:[V3,F])=>{
-    const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar(),free=float(1).toVar(),sea=onSea(p,z,.25)
+    const {n,facing}=receiver(p,z),free=float(1).toVar(),sea=onSea(p,z,.25)
     If(facing.greaterThan(0),()=>{
       const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
       // Still water shades itself in the detailed map, so ask no map about water.

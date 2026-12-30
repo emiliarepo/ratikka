@@ -24,7 +24,7 @@ export interface Placed {
   /** Which of three trams, and which part of it: front, middle, end or body. */
   machine?:number
   part?:number
-  /** Another tram than the player's. */
+  /** A tram that is far away, without its smallest sounds. */
   other?:boolean
   speed?:number
   power?:number
