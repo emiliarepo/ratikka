@@ -181,7 +181,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // One in a dozen of those who are alone is on the phone.
   const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
   // Some passengers go on reading or talking as the tram arrives.
-  const busy=actor.shoulders!==undefined&&(calls||talks>0||texting&&a%2===0)
+  // The phone follows the ear. A passing tram can draw the gaze even
+  // before the one they are waiting for comes into view.
+  const busy=calls&&!!actor.watch||actor.shoulders!==undefined&&(talks>0||texting&&a%2===0)
   const heed=busy?undefined:actor.heed
   // The eyes can follow a burst mid-stride. Wait for the trailing foot
   // to land before lifting the chest and sharing the weight equally.

@@ -949,7 +949,7 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
 
 test('the two ends of each strap stay inside the moving bag',()=>{
   const b=new Float32Array(poseSize)
-  for(const id of [10,108,144,476,95,51,29]){
+  for(const id of [10,108,144,476,95,51,29,510104]){
     const school=id===108||id===144
     const look=lookOf(id,'summer',{stage:school?'child':undefined,proportions:true})
     if(school)look.bag='school'
@@ -976,6 +976,27 @@ test('the two ends of each strap stay inside the moving bag',()=>{
         assert.ok(centre(8).y-centre(4).y>.05)
         assert.ok(centre(4).y-centre(0).y>.04)
         assert.ok(centre(8).z<-.06&&centre(0).z>.1)
+      }
+    }
+    if(look.bag==='backpack'&&look.top==='tee')for(const shoulders of [-.56,.56]){
+      // Look inward at the turn over the shoulder, in the frame of the
+      // chest. The webbing should just clear the T-shirt on both sides.
+      const {torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0},shoulders},look,22.36,0,b,0,undefined,undefined,form.fit)
+      const inverse=torso.clone().invert()
+      const points=Array.from({length:form.vertices},(_,i)=>posedPoint(form,b,i).applyMatrix4(inverse))
+      const hit=new Vector3()
+      for(let v=first;v<form.vertices;v+=length)for(const row of [15,16,17,18]){
+        const i=v+4*row,p=points[i+1].clone().lerp(points[i+2],.5)
+        const n=new Vector3(.35*p.x,p.y-.34,p.z).normalize()
+        const ray=new Ray(p.clone().addScaledVector(n,.07),n.clone().negate())
+        let gap=Infinity
+        for(let j=0;j<bare.index.length;j+=3){
+          const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+          const kind=form.color[4*a+3]
+          if(kind!==stuffs.knit&&kind!==stuffs.cloth)continue
+          if(ray.intersectTriangle(points[a],points[b],points[c],false,hit))gap=Math.min(gap,p.clone().sub(hit).dot(n))
+        }
+        assert.ok(gap>0&&gap<.021,`strap of ${id} clears the shoulder by ${gap} m`)
       }
     }
     if(id===144){
@@ -1559,6 +1580,18 @@ test('one foot stays planted as a passenger steps back, pauses and comes forward
   for(let i=1;i<=120;i++){
     const pose=feet(1-Math.abs(1-i/60))
     assert.ok(pose.some((p,j)=>Math.min(p.distanceTo(start[j]),p.distanceTo(end[j]))<.001))
+  }
+})
+
+test('a phone call keeps the handset by the ear as another tram passes the stop',()=>{
+  const id=510101,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const out=new Float32Array(poseSize)
+  for(const turn of [-1.2,1.2]){
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0},heed:[turn,0,1]}
+    const {head,phone}=strike(actor,look,22.36,0,out,0,undefined,undefined,form.fit)
+    assert.ok(phone)
+    assert.ok(Math.abs(new Vector3(0,0,-1).transformDirection(head).x)<.35)
+    assert.ok(Math.abs(phone.elements[12])>.07)
   }
 })
 
