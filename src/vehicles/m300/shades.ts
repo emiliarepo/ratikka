@@ -7,7 +7,7 @@ import {initialLevel} from '../../render/levels.js'
 import {ceiling as panels,heater,moulding,brushing,scratched,scuffs,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,If,attribute,cameraPosition,diffuseColor,dot,float,materialColor,materialOpacity,max,mix,modelWorldMatrixInverse,normalView,normalWorld,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {grain} from '../../render/gpu/grain.js'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
@@ -31,8 +31,7 @@ const grazing=dot(normalView,positionViewDirection).abs().oneMinus()
 const stationLamps=ownNumber<Material>(m=>(m.userData.stationLamps as {value:number}|undefined)?.value??0)
 /** The least light that the lamps of a platform give the train beside it. Each train has its own share. */
 export const stationLit=tunnelled(light=>{
-  const upward=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
-  light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(upward.mul(.14).add(.45))))
+  light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(normalWorld.y.mul(.14).add(.45))))
 })
 
 /** Dark from outside and clear from the saloon. */
