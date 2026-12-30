@@ -114,6 +114,15 @@ test('a ride across the city meets every bridge on its way, also those that were
   lid.visible=false
   assert.equal(await above(1500),1e6,'and what goes is gone')
 })
+test('beside a cutting the ground of the rays follows every metre, so that no slope lies over a track',()=>{
+  // A bank of eight metres rises within one metre, in the middle of a square of four.
+  const ground=(bank:number)=>({x:0,z:0,h:Int16Array.from({length:193*193},(_,i)=>i%193>101?bank*100:0)})
+  const {count}=growLump({name:'flat',ground:ground(0),crowns:new Float32Array(0)}),cut=growLump({name:'cut',ground:ground(8),crowns:new Float32Array(0)})
+  assert.equal(count,48*48*2)
+  assert.equal(cut.count,47*48*2+48*32)
+  const height=(x:number)=>20-strike(cut.rows,cut.shapes,new Vector3(x,20,50.3),new Vector3(0,-1,0)).best
+  assert.deepEqual([99.5,100.5,102.5,105].map(x=>Math.round(height(x)*100)/100),[0,0,8,8])
+})
 test('room that comes back is joined to its neighbours',()=>{
   const room=createRoom(10,100),a=room.take(40),b=room.take(40)
   assert.deepEqual([a,b,room.take(40)],[10,50,undefined])

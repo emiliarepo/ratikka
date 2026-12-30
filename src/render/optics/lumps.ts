@@ -8,6 +8,8 @@ export const GROUND=-1
 export const LEAF=-2,NEEDLE=-3
 /** Metres between the corners of the ground, and samples along a side of the heights of a tile. */
 const STEP=4,TILE=192
+/** Metres by which two triangles may miss the ground between their corners. A place below them would see daylight through the earth. */
+const ROUGH=.2
 /** Triangles below this many square metres, the bolts and beads of a house, throw no light that anyone could see. */
 const SMALL=.0015
 /** Triangles of one house at most. A landmark can have twice as many, and only its largest ones stay. */
@@ -47,9 +49,22 @@ export function growLump(lump:Lump,most=MOST):Grown{
   }
   if('ground' in lump){
     const {x,z,h}=lump.ground,corner=(n:number,i:number,k:number)=>{p[n*3]=x+i;p[n*3+1]=h[k*(TILE+1)+i]*.01;p[n*3+2]=z+k}
+    const lay=(i:number,k:number,size:number)=>{
+      corner(0,i,k);corner(1,i,k+size);corner(2,i+size,k);put(GROUND,false)
+      corner(0,i+size,k);corner(1,i,k+size);corner(2,i+size,k+size);put(GROUND,false)
+    }
+    const high=(i:number,k:number)=>h[k*(TILE+1)+i]*.01
+    const even=(i:number,k:number)=>{
+      const a=high(i,k),b=high(i+STEP,k),c=high(i,k+STEP),d=high(i+STEP,k+STEP)
+      for(let v=0;v<=STEP;v++)for(let u=0;u<=STEP;u++){
+        const f=u/STEP,g=v/STEP,flat=f+g<=1?a+(b-a)*f+(c-a)*g:d+(c-d)*(1-f)+(b-d)*(1-g)
+        if(Math.abs(flat-high(i+u,k+v))>ROUGH)return false
+      }
+      return true
+    }
     for(let k=0;k<TILE;k+=STEP)for(let i=0;i<TILE;i+=STEP){
-      corner(0,i,k);corner(1,i,k+STEP);corner(2,i+STEP,k);put(GROUND,false)
-      corner(0,i+STEP,k);corner(1,i,k+STEP);corner(2,i+STEP,k+STEP);put(GROUND,false)
+      if(even(i,k))lay(i,k,STEP)
+      else for(let v=0;v<STEP;v++)for(let u=0;u<STEP;u++)lay(i+u,k+v,1)
     }
     for(let i=0;i<lump.crowns.length;i+=5){
       const [cx,cy,cz,r,ink]=lump.crowns.subarray(i,i+5)
