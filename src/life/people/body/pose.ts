@@ -456,7 +456,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
     }
-    if(fit&&actor.sky&&actor.mate&&a%3===0&&s===actor.sky.side&&!air.umbrella){
+    if(fit&&actor.sky&&actor.pointing&&s===actor.sky.side&&!air.umbrella){
       // Start from the hand as it is, even in a pocket or mid-conversation.
       const {from,until}=actor.sky
       const lift=ease((time-from-.65)/.55)*ease((Math.min(until,from+4)-time-.25)/.72)

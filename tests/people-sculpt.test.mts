@@ -1064,7 +1064,7 @@ test('looking up lifts the chest and chin, and a raised hand starts and ends at 
   const b=new Float32Array(poseSize)
   for(const id of [236,-604539262]){
     const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
-    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',mate:{x:1,y:0,z:0},heed:[-.68,.51,1]}
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',mate:{x:1,y:0,z:0},pointing:id===236,heed:[-.68,.51,1]}
     const hand=form.skin.findIndex((v,i)=>i%4===0&&v===limb(1,'fingers'))/4
     let peak=0,last:Vector3|undefined
     for(let i=0;i<=240;i++){
@@ -1083,6 +1083,7 @@ test('looking up lifts the chest and chin, and a raised hand starts and ends at 
     }
     assert.ok(last&&last.y<1.1)
     if(id===236)assert.ok(peak>1.55)
+    else assert.ok(peak<1.4)
   }
 })
 

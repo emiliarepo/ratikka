@@ -61,6 +61,8 @@ export interface StreetPerson extends MovingActor {
   heed?:readonly [turn:number,nod:number,share:number,eyes?:number]
   /** The burst they have stopped to watch. */
   sky?:Glance
+  /** One person draws the others’ attention to the light. */
+  pointing?:boolean
   /** Whoever they walk with, and how much they talk to them just now, from 0 to 1. */
   mate?:Position
   talks?:number
