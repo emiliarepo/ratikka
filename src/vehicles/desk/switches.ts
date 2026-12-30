@@ -146,7 +146,7 @@ export function quadrant(kit:Kit,w=.112,h=.24){
 /** The controller itself: a ball on its stem, low enough that a hand on it leaves the screens free, or a grip across it with caps of another colour. */
 export function controller(kit:Kit,caps?:number){
   kit.fit('lever')
-  kit.control('lever',{pivot:[0,0,-.03],swing:-.42,grip:[0,0,caps===undefined?.1:.118]},()=>{
+  kit.control('lever',{pivot:[0,0,-.03],swing:-.42,grip:[0,0,caps===undefined?.088:.118],girth:caps===undefined?.0315:.0216},()=>{
     kit.use(METAL,STEEL,.6)
     kit.turned([[.0125,.012,.5],...caps===undefined?[[.0125,.034],[.0105,.04],[.0095,.065]] as const:[[.0125,.05],[.0105,.056],[.0095,.105]] as const])
     if(caps===undefined){

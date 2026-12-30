@@ -1,4 +1,4 @@
-import {Matrix4,Quaternion,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
+import {Color,Matrix4,Quaternion,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,int,normalize,positionGeometry,renderGroup,uniformArray,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
@@ -35,7 +35,9 @@ export const digits=[...fingers.map(([knuckle,,long],f)=>{
   return {head,tip,way:new Quaternion(),length:along.length()}
 })]
 
-const thick=[[.0104,.0093,.004],[.0092,.0084,.002],[.0084,.0074,.002]] as const,thumbs=[[.0175,.0128,.013],[.0118,.0102,.004],[.0101,.0083,.0025]] as const
+/** Half how thick the bones of a finger and of the thumb are at both ends. Above a phone they are those of the people in the street, with round tips. */
+export const thick=initialLevel.compact?[[.0104,.0093,.004],[.0092,.0084,.002],[.0084,.0074,.002]] as const:[[.0103,.0099,.004],[.0098,.0089,.002],[.0088,.0081,.002]] as const,
+  thumbs=initialLevel.compact?[[.0175,.0128,.013],[.0118,.0102,.004],[.0101,.0083,.0025]] as const:[[.0175,.0128,.013],[.0118,.0106,.004],[.0106,.0088,.0025]] as const
 const flesh:readonly Flesh[]=[
   // The hand from the wrist to each knuckle, its heel, and the wrist.
   ...fingers.map(([[x,y,z],k]):Flesh=>[[x*.6,-.07,.0205],[x,y,z],.0135,.0112*k,.011]),
@@ -67,7 +69,7 @@ const smooth=(from:number,to:number,v:number)=>{
 }
 
 /** `past` is how far beyond the nearest joint of a finger a point lies, in metres, and `creased` how much the skin folds there. */
-interface Net {points:{at:readonly [x:number,y:number,z:number,shade:number];past:number;creased:number}[];faces:(readonly [number,number,number])[];/** Which way the skin looks at each point, if the net knows it better than its faces do. */faced:readonly number[]}
+interface Net {points:{at:readonly [x:number,y:number,z:number,shade:number];past:number;creased:number;/** How much blood shows, and whether it is the inner side of the hand. */rosy:number;pad:number}[];faces:(readonly [number,number,number])[];/** Which way the skin looks at each point, if the net knows it better than its faces do. */faced:readonly number[]}
 const joints=initialLevel.compact?[]:digits.flatMap(bones=>[1,2].map(i=>({head:bones[i].head,along:bones[i].tip.clone().sub(bones[i-1].head).normalize(),wide:i===1?.0052:.0036})))
 /** The folds in the skin over the joints of the fingers, on the back of the hand. */
 function crease(x:number,y:number,z:number){
@@ -121,9 +123,10 @@ function weave():Net{
       faced.push(face.x,face.y,face.z)
     }
     // Blood shows at the knuckles, and the skin over the joints is creased. It is dark where fingers meet and under the hand.
-    let shade=1,axis=.0125
+    let shade=1,axis=.0125,rosy=0
     for(const [f,[first,second,end]] of digits.slice(0,4).entries()){
       shade+=.1*near(first.head,px,py,pz-.008,.009)-.1*near(second.head,px,py,pz-.008,.0045)-.08*near(end.head,px,py,pz-.007,.0035)
+      rosy=Math.max(rosy,near(first.head,px,py,pz-.008,.011),.8*near(second.head,px,py,pz-.007,.008),near(end.tip,px,py,pz-.004,.012))
       for(const b of [first,second,end])if(Math.abs(px-(b.head.x+b.tip.x)/2)<.011&&py>b.head.y&&py<b.tip.y)axis=(b.head.z+b.tip.z)/2
       if(f<3)for(const [i,b] of [first,second,end].entries())for(const t of [.2,.7]){
         const c=digits[f+1][i]
@@ -131,7 +134,7 @@ function weave():Net{
         shade-=.26*near(between,px,py,pz,.0075)
       }
     }
-    cell[here]=points.push({at:[spot.x,spot.y,spot.z,shade*(.66+.34*smooth(-.011,.004,pz-axis))],...crease(px,py,pz)})-1
+    cell[here]=points.push({at:[spot.x,spot.y,spot.z,shade*(.66+.34*smooth(-.011,.004,pz-axis))],...crease(px,py,pz),rosy,pad:smooth(.002,-.006,pz-axis)})-1
   }
   // Four cells share an edge that the skin crosses.
   for(let k=1;k<n[2]-1;k++)for(let j=1;j<n[1]-1;j++)for(let i=1;i<n[0]-1;i++)for(let axis=0;axis<3;axis++){
@@ -143,11 +146,16 @@ function weave():Net{
   }
   return {points,faces,faced}
 }
+const SKIN_INK=initialLevel.compact?0x9c8172:0xa07f6d,ROSE=new Color(SKIN_INK).multiply(new Color().setRGB(1.09,.88,.93)),PAD=ROSE.clone().lerp(new Color(0xb88772),.4),tint=new Color()
 function hand(kit:CabKit,{points,faces}:Net){
-  kit.use(0x9c8172,SKIN,.25)
-  const first=points.map(({at,past,creased})=>kit.vertex(at,past,creased))[0]
+  kit.use(SKIN_INK,SKIN,.25)
+  // The same skin as the people in the street have: rosy over the joints and at the fingertips, and warm on the pads.
+  const first=points.map(({at,past,creased,rosy,pad})=>{
+    if(!initialLevel.compact)kit.use(tint.setHex(SKIN_INK).lerp(ROSE,Math.min(1,rosy*.8)).lerp(PAD,pad*.7).getHex(),SKIN,.25)
+    return kit.vertex(at,past,creased)
+  })[0]
   for(const [a,b,c] of faces)kit.face(first+a,first+b,first+c)
-  kit.use(0xb99a8d,SMOOTH,.3)
+  kit.use(initialLevel.compact?0xb99a8d:0xb18c7c,SMOOTH,.3)
   // The nails, on the back of the last bones. They are pale where they have grown past the finger, and dirt gathers around them.
   const n=initialLevel.compact?5:deep?11:7,middle=(n-1)/2
   for(const [d,bones] of digits.entries()){

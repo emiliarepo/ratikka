@@ -4,6 +4,7 @@ import {replace} from '../../render/models.js'
 import {fineShape} from './fine.js'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
+import type {Nose} from './console.js'
 import {LooseThings} from './loose.js'
 import {Steam} from './steam.js'
 
@@ -22,8 +23,8 @@ export interface Part extends Control {
   due?:number
   rest:Record<'position'|'normal'|'color',Float32Array>
 }
-/** A file of web/models, and which parts of it a cab takes. */
-export interface ShellModel {name:string;parts:readonly string[]}
+/** A file of web/models, which parts of it a cab takes, and the front whose windscreen has a dark edge. */
+export interface ShellModel {name:string;parts:readonly string[];glass:Pick<Nose,'at'|'panes'|'foot'|'top'>}
 /** What a cab has of its kit once it is drawn: what moves, what there is of each fitting, where the free hand lies, and the model that replaces the shell once somebody sits here. */
 export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>&{shell?:ShellModel&{split:()=>T.BufferGeometry[]}}
 /** Seconds that a hand needs to push the lever most of the way. */

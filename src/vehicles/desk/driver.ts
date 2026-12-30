@@ -3,7 +3,7 @@ import {initialLevel} from '../../render/levels.js'
 import {Cab,type DeskAction,type Part} from './parts.js'
 import {armsAt} from './light.js'
 import {heldUpright} from './sight.js'
-import {Limb,grasps,tipOf,type Grasp} from './reach.js'
+import {Limb,around,grasps,tipOf,type Grasp} from './reach.js'
 import type {Coffee} from '../../core/coffee.js'
 import type {Springs} from '../springs.js'
 
@@ -16,6 +16,15 @@ interface Errand {part:Part;top:Vector3;into:Vector3;since:number;from:number}
 const DOWN=.055,HELD=.12,UP=.07,TURNED=.17
 /** A hand on a lever lies across it, a little raised at the knuckles. */
 const ON_LEVER=new Quaternion().setFromEuler(new Euler(-Math.PI/2+.32,.12,0,'YXZ'))
+/** A hand that has closed around a handle: level, with the knuckles over it. */
+const ON_HANDLE=new Quaternion().setFromEuler(new Euler(-Math.PI/2+.1,.12,0,'YXZ'))
+/** The hand of a lever as it holds on, and as it rests there with fingers that hardly press. */
+const holds=new Map<number,{firm:ReturnType<typeof around>;light:Grasp}>()
+const holdOf=(girth:number)=>{
+  const known=holds.get(girth)??{firm:around(girth),light:around(girth+.0035).hold}
+  holds.set(girth,known)
+  return known
+}
 /** The shoulders under and behind the eye, and how far to each side. */
 const NECK=new Vector3(0,-.37,-.2),WIDE=.19
 /** What a finger, two fingers with the thumb, and the palm touch with, from the middle of the hand. */
@@ -195,16 +204,17 @@ class Driver{
     const angle=(lever?.value??0)*(lever?.swing??0)
     axis.fromArray(lever?.axis??[1,0,0]).normalize()
     if(holds&&lever?.grip){
-      const wheel=rest?.on==='wheel'
-      turn.copy(ON_LEVER)
+      const wheel=rest?.on==='wheel',own=lever.girth?holdOf(lever.girth):undefined
+      turn.copy(own?ON_HANDLE:ON_LEVER)
       if(limb.right){
         turn.y*=-1
         turn.z*=-1
       }
       if(!wheel)turn.premultiply(spin.setFromAxisAngle(axis,angle*.7))
       at.fromArray(lever.grip).sub(up.fromArray(lever.pivot??[0,0,0])).applyAxisAngle(axis,angle).add(up)
-      at.y+=.004
-      limb.aim(at,turn,lifted(wheel?between(grasps.ease,grasps.rim,Math.max(firm,close)):between(grasps.loose,grasps.grip,Math.max(firm,close)),finger))
+      if(own)at.sub(side.copy(own.firm.middle).applyQuaternion(turn))
+      else at.y+=.004
+      limb.aim(at,turn,lifted(own?between(own.light,own.firm.hold,Math.max(firm,close)):between(grasps.ease,grasps.rim,Math.max(firm,close)),finger))
     }else if(rest){
       at.fromArray(rest.at)
       turn.fromArray(rest.turn)

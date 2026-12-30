@@ -1,11 +1,12 @@
-import {AddEquation,BufferGeometry,CustomBlending,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor} from 'three'
+import {AddEquation,BufferGeometry,CustomBlending,DoubleSide,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,acos,atan,dot,exp,float,fwidth,length,max,min,mix,normalize,pow,reflect,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,acos,atan,dot,exp,float,floor,fwidth,length,max,min,mix,normalize,pow,reflect,select,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import {openSky} from '../../render/gpu/lit.js'
 import {frost} from '../../render/frost.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
+import type {Nose} from './console.js'
 import {CabMaterial,aside,eye,hood,lamp,lampLight,pane,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
 
 const one=float(1)
@@ -108,5 +109,39 @@ export function cabPane(opening:Opening){
   const mesh=new Mesh(geometry,steady(material,streetSun.edition))
   mesh.name='Cab pane'
   mesh.renderOrder=9500
+  return mesh
+}
+
+/** How far the black enamel at the edge of the glass reaches, and how far apart its dots are, in metres. */
+const REACH=.036,PITCH=.0026
+/** The enamel is whole beside the seal and falls apart into dots that get smaller towards the clear glass. From where a dot is less than two pixels wide only
+ * their average is left, so that they never flicker. */
+const enamel=Fn(()=>{
+  const at=uv().toVar(),share=smoothstep(1,.16,at.x.div(REACH)).toVar(),row=floor(at.x.div(PITCH*.866)).toVar()
+  const cell=vec2(at.y.div(PITCH).add(row.mod(2).mul(.5)),at.x.div(PITCH*.866)).fract().sub(.5).mul(vec2(1,.866)).toVar(),pixel=max(fwidth(at.y),fwidth(at.x)).div(PITCH).toVar()
+  const dots=smoothstep(pixel.mul(.6),pixel.mul(-.6),length(cell).sub(share.sqrt().mul(.62)))
+  return mix(dots,share,smoothstep(.28,.5,pixel))
+})
+/** The black edge of the windscreen on both sides, as a print on the glass. */
+export function cabFrit(opening:Opening,{at,panes,foot,top}:Pick<Nose,'at'|'panes'|'foot'|'top'>){
+  const n=24,corners:number[]=[],places:number[]=[],index:number[]=[],geometry=new BufferGeometry()
+  for(const s of [-1,1])for(let j=0;j<=n;j++){
+    const y=foot+(top-foot)*j/n,edge=panes[0]-.0625,[ax,,az]=at(s*edge,y),[bx,,bz]=at(s*(edge-.02),y),metre=.02/Math.hypot(bx-ax,bz-az)
+    for(const far of [-.006,REACH]){
+      const [x,,z]=at(s*(edge-far*metre),y)
+      corners.push(x,y,z+.0112)
+      places.push(Math.max(0,far),y)
+    }
+    const k=corners.length/3
+    if(j)index.push(k-4,k-3,k-2,k-2,k-3,k-1)
+  }
+  geometry.setAttribute('position',new Float32BufferAttribute(corners,3)).setAttribute('uv',new Float32BufferAttribute(places,2)).setIndex(index)
+  const material=new CabMaterial(opening)
+  material.colorNode=vec3(.004)
+  material.opacityNode=enamel()
+  Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,side:DoubleSide})
+  const mesh=new Mesh(geometry,material)
+  mesh.name='Windscreen edge'
+  mesh.renderOrder=9490
   return mesh
 }

@@ -11,7 +11,7 @@ import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
 import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
-import {cabPane} from './pane.js'
+import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
@@ -113,13 +113,15 @@ function surface(at:V3,facing:V3,limb=false){
     base.assign(max(base,skyLight.mul(openSky).mul(isKind(GLASS).select(0,.012))))
     // Corners of a model are dark because they see little of the panes.
     const open=initialLevel.deep?kind.sub(kind.add(.05).floor()).div(SHUT).clamp(0,1).oneMinus():one
-    const around=deep?openTo(p,normalize(normal)).toVar():one,got=soft.mul(open).mul(deep?around.mul(.78).add(.22):one).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+    const around=deep?openTo(p,normalize(normal)).toVar():one,plastic=isKind(GRAINED).or(isKind(SMOOTH)).or(isKind(RUBBER)).select(1,0).toVar()
+    // The eye of whoever sits here is used to the cab by day, and sees the shape of a grey desk in it.
+    const got=soft.mul(open).mul(deep?around.mul(.78).add(.22).mul(mix(one,1.75,skyLight.mul(openSky).mul(plastic))):one).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
     if(!deep)got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
     // Dust lies on what looks up, most of all where no cloth gets into a corner.
     if(deep)If(isKind(CLOTH).or(isKind(SKIN)).or(isKind(LAMP)).not(),()=>{
       const lies=smoothstep(.35,.9,normalize(normal).y).mul(one.sub(worn.mul(.8))).toVar()
-      base.assign(mix(base,vec3(.2,.19,.17),lies.mul(open.oneMinus().mul(.3).add(smudge.sub(.35).max(0).mul(.1)).add(crease.mul(.05)))))
+      base.assign(mix(base,vec3(.2,.19,.17),lies.mul(open.oneMinus().mul(.16).add(smudge.sub(.35).max(0).mul(.035)).add(crease.mul(.03)))))
     })
     // On Ultra everything in the cab throws a real shadow. Elsewhere only the hood and the arms do.
     const clear=vec2(1).toVar()
@@ -137,6 +139,8 @@ function surface(at:V3,facing:V3,limb=false){
     const lamps=lampLight().mul(passed).mul(clear.y).toVar()
     got.addAssign(lamps)
     if(deep)shine.addAssign(lamps.mul(highlight(n,view,lamp,hard,flat)))
+    // Grey plastic is as grey in the sun as in the shade beside it. Only a trace of both colours is left.
+    if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))).mul(vec3(1.02,1,.98)),plastic.mul(.72)))
     // Dark wool takes up little of the blue of the sky.
     if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))),isKind(CLOTH).select(.6,0)))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it. Eyes that are used to street lamps
@@ -179,7 +183,7 @@ function assembleCab(geometry:BufferGeometry,kit:CabKit,opening:Opening,eye:Poin
   const {controls,fitted,resting,loosened,shifted}=kit
   const shell=model&&modelled()?{...model,split:()=>kit.split(geometry)}:undefined
   return new Cab(geometry,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
-    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[]]
+    const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[],...initialLevel.deep&&model?[cabFrit(opening,model.glass)]:[]]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
     arm.name='Arms'

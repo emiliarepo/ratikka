@@ -13,7 +13,7 @@ export type Region=readonly [number,number,number,number]
 /** What a part of a cab is made of. The shader of `trim` reads the number. */
 export const GRAINED=0,SMOOTH=1,RUBBER=2,ENAMEL=3,STEEL=4,LAMP=5,CLOTH=6,SKIN=7,GLASS=8
 /** Vertices from one number up to another that move and light up together. */
-export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it. */grip?:Point
+export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it, and half how thick it is there. A handle without that is not closed around but lies under the palm. */grip?:Point;girth?:number
   /** From its place to the one that it has in a picture taller than wide. */
   tall?:T.Matrix4
   /** How many of its first points stay where they are when it moves. */
@@ -132,14 +132,14 @@ export function cabKit(){
   }
   /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way.
    * What `base` draws stays still. In a picture taller than wide the frame of both is `tall`. */
-  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point;tall?:T.Matrix4}|{travel:Point},draw:()=>void,base?:()=>void){
+  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point;girth?:number;tall?:T.Matrix4}|{travel:Point},draw:()=>void,base?:()=>void){
     const from=count()
     base?.()
     const fixed=count()-from
     draw()
     const own=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(own).toArray()
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
-    controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
+    controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)},...motion.girth&&{girth:motion.girth}}:{travel:turned(motion.travel)}})
   }
   /** Everything drawn here is loose, and hangs from the middle of the frame or stands there. On a phone only the coffee moves. */
   function loose(slack:Exclude<Slack,'stain'>,draw:()=>void){

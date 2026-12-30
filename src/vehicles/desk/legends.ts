@@ -2,8 +2,8 @@ import {CanvasTexture,SRGBColorSpace,type Texture} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import type {Region} from './kit.js'
 
-/** Below the first 512 points are the second pages, which a phone does without. */
-const WIDE=512,HIGH=initialLevel.compact?512:640
+/** Below the first 512 points are the second pages, which a phone does without, and below them the pictograms of the small keys on Ultra. */
+const WIDE=512,PAGES=640,HIGH=initialLevel.compact?512:initialLevel.deep?1024:PAGES
 /** The first square stays empty, for all that carries no print. */
 const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w-1)/WIDE,1-(y+1)/HIGH]
 export const legend={
@@ -29,6 +29,16 @@ const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS
 export type Mark=typeof marks[number]
 const small=(mark:Mark):readonly [x:number,y:number]=>[416+marks.indexOf(mark)%4*24,384+Math.floor(marks.indexOf(mark)/4)*20]
 export const markOf=(mark:Mark)=>cell(...small(mark),24,20)
+/** What the small keys in rows do. Each is drawn twice: in white for black keys, and in black for pale ones. */
+const pictograms=['beam','low','fog','left','right','hazard','defrost','fan','cold','seat','door1','door2','door3','door4','door5','shutAll','up','down','ramp','talk','horn','camera','cabin','saloon',
+  'straight','bendLeft','bendRight','couple','park','reset','test','wash','fire','locked','radio','heat','sand','stop','one','two'] as const
+export type Pictogram=typeof pictograms[number]
+const ACROSS=10,SMALL=48
+const corner=(name:Pictogram,dark:boolean):readonly [x:number,y:number]=>{
+  const i=pictograms.indexOf(name)
+  return [i%ACROSS*SMALL,PAGES+(Math.floor(i/ACROSS)+(dark?4:0))*SMALL]
+}
+export const pictogram=(name:Pictogram,dark=false)=>cell(...corner(name,dark),SMALL,SMALL)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -232,6 +242,155 @@ export function legends(){
   if(HIGH>512){
     card(0,512,1)
     table(288,512,1)
+  }
+  if(initialLevel.deep){
+    const tram=()=>line(-17,8,-17,-8,-13,-13,13,-13,17,-8,17,8,-17,8),leafs=(n:number)=>{
+      line(-19,-17,-19,17,19,17,19,-17,-19,-17)
+      text(String(n),0,10,28,String(c.fillStyle),'center')
+    },arrow=(x:number,y:number,turn:number)=>{
+      c.save()
+      c.translate(x,y)
+      c.rotate(turn)
+      line(0,14,0,-14)
+      line(-9,-4,0,-14,9,-4)
+      c.restore()
+    },lampOf=(slope:number)=>{
+      arc(6,0,14,-Math.PI/2,Math.PI/2)
+      line(6,-14,6,14)
+      for(const y of [-10,0,10])line(-20,y+slope,-2,y)
+    }
+    const drawn:Record<Pictogram,()=>void>={
+      beam:()=>lampOf(0),low:()=>lampOf(6),
+      fog:()=>{
+        lampOf(4)
+        line(-12,-14,-9,-5,-14,4,-10,16)
+      },
+      left:()=>arrow(0,0,-Math.PI/2),right:()=>arrow(0,0,Math.PI/2),
+      hazard:()=>{
+        line(0,-19,20,16,-20,16,0,-19)
+        line(0,-6,10,10,-10,10,0,-6)
+      },
+      defrost:()=>{
+        line(-20,14,-15,-13,15,-13,20,14,-20,14)
+        for(const x of [-8,0,8])line(x,9,x-3,3,x+3,-2,x,-8)
+      },
+      fan:()=>{
+        for(let i=0;i<3;i++){
+          const a=i*Math.PI*2/3
+          arc(9*Math.cos(a),9*Math.sin(a),8)
+        }
+        arc(0,0,3,0,2*Math.PI,true)
+      },
+      cold:()=>{
+        for(let i=0;i<3;i++){
+          const a=i*Math.PI/3+Math.PI/6
+          line(-19*Math.cos(a),-19*Math.sin(a),19*Math.cos(a),19*Math.sin(a))
+        }
+        arc(0,0,8)
+      },
+      seat:()=>line(-11,-19,-6,6,13,6,13,17,-9,17),
+      door1:()=>leafs(1),door2:()=>leafs(2),door3:()=>leafs(3),door4:()=>leafs(4),door5:()=>leafs(5),
+      shutAll:()=>{
+        line(0,-18,0,18)
+        for(const s of [-1,1]){
+          line(s*20,0,s*6,0)
+          line(s*13,-7,s*6,0,s*13,7)
+        }
+      },
+      up:()=>{
+        line(-16,16,0,3,16,16)
+        line(-16,-12,16,-12)
+        line(0,2,0,-10)
+      },
+      down:()=>{
+        line(-16,16,0,8,16,16)
+        line(-16,-14,16,-14)
+        line(-5,-6,0,1,5,-6)
+      },
+      ramp:()=>{
+        arc(-3,7,11,-.6,Math.PI*1.35)
+        line(-3,-12,-3,3,9,3,14,15)
+        arc(-3,-17,3,0,2*Math.PI,true)
+      },
+      talk:()=>{
+        line(-19,-13,19,-13,19,8,2,8,-7,18,-7,8,-19,8,-19,-13)
+        line(-10,-3,10,-3)
+      },
+      horn:()=>{
+        line(-18,-5,-6,-5,12,-15,12,15,-6,5,-18,5,-18,-5)
+        line(18,-5,18,5)
+      },
+      camera:()=>{
+        line(-19,-10,9,-10,9,10,-19,10,-19,-10)
+        line(9,-3,20,-10,20,10,9,3)
+      },
+      cabin:()=>{
+        arc(0,-4,12,Math.PI*.8,Math.PI*2.2)
+        line(-8,6,-6,16,6,16,8,6)
+      },
+      saloon:()=>{
+        tram()
+        for(const x of [-8,0,8])line(x,14,x,19)
+      },
+      straight:()=>arrow(0,0,0),bendLeft:()=>{
+        line(8,18,8,0,-6,-12)
+        line(-8,-1,-7,-13,5,-13)
+      },
+      bendRight:()=>{
+        line(-8,18,-8,0,6,-12)
+        line(8,-1,7,-13,-5,-13)
+      },
+      couple:()=>{
+        line(-20,0,-3,0,-3,-8,5,-8)
+        line(20,0,5,0,5,8,-3,8)
+      },
+      park:()=>{
+        arc(0,0,19)
+        text('P',0,10,28,String(c.fillStyle),'center')
+      },
+      reset:()=>{
+        arc(0,0,15,-Math.PI*.35,Math.PI*1.4)
+        line(-2,-19,8,-13,0,-5)
+      },
+      test:()=>{
+        arc(0,0,15)
+        line(-10,-10,10,10)
+        line(10,-10,-10,10)
+      },
+      wash:()=>{
+        arc(0,17,24,-Math.PI*.8,-Math.PI*.2)
+        for(const x of [-9,0,9])line(x,-14,x,-19)
+        line(0,17,9,-3)
+      },
+      fire:()=>line(0,19,-12,10,-10,-3,-3,-8,-2,-19,8,-8,12,3,10,12,0,19),
+      locked:()=>{
+        line(-13,-2,13,-2,13,17,-13,17,-13,-2)
+        arc(0,-5,9,Math.PI,2*Math.PI)
+      },
+      radio:()=>{
+        line(-14,-4,14,-4,14,16,-14,16,-14,-4)
+        line(-9,-5,3,-20)
+        arc(6,6,4)
+      },
+      heat:()=>{
+        for(const x of [-12,0,12])line(x,16,x-5,6,x+5,-5,x,-16)
+      },
+      sand:()=>{
+        arc(0,-5,12)
+        for(const x of [-12,-4,4,12])arc(x,16,2,0,2*Math.PI,true)
+      },
+      stop:()=>line(-8,-19,8,-19,19,-8,19,8,8,19,-8,19,-19,8,-19,-8,-8,-19),
+      one:()=>text('1',0,13,38,String(c.fillStyle),'center'),two:()=>text('2',0,13,38,String(c.fillStyle),'center')
+    }
+    for(const name of pictograms)for(const black of [false,true]){
+      const [x,y]=corner(name,black)
+      c.save()
+      c.translate(x+SMALL/2,y+SMALL/2)
+      c.strokeStyle=c.fillStyle=black?dark:white
+      c.lineWidth=3.6
+      drawn[name]()
+      c.restore()
+    }
   }
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace

@@ -44,3 +44,13 @@ test('only the cab that somebody drives is split for a model, and loses no face'
   assert.equal(faces(far),whole)
   tram.dispose()
 })
+test('a desk on Ultra has as many small switches as a real one, and all that a hand uses',()=>{
+  const tram=createTram(),cabs:InstanceType<typeof Cab>[]=[]
+  tram.group.traverse(o=>{if(o instanceof Cab)cabs.push(o)})
+  const [{fitted,parts}]=cabs,of=(name:string)=>fitted[name]??0
+  assert.ok(of('small key')>=35&&of('toggle')>=8,JSON.stringify(fitted))
+  assert.ok(of('small key')+of('toggle')+of('key')+of('button')+of('knob')>=60)
+  for(const [action,count] of [['doors',4],['bell',2],['reverse',1],['wiper',1],['emergency',1],['lever',1]] as const)assert.ok(parts.filter(part=>part.action===action).length>=count,action)
+  assert.ok(parts.every(part=>!part.grip||part.girth))
+  tram.dispose()
+})

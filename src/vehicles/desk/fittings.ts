@@ -1,10 +1,12 @@
 import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point,type Region} from './kit.js'
 import {initialLevel} from '../../render/levels.js'
-import {label,legend,type Word} from './legends.js'
+import {label,legend,pictogram,type Pictogram,type Word} from './legends.js'
 import {UNDER} from './loose.js'
 
 /** Pale plastic around lit buttons and knobs, as real desks have it. */
 const PALE=0xb4b6af
+/** The plastic of a moulded desk. */
+export const MOULDED=0x505356
 export const BLACK=0x16181a,GREY=0x35383b,SEAL=0x0c0d0e,METAL=0x9aa0a2
 type Kit=CabKit
 
@@ -51,6 +53,31 @@ export function tape(kit:Kit,name:Word,w=.033){
   kit.use(0x101214,SMOOTH,.15)
   kit.block(w,.0082,.0005,.00015,.0006)
   kit.print(0,0,w-.001,.0078,.00065,label(name))
+}
+/** A small lit key in a row, with a pictogram: black on a pale or a coloured cap, white on a black one. */
+export function small(kit:Kit,name:Pictogram,colour=0xaeb3b4,size=.0165,glow=.1){
+  kit.fit('small key')
+  const black=colour===BLACK
+  kit.use(SEAL,SMOOTH)
+  kit.block(size+.0034,size+.0034,.0022,.0006,.0026)
+  kit.use(colour,black?SMOOTH:LAMP,glow)
+  kit.slab(size,size,.0022,[[0,.001,.35],[0,.0052,.85],[.0005,.006],[.0014,.0063],[.0026,.0061,.96]])
+  kit.print(0,0,size*.8,size*.8,.0064,pictogram(name,!black))
+}
+/** A steel bat in a threaded collar with its nut. It leans up or down. */
+export function toggle(kit:Kit,lean:number){
+  kit.fit('toggle')
+  kit.use(METAL,STEEL,.5)
+  kit.turned([[.0068,0,.5],[.0068,.0018],[.0063,.0024],[.0046,.0024,.6],[.0046,.0052],[.0038,.0056,.5],[.0026,.0052,.4]],6)
+  kit.on([0,0,.004],lean,()=>kit.turned([[.0017,0,.5],[.0019,.008],[.0027,.0145],[.0028,.0165],[.002,.0182],[.0003,.0186]],14))
+}
+/** A strip of printed film, stuck on by whoever looks after the cab. */
+export function sticker(kit:Kit,colour:number,print:Region,w:number,h:number,aside=0){
+  kit.fit('sticker')
+  const size=Math.min(w,h)*.86
+  kit.use(colour,SMOOTH,.2)
+  kit.block(w,h,.0004,.0001,.0012)
+  kit.print(aside,0,size,size,.0005,print)
 }
 /** Pushed with the palm, over a yellow plate. */
 export function mushroom(kit:Kit){

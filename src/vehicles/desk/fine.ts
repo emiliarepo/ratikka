@@ -1,13 +1,13 @@
 import {BufferGeometry,Color,Float32BufferAttribute} from 'three'
 import type {Model} from '../../render/models.js'
 import {CLOTH,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,STEEL} from './kit.js'
-import {BLACK,GREY,METAL,SEAL} from './fittings.js'
+import {BLACK,METAL,MOULDED,SEAL} from './fittings.js'
 
 /** What a material of a model is in a cab: its colour and finish, how far hands have polished it, and its colour where they have worn an edge. */
 interface Coat {ink:number;finish:number;polish?:number;worn?:number}
 const coats:Readonly<Record<string,Coat>>={
-  desk:{ink:GREY,finish:GRAINED,worn:0x5d6061},lining:{ink:GREY,finish:GRAINED},plate:{ink:BLACK,finish:SMOOTH,worn:0x3a3d3f},frame:{ink:BLACK,finish:SMOOTH,polish:.2,worn:0x34373a},
-  lip:{ink:BLACK,finish:RUBBER,polish:.35},seal:{ink:SEAL,finish:RUBBER},dots:{ink:SEAL,finish:RUBBER},hole:{ink:0x050506,finish:RUBBER},steel:{ink:METAL,finish:STEEL,polish:.4},screw:{ink:0x6d7173,finish:STEEL},
+  desk:{ink:MOULDED,finish:GRAINED,worn:0x74777a},lining:{ink:0x46494c,finish:GRAINED},plate:{ink:0x3a3d40,finish:GRAINED,worn:0x5c5f62},frame:{ink:BLACK,finish:SMOOTH,polish:.2,worn:0x34373a},
+  lip:{ink:0x585b5e,finish:GRAINED,polish:.45,worn:0x7c7f82},seal:{ink:SEAL,finish:RUBBER},hole:{ink:0x050506,finish:RUBBER},steel:{ink:METAL,finish:STEEL,polish:.4},screw:{ink:0x6d7173,finish:STEEL},
   neck:{ink:0x2c2f32,finish:STEEL},foam:{ink:0x101113,finish:CLOTH},led:{ink:0x35b562,finish:LAMP,polish:.9},glass:{ink:0x0a0c0e,finish:GLASS}
 }
 /** How much of a number of the finish says how closed a corner is, from 0 in the open. The finishes are whole numbers. */

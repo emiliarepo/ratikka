@@ -9,11 +9,11 @@ import bmesh
 from mathutils import Vector
 
 from cab import both, frame, mixed, put, screw, smooth, spread
-from kit import cut, edit, lathe, mesh, mirrored, move, net, prism, round_edges, sheet, slab, tube
+from kit import cut, edit, lathe, mirrored, move, net, prism, round_edges, sheet, slab, tube
 
 REACH = .16
 #: Screens: their size, the distance between them, and the middle and the lean of the panel that holds them.
-W, H, STEP, HIGH, DEEP, LEAN = .27, .13, .332, 1.47, .79, .473
+W, H, STEP, HIGH, DEEP, LEAN = .27, .13, .332, 1.4795, .7851, .473
 #: Half the width of that panel and of the desk, and how far the wings come round towards the driver.
 CHEEK, WIDTH, SWEEP = STEP+W/2+.024, 1.05, .35
 #: The face of a wing, from its lower edge to its upper one, as height and distance from the tip.
@@ -131,15 +131,35 @@ def lip():
 
 def device(x):
     """The case of a screen: a bevelled rim with a seam, a step down to the glass, a screw in each corner, a lamp and a sensor."""
-    w, h = W+.026, H+.026
-    rim = [(0, -.004), (0, .0026), (.0006, .0032), (.0012, .0032), (.0012, .0042), (.0018, .0062), (.0032, .0072), (.0048, .0074), (.0092, .0072), (.0102, .0066), (.0112, .0046), (.0118, .0042), (.0128, .004), (.0131, .0012)]
+    w, h = W+.028, H+.028
+    rim = [(0, -.004), (0, .0026), (.0006, .0032), (.0012, .0032), (.0012, .0046), (.0016, .0105), (.003, .0128), (.0045, .0132), (.0078, .013), (.0094, .012), (.0118, .0062), (.0126, .0044), (.0138, .004), (.0141, .0012)]
     parts = [net(slab(w, h, .0105, rim, 'frame', arc=7, open_=True), .03)]
     for sx in (-1, 1):
         for sy in (-1, 1):
-            parts += screw((sx*(w/2-.0068), sy*(h/2-.0068), .0062), .0026)
-    parts.append(lathe([(.0016, .006), (.0016, .0076), (.0008, .0082), (0, .0083)], 'led', (0, 0, 1), (-w/2+.026, h/2-.0066, 0), 12))
-    parts.append(lathe([(.0024, .006), (.0024, .0074), (.0019, .0074), (.0017, .0066), (0, .0066)], 'glass', (0, 0, 1), (-w/2+.034, h/2-.0066, 0), 14))
+            parts += screw((sx*(w/2-.0068), sy*(h/2-.0068), .0121), .0028)
+    parts.append(lathe([(.0016, .0115), (.0016, .0134), (.0008, .014), (0, .0141)], 'led', (0, 0, 1), (-w/2+.026, h/2-.0066, 0), 12))
+    parts.append(lathe([(.0024, .0115), (.0024, .0134), (.0019, .0134), (.0017, .0124), (0, .0124)], 'glass', (0, 0, 1), (-w/2+.034, h/2-.0066, 0), 14))
     return [put(o, frame((x, HIGH, DEEP), -LEAN)) for o in parts]
+
+
+def shelf(x):
+    """The plate below a screen, for its row of switches, with a screw at each end."""
+    w, h = W+.028, .0235
+    parts = [net(slab(w, h, .005, [(0, 0), (0, .0062), (.0005, .007), (.0015, .0074)], 'plate', arc=5), .0125)]
+    for s in (-1, 1):
+        parts += screw((s*(w/2-.0062), 0, .0072), .0026)
+    return [put(move(o, (0, -.0918, 0)), frame((x, HIGH, DEEP), -LEAN)) for o in parts]
+
+
+def joints():
+    """The hood is made of three pieces. A dark line shows where they meet, with a screw on both sides of it."""
+    top = [(1.5735, .765), (1.5717, .752), (1.5652, .735), (1.5532, .71), (1.5362, .68), (1.5152, .64), (1.4912, .6), (1.4582, .54), (1.4212, .48), (1.3612, .36)]
+    parts = []
+    for x in (-STEP/2, STEP/2):
+        parts.append(sheet([[(x+s*.0009, y-.0004, z) for s in (-1, 1)] for y, z in top], 'seal'))
+        for s in (-1, 1):
+            parts += [put(o, frame((x+s*.014, 1.5445, .695), -1.05)) for o in screw((0, 0), .0036)]
+    return parts
 
 
 def keyway(x):
@@ -255,7 +275,7 @@ def between(front, t0, t1, y, u, inward):
 
 
 def post(front):
-    """A padded cover with a seam, a bead of rubber on each side of it, and the dark dots at the edge of the glass."""
+    """A padded cover with a seam and a bead of rubber on each side of it."""
     low, high = front.side-.08, front.head+.05
     seam = low+(high-low)*.3
     t0, t1 = front.edge-.043, front.window+.012
@@ -273,17 +293,6 @@ def post(front):
     inner = front.edge-.0625
     rim = inner-.02*metre
     parts.append(sheet([[between(front, rim, inner+.012*metre, y, u, h) for u, h in ((0, .0118), (.05, .0136), (.5, .0142), (1, .015))] for y in spread(low, high, .06)], 'seal'))
-    points, faces = [], []
-    for row, (away, r) in enumerate(((.0055, .0021), (.0135, .0017), (.0215, .0012), (.0295, .0008))):
-        t = rim-away*metre
-        for i in range(round((high-front.foot)/.0058)):
-            y = front.foot+(i+.5*(row % 2))*.0058
-            a, b, above = between(front, t, t+.004, y, 0, .0116), between(front, t, t+.004, y, 1, .0116), between(front, t, t+.004, y+.01, 0, .0116)
-            across, along = (b-a).normalized(), (above-a).normalized()
-            first = len(points)
-            points += [a+across*r*math.cos(k*math.pi/3)+along*r*math.sin(k*math.pi/3) for k in range(6)]
-            faces.append(tuple(range(first, first+6)))
-    parts.append(mesh(points, faces, 'dots'))
     for y in (seam-.03, seam+.03, front.head-.06):
         a, b = between(front, t0, t1, y, 0, 0), between(front, t0, t1, y, 1, 0)
         turn = math.atan2(b.x-a.x, b.z-a.z)
@@ -294,6 +303,6 @@ def post(front):
 def shapes():
     desk = [edge(), board(), *both(cheek), *both(flank), lip()]
     for x in (-STEP, 0, STEP):
-        desk += device(x)
-    desk += [keyway(-STEP/2), keyway(STEP/2), *cover(-1), *cover(1), *gate(), *rail(), *microphone()]
+        desk += device(x)+shelf(x)
+    desk += [*joints(), keyway(-STEP/2), keyway(STEP/2), *cover(-1), *cover(1), *gate(), *rail(), *microphone()]
     return {'desk': [desk], 'posts-x54': [post(X54)], 'posts-x34': [post(X34)]}
