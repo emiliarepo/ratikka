@@ -1,0 +1,15 @@
+import type {Node} from 'three/webgpu'
+import {output,renderGroup,select,uniform,vec4} from 'three/tsl'
+
+type F=Node<'float'>
+/** Is Three about to map the tones of this very picture (1), or does its fourth part take marks (-1, and -2 with swapping models too)? */
+export const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>{
+  const target=renderer?.getRenderTarget(),marks:unknown=target?.texture.userData.marks
+  if(typeof marks==='number')return -marks
+  return target&&'isPostProcessingRenderTarget' in target?1:0
+})
+
+/** The mark of a model that comes or goes point by point while its `share` lies between 0 and 1. The paint that stands for it has the other points, as
+ * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
+export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
+export const swapping=(mark:F)=>mark.greaterThan(3)
