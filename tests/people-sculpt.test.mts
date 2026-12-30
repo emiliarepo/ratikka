@@ -976,6 +976,42 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.ok(full.mean>2*stubble.mean)
 })
 
+test('a short cut rounds off behind the ears and turns into the nape',()=>{
+  for(const id of [476,821,170,184]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
+    // Maximum depth in 20 mm bands, measured from the chin up.
+    const back=Array<number>(9).fill(0)
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const mm=(j:number)=>(p[i+j]/UNIT-headPivot[j])*1000/look.head
+      const band=Math.round((mm(1)-65)/20)
+      if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
+    }
+    const crown=Math.max(...back)
+    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-33)
+    assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
+    for(const z of back.slice(3,7))assert.ok(z>crown-10)
+    assert.ok(back[7]<back[6]&&back[8]<back[7])
+  }
+})
+
+test('a smile widens the mouth and carries both cheeks up with it',()=>{
+  const id=476,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,0]}
+  const b=new Float32Array(poseSize)
+  const sample=(smile:number)=>{
+    const face={...look.face,smile,lids:.7}
+    const local=strike(actor,{...look,face},18.16,0,b,0,undefined,undefined,form.fit).head.clone().invert()
+    const point=(x:number,y:number)=>posedPoint(form,b,landmark(x,y)/4).applyMatrix4(local)
+    return {width:point(22,48).x-point(-22,48).x,left:point(-43,78).y,right:point(43,78).y,tip:point(0,80).y}
+  }
+  const rest=sample(0),happy=sample(.92)
+  assert.ok(happy.width>rest.width+.001)
+  assert.ok(happy.left>rest.left+.0008&&happy.right>rest.right+.0008)
+  assert.ok(Math.abs(happy.tip-rest.tip)<.0005)
+})
+
 test('a smile softens the eyelids and fades when the passenger concentrates',()=>{
   const id=184,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
   const b=new Float32Array(poseSize)

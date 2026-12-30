@@ -22,7 +22,7 @@ export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>,deep:boolean){
   // the contact pass. Keep more of the indirect light from the street
   // there, especially on downward-facing planes lit by paving.
   return {
-    sky:mix(vec3(1),deep?vec3(1.76,1.58,1.41):vec3(1.33,1.04,.83),dark),
+    sky:mix(vec3(1),deep?vec3(1.79,1.69,1.57):vec3(1.33,1.04,.83),dark),
     sheen:skin.mul(.76).add(dark.mul(deep?.03:.19)).oneMinus(),
     sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
   }
