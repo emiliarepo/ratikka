@@ -1,3 +1,4 @@
+import {initialLevel} from './levels.js'
 import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
 import type {SkyUniforms} from './weather.js'
 
@@ -180,7 +181,7 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
   // The lamps of the city stand in the low air on a clear night.
-  const lamps=.75*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)
+  const lamps=(initialLevel.detail===2?.75:0)*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)
   for(const low of [out.away,out.near,out.belt])low.lerp(TOWN,lamps)
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
