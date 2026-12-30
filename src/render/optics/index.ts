@@ -25,13 +25,14 @@ import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
 /** Taps and sizes for each of the three grades of light. `drawn` is the share of the points of the screen, along each side,
  * at which the city is drawn. The rest comes from the pictures before. */
-/** How much further the film of Ultra opens below a closed sky. It is the brightest thing in the picture and close to white, and the street is several
- * stops below it, as in a photograph. */
-const GREY_DAY=.4
 const GRADES=[
   {drawn:1,scale:3,taps:5,steps:8,windows:false,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
   {drawn:1,scale:2.5,taps:6,steps:9,windows:true,far:0,gather:14,reach:5.2,near:4,smear:6},
   {drawn:ultraShare,scale:1.6,taps:12,steps:24,windows:true,far:16,gather:20,reach:9,near:2,smear:16}] as const
+
+/** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
+ * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
+const GREY_DAY=.4,SOFT=.2
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -225,13 +226,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
     // A clear noon gets the film of a camera: the shade falls and the sky burns, as they do in a photograph of such a street.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
+    // A grey day gets a slightly harder one, for dark doorways below white walls.
     const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
-    const closed=known*street*lid.value,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
+    const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear-.08*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.35*clear+.12*known*closed,.27+.15*dull-.14*clear-.08*known*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -262,6 +264,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)
+      u.soft.value=1+SOFT*closed
+      u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.distant.value=active?reach:0

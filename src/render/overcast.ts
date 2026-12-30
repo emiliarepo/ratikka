@@ -18,7 +18,7 @@ const MIDDLE=2/3
 /** How much more light comes from overhead than from the horizon, over bare ground and over snow, which lights the clouds from below. */
 const RISE=[.35,.22] as const
 /** How much brighter the sky is before the sun. */
-const PALE=.3
+const PALE=.42
 /** The share of the light that clouds full of rain hold back. */
 const HELD=.25
 /** Stops between a thinner or a thicker place of the clouds and their mean. */
@@ -31,6 +31,8 @@ const tint=new Color()
 export const gathered=(cloud:number)=>smooth((cloud-.94)/.05)
 /** How far cloud closes the sky by day, from 0 to 1. `height` is that of a unit vector to the sun. By night the lamps of the city light the clouds instead. */
 export const skyClosed=(cloud:number,height:number)=>smooth((cloud-.65)/.28)*smooth((height+.06)/.12)
+/** How far mist closes the sky while the sun is high. A low sun shines through it and lights it gold. */
+export const mistClosed=(mist:number,height:number)=>smooth((mist-.6)/.3)*smooth((height-.12)/.2)
 /** The folds of such a sky. Falling rain draws a veil over them. */
 export const foldsOf=(cloud:number,fall:number)=>gathered(cloud)*(1-.65*fall)
 /** Haze under a closed sky, by the metre: that of the whole city, whose square counts, and that of the street. Rain hides the houses at the end of a
@@ -64,7 +66,7 @@ const wave=({thin}:Pick<SkyUniforms,'thin'>,far:V2)=>{
 /** How many times as much light as the cloud above the eye the one `far` metres beside it lets through. The film opens with the one above the eye. */
 export const thinnerAt=(u:Pick<SkyUniforms,'thin'>,far:V2,metres:F)=>exp2(wave(u,far).sub(wave(u,vec2(0))).mul(exp(metres.div(-9000))).mul(u.thin.z))
 /** How the folds and thin places of a closed sky, `open` to the light from above by so much, change its light. */
-export const foldedAt=({folds}:Pick<SkyUniforms,'folds'>,open:F)=>open.sub(.5).mul(mix(.4,1,folds)).add(1)
+export const foldedAt=({folds}:Pick<SkyUniforms,'folds'>,open:F)=>open.sub(.5).mul(mix(.75,1,folds)).add(1)
 /** How many times as much light as usual comes through the cloud above the eye, `passed` seconds into the clock of the clouds. That changes too slowly to
  * be seen, and not at all where hours pass in seconds. */
 export function passThin({thin}:Pick<SkyUniforms,'thin'>,{x,z}:{x:number;z:number},passed:number,seconds:number){

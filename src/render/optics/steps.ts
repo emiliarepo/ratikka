@@ -23,7 +23,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 export const opticsUniforms=()=>({
-  spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
+  spill:number(),exposure:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
@@ -444,7 +444,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // The last picture in one pass, or in two around the pass that rebuilds the picture over time: `light` is what reaches the
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
   // The rebuilt picture holds the metres in its fourth channel.
-  const open=around?.open??one
+  const open=around?around.open.mul(u.soft):one
   const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole',surrounded=false,icy=false)=>Fn(()=>{
     const z=(part==='lens'?abs(look(image,place).a):rangeAt(place)).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar(),c=vec3(0).toVar(),fx=vec3(0).toVar()
@@ -479,7 +479,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const marks=picture('marks'),markAt=(q:V2)=>pick(marks,q,space.size).a
     if(initialLevel.passes>=2)If(thin(markAt(place)),()=>{
       const found=float(0).toVar()
-      for(const far of [2.5,5,8])for(const way of [[0,1],[0,-1],[1,0],[-1,0]] as const)If(found.lessThan(.5),()=>{
+      // Far down a street all wires run together. Nothing but wires lies close to them there, and the eye that is open for a dark street would
+      // draw them as white lines before the mist.
+      for(const far of [2.5,5,8,13,21,34])for(const way of [[0,1],[0,-1],[1,0],[-1,0]] as const)If(found.lessThan(.5),()=>{
         const q=place.add(vec2(...way).mul(pixel).mul(far)).toVar()
         If(inwards(q).greaterThan(0).and(thin(markAt(q)).not()),()=>{lies.assign(q);found.assign(1)})
       })
@@ -562,7 +564,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     }
-    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
+    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75).mul(one.sub(u.alike)))
     if(part==='light'){
       if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
       // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.

@@ -70,6 +70,13 @@ test('rain leaves the houses at the end of a street grey and in sight, and snow 
   assert.ok(sky.at({weather:'rain'}).banks.value<.1&&sky.at({weather:'mist'}).banks.value===LOOKS.mist.mist)
 })
 
+test('mist at noon is as white as a closed sky, and a low sun still shines through it',()=>{
+  const sky=skyOn(5),noon=sky.at({weather:'mist'}),{r,b}=noon.skyTop.value
+  assert.equal(noon.lid.value,1)
+  assert.ok(b/r<1.1,`${b/r}`)
+  for(const time of [{hour:12,season:'winter'},{hour:8,season:'autumn'}] as const)assert.equal(sky.at({weather:'mist',...time}).lid.value,0)
+})
+
 test('a thinner place lifts the street by a third of a stop within minutes, never fast, and not while hours pass in seconds',()=>{
   const u=skyUniforms(),here={x:0,z:0},stops:number[]=[]
   for(let t=0;t<1200;t++)stops.push(Math.log2(passThin(u,here,t*LOOKS.overcast.wind,1/60)))

@@ -21,7 +21,7 @@ import {skyLight} from './sky-light.js'
 import {openSky,snowCaps} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
-import {SWING,closeSky,foldsOf,hazeUnder,passThin,skyClosed} from './overcast.js'
+import {SWING,closeSky,foldsOf,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -333,11 +333,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
-      const lid=u.lid.value=clouds?skyClosed(cloud,h):smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      const hung=clouds?skyClosed(cloud,h):0,lid=u.lid.value=clouds?Math.max(hung,mistClosed(mist,h)):smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
       u.folds.value=foldsOf(cloud,u.deck.value)
       u.vault.value.setScalar(0)
       // Rain leaves the air of a closed sky clearer than falling snow does.
-      const washed=clouds?lid*(1-u.deck.value+u.falling.value):0
+      const washed=hung*(1-u.deck.value+u.falling.value)
       u.banks.value=mist*(1-.9*washed)
       if(lid>0&&!clouds){
         air.top.lerp(color(0xacb4ba),lid)
