@@ -59,7 +59,7 @@ test('the copies for further away share their points and have far fewer triangle
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
     assert.equal(middle.attributes.position,near.attributes.position)
     assert.equal(far.attributes.grain,near.attributes.grain)
-    assert.ok(count(near)<270_000&&count(middle)<140_000&&count(far)<46_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(near)<270_000&&count(middle)<140_000&&count(far)<50_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
     assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
     for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
   }

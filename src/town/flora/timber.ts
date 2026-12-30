@@ -1,4 +1,4 @@
-import {BufferGeometry,Int8BufferAttribute,Int16BufferAttribute,Sphere,Uint32BufferAttribute,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,Sphere,Uint32BufferAttribute,Vector3} from 'three'
 import {random} from '../../core/random.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Stem} from './grow.js'
@@ -40,15 +40,22 @@ export const COARSE=.028
  * its root and 3 at its tip, and says how much of the sky it sees instead of how far along it is. A leaf has 4 to 5, by its
  * shade of green. `normal` points from its stalk to its corner, and the radius is how far that is. */
 export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):BufferGeometry[]{
-  const position:number[]=[],normal:number[]=[],grain:number[]=[],index:number[][]=RINGS.map(()=>[]),fine:number[][]=RINGS.map(()=>[])
+  let position=new Int16Array(1<<18),grain=new Int16Array(1<<18),normal=new Int8Array(1<<18),count=0
+  const index:number[][]=RINGS.map(()=>[]),fine:number[][]=RINGS.map(()=>[])
   const r=random(seed),axis=new Vector3(),right=new Vector3(),side=new Vector3(),n=new Vector3()
   const least=RINGS.map(d=>d*PIXEL*(LINE[0]+LINE[1]*d)/TALL)
-  let count=0
   const short=(v:number)=>Math.round(Math.max(-1,Math.min(1,v))*32767)
+  const larger=<A extends Int8Array|Int16Array>(old:A,all:A)=>{all.set(old);return all}
   const vertex=(p:Vector3,way:Vector3,radius:number,rank:number,along:number,around:number)=>{
-    position.push(short(p.x),short(p.y),short(p.z),0)
-    normal.push(Math.round(way.x*127),Math.round(way.y*127),Math.round(way.z*127),0)
-    grain.push(short(radius/GRAIN[0]),short(rank/GRAIN[1]),short(along/GRAIN[2]),short(around/GRAIN[3]))
+    const i=count*4
+    if(i===grain.length){
+      position=larger(position,new Int16Array(i*2))
+      grain=larger(grain,new Int16Array(i*2))
+      normal=larger(normal,new Int8Array(i*2))
+    }
+    position[i]=short(p.x);position[i+1]=short(p.y);position[i+2]=short(p.z)
+    normal[i]=Math.round(way.x*127);normal[i+1]=Math.round(way.y*127);normal[i+2]=Math.round(way.z*127)
+    grain[i]=short(radius/GRAIN[0]);grain[i+1]=short(rank/GRAIN[1]);grain[i+2]=short(along/GRAIN[2]);grain[i+3]=short(around/GRAIN[3])
     return count++
   }
   const quad=(to:number[],a:number,b:number,c:number,d:number)=>{to.push(a,b,c,c,b,d)}
@@ -107,7 +114,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
   const wood=index.map(list=>list.length)
   if(coat&&'size' in coat)leaf(stems,coat)
   else if(coat)clothe(stems,coat)
-  const shared={position:new Int16BufferAttribute(position,4,true),normal:new Int8BufferAttribute(normal,4,true),grain:new Int16BufferAttribute(grain,4,true)}
+  const shared={position:new BufferAttribute(position.slice(0,count*4),4,true),normal:new BufferAttribute(normal.slice(0,count*4),4,true),grain:new BufferAttribute(grain.slice(0,count*4),4,true)}
   return index.map((list,ring)=>{
     const g=new BufferGeometry()
     // Six indices for each piece of wood, and then three for each needle.
