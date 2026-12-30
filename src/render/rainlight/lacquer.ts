@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
@@ -26,14 +26,13 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
 const NEAR=32,TRUE=75
 const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
 /** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it.
+ * What stands in is made only there: painted houses cost as much as the mirror.
  * A phone has `plain` alone. */
-export function truly(ray:V3,plain:V3,share:F,wide?:F):V3{
-  if(initialLevel.compact)return plain
-  const image=plain.toVar()
-  If(showing.greaterThan(0).and(share.greaterThan(.012)),()=>{
-    const far=beyond(TRUE).toVar()
-    If(far.lessThan(1),()=>{image.assign(mix(streetMirror(positionWorld.add(ray.mul(.06)),ray).light(wide),image,far))})
-  })
+export function truly(ray:V3,plain:()=>V3,share:F,wide?:F):V3{
+  if(initialLevel.compact)return plain()
+  const image=vec3(0).toVar(),far=select(showing.greaterThan(0).and(share.greaterThan(.012)),beyond(TRUE),1).toVar()
+  If(far.greaterThan(0),()=>{image.assign(plain())})
+  If(far.lessThan(1),()=>{image.assign(mix(streetMirror(positionWorld.add(ray.mul(.06)),ray).light(wide),image,far))})
   return image
 }
 /** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
@@ -51,7 +50,7 @@ function mirrored(ray:V3,share:F,soft:number,clear=1){
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
   const spread=length(fwidth(ray)).toVar(),near=beyond(NEAR).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
   If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
-  return truly(ray,image,share,spread.mul(.5))
+  return truly(ray,()=>image,share,spread.mul(.5))
 }
 /** Which way a surface faces in the world, and the way from the eye to it. */
 const seenAt=(normal:V3)=>{

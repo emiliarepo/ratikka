@@ -1,6 +1,6 @@
 import {Vector3,type PerspectiveCamera} from 'three'
 import type {Node,TextureNode,VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,float,int,ivec2,length,log2,max,min,mix,select,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,bool,cameraPosition,distance,dot,float,int,ivec2,length,log2,max,min,mix,select,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
@@ -120,8 +120,8 @@ const walkLast=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
  * Only `glass` close by takes the walk that finds thin things. */
 export function streetMirrors(map:TextureNode,glass=true){
   const looked=lookAround(map),kept=inLast(map),walked=walkLast(map)
-  return (p:V3,r:V3)=>{
-    const found=looked(p,r).toVar(),t=found.x,q=p.add(r.mul(t)).toVar()
+  return (p:V3,r:V3,smeared:Node<'bool'>=bool(false))=>{
+    const found=looked(p,r,smeared).toVar(),t=found.x,q=p.add(r.mul(t)).toVar()
     return {light(wide?:F):V3{
       const hit=vec4(0).toVar(),close=smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus()
       if(glass)If(close.greaterThan(0),()=>{hit.assign(walked(p,r).mul(vec4(1,1,1,close)))})
