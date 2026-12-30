@@ -140,3 +140,17 @@ test('a bridge section starting above the yard takes its height from the deck',(
   const line=laneLine(net,0,course(net,0,site),false,0,0,0)
   assert.ok(line.y.every(y=>y===28))
 })
+
+test('a narrow divider keeps the next carriageway out of both lanes',()=>{
+  const net=build([{p:[0,100,200,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,200,200])
+  const road=(other:boolean,side:number):Site=>({
+    surface:()=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,
+    paving:(_,z)=>Math.abs(z-100)<=4||other&&(z-100)*side>=5.25&&(z-100)*side<=13?7:4,
+  })
+  for(const side of [-1,1]){
+    const alone=course(net,0,road(false,side)),divided=course(net,0,road(true,side))
+    for(const back of [false,true]){
+      assert.deepEqual(laneLine(net,0,divided,back,0,0,0).z,laneLine(net,0,alone,back,0,0,0).z)
+    }
+  }
+})

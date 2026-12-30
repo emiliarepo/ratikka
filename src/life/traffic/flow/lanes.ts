@@ -48,7 +48,11 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
     for(const s of [-1,1]){
       let edge=from,gap=0
       for(let d=.5;d<17&&gap<1.5;d+=.5){
-        if(road.has(at(from+s*d)??-1)){edge=from+s*d;gap=0}
+        if(road.has(at(from+s*d)??-1)){
+          // Once the lanes fit, two missing half-metre samples mark a divider.
+          if(gap>=1&&Math.abs(edge)>=usual/2)break
+          edge=from+s*d;gap=0
+        }
         else gap+=.5
       }
       if(s<0)a=edge
