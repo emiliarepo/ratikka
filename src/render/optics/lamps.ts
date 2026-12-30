@@ -11,7 +11,7 @@ import {closedLight,closedShops,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
@@ -29,21 +29,25 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
   pane?:Pane]
-const beamReach=45
+const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
-/** The leading body can already be through a bend while the centre is still on the straight. */
-export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
+/** The leading body can already be through a bend while the centre is still on the straight. `full` is the share of the full beam, from 0 to 1. */
+export function cabBeams(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false,full=0):Lamp[]{
   const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
   group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
   // The compact map spreads the beam across a long pool. On lit
   // materials the same energy at one point would wash out wet rails.
-  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
+  if(compact)return [headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,510)]
+  // Close to the nose each headlight has its own pool of light.
+  const beams=[-.85,.85].map(side=>headlight(nose.x+forward.z*side,nose.y,nose.z-forward.x*side,forward.x,forward.z,share/2))
+  if(full>0)beams.push([nose.x,nose.y,nose.z,fullReach,share*full*300,1,.97,.9,Math.atan2(forward.x,forward.z)])
+  return beams
 }
 /** How bright the face of a shop window is, for each watt and metre of its lamp. */
 const SHOP=1.8
@@ -307,6 +311,8 @@ export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>{
     const facing=ahead-WINDOW
     return give(x+Math.sin(facing),y,z+Math.cos(facing),reach*.73,watt*.42,r,g,b)
   }
+  // A driver only has the full beam on in clear air.
+  if(reach>FULL)return
   give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
 }
 /** Service lights are independent of street lighting and the clock. */
