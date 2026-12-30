@@ -477,7 +477,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     // What shows through a wire takes the shade of the wall or the sky beside it. In the shade of the wire itself the wall shone in full sun
     // while a cloud darkened all around, and a dark band lay before a bright sky.
     const marks=picture('marks'),markAt=(q:V2)=>pick(marks,q,space.size).a
-    if(part!=='lens'&&initialLevel.passes>=2)If(thin(markAt(place)),()=>{
+    if(initialLevel.passes>=2)If(thin(markAt(place)),()=>{
       const found=float(0).toVar()
       for(const far of [2.5,5,8])for(const way of [[0,1],[0,-1],[1,0],[-1,0]] as const)If(found.lessThan(.5),()=>{
         const q=place.add(vec2(...way).mul(pixel).mul(far)).toVar()

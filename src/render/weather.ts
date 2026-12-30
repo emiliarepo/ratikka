@@ -434,7 +434,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
 
       }
       if(lighting?.post&&strength>0){
-        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value):0
+        // A closed sky by day is one of its own.
+        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value)*(clouds?1-lid:1):0
         streetDome(air,sun,fill,squall)
         u.skyTop.value.copy(air.top)
         u.skyMid.value.copy(air.mid)

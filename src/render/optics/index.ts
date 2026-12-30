@@ -231,7 +231,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=known*street*lid.value,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear-.08*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
