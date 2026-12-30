@@ -1,6 +1,6 @@
 import {DataTexture,HalfFloatType,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,abs,clamp,dot,exp2,float,length,log2,max,min,mix,select,vec2,vec3} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,clamp,dot,exp2,float,length,log2,max,min,mix,select,vec2,vec3} from 'three/tsl'
 import {number,pair,triple} from '../gpu/nodes.js'
 import {passPicture,pictureNode} from '../gpu/passes.js'
 
@@ -14,7 +14,7 @@ export const MARGIN=1.12
 export const WIDE=STARTS[2]+SIZES[2]
 /** Rows of the sheet below the views for `streaks`, and where the last picture of the eye starts below them. */
 export const ROWS=512,LAST=2*HIGH+ROWS
-const LOOKS=5
+const LOOKS=8,END=210
 /** Stands in for the grid while nobody needs it. */
 export const nothing=new DataTexture(new Uint16Array(4),1,1,undefined,HalfFloatType)
 nothing.minFilter=nothing.magFilter=LinearFilter
@@ -40,20 +40,27 @@ export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
 }
 /** Where a reflection that starts at `p` meets the street, in metres along `r`. It looks which way the ray would end, sees how far the street is
  * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
- * Past the edge of something near it turns to and fro. The nearer place looks past that edge, and shows no scraps of the thing. */
+ * It stays between the last place in front of the street and the last one behind it. Without that, a fifth of the pixels in a pane swung to and
+ * fro past the edges of things, and neighbours ended in different places. The second number is how far the street still lies off the ray at the
+ * end, as a share of the way from the eye. */
 export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
-  const t=float(14).toVar(),was=t.toVar(),from=p.sub(aroundEye).toVar()
-  Loop(LOOKS,()=>{
-    const q=p.add(r.mul(t)).toVar(),v=viewOf(q)
-    was.assign(t)
+  const t=float(14).toVar(),front=float(0).toVar(),behind=float(END).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
+  Loop(LOOKS,({i}:{i:Node<'int'>})=>{
+    const q=p.add(r.mul(t)).toVar(),v=viewOf(q),share=v.z.mul(smooth(map,v.xy).a).max(1e-4).toVar()
+    // At the end of the ray there is only the sky, or a house that the haze has.
+    off.assign(select(t.greaterThanEqual(END).and(share.lessThan(1)),0,abs(share.sub(1))))
+    If(off.lessThan(.003).or(i.equal(LOOKS-1)),()=>{Break()})
+    If(share.greaterThan(1),()=>{behind.assign(t)}).Else(()=>{front.assign(t)})
     // Where the ray comes closest to what is seen that way.
-    t.assign(mix(t,dot(q.sub(aroundEye).div(v.z.mul(smooth(map,v.xy).a)).sub(from),r),.85).clamp(.05,210))
+    const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()
+    t.assign(select(aim.greaterThan(front).and(aim.lessThan(behind).or(behind.equal(END))),aim,front.add(behind).mul(.5)))
   })
-  return min(t,was)
+  return vec2(t,off)
 })
-/** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. */
-export const lightAround=(map:TextureNode,q:V3,p:V3,wide?:Node<'float'>)=>{
-  if(!wide)return smooth(map,viewOf(q).xy).rgb
-  const reach=length(q.sub(aroundEye)),blur=log2(max(1,wide.mul(length(q.sub(p))).div(reach.max(.3)).mul(HIGH/2/MARGIN))).min(5).toVar()
+/** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
+ * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
+export const lightAround=(map:TextureNode,q:V3,p:V3,off:Node<'float'>,wide?:Node<'float'>)=>{
+  const loose=off.sub(.03).mul(260),texels=wide?wide.mul(length(q.sub(p))).div(length(q.sub(aroundEye)).max(.3)).mul(HIGH/2/MARGIN).max(loose):loose
+  const blur=log2(max(1,texels)).min(5).toVar()
   return smooth(map,viewOf(q,exp2(blur).mul(.5)).xy,blur).rgb
 }

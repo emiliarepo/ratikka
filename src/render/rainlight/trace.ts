@@ -121,13 +121,13 @@ const walkLast=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
 export function streetMirrors(map:TextureNode,glass=true){
   const looked=lookAround(map),kept=inLast(map),walked=walkLast(map)
   return (p:V3,r:V3)=>{
-    const t=looked(p,r).toVar(),q=p.add(r.mul(t)).toVar()
+    const found=looked(p,r).toVar(),t=found.x,q=p.add(r.mul(t)).toVar()
     return {light(wide?:F):V3{
       const hit=vec4(0).toVar(),close=smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus()
       if(glass)If(close.greaterThan(0),()=>{hit.assign(walked(p,r).mul(vec4(1,1,1,close)))})
       If(hit.w.lessThan(.5),()=>{hit.assign(kept(p,r,t))})
       const at=inSheet(hit.xy).toVar(),blur=wide&&log2(max(1,wide.mul(hit.z).mul(smooth(map,at).a).div(last.texel)))
-      return mix(lightAround(map,q,p,wide),smooth(map,at,blur).rgb,hit.w)
+      return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
     },
     streak:(tall:F):V3=>streakAt(map,q,p,tall)}
   }
