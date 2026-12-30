@@ -327,7 +327,7 @@ export class CityView {
   raw:Map<string,unknown>
   origin:Position
   changed:number
-  readonly palette=groundColours
+  readonly palette=groundColours()
   /** Every street lamp of the region, and those on the poles of the wires. */
   places?:LampPlaces
   poles?:readonly Lamp[]

@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
 import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,readStreets,
@@ -234,7 +235,8 @@ function castings(tile:RoadTile,street:Street,paint:Sink){
         paint.quad(point(d,-.019),point(d+.38,-.019),point(d+.38,.019),point(d,.019),0x474440)
       }
       // A recessed iron lid and its bedding ring, off the wheel paths.
-      if(i%7!==3||s-a<1||b-s<1)continue
+      // On Ultra the ground itself holds the lids. See ground/repairs.ts.
+      if(initialLevel.passes===3||i%7!==3||s-a<1||b-s<1)continue
       const {lines}=lanes(street,p),j=i%2?0:lines.length-2
       const offset=(lines[j]+lines[j+1])*.5,x=p.x+p.nx*offset,z=p.z+p.nz*offset
       if(!on(x,z)||[.47,-.47].some(r=>[.47,-.47].some(t=>surface(tile,x+r,z+t)!==7))||surface(tile,x,z)!==7)continue

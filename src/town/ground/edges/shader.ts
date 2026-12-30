@@ -67,8 +67,8 @@ const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.l
 
 /** What lies at a point of the ground: the sharp outline in the edge map settles
  * which of the four materials around it that is. Order around a centre-to-centre
- * square is NW, NE, SE, SW. */
-export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F){
+ * square is NW, NE, SE, SW. `raised` says where kerb.ts draws the stones, so that no line for them is painted here. */
+export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F,raised?:Node<'bool'>){
   // Every cell has its own chord, so the screen-space change of its distance
   // jumps between cells. Step the position across a pixel on one chord instead.
   const dx=dFdx(groundUV).toVar(),dy=dFdy(groundUV).toVar()
@@ -122,7 +122,8 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
         result.assign(select(r.y.greaterThan(0),link(u.x,code.z,ids.w,ids.z),link(u.x,code.x,ids.x,ids.y)))
       })
     })
-    If(hasCurb.or(hasBed).not().and(drainage.greaterThan(0)),()=>{
+    const lined=hasCurb.or(hasBed).not().and(drainage.greaterThan(0))
+    If(raised?lined.and(raised.not()):lined,()=>{
       // The signed distance uses the same road classes as compiler/edges.py.
       // Let the first course of stone carry the lip even on asphalt footways.
       const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).add(holds(ids,25)).mul(2))
