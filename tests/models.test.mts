@@ -30,7 +30,7 @@ test.after(()=>{
   startGraphics(before)
 })
 // The game loads its files before it knows the step of the graphics.
-const {createTram}=await import('../web/vehicles/artic/index.js'),{aglow}=await import('../web/vehicles/artic/shader.js')
+const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js'),{aglow}=await import('../web/vehicles/artic/shader.js')
 /** Let the ride go on until this is true. */
 async function ride(done:()=>boolean){
   for(let i=0;i<400&&!done();i++){
@@ -202,4 +202,14 @@ test('from the street the ceiling lamps dazzle on Ultra, although the files load
     assert.ok(screens.every(o=>o.parent?.userData.cabSeat),`step ${step}: nobody behind the windscreen`)
     tram.dispose()
   }
+})
+
+test('only the small lights in the bowls of a model shine twice as much as the large lamps of other trams',()=>{
+  startGraphics(5)
+  const brightest=(tram:{group:Object3D;update(state:{night:number}):void})=>{
+    tram.update({night:1})
+    return Math.max(...shown(tram.group).filter(m=>m.name==='head').map(m=>(m.material as MeshBasicNodeMaterial).color.r))
+  }
+  const artic=brightest(createTram({detail:'high'})),other=brightest(createX34({detail:'high'}))
+  assert.ok(artic>1.8*other&&other>5,`${artic} and ${other}`)
 })

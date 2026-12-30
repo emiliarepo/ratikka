@@ -125,7 +125,7 @@ export function finishes(
     const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
     const { head, tail } = materials;
     // A model has a small light in a bowl, and dazzles as much as the large disc.
-    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (modelled() ? 30 : 15) * lit);
+    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (lamplit ? 30 : 15) * lit);
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
   /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light.
