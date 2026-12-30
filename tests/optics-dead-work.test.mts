@@ -16,6 +16,7 @@ import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace,farthestOf} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -102,6 +103,23 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
   for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
   assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
+
+  // Whoever stands close has the shade of the finest map. The short look towards the sun takes only what that map has left, once and before
+  // anything is drawn darker.
+  const before=levels.indexOf(initialLevel)
+  const guarded=(step:number)=>{
+    startGraphics(step)
+    try{
+      const code=compile(new Pass('Light on step '+step,steps.composite(6,false,true,'light')))
+      const [,taken]=/(\w+) = \( min\( 0\.8, .*\) \* \w+ \);/.exec(code)??[]
+      assert.ok(taken,'the pass takes the sun in one place')
+      const from=code.indexOf(taken+' = ( min( 0.8,'),used=code.indexOf(`( 1.0 - ${taken} )`,from)
+      assert.ok(used>from)
+      return {asks:(code.slice(from,used).match(/textureSampleCompare/g)??[]).length,weighs:code.slice(from,used).includes(`${taken} = ( ${taken} * `)}
+    }finally{startGraphics(before)}
+  }
+  assert.deepEqual(guarded(5),{asks:9,weighs:true},'on Ultra it asks the map of close bodies')
+  assert.deepEqual(guarded(4),{asks:0,weighs:false},'High has no such map')
 
   const gathered=compile(new Pass('Bounce',steps.gather(34,9)))
   assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,2,'each of the many taps reads the two small pictures once')
