@@ -302,5 +302,13 @@
     "to": "if (!earlier && first && this.blockedByOwnQueue.has(i))",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a rider arriving after a track permit can still clear the reserved exit"
+  },
+  {
+    "name": "a driver yields to the queue waiting for that driver",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.needsDriver(this.id[j], this.id[i]))",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver waiting for a cyclist cannot hold priority over a chain of turns"
   }
 ]

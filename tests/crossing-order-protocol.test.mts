@@ -830,3 +830,34 @@ test('a rider arriving after a track permit can still clear the reserved exit',(
     assert.ok(!flow['claims'].has(old))
   }
 })
+
+// The main road waits for a rider who needs the last driver to move.
+// The two side roads share an exit, but only one crosses the main road.
+test('a driver waiting for a cyclist cannot hold priority over a chain of turns',()=>{
+  const starts=[[0,8],[28,4],[16,4]]
+  for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){
+    for(const x of [3,4,5])for(const pair of [false,true]){
+      const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{})
+      streets.advance(0,[],focus,at)
+      for(const i of order){
+        const [lane,goal]=starts[i],k=flow['lanes'].get(lane)!
+        assert.ok(flow.accept(2*lane,2+i,'car',flow.links.length[k]-4.85,0))
+        flow['pick'][flow['id'].indexOf(2+i)]=goal
+      }
+      const rider={id:89,x,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:pair?90:4}
+      streets.others=pair?[rider,{...rider,id:90,z:8,waitingFor:4}]:[rider]
+      for(let i=1;i<=200;i++){
+        streets.advance(.1,[],focus,at+i/10)
+        const cars=flow.visible(at+i/10,0,0)
+        assert.equal(cars.length,3)
+        for(const [j,car] of cars.entries()){
+          const body=covers(car)[0]
+          for(const bike of streets.others)assert.ok(!overlaps(body,bike))
+          for(const other of cars.slice(j+1))assert.ok(!overlaps(body,covers(other)[0]))
+        }
+        if(cars.some(car=>car.id===4&&car.x< -10))break
+        assert.ok(i<200,JSON.stringify({order,x,pair}))
+      }
+    }
+  }
+})

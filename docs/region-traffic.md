@@ -268,6 +268,11 @@ check for the other vehicle and its braking distance. Leave room for the
 front wheel even after coming to a stop. Time spent waiting never changes
 the space needed by either body.
 
+Follow the drivers yielding to one another as well as the queue of
+bicycles. A driver cannot ask another to yield if the first driver
+needs the second to move. The second driver still checks occupied
+turns, the receiving lane, trams and people in the way.
+
 Follow a stopped line of bicycles to its front. If the first rider needs
 space under the car waiting for the last rider, the driver gives up the
 unused turn and requests another legal exit. Changing course still

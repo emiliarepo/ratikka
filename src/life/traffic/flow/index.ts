@@ -148,6 +148,7 @@ export class Flow{
   // A tram stopped by a driver must leave that driver's cyclist an exit.
   /** Optional per-step record of reservation decisions for ride checks. */
   delays?:Map<number,{why:string;by?:number|string}>
+  private waitingForTurn=new Map<number,number>()
   private waitingForCycle=new Map<number,number>()
   private blockedByOwnQueue=new Set<number>()
   private waitingForSpace=new Map<number,number>()  // the last car in a queue beyond the rails
@@ -678,6 +679,8 @@ export class Flow{
   }
   private remove(i:number){
     this.waitingForSpace.delete(i)
+    if(this.waitingForTurn.size)this.waitingForTurn.delete(this.id[i])
+    if(this.waitingForCycle.size)this.waitingForCycle.delete(this.id[i])
     this.unlink(i);this.release(i);this.drop(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
@@ -1405,6 +1408,23 @@ export class Flow{
     const a=this.source[t],j=this.head[a]
     return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
+  // A stopped approach cannot ask the driver it needs to move to yield.
+  // Follow the last decisions until each neighbour is checked again.
+  private needsDriver(j:number,id:number){
+    if(!this.waitingForCycle.size)return false
+    for(let n=0;n<=this.waitingForTurn.size;n++){
+      const by=this.waitingForTurn.get(j)
+      if(by===undefined)break
+      j=by
+    }
+    let rider=this.waitingForCycle.get(j)
+    for(let n=0;rider!==undefined&&n<this.bodies.length;n++){
+      const next=this.bodies.find(b=>b.cycle&&b.id===rider)?.waitingFor
+      if(next===id)return true
+      rider=next
+    }
+    return false
+  }
   private may(i:number,t:number,rest:number){
     const c=this.cars,l=this.links,v=c.v[i],clash=this.clash[t]
     const time=(rest+l.length[t]+2*c.half[i])/Math.max(3.4,Math.min(v+1.5,12))
@@ -1488,6 +1508,10 @@ export class Flow{
         if(this.merge[t]&&c.v[j]<.05){
           const driver=this.crossingDriver(u)
           if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
+        }
+        if(v<.05&&c.v[j]<.05){
+          if(this.needsDriver(this.id[j],this.id[i]))continue
+          this.waitingForTurn.set(this.id[i],this.id[j])
         }
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
         return false
@@ -1733,6 +1757,8 @@ export class Flow{
     // A stopped neighbour may be checked first. Keep the last refusal
     // until we check this driver's way out again.
     if(this.waitingForSpace.size)this.waitingForSpace.delete(i)
+    if(this.waitingForTurn.size)this.waitingForTurn.delete(this.id[i])
+    if(this.waitingForCycle.size)this.waitingForCycle.delete(this.id[i])
     const c=this.cars,l=this.links,k=c.link[i],v=c.v[i],half=c.half[i]
     c.cap[i]=Infinity;c.brake[i]=0
     // Give the junction back once the rear is clear of it.
@@ -2233,7 +2259,6 @@ export class Flow{
     const c=this.cars
     this.stops()
     this.followingPlayer=false
-    this.waitingForCycle.clear()
     this.blockedByOwnQueue.clear()
     this.delays?.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
@@ -2253,6 +2278,7 @@ export class Flow{
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
     this.blocks.clear();this.drift.clear();this.exitsNeeded.clear()
+    this.waitingForTurn.clear();this.waitingForCycle.clear()
     this.used=this.high=this.population=0
     this.started=false
   }
