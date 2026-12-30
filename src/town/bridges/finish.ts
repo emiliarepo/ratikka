@@ -11,7 +11,7 @@ import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {streetFill} from '../../render/street-sky.js'
-import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {grainLight,slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
 /** Light from open water reaches the outer soffit first. The girders
@@ -240,7 +240,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   })
   If(look.soaked.greaterThan(0),()=>{
     const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz
-    const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar()
+    const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar()
     const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
     directDiffuse.assign(mix(dry,film,look.soaked))
     for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))

@@ -45,14 +45,14 @@ export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
  * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
  * It stays between the last place in front of the street and the last one behind it. Without that, a fifth of the pixels in a pane swung to and
  * fro past the edges of things, and neighbours ended in different places. The second number is how far the street still lies off the ray at the
- * end, as a share of the way from the eye. What is `smeared` into a streak anyway needs half the looks. */
-export const lookAround=(map:TextureNode)=>Fn(([p,r,smeared]:[V3,V3,Node<'bool'>])=>{
+ * end, as a share of the way from the eye. */
+export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
   const t=float(14).toVar(),front=float(0).toVar(),behind=float(END).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
   Loop(LOOKS,({i}:{i:Node<'int'>})=>{
     const q=p.add(r.mul(t)).toVar(),v=viewOf(q),share=v.z.mul(smooth(map,v.xy).a).max(1e-4).toVar()
     // At the end of the ray there is only the sky, or a house that the haze has.
     off.assign(select(t.greaterThanEqual(END).and(share.lessThan(1)),0,abs(share.sub(1))))
-    If(off.lessThan(select(smeared,.04,.003)).or(i.equal(select(smeared,int(LOOKS/2-1),int(LOOKS-1)))),()=>{Break()})
+    If(off.lessThan(.003).or(i.equal(int(LOOKS-1))),()=>{Break()})
     If(share.greaterThan(1),()=>{behind.assign(t)}).Else(()=>{front.assign(t)})
     // Where the ray comes closest to what is seen that way.
     const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()
@@ -71,10 +71,7 @@ const lightAt=(map:TextureNode,q:V3,texels:F)=>{
 }
 /** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
  * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
-export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide?:F)=>{
-  const loose=off.sub(.03).mul(260)
-  return lightAt(map,q,wide?spread(q,p,wide).max(loose):loose)
-}
+export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>lightAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)))
 /** The street along `r` as paint shows it: whole and soft. A few looks at a very smooth depth end in a place that turns slowly from one pixel
  * to the next, so no outline of a thing can tear the picture. */
 export const softAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
@@ -124,7 +121,7 @@ const nearAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
 export const glassAround=(map:TextureNode)=>{
   const looked=lookAround(map),soft=softAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
-    const found=looked(p,r,bool(false)).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
+    const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
     const doubt=shared(max(smoothstep(.004,.05,found.y),smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))))).toVar()
     const image=lightAt(map,q,spread(q,p,wide)).toVar()
     If(doubt.greaterThan(0),()=>{image.assign(mix(image,soft(p,r,wide),doubt))})
