@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.15.0',
+    date:'2026-12-30',
+    notes:[
+      'Trees down the street on Ultra have broken outlines, gaps with sky, and light and dark leaves.',
+      'Sunny days are closer to a photo on Ultra. Paving in the shade is grey instead of violet, white trams are white, and faces and white shirts keep their shape in the midday sun.',
+      'At night the ceiling lights of trams and trains shape the faces of passengers on Ultra. Jackets have raised collars and a zip that opens at the throat, and T-shirts fall in folds.',
+      'On an iPhone the game no longer crashes when you reload it or open it a second time in the same tab. When you ride fast on a phone, the houses beside the line are there in time.',
+      'Many paths and bridges are open or smoother. The bridges on Hakamäentie have railings past their ramps, you can walk and cycle under Veturitie both ways, and the path under Lentoasemantie meets Parkkitie level.',
+      'The X34 tram has a new interior on Ultra, with woven seats and long lights in the ceiling. Rain no longer falls onto the seats and floors inside trams.'
+    ]
+  },
+  {
     version:'3.14.0',
     date:'2026-12-30',
     notes:[
