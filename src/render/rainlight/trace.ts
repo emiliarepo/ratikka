@@ -3,7 +3,6 @@ import type {Node,TextureNode,VarNode} from 'three/webgpu'
 import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
-import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
@@ -83,9 +82,6 @@ export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NE
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
-  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{
-    if(rebuilt)mirrored.assign(20)
-    image.assign(plain())
-  })
+  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
   return image
 }
