@@ -2,6 +2,7 @@ import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,t
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraPosition,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {flares,flaresOnWater} from './flares.js'
 import {ICE_COVER,MIRROR_REACH} from './land.js'
 import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
@@ -229,6 +230,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     If(night.greaterThan(.25),()=>{
       const moon=max(0,one.sub(dot(ref,moonPos))).toVar(),silver=exp(moon.mul(-66)).mul(.044).add(exp(moon.mul(-770)).mul(.64))
       col.addAssign(vec3(.64,.83,1).mul(silver).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
+    })
+    if(relief)If(flares.live.greaterThan(0),()=>{
+      col.addAssign((flaresOnWater as unknown as (at:Node<'vec3'>,eye:Node<'vec3'>,ripple:V2,away:F)=>Node<'vec3'>)(surface,v,r,d).mul(fresnel.mul(.8).add(.12)).mul(one.sub(freeze.mul(.5))))
     })
     If(freeze.greaterThan(0),()=>{
       // Wind scours long openings. Wide meanders separate the openings

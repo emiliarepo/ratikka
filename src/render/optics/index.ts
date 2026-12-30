@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
+import {balanceOf,filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
@@ -11,6 +12,7 @@ import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
+import {createCells} from './cells.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
@@ -76,11 +78,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const clear=(ahead:Node<'float'>)=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass,over:above?clear:undefined})
-  const bodies=createBodies(city)
+  const bodies=createBodies(city),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,
-    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,!!smoke)
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear}:undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
@@ -103,7 +105,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
     spread:new Pass('Halo 1',steps.blur('glow',1.5,blurred.spread)),halo:new Pass('Halo 2',steps.blur('spread',1.5,blurred.halo))}
   // Most people stay at one grade, so the others are made when first asked for.
-  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass}>()
+  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass;/** `light`, or else `finish`, with smoke over the sea and a halo in air full of ice. */icy?:Pass}>()
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
@@ -111,7 +113,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       graded.set(tier,own={surrounded:near,field:new Pass('Shade and beams',steps.field(near?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
         gather:new Pass('Bounce',near?steps.surround(g.reach):steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light',near)):undefined,
-        finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole'))})
+        finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole')),
+        icy:smoke&&tier>=2?new Pass(apart?'Light in frost':'Film in frost',steps.composite(g.smear,fieldBeams,tier===3,apart?'light':'whole',near,true)):undefined})
     }
     return own
   }
@@ -200,6 +203,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
+  /** How far the eye is out of the saloon. It takes a moment to go through the door. */
+  let street=1,then=0
   function render(ctx:LightTime&CinemaFrame&{season?:Season},quality=2,smear=false){
     sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
@@ -214,6 +219,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
+    // A clear noon gets the film of a camera: the shade falls and the sky burns, as they do in a photograph of such a street.
+    // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
+    const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,noon,sunDir}=sky.u,now=performance.now()
+    street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
+    then=now
+    noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
+    const dull=known*bounced.value*noon.value,clear=known*daylit.value*noon.value
+    sky.u.traced.value=known
+    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear,.88*clear,balanceOf(sky.sun.color,.9*clear)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -222,7 +236,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
-      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
+      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3)
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
@@ -273,12 +287,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         finally{display.autoClear=autoClear}
       }
       const own=grade(tier)
-      u.smoky.value=smoke&&tier>=2&&rime.value>.004?1:0
+      // Once in the first picture of a winter too, like the sun.
+      const icy=own.icy&&rime.value>.004?own.icy:undefined,first=own.icy&&!icy&&!smokeSeen&&ctx.season==='winter'?own.icy:undefined
       const shade=()=>{
-        // Once in the first picture too, like the sun.
-        if(smoke&&tier>=2&&(u.smoky.value||!smokeSeen)){
+        if(icy||first){
           smokeSeen=true
-          smoke.draw(display,hanging)
+          smoke?.draw(display,hanging)
         }
         lights.draw(ctx,hdr.width,hdr.height)
         if(film||own.light){
@@ -292,6 +306,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
           denoise.draw(display,lighting)
         }
         if(film){
+          if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value)
           own.gather.draw(display,near)
           settle.draw(display,indirect)
         }
@@ -300,7 +315,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // First all the light on the picture as it was drawn, so that its patterns settle over time with everything else.
         space.image.value=hdr.texture
         shade()
-        own.light.draw(display,lit)
+        first?.draw(display,lit)
+        ;(icy??own.light).draw(display,lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
@@ -323,7 +339,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         blur.spread.draw(display,spread)
         blur.halo.draw(display,halo)
       }
-      own.finish.finish(display)
+      if(!own.light)first?.finish(display)
+      ;(own.light?own.finish:icy??own.finish).finish(display)
     }finally{
       display.setRenderTarget(null)
     }
@@ -337,6 +354,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     casters.dispose()
     mist?.dispose()
     bounce?.dispose()
+    cells?.dispose()
     cover?.dispose()
     const passes=[smoke,visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     for(const resource of [...targets,...passes])resource?.dispose()

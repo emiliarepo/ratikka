@@ -500,7 +500,7 @@ export function createGround(u:GroundUniforms){
           const rim=one.sub(smoothstep(.012,aa.x.add(.047),min(edge.x,edge.y))).mul(resolved)
           const dirt=rim.mul(speck.mul(.53).add(.18)).mul(one.sub(shoulder))
           const wear=shoulder.mul(.49).add(1).mul(one.sub(recess.mul(.91))).mul(one.sub(dirt))
-          seen.rgb.mulAssign(mix(.61,1.23,chance(own.add(17))).mul(wear))
+          seen.rgb.mulAssign((initialLevel.passes===3?mix(.77,1.07,chance(own.add(17))):mix(.61,1.23,chance(own.add(17)))).mul(wear))
         }).Else(()=>{
           // One compact texel covers 1.56 mm. Drift the scan with the broad
           // mineral field so neighbouring patches have different phases.
@@ -900,7 +900,9 @@ export function createGround(u:GroundUniforms){
     })
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
-    wet.assign(one.sub(smoothstep(.21,.89,world.y)))
+    wet.assign(one.sub(smoothstep(.21,.89,world.y)).mul(one.sub(painter.lies)))
+    lies.assign(max(lies,painter.lies))
+    look.ice.assign(max(look.ice,painter.ice))
     If(rocky.greaterThan(.5).and(world.y.lessThan(.83)),()=>{
       const pool=one.sub(smoothstep(.22,.62,world.y.add(speck.mul(.11)).sub(mineral.r.mul(.18))))
       albedo.assign(mix(albedo,albedo.mul(vec3(.44,.55,.31)),pool.mul(one.sub(snow))))
@@ -987,7 +989,7 @@ export function createGround(u:GroundUniforms){
     // walls and kerbs without another lookup or another shadow map.
     // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
     // then stays pale, or granite beside snow turns black.
-    const contact=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)).toVar()
+    const shut=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)),contact=(initialLevel.passes===3?mix(shut,1,u.traced):shut).toVar()
     // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))

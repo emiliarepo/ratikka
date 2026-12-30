@@ -168,18 +168,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise,shoes=footing?.feet
   // Somebody who slows down settles into the way they stand.
   const idle=(rest||walking&&!climbing)&&!sitting?1-ease(stride*2):0,moving=cycling||sitting?0:stride
+  // The eyes can follow a burst mid-stride. Wait for the trailing foot
+  // to land before lifting the chest and sharing the weight equally.
+  const watching=actor.sky&&heed&&rest&&!shoes?.[0].swinging&&!shoes?.[1].swinging?
+    ease((time-actor.sky.from-.6)/.6)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45)*idle:0
   // Now and then the weight goes to the other leg, and mostly it is on the same one.
   const waiting=fit&&actor.watch&&rest&&!aid&&!grip
   const backStep=waiting?actor.stepBack??0:0
   const brace=ease(backStep)
-  const resting=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
+  const resting=idle&&bias*(1-watching)*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
   const swayRoom=byWall?Math.max(0,gap-room)*.6:Infinity
   const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
     byWall&&aside*side>swayRoom?side*swayRoom:aside
   const turned=(footing?.lean??0)+swayAtSeat/h
-  const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
+  let shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
@@ -198,9 +202,16 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   }
   const stands=shoes&&[planted(shoes[0]),planted(shoes[1])],feet=climbing&&!stands?[target(-1),target(1)]:null
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
-  const hipY=cycling?.959:sitting?seat/h+.108:
+  let hipY=cycling?.959:sitting?seat/h+.108:
     // The leg that carries the weight is straight, and the other one is bent.
     stands?standingHip+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(standingHip-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):standingHip+.039)
+  if(watching){
+    // Leave the ankles where they landed. Rise just short of locking
+    // both knees, with the pelvis over the middle of the stance.
+    shift=lerp(shift,stands?(stands[0].x+stands[1].x)/2:0,watching)
+    const ankle=stands?Math.min(stands[0].y,stands[1].y):ANKLE
+    hipY=lerp(hipY,ankle+leg-.003,watching)
+  }
   const hipZ=cycling?.17:.16*brace
   transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
@@ -212,8 +223,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
-  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
+  const forwardLean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
+  const lean=actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
@@ -278,19 +290,23 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
   const lowered=texting?(fit?reading:calm):rider||fit?ease((-nod-lean-.05)/.19):0
-  transform(head,0,eyeY-.0021*lowered,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  // Follow the light with the eyes before the head catches up. A few
+  // keep a straight face. Children tend to smile more broadly.
+  const delight=fit&&watching&&a%9?watching*(.73+.27*own)*(.9+.1*Math.sin(time*1.6+beat)):0
+  transform(head,0,eyeY-.0021*lowered+.00068*delight,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
     // The upper lid follows the iris down. A blink covers what is still open.
-    const rest=.018+.073*(1-look.face.lids)+.15*lowered
+    const rest=.018+.073*(1-look.face.lids)+.15*lowered-.092*delight
     const shut=Math.max(doze,lerp(rest,1,(1-open)/1.7))
     transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   if(fit){
     // A passing reply lifts the mouth a little more on one side.
-    const lift=answering?.0027*look.head*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
+    const reply=answering?.0027*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
+    const lift=Math.max(reply,(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
     put(out,at,smile,head,headPivot[0],headPivot[1]-lift,headPivot[2])
   }
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
@@ -418,7 +434,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       goal=[bar.x,bar.y,bar.z];curl=.62;elbowOut=.9;elbowBack=-.6
     }else if(talks&&s===bias&&!load){
       // Whoever talks shows it with a hand, in bursts.
-      share=talks*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
+      share=talks*(1-watching)*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
       goal=[s*(.15+.05*Math.sin(time*2.9+beat))*h,(hipY+.17+.05*Math.sin(time*4.3+beat))*h,(-.3-.04*Math.sin(time*3.7))*h];palm=1.1;curl=.5
     }else if(behind){goal=[s*.035*h,(hipY+(s===bias?.05:.015))*h,(.135*look.girth+.02*Number(s===bias))*h];palm=2.6;curl=.7;elbowOut=.55}
     else if(!load&&!robe&&!officer&&!costume&&!cycling&&pockets&&(idle||deep)){
@@ -439,6 +455,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
+    }
+    if(fit&&actor.sky&&actor.pointing&&s===actor.sky.side&&!air.umbrella){
+      // Start from the hand as it is, even in a pocket or mid-conversation.
+      const {from,until}=actor.sky
+      const lift=ease((time-from-.65)/.55)*ease((Math.min(until,from+4)-time-.25)/.72)
+      if(lift){
+        const e=fore[i].elements
+        const reach=(k:0|1|2,to:number)=>{
+          const rest=e[12+k]-.318*e[4+k]
+          return lerp(goal?lerp(rest,goal[k],share):rest,to*h,lift)
+        }
+        goal=[reach(0,s*.2-.46*Math.sin(turn)),reach(1,hipY+SHOULDER+.27),reach(2,-.46*Math.cos(turn))]
+        palm=lerp(palm,.3,lift);curl=lerp(curl,.32,lift)
+        elbowOut=lerp(elbowOut,.45,lift);elbowBack=lerp(elbowBack,.35,lift)
+        share=1;pocket*=1-lift
+      }
     }
     if(waiting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
       const t=(time+beat)%(21+b%13)

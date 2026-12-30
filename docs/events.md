@@ -94,6 +94,12 @@ From Puistola’s south underpass, head towards Tapulikaupunki and follow the ro
 
 During the same evening and early morning hours, look for a moving turquoise and violet curtain west of Tikkurila station, a golden star west of Tapiola station and a blue snowflake north of Itäkeskus. These three installations are original game designs inspired by Helsinki’s winter light art.
 
+## Midnight with rockets
+
+On some winter nights the whole city sends up rockets at midnight. The first impatient ones go up at 23:30, a wall of fire stands over the city for a minute, and then it comes in waves until about 00:40. Much later one more goes up. In the night from 31 December to 1 January it always happens if the game follows the live clock. On other winter nights a lot decides, drawn once for each ride or walk: one in two until you have seen it, then one in three with a few quiet nights in between. *A night in 15 seconds* uses the same lot and slows down for it.
+
+Home rockets rise from yards and streets where lamps say that people live. In every quarter the neighbours send wider ones from one place in a street. Great shells rise from open water with people around it, and most of them where the most people live around that water. The clouds of a fair night go away before the first rocket, and the smoke takes their place. [`plan.ts`](../src/scene/midnight/plan.ts) works out every rocket from the night, the block and the second, so picture, light, smoke, people and sound agree on it. No show has a place of its own in the code. The graphics level decides how many stars a rocket has and how far away the plan is read. Farther away the graphics chip makes up the rest. For checks, set `player.stage.midnight.lots.on=()=>true` in the page, or film `midnight-bridge`, `midnight-street` and `midnight-saloon` with `qa.ride`.
+
 ## Seasonal street scenes
 
 - In winter on line 12, look for a tram inside a snow globe at H0888 between 09:00 and 20:00. In autumn, look for a mushroom at H0883 between 08:00 and 17:00.

@@ -40,7 +40,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     const fall=tight?.49+front*.38:curly?1.18:1
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+.014*long+front*(fringe+.008+.007*b))*fall:0
+    const drop=edge?(.007+.005*a+.006*long+front*(fringe+.008+.007*b))*fall:0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -63,7 +63,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
         const offset=side*wide+curl
         const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset
         const v=clay.vertex([head*px,headPivot[1]+head*h,headPivot[2]+head*pz],paint,[bones.head,bones.neck,ease(-h/.1)],
-          across+side*wide,j===4?.64:j===3?.34:side<0?.27:.14)
+          across+side*wide,(1-.75*long)*(j===4?.64:j===3?.34:side<0?.27:.14))
         // The crown reads as one surface. Only the free ends turn
         // away from it and take a highlight of their own.
         return clay.comb(v,edge&&j>=2?[nx-side*.12*z/radial,ny+.09*arc,nz+side*.12*x/radial]:scalpNormal(px,h,pz,long>0))
