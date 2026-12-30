@@ -28,6 +28,20 @@ export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>,deep:boolean){
   }
 }
 
+// When the pavement reflects daylight into the shadow of the nose,
+// keep some modelling from the direct light. The green channel here
+// already includes the pigment, so dim interiors fall below the ramp.
+export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>){
+  return smoothstep(.08,.21,green).mul(smoothstep(.29,.57,red)).mul(skin).mul(-.32).add(1)
+}
+
+// Pale cheeks lose their shape first in full sun. Leave the light
+// from the sky, lamps and weak sun unchanged.
+export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean){
+  const roll=close?smoothstep(.35,.68,red).mul(.27).add(.42):float(.42)
+  return skin.mul(max(green.sub(1),0)).mul(roll).add(1)
+}
+
 /** A street lamp also lights the underside of a cheek through the
  * surrounding skin. Spread its light around the terminator without
  * making a surface that faces the lamp any brighter. */
@@ -43,6 +57,7 @@ export class FleshLight extends ShapedSheen {
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
       const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb,initialLevel.deep)
+      if(initialLevel.deep)light.indirectDiffuse.mulAssign(skyFill(of.skin,diffuseColor.r,light.indirectDiffuse.g))
       light.indirectDiffuse.mulAssign(sky)
       light.indirectSpecular.mulAssign(sheen)
       light.directSpecular.mulAssign(sun)
@@ -59,7 +74,7 @@ export class FleshLight extends ShapedSheen {
     // The local lamps already roll off together in lampPool. Applying
     // the sun curve to each of them too left the face dark at night.
     const lamp=portrait&&input.lightNode instanceof LightsNode
-    const lightColor=portrait&&!lamp?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.42).add(1)).toVar():direct
+    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,diffuseColor.r,direct.g,close)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.

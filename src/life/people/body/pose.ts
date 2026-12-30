@@ -256,7 +256,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const doze=quiet&&actor.drowsy?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
   const outside=quiet?ease(1.7*Math.sin(time*(.31+.085*other)+beat)+.34)*(1-doze):Number(b%3===0&&!chat)
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
-  let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
+  // A look is a direction in the street. Counter the lean of the
+  // shoulders so that even a stooping passenger can see down the road.
+  const levelLook=fit&&rest&&!bow&&!actor.driving
+  const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
+  let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
   let answering=actor.mate?talks:0
   if(chat){
     // Share a pause, then take turns speaking and nodding in reply.
@@ -306,7 +310,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   if(fit){
     // A passing reply lifts the mouth a little more on one side.
     const reply=answering?.0027*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
-    const lift=Math.max(reply,(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
+    const hint=look.face.smile>.4&&!texting&&!doze&&!actor.sky?.0017*ease((look.face.smile-.4)/.36):0
+    const lift=Math.max(hint,reply,(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
     put(out,at,smile,head,headPivot[0],headPivot[1]-lift,headPivot[2])
   }
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)

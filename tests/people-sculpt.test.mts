@@ -152,6 +152,86 @@ test('the headscarf clears a dress neckline and a broad shirt collar at the nape
   }
 })
 
+test('a stooping passenger can look level or down, and a quiet smile moves only a little',()=>{
+  const id=766137175,look=lookOf(id,'summer',{proportions:true})
+  const form=sculpt(model,look)!,b=new Float32Array(poseSize)
+  const corner=landmark(22,48)/4
+  function pose(pitch:number,smile:number){
+    const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,pitch]}
+    const {head,torso}=strike(actor,{...look,face:{...look.face,smile}},18,0,b,0,undefined,undefined,form.fit)
+    return {
+      lean:new Vector3(0,0,-1).transformDirection(torso).y,
+      gaze:new Vector3(0,0,-1).transformDirection(head).y,
+      lip:posedPoint(form,b,corner).applyMatrix4(head.clone().invert()).y
+    }
+  }
+  const level=pose(0,0),smile=pose(0,.8)
+  assert.ok(level.lean<-.2&&Math.abs(level.gaze)<.04)
+  assert.ok(pose(-.4,0).gaze<-.32)
+  assert.ok(smile.lip>level.lip+.0007&&smile.lip<level.lip+.002)
+})
+
+test('hair can fall over one shoulder or tuck behind an ear without a board across the neck',()=>{
+  const look=lookOf(1233743733,'summer',{proportions:true})
+  function lock(cheek:number){
+    const form=sculpt(model,{...look,face:{...look.face,cheek,bridge:.8}})!
+    let left=Infinity,right=Infinity
+    for(let i=0;i<form.color.length;i+=4){
+      if(form.color[i+3]!==stuffs.hair)continue
+      const x=form.position[i]/UNIT,y=form.position[i+1]/UNIT,z=form.position[i+2]/UNIT
+      if(y>headPivot[1]||Math.abs(x)<.062)continue
+      if(x<0)left=Math.min(left,z)
+      else right=Math.min(right,z)
+    }
+    const first=firstMaterial(form)
+    const ray=new Ray(new Vector3(0,1.455,-.5),new Vector3(0,0,1))
+    assert.equal(first(ray,true),stuffs.skin)
+    return {left,right}
+  }
+  const draped=lock(.1),tucked=lock(.9)
+  assert.ok(tucked.left>draped.left+.04)
+  assert.ok(tucked.right>draped.right+.07)
+})
+
+test('a bald crown leaves hair at the back and the receding cut exposes both temples',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const ray=(x:number,y:number,back=false)=>new Ray(
+    new Vector3(x*look.head,headPivot[1]+y*look.head,back?.4:-.4),new Vector3(0,0,back?-1:1))
+  for(const hair of ['bald','receding','short'] as const){
+    const first=firstMaterial(sculpt(model,{...look,hair,hat:'none'})!)
+    assert.equal(first(ray(0,.14,true),true),stuffs.hair)
+    assert.equal(first(ray(0,.201),true),hair==='bald'?stuffs.skin:stuffs.hair)
+    for(const side of [-1,1]){
+      assert.equal(first(ray(side*.042,.19),true),hair==='short'?stuffs.hair:stuffs.skin)
+    }
+  }
+})
+
+test('tied hair has its own profile and curls fit beside the heaviest school bag',()=>{
+  for(const id of [1,821]){
+    const look=lookOf(id,id===1?'winter':'summer',{proportions:true})
+    for(const hair of ['bun','ponytail','pigtails','curls','afro','short','buzz','undercut','side','thinning'] as const){
+      const form=sculpt(model,{...look,age:40,hair,hat:'none',bag:'school',glasses:'square'})!
+      assert.ok(form.vertices<=rooms[2].vertices&&form.index.length<=rooms[2].faces*3)
+      assert.ok(form.index.every(v=>v<form.vertices))
+      const curls=hair==='afro'||hair==='curls'
+      let back=0,hem=1,top=0
+      for(let v=0;v<form.position.length;v+=4){
+        if(form.color[v+3]!==(curls?stuffs.curls:stuffs.hair))continue
+        const y=(form.position[v+1]/UNIT-headPivot[1])/look.head
+        const z=(form.position[v+2]/UNIT-headPivot[2])/look.head
+        if(z>.05)hem=Math.min(hem,y)
+        top=Math.max(top,y)
+        back=Math.max(back,z)
+      }
+      if(hair==='bun')assert.ok(back>.13&&hem>.03)
+      else if(hair==='ponytail'||hair==='pigtails')assert.ok(back>.115&&hem<-.03)
+      else if(curls)assert.ok(top>.253)
+      else assert.ok(hem>.045&&hem<.09)
+    }
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})

@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {lampSpread,skinLight,skinTint} from '../web/life/people/flesh.js'
+import {lampSpread,skinLight,skinTint,skyFill,sunDivisor} from '../web/life/people/flesh.js'
 import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -65,6 +65,24 @@ test('skin lighting leaves the reflections of eyes and clothing alone',()=>{
   assert.deepEqual(valueOf(sky),[1,1,1])
   assert.deepEqual(valueOf(sheen),[1])
   assert.deepEqual(valueOf(sun),[1])
+})
+
+test('full sun leaves more headroom on pale skin without dimming clothes or shade',()=>{
+  const sun=(skin:number,red:number,green:number,close=true)=>green/valueOf(sunDivisor(float(skin),float(red),float(green),close))[0]
+  assert.equal(sun(0,.7,4),4)
+  assert.equal(sun(1,.7,.8),.8)
+  assert.equal(sun(1,.2,4),sun(1,.2,4,false))
+  assert.ok(sun(1,.7,4)<.8*sun(1,.7,4,false))
+  assert.ok(sun(1,.7,4)>sun(1,.7,2))
+})
+
+test('bright sky fill leaves room for sunlight on a pale cheek and keeps the response under lamps',()=>{
+  const fill=(skin:number,red:number,green:number)=>valueOf(skyFill(float(skin),float(red),float(green)))[0]
+  assert.equal(fill(0,.7,.25),1)
+  assert.equal(fill(1,.7,.06),1)
+  assert.equal(fill(1,.25,.25),1)
+  assert.ok(fill(1,.6,.25)<.7&&fill(1,.6,.25)>.66)
+  assert.ok(fill(1,.46,.25)>fill(1,.6,.25))
 })
 
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{
