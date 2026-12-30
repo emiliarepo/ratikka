@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Lamps jump along wet stone a few times a second, as the view that holds them is seldom drawn anew | `tests/street-views.test.mts` counts the pictures until the view ahead has its turn again. Judge light that moves in a film at 60 Hz, never in a still |
 | Every window along the aisle turns dark brown by day, as a car without a cab counts as one with a driver | `tests/cab-glass.test.mts` asks each body of each vehicle for its cab. The fourth number of a new Three `Vector4` is one, so write all four |
 | Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
 | A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
@@ -300,6 +301,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Random spray counts made the wheel test fail intermittently | The spray test in `tests/wake.test.mts` uses a seeded sequence, restored at the end of the test. |
 | A glove stopped short of the scarf | The scarf test in `tests/people-sculpt.test.mts` checks the distance from the posed fingertips to the folds at three points in the lift. |
 | A passenger’s arm showed through the side of a full tram | The saloon clearance test in `tests/people-sculpt.test.mts` checks the posed mesh against each stock’s lining at the seats, doors and wheelchair bays. Look along the outside of an X34 at the first left window as a tall passenger leans into the turn. |
+| The first loose locks looked like feathers on a pointed crown | Compare the two summer school cuts from two metres and from behind against the sky. The crown shares the scalp normals. The brow test in `tests/people-sculpt.test.mts` checks that the tips thin out at different heights and stay in the same places when rebuilt. |
 | The ears passed a two-sided ray test but vanished in the game | Check signed volume in `tests/test_people_sculpt.py` and cast rays at both packed ears with back faces culled, just as the renderer does. |
 | A child’s short hair left a sharp zigzag at the temple, with no ear visible, and the far strap hung in front of the jumper | Compare the profiles of 108 and 144 with a short-haired adult. The ear and strap tests in `tests/people-sculpt.test.mts` cast rays at both ears and the chest and check the nape and head height. |
 | Young children had a dark line beneath the nose and put their hands through their coats | Check children 108 and 144 walking to school in summer at two metres. The school tests in `tests/people-sculpt.test.mts` cover hand clearance, nose projection, eye placement and eyelid closure. |

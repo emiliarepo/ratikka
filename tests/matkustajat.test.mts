@@ -210,6 +210,22 @@ test('station-only rendering, camera culling and disposal',()=>{
   assert.equal(t.group.children.length,0)
 })
 
+test('people behind houses stay where they are, and nobody works out how they move',()=>{
+  const parts=(covered?:()=>boolean)=>{
+    const t=createTravellers(open,data,[standing])
+    for(let i=0;i<8;i++)t.update({hour:8,clock:28800+i/60,season:'winter',covered},eye)
+    let instances=0
+    t.group.traverseVisible(m=>{if(m instanceof InstancedMesh)instances+=m.count})
+    const {people}=t
+    t.dispose()
+    return {instances,people:people.length}
+  }
+  const seen=parts(()=>false),hidden=parts(()=>true)
+  assert.deepEqual(seen,parts())
+  assert.equal(hidden.people,seen.people)
+  assert.ok(hidden.instances>0&&hidden.instances<seen.instances,'the shade of each shoe and what they carry is left out')
+})
+
 test('a track serves every route that stops there, each at its own mark',()=>{
   const ends:Stand={track:18,leaves:false,ends:true,marks:{'I-0b':1074,'I-0d':900},doors:doors(18)}
   const arrivals=(key:string,s:number)=>{

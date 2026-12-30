@@ -122,6 +122,15 @@ Three drops a shader with its last material. So what a tile draws anew at anothe
 | `hero` at 9 s | 19.9 to 20.3 | 15.8 to 16.1 |
 | `hero` at 14 s | 21.5 to 21.7 | 16.7 to 17.0 |
 
+**Mirrors leave out what houses hide.** The street that panes, paint and wet ground mirror on Ultra is drawn again from the eye, half a view a frame. It used to draw all that stood in the view, also behind houses. Now `render/screen.ts` works out the skyline for these views as well, and passengers of the Central station rest while houses hide them. Medians of two runs each of `54cfd75a5` and this change, in the order old, new, new, old on 30 December 2026, at 2560 x 1440 in a browser of its own. The load of the computer lay between 11 and 20, so a difference under 1 ms says nothing.
+
+| Script in a frame | Before | After |
+| --- | ---: | ---: |
+| Cab at noon, all | 23.6 and 25.8 ms | 22.5 and 22.2 ms |
+| Cab at noon, mirrors | 6.0 and 6.6 ms, 342 draws | 5.5 and 5.5 ms, 273 draws |
+| Wet stop at dusk, all | 20.5 and 19.5 ms | 20.9 and 18.6 ms |
+| Wet stop at dusk, mirrors | 5.8 and 5.6 ms, 333 draws | 6.0 and 5.4 ms, 277 draws |
+
 ## When the graphics context is lost
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
@@ -166,6 +175,12 @@ At 23:48 the same comparison used `e623ed77e` and the passenger changes through 
 | High, 68 seated | 13.24 | 12.98 | −0.06 | −1.57 to +0.07 |
 
 All 40 samples had complete GPU timestamps and no missed draws. The High saloon had equal draw counts within each pair. The other views varied by up to 537 draws, so these numbers measure the whole scene. Frame gaps were not measured under load.
+
+### Loose hair on Ultra
+
+On 30 December 2026 we repeated the platform comparison in Chromium 160 with WebGPU on a Mac, from `b38bb92bd` to `78ea51edd`. We used clear summer weather at 12:30, 245 m along line 12 towards Laajasalo, with 28 people and the camera 3.64 m from the row at 1,280 × 800. Each of the eight close heads used the full 1,500 extra triangles. The six crowd pages and pose arrays took 9,333,236 bytes in both builds.
+
+We alternated five pairs, warming up for 25 frames and timing 80 each time. All 800 frames returned GPU times. The median GPU time went from 12.39 to 11.93 ms. The median paired change was −0.33 ms, ranging from −0.52 to 0 ms, within the +0.3 ms target. The paired change at the 95th percentile was −0.07 ms, with one increase of 2.95 ms. One frame gap exceeded 25 ms in the new build. Whole-scene draw counts varied by up to 196 within a pair, so this does not establish a speed gain.
 
 ## Cab drives on a Mac
 

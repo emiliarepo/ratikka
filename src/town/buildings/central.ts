@@ -7,7 +7,8 @@ import {packSurface} from '../../render/packed.js'
 type Point={x:number,z:number}
 type Eye=Point & {y:number}
 interface Running {key:string,s:number,doors?:number}
-type Frame={night:number,hour:number,clock:number,walker?:Point|null,trains?:readonly Running[],own?:Running|null,far?:readonly AtPlatform[]}
+type Frame={night:number,hour:number,clock:number,walker?:Point|null,trains?:readonly Running[],own?:Running|null,far?:readonly AtPlatform[],
+  covered?(x:number,y:number,z:number):boolean}
 interface Model {
   group:Group
   update(ctx:Frame):void

@@ -11,6 +11,16 @@ import {createStreaks} from './streaks.js'
 type Uniforms={showMirror:{value:number}}
 interface View {axis:number;row:number;/** For its left and its right half. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number}
 
+/** On wet ground lies what is ahead, and its lamps move. So that view has its turn again after about 5 pictures instead of 20. */
+const AHEAD=6
+
+/** Which view should have the next turn: the one worth most. A pane that faces the eye shows what is behind it, and the last picture has none
+ * of that. Little moves in the sky and on the ground. */
+export const worth=({axis,aim,age}:Pick<View,'axis'|'aim'|'age'>,forward:T.Vector3,wet:boolean)=>{
+  const ahead=forward.dot(aim)
+  return age*(axis===1?.7:1.5-ahead+(wet?AHEAD*Math.max(0,ahead)**2:0))
+}
+
 // Ultra draws the live street all the way round the eye, half a view a frame, for all that mirrors it.
 export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   const metres=uniform(new T.Vector2()),side=uniform(new T.Vector2())
@@ -49,9 +59,6 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   /** Draw the whole street anew in the next frame. */
   function again(){showing.value=0}
 
-  /** A pane that faces the eye shows what is behind it, and the last picture has none of that. Little moves in the sky and on the ground. */
-  const worth=({axis,aim,age}:View)=>age*(axis===1?.7:1.5-forward.dot(aim))
-
   function draw(one:View){
     const {axis,row,cameras}=one,size=SIZES[axis],half=size/2,right=begun===one,camera=cameras[right?1:0]
     if(!right)from.copy(here)
@@ -79,7 +86,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   }
 
   // Lift the point when it rides inside a tram, so the roof does not hide the street.
-  function update(camera:T.PerspectiveCamera,wanted:boolean,lift:number,hide:readonly T.Object3D[]){
+  function update(camera:T.PerspectiveCamera,wanted:boolean,lift:number,hide:readonly T.Object3D[],seconds:number){
     if(!wanted||display.api!=='WebGPU'){
       if(open)close()
       return
@@ -107,7 +114,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     // A jump to another place needs the whole picture at once.
     const all=!seen||here.distanceToSquared(aroundEye.value)>9
     if(all)begun=undefined
-    const drawn=all?views.flatMap(one=>[one,one]):[begun??views.reduce((best,one)=>worth(one)>worth(best)?one:best)]
+    const drawn=all?views.flatMap(one=>[one,one]):[begun??views.reduce((best,one)=>worth(one,forward,wet>0)>worth(best,forward,wet>0)?one:best)]
     aroundEye.value.copy(here)
     const previous=display.getRenderTarget(),shadow=display.shadowMap
     const auto=shadow.autoUpdate,needs=shadow.needsUpdate,water=u.showMirror.value
@@ -124,7 +131,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       for(const one of drawn)draw(one)
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
-      if(wet)streaks.draw(display)
+      if(wet)streaks.draw(display,seconds,all)
     }finally{
       display.autoClear=autoClear
       hide.forEach((o,i)=>{o.visible=visible[i]})
@@ -138,5 +145,5 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     }
     showing.value=1
   }
-  return {update,again}
+  return {update,again,cameras:views.flatMap(one=>one.cameras)}
 }
