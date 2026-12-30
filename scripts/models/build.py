@@ -52,18 +52,23 @@ def inside(order):
         bpy.data.objects.remove(o)
     script = HERE/(order['name']+'.py')
     model = importlib.import_module(order['name'])
-    parts = model.shapes()
+    # A picture of the finest level needs no others.
+    looks = [model.LOOKS[view] for view in order['views'] or model.LOOKS] if order['look'] else []
+    finest = looks and not any(look.get('level') for look in looks) and 'levels' in model.shapes.__code__.co_varnames
+    parts = model.shapes(levels=1) if finest else model.shapes()
     for o in {o.name: o for levels in parts.values() for level in levels for o in level}.values():
         kit.finished(o)
     if not order['look']:
-        answer = kit.save(parts, Path(order['out']), script, reach=getattr(model, 'REACH', .5))
+        answer = kit.save(parts, Path(order['out']), script, around=getattr(model, 'around', None), reach=getattr(model, 'REACH', .5))
     else:
         answer = []
         for view in order['views'] or model.LOOKS:
             asked = dict(model.LOOKS[view])
-            shown = asked.pop('parts', None)
-            objects = [o for name, levels in parts.items() if not shown or name in shown for o in levels[asked.get('level', 0)]]
-            asked.pop('level', None)
+            shown, level = asked.pop('parts', None), asked.pop('level', 0)
+            if asked.pop('whole', False):
+                objects = model.assembled(parts, level)
+            else:
+                objects = [o for name, levels in parts.items() if not shown or name in shown for o in levels[level]]
             out = Path(order['look'])/f'{order["name"]}-{view}.png'
             kit.look(objects, out, **asked)
             answer.append(str(out))

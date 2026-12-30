@@ -111,30 +111,35 @@ export function model(name:string,least?:Least):Promise<Model|undefined>{
 /** A model that is here already, for what is built later in the ride. */
 export const modelNow=(name:string)=>there.get(name)
 
-/** Put what `make` builds from a model in the place of `now`, between two pictures. Its shaders and lists are on the graphics
- * card before that, so no picture waits for them. Nothing changes if the model is missing, or if `make` gives nothing.
- * Gives a function that lets go of it. */
-export function replace(now:Object3D,name:string,make:(model:Model)=>Object3D|undefined,least?:Least){
-  let left=false,fresh:Object3D|undefined
-  const swap=()=>{
-    if(!fresh||!now.parent)return
-    now.parent.add(fresh)
-    fresh.visible=true
-    now.visible=false
-  }
-  const here=there.get(name)
-  if(here){
-    fresh=make(here)
-    swap()
-  }else void model(name,least).then(async found=>{
+/** Build something from a model as soon as it is here, step by step in the frames of the ride, and tell `show` when its shaders and lists
+ * are on the graphics card, so that no picture waits for them. Until then it hangs unseen in `parent`. Nothing happens if the model is missing,
+ * or if `make` gives nothing. Gives a function that lets go of it. */
+export function bring<T extends Object3D>(parent:Object3D,name:string,make:(model:Model)=>Steps<T|undefined>,show:(made:T)=>void,least?:Least){
+  let left=false
+  void model(name,least).then(async found=>{
     if(!found||left)return
-    fresh=make(found)
-    const made=fresh
-    if(!made)return
+    const made=await during(()=>make(found))
+    if(!made||left)return
     made.visible=false
-    now.parent?.add(made)
+    parent.add(made)
     await during(function*(){if(works.prepare&&!left)yield* works.prepare(made)})
-    if(!left)swap()
+    if(left)return
+    made.visible=true
+    show(made)
   }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error))
   return ()=>{left=true}
+}
+/** Put what `make` builds from a model in the place of `now`, between two pictures. Nothing changes if the model is missing, or if `make`
+ * gives nothing. Gives a function that lets go of it. */
+export function replace(now:Object3D,name:string,make:(model:Model)=>Object3D|undefined,least?:Least){
+  const here=there.get(name),made=here&&make(here)
+  if(here){
+    if(made&&now.parent){
+      now.parent.add(made)
+      now.visible=false
+    }
+    return ()=>{}
+  }
+  const {parent}=now
+  return parent?bring(parent,name,function*(model){return make(model)},()=>{now.visible=false},least):()=>{}
 }

@@ -59,29 +59,44 @@ function share(shapes: Shape[]) {
  * The body and leaves stay as they are for open doors and for shadows, in the
  * same buffers. Call the result after the doors have moved. */
 export function joinShut(body: T.Object3D, leaves: T.Object3D[]) {
-  const wholes: Shape[] = [],
-    parts: Shape[] = [];
+  join(body, leaves);
+  return settling(body, leaves);
+}
+
+/** The first half of `joinShut`, which a copy of the body then has as well. */
+export function join(body: T.Object3D, leaves: T.Object3D[]) {
   for (const base of body.children.filter(isShape)) {
     const same = leaves.flatMap(leaf => leaf.children.filter(isShape).filter(o => o.material === base.material));
     if (!same.length) continue;
     const shapes = [base, ...same];
     const whole = new T.Mesh(share(shapes), base.material);
     whole.name = base.name;
+    whole.renderOrder = base.renderOrder;
     whole.castShadow = base.castShadow;
     whole.receiveShadow = base.receiveShadow;
     whole.userData.joined = true;
-    wholes.push(whole);
-    parts.push(...shapes);
+    for (const o of shapes) o.userData.part = true;
+    body.add(whole);
   }
-  if (wholes.length) body.add(...wholes);
+}
+
+/** Says after each move of the doors which of the shapes are drawn: the joined ones or their parts, or none if the whole body is not `shown`. */
+export function settling(body: T.Object3D, leaves: T.Object3D[]) {
+  const shapes = [body, ...leaves].flatMap(o => o.children.filter(isShape));
+  const wholes = shapes.filter(o => o.userData.joined),
+    parts = shapes.filter(o => o.userData.part),
+    rest = shapes.filter(o => !o.userData.joined && !o.userData.part);
   const show = (shapes: Shape[], on: boolean) => {
     for (const o of shapes) o.layers.mask = on ? 1 : 0;
   };
-  let calls = 0;
-  function settle() {
+  let calls = 0,
+    was = true;
+  function settle(shown = true) {
     const shut = ++calls > SETTLE && leaves.every(o => !o.position.x && !o.position.y && !o.position.z);
-    show(wholes, shut);
-    show(parts, !shut);
+    show(wholes, shut && shown);
+    show(parts, !shut && shown);
+    if (shown !== was) show(rest, shown);
+    was = shown;
   }
   settle();
   return settle;
