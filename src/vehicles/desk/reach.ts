@@ -1,5 +1,5 @@
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {BONES,FINGERS,FOREARM,HIGHER,INTO,LOWER,PALM,THUMB,TRUNK,UPPER,bones,digits,lean,thumb,wrist} from './arm.js'
+import {BONES,FINGERS,FOREARM,HIGHER,INTO,LOWER,PALM,THUMB,TRUNK,UPPER,bones,digits,fingers,lean,thick,thumb,thumbs,wrist} from './arm.js'
 
 /** How a hand is held: for each finger the bends at the knuckle, in the middle and near the tip, and how far it leans to the thumb, all in radians. Then the
  * ways of the three bones of the thumb. */
@@ -7,9 +7,6 @@ export type Grasp=readonly number[]
 const grasp=(bends:readonly (readonly [number,number,number,number])[],...ways:readonly (readonly [number,number,number])[]):Grasp=>
   [...bends.flat().map(degrees=>degrees*Math.PI/180),...ways.flatMap(way=>new Vector3(...way).normalize().toArray())]
 export const grasps={
-  /** Around the ball or the roll of a lever, and the same hand at ease. */
-  grip:grasp([[24,68,43,0],[26,69,43,0],[27,67,44,0],[26,62,51,0]],[.0215,.0325,-.003],[.009,.03,-.01],[-.003,.025,-.007]),
-  loose:grasp([[8,46,28,5],[13,54,32,1],[18,57,36,-2],[20,54,42,-6]],[.024,.031,-.001],[.013,.03,-.006],[.003,.025,-.004]),
   /** Around a thin rim or rail. */
   rim:grasp([[58,88,52,0],[60,90,52,0],[62,88,52,0],[60,84,54,0]],[.017,.034,-.012],[-.001,.029,-.017],[-.013,.022,-.01]),
   ease:grasp([[38,66,38,3],[44,72,40,1],[48,74,42,-2],[48,70,44,-5]],[.02,.033,-.008],[.004,.03,-.012],[-.007,.024,-.007]),
@@ -21,6 +18,48 @@ export const grasps={
   pinch:grasp([[54,40,20,-3],[58,44,22,1],[64,62,40,-2],[64,64,44,-5]],[.01,.03,-.026],[-.004,.024,-.024],[-.004,.02,-.018]),
   /** The whole hand, to hit something. */
   palm:grasp([[-4,14,10,7],[-3,14,10,1],[-2,16,12,-5],[-2,18,14,-13]],[.029,.026,-.003],[.02,.029,0],[.014,.026,.003])
+}
+/** How far a joint of a finger bends, in degrees: at the knuckle, in the middle and near the tip. */
+const MOST=[88,105,68] as const
+/** A hand closed around a handle that lies across it and is `girth` thick from its middle: the grasp, and where the middle of the handle is in the hand. The palm lies on
+ * the handle. Each bone of a finger bends towards the palm until it touches, so the fingers go over the far side and end below. The thumb comes round from the near side. */
+export function around(girth:number):{hold:Grasp;middle:Vector3}{
+  const y0=-.004,z0=.0215-girth,bends:[number,number,number,number][]=[],ways:Vector3[]=[]
+  for(const [[knuckle,k,long],aside] of fingers.map((finger,f)=>[finger,[1,0,-1,-3][f]] as const)){
+    let [,y,z]=knuckle,down=0
+    // The flesh below the first bones gives way most.
+    const own=long.map((length,i)=>{
+      const clear=girth+(thick[i][0]+thick[i][1])/2*k-(i?.0008:.0045)
+      let bend=0
+      for(;bend<MOST[i];bend++){
+        const a=(down+bend+1)*Math.PI/180,dy=Math.cos(a),dz=-Math.sin(a),along=Math.min(length,Math.max(0,(y0-y)*dy+(z0-z)*dz))
+        if(Math.hypot(y+dy*along-y0,z+dz*along-z0)<clear)break
+      }
+      down+=bend
+      y+=length*Math.cos(down*Math.PI/180)
+      z-=length*Math.sin(down*Math.PI/180)
+      return bend
+    })
+    bends.push([own[0],own[1],own[2],aside])
+  }
+  const at=new Vector3(...thumb[0]),to=new Vector3(),best=new Vector3()
+  let turned=Math.PI*.75
+  for(const [i,{length}] of digits[4].entries()){
+    const clear=girth+thumbs[i][1]-.0006
+    let least=Infinity,where=turned
+    for(let a=turned;a<Math.PI*1.72;a+=.02){
+      to.set([.037,.041,.036][i],y0+clear*Math.cos(a),z0+clear*Math.sin(a))
+      const off=Math.abs(to.distanceTo(at)-length)
+      if(off>=least)continue
+      least=off
+      where=a
+      best.copy(to)
+    }
+    turned=where
+    ways.push(best.clone().sub(at))
+    at.addScaledVector(best.sub(at).normalize(),length)
+  }
+  return {hold:grasp(bends,...ways.map(way=>way.toArray())),middle:new Vector3(0,y0,z0)}
 }
 const PLACE=0,TURN=3,HAND=7,SIZE=32
 const X=new Vector3(1,0,0),v=new Vector3(),w=new Vector3(),q=new Quaternion(),r=new Quaternion(),m=new Matrix4(),undo=new Matrix4()

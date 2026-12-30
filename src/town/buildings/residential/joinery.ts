@@ -16,6 +16,8 @@ import {glint,masonryLight} from '../facade.js'
 import {HOME,SHOP,SKYLIT,SUNLIT,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
+import {onLedges} from '../../../render/cleared-snow.js'
+import {cleared} from '../../../render/winter-day.js'
 import {shopMirror} from '../shopfronts/pane.js'
 import {homeLight,homeRoom} from './rooms.js'
 import {diceOf,leafOf,postOf} from './sashes.js'
@@ -28,8 +30,9 @@ const one=float(1)
 
 /** Metres from the camera within which a window is a model. The shader of the wall paints the others. */
 export const REACH=60
-/** From this share of its reach on, a model gives way to its simple shape or to the paint of the wall. */
-const GIVES=.7
+/** From this share of its reach on, a model gives way to its simple shape or to the paint of the wall. Meanwhile it is drawn point by point, and
+ * seen from the side those points show in a narrow window. So only few windows are ever on their way. */
+const GIVES=.9
 /** How much of a part is its model: 1 close by, and 0 where its reach ends. */
 export const given=(metres:F,reach:F)=>smoothstep(reach.mul(GIVES),reach,metres).oneMinus()
 /** Whether the model has this point of the screen while its share is `share`. The two throw the same dice, so together they fill every point,
@@ -161,6 +164,11 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     out.mulAssign(cloud.z.sub(.5).mul(.12).add(1))
     // What looks up holds dust and soot.
     out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.4)).mul(one.sub(inside))))
+    if(cleared){
+      const snow=onLedges(positionWorld,n.y).toVar(),lies=snow.a.mul(one.sub(inside)).toVar()
+      out.assign(mix(out,snow.rgb,lies))
+      rough.assign(mix(rough,.9,lies))
+    }
     return out.mul(mix(evening(u.night,above),vec3(shut?.3:.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
