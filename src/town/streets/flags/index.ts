@@ -1,7 +1,6 @@
-import {Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedBufferGeometry,Mesh,PlaneGeometry,CylinderGeometry,SphereGeometry,type BufferGeometry} from 'three'
+import {Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedBufferGeometry,LatheGeometry,Mesh,PlaneGeometry,Vector2,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,abs,attribute,cameraPosition,cameraViewMatrix,cos,cross,dot,float,fwidth,max,mix,normalize,positionGeometry,positionWorld,select,sin,smoothstep,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import type {SkyUniforms} from '../../../render/weather.js'
@@ -78,9 +77,8 @@ function clothOf(u:SkyUniforms){
 }
 /** A white pole with a knob, in an iron socket. Along y, a metre is a metre. */
 function poleShape(sides:number){
-  const pole=new CylinderGeometry(.016,.021,POLE,sides,1,true).translate(0,POLE/2,0),knob=new SphereGeometry(.036,sides,6).translate(0,POLE+.02,0)
-  const socket=new CylinderGeometry(.034,.034,.24,sides).translate(0,.1,0),parts=[pole,knob,socket]
-  return mergeGeometries(parts)
+  const knob=Array.from({length:6},(_,i)=>[.036*Math.sin(.45+i*.538),POLE+.02-.036*Math.cos(.45+i*.538)])
+  return new LatheGeometry([[0,-.02],[.034,-.02],[.034,.22],[.021,.226],[.016,POLE-.02],...knob].map(([x,y])=>new Vector2(Math.max(0,x),y)),sides)
 }
 function poleOf(u:SkyUniforms){
   const material=new SheenMaterial(light=>{addLamplight(light,positionWorld,along)}),side=vec3(wall.y.negate(),0,wall.x),rise=cross(side,along)
@@ -111,7 +109,7 @@ export function createFlags(u:SkyUniforms,fine:boolean){
     const masts=new InstancedBufferAttribute(new Float32Array(4*ROOM),4).setUsage(DynamicDrawUsage),walls=new InstancedBufferAttribute(new Float32Array(3*ROOM),3).setUsage(DynamicDrawUsage)
     const [across,down]=fine?[22,9]:[9,3],sheet=new PlaneGeometry(1,1,across,down).translate(.5,.5,0)
     const shapes=([[sheet,clothOf(u)],[poleShape(fine?10:5),poleOf(u)]] as const).map(([from,material])=>{
-      const shape=new InstancedBufferGeometry().copy(from as InstancedBufferGeometry),mesh=new Mesh<BufferGeometry>(shape,material)
+      const shape=new InstancedBufferGeometry().copy(from as BufferGeometry as InstancedBufferGeometry),mesh=new Mesh<BufferGeometry>(shape,material)
       shape.setAttribute('mast',masts).setAttribute('wall',walls)
       shape.instanceCount=0
       // They follow the eye through the city.

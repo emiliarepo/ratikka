@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Vector3,type Mesh} from 'three'
 import {flagDay,sunset} from '../web/town/streets/flags/days.js'
 import {createFlags,isOut} from '../web/town/streets/flags/index.js'
+import {handedOn} from './fixtures/shader-uniforms.mjs'
 import type {Mast} from '../web/town/streets/flags/places.js'
 import {skyUniforms} from '../web/render/weather.js'
 
@@ -58,5 +59,12 @@ test('nobody sees a flag vanish',()=>{
   assert.equal(at(down-.3,ahead),86)
   for(let hour=down-.3;hour<down+.3;hour+=.1)assert.equal(at(hour,ahead),86)
   assert.equal(at(down+.35,new Vector3(1,0,0)),0)
+  flags.dispose()
+})
+test('both shaders can be written, and hand on no more than a graphics card takes',()=>{
+  const flags=createFlags(skyUniforms(),true)
+  flags.update({date:noon('2026-12-06'),hour:12.5},eye,ahead,row)
+  assert.equal(flags.group.children.length,2)
+  for(const mesh of flags.group.children)assert.ok(handedOn(mesh as Mesh)<=16)
   flags.dispose()
 })
