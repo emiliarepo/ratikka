@@ -19,8 +19,8 @@ const MIDDLE=2/3
 const RISE=[.35,.22] as const
 /** How much brighter the sky is before the sun. */
 const PALE=.3
-/** The share of the light that clouds full of rain keep. */
-const KEPT=.25
+/** The share of the light that clouds full of rain hold back. */
+const HELD=.25
 /** Stops between a thinner or a thicker place of the clouds and their mean. */
 export const SWING=.19
 /** Clouds that move so many seconds in one picture are in a hurry, and such places would flicker. */
@@ -40,7 +40,7 @@ export const hazeUnder=(cloud:number,rain:number)=>({city:.0006+.0003*gathered(c
 /** Makes the sky as bright as the light `fill` that the street gets from it, and the air in front of it no brighter. */
 export function closeSky(u:SkyUniforms,fill:Pick<HemisphereLight,'color'|'intensity'>,height:number){
   const lid=u.lid.value,heavy=gathered(u.cloud.value),{value:vault}=u.vault
-  fill.intensity*=1-KEPT*heavy*lid
+  fill.intensity*=1-HELD*heavy*lid
   whiteSky(fill,u,vault).multiplyScalar(1/Math.PI)
   const rise=u.rise.value=between(...RISE,u.snow.value)
   u.pale.value=PALE*(1-Math.max(heavy,u.deck.value))*smooth(height/.2)
