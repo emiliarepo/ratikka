@@ -16,9 +16,9 @@ const TILE=192
 const EACH=200
 /** Lamps on the sea, and the metres from which their streaks show. */
 const AFLOAT=2048,ACROSS=2200
-/** Lamps with a light pillar in deep frost, and the metres from which they show. */
-const PILLARS=24576,TOWERS=3400
-/** The same for what moves or changes: signals, vehicles and their windows. */
+/** Metres from which a lamp has a light pillar in deep frost. */
+const TOWERS=3400
+/** Room for the pillars of what moves or changes: signals, vehicles and their windows. */
 const MOVING=1200
 /** Metres from which the windows of a shop have one. */
 const SHOPS=700
@@ -28,7 +28,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
   const sea=water&&createSeaLamps(AFLOAT,haze,water,tint)
   const dots=createLampDots(sight>1500?24576:8192,haze,tint)
   if(sea)dots.mesh.add(sea.mesh)
-  const pillars=water&&initialLevel.detail===2?createPillars(haze):undefined,standing=pillars?.set(PILLARS),moving=pillars?.set(MOVING)
+  const pillars=water&&initialLevel.detail===2?createPillars(haze):undefined,standing=pillars?.ring(),moving=pillars?.set(MOVING)
   if(pillars)dots.mesh.add(pillars.group)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
@@ -113,7 +113,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       dots.end()
       sea?.end()
       if(!standing||!icy)return
-      standing.begin()
+      standing.begin(x0,z0)
       for(const [[lx,y,lz,,watt,r,g,b]] of around(x0,z0,TOWERS))if(Math.hypot(lx-x0,lz-z0)<TOWERS)standing.add(lx,y,lz,watt,r*tint[0],g*tint[1],b*tint[2])
       for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])
         for(const [[lx,y,lz,,watt,r,g,b],shuts] of shops??[])if(shuts+.004>closed&&Math.hypot(lx-x0,lz-z0)<SHOPS)standing.add(lx,y,lz,watt*.8,r,g,b)

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,PerspectiveCamera} from 'three'
+import {Group,LOD,Mesh,PerspectiveCamera,Vector3} from 'three'
+import {float} from 'three/tsl'
 import {crackle} from '../web/audio/antics.js'
 import {BLOCK,Band,Noise} from '../web/audio/engine/dsp.js'
 import {S,VOICE_AT} from '../web/audio/engine/packet.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Packer} from '../web/audio/pack.js'
 import {createArcs,type Runner} from '../web/life/winter/arcs.js'
+import {createPillars} from '../web/render/optics/pillars.js'
 import {freeze,frost,iceIn,rime,rimeIn,temperature} from '../web/render/frost.js'
 import {SIDE,grow} from '../web/vehicles/saloon/flowers.js'
 
@@ -150,4 +152,43 @@ test('Arcs never flash the street more than once in a second, however many trams
   assert.ok(flashes.length>20)
   // One is as much as an arc may add to what passes a window on a bridge anyway.
   for(const [k,n] of flashes.entries())assert.ok((flashes[k+1]??Infinity)-n>=60,`two flashes after ${n/60} s`)
+})
+
+test('A camera draws every pillar in its picture, and leaves out most of those behind it',()=>{
+  const pillars=createPillars(float(0)),ring=pillars.ring(),lamps:Vector3[]=[]
+  for(let i=0;i<6000;i++){
+    const turn=i*2.399963,far=60+3300*Math.sqrt(i/6000)
+    lamps.push(new Vector3(100+Math.sin(turn)*far,8,-200+Math.cos(turn)*far))
+  }
+  ring.begin(100,-200)
+  for(const {x,y,z} of lamps)ring.add(x,y,z,50,1,.8,.6)
+  ring.end()
+  const fan=pillars.group.children.find(o=>o instanceof LOD)
+  assert.ok(fan)
+  let shares=0
+  const views=[[0,0,52],[1.3,.1,52],[2.9,-.35,70],[-2.2,.5,60],[-.7,0,90]]
+  for(const [turn,tilt,fov] of views){
+    // The eye has gone on since the lamps were sorted.
+    const camera=new PerspectiveCamera(fov,16/9,.1,9000)
+    camera.position.set(133,3,-233)
+    camera.rotation.set(tilt,turn,.05,'YXZ')
+    camera.updateMatrixWorld()
+    fan.update(camera)
+    const drawn=new Set<string>()
+    let count=0
+    pillars.group.traverse(o=>{
+      if(!(o instanceof Mesh)||!o.visible)return
+      const at=o.geometry.getAttribute('lampHead'),n=o.geometry.instanceCount
+      count+=n
+      for(let i=0;i<n;i++)drawn.add(Math.round(at.getX(i)*8)+','+Math.round(at.getZ(i)*8))
+    })
+    shares+=count/lamps.length
+    for(const lamp of lamps)for(const up of [0,20,100,300,800]){
+      const p=lamp.clone().setY(8+up).applyMatrix4(camera.matrixWorldInverse),ahead=p.z<0
+      p.applyMatrix4(camera.projectionMatrix)
+      if(ahead&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)assert.ok(drawn.has(Math.round(Math.fround(lamp.x)*8)+','+Math.round(Math.fround(lamp.z)*8)),`the pillar at ${lamp.x.toFixed()}, ${lamp.z.toFixed()} is missing`)
+    }
+  }
+  assert.ok(shares/views.length<.55,`draws ${shares/views.length} of all pillars`)
+  pillars.dispose()
 })

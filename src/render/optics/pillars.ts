@@ -15,6 +15,11 @@ const SHARE=.16
 /** How far their colours are pulled apart. */
 const VIVID=1.7
 
+/** The lamps stand all round the eye, so those further than this many metres are kept by direction. */
+const CLOSE=400,DIRECTIONS=24
+/** Radians for the steps that the eye takes before the lamps are sorted anew, and for a camera that leans. */
+const SLACK=.17
+
 /** Light pillars. Thin plates of ice sink level through still air, and each is a small mirror. Those that send a lamp to the eye hang halfway
  * between the two, so the eye sees the lamp drawn out into a column that stands on it. At `e` metres above a lamp, as the eye measures it there,
  * the light is that of the plates `e / 2` above the middle of the way. It falls as 1 / e, and with the share that ice mirrors at that angle:
@@ -69,10 +74,10 @@ export function createPillars(haze:F){
   })()
   Object.assign(material,{name:'Light pillars',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
-  /** Room for `most` lamps, which are given anew between `begin` and `end`. */
-  function set(most:number){
-    const g=new T.InstancedBufferGeometry()
-    const at=new T.InstancedBufferAttribute(new Float32Array(most*4),4).setUsage(T.DynamicDrawUsage),colours=new T.InstancedBufferAttribute(new Float32Array(most*3),3).setUsage(T.DynamicDrawUsage)
+  /** Lamps that are given anew between `begin` and `end`. */
+  function set(room:number,home:T.Object3D=group){
+    const g=new T.InstancedBufferGeometry(),buffer=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(room*size),size).setUsage(T.DynamicDrawUsage)
+    let at=buffer(4),colours=buffer(3),count=0
     g.setAttribute('position',strip)
     g.setIndex(order)
     g.setAttribute('lampHead',at)
@@ -82,19 +87,58 @@ export function createPillars(haze:F){
     mesh.name='Light pillars'
     mesh.frustumCulled=false
     mesh.renderOrder=5002
-    group.add(mesh)
-    let count=0
-    return {
+    home.add(mesh)
+    return {mesh,
       begin(){count=0},
       /** `own` tells lamps apart. What moves keeps its number, or its pillar would flicker. */
       add(x:number,y:number,z:number,watt:number,r:number,g:number,b:number,own=Math.sin(x*12.9898+z*78.233)*43758.5453){
-        if(count>=most||watt<=0)return
+        if(watt<=0)return
+        if(count===room)grow()
         at.setXYZW(count,x,y,z,own-Math.floor(own))
         // The lamp itself is so bright that it looks white. Its pillar is faint enough to show the colour.
         const grey=(r+g+b)/3,deep=(c:number)=>Math.max(0,grey+(c-grey)*VIVID)*watt
         colours.setXYZ(count++,deep(r),deep(g),deep(b))
       },
       end(){g.instanceCount=count;mesh.visible=count>0;at.needsUpdate=colours.needsUpdate=true}}
+    function grow(){
+      const before=[at,colours] as const
+      room*=2
+      ;[at,colours]=[buffer(4),buffer(3)]
+      at.array.set(before[0].array)
+      colours.array.set(before[1].array)
+      g.setAttribute('lampHead',at)
+      g.setAttribute('lampLight',colours)
+    }
   }
-  return {group,night,time,set,dispose(){for(const mesh of group.children)(mesh as T.Mesh).geometry.dispose();material.dispose()}}
+  /** Lamps all round a place. Their number is what pillars cost, so each camera draws only those in the directions it looks into. */
+  function ring(){
+    const fan=new T.LOD(),close=set(512),far=Array.from({length:DIRECTIONS},()=>set(512,fan)),all=[close,...far]
+    let x0=0,z0=0
+    group.add(fan)
+    // The renderer calls this for each camera.
+    fan.update=({matrixWorldInverse:{elements:v},projectionMatrix:{elements:p}})=>{
+      const wide=(1+Math.abs(p[8]))/Math.abs(p[0]),tall=(1+Math.abs(p[9]))/Math.abs(p[5])
+      // An eye that looks up or down sees further round in the corners of its picture.
+      const ahead=Math.hypot(v[2],v[10])-tall*Math.abs(v[6]),to=Math.atan2(-v[2],-v[10])
+      const reach=p[15]===0&&ahead>0?Math.atan2(wide,ahead)+Math.PI/DIRECTIONS+SLACK:Math.PI
+      far.forEach(({mesh},i)=>{
+        const off=(i+.5)/DIRECTIONS*2*Math.PI-to
+        mesh.visible=mesh.geometry.instanceCount>0&&Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<=reach
+      })
+    }
+    return {
+      begin(x:number,z:number){
+        x0=x;z0=z
+        for(const one of all)one.begin()
+      },
+      add(...lamp:Parameters<typeof close.add>){
+        const x=lamp[0]-x0,z=lamp[2]-z0
+        ;(Math.hypot(x,z)<CLOSE?close:far[Math.floor((Math.atan2(x,z)/2/Math.PI+1)*DIRECTIONS)%DIRECTIONS]).add(...lamp)
+      },
+      end(){for(const one of all)one.end()}}
+  }
+  return {group,night,time,set,ring,dispose(){
+    group.traverse(o=>{if(o instanceof T.Mesh)(o as T.Mesh).geometry.dispose()})
+    material.dispose()
+  }}
 }
