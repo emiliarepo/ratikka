@@ -248,7 +248,18 @@ export class Fleet{
       // Grade adds a tiny world-space vertical correction through localToWorld.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,
+      const id=i+315+seed
+      // Seats are ordered across each row. A conversation needs two
+      // occupied seats on the same side of the aisle.
+      let beside:StreetPerson['beside']
+      if(initialLevel.deep&&windowSide){
+        const j=i+(Math.abs(seat.x)>.71?-1:1)*Math.sign(seat.x),other=tram.seats[j]
+        if(other&&other.section===seat.section&&other.z===seat.z&&other.facing===seat.facing&&other.yaw===seat.yaw&&
+          Math.abs(other.x-seat.x)<.61&&j!==selected&&occupied(tram.fleetNumber,j)){
+          beside={id:j+315+seed,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
+        }
+      }
+      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,beside,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }
