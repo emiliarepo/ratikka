@@ -476,6 +476,27 @@ test('the rim and inner fold of each ear stand out in the shade of a window',()=
   }
 })
 
+test('a cheek cannot show through the hollow of either ear',()=>{
+  const head=model.get('head')!,start=head.groups.find(g=>g.name.startsWith('ear'))!.start
+  for(const id of [600001,108,37,434]){
+    const look=lookOf(id,'summer',{stage:id===600001||id===108?'child':undefined,proportions:true})
+    const form=sculpt(model,look)!,{position,index}=form
+    const points=Array.from({length:head.rest.length/3},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const side of [-1,1])for(const y of [.096,.099,.102])for(const z of [-.002,0,.002]){
+      const ray=new Ray(new Vector3(side*.3,headPivot[1]+y*look.head,headPivot[2]+z*look.head),new Vector3(-side,0,0))
+      let cheek=0,ear=0
+      for(let i=0;i<head.triangles.length;i+=3){
+        const a=index[i]
+        if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+        if(a>=start)ear=Math.max(ear,side*hit.x)
+        else cheek=Math.max(cheek,side*hit.x)
+      }
+      assert.ok(cheek>0&&ear>cheek,`${id} ear at ${side}, ${y}, ${z}`)
+    }
+  }
+})
+
 test('the ear rim clears the cheek on both sides, and short hair meets a child’s nape',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144,37]){
