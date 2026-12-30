@@ -10,7 +10,7 @@ export const releases:readonly [Release,...Release[]]=[
     date:'2026-12-30',
     notes:[
       'Daylight on Ultra now travels through the street as it does outdoors. A sunlit wall lights the houses across, shade is blue under the open sky, and gateways, balconies and the ground below cars are dark.',
-      'On a clear day Ultra exposes the picture like a camera, with deep shade beside warm walls and a sky that pales above the end of the street.',
+      'On a clear day Ultra exposes the picture like a camera, with deep shade beside warm walls and a sky that pales above the end of the street. Streets under a passing cloud are no longer almost black.',
       'On Ultra, wool coats have rolled lapels, down jackets puff out between the seams, and passengers keep their detailed faces under a headscarf or a rain hood. Faces and hands look natural in shade and under street lamps.',
       'Wheel tracks in the snow are there from the first moment of a ride. On the skerries the wind packs the snow into drifts, and spray freezes on the bare rock.',
       'Some winter nights are worth staying up for. Drive over midnight, and turn the sound up.'
