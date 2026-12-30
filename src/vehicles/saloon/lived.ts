@@ -3,7 +3,7 @@ import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,
 import type {Node} from 'three/webgpu'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
-import {lying,surfaceWater} from '../../render/materials.js'
+import {lying} from '../../render/materials.js'
 import {inCar,pixel,scratches} from './wear.js'
 
 /* What ten years of riders leave in a saloon. Only Ultra shows it. Each trace is rare and none repeats along a car. */
@@ -63,12 +63,12 @@ export const satOn=()=>Fn(()=>{
   return vec3(one.add(rubbed.mul(.1)).sub(sat.mul(cracks.mul(.3).add(.07))),one.sub(rubbed.mul(.45)).add(sat.mul(.5)),rubbed.mul(.3).add(sat.mul(.42)))
 })()
 
-/** What shoes carry in, by the weather: X is water that lies on the floor, Y the salt at its edge, Z slush and W sand. `door` is how far away
+/** What shoes carry in, by the weather: X is the water of melted snow, Y the salt at its edge, Z slush and W sand. `door` is how far away
  * the middle of a door is. */
 export const carriedIn=(door:F)=>Fn(()=>{
   const at=p.xz,way=door.mul(1.35),reach=exp(way.mul(way).negate()).mul(smoothstep(-.1,.75,abs(p.x)).mul(.65).add(.35)).toVar()
   const shape=grain(at.mul(vec2(4.7,3.9)).add(whose)).mul(.6).add(grain(at.mul(vec2(13,11))).mul(.3)).add(grain(at.mul(41)).mul(.1)).toVar()
-  const wet=max(lying,smoothstep(.35,1,surfaceWater).mul(.75)).mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
+  const wet=lying.mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
   const water=smoothstep(edge,edge.add(.045),shape).mul(step(.02,wet))
   const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
   // Slush falls off the shoes in crumbs, and half of it has melted.

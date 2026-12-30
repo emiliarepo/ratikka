@@ -29,11 +29,20 @@ const terminalFit:StreetFit={entrance:'n10595932733',point:[-16218.897,12.86,209
 
 const city=process.env.MATINKYLA_CITY
 test('E needs both shells at the terminal while A–D work without the tower',{skip:!city},async t=>{
-  for(const changed of [false,true]){
+  for(const mode of ['original','duplicate','moved','missing']){
+    const changed=mode==='missing'||mode==='moved'
     const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
     async function read(key:string){
       const tile=hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString()))
-      if(changed)tile.buildings=tile.buildings.filter(b=>b.id!=='bw1047713696')
+      const tower=tile.buildings.find(b=>b.id==='bw1047713696')
+      if(tower&&mode==='duplicate'){
+        const more=new Int16Array(tower.tri.length+9)
+        more.set(tower.tri)
+        more.set(tower.tri.subarray(0,9),tower.tri.length)
+        tower.tri=more
+      }
+      if(tower&&mode==='moved')tower.tri[0]++
+      if(mode==='missing')tile.buildings=tile.buildings.filter(b=>b.id!=='bw1047713696')
       ground.tiles.set(key,tile)
       return tile
     }

@@ -111,8 +111,12 @@ const sokosAperture={vertices:xz(fork),y:[5.93,9.10] as const}
 const slab:[number,number]=[4.235,4.265]
 export const sokosSlab=(poly:readonly Point[])=>({vertices:xz(poly),y:slab})
 const stairClear=(slab[0]-lowerY)/(riseTo-lowerY)*run
+// The finest survey has the wall just in front of the fixed leaves beside E.
+const sokosLeaves={vertices:xz([doorPoint(e,.2,-2.15),doorPoint(e,.2,2.15),doorPoint(e,-.06,2.15),doorPoint(e,-.06,-2.15)]),
+  y:sokosAperture.y}
 export const sokosApertures=[
   sokosAperture,
+  sokosLeaves,
   ...[shaft,basement,bend,segments.at(-1)!].map(sokosSlab),
   {vertices:xz([stair(-.015,0,-half),stair(stairClear,0,-half),
     stair(stairClear,0,half),stair(-.015,0,half)]),y:slab},

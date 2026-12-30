@@ -17,10 +17,10 @@ const vestibule=[
   [[69.99,5.94,-255.79],[72.33,8.84,-255.03]],
   [[73.66,5.94,-261.68],[74.38,8.91,-259.30]],
 ] as const
-const vilhonkatuShell={owner:b.recessOwner,tile:b.shellTile,sourceFaces:b.faces,sourceSha256:b.sha256}
+const vilhonkatuShell={owner:b.recessOwner,tile:b.shellTile,sourceFaces:b.faces,sourceSha256:b.sha256,upright:b.upright}
 async function fitVilhonkatuThreshold(tile:Tile){
   const openings=await cutStreetShell(tile,{...vilhonkatuShell,boxes:vestibule})
-  return cutStreetShell(openings,{...vilhonkatuShell,faceIds:[57,58,59],boxes:[[[66.21,5.94,-267.75],[74.06,6.47,-255.56]]]})
+  return cutStreetShell(openings,{...vilhonkatuShell,faceIds:[57,58,59],upright:{...b.upright,faceIds:[79,80]},boxes:[[[66.21,5.94,-267.75],[74.06,6.47,-255.56]]]})
 }
 const roomCut=()=>{
   const [x,,z]=bank.to,[u,y,v]=bank.landing,r=Math.hypot(u-x,v-z),dx=(u-x)/r,dz=(v-z)/r

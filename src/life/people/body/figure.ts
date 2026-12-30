@@ -1,4 +1,4 @@
-import {blend,bones,bump,Clay,curve,drape,ease,ink,inShoe,joint,lerp,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,complexion,curve,drape,ease,ink,inShoe,joint,lerp,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {buildHead} from './head.js'
 import type {Look} from './look.js'
 import {bigFoot,bodyTone,buildCoat,buildCuff,buildRuff,buildSuitHead,buildTail,limbTone,paw,suitSocks,type Suit} from './suit.js'
@@ -124,7 +124,7 @@ export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'s
 function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes',wrist?:(side:number)=>number){
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const near=detail===2,spare=quality==='spare',fine=near&&!spare
-  const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
+  const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=part?complexion(look.skin):ink(look.skin)
   const closed=near&&quality==='portrait'&&!part
   const rolled=quality==='portrait'&&look.legs&&look.top==='shirt'&&look.bare
   const plain=rolled?{...cuts.shirt,sleeve:.245}:cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
@@ -351,7 +351,17 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
           // Stitch the forearm to the eight points around the same wrist.
           // Repeated indices make triangles where two edges meet one.
           if(first!==undefined&&t===.577)return first+(10+side*Math.round(8*k/count))%8
-          return clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend))
+          let tone=skin
+          if(part){
+            // The outside of the elbow is darker. The inside of the
+            // forearm sees less sun, fading back to the wrist.
+            const a=k*2*Math.PI/count,out=Math.cos(a),back=side*Math.sin(a)
+            const elbow=bump(t,UPPER,.034)*(.57+.27*back+.16*out)
+            const inner=bump(t,.405,.078)*Math.max(0,-out)
+            const crease=bump(t,UPPER,.015)*Math.max(0,-back)
+            tone=shade(skin,1-.23*elbow-.1*crease+.13*inner-.08*bump(t,.22,.044))
+          }
+          return clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),tone,armSkin(side,t,bend))
         }))
         clay.sheet(rows,true)
       })
