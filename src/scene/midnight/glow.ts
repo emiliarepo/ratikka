@@ -54,7 +54,7 @@ export function createGlow(sky:Sky){
     const ease=1-Math.exp(-dt/(calm?CALM:TOWN))
     town.lerp(sum,dt?ease:0)
     const {r,g,b}=town,all=Math.max(r,g,b),soft=open*Math.min(1,1/(1+all*.35))
-    for(const [value,by] of [[fill.color,.5],[fill.groundColor,.22],[u.horizon.value,.11],[u.hazeTint.value,.1],[u.skyMid.value,.035],[u.sunside.value,.11],[u.townLight.value,.16]] as const){
+    for(const [value,by] of [[fill.color,.6],[fill.groundColor,.28],[u.horizon.value,.15],[u.hazeTint.value,.13],[u.skyMid.value,.015],[u.sunside.value,.15],[u.townLight.value,.3]] as const){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
@@ -65,7 +65,7 @@ export function createGlow(sky:Sky){
       sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
       const [a,b,c]=SALTS[chosen.salt]
       sun.color.copy(tint.setRGB(a,b,c).lerp(powder,.3))
-      sun.intensity=level*.95*open
+      sun.intensity=level*1.25*open
     }
   }
   return {restore,light}

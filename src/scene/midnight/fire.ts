@@ -11,10 +11,10 @@ type V4=Node<'vec4'>
 
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
-interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan. */reach:number}
-const ULTRA:Budget={reach:3200,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:220,stars:130,pieces:3,from:.028},{rockets:900,stars:40,pieces:1,from:0}]}
-const HIGH:Budget={reach:3200,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:90,stars:70,pieces:2,from:.028},{rockets:480,stars:20,pieces:1,from:0}]}
-const FEW:Budget={reach:1800,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:32,stars:36,pieces:1,from:.028},{rockets:180,stars:10,pieces:1,from:0}]}
+interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
+const ULTRA:Budget={reach:2200,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
+const HIGH:Budget={reach:1500,sea:6500,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1100,stars:14,pieces:1,from:0}]}
+const FEW:Budget={reach:900,sea:3000,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:420,stars:8,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
@@ -27,8 +27,6 @@ const WAYS:Record<Kind,{drag:number;tail:number;even:number}>={
 }
 /** Nothing is drawn beyond this. What is farther away stands there as small as it is. */
 export const EDGE=6800
-/** Metres to the farthest great shell over the water. */
-const SEA=9500
 /** Seconds of the plan that are read at once. */
 const AHEAD=.25
 /** A rocket that leaves the ground this near to the eye shows no way up. Nobody lights one beside a driver. */
@@ -60,7 +58,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
       const a=roll(1).toVar(),b=roll(2).toVar(),c=roll(3).toVar(),s=positionGeometry.x,side=positionGeometry.y
       const is=(k:Kind)=>kind.equal(int(KINDS.indexOf(k)))
       const by=(value:(k:Kind)=>number)=>KINDS.slice(1).reduce<F>((rest,k)=>select(is(k),float(value(k)),rest) as unknown as F,float(value('peony'))).toVar()
-      const burstAt=from.xyz.add(to.xyz).toVar(),here=vec3(0).toVar(),before=vec3(0).toVar(),thick=float(0).toVar(),bright=float(0).toVar(),colour=one.rgb.toVar()
+      const burstAt=from.xyz.add(to.xyz).toVar(),here=vec3(0).toVar(),before=vec3(0).toVar(),thick=float(0).toVar(),bright=float(0).toVar(),fade=float(1).toVar(),colour=one.rgb.toVar()
       If(age.greaterThan(0),()=>{
         // A burst. Every star leaves the middle at the speed that its drag lets it have, then only sinks, and dies in its own time.
         const drag=by(k=>WAYS[k].drag).div(sqrt(clamp(size.div(45),.8,3.2))).toVar(),even=by(k=>WAYS[k].even),tail=by(k=>WAYS[k].tail).toVar()
@@ -86,7 +84,8 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         here.assign(past(long.mul(s)))
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
-        bright.assign(smoothstep(1,.72,share).mul(mix(1,.0,s.pow(.7))).mul(mix(1.9,1,smoothstep(0,.3,age))))
+        bright.assign(smoothstep(1,.72,share).mul(mix(1.9,1,smoothstep(0,.3,age))))
+        fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
         If(is('willow').or(is('palm')).or(is('chrysanthemum')),()=>{
@@ -100,8 +99,8 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         If(is('crackle'),()=>{
           // Grains that burst by themselves, each at its own moment.
           const pop=mix(.42,1.05,a).mul(burn),near=abs(age.sub(pop)).div(.035)
-          bright.assign(bright.mul(.35).mul(smoothstep(.7,.45,share)).add(exp(near.mul(near).negate()).mul(3.4)))
-          thick.mulAssign(exp(near.negate()).mul(1.8).add(1))
+          bright.assign(bright.mul(.35).mul(smoothstep(.7,.45,share)).add(exp(near.mul(near).negate()).mul(2.6)))
+          thick.mulAssign(exp(near.negate()).mul(.35).add(.75))
           colour.assign(mix(colour,vec3(1,.86,.62),smoothstep(.35,.5,share)))
         })
         // In the first instant it is white.
@@ -113,6 +112,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           thick.assign(size.mul(select(is('salute'),.9,.34)))
           bright.assign(exp(age.mul(-15)).mul(select(is('salute'),1.5,.4)))
           colour.assign(vec3(1,.9,.74))
+          fade.assign(1)
         })
         If(is('comet'),()=>{bright.mulAssign(.5)})
       }).Else(()=>{
@@ -139,21 +139,20 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           thick.assign(.2)
         })
       })
+      // One answer for all corners of a star: a ribbon with one end left out would reach across the whole picture.
       If(bright.mul(select(age.lessThan(0),two.w,1)).greaterThan(.002),()=>{
-        const eye=cameraViewMatrix.mul(vec4(here,1)).xyz.toVar(),then=cameraViewMatrix.mul(vec4(before,1)).xyz.toVar(),far=length(eye).toVar(),ahead=eye.z.negate()
-        If(ahead.greaterThan(1).and(then.z.lessThan(-.5)),()=>{
-          // Metres that one point of the picture covers there.
-          const point=ahead.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
-          const wide=max(thick,point.mul(1.25)).toVar(),line=eye.xy.div(ahead).sub(then.xy.div(then.z.negate())).add(vec2(1e-7,0)),along=normalize(line).toVar()
-          const cap=select(s.lessThan(.001),1,select(s.greaterThan(.999),-1,0)) as unknown as F
-          eye.xy.addAssign(vec2(along.y.negate(),along.x).mul(side.mul(wide)).add(along.mul(cap.mul(wide))))
-          // A thinner one keeps the width of a point and gives up light for it. A far burst has fewer stars, and each stands for several.
-          const less=thick.div(wide)
-          light.assign(colour.mul(bright).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?1.35:1))
-          across.assign(vec2(side,cap))
-          eye.mulAssign(min(1,float(EDGE).div(far)))
-          out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
-        })
+        const eye=cameraViewMatrix.mul(vec4(here,1)).xyz.toVar(),then=cameraViewMatrix.mul(vec4(before,1)).xyz.toVar(),far=length(eye).toVar(),ahead=max(eye.z.negate(),1).toVar()
+        // Metres that one point of the picture covers there.
+        const point=ahead.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
+        const wide=max(thick,point.mul(1.25)).toVar(),line=eye.xy.div(ahead).sub(then.xy.div(max(then.z.negate(),1))).add(vec2(1e-7,0)),along=normalize(line).toVar()
+        const cap=select(s.lessThan(.001),1,select(s.greaterThan(.999),-1,0)) as unknown as F
+        eye.xy.addAssign(vec2(along.y.negate(),along.x).mul(side.mul(wide)).add(along.mul(cap.mul(wide))))
+        // A thinner one keeps the width of a point and gives up light for it. A far burst has fewer stars, and each stands for several.
+        const less=thick.div(wide)
+        light.assign(colour.mul(bright).mul(fade).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?1.35:1))
+        across.assign(vec2(side,cap))
+        eye.mulAssign(min(1,float(EDGE).div(far)))
+        out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
       })
     })
     return out
@@ -172,10 +171,10 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
 
 /** Every rocket of the night in the picture. The graphics chip works out all of its life from what is written here once, when it leaves the ground. */
 export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z:number)=>number){
-  const {tiers,reach}=budgetOf(level),all=tiers.reduce((n,{rockets})=>n+rockets,0)
+  const {tiers,reach,sea}=budgetOf(level),all=tiers.reduce((n,{rockets})=>n+rockets,0)
   const values=new Float32Array(all*WIDE*4),data=new T.DataTexture(values,WIDE,all,T.RGBAFormat,T.FloatType)
   data.needsUpdate=true
-  const u={t:number(),wind:pair(),gain:number(1),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
+  const u={t:number(),wind:pair(),gain:number(1.9),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
   group.name='Midnight'
   let first=0
   const rows=tiers.map(row=>{
@@ -226,7 +225,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
       }
       if(t>=filled){
         const to=t+AHEAD
-        waiting.push(...plan.launched(filled,to,eye.x,eye.z,reach,SEA))
+        waiting.push(...plan.launched(filled,to,eye.x,eye.z,reach,sea))
         filled=to
       }
       let n=0

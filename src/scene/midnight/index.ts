@@ -7,10 +7,22 @@ export interface Town extends Ground {height(x:number,z:number):number|undefined
 /** Seconds for which people look at one burst, and until they give up on a sky without a new one. */
 const HOLD=1.6,PATIENCE=2.5
 
-/** Reads the number of lamps of every block, as `lamps.rc` has them: where people live there is light. */
-export function homesOf(raw:unknown):Ground['homes']{
-  const {tile,tiles}=raw as {tile:number;tiles:Readonly<Record<string,readonly number[]>>}
-  return (x,z)=>clamp((tiles[Math.floor(x/tile)+'_'+Math.floor(z/tile)]?.length??0)/5/28,0,1)
+/** Reads the number of lamps of every block, as `lamps.rc` has them: where people live there is light. The lamps show where the streets are, too. */
+export function homesOf(raw:unknown):Pick<Ground,'homes'>&Required<Pick<Ground,'street'>>{
+  const {tile,step,tiles}=raw as {tile:number;step:number;tiles:Readonly<Record<string,readonly number[]>>}
+  const at=(x:number,z:number)=>tiles[Math.floor(x/tile)+'_'+Math.floor(z/tile)]
+  return {
+    homes:(x,z)=>clamp((at(x,z)?.length??0)/5/28,0,1),
+    street(x,z,roll){
+      const lamps=at(x,z)
+      if(!lamps?.length)return
+      // Beside a lamp. The places along x are written as steps from one to the next.
+      const n=Math.floor(roll*lamps.length/5)*5
+      let along=0
+      for(let i=1;i<=n+1;i+=5)along+=lamps[i]
+      return [Math.floor(x/tile)*tile+along*step+2,Math.floor(z/tile)*tile+lamps[n+3]*step+2]
+    },
+  }
 }
 
 /** The night when the whole town sends up rockets: whether it is on, its plan, and what everybody looks at. */

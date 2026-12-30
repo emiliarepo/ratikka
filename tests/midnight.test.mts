@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground} from '../web/scene/midnight/plan.js'
+import {budgetOf} from '../web/scene/midnight/fire.js'
 
 /** A town north of an open sea. */
 const town:Ground={water:(_,z)=>z>0,homes:(_,z)=>z>0?0:.9}
@@ -31,8 +32,17 @@ test('every eye and every step of the clock gets the same rockets',()=>{
 
 test('thousands go up in the first minute, and few before',()=>{
   const plan=new Plan(town),first=plan.launched(0,60,0,0,6000).length,before=plan.launched(-900,-840,0,0,6000).length
-  assert.ok(first>8000&&first<90000,first+' rockets')
+  assert.ok(first>8000,first+' rockets')
   assert.ok(before>0&&before<first/20,before+' before')
+})
+
+test('all that is in the air has a place in the picture, even where people live as densely as they can',()=>{
+  const crowd:Ground={water:()=>false,homes:()=>1}
+  for(const level of [{deep:true,compact:false},{deep:false,compact:false},{deep:false,compact:true}]){
+    const {tiers,reach,sea}=budgetOf(level),places=tiers.reduce((n,row)=>n+row.rockets,0)
+    const flying=new Plan(crowd).launched(30,60,0,0,reach,sea).filter(r=>r.at<=60&&r.burst+r.burn*1.25+.6>60).length
+    assert.ok(flying<places,flying+' in the air, '+places+' places')
+  }
 })
 
 test('sizes, heights and times are those of real shells and rockets',()=>{

@@ -9,9 +9,9 @@ import {SALTS,type Rocket} from './plan.js'
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Clouds that hang in the air at once, and bursts that light them. */
-const CLOUDS={deep:150,full:64,compact:16} as const,LIGHTS=6
+const CLOUDS={deep:240,full:64,compact:16} as const,LIGHTS=6
 /** Seconds for which a cloud can be seen, and metres within which one is worth keeping. */
-const LASTS=75,NEAR=1500
+const LASTS=95,NEAR=1500
 /** The picture of a cloud: soft lumps, made once. */
 function lumps(){
   const size=128,data=new Uint8Array(size*size*4)
@@ -106,9 +106,9 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         if(away>NEAR||seen.has(r.id)||r.kind==='comet')continue
         seen.add(r.id)
         // Small ones far away leave too little to see.
-        if(r.size/(away+30)<.035)continue
+        if(r.size/(away+30)<.022)continue
         place.setXYZW(next,x,y,z,r.burst)
-        form.setXYZW(next,r.size*.42,r.seed,(r.kind==='willow'?.5:.36)*thinner,0)
+        form.setXYZW(next,r.size*.42,r.seed,(r.kind==='willow'?.8:.62)*thinner,0)
         place.needsUpdate=form.needsUpdate=true
         next=(next+1)%count
       }

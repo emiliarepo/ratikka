@@ -27,7 +27,7 @@ export function createShow(scene:Scene,sky:Sky,level:Level,ground:Ground,land:{r
       far.update(eye)
       glow.light(fire.flying,t,dt,eye,height,open,calm)
       const {r,g,b}=sky.u.horizon.value
-      smoke.update(fire.flying,t,eye,blows,{r:r*.5,g:g*.5,b:b*.5},1)
+      smoke.update(fire.flying,t,eye,blows,{r:r*.8,g:g*.8,b:b*.8},1)
     },
     dispose(){scene.remove(fire.group);fire.dispose();far.dispose();smoke.dispose()},
   }

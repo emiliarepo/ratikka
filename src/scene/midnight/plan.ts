@@ -52,14 +52,21 @@ export interface Rocket {
 }
 
 /** What the town has at a place. `homes` is how densely people live there, from 0 to 1, or undefined while nobody knows. */
-export interface Ground {water(x:number,z:number):boolean;homes(x:number,z:number):number|undefined}
+export interface Ground {
+  water(x:number,z:number):boolean
+  homes(x:number,z:number):number|undefined
+  /** A pavement in the block of a place, where people stand with their rockets under an open sky. `roll` picks one. */
+  street?(x:number,z:number,roll:number):readonly [x:number,z:number]|undefined
+}
 
 /** Metres along a block, and along a square of the sea that may have a raft with shells. */
 const BLOCK=192,BAY=768
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
+/** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
+const RISE=5
 /** How many of each a busy block sends up in that time. */
-const SINGLE=.72,BATTERIES=.62
+const SINGLE=1.5,BATTERIES=1.05
 
 const stir=(h:number,p:number)=>{
   h=Math.imul(h^p,0x85ebca6b)
@@ -99,13 +106,15 @@ const lonely=(night:number)=>mix(4400,9600,random(hash(night,77))())
 /** The first number of `random(seed)`, without making one. Most blocks have nothing to say in most seconds. */
 const first=(seed:number)=>((Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 
+/** Its place, and the largest shell for which the water is wide enough. */
+type Raft=readonly [x:number,z:number,limit:number]
 interface Block {readonly i:number;readonly k:number;readonly homes:number;/** Places in yards and parks, on land. Found when the first rocket goes up. */yards?:readonly (readonly [x:number,z:number])[]}
 /** A number for a square of the town, up to 4096 of them from the middle. */
 const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
 
 export class Plan {
   private readonly blocks=new Map<number,Block>()
-  private readonly bays=new Map<number,readonly [x:number,z:number]|undefined>()
+  private readonly bays=new Map<number,Raft|undefined>()
   constructor(private readonly ground:Ground,readonly night=0){}
 
   private blockAt(i:number,k:number):Block{
@@ -119,20 +128,24 @@ export class Plan {
   private yardsOf(block:Block){
     if(block.yards)return block.yards
     const {i,k}=block,next=random(hash(i,k,3))
-    return block.yards=Array.from({length:4},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const).filter(([x,z])=>!this.ground.water(x,z))
+    // Every second one goes up from a street, so that a street full of houses has some of its own above it.
+    return block.yards=Array.from({length:6},(_,n)=>{
+      const x=(i+next())*BLOCK,z=(k+next())*BLOCK
+      return (n%2&&this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next()))||[x,z] as const
+    }).filter(([x,z])=>!this.ground.water(x,z))
   }
-  /** The raft of a bay: a place with open water all round it, and people on a shore who look. */
+  /** The raft of a bay: a place with water all round it, and people on a shore who look. The wider the water, the greater its shells. */
   private raft(i:number,k:number){
     const key=cell(i,k)
     if(this.bays.has(key))return this.bays.get(key)
     const {ground}=this,next=random(hash(i,k,5)),ring=(x:number,z:number,far:number)=>Array.from({length:12},(_,n)=>[x+Math.cos(n*Math.PI/6)*far,z+Math.sin(n*Math.PI/6)*far] as const)
-    let found:readonly [number,number]|undefined,unknown=false
-    for(let n=0;n<6&&!found;n++){
-      const x=(i+next())*BAY,z=(k+next())*BAY
-      if(!ground.water(x,z)||!ring(x,z,170).every(p=>ground.water(...p)))continue
-      const homes=[500,900].flatMap(far=>ring(x,z,far).map(p=>ground.homes(...p)))
+    let found:Raft|undefined,unknown=false
+    for(let n=0;n<14&&!found;n++){
+      const x=(i+next())*BAY,z=(k+next())*BAY,free=(far:number)=>ring(x,z,far).every(p=>ground.water(...p))
+      if(!ground.water(x,z)||!free(80))continue
+      const homes=[250,500,900,1300].flatMap(far=>ring(x,z,far).map(p=>ground.homes(...p)))
       unknown||=homes.includes(undefined)
-      if(homes.filter(h=>(h??0)>.35).length>=5)found=[x,z]
+      if(homes.filter(h=>(h??0)>.1).length>=5)found=[x,z,free(170)?300:125]
     }
     if(!unknown)this.bays.set(key,found)
     return found
@@ -201,18 +214,20 @@ export class Plan {
   private show(i:number,k:number,from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
     const raft=this.raft(i,k)
     if(!raft||(raft[0]-x)**2+(raft[1]-z)**2>(reach+100)**2)return
+    const [mx,mz,limit]=raft
     // The last shell of an act leaves before the next act is over.
-    for(let b=Math.max(0,Math.floor(from/ACT)-1);b*ACT<to;b++){
+    for(let b=Math.max(0,Math.floor((from+RISE)/ACT)-1);b*ACT-RISE<to;b++){
       const id=hash(this.night,i,k,b,4),next=random(id)
-      if(next()>=.9*busy((b+.5)*ACT)**1.5)continue
-      const largest=pick([125,150,200,200,250,300],next()),act=next(),kind=pick(SHELLS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI,count=act<.4?3:act<.8?7:13
-      for(let n=0;n<count;n++){
-        // One great shell after the other, a row at once, or a wall that climbs.
-        const begun=b*ACT+(count===3?n*3.1:count===7?0:n*.32)
-        if(begun>=to||begun+.12<from)continue
-        const own=hash(id,n),roll=random(own),along=(n-(count-1)/2)*(count>7?13:22),calibre=count===3?largest:count===7?Math.min(150,largest):mix(75,125,n%3/2)
-        add(shell({id:own,at:begun+(count===7?roll()*.12:0),x:raft[0]+Math.cos(way)*along,z:raft[1]+Math.sin(way)*along},calibre,kind,count===13&&n%2?second:salt,second,roll))
+      if(next()>=.85*busy((b+.5)*ACT)**1.5)continue
+      const largest=Math.min(limit,pick([150,200,200,250,300],next())),wall=next()<.5,great=pick(SHELLS,next()),kind=pick(SHELLS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI
+      const send=(n:number,after:number,along:number,calibre:number,what:Kind,tint:Salt)=>{
+        const begun=b*ACT-RISE+after,own=hash(id,n)
+        if(begun<to&&begun>=from)add(shell({id:own,at:begun,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along},calibre,what,tint,second,random(own)))
       }
+      // Great ones, one after the other, high above a row that goes at once or a wall that climbs.
+      for(let n=0;n<4;n++)send(n,n*2.9,(n%2-.5)*30,largest,n%2?kind:great,n%2?second:salt)
+      if(wall)for(let n=0;n<16;n++)send(8+n,1+n*.42,(n%8-3.5)*13,75,n%3?kind:'comet',n%2?second:salt)
+      else for(let n=0;n<14;n++)send(8+n,2+(n>6?5:0)+n%7*.03,(n%7-3)*Math.min(26,limit/8),Math.min(125,limit*.7),kind,n>6?second:salt)
     }
   }
 

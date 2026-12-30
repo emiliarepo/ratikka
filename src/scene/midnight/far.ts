@@ -4,14 +4,13 @@ import {Fn,If,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,
 import type {Level} from '../../render/levels.js'
 import {drift} from '../../core/random.js'
 import {SALTS,type Ground} from './plan.js'
-import {EDGE,type Clock} from './fire.js'
+import {EDGE,budgetOf,type Clock} from './fire.js'
 
 type F=Node<'float'>
 /** Places beyond the plan, and the stars of a burst there. */
-const PLACES={deep:[1500,18],full:[600,12],compact:[180,7]} as const
-/** Metres between which they stand, and the metres that the eye moves before they are chosen anew. */
-export const FROM=3000
-const TO=9500,MOVED=600
+const PLACES={deep:[2600,18],full:[600,12],compact:[180,7]} as const
+/** Metres to the farthest one, and the metres that the eye moves before they are chosen anew. */
+const TO=9500,MOVED=400
 /** Seconds from one rocket of a place to the next. */
 const ROUND=3.4
 
@@ -19,7 +18,7 @@ const ROUND=3.4
  * the graphics chip does all of it. */
 export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Ground,height:(x:number,z:number)=>number,u:Clock){
   const [places,stars]=PLACES[deep?'deep':compact?'compact':'full']
-  const values=new Float32Array(places*4),sites=new T.DataTexture(values,places,1,T.RGBAFormat,T.FloatType),g=new T.InstancedBufferGeometry()
+  const {reach}=budgetOf({deep,compact}),values=new Float32Array(places*4),sites=new T.DataTexture(values,places,1,T.RGBAFormat,T.FloatType),g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
   g.setIndex([0,1,2,0,2,3])
   g.instanceCount=0
@@ -50,7 +49,7 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
           const pick=int(floor(roll(7).mul(salts.length*.999))),colour=vec3(0).toVar()
           salts.forEach(([r,g,b],i)=>If(pick.equal(int(i)),()=>{colour.assign(vec3(r,g,b))}))
           // The air takes blue first, and each star here stands for ten.
-          light.assign(mix(vec3(1,.93,.82),colour,smoothstep(0,.25,age)).mul(bright).mul(float(1.1).div(wide).pow(1.1)).mul(exp(vec3(-1/12000,-1/9000,-1/6500).mul(far))).mul(u.gain).mul(select(big,3.6,2.4)))
+          light.assign(mix(vec3(1,.93,.82),colour,smoothstep(0,.25,age)).mul(bright).mul(float(1.1).div(wide).pow(1.1)).mul(exp(vec3(-1/12000,-1/9000,-1/6500).mul(far))).mul(u.gain).mul(select(big,2.6,1.9)))
           eye.mulAssign(min(1,float(EDGE).div(far)))
           out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
         })
@@ -76,11 +75,11 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
     for(let a=Math.floor((x-TO)/step);a<=(x+TO)/step;a++){
       for(let b=Math.floor((z-TO)/step);b<=(z+TO)/step;b++){
         const u=(a+.5)*step,v=(b+.5)*step,away=Math.hypot(u-x,v-z)
-        if(away<FROM||away>TO)continue
+        if(away<reach||away>TO)continue
         const homes=ground.homes(u,v)??.25
         if(homes<.05||ground.water(u,v))continue
         // They stand no closer in the picture far away than near.
-        const weight=homes*FROM/away
+        const weight=homes*reach/away
         found.push(u,v,weight,drift(a*.731+.5,b*.917+.5))
         sum+=weight
       }
