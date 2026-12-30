@@ -143,8 +143,10 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
     v.lessThan(.002).discard()
     return vec4(light.mul(v),v.mul(.7))
   })()
-  const rings=createRings({u},over,{tm,pour,ground},p=>cover?cover.open(p).mul(open(p)):open(p))
-  const specks=createSpecks({u},over,{tm,pour,night},cover&&(p=>cover.open(p)))
+  const reached=(p:Node<'vec3'>,own:F)=>cover?cover.open(p).mul(own):own
+  const rings=createRings({u},over,{tm,pour,ground},p=>reached(p,open(p)))
+  // A car is shut, so its roof is all of it that rain can reach. A tram shows its floor and its seats.
+  const specks=createSpecks({u},over,{tm,pour,night},p=>reached(p,within(floors,lengths,bodies,p).oneMinus()))
   const mesh=new T.Mesh(g,material),near:{car:RoadCar;d:number}[]=[]
   Object.assign(mesh,{name:'Splashes',frustumCulled:false,matrixAutoUpdate:false,visible:false})
   over.scene.add(specks.mesh,rings.mesh,mesh)
@@ -182,7 +184,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
 const REACH=120
 /** Hard rain covers a road with specks of white, far more of them than there are crowns. One drawing over the whole picture finds the ground in it and
  * the drops on that. A speck stands upright, so it covers more of the road the flatter one looks, and the end of a street turns pale. */
-function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'pour'|'night',F>,open?:(p:Node<'vec3'>)=>F){
+function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'pour'|'night',F>,open:(p:Node<'vec3'>)=>F){
   const g=new T.BufferGeometry(),material=new NodeMaterial(),grains=texture(u.grains.value)
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   Object.assign(material,{name:'Specks of rain',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
@@ -210,7 +212,7 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
         return mix(spot.mul(bright).mul(step(odd.z,pour.mul(.55))),pour.mul(mean).div(rise.max(.02)),fine)
       }
       share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
-      if(open)If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
+      If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
     })
     share.lessThan(.003).discard()
     const v=share.mul(mix(.62,.16,night))

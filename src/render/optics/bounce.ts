@@ -8,6 +8,7 @@ import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
+import {WHITE,whiteIn} from '../film.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -38,8 +39,8 @@ const ADAPT=1.6
 const METER=[12,8] as const
 /** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
 const ABOARD=2.4
-/** How much further the eye of Ultra opens at noon. */
-const WIDER=1.3
+/** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
+const WIDER=1.3,GLARE=.45
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -260,32 +261,42 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
 
   // The eye opens up in a dark street and closes in an open square, slowly and only a little.
   // On a clear day it measures the last picture as a camera does. White stone in the sun gives far more light than the grid knows.
+  /** How far it is open in X, and in YZW the powers of two of its white. */
   const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1)
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar()
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
-      // The stops of the city in x and the number of its places in y.
+      // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
-      const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      const sum=vec4(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
-        const drawn=luminance(pick(maps.picture,at,size).rgb).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar()
-        if(initialLevel.passes===3)lit.assign(luminance(pick(maps.lit,at,size).rgb))
+        const drawn=luminance(pick(maps.picture,at,size).rgb).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar(),reached=vec2(0).toVar()
+        const inSun=()=>sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3))))
+        if(initialLevel.passes===3){
+          lit.assign(luminance(pick(maps.lit,at,size).rgb))
+          If(z.lessThan(FAR_AWAY),()=>{reached.assign(vec2(1,inSun()))})
         // On High the light and the film are one pass, so ask the maps of the sun what the cloud takes from here.
-        else If(hidden.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{lit.mulAssign(shadeOf(sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3)))),luminance(beam),luminance(skyFill)))})
-        sum.addAssign(vec2(log2(measured(drawn,lit,hidden).clamp(.1,16)),1).mul(step(ABOARD,z)))
+        }else If(hidden.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{lit.mulAssign(shadeOf(inSun(),luminance(beam),luminance(skyFill)))})
+        sum.addAssign(vec4(log2(measured(drawn,lit,hidden).clamp(.1,16)),1,reached).mul(step(ABOARD,z)))
       })
-      const seen=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,WIDER,sky.u.traced.mul(sky.u.noon)))
-      wanted.assign(mix(wanted,seen,sky.u.daylit.mul(step(1,sum.y))))
+      if(initialLevel.passes===3){
+        // White is what looks white in the light that fills the view. Dusk keeps its blue, a low sun its gold and snow the colour of its shade.
+        const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar()
+        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())))
+        wider.subAssign(lies.mul(GLARE))
+      }
+      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))
+      wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))
-    held.assign(vec4(mix(held.x,wanted,pace)))
+    held.assign(mix(held,vec4(wanted,white),pace))
   })().compute(1)
   adapt.setName('Eye')
   /** How far the eye is open: 1 as a rule. */
-  const open=mix(1,eye.element(int(0)).x,surroundings.share)
+  const open=mix(1,eye.element(int(0)).x,surroundings.share),white=exp2(eye.element(int(0)).yzw.mul(surroundings.share))
 
   let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0,since=0
   /** How often the light has changed, and how often by so much that somebody must have moved the clock. */
@@ -400,7 +411,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,arriving,open,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  return {update,again,waiting:()=>waiting,arriving,open,white,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()
