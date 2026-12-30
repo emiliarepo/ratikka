@@ -66,7 +66,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         const tip=at.add(cameraViewMatrix.transpose().mul(vec4(corner,0,0)).xyz.mul(wide.mul(.7))).toVar(),sum=vec3(u.air.r,u.air.g,u.air.b).toVar()
         Loop(LIGHTS,({i})=>{
           const from=where.element(i),light=what.element(i),d=length(from.xyz.sub(tip)),r=max(from.w,1)
-          sum.addAssign(light.rgb.div(d.div(r).pow(2).mul(1.6).add(1)))
+          sum.addAssign(light.rgb.div(d.div(r).pow(2).mul(5).add(1)))
         })
         lit.assign(sum.mul(exp(far.div(-6000))))
         eye.xy.addAssign(corner.mul(wide))
@@ -77,7 +77,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
     return out
   })()
   mat.fragmentNode=Fn(()=>{
-    const r=length(spot).toVar(),uv=spot.mul(.24).add(vec2(own.mul(7.3),own.mul(3.1)))
+    const r=length(spot).toVar(),uv=vec2(spot.x.mul(.16),spot.y.mul(.34)).add(vec2(own.mul(7.3),own.mul(3.1)))
     const a=texture(map,uv).toVar(),b=texture(map,uv.mul(2.3).add(a.xy.mul(.16))).toVar(),lump=a.r.mul(.6).add(b.g.mul(.4)).toVar()
     const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(2.4))).mul(smoothstep(1,.8,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
     return vec4((lit as V3).mul(cover).mul(mix(.55,1.35,b.b)),cover)
@@ -111,7 +111,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         // Small ones far away leave too little to see.
         if(r.size/(away+30)<.022)continue
         place.setXYZW(next,x,y,z,r.burst)
-        form.setXYZW(next,r.size*.42,r.seed,r.kind==='willow'?.62:.46,0)
+        form.setXYZW(next,r.size*.42,r.seed,r.kind==='willow'?.36:.25,0)
         place.needsUpdate=form.needsUpdate=true
         next=(next+1)%count
       }
@@ -122,7 +122,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         if(!one){tints[i].set(0,0,0,0);continue}
         const {r,y,now}=one,[a,b,c]=SALTS[r.salt]
         spots[i].set(r.x+r.dx,y-2*(t-r.burst)**2*.5,r.z+r.dz,r.size*.75)
-        tints[i].set(a*now*.62+.06*now,b*now*.62+.05*now,c*now*.62+.04*now,0)
+        tints[i].set((a*1.5+.1)*now,(b*1.5+.08)*now,(c*1.5+.06)*now,0)
       }
     },
     dispose(){g.dispose();mat.dispose();map.dispose()},

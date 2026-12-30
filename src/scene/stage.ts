@@ -1333,7 +1333,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,elapsed,below<.5&&roof<.5,lapse?.rockets)
       ctx.midnight=midnight.now
       // Nothing of it exists before the first night that has it.
-      if(midnight.t!==undefined)show??=createShow(scene,sky,initialLevel,town,far.land)
+      if(midnight.t!==undefined)show??=createShow(scene,display,sky,initialLevel,town,far.land)
       show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced,lapse?.rockets?.share)
     }
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
