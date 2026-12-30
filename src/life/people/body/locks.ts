@@ -29,7 +29,9 @@ function scalp(h:number,a:number,width:number,lift:number):XYZ{
 
 /** Bring the lower occiput into the nape, rounding the turn behind the ears. */
 export function napeDepth(y:number,z:number){
-  return z*(1-ease(z/.074)*(.078+.192*ease((.096-y)/.044))*ease((.226-y)/.063))
+  // Below the brow the back of the head slopes almost straight to the neck.
+  const taper=Math.min(1,Math.max(0,(.139-y)/.078))
+  return z*(1-ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
 }
 
 const crown:Skin=[bones.head,bones.neck,0]
@@ -46,6 +48,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const buzz=hair==='buzz',fade=buzz||hair==='undercut'
   const part=hair==='side',dir=face.bridge>.5?1:-1
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
+  const taper=!curly&&!tied&&!bald
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
     const u=i/(n-1),v=Math.min(j,8)/8
@@ -56,8 +59,10 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const wave=Math.sin(9*a+salt)+.6*Math.cos(13*a+2*salt)
     const corners=high?27:thin?17:fade?9:tied?5:9
     const line=(thin?203:high?189:tied?180:buzz?174:part?177:curly?159:176)+corners*temple+6*(face.brow-.5)
-    const ear=93+38*bump(r,1.55,.183)
-    const nape=(fade?70:tied?56:64)+4*face.round-5*bump(r,2.08,.38)
+    // A short sideburn runs down in front of the ear. The hairline
+    // turns back above the ear and falls away behind the lobe.
+    const ear=taper?112+22*bump(r,1.53,.21)-17*bump(r,1.27,.082):93+38*bump(r,1.55,.183)
+    const nape=(fade?70:tied?56:64)+4*face.round+(taper?10:-5)*bump(r,2.08,.38)
     const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
     const split=bump(a*dir,.49,.14)*front
     const comb=((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
@@ -66,25 +71,31 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const shortBack=!bald&&!curly?back:0
     const level=v+.059*shortBack*bump(v,.839,.175)*ease((1-v)/.125)
     const h=bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
-    const top=ease((h-136)/67),end=ease((v-.7)/.3)
-    const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?4+22*top:
-      tied?6:curly?(coils?33:19):part?9+14*top:3.5+8.5*top
+    const top=taper?ease((h-148)/53):ease((h-136)/67),end=ease((v-.7)/.3)
+    const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?3.4+24*top:
+      tied?6:curly?(coils?33:19):part?4+19*top:2.9+9*top
     const curl=curly?4*Math.sin(i*2.7+j*1.9)+3*Math.cos(i*1.7-j*2.4):0
-    const roll=part?front*(9*bump(a*dir,-.24,.89)-7*split)*Math.sin(Math.PI*v):0
-    const behind=back*2.4+shortBack*5.2*bump(h,87,18)
-    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end)+7.7*bump(r,1.92,.36)*ease((150-h)/62)+behind
+    const roll=hair==='undercut'?front*15*bump(v,.47,.29)*bump(a*dir,-.38,.83):
+      part?front*(9*bump(a*dir,-.24,.89)-7*split)*Math.sin(Math.PI*v):
+      hair==='short'?front*(10*bump(a*dir,-.32,.81)-4*split)*bump(v,.53,.34):0
+    const behind=taper?back*(1.9+1.6*top):back*2.4+shortBack*5.2*bump(h,87,18)
+    const clipped=taper?ease((r-.76)/.55)*ease((176-h)/62):0
+    // Clipped hair ends flush against the skin. Draw the final 45 mm
+    // inward behind the ear, where the head narrows into the neck.
+    const napeFade=taper?back*ease((hem+45-h)/45):0
+    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+.061*around),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+.061*around-.115*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
-    const short=fade?.24*(1-top):thin?.38*top:0
-    const blendAtEdge=Math.min(.74,short+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const short=fade?.24*(1-top):thin?.56*top:0
+    const blendAtEdge=Math.min(.94,short+.46*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
     const along=.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+.075*back)*end**3)
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
   }))
   clay.sheet(rows,!bald)
@@ -103,11 +114,12 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       const x=lerp(root[0],next[0],f),y=lerp(root[1],next[1],f),z=lerp(root[2],next[2],f)
       const n=Math.hypot(x,z),nx=x/n,nz=z/n,side=Math.sign(x)
       const along=ease((Math.abs(u-20)-4)/3)
-      const length=sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along)
+      const length=(sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along))*(1-.92*ease((.108-y)/.034))
       const drift=length*(.11+.53*rand())*(along>.5?side:dir)
       const s=sideLock?.00057+.00076*rand():.00024+rand()*.00061
       // Match the root to the fade underneath, especially over the ear.
-      const tone=shade(blend(colour,skin,sideLock?.043+.16*ease((j-5)/2):.13+.12*along),.81+.4*rand())
+      const pale=taper?ease((.166-y)/.066)*along:0
+      const tone=shade(blend(colour,skin,Math.min(.72,(sideLock?.043+.16*ease((j-5)/2):.13+.12*along)+.27*pale)),.81+.4*rand())
       const tip=rand()*.009
       const point=(t:number,d:number)=>{
         const travel=drift*t+s*d
@@ -249,19 +261,19 @@ export function growBeard(clay:Clay,look:Look,roots:Whisker[],colour:Ink){
       const {p:[x,y,z],bone,paint,coverage,lip}=roots[Math.floor((i+random())*roots.length/count)]
       const side=Math.sign(x),across=random()-.5
       const length=(lip&&!shaved?.0039:shaved?.0012:full?.0076:.0047)*(.52+.86*random())*(.63+.37*coverage)
-      const width=(shaved?.00027:lip?.00055:.00082)*(.68+.58*random())
+      const width=(shaved?.00027:lip?.00042:.00061)*(.68+.58*random())
       const angle=Math.atan2(x,headPivot[2]-z),nx=Math.sin(angle),nz=-Math.cos(angle)
       const drift=(lip?side*.87:-.32*nx)+across*.47
       // The short hairs catch more direct sun than the skin between them.
       // Keep pale tips close to the jaw colour instead of bright streaks.
-      const shadeAtRoot=(.85+.22*random())*(1-.17*ease(paint[0]/.35)),start=.002+.008*random()
-      const fibre=blend(paint,colour,shaved?.045:.06+.21*coverage)
+      const shadeAtRoot=(.72+.13*random())*(1-.35*ease(paint[0]/.35)),start=.002+.008*random()
+      const fibre=blend(paint,colour,shaved?.04:.04+.09*coverage)
       const height=length*(lip?.35:.23+.15*random())
       const vertex=(t:number,s:number)=>{
         const travel=drift*length*t+width*s
         const rise=t*height+.00026
         const point:XYZ=[x+rise*nx-travel*nz,y-t*length,z+rise*nz+travel*nx]
-        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.43:.11)
+        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.69:.29)
         return clay.comb(v,[nx-s*.21*nz,-.24+.29*across,nz+s*.21*nx])
       }
       clay.face(vertex(0,-1),vertex(0,1),vertex(1,0))
