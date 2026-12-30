@@ -26,7 +26,7 @@ const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36,OPEN=.8
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
-const BEAM=80
+const BEAM=50
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5

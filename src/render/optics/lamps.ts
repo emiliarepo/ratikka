@@ -326,7 +326,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   }
 }
 /** How many times as strong street lamps are on Ultra, where each leaves a pool. */
-const POSTS=2.5
+const POSTS=2
 /** Concentrate street lighting under the post, leaving gaps between pools. */
 export const streetPool={reach:.71,power:1.68} as const
 /** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
