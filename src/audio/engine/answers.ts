@@ -1,6 +1,6 @@
 import {BLOCK,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
 
-/** What a city says to a night of rockets: ships, the bells of other trams, a car that feels touched, and a dog. */
+/** What a city says to a night of rockets: ships, the bells of other trams, and a dog. */
 export class Answer{
   private readonly out=new Float32Array(BLOCK)
   private readonly hits:Hits
@@ -50,29 +50,6 @@ export class Answer{
     this.hits.run(out)
     return out
   }
-  /** A parked car that blows its horn, or sings through four tunes, and nobody comes. */
-  alarm(seed:number){
-    const {out,rate}=this,loud=db(104)
-    for(let i=0;i<BLOCK;i++){
-      const t=this.at+=1/rate
-      let y=0
-      if(seed%2){
-        const u=t%1.04,e=Math.min(1,u/.012)*Math.min(1,Math.max(0,.52-u)/.02)
-        this.phase+=418/rate
-        this.other+=507/rate
-        for(let k=1;k<7;k++)y+=(wave(k*this.phase)+wave(k*this.other))/k**.7
-        y*=.3*e
-      }else{
-        const tune=Math.floor(t/3.2)%4,u=tune===0?t*2.2%1:tune===1?1-t*3.4%1:tune===2?Math.floor(t*5)%2:.5+.5*wave(t*.9)
-        const p=this.phase+=(1250+950*u)/rate
-        y=wave(p)+.4*wave(2*p)+.33*wave(3*p)
-      }
-      out[i]=loud*y*.6
-    }
-    this.phase%=1
-    this.other%=1
-    return out
-  }
   /** A dog in some yard, that has an opinion on every bang. */
   dog(eager:number){
     const {out,hits,noise}=this
@@ -83,7 +60,7 @@ export class Answer{
       const f=noise.between(.94,1.06),loud=db(100)*noise.between(.7,1)
       for(const [hz,q,level,seconds] of [[520,5,1,.17],[1150,5,.8,.14],[2300,4,.3,.1]])hits.add({hz:hz*f,end:hz*f*.72,q,level:loud*level,seconds,attack:.012})
       hits.add({hz:430*f,end:260*f,level:loud*.5,seconds:.17,attack:.01})
-      this.bark=--this.barks>0?noise.between(.27,.42):noise.between(1.4,3)+noise.share()*7*(1.2-eager)
+      this.bark=--this.barks>0?noise.between(.27,.42):noise.between(7,15)+noise.share()*12*(1.2-eager)
     }
     hits.run(out)
     return out

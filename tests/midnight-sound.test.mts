@@ -84,6 +84,71 @@ test('every bang belongs to one rocket of the plan, once, at any number of steps
   assert.ok(many>200,`${many}`)
   assert.ok(Math.abs(few/many-1)<.03,`${few} ${many}`)
 })
+/** How far the loudest hundredth of all moments of 50 ms stands above the middle, in dB. */
+const reach=(x:Float32Array)=>{
+  const n=Math.floor(x.length/4800),all=Array.from({length:n},(_,i)=>10*Math.log10(x.subarray(i*4800,(i+1)*4800).reduce((sum,v)=>sum+v*v,1e-12))).sort((a,b)=>a-b)
+  return all[Math.floor(n*.99)]-all[n>>1]
+}
+test('bangs nearby stand out from the city, as they do in recordings',()=>{
+  const at=night('street'),x=render(14,t=>at(5+t)),high=reach(x.subarray(2*RATE*2))
+  assert.ok(high>9,`${high}`)
+})
+test('at 60 km/h a great shell is felt through the floor without its crack, and a rocket hardly',()=>{
+  const hear=(plan:Pick<Plan,'launched'>)=>{
+    const at=night('cab',plan),x=render(4.2,t=>({...at(from+t),placed:[],speed:16.7,traction:.3})),low=new Band(RATE,120,.7),high=new Band(RATE,1500,.7),mono=x.filter((_,i)=>!(i%2))
+    const span=(y:Float32Array)=>10*Math.log10(y.subarray(3.25*RATE,3.6*RATE).reduce((sum,v)=>sum+v*v,0))
+    return {deep:span(mono.map(v=>low.low(v))),crack:span(mono.map(v=>high.high(v))),peak:peak(x)}
+  }
+  const none=hear({launched:()=>[]}),shell=hear(lone(400,{calibre:200,up:120})),rocket=hear(lone(400))
+  assert.ok(shell.deep>none.deep+6,`${shell.deep} ${none.deep}`)
+  assert.ok(shell.crack<none.crack+1.5,`${shell.crack} ${none.crack}`)
+  assert.ok(shell.deep>rocket.deep+8,`${shell.deep} ${rocket.deep}`)
+  assert.ok(hear(lone(60,{calibre:300,up:200})).peak<.8)
+})
+test('a crackle heard through open doors has no clicks in it',()=>{
+  // As qa.flaws finds them: a step that stands out twelve times from those of the 5 ms around it.
+  const at=night('open-cab',lone(45,{kind:'crackle',burn:2,up:50,calibre:40})),x=render(5.5,t=>({...at(from+t),placed:[]})),mono=x.filter((_,i)=>!(i%2)),n=Math.floor(mono.length/240)-1
+  const steps=Array.from({length:n},(_,k)=>Array.from({length:240},(_,i)=>Math.abs(mono[k*240+i+1]-mono[k*240+i])).sort((a,b)=>a-b)),usual=steps.map(row=>row[215])
+  const clicks=steps.flatMap((row,k)=>k&&k<n-1&&row[239]>.003&&row[239]>12*Math.max(usual[k-1],usual[k],usual[k+1])?[k/200]:[])
+  assert.deepEqual(clicks,[])
+})
+test('even the busiest second takes less than half of the time there is',()=>{
+  // The busiest one in the first two minutes of a plan. The quickest of several runs counts, because the computer has other work too.
+  const plan=new Plan({water:(_,z)=>Math.abs(z)<260,homes:()=>1},3)
+  let busiest=0,most=0
+  for(let t=0;t<120;t++){const n=plan.launched(t,t+1,6,4,700,2600).length;if(n>most){most=n;busiest=t}}
+  for(const light of [true,false]){
+    const at=night('street',plan),packer=new Packer(light?10:16),packets=Array.from({length:120},(_,i)=>packer.pack(at(busiest-1+i/30)).slice()),best=new Float64Array(1500).fill(Infinity)
+    for(let run=0;run<6;run++){
+      const engine=new Engine(RATE,light)
+      for(let b=0,step=0;b<best.length;b++){
+        if(b*128/RATE*30>=step)engine.take(packets[step++])
+        const began=performance.now()
+        engine.render()
+        best[b]=Math.min(best[b],performance.now()-began)
+      }
+    }
+    const worst=best.toSorted().at(-3)!
+    assert.ok(worst<128/RATE*500,`${light?'phone':'computer'} ${worst} ms, ${most} rockets`)
+  }
+})
+test('a thread that has little time left keeps the near bangs and drops far ones',()=>{
+  // Far away all burst at once, and nearby one after another.
+  const listen=(spare:number,far:number,apart:number)=>{
+    const engine=new Engine(RATE,true),packer=new Packer(10),plan={launched:(a:number,b:number)=>Array.from({length:40},(_,i)=>({...lone(far+i).launched(from,from+1,0,0,0)[0],id:i,burst:from+2+i*apart})).filter(r=>r.at>=a&&r.at<b)},at=night('street',plan)
+    let loud=0
+    for(let b=0,step=0;b<(3+far/330+40*apart)*RATE/128;b++){
+      engine.spare=spare
+      if(b*128/RATE*30>=step)engine.take(packer.pack({...at(from+step++/30),placed:[],city:0,wind:0}))
+      engine.render()
+      loud+=engine.left.reduce((sum,v)=>sum+v*v,0)
+    }
+    return 10*Math.log10(loud)
+  }
+  const far=[1,0].map(spare=>listen(spare,1000,0)),near=[1,0].map(spare=>listen(spare,60,.3))
+  assert.ok(far[0]>far[1]+2,`${far}`)
+  assert.ok(near[0]-near[1]<1,`${near} ${far}`)
+})
 test('a night without rockets is as silent as before',()=>{
   const plain=():SoundFrame=>({view:'walk',dt:1/30,hour:0,city:.3,wind:.2,placed:[]}),engines=[new Engine(RATE,true),new Engine(RATE,true)],packers=[new Packer(10),new Packer(10)]
   for(let i=0;i<300;i++){

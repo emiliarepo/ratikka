@@ -1,5 +1,5 @@
 /** What the page tells the sound engine at each step, as one row of numbers, so that nothing has to be tidied up afterwards. */
-export const kinds=['none','tram','road','steps','talk','bird','shore','vent','gutter','siren','church','door','horn','gong','alarm','dog'] as const
+export const kinds=['none','tram','road','steps','talk','bird','shore','vent','gutter','siren','church','door','horn','gong','dog'] as const
 export type Kind=typeof kinds[number]
 export const VOICES=16,WALLS=4
 const index=<K extends string>(names:readonly K[])=>Object.fromEntries(names.map((name,i)=>[name,i])) as Record<K,number>

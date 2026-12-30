@@ -28,7 +28,7 @@ export function night(site:Site,plan:Pick<Plan,'launched'>=new Plan({water:(_,z)
     placed.push(sound)
     return sound
   }
-  const ears=createMidnightEars({put,roofs,survey,routes:more.routes??{}})
+  const ears=createMidnightEars({put,roofs,routes:more.routes??{}})
   return (t:number,rang?:number):SoundFrame=>{
     placed.length=0
     const rockets=ears.listen({plan,t,eye,ahead,dt:1/hz,trams:more.trams??[],rang})

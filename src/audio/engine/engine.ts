@@ -1,5 +1,5 @@
 import {Answer} from './answers.js'
-import {BLOCK,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
+import {BLOCK,Band,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
 import {Midnight,SECTORS} from './midnight.js'
 import {Bird,Event,Water} from './nature.js'
 import {Breath,Steps,Talk,floors} from './people.js'
@@ -19,6 +19,8 @@ const LOUDEST=.36,ECHO=.55,SKY=11,THROUGH=.5
 const PANE=2.4
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
+/** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
+const SHAKE=.45,SHAKEN=.3
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
@@ -58,7 +60,7 @@ class Slot{
     else if(name==='talk')this.talk.reset()
     else if(name==='bird')this.bird.reset()
     else if(name==='siren'||name==='church'||name==='door')this.event.reset()
-    else if(name==='horn'||name==='gong'||name==='alarm'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
+    else if(name==='horn'||name==='gong'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
     this.fresh=true
   }
   private fresh=true
@@ -86,7 +88,6 @@ class Slot{
     if(answer){
       if(name==='horn')return answer.horn(get(S.speed),get(S.amount)>0)
       if(name==='gong')return answer.gong()
-      if(name==='alarm')return answer.alarm(seed)
       if(name==='dog')return answer.dog(get(S.amount))
     }
     return this.event.door()
@@ -106,6 +107,9 @@ export class Engine{
   private readonly skyRight=new Float32Array(BLOCK)
   private readonly deep:readonly [Low,Low,Low,Low]
   private readonly boom:readonly [Low,Low]
+  private readonly body:readonly [Band,Band]
+  /** What the thread has left, from 0 to 1. Whoever runs it knows. */
+  spare=1
   private readonly now=new Float32Array(PACKET)
   private readonly w=new Float32Array(WALL_AT)
   private readonly noise:Noise
@@ -156,6 +160,7 @@ export class Engine{
     this.shell=new Shell(rate)
     this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700)]
     this.boom=[new Low(rate,80),new Low(rate,80)]
+    this.body=[new Band(rate,46,1.6),new Band(rate,84,1.6)]
     this.ear=[new Low(rate,260),new Low(rate,260)]
   }
   hit(hits:readonly Hit[]){if(this.w[W.level]>0)for(const hit of hits)this.hits.add(hit)}
@@ -262,11 +267,12 @@ export class Engine{
   }
   /** What goes up over the city. Out of doors each bang keeps its bearing, and a car lets in what is low. */
   private rockets(){
-    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep,boom}=this
+    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep,boom,body}=this
     for(const s of sky)s.fill(0)
     if(!midnight)return
     const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.5,shell*PANE)
     const most=LOUDEST/Math.max(.05,this.volume*Math.max(pane,.55))
+    midnight.spare=this.spare
     midnight.render(now,most)
     // Many walls answer one bang, and all of them together must not outdo it.
     for(let i=0;i<BLOCK;i++)midnight.all[i]=ECHO*most*Math.tanh(midnight.all[i]/ECHO/most)
@@ -283,9 +289,15 @@ export class Engine{
       skyLeft.fill(0)
       skyRight.fill(0)
       midnight.turn(now[W.yaw],skyLeft,skyRight)
-      if(inside)for(const low of deep.slice(2))low.to(Math.max(1100,w[W.muffle]))
+      if(inside)for(const low of deep.slice(2))low.to(Math.max(1100,Math.min(3200,w[W.muffle])))
+      const top=SHAKEN/Math.max(.05,this.volume)
       for(let i=0;i<BLOCK;i++){
         const l=skyLeft[i],r=skyRight[i]
+        if(inside){
+          const x=midnight.heavy[i],felt=inside*top*Math.tanh(SHAKE*(body[0].run(x)+.7*body[1].run(x))/top)
+          left[i]+=felt
+          right[i]+=felt
+        }
         left[i]+=l*outdoors+inside*(pane*deep[2].run(l)+THROUGH*deep[0].run(l))
         right[i]+=r*outdoors+inside*(pane*deep[3].run(r)+THROUGH*deep[1].run(r))
       }
