@@ -1,0 +1,50 @@
+import {MathUtils} from 'three'
+import {temperature} from './frost.js'
+import {number} from './gpu/nodes.js'
+import {initialLevel} from './levels.js'
+import {falling} from './wetness.js'
+import type {SkyTime} from './weather.js'
+
+/** Whether ploughs, salt, wheels and feet clear the streets in winter, as they do in Helsinki. Only Ultra can draw what that leaves. Below it
+ * snow lies on a street as an even sheet with tracks. */
+export const cleared=initialLevel.passes===3
+/** How much of the last snowfall still lies as it fell, from 0 to 1. */
+export const fresh=number()
+/** 1 in winter where streets are cleared, and 0 elsewhere. */
+export const wintry=number()
+
+/** Seconds of thick snowfall that bury a cleared street, and seconds in which it is ploughed, sanded and trodden again. */
+const BURY=260,WORK=1100
+/** Longer than this between two moments is a jump, not a wait. */
+const JUMP=600
+/** Degrees that the sun gives a dark street at noon, and the hours around noon in which it does. */
+const NOON=2.6,HOURS=3.4
+
+/** How far the bare parts of a cleared street are wet, from 0 to 1. Salt and a noon near zero make slush and black slabs. In the evening the
+ * same water is ice in the hollows. In a deep frost the stone is dry and grey. */
+export function meltwater(sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>&{season:'winter'}){
+  const past=((sky.hour-12.8+36)%24)-12,degrees=temperature(sky)+NOON*Math.exp(-((past/HOURS)**2))
+  return .28*MathUtils.smoothstep(degrees,-12,-6)+.56*MathUtils.smoothstep(degrees,-4.2,-.6)
+}
+
+/** Remembers the snowfall, so that a street is white after it and cleared some time later. */
+export function createWinterDay(){
+  let level:number|undefined
+  return {
+    /** Returns how wet the street is, or nothing where winter has no say in it. */
+    step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>){
+      wintry.value=cleared&&sky.season==='winter'?1:0
+      if(!cleared||sky.season!=='winter'){
+        level=undefined
+        fresh.value=0
+        return
+      }
+      const fall=sky.weather==='snow'?falling(sky):0
+      if(level===undefined||!(seconds>=0&&seconds<JUMP))level=fall?.7*fall:0
+      else level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
+      fresh.value=level
+      return meltwater({...sky,season:'winter'})*(1-.6*level)
+    },
+    reset(){level=undefined}
+  }
+}

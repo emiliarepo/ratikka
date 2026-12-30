@@ -139,6 +139,30 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
   const lean=look.age<18?.88:1,joints=shoulderOf(look)
   const gather=part==='clothes'?gathers(look,seated):undefined
+  // The throat slopes forwards inside a buttoned collar. Fit the
+  // stand, folded points and shirt front over the same opening.
+  const stand=gather&&cut.collar==='shirt'
+  const fitCollar=(p:[number,number,number],a:number,y:number)=>{
+    const rim=ease((y-.438)/.069)
+    p[0]*=1+rim*(.07+.28*Math.max(0,girth-1))
+    p[2]-=rim*(.015+.009*Math.max(0,Math.cos(a))+.028*Math.max(0,girth-1))
+  }
+  // Slack collects under one sleeve, where the shirt meets the waist
+  // and above the hem. Taper each fold out before it reaches a seam.
+  const jersey=!!gather&&look.top==='tee'&&!tucked
+  const drapeAt=(a:number,y:number,shadow=false)=>{
+    if(y<=cut.hem||y>=.326)return 0
+    const side=Math.sin(a),s=Math.abs(side),reach=ease((y-cut.hem)/.049)*ease((.326-y)/.07)
+    const high=y-.146-.136*side*side+.025*side
+    const waist=y-.087-.066*side-.017*Math.cos(2*a+.64)
+    const low=y-.004+.044*side-.021*Math.sin(2*a)
+    // Light falls off across the whole hollow. Where the folds cross,
+    // the same patch of cloth shields both from the sky.
+    const roll=(u:number,w:number)=>shadow?bump(u,-1.34*w,1.06*w):bump(u,0,w)-.83*bump(u,-1.34*w,.83*w)
+    const arm=roll(high,.041)*s,belt=roll(waist,.032)*(.78+.18*side),hip=roll(low,.026)*(.6-.34*side)
+    const folds=shadow?Math.max(arm,belt,hip):Math.max(-1,Math.min(1,arm+belt+hip))
+    return reach*(1-.64*s**6)*folds
+  }
   // Creases die out before the zip and fan out from the side seam.
   const tuck=(a:number,y:number)=>{
     const side=Math.sin(a),slope=.052*side+.024*Math.sin(2*a+girth)
@@ -148,6 +172,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const surface=(a:number,y:number,lift=0)=>{
     const wave=cut.quilt&&y<.45?cut.quilt*(1-1.6*(2*Math.abs((y/.075%1+1)%1-.5))**2)*ease(Math.abs(Math.sin(a))/.21):0
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
+    if(stand&&y>.438)fitCollar(p,a,y)
     if(cut.collar==='round'&&y>.385){
       const dip=.021+.046*Math.max(0,Math.cos(a))
       if(gather){
@@ -179,6 +204,11 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       p[0]+=Math.sin(a)*pleat
       p[2]-=Math.cos(a)*pleat
     }
+    if(jersey){
+      const fold=.0095*drapeAt(a,y)
+      p[0]+=Math.sin(a)*fold
+      p[2]-=Math.cos(a)*fold
+    }
     const edge=near&&!furry&&!tucked?(.004*Math.cos(2*a+.4)+.003*Math.sin(5*a+girth*4))*bump(y,cut.hem,.066):0
     p[1]+=edge
     if(y>-.09)return p
@@ -200,7 +230,13 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
     const seam=Math.abs(Math.sin(a)),turn=near?.19*seam**4:0
     const wrinkle=gather?gather(a,y)*17:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
+    // In the hollow a roll blocks part of the sky even when the sun
+    // is in front of it. The ridge keeps its original dye.
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
+    if(jersey){
+      const hollow=drapeAt(a,y,true),pale=ease((dye[1]-.23)/.25)
+      return shade(dye,fold*(1-hollow*(.6+.2*pale)))
+    }
     return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }
 
@@ -342,6 +378,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     // Collar or ribbing, from the neckline up.
     const ring=(y:number,out:number,colour:Ink,z=0)=>cols.map(a=>{
       const p=trunk(look,a,Math.min(y,.505),.01)
+      if(stand)fitCollar(p,a,y)
       return clay.vertex([p[0]*out,TORSO+y,p[2]*out+z],colour,skinAt(0,y))
     })
     // Named from the neckline up and into the neck. The sheet runs the other way, so that the outside faces out.
@@ -403,6 +440,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const open=cut.collar==='shirt'?.12:.42,m=near?11:7
       const fold=(y:number,out:number,colour:Ink)=>spread(open,2*Math.PI-open,m).map(a=>{
         const p=trunk(look,a,y,.01)
+        if(stand)fitCollar(p,a,y)
         return clay.vertex([p[0]*out,p[1],p[2]*out],colour,skinAt(0,y))
       })
       clay.sheet([fold(cut.collar==='shirt'?.523:.526,1,main),fold(.5,1.2,shade(main,1.05)),fold(.478,1.13,shade(main,.96))],false)

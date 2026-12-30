@@ -24,8 +24,8 @@ export const besideAt=(i:number)=>[halton(i%STEPS+1,2)-.5,halton(i%STEPS+1,3)-.5
 
 /** Light above this weighs less and less, or one bright lamp would outweigh all the pictures without it. */
 const KNEE=6
-/** What a new picture counts at most where paint and its model stand side by side as a mesh. */
-const SWAP=.2
+/** Where paint and its model stand side by side as a mesh: what a new picture counts at most, and how much a point keeps of what sets it apart. */
+const SWAP=.2,STAYS=.35
 // Brightness and two differences of colour. The colours of a neighbourhood lie close together in them.
 const pack=(c:V3)=>{
   const s=max(c,0).toVar(),y=dot(s,vec3(.25,.5,.25)).toVar()
@@ -97,7 +97,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(1e4).toVar(),hi=vec3(-1e4).toVar(),speed=length(m.xy.mul(screen)).toVar()
     const raws=AROUND.map(([x,y])=>read(source,tap.add(vec2(x,y))).toVar()),around=raws.map(raw=>pack(raw.rgb).toVar())
     // Half of a house that comes nearer may still be paint. The points of its model and of its paint each have a mean here. Both move
-    // to what lies between them by its share, and what differs from point to point stays.
+    // to what lies between them by its share. Little of what differs from point to point stays, or a bright edge that only one of them has breaks into dots.
     const model=vec4(0).toVar(),paint=vec4(0).toVar(),part=float(0).toVar()
     const plain=(mark:F)=>mark.greaterThan(.99).and(mark.lessThan(1.3))
     for(const [i,{a}] of raws.entries()){
@@ -108,7 +108,10 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const mesh=model.w.mul(paint.w).greaterThan(0).toVar()
     If(mesh,()=>{
       const m=model.rgb.div(model.w).toVar(),p=paint.rgb.div(paint.w).toVar(),both=mix(p,m,part).toVar()
-      for(const [i,{a}] of raws.entries())around[i].addAssign(select(swapping(a),both.sub(m),select(plain(a),both.sub(p),vec3(0))))
+      for(const [i,{a}] of raws.entries()){
+        const own=around[i]
+        own.assign(select(swapping(a),both.add(own.sub(m).mul(STAYS)),select(plain(a),both.add(own.sub(p).mul(STAYS)),own)))
+      }
     })
     for(const c of around){
       lo.assign(min(lo,c))
