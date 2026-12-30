@@ -1,7 +1,7 @@
 import {drift,random} from '../../core/random.js'
-import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutSide} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
 import {CUT_LANES,DECK,ONEWAY,open,streetsOf,type Street} from '../streets/roads/record.js'
+import {SPREAD,shelf,turned} from './shelf.js'
 import {surfaceId,type Tile} from './spatial.js'
 
 /** What lies in the asphalt of a street, in the order in which one lies on the other: the concrete that a track is cast in, new asphalt in a
@@ -193,50 +193,27 @@ export function drips(line:readonly (readonly number[])[]){
 
 /** Metres that a mark reaches past its own box, with the soaked asphalt around it. */
 const HEM=.3
-const full=new Uint8Array(MARK_SIDE*MARK_SIDE)
-/** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. First comes a list for every square of
- * the ground, with room for the numbers of a few marks, and then the marks themselves. `clear` says where a lid may lie. */
+/** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. `clear` says where a lid may lie. */
 export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean,track:readonly Mark[]=[]){
-  const west=x-MARK_SIDE*MARK_CELL/2,north=z-MARK_SIDE*MARK_CELL/2,lists=rutSide*rutSide*4,rows=lists+firstMark*4,room=CELL_MARKS/3*4
-  data.fill(0,lists)
-  full.fill(0)
-  const near=[...track]
+  const west=x-SPREAD/2,north=z-SPREAD/2,{squares,free,put,word,place}=shelf(data,0,x,z),near=[...track]
   for(const tile of tiles){
     for(const mark of repairs(tile)){
       const reach=Math.hypot(mark.long,mark.wide)+HEM
-      if(mark.x+reach>west&&mark.z+reach>north&&mark.x-reach<west+256&&mark.z-reach<north+256&&(mark.kind<LID||clear(mark)))near.push(mark)
+      if(mark.x+reach>west&&mark.z+reach>north&&mark.x-reach<west+SPREAD&&mark.z-reach<north+SPREAD&&(mark.kind<LID||clear(mark)))near.push(mark)
     }
     yield
   }
   near.sort((a,b)=>a.kind-b.kind)
-  let count=0
-  for(const {kind,x,z,tx,tz,long,wide,tone,seed} of near){
-    if(count>=MARKS)return
-    const u=(x-west)/MARK_CELL,v=(z-north)/MARK_CELL,l=(long+HEM)/MARK_CELL,w=(wide+HEM)/MARK_CELL
-    const across=Math.abs(tx)*l+Math.abs(tz)*w,down=Math.abs(tz)*l+Math.abs(tx)*w,corner=(Math.abs(tx)+Math.abs(tz))/2,cells:number[]=[]
-    for(let j=Math.max(0,Math.floor(v-down));j<=Math.min(MARK_SIDE-1,v+down);j++)for(let i=Math.max(0,Math.floor(u-across));i<=Math.min(MARK_SIDE-1,u+across);i++){
-      const dx=i+.5-u,dz=j+.5-v
-      if(Math.abs(dx*tx+dz*tz)<l+corner&&Math.abs(dz*tx-dx*tz)<w+corner)cells.push(j*MARK_SIDE+i)
-    }
+  for(const mark of near){
+    const {kind,x,z,tx,tz,long,wide,tone,seed}=mark,cells=squares({...mark,long:long+HEM,wide:wide+HEM})
     // Half a mark would end in a line. So it lies there whole, or not at all.
-    if(!cells.length||cells.some(cell=>full[cell]>=CELL_MARKS))continue
-    count++
-    for(const cell of cells){
-      const n=full[cell]++,k=n%3,texel=lists+cell*room+(n-k)/3*4
-      data[texel+k]=count&255
-      data[texel+3]|=count>>8<<k*2
-    }
-    const two=(at:number,value:number)=>{
-      const whole=Math.max(0,Math.min(65535,Math.round(value)))
-      data[at]=whole&255
-      data[at+1]=whole>>8
-    }
-    const at=rows+(count-1)*MARK_TEXELS*4,turn=Math.atan2(tz,tx)/(2*Math.PI)
-    two(at,(x-west)*256)
-    two(at+2,(z-north)*256)
-    two(at+4,(turn-Math.floor(turn))*65535)
-    two(at+6,long*1000)
-    two(at+8,wide*1000)
+    if(!cells.length||!cells.every(free))continue
+    const at=put(cells)
+    if(at===undefined)return
+    place(at,x,z)
+    word(at+4,turned(tx,tz))
+    word(at+6,long*1000)
+    word(at+8,wide*1000)
     data[at+10]=kind
     data[at+11]=Math.round(tone*128)
     data[at+12]=Math.round(seed*255)

@@ -1,17 +1,15 @@
 import type {Node} from 'three/webgpu'
 import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
-import {CELL_MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutCentre,rutSide,wheelMarks} from '../../render/ruts.js'
+import {rutCentre} from '../../render/ruts.js'
 import {CRACK,LID,OIL,PATCH,SLAB} from './repairs.js'
+import {listed,placed,row,two} from './shelf.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
-/** Bytes of the list below the wheel tracks. */
-const row=(n:F)=>floor((wheelMarks.load(ivec2(int(mod(n,rutSide)),int(floor(n.div(rutSide)).add(rutSide)))) as unknown as V4).mul(255).add(.5))
-const two=(low:F,high:F)=>low.add(high.mul(256))
 /** The colour of cast iron, rusty in the hollows and rubbed bright by tyres. */
 const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
@@ -30,22 +28,12 @@ interface Mark {
 }
 /** Go through what `packMarks` wrote down for the square of a place. */
 function marksAt(p:V2,reach:F,visit:(mark:Mark)=>void){
-  const cell=floor(p.sub(rutCentre).div(MARK_CELL).add(MARK_SIDE/2)).toVar()
-  If(reach.lessThan(FAR).and(min(cell.x,cell.y).greaterThanEqual(0)).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
-    const square=cell.y.mul(MARK_SIDE).add(cell.x).mul(CELL_MARKS/3).toVar(),list=row(square).toVar()
-    Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
-      const n=mod(float(i),3).toVar()
-      If(i.equal(3),()=>{list.assign(row(square.add(1)))})
-      const id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
-      If(id.lessThan(.5),()=>{Break()})
-      const first=id.sub(1).mul(MARK_TEXELS).add(firstMark).toVar(),place=row(first).toVar(),shape=row(first.add(1)).toVar(),kind=row(first.add(2)).toVar()
-      const seed=row(first.add(3)).x.div(255).toVar()
-      const turn=two(shape.x,shape.y).mul(Math.PI*2/65535).toVar(),t=vec2(cos(turn),sin(turn)).toVar(),side=vec2(t.y.negate(),t.x)
-      const half=vec2(two(shape.z,shape.w),two(kind.x,kind.y)).div(1000).toVar()
-      const from=p.sub(rutCentre).sub(vec2(two(place.x,place.y),two(place.z,place.w)).div(256).sub(MARK_CELL*MARK_SIDE/2)).toVar()
-      visit({kind:kind.z,value:kind.w,seed,t,side,half,at:vec2(dot(from,t),dot(from,side)).toVar()})
-    })
-  })
+  If(reach.lessThan(FAR),()=>listed(p,0,first=>{
+    const shape=row(first.add(1)).toVar(),kind=row(first.add(2)).toVar(),seed=row(first.add(3)).x.div(255).toVar()
+    const turn=two(shape.x,shape.y).mul(Math.PI*2/65535).toVar(),t=vec2(cos(turn),sin(turn)).toVar(),side=vec2(t.y.negate(),t.x)
+    const half=vec2(two(shape.z,shape.w),two(kind.x,kind.y)).div(1000).toVar(),from=p.sub(rutCentre).sub(placed(row(first))).toVar()
+    visit({kind:kind.z,value:kind.w,seed,t,side,half,at:vec2(dot(from,t),dot(from,side)).toVar()})
+  }))
 }
 
 /** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
@@ -123,23 +111,6 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
     })
   })
   return {tone,tar,smooth,iron,metal,lean,strip,slab}
-}
-
-/** The dirt of a track in setts: brown sand between the rails, and rust and brake dust along both. */
-export function trackDirt(albedo:V3,{p,reach,recess,speck,patina,fines,water}:{p:V2;reach:F;recess:F;speck:F;patina:F;fines:V3;water:F}){
-  const sand=float(0).toVar(),rust=float(0).toVar()
-  marksAt(p,reach,({kind,half,at})=>{
-    If(kind.equal(SLAB).and(abs(at.x).lessThan(half.x.add(.05))),()=>{
-      const off=abs(at.y).toVar()
-      sand.assign(max(sand,smoothstep(.44,.78,off).oneMinus()))
-      rust.assign(max(rust,smoothstep(.05,.36,abs(off.sub(.5))).oneMinus()))
-    })
-  })
-  const seen=smoothstep(82,FAR,reach).oneMinus(),grains=fines.r.sub(.5).mul(.5).add(speck.sub(.5).mul(.7)).toVar()
-  // It fills the joints first, and lies over the stones where no wheel and no broom gets at it.
-  const lies=sand.mul(smoothstep(.25,.75,patina.mul(.55).add(recess.mul(.6)).add(grains.mul(.5)).add(.08)).mul(.75).add(.15)),brown=rust.mul(grains.add(.62).clamp(0,.85))
-  const dirty=mix(mix(albedo,vec3(.1,.081,.054).mul(grains.mul(.6).add(1)).mul(water.mul(-.4).add(1)),lies),RUST.mul(1.25).mul(water.mul(-.35).add(1)),brown)
-  return mix(albedo,dirty,seen)
 }
 
 type Repaired=ReturnType<typeof repaired>
