@@ -82,14 +82,16 @@ const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
 // Below the roof of the stop the slabs stay dry. Wind and shoes carry some water in, so the edge is uneven.
 const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(metres).b.add(trampled.sub(.5).mul(.16)))
 // Every slab dries in its own time, and its joints after it. Water closes the pores before it pools in the lower joints.
-const late=slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12)
+const late=initialLevel.compact?slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12):slab.mul(.17).add(trampled.mul(.34)).sub(joint.mul(.15)).add(.13)
 const film=smoothstep(late.sub(.07),late.add(.07),surfaceWater).mul(roofed.oneMinus())
 /** Where rain stands: in the joints, between the ribs of the warning strip, and where slabs have sunk. Each slab sank by its own amount, so a
  * puddle often ends at a joint. It stays there after the rest has dried. */
 const between=smoothstep(.2,.34,abs(flank)),strip=step(pitch,-.5)
 const sunk=grain(metres.mul(.62)).mul(.62).add(slab.mul(.3)).add(mottling.mul(.05)).sub(surfaceWater.oneMinus().mul(.16))
 const still=max(max(joint.mul(.85),strip.mul(mix(between,.42,smoothstep(.12,.34,fwidth(pitch))))),smoothstep(.53,.6,sunk).mul(strip.oneMinus())).mul(film)
-const soaking=initialLevel.compact?film.mul(slab.mul(.12).add(.37)):film.mul(slab.mul(.1).add(.55)).add(still.mul(.12))
+// A stone stays dark for long after its mirror has gone.
+const soaking=initialLevel.compact?film.mul(slab.mul(.12).add(.37))
+  :smoothstep(late.sub(.36),late,surfaceWater).mul(roofed.oneMinus()).mul(slab.mul(.08).add(.6)).add(still.mul(.17))
 const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
 // Foot traffic darkens a broken path along the boarding edge, especially
