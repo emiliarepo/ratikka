@@ -14,7 +14,7 @@ import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
-import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
+import {dim,indoors,roofed,sunBeam} from '../saloon/sunlight.js'
 import {places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
@@ -289,6 +289,7 @@ const saloon=seen((sum,light)=>{
       // The windows reach low enough to light the floor by day.
       sum.mulAssign(mix(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)),1.5,floor.mul(daylight)))
       sum.addAssign(shown.mul(coachLight()))
+      if(initialLevel.passes===3)sum.mulAssign(dim)
     }
     // Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.

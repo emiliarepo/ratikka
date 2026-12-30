@@ -191,7 +191,7 @@ export class Fleet{
       const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
       light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
       if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(1.4))
-      light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.3).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
+      light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)

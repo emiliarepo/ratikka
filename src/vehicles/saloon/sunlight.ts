@@ -109,6 +109,14 @@ export const indoors=(indirect:V3)=>{
   return mix(vec3(dot(reach,vec3(.2126,.7152,.0722))),reach,.3).mul(vec3(1.03,1,.93)).mul(ink).mul(bounce)
 }
 
+/** On a sunny day an eye that sees the street sees the saloon dark, but for what the sun reaches. On Ultra this is the share that is
+ * left of the light from around: most for what faces a pane or lies beside one, and least up in the middle of the ceiling. */
+export const dim=Fn(()=>{
+  const n=vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.toVar(),aside=smoothstep(.15,1.1,abs(place.x))
+  const share=abs(n.x).mul(.12).add(aside.mul(aside).mul(.3)).add(.27)
+  return mix(1,share,windowSun.mul(openSky).mul(roofed))
+})()
+
 const bodies=Array.from({length:5},()=>({back:matrix(),room:four(-1,1,0,0)}))
 /** Everybody in this car sits behind its windows too. */
 export function passengersIn(sections:readonly {group:Object3D;length:number}[]){

@@ -9,7 +9,9 @@ const fine = !initialLevel.compact;
 const turns = fine ? 4 : 2;
 // From the back of a pad over its rim to the middle of its face.
 const padded: readonly Ring[] = fine
-  ? [[0.012, 0, 0.42], [0.002, 0.2, 0.58], [0, 0.48, 0.82], [0.006, 0.75, 0.94], [0.019, 0.93, 1], [0.055, 1, 1], [1, 1, 1]]
+  ? [[0.012, 0, 0.42], [0.002, 0.2, 0.58], [0, 0.48, 0.82], [0.006, 0.75, 0.94], [0.019, 0.93, 1], [0.055, 1, 1],
+    // The back is hollow. Up close its face needs more than one flat strip on each side.
+    ...(initialLevel.passes === 3 ? ([[0.09, 1, 1], [0.13, 1, 1]] as const) : []), [1, 1, 1]]
   : [[0.01, 0, 0.45], [0, 0.45, 0.84], [0.02, 0.95, 1], [1, 1, 1]];
 const moulded: readonly Ring[] = fine
   ? [[0.012, 0, 0.62], [0, 0.45, 0.84], [0.02, 1, 1], [1, 1, 1]]

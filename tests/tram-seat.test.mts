@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {outline} from '../web/vehicles/artic/seat.js'
-import {gasket} from '../web/vehicles/artic/geometry.js'
+import {Group,Mesh,MeshBasicMaterial,Vector3} from 'three'
+import {outline,places,seat} from '../web/vehicles/artic/seat.js'
+import {batch,gasket} from '../web/vehicles/artic/geometry.js'
 
 /** The sharpest turn along a closed line, in degrees. */
 function sharpest(points:readonly (readonly [number,number])[]){
@@ -25,4 +26,23 @@ test('the rubber of a tram window turns its corners in small steps',()=>{
   gasket((_,lower,upper)=>{for(const line of [lower,upper])rings.push(line.slice(0,-1).map(([,y,z])=>[z,y]))},1,1.19,0,1.4,1.17,2.37,.022)
   assert.equal(rings.length,4)
   for(const ring of rings)assert(sharpest(ring)<=12,`${sharpest(ring)}`)
+})
+
+test('nothing but a soft bend runs down the middle of a seat back',()=>{
+  const group=new Group(),paint=new MeshBasicMaterial(),b=batch(group,{paint})
+  seat(b,0xffffff,1,places[0],0,1)
+  b.finish()
+  const [mesh]=group.children
+  assert(mesh instanceof Mesh)
+  const {position,normal}=mesh.geometry.attributes,met=new Map<string,Vector3>()
+  let shared=0
+  for(let i=0;i<position.count;i++){
+    const at=new Vector3().fromBufferAttribute(position,i),n=new Vector3().fromBufferAttribute(normal,i)
+    if(Math.abs(at.x-places[0][0])>1e-4||at.y<.95||at.y>1.3)continue
+    const spot=at.toArray().map(v=>v.toFixed(4)).join(),other=met.get(spot)
+    if(other)assert(n.angleTo(other)<.05,`${spot} bends by ${n.angleTo(other)}`)
+    met.set(spot,n)
+    shared++
+  }
+  assert(shared>3)
 })

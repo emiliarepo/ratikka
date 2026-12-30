@@ -120,19 +120,27 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       if (i) order.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
   }
-  // Shared grid vertices give rounded forms continuous normals within the paint batch.
+  // Shared grid vertices give rounded forms continuous normals within the paint batch. A ring of a `loop` that closes to a line
+  // shares them across that line too, or a hard edge would run down the middle of a cushion.
   function grid(color: number, columns: number, rows: number, sample: Sample, loop = false) {
-    const b = buffer(color, 'paint'),
-      base = b.p.length / 3;
+    const b = buffer(color, 'paint');
+    let below: number[] = [];
     for (let j = 0; j < rows; j++) {
+      const met = new Map<string, number>(), row: number[] = [];
       for (let i = 0; i < columns; i++) {
-        const [x, y, z, shade] = sample(i, j);
-        point(b, x, y, z, 0, 0, shade);
-        if (!j || (!i && !loop)) continue;
-        const end = base + j * columns + i,
-          start = i ? end - 1 : end + columns - 1;
-        b.i.push(start - columns, end - columns, start, start, end - columns, end);
+        const [x, y, z, shade] = sample(i, j), spot = loop ? [x, y, z].map(v => Math.round(v * 1e5)).join() : String(i);
+        let at = met.get(spot);
+        if (at === undefined) {
+          met.set(spot, (at = b.p.length / 3));
+          point(b, x, y, z, 0, 0, shade);
+        }
+        row.push(at);
       }
+      if (j) for (let i = loop ? 0 : 1; i < columns; i++) {
+        const last = (i || columns) - 1;
+        b.i.push(below[last], below[i], row[last], row[last], below[i], row[i]);
+      }
+      below = row;
     }
   }
   function finish() {
