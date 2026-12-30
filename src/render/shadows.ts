@@ -475,12 +475,14 @@ class LayeredShadow extends ShadowNode {
     this.still=undefined
     this.holes=false
     this.inside?.reset()
+    this.people?.reset()
     this.display.rebind()
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
    * a frame may read them. */
   release(){
     this.inside?.reset()
+    this.people?.reset()
     if(!this.still)return
     this.still.dispose()
     this.still=undefined

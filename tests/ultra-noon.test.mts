@@ -15,7 +15,10 @@ import {growLump,type Lump} from '../web/render/optics/lumps.js'
 import type {Bounce} from '../web/render/optics/bounce.js'
 import type {CasterCity} from '../web/render/optics/distance.js'
 import {createSpace} from '../web/render/optics/space.js'
+import {createMist} from '../web/render/optics/mist.js'
+import {createPeopleSun,portraitPage} from '../web/render/people-sun.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
+import type {Clouds} from '../web/render/clouds.js'
 import {skyUniforms} from '../web/render/weather.js'
 
 bePage()
@@ -28,7 +31,12 @@ function mockDisplay(){
     reversedDepthBuffer:true,
     autoClear:true,
     missed:0,
-    adopt(){},
+    adopt(camera?:T.Camera){
+      if(camera){
+        camera.coordinateSystem=T.WebGPUCoordinateSystem
+        Object.assign(camera,{_reversedDepth:true})
+      }
+    },
     rebind(){},
     getRenderTarget(){return target},
     setRenderTarget(t:T.RenderTarget|null){target=t},
@@ -316,8 +324,8 @@ test('Ultra field/composite emit 50 m cutoff and surround compiles cleanly to WG
   display.adjust(false)
   display.setSize(320,180,false)
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke','marks']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke'|'marks',T.Texture>
   const grains=new T.DataTexture(new Uint8Array(16),2,2)
   grains.needsUpdate=true
   const sky=skyUniforms(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
@@ -450,4 +458,168 @@ test('cells compiles trace/fold/sweep compute WGSL and dispatches rolling vs ful
   cells.dispose()
   display.dispose()
   }finally{globalThis.Worker=prevWorker}
+})
+
+test('cabin-sun invalidates cache when a loose object moves',()=>{
+  const mock=mockDisplay()
+  const cabinSun=createCabinSun(mock.display)
+  const car=new T.Group(),body=new T.Group(),riders=new T.Group(),loose=new T.Mesh(new T.BoxGeometry(0.2,0.2,0.2),new T.MeshBasicMaterial())
+  car.add(body,riders,loose)
+  car.updateMatrixWorld(true)
+  const caster=new T.Mesh(new T.BoxGeometry(2,2,4),new T.MeshBasicMaterial())
+  caster.updateMatrixWorld(true)
+  const cabin:Cabin={car,body,half:1.2,height:3,eye:new T.Vector3(0,1.6,0),riders,loose:[loose]}
+  const sun=makeLight(5,10,3),scene=new T.Scene(),like=lightMap(mock.display)
+
+  cabinSun.draw(cabin,caster,sun,scene,like)
+  assert.equal(mock.renders,1,'initial draw')
+  cabinSun.draw(cabin,caster,sun,scene,like)
+  assert.equal(mock.renders,1,'unchanged loose object skips redraw')
+
+  loose.position.x+=0.05
+  loose.updateMatrixWorld(true)
+  cabinSun.draw(cabin,caster,sun,scene,like)
+  assert.equal(mock.renders,2,'moving loose object triggers redraw')
+})
+
+test('portraitSun skips redraws when nothing moved and respects frustum/receiver reach',()=>{
+  const mock=mockDisplay()
+  const people=createPeopleSun(mock.display)
+  const world=new T.Scene(),scratch=new T.Scene(),like=lightMap(mock.display)
+  const sun=makeLight(5,10,5)
+  const view=new T.PerspectiveCamera(50,1,.05,200)
+  view.position.set(0,1.6,0)
+  view.lookAt(0,1.6,-5)
+  view.updateMatrixWorld(true)
+
+  const poseTex=new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)
+  const mesh=new T.Mesh(new T.BoxGeometry(0.5,1.8,0.5),new T.MeshBasicMaterial())
+  mesh.position.set(0,0.9,-1.8)
+  mesh.updateMatrixWorld(true)
+  mesh.userData.pose={value:poseTex}
+  world.add(mesh)
+
+  let inReceiver=true
+  const forget=portraitPage(
+    mesh,
+    (_centre,frustum)=>{
+      const sphere=new T.Sphere(mesh.position.clone(),0.9)
+      return frustum?frustum.intersectsSphere(sphere):true
+    },
+    ()=>inReceiver,
+  )
+  try{
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,1,'first active frame draws portraitSun')
+
+    // Unchanged camera, sun, and mesh pose skips redraw.
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,1,'still portraitSun skips redraw')
+
+    // Pose texture update forces redraw.
+    poseTex.needsUpdate=true
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,2,'pose texture version bump forces redraw')
+
+    // Still again skips redraw.
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,2,'cached after pose update')
+
+    // Person laterally outside the 3.2 m frustum skips redraw.
+    mesh.position.set(4.0,0.9,-1.8)
+    mesh.updateMatrixWorld(true)
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,2,'person outside orthographic frustum skips pass')
+
+    // Back inside frustum but no receiver within 3.5 m skips redraw.
+    mesh.position.set(0,0.9,-1.8)
+    mesh.updateMatrixWorld(true)
+    inReceiver=false
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,2,'no close receiver skips pass')
+
+    // Receiver back triggers redraw.
+    inReceiver=true
+    people.prepare(view,1)
+    people.draw(sun,world,scratch,like)
+    assert.equal(mock.renders,3,'receiver returning redraws pass')
+  }finally{
+    forget()
+    poseTex.dispose()
+  }
+})
+
+test('mist compiles depth-reduction and bounded-walk compute shaders and dispatches both',async()=>{
+  const card=createCard()
+  card.plug()
+  const computeShaders:string[]=[]
+  const ask=navigator.gpu.requestAdapter
+  navigator.gpu.requestAdapter=async()=>{
+    const adapter=await ask.call(navigator.gpu)
+    if(!adapter)return null
+    const make=adapter.requestDevice.bind(adapter)
+    adapter.requestDevice=async()=>{
+      const dev=await make()
+      const fakeCompute=(desc:GPUComputePipelineDescriptor)=>{
+        const code=(desc.compute as {module?:{code?:string}}|undefined)?.module?.code
+        if(code)computeShaders.push(code)
+        return {getBindGroupLayout:()=>({})} as unknown as GPUComputePipeline
+      }
+      ;(dev as unknown as Record<string,unknown>).createComputePipeline=fakeCompute
+      ;(dev as unknown as Record<string,unknown>).createComputePipelineAsync=async(d:GPUComputePipelineDescriptor)=>fakeCompute(d)
+      const origEnc=dev.createCommandEncoder.bind(dev)
+      dev.createCommandEncoder=(()=>{
+        const enc=origEnc() as unknown as Record<string,unknown>
+        enc.beginComputePass=()=>({setPipeline(){},setBindGroup(){},dispatchWorkgroups(){},dispatchWorkgroupsIndirect(){},end(){}})
+        return enc as unknown as GPUCommandEncoder
+      }) as typeof dev.createCommandEncoder
+      return dev
+    }
+    return adapter
+  }
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  display.adjust(false)
+  display.setSize(320,180,false)
+
+  const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
+  const space=createSpace(hdr.texture,range.texture)
+  const sky=skyUniforms(),u=opticsUniforms()
+  const sunDepth=lightMap(display).depthTexture
+  const clouds={grain:()=>vec3(0.5,0.5,0.5).x} as unknown as Clouds
+  const mist=createMist(display,space,sky,u,clouds,{sun:pictureNode(sunDepth),distantSun:pictureNode(sunDepth)})
+
+  const calls:string[][] = []
+  const origCompute=display.compute.bind(display)
+  display.compute=((node:unknown,dispatch?:unknown)=>{
+    const list=Array.isArray(node)?node:[node]
+    calls.push(list.map(n=>(n as {name?:string}).name??''))
+    return origCompute(node as Parameters<Display['compute']>[0],dispatch as Parameters<Display['compute']>[1])
+  }) as Display['compute']
+
+  const cam=new T.PerspectiveCamera(50,16/9,.1,1000)
+  cam.updateMatrixWorld(true)
+
+  u.scattering.value=0
+  assert.equal(mist.update(cam),false,'skips mist when scattering and low mist are zero')
+  assert.equal(calls.length,0)
+
+  u.scattering.value=0.5
+  assert.equal(mist.update(cam),true,'runs mist when scattering is positive')
+  assert.deepEqual(calls,[['Air, depth','Air']],'dispatches depth reduction and bounded air walk in one submission')
+  assert.equal(computeShaders.length,2,'both Air, depth and Air compiled to WGSL')
+  const loadMatch=computeShaders[0].match(/textureLoad\(\s*\w+\s*,\s*vec2<i32>\(\s*(\w+)\s*,\s*(\w+)\s*\)/)
+  assert.ok(loadMatch,'Air, depth loads range texels with vec2<i32>(px, py)')
+  assert.notEqual(loadMatch[1],loadMatch[2],'Air, depth must not shadow loop indices into vec2<i32>(i, i)')
+  assert.ok(computeShaders[1].includes('break;'),'Air walk includes Break() at visible surface')
+
+  mist.dispose()
+  display.dispose()
 })
