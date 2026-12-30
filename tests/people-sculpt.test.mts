@@ -1,0 +1,301 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
+import {faults} from '../qa/clothes.mjs'
+import {readFileSync} from 'node:fs'
+import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
+import {shoulderOf} from '../web/life/people/body/figure.js'
+import {lookOf} from '../web/life/people/body/look.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {createLife} from '../web/life/people/index.js'
+import {rooms} from '../web/life/people/skin.js'
+import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
+import {prepareSculptor} from '../web/life/people/crowd.js'
+import {poseSize,strike} from '../web/life/people/body/pose.js'
+import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
+
+const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
+const model=unpack(Uint8Array.from(data).buffer)
+
+test('all winter model buffers fit the space reserved in the figure cache',()=>{
+  const buffers=new Set<ArrayBufferLike>()
+  for(const part of model.values()){
+    for(const array of [part.rest,part.ordinals,part.triangles,...part.keys.map(k=>k.offset)])buffers.add(array.buffer)
+  }
+  assert.ok([...buffers].reduce((n,b)=>n+b.byteLength,0)<=400_000)
+  // A transfer can end exactly between parts, where no out-of-range read catches it.
+  assert.throws(()=>unpack(Uint8Array.from(data.subarray(0,4)).buffer))
+})
+
+function posedPoint({skin,position}:Form,b:Float32Array,v:number){
+  const i=4*v,t=skin[i+2]/65535
+  const axis=(row:number)=>{
+    const at=(column:number)=>{
+      const offset=row*4+column
+      return b[12*skin[i]+offset]*(1-t)+b[12*skin[i+1]+offset]*t
+    }
+    return at(3)+(position[i]*at(0)+position[i+1]*at(1)+position[i+2]*at(2))/UNIT
+  }
+  return new Vector3(axis(0),axis(1),axis(2))
+}
+
+test('each close jacket and coat fits the page and keeps its accessories',()=>{
+  for(const id of [37,107,144,162,184,301]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const body=sculpt(model,look)
+    assert.ok(body)
+    assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
+    assert.ok(body.fit&&body.fit.lap>.06&&body.fit.lap<.15)
+    assert.equal(body.skin.length,body.vertices*4)
+    for(let i=0;i<body.skin.length;i+=4){
+      assert.ok(body.skin[i]<boneCount&&body.skin[i+1]<boneCount)
+    }
+    assert.ok(body.index.every(v=>v<body.vertices))
+  }
+  // An outfit for which the new surface has no geometry keeps the ordinary shape.
+  assert.equal(sculpt(model,lookOf(124,'winter',{wears:'helmet'})),undefined)
+  assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('shoes rest on the floor, palms meet the thighs and fabric stops at the seat',()=>{
+  for(const id of [144,184]){
+    const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look,true)
+    assert.ok(body?.fit)
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},look:[.04,0],windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
+    for(const side of [-1,1]){
+      const fingers:Vector3[]=[],legs=new Map<number,Vector3>()
+      let sole=Infinity,seat=Infinity
+      for(let i=0;i<body.skin.length;i+=4){
+        const bone=body.skin[i],{x,y,z}=posedPoint(body,b,i/4)
+        if(bone===limb(side,'hand')||bone===limb(side,'fingers'))fingers.push(new Vector3(x,y,z))
+        if(bone===limb(side,'thigh'))legs.set(i/4,new Vector3(x,y,z))
+        if(bone===limb(side,'foot'))sole=Math.min(sole,y)
+        if(x*side>.05&&x*side<.11&&Math.abs(z)<.08)seat=Math.min(seat,y)
+      }
+      assert.ok(Math.abs(sole)<.001)
+      assert.ok(Math.abs(seat-.45)<.012)
+      // Measure to the cloth itself. A hand may lie in the middle of
+      // a broad triangle, away from all three of its corners.
+      const hits=new Vector3(),thigh:Triangle[]=[]
+      for(let i=0;i<body.index.length;i+=3){
+        const a=legs.get(body.index[i]),b=legs.get(body.index[i+1]),c=legs.get(body.index[i+2])
+        if(a&&b&&c)thigh.push(new Triangle(a,b,c))
+      }
+      assert.ok(fingers.some(p=>thigh.some(t=>t.closestPointToPoint(p,hits).distanceTo(p)<.015)))
+    }
+  }
+})
+
+test('both irises stay in front of the whites during a sideways glance',()=>{
+  for(const id of [144,184,-16898,-16899]){
+    const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look)
+    assert.ok(body?.fit)
+    const {index,skin,color}=body,b=new Float32Array(poseSize)
+    const point=(v:number)=>posedPoint(body,b,v)
+    const irises=new Map<number,number>(),whites:number[]=[]
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]
+      if(color[4*v+3]!==stuffs.wet)continue
+      if(skin[4*v]===gazing.eyes)irises.set(v,(irises.get(v)??0)+1)
+      if(skin[4*v]===bones.head)whites.push(i)
+    }
+    // The iris is the widest of the three fans on each eye.
+    const centres=[...irises].filter(([,n])=>n===Math.max(...irises.values()))
+    assert.equal(centres.length,2)
+    for(const turn of [-.25,0,.25]){
+      const {head}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',heed:[0,0,1,turn]},look,20,0,b,0,undefined,undefined,body.fit)
+      for(const [v] of centres){
+        const ray=new Ray(point(v),new Vector3(0,0,1).transformDirection(head)),hit=new Vector3()
+        assert.ok(whites.some(i=>ray.intersectTriangle(point(index[i]),point(index[i+1]),point(index[i+2]),false,hit)&&ray.origin.distanceTo(hit)<.002))
+      }
+    }
+  }
+})
+
+test('the lids cover both irises at the bottom of a blink and lift clear again',()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+  assert.ok(form?.fit)
+  const {index,skin}=form,b=new Float32Array(poseSize)
+  const irises=new Set<number>(),lids:number[][]=[]
+  for(let i=0;i<index.length;i+=3){
+    const triangle=[index[i],index[i+1],index[i+2]]
+    if(triangle.some(v=>skin[v*4+1]===gazing.lids||skin[v*4]===gazing.lids))lids.push(triangle)
+    for(const v of triangle)if(skin[v*4]===gazing.eyes)irises.add(v)
+  }
+  assert.ok(irises.size>0)
+  const visible=(time:number)=>{
+    const {head}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[0,0]},look,time,0,b,0,undefined,undefined,form.fit)
+    const surface=lids.map(triangle=>triangle.map(v=>posedPoint(form,b,v)))
+    // Trace outwards from each iris, so the triangle faces away from the ray.
+    const forward=new Vector3(0,0,-1).transformDirection(head),hit=new Vector3()
+    return [...irises].filter(v=>{
+      const ray=new Ray(posedPoint(form,b,v),forward)
+      return !surface.some(([a,b,c])=>ray.intersectTriangle(c,b,a,true,hit))
+    }).length
+  }
+  // Passenger 184 closes her eyes 80 ms into the blink that starts at 17.9 s.
+  assert.equal(visible(17.98),0)
+  assert.ok(visible(18.16)>.9*irises.size)
+})
+
+test('the waistband stays inside the winter coat through a stride',()=>{
+  for(const id of [144,184,301]){
+    const look=lookOf(id,'winter',{proportions:true})
+    look.bottom='jeans'
+    const form=sculpt(model,look)
+    assert.ok(form)
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT,stuff=form.color[i*4+3]
+      body[i]=Number(y>.59&&y<1.28)
+      under[i]=Number(stuff===stuffs.denim&&y>(look.top==='coat'?.831:.929))
+    }
+    for(const t of [0,.25,.5,.75]){
+      const {through,holes}=faults({form,under,body},look,{id,pose:'walk',speed:1.4},t)
+      assert.equal(through,0)
+      // Allow one isolated 6 mm sample per view at a silhouette edge.
+      assert.ok(holes<=8)
+    }
+  }
+})
+
+test('the jacket hides the fingers in the pocket and releases them for a hand pose',()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+  assert.ok(form)
+  const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices).fill(1)
+  for(let i=0;i<under.length;i++){
+    const bone=form.skin[4*i]
+    under[i]=Number(bone===limb(-1,'tips')||bone===limb(-1,'fingers'))
+  }
+  const layers={form,under,body}
+  assert.equal(faults(layers,look,{id,pose:'stand'},0).through,0)
+  assert.ok(faults(layers,look,{id,pose:'stand',hands:{}},0).through>0)
+})
+
+test('High, Balanced and small crowds skip the winter model download',async()=>{
+  const level=levels.indexOf(initialLevel),small=smallCrowd(),fetch0=globalThis.fetch
+  let requests=0
+  try{
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{}})
+    globalThis.fetch=async()=>{requests++;return new Response(Uint8Array.from(data))}
+    for(const step of [3,4,5]){
+      startGraphics(step)
+      setSmallCrowd(step===5)
+      await prepareSculptor()
+    }
+    assert.equal(requests,0)
+  }finally{
+    Reflect.deleteProperty(globalThis,'document')
+    globalThis.fetch=fetch0
+    startGraphics(level)
+    setSmallCrowd(small)
+  }
+})
+
+test('the first frame with a new mesh already uses its own blink and hand pose',async()=>{
+  const previous=levels.indexOf(initialLevel),fetch0=globalThis.fetch
+  startGraphics(5)
+  const life=createLife()
+  const actor={id:184,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit' as const,windowSide:1 as const,look:[0,0] as const}
+  const frame=(distance:number)=>{
+    life.update({time:17.98,season:'winter',people:[actor],eye:{x:0,y:1.25,z:-distance}})
+    const page=life.group.children.find((o):o is Mesh=>o instanceof Mesh&&o.visible&&!!o.userData.pose)
+    assert.ok(page)
+    const texture=(page.userData.pose as {value:DataTexture}).value
+    const pose=texture.image.data
+    assert.ok(pose instanceof Float32Array)
+    return {corners:page.geometry.drawRange.count,bones:pose.slice(8,8+poseSize)}
+  }
+  try{
+    const original=frame(2)
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{}})
+    globalThis.fetch=async()=>new Response(Uint8Array.from(data))
+    await prepareSculptor()
+    Reflect.deleteProperty(globalThis,'document')
+    const close=frame(2)
+    assert.equal(close.corners,original.corners)
+    assert.notDeepEqual(close.bones,original.bones)
+    assert.deepEqual(close,frame(2))
+    const away=frame(8)
+    assert.ok(away.corners<original.corners)
+    assert.deepEqual(away,frame(8))
+    assert.deepEqual(close,frame(2))
+  }finally{
+    Reflect.deleteProperty(globalThis,'document')
+    globalThis.fetch=fetch0
+    life.dispose()
+    startGraphics(previous)
+  }
+})
+
+test('the winter stop fits the ordinary pages, with its coats, bags and hats',()=>{
+  const cast=[108,308,291,184,144,4801,390,164].map(id=>lookOf(id,'winter',{proportions:true}))
+  const ages=cast.map(l=>Math.floor(l.age))
+  assert.equal(Math.min(...ages),20)
+  assert.equal(Math.max(...ages),75)
+  assert.equal(new Set(cast.map(l=>l.bag)).size,4)
+  assert.equal(new Set(cast.map(l=>l.hat)).size,3)
+  assert.equal(new Set(cast.map(l=>l.top==='coat'?'coat'+(l.second%2):l.top)).size,6)
+  // Also cover the costliest combination of accessories.
+  const extras={...cast[4],bag:'backpack',hat:'pompom',glasses:'square'} as const
+  for(const look of [...cast,extras])for(const seated of [false,true]){
+    const body=sculpt(model,look,seated)
+    assert.ok(body?.fit)
+    assert.ok(body.vertices<=rooms[2].vertices)
+    assert.ok(body.index.length<=rooms[2].faces*3)
+    assert.ok(body.index.every(v=>v<body.vertices))
+  }
+})
+
+test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
+  const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
+  const broad=winter(189),short=winter(356),adult=winter(8449)
+  for(let id=1;id<=1000;id++){
+    const look=winter(id)
+    if(look.age<18)continue
+    const stature=look.height*(1.76+.88*(look.legs!-1))
+    assert.ok(stature>=1.50&&stature<=1.95)
+  }
+  assert.ok(broad.girth>1.25&&short.height<.91)
+  assert.ok(shoulderOf(broad)-shoulderOf(short)>.025)
+  assert.ok(winter(390).manner.stoop>.22)
+  for(const id of [-16898,-16899]){
+    const child=winter(id),form=sculpt(model,child)
+    assert.ok(form?.fit&&child.age<12&&child.head>1.25)
+    assert.ok(child.legs!<adult.legs!-.12&&shoulderOf(child)<shoulderOf(adult))
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand'},child,20,0,b,0,undefined,undefined,form.fit)
+    for(const side of [-1,1]){
+      const thigh=limb(side,'thigh')*12
+      const length=Math.hypot(b[thigh+1],b[thigh+5],b[thigh+9])
+      assert.ok(Math.abs(length-child.legs!*child.height)<.00001)
+      let sole=Infinity
+      for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===limb(side,'foot')){
+        sole=Math.min(sole,posedPoint(form,b,v).y)
+      }
+      assert.ok(Math.abs(sole)<.001)
+    }
+  }
+})
+
+test('the underside of a turning scarf fringe has no open tips',()=>{
+  const scarf=model.get('scarf')!
+  const start=scarf.groups.find(g=>g.name==='fringe')!.start
+  const edges=new Map<number,number>()
+  for(let i=0;i<scarf.triangles.length;i+=3){
+    const tri=scarf.triangles.subarray(i,i+3)
+    if(tri[0]<start)continue
+    for(let j=0;j<3;j++){
+      const a=tri[j],b=tri[(j+1)%3]
+      const key=Math.min(a,b)*scarf.ordinals.length+Math.max(a,b)
+      edges.set(key,(edges.get(key)??0)+1)
+    }
+  }
+  assert.ok(edges.size>0)
+  for(const [key,count] of edges){
+    const a=Math.floor(key/scarf.ordinals.length),b=key%scarf.ordinals.length
+    // Only the roots woven into the hem may be open.
+    if(Math.min(scarf.rest[3*a+1],scarf.rest[3*b+1])<1113*16)assert.equal(count,2)
+  }
+})

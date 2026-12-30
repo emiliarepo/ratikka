@@ -114,16 +114,55 @@ def paths_below_bridges(ways, land):
                 high |= y > min(before, after)+HEAP
         return high
 
-    paths, bridges = set(), set()
+    def below(path, deck, point, junction=None):
+        """Keep the part of this path below the deck that contains the junction."""
+        for part in sh.get_parts(path.g.intersection(deck)):
+            if part.geom_type == 'LineString' and part.covers(point):
+                start, stop = sorted(path.g.project(p) for p in sh.get_parts(part.boundary))
+                turns[path.id].append((start, stop, junction))
+                return part
+
+    def turns_under(path, deck, roads, breadth):
+        """A shared node with the lower road identifies a path turning along the underside."""
+        for road in roads:
+            for node in sorted(set(road.g.coords).intersection(path.g.coords)):
+                point = sh.Point(node)
+                if not deck.covers(point):
+                    continue
+                # Read both approaches beyond the blurred edge of the deck.
+                at = road.g.project(point)
+                reach = breadth+2.5
+                dist = [max(0., at-reach), at, min(road.g.length, at+reach)]
+                left, top, right = land.height(sh.get_coordinates(road.g.interpolate(dist)))
+                if top <= max(left, right)+HEAP:
+                    continue
+                level = np.interp(at, dist[::2], [left, right])
+                junction = path.g.project(point), width(road, road.get('highway'))/2, level
+                part = below(path, deck, point, junction)
+                # A split in the mapped path can still be under the same span.
+                for end in sh.get_parts(path.g.boundary):
+                    if part is not None and part.covers(end):
+                        for f in ways.near(end):
+                            if f.id != path.id and f.get('highway') in PATHS and at_grade(f) and f.g.touches(end):
+                                below(f, deck, end)
+
+    paths, bridges, turns = set(), set(), defaultdict(list)
     for way in ways:
         kind = way.get('highway')
         # A path entirely under a carriageway can follow it lengthwise.
         if way.get('bridge') not in (None, 'no') and (kind or '').removesuffix('_link') in ROADS:
             breadth = width(way, kind)
             deck = way.g.buffer(breadth/2, cap_style='flat')
-            for path in ways.near(deck):
-                if path.get('highway') in PATHS and at_grade(path) and deck.covers(path.g) and hidden(path, breadth):
-                    paths.add(path.id)
+            nearby = ways.near(deck)
+            roads = [f for f in nearby if f.get('highway') in ROADS and at_grade(f) and f.g.crosses(way.g)]
+            for path in nearby:
+                if path.get('highway') not in PATHS or not at_grade(path):
+                    continue
+                if deck.covers(path.g):
+                    if hidden(path, breadth):
+                        paths.add(path.id)
+                    continue
+                turns_under(path, deck, roads, breadth)
         if kind not in ('platform', 'bridleway') or not at_grade(way):
             continue
         over = [f for f in ways.near(way.g) if f.get('highway') and f.get('bridge') not in (None, 'no')
@@ -140,7 +179,7 @@ def paths_below_bridges(ways, land):
                 continue
         paths.add(way.id)
         bridges.update(f.id for f in over)
-    return paths, bridges
+    return paths, bridges, turns
 
 
 class Sections:
@@ -148,7 +187,7 @@ class Sections:
     def __init__(self, block):
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
-        hidden = []
+        hidden, junctions = [], []
         count = 0
         self.lanes = {}
         self.nodes = set()  # Every mapped point of these streets, in centimetres
@@ -177,12 +216,20 @@ class Sections:
                 # Clear every corner of a metre cell crossed by the centre line.
                 # A corner left at deck level cuts a step across a narrow path.
                 half = max(half, np.sqrt(2.))
+            widths = np.full(n, half, dtype=float)
+            for start, stop, junction in city.turns_below.get(f.id, ()):
+                under = (along >= start) & (along <= stop)
+                hidden.append(ids[under])
+                widths[under] = max(half, np.sqrt(2.))
+                if junction is not None:
+                    at, radius, level = junction
+                    junctions.append((ids[abs(along-at) <= radius], level))
             count += n
             for end in (0, -1):
                 key = tuple(np.rint(p[end]*100).astype(int))
                 ids[end] = nodes.setdefault(key, ids[end])
             # A side street that ends on the middle of another way shares its height there.
-            rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel),
+            rows.append(np.column_stack((p, u, widths, along, np.full(n, road), np.full(n, tunnel),
                                          np.full(n, raised), np.full(n, deck))))
             if road and f.get('oneway') == 'yes' and f.get('name') and not (deck or tunnel or raised):
                 self.lanes[len(chains)] = f
@@ -205,6 +252,10 @@ class Sections:
             self.weight[path] = self.fall[path] = 0
         self.terraces(block)
         self.under(block)
+        for i, level in junctions:
+            self.level[i] = level
+            self.weight[i] = 1.
+            self.floor[i] = -np.inf
         self.over(block)
         self.lost()
         self.pin(block.routes)
@@ -749,7 +800,7 @@ def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
     tunnel_mouths.extend(city)
-    city.paths_below, city.land.path_bridges = paths_below_bridges(city.ways, city.land)
+    city.paths_below, city.land.path_bridges, city.turns_below = paths_below_bridges(city.ways, city.land)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,

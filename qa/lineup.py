@@ -22,6 +22,9 @@ DRAW = """async o=>{
     startGraphics(o.phone?2:o.graphics??5)
     ;(await import('/life/people/budget.js')).setSmallCrowd(o.phone)
   }
+  // The study draws every pose in the same tick. Let the optional winter mesh
+  // arrive before the first pose, also when comparing to a web tree without it.
+  if(o.season==='winter')await (await import('/life/people/crowd.js')).prepareSculptor?.()
   const r=window.shared??=await graphics.stand()
   // Each picture is drawn on its own and copied to its place, because WebGPU clears the whole canvas every time.
   const sheet=Object.assign(document.createElement('canvas'),{width:o.width,height:o.height}),ink=sheet.getContext('2d')

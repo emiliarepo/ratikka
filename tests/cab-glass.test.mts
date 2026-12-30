@@ -3,6 +3,7 @@ import test from 'node:test'
 import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,type Object3D} from 'three'
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
+import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
 import {createValmet} from '../web/vehicles/valmet/index.js'
 import {createTram as createSparakoff} from '../web/vehicles/sparakoff/index.js'
@@ -77,6 +78,13 @@ function facing(root:Object3D,name:string){
   }
 }
 for(const [name,make] of vehicles)test(`the street sees the face of the driver of the ${name}`,()=>facing(make('high').group,name))
+// The shader takes any seat with a fourth number over nought for a cab, and paints its dark glass over the street outside.
+for(const [name,make] of vehicles)test(`the saloon windows of the ${name} are no cab`,()=>{
+  const {group}=make('high'),cabs=new Set(cabsOf(group).map(({body})=>body)),others:number[]=[]
+  group.traverse(o=>{if(o instanceof Mesh&&o.parent&&!cabs.has(o.parent))others.push(cabAround('cabSeat',o).w)})
+  assert.ok(others.length,'some shapes are not in a cab')
+  assert.deepEqual([...new Set(others)],[0])
+})
 test('the driver changes ends, and only the first of two coupled units has one',()=>{
   const tram=createTram({detail:'low'})
   tram.update({reverse:true})
