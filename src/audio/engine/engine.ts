@@ -14,7 +14,11 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.5,SKY=8,THROUGH=.2
+const LOUDEST=.42,SKY=8,THROUGH=.85
+/** A windscreen keeps out less of a bang than the steel keeps out of the street. */
+const PANE=4.2
+/** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
+const LEAN=.4
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
@@ -149,7 +153,7 @@ export class Engine{
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
-    this.deep=[new Low(rate,120),new Low(rate,120),new Low(rate,700),new Low(rate,700)]
+    this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700)]
     this.ear=[new Low(rate,260),new Low(rate,260)]
   }
   hit(hits:readonly Hit[]){if(this.w[W.level]>0)for(const hit of hits)this.hits.add(hit)}
@@ -256,11 +260,15 @@ export class Engine{
   }
   /** What goes up over the city. Out of doors each bang keeps its bearing, and a car lets in what is low. */
   private rockets(){
-    const {midnight,w,now,out,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep}=this
+    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep}=this
     for(const s of sky)s.fill(0)
     if(!midnight)return
-    const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1
-    midnight.render(now,LOUDEST/Math.max(.05,this.volume*Math.max(shell,.3)))
+    const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.75,shell*PANE)
+    midnight.render(now,LOUDEST/Math.max(.05,this.volume*Math.max(pane,.55)))
+    if(inside){
+      const lean=1-LEAN*inside*unit(w[W.rockets]*1.6)
+      for(let i=0;i<BLOCK;i++){left[i]*=lean;right[i]*=lean;indoors[i]*=lean}
+    }
     // The echo of the street and the rattle of its walls. The street answers as loudly as to a sound that is near.
     for(let i=0;i<BLOCK;i++)out[i]+=midnight.all[i]*SKY
     midnight.rattle(now,openLeft,openRight)
@@ -269,11 +277,11 @@ export class Engine{
       skyLeft.fill(0)
       skyRight.fill(0)
       midnight.turn(now[W.yaw],skyLeft,skyRight)
-      if(inside)for(const low of deep.slice(2))low.to(w[W.muffle])
+      if(inside)for(const low of deep.slice(2))low.to(Math.max(1100,w[W.muffle]))
       for(let i=0;i<BLOCK;i++){
         const l=skyLeft[i],r=skyRight[i]
-        left[i]+=l*outdoors+inside*(shell*deep[2].run(l)+THROUGH*deep[0].run(l))
-        right[i]+=r*outdoors+inside*(shell*deep[3].run(r)+THROUGH*deep[1].run(r))
+        left[i]+=l*outdoors+inside*(pane*deep[2].run(l)+THROUGH*deep[0].run(l))
+        right[i]+=r*outdoors+inside*(pane*deep[3].run(r)+THROUGH*deep[1].run(r))
       }
     }
     if(midnight.still)this.midnight=undefined

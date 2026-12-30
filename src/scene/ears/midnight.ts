@@ -5,6 +5,7 @@ import {east as cathedralX,south as cathedralZ} from '../../town/landmarks/tuomi
 import {east as westX,south as westZ} from '../../town/landmarks/lansi/site.js'
 import {east as southX,south as southZ} from '../../town/landmarks/olympia/site.js'
 import {BURST,LIFT,RISE} from '../../audio/engine/midnight.js'
+import {SHOTS} from '../../audio/engine/packet.js'
 import type {Shot,SoundFrame,TramVoice} from '../../audio/index.js'
 import {busy,GONE,type Plan,type Rocket} from '../midnight/plan.js'
 import type {Put} from './index.js'
@@ -58,7 +59,7 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
   let gulls:{x:number;z:number;u:number;v:number;from:number}|undefined,flown=false
   const known={gain:1,cut:2e4},pose={} as Pose
   function begin(t:number,rung:number|undefined){
-    asked=t-FLIGHT-REACH/SOUND
+    asked=Math.floor((t-FLIGHT-REACH/SOUND)*4)/4
     coming=[];bells=[]
     tower=0
     alarm=dog=gulls=undefined
@@ -66,8 +67,8 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
     rang=rung
   }
   function fetch({plan,t,eye}:MidnightMoment){
-    // A second at a time, so that a rocket is asked for once.
-    const to=Math.floor(t)+1
+    // A quarter of a second at a time, and each only once. Whoever has just arrived catches up within a second.
+    const to=Math.min(asked+1,Math.floor(t*4+1)/4)
     if(to<=asked)return
     for(const r of plan.launched(asked,to,eye.x,eye.z,REACH)){
       const away=Math.hypot(r.x-eye.x,r.z-eye.z)
@@ -84,7 +85,7 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
     let kept=0
     for(const one of coming){
       const {r,what,at,x,y,z}=one,dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,far=Math.hypot(dx,dy,dz),due=at+far/SOUND
-      if(due>t+dt||shots.length>=16){
+      if(due>t+dt||shots.length>=SHOTS){
         if(due>t-.25)coming[kept++]=one
         continue
       }

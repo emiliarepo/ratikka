@@ -19,5 +19,5 @@ export const fires=['peony','chrysanthemum','willow','palm','ring','crackle','co
 const shot=['what','kind','x','y','z','calibre','long','gain','cut','delay'] as const
 /** Where each number about one shot stands. Its place counts from the ears to the east, up and to the south. */
 export const F=index(shot)
-export const SHOTS=16,SHOT=shot.length,SHOT_AT=EVENT_AT+1+EVENTS*EVENT
+export const SHOTS=32,SHOT=shot.length,SHOT_AT=EVENT_AT+1+EVENTS*EVENT
 export const PACKET=SHOT_AT+1+SHOTS*SHOT

@@ -7,6 +7,9 @@ export const SECTORS=6
 const SOUND=330
 /** What a shot is: a burst, the hiss of its rise, or the thump with which it leaves its tube. */
 export const BURST=0,RISE=1,LIFT=2
+/** Ears hear a bang by its body and not by its first tenth of a millisecond. With this the whole city comes to the 75 to 80 dB(A)
+ * that are measured in streets at midnight, and the guard below takes what is right beside the ears. */
+const BODY=3.2
 /** Seconds of far bangs that are written ahead, and pulses that one of them takes on its ways through the city. */
 const AHEAD=.6,WAYS=5
 /** The pitches above which far bangs lose what they have. */
@@ -162,8 +165,8 @@ export class Midnight{
   private readonly rolls:readonly {noise:Noise;swell:Drift;gust:Drift;band:Band;low:Low}[]
   private readonly thunder=new Float32Array(BLOCK)
   private busy=0
-  private gain=1
-  private was=1
+  private gain=BODY
+  private was=BODY
   private readonly ears:readonly Ear[]
   private readonly line:Float32Array
   private to=0
@@ -256,7 +259,7 @@ export class Midnight{
     for(const out of next)for(let i=0;i<BLOCK;i++)thunder[i]+=Math.abs(out[i])
     for(let i=0;i<BLOCK;i++)peak=Math.max(peak,thunder[i])
     // Both this block and the next have to fit, and it comes back slowly.
-    const fit=Math.min(1,ceiling/Math.max(peak,1e-9)),from=this.gain,goal=Math.min(fit,this.was,from+(1-from)*ease(dt,.35))
+    const fit=Math.min(BODY,ceiling/Math.max(peak,1e-9)),from=this.gain,goal=Math.min(fit,this.was,from+(BODY-from)*ease(dt,.16))
     this.was=fit
     this.gain=goal
     for(const x of sectors)for(let i=0;i<BLOCK;i++)all[i]+=x[i]*=from+(goal-from)*(i+1)/BLOCK
