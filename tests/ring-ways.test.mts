@@ -168,6 +168,7 @@ test('street lights and retaining walls stay outside the west Vantaa stairs and 
   south.retaining=[[0,span,2],below]
   north.props=[
     ['light',-5137.5,35.73,-12206.79,1.63,1,'ramp'],
+    ['light',-5137.84,37.4,-12190.78,1.73,1,'upper ramp'],
     ['light',-5137.5,40,-12206.79,1.63,1,'above'],
     ['light',-5141,35.73,-12206.79,1.63,1,'beside']]
   for(const tile of [south,north]){

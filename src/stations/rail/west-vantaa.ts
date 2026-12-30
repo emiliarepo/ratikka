@@ -1,4 +1,5 @@
 import type {Cut} from './ground-cuts.js'
+import {clearance,strip} from './coast-clearance.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
 import {ringEscalators} from './moving-stair.js'
@@ -24,7 +25,7 @@ export const islands=[
 export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,root:Group,
     level:(x:number,z:number,y:number)=>number,old:Pick<ReturnType<typeof railLift>,'lift'|'contact'|'surface'|'canSave'|'advanceStreetLifts'|'dispose'>|undefined){
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
-  const cuts:Cut[]=[]
+  const cuts:Cut[]=[],passages:ReturnType<typeof strip>[]=[]
   const belts=ringEscalators(root,walks,80)
   // Reserve only passages installed by this station overlay.
   const clearances:((x:number,z:number,radius:number)=>boolean)[]=[]
@@ -49,6 +50,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     root.add(car.group)
   }
   function link(id:string,a:Point,b:Point,width:number,steps=0){
+    passages.push(strip(a,b,width))
     walks.push(accessDeck({id,points:[a,b],width,steps,covered:false},m))
   }
   function board(p:{x:number,y:number,z:number,tx:number,tz:number},label:string){
@@ -276,7 +278,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
   }
   const near=(x:number,z:number)=>cars.find(({group:{position:p}})=>Math.abs(x-p.x)<3&&Math.abs(z-p.z)<3)
   const point=({x,y,z}:Position):Point=>[x,y,z]
-  return {roofs,keepPlant,cuts,
+  return {roofs,keepPlant,cuts,passages:passages.length?clearance(passages):undefined,
     lift(p:Position,apply=false){return near(p.x,p.z)?.contact.interaction?.(point(p),apply)??old?.lift(p,apply)},
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){
