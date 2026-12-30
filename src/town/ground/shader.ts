@@ -4,8 +4,8 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
+import {abs,bool,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,Discard,distance,dot,exp2,float,floor,Fn,fract,fwidth,If,int,ivec2,
+  length,log2,Loop,luminance,max,min,mix,normalize,normalLocal,normalViewGeometry,positionLocal,property,select,sign,sin,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {linesOf,settle} from './edges/laid.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -15,7 +15,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
-import {sweep,untouched} from '../../render/cleared-snow.js'
+import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -310,10 +310,12 @@ export function createGround(u:GroundUniforms){
     }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
-      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25)})
+      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir})
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
       look.cover.assign(swept.cover.mul(u.snow))
-      look.wetness.assign(u.rain.mul(look.cover.oneMinus()))
+      // Stones that will come through the rim are soaked, and what follows has to know that before it knows the stones.
+      const bare=look.cover.oneMinus()
+      look.wetness.assign(u.rain.mul(initialLevel.passes===3?select(swept.known.greaterThan(.5).and(swept.high.lessThan(.02)),1,bare):bare))
     })
     // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
     // mixed into this layer would obscure the edges of the scanned chips.
@@ -455,6 +457,12 @@ export function createGround(u:GroundUniforms){
           road.lay({base,p,x:across,y:down,reach,speck,patina,scatter,drift:mineral.gb,fines,gutter,water,snow,night:u.night,tyres:select(id.equal(7),1,0)})
           polish.assign(road.polish)
           look.iron.assign(road.iron)
+          if(swept){
+            const left=smoothstep(.35,.6,road.warm).oneMinus()
+            swept.cover.mulAssign(left)
+            swept.high.assign(mix(-.03,swept.high,left))
+            look.cover.assign(swept.cover.mul(u.snow))
+          }
           albedo.assign(road.albedo)
           // Chewing gum lies on every pavement, trodden flat and black.
           If(id.equal(23).and(reach.lessThan(18)).and(snow.lessThan(.1)),()=>{
@@ -639,6 +647,11 @@ export function createGround(u:GroundUniforms){
             lean.assign(road.lean)
           }).Else(chips)
           else chips()
+        })
+        if(way&&swept)If(swept.high.greaterThan(-JOINT).and(swept.known.greaterThan(0)),()=>{
+          sink(swept,select(sett,seen.w.sub(.62).mul(.075),recess.mul(-.012)),max(pixel.x,pixel.y))
+          look.cover.assign(swept.cover.mul(u.snow))
+          look.wetness.assign(u.rain.mul(look.cover.oneMinus()))
         })
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,select(asphalt,0,.6))).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
@@ -859,7 +872,15 @@ export function createGround(u:GroundUniforms){
       albedo.mulAssign(one.sub(smoothstep(.04,.67,mark).mul(close).mul(snow).mul(.46)))
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
+    // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
+    const uneven=initialLevel.passes===3&&cleared
     If(u.snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
+      const heaped=(share:F)=>{
+        const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).toVar()
+        look.lean.assign(mix(look.lean,lean.mul(.5),close))
+        look.drift.mulAssign(open.mul(.34).mul(close).add(1))
+        return high
+      }
       const bedAt=(at:Node<'ivec2'>)=>{
         const m=material(at).toVar()
         return select(m.lessThan(3.5).or(among(m,14,15)),1,0)
@@ -870,10 +891,16 @@ export function createGround(u:GroundUniforms){
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
         albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
+        if(uneven)If(reach.lessThan(44),()=>{heaped(one)})
       }).ElseIf(among(id,13,16).not(),()=>{
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
         If(spill.greaterThan(.01),()=>{
+          // Its rim breaks along its lumps, and is no veil.
+          if(uneven)If(reach.lessThan(44),()=>{
+            const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
+            spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
+          })
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
           const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
@@ -899,30 +926,36 @@ export function createGround(u:GroundUniforms){
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
+    const steps=(direction:V2,pitch:number,wide:F)=>{
+      const along=dot(p,direction).toVar()
+      const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.27)).mul(.12))
+      const lane=floor(side.div(pitch)).toVar()
+      // A 30 × 11 cm sole, 70 cm between steps and 17 cm across.
+      const walk=along.div(.7).add(lane.mul(.61))
+      const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
+      const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
+      const v=fract(walk).sub(.5).mul(.7).add(seed.sub(.5).mul(.05))
+      const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.07).add(.085)))
+      const toe=length(vec2(u,v.sub(.05).mul(.55))).sub(.055)
+      const heel=length(vec2(u,v.add(.1).mul(.82))).sub(.041)
+      const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.029)
+      const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.42).add(.007)
+      const cut=one.sub(smoothstep(aa.negate(),aa,d))
+      const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
+      return lip.mul(.17).sub(cut.mul(.23)).mul(seed.mul(.38).add(.61))
+    }
     If(lies.greaterThan(.74).and(powder.greaterThan(0)).and(reach.lessThan(15)).and(among(id,6,10,11,12,16,19,23)),()=>{
       const wide=max(length(across),length(down)).toVar()
-      const steps=(direction:V2,pitch:number)=>{
-        const along=dot(p,direction).toVar()
-        const side=dot(p,vec2(direction.y,direction.x.negate())).add(sin(along.mul(.27)).mul(.12))
-        const lane=floor(side.div(pitch)).toVar()
-        // A 30 × 11 cm sole, 70 cm between steps and 17 cm across.
-        const walk=along.div(.7).add(lane.mul(.61))
-        const stride=floor(walk).toVar(),foot=fract(stride.mul(.5)).mul(4).sub(1)
-        const seed=initialLevel.compact?fract(lane.mul(.382).add(stride.mul(.618))).toVar():chance(vec2(lane,stride)).toVar()
-        const v=fract(walk).sub(.5).mul(.7).add(seed.sub(.5).mul(.05))
-        const u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.07).add(.085)))
-        const toe=length(vec2(u,v.sub(.05).mul(.55))).sub(.055)
-        const heel=length(vec2(u,v.add(.1).mul(.82))).sub(.041)
-        const waist=length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.029)
-        const d=min(waist,min(toe,heel)).toVar(),aa=wide.mul(.42).add(.007)
-        const cut=one.sub(smoothstep(aa.negate(),aa,d))
-        const lip=one.sub(smoothstep(0,aa.add(.024),abs(d.sub(.015))))
-        return lip.mul(.17).sub(cut.mul(.23)).mul(seed.mul(.38).add(.61))
-      }
-      const crossed=steps(vec2(.8,.6),4.8)
-      const dents=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),8.6))
+      const crossed=steps(vec2(.8,.6),4.8,wide)
+      const dents=initialLevel.compact?crossed:crossed.add(steps(vec2(.28,-.96),8.6,wide))
       const trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
       look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.74,.91,lies)).mul(powder)))
+    })
+    // Everybody crosses the snow that ploughs leave in a street, and each comes from somewhere else.
+    if(initialLevel.passes===3&&swept)If(paved.and(swept.high.greaterThan(.008)).and(reach.lessThan(15)),()=>{
+      const wide=max(length(across),length(down)).toVar(),trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
+      const dents=steps(vec2(.8,.6),3.1,wide).add(steps(vec2(.28,-.96),3.7,wide)).add(steps(vec2(-.97,.24),4.3,wide))
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(walked.mul(.7).add(.8)).mul(smoothstep(.008,.03,swept.high))))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.
@@ -980,6 +1013,7 @@ export function createGround(u:GroundUniforms){
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
+    if(swept)look.shaded.assign(max(look.shaded,swept.cast.mul(look.cover.oneMinus()).mul(u.snow)))
     albedo.mulAssign(one.sub(rain.mul(.28)))
     // Weathering crosses dozens of stones at once. The middle of a
     // carriageway wears pale while the kerb retains dust and tar.
@@ -1172,6 +1206,8 @@ export function createGround(u:GroundUniforms){
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))
+    // Dirty snow counts as less than snow, but it hides what lies below just as well. Asphalt and granite must not differ under it.
+    const buried=cleared?max(lies,snow):lies
     If(lies.greaterThan(.01),()=>{
       snowFill(light,lies,u)
     })
@@ -1181,8 +1217,8 @@ export function createGround(u:GroundUniforms){
       // A tall building can hide the sun even at noon. Keep the aggregate
       // visible under skylight, but leave lamps and the film of rain alone.
       const shelter=max(look.binder,look.granite.mul(.69)).mul(one.sub(smoothstep(.005,.046,luminance(light.directDiffuse))))
-        .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(lies)).toVar()
-      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter).mul(guessed).toVar()
+        .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(buried)).toVar()
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(buried)).mul(.86).max(shelter).mul(guessed).toVar()
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       sky.mulAssign(shelter.mul(.81).mul(guessed).add(1))
@@ -1201,7 +1237,13 @@ export function createGround(u:GroundUniforms){
     })
     // At a shallow angle, the ridges on setts and the sides of
     // wheel tracks shield the hollow behind them from direct light.
-    const rake=u.raking.mul(max(lies,look.granite)).mul(one.sub(look.front))
+    const rake=u.raking.mul(initialLevel.passes===3?look.granite.mul(one.sub(lies)):max(lies,look.granite)).mul(one.sub(look.front))
+    if(initialLevel.passes===3)If(lies.greaterThan(0),()=>{
+      // A sun this low lights the near sides of all lumps, and their tops hide most of the hollows from the eye. Sun also goes through snow,
+      // so a side that looks away is dim and not black. With the plain cosine half of a street in the sun was black stripes.
+      const toward=dot(look.lean,u.sunDir.xz).div(u.sunDir.y.max(.16)).toVar()
+      light.directDiffuse.mulAssign(mix(1,toward.div(abs(toward).mul(.62).add(1)).add(1.12).max(.1),lies))
+    })
     const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(initialLevel.passes===3?.12:.3)).clamp(-.74,.44)
     light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
@@ -1211,17 +1253,21 @@ export function createGround(u:GroundUniforms){
       const shade=clamp(slope.mul(1.65).sub(look.recess.mul(initialLevel.passes===3?.2:.64)),-.8,.34)
       light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).mul(one.sub(look.front)).add(1))
     })
+    // Where the sun itself falls. Below, lamps count too.
+    const sunny=smoothstep(.001,.01,luminance(light.directDiffuse)).toVar()
     addLamplight(light,world,vec3(0,1,0))
     // The phone adds lamp pools here. Let the same ridges and wheel
     // tracks catch light from them as from the low sun.
     If(lies.greaterThan(.3),()=>{
+      // The sky is brightest round a low sun. So a lump in the shade of a house still has a warm side and a blue one.
+      if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(vec3(.62,.45,.2).mul(dot(look.lean,u.sunDir.xz).clamp(-.45,.6)).mul(u.raking).mul(sunBright).add(1))
       light.indirectDiffuse.mulAssign(look.drift)
       light.directDiffuse.mulAssign(look.drift)
     })
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
-    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
+    const metre=fwidth(world.xz).toVar(),east=dFdx(world.xz).toVar(),south=dFdy(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
     // Rain drains into loose ground. Neither the compact preset’s minimum
     // sheen nor the shoreline finish should mirror the sky in dry soil.
     const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
@@ -1251,13 +1297,15 @@ export function createGround(u:GroundUniforms){
     const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7)).max(known)),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
-      // Single crystals, smaller than a pixel beyond a few metres. Each one
-      // flashes only from its own direction, so they twinkle as the eye moves.
-      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=metre.mul(31)
-      const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
-      const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.918,.99,seed)).mul(smoothstep(.86,1,facet))
-      const shine=sun.mul(1.45).add(skyMid.mul(.61)).add(light.directDiffuse.mul(underLamps.snow).mul(5))
-      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))))
+      // Crystals of 3 mm. Further off one stands for as many as share some twenty pixels, so a glint is a point as fine as the picture at any
+      // distance. Each flashes only from its own direction and twinkles as the eye moves, nearly all of them faintly. The shade has none.
+      const turned=east.x.mul(south.y).sub(east.y.mul(south.x)).toVar(),area=max(abs(turned),1e-9).toVar()
+      const fine=exp2(floor(log2(area.mul(20).sqrt().reciprocal().min(330)))).toVar(),crystal=world.xz.mul(fine).toVar(),own=floor(crystal).toVar()
+      const seed=chance(own).toVar(),off=crystal.sub(own).sub(fract(vec2(seed.mul(37),seed.mul(91))).mul(.6).add(.2)).div(fine).toVar()
+      const points=vec2(off.x.mul(south.y).sub(off.y.mul(south.x)),off.y.mul(east.x).sub(off.x.mul(east.y))).div(area)
+      const spark=one.sub(smoothstep(.35,1,length(points))).mul(smoothstep(.8,1,fract(seed.mul(61).add(dot(view,vec3(17,9,23)))))).mul(fract(seed.mul(173)).pow(6).mul(2.6).add(.06))
+      const shine=sun.mul(sunny).add(light.directDiffuse.mul(underLamps.snow).mul(3))
+      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(look.wetness.mul(.8))).mul(one.sub(smoothstep(12,34,distance(world,cameraPosition)))))
     })
     light.directSpecular.addAssign(added)
     If(look.soaked.greaterThan(0),()=>{
@@ -1313,7 +1361,7 @@ export function createGround(u:GroundUniforms){
   const bentNormal=Fn(()=>{
     const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
     // Relief comes from the fine pavement joints or a scanned stone.
-    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
+    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz.mul(initialLevel.passes===3?look.snow.mul(-.85).add(1):1))))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   const sunHere=(shadow:Node<'vec3'>)=>Fn(()=>{

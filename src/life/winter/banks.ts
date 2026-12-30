@@ -170,6 +170,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     }
     return load
   }
+  /** Where another street begins, the blade turns away and leaves the most: 1 right at the corner of `u`, `v`, the way out of the road. */
+  function corner(x:number,z:number,u:number,v:number){
+    for(const d of [3,5,7,9])for(const side of [-1,1])if([2.5,4.5].every(out=>road.has(id(x+u*out-v*d*side,z+v*out+u*d*side))))return 1-(d-3)/8
+    return 0
+  }
   function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number}){
     if(cleared&&street){
       if(entry(x,z,wide))return
@@ -200,7 +205,8 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     if(!kind&&amount<(cleared?.08:.42))continue
     // Ploughs have no room to push the snow away from a narrow pavement, so it stands there closer and steeper.
     const narrow=cleared&&!kind&&!paved.has(id(x+u*(d+2.7),z+v*(d+2.7)))
-    const high=cleared?(kind?.36+.3*amount+.12*seed:.26+.2*amount+.08*seed):kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
+    const heaped=cleared?1+.8*corner(x,z,u,v)*(.5+amount):1
+    const high=cleared?heaped*(kind?.36+.3*amount+.12*seed:.26+.2*amount+.08*seed):kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
     const wide=cleared?(kind?.66+.24*seed:(narrow?.4:.62)+.16*seed):kind?.5+.34*seed:.32+.16*seed,set=d+(cleared?-KERB*wide:kind?.5:.3)
     add(x+u*set,z+v*set,Math.atan2(u,v),high,wide,{x,z})
   }}
