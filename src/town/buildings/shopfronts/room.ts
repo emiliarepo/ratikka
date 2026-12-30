@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,clamp,floor,fract,luminance,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,vec4,float} from 'three/tsl'
 import {drawnPicture} from '../../../render/drawn.js'
 import {initialLevel} from '../../../render/levels.js'
+import {rebuilt} from '../../../render/gpu/beyond.js'
 import {speck} from '../../../render/gpu/grain.js'
 import {daylightAt} from '../glass.js'
 
@@ -577,8 +578,9 @@ function goodsSheet(){
   return sheet=texture(map)
 }
 
-/** What a look into a room meets: how much of the light of the street it gives back, and its own light by the lamps there. */
-export interface Seen {day:V3;lamps:V3}
+/** What a look into a room meets: how much of the light of the street it gives back, its own light by the lamps there, and how
+ * deep in the room that is, for the picture that Ultra rebuilds. */
+export interface Seen {day:V3;lamps:V3;deep:F}
 export interface Shop {
   /** Where the look goes through the glass, in metres from the left wall and the floor. */
   at:V2
@@ -677,7 +679,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel,open,time}:Shop
   const edge=min(min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))
   const corner=select(z.equal(deep),edge,min(deep.sub(z),select(z.equal(flat),min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))))
   colour.mulAssign(smoothstep(0,.42,corner).mul(.52).add(.48))
-  const day=min(colour,1).mul(daylightAt(z)).toVar(),lamps=colour.mul(pool(hit,z).add(.055)).toVar()
+  const day=min(colour,1).mul(daylightAt(z)).toVar(),lamps=colour.mul(pool(hit,z).add(.055)).toVar(),reached=rebuilt?z.toVar():z
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
@@ -703,11 +705,12 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel,open,time}:Shop
       const there=clamp(seen.a.sub(.25).mul(2),0,1).toVar()
       day.assign(mix(day,seen.rgb.mul(daylightAt(far)),there))
       lamps.assign(mix(lamps,seen.rgb.mul(pool(p,far).mul(light).add(.12)),there))
+      if(rebuilt)reached.assign(select(there.greaterThan(.5),far,reached))
     })
   }
   if(!initialLevel.compact)shows(1.75,seed.mul(3.7).add(.45),1)
   shows(.5,seed,1.35)
-  return {day,lamps}
+  return {day,lamps,deep:reached}
 }
 /** Whether a detail of this many to a pixel can still be seen. */
 const one=(perPixel:F)=>float(1).sub(smoothstep(.25,.9,perPixel))
@@ -740,6 +743,8 @@ export function backWall(row:F,bay:F){
 }
 
 let rooms:TextureNode|undefined
+/** How deep the back wall and the things before it lie, as shares of the window. */
+const BACK=.31,FRONT=.069
 /** Reuse the shop drawings and their two depths. */
 export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,pixel:F,upper?:Node<'bool'>,seed:F=house):Seen{
   if(!rooms){
@@ -758,17 +763,17 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,pi
     const uv=origin.add(q.clamp(.015,.985)).div(vec2(4,6))
     return ((sheet.sample(uv) as unknown as TextureNode).grad(vec2(pixel.mul(.25),0),vec2(0,pixel.div(6))) as unknown as Node<'vec4'>).toVar()
   }
-  const back=layer(.31,5,wall),front=layer(.069,2,kind)
+  const back=layer(BACK,5,wall),front=layer(FRONT,2,kind)
   // The same dining set comes in brick red and slate blue. The wall
   // chooses the finish without another drawing or texture sample.
   const furniture=upper?select(kind.equal(9).and(wall.lessThan(5)),front.bgr,front.rgb):front.rgb
   // From the street a high window shows little more than its ceiling.
-  const ceiling=smoothstep(.94,1.05,at.y.sub(slope.y.mul(.31))).toVar(),plaster=vec3(.74,.71,.65)
+  const ceiling=smoothstep(.94,1.05,at.y.sub(slope.y.mul(BACK))).toVar(),plaster=vec3(.74,.71,.65)
   back.assign(vec4(mix(back.rgb,plaster.mul(back.rgb.length().mul(.2).add(.6)),ceiling),1))
   const colour=mix(back.rgb,furniture,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
   const bulb=upper?select(upper.and(seed.greaterThan(.66)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
   const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
-  return {day:mix(back.rgb.mul(daylightAt(2.4)),furniture.mul(daylightAt(.5)),front.a),lamps:colour.mul(warm)}
+  return {day:mix(back.rgb.mul(daylightAt(2.4)),furniture.mul(daylightAt(.5)),front.a),lamps:colour.mul(warm),deep:select(front.a.greaterThan(.5),FRONT,BACK)}
 }

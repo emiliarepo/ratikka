@@ -8,7 +8,7 @@ import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {falling,rainfall} from '../wetness.js'
-import {carMotion,type MovingCar,type RoadBody} from './velocity.js'
+import {carMotion,type MovingCar,type Passer,type RoadBody} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -20,7 +20,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean}
 
@@ -269,10 +269,23 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
   })
 
   // Ultra also follows the movement of each passing car.
-  const exposed=(samples:number,moving:boolean)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
+  /** `crisp` gives back the contrast between neighbours that a picture put together from several loses. */
+  const exposed=(samples:number,moving:boolean,crisp=false)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
     // Raw HDR and settled history both reserve alpha above one for
     // lettering. It stays sharp even beyond the dashboard depth cutoff.
     const centre=look(image,uv).toVar(),c=centre.rgb.toVar()
+    if(crisp){
+      const lo=c.toVar(),hi=c.toVar(),sum=vec3(0).toVar()
+      for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]]){
+        const beside=look(image,uv.add(pixel.mul(vec2(x,y)))).rgb.toVar()
+        sum.addAssign(beside)
+        lo.assign(min(lo,beside))
+        hi.assign(max(hi,beside))
+      }
+      // The edge of a bright rail or a wire has all its contrast, and would only get steps.
+      const more=smoothstep(.6,1,hi.g.sub(lo.g).div(hi.g.add(.05))).oneMinus()
+      c.assign(clamp(c.add(c.sub(sum.mul(.25)).mul(more).mul(.8)),lo,hi))
+    }
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
       const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).mul(one.sub(smoothstep(12,45,z))).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
@@ -374,7 +387,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     projection.copy(camera.projectionMatrix)
     previousView.copy(orientation)
     u.smear.value=on&&blur&&!cut&&!ctx.tracking&&travel>dt*dt?Math.min(1,SHUTTER/dt):0
-    u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road)
+    u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road,ctx.tram,ctx.people)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
+import {ultraShare} from '../levels.js'
 import {FAR,HIGH,LAST,MARGIN,SIZES,STARTS,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {street,tones} from './shaders.js'
 import {last} from './trace.js'
@@ -84,7 +85,8 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       return
     }
     display.getDrawingBufferSize(screen)
-    const w=Math.min(WIDE,screen.x),h=Math.round(w*screen.y/screen.x)
+    // The last picture needs no more points than the city is drawn with. A ray takes a step for so many of them.
+    const w=Math.round(Math.min(WIDE,screen.x)*ultraShare),h=Math.round(w*screen.y/screen.x)
     if(!open||last.size.value.x!==w||last.size.value.y!==h){
       open=true
       last.size.value.set(w,h)
