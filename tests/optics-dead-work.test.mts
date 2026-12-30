@@ -3,18 +3,21 @@ import {skyLight} from '../web/render/sky-light.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import {float} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
-import {localLights,sightline,softPool,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {along,alongNode,over,road,softPool,streetPool} from '../web/render/gpu/street-pool.js'
 import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
 import {skyUniforms} from '../web/render/weather.js'
+import {valueOf} from './tsl-value.mjs'
 
 bePage()
 
@@ -280,24 +283,26 @@ test('sightline and localLights.light produce identical Lamplight data while ski
   ref.dispose()
 })
 
-test('on Ultra a street lamp lights the road as far as the next one, and never glares below',()=>{
-  // A lamp over the track, 8 m up, and its neighbours 25 m apart. The surface shader fades the light like this.
-  const road=(x:number,reach:number,watt:number)=>{
+test('on Ultra a row of street lamps lights the whole road, and none glares below',()=>{
+  // Posts of a side street of Helsinki, 8 m high. Everything is measured 4 m to the side of them.
+  const row=(light:(far:number)=>number,apart:number)=>Array.from({length:apart+1},(_,x)=>{
     let sum=0
-    for(let n=-2;n<=2;n++){
-      const d=(x-n*25)**2+64
-      sum+=watt*Math.max(0,1-d/reach**2)**2/(d+30)*8/Math.sqrt(d)
-    }
+    for(let n=-3;n<=4;n++)sum+=light(Math.hypot(x-n*apart,4))
     return sum
+  })
+  const high=15*.525,short=over(2.8*1.52*2*streetPool.power,30,94/67.5)
+  const mean=(all:number[])=>all.reduce((a,b)=>a+b)/all.length
+  for(const apart of [25,31,35]){
+    const pools=row(far=>short(high,far,15*streetPool.reach),apart),even=row(far=>road(high,far,15),apart)
+    assert.ok(Math.min(...pools)<mean(pools)*.05,'a short pool ends long before the next one')
+    assert.ok(Math.min(...even)>mean(even)*.45,`${apart} m apart: ${Math.min(...even)/mean(even)} of the mean between two`)
+    assert.ok(Math.max(...even)<short(high,0,15*streetPool.reach)*1.1,`${apart} m apart: ${Math.max(...even)/short(high,0,15*streetPool.reach)} of a short pool right below`)
   }
-  const reach=18*streetPool.reach,[far,watt]=softPool(reach,150)
-  assert.ok(road(12.5,reach,150)<road(0,reach,150)/100,'the plain pool ends long before the next one')
-  const between=road(0,far,watt)/road(12.5,far,watt)
-  assert.ok(between>3&&between<6,`${between} times as bright below`)
-  assert.ok(road(0,far,watt)<road(0,reach,150)*.85)
+  assert.equal(road(high,40,15),0)
   // A small lamp on a wall stays a small lamp.
-  const [,small]=softPool(12*streetPool.reach,70)
-  assert.ok(small<70*.5)
+  assert.ok(softPool(12*streetPool.reach,70)[1]<70*.5)
+  // The shader and the map of far streets throw it the same way.
+  for(const up of [0,.1,.3,.45,.7,1])assert.ok(Math.abs(valueOf(alongNode(float(up)))[0]-along(up))<1e-6)
 })
 
 test('temporal edges read the last frame and discard it on reset or resize',async()=>{
