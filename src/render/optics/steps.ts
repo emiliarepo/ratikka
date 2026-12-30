@@ -404,7 +404,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   // Share of the light left where a building outside the detailed sun map
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
-  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
+  // On Ultra the sea has real waves.
+  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(initialLevel.deep?.35:off)).toVar()
   const farShade=Fn(([p,z,at]:[V3,F,V2])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
