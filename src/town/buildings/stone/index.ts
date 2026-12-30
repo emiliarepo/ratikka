@@ -94,6 +94,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   const hall=b.ratu===2112,fluted=b.ratu===289||b.ratu===295||b.ratu===362
   const wall=new T.Color().fromArray(p.wall)
   const trim=wall.clone().lerp(new T.Color(cream),hall?.89:classic?.75:stone?.32:early?.56:jugend?.47:.39)
+  // Piers age with their wall. Cream ones beside a worn wall flicker like a fence as a tram goes by.
+  if(modelled()&&!hall)trim.lerp(wall,.95).multiplyScalar(.86)
   const shade=wall.clone().multiplyScalar(dark),shadow=initialLevel.compact?0x62574c:shade
   const frame=jugend||office?iron:classic?0xd4c4a4:0xbcb5a7
   // Without a streetfront manifest, leave the entire shop storey alone.

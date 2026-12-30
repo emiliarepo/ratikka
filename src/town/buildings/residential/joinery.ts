@@ -4,7 +4,7 @@ import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
   referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {withSwap} from '../../../render/gpu/marks.js'
-import {SheenMaterial} from '../../../render/gpu/lit.js'
+import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning,occupied} from '../../../render/lit-windows.js'
@@ -13,7 +13,7 @@ import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
-import {HOME,SHOP,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
+import {HOME,SHOP,SKYLIT,SUNLIT,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
@@ -192,7 +192,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     return out
   })()
 
-  const room=Object.assign(new MeshBasicNodeMaterial(),{maskNode}),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  // The sun is in the room when it is on the middle of the window.
+  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(SUNLIT)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))
@@ -201,8 +202,10 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   room.colorNode=Fn(()=>{
     const {slope}=across(),{dice,night,on}=tenant(),metres=vec2(at.x.sub(.5).mul(grown.x).mul(2),at.y.mul(grown.y)).toVar(),size=fwidth(metres)
     const view=homeRoom({at:metres,size:vec2(grown.x.mul(2),grown.y),slope,own:dice,office,time:u.t,pixel:max(size.x,size.y)})
-    return view.day.mul(throughGlass(u.skyMid)).mul(1.7).add(view.lamps.mul(night).mul(on))
+    shining.assign(view.day.mul(throughGlass(u.skyMid)).mul(SKYLIT).add(view.lamps.mul(night).mul(on)))
+    return view.day
   })()
+  room.emissiveNode=shining
 
   solid.outputNode=room.outputNode=withSwap(shown)
 

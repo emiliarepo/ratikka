@@ -18,7 +18,7 @@ import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {darkened,soaked} from '../../render/rain/walls.js'
 import {ashlar,concrete,cut,evening,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
-import {CLOTHS,HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,throughGlass,thrown,twoPanes} from './glass.js'
+import {CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,throughGlass,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
 import {clothOver,diceOf,leafOf,mouldingOf,nicheOver,postOf,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
@@ -856,7 +856,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(recess.mul(side.mul(.25).add(y.mul(.18)).add(.31)).mul(one.sub(fade))))
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
-          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.75).mul(.9):mix(vec3(.72,.67,.58),wall,.5)).toVar()
+          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.95).mul(.84):mix(vec3(.72,.67,.58),wall,.5)).toVar()
           const moulded=plaster.or(wood).or(funz.and(plain.not()))
           If(joined?select(joined,rim.x.mul(size.x).greaterThan(.1),moulded):moulded,()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))
@@ -1066,6 +1066,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 deepDay.assign(mix(deepDay,mix(view.day,vec3(.05),beside),near))
                 lamps.assign(mix(lamps,mix(view.lamps.mul(lamplit).mul(on),warmth.mul(lit).mul(vec3(.62,.6,.55)).mul(1.37),beside),near))
               })
+              inside.assign(deepDay)
               lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
             })
             If((joined?entry.not().and(joined.not()):entry.not()).and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
@@ -1184,7 +1185,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             if(joined)If(joined,()=>{
               const from=inset.sub(ang.mul(.115).div(size)).add(ray.mul(.245).div(size)).toVar()
               const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),level.sub(from.y))))
-              sunShare.mulAssign(mix(1,drape.mul(open).mul(4.2),aperture))
+              sunShare.mulAssign(mix(1,mix(SUNLIT,open.mul(4.2),drape),aperture))
             })
             if(!rooms){
               const under=sill.sub(y).mul(size.y)
@@ -1226,7 +1227,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               result.assign(mix(result,vec3(.044,.04,.031),open))
             }
             const image=reflected.mul(gloss).mul(shine)
-            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(throughGlass(skyMid)).mul(1.7).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
+            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(throughGlass(skyMid)).mul(SKYLIT).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
             if(deep){
               // At night the opening lights the return and the sill.
               const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))

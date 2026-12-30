@@ -54,7 +54,7 @@ export function granite(grains:Grains,p:V2,pixel:F,dressed:F):Face{
   const cloud=b.x.mul(.3).mul(middle).add(a.x.mul(.18).mul(fine)).add(c.x.mul(.16)).add(1)
   const rosy=pink.mul(.9).add(b.z.mul(middle).mul(.5)).add(c.y.mul(.5)).mul(vec3(.17,.02,-.09))
   const chisel=b.yw.mul(vec2(1.05,.8)).mul(middle).add(a.zw.mul(.5).mul(fine)).mul(dressed.mul(.8).add(.2))
-  return {paint:vec3(1).add(rosy).mul(spar).mul(cloud).mul(mica.mul(-.66).add(1)),lean:chisel.add(c.zw.mul(.12).mul(dressed)),rough:mica.mul(-.3).add(mix(.55,.84,dressed))}
+  return {paint:vec3(1).add(rosy).mul(spar).mul(cloud).mul(mica.mul(-.66).add(1)),lean:chisel.add(c.zw.mul(.12).mul(dressed)),rough:mica.mul(-.3).add(dressed.mul(.29).add(.55))}
 }
 
 /** Lime plaster: sand under the float, the long sweeps of the trowel, and hairline cracks where it has settled. */
