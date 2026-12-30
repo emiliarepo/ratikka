@@ -64,3 +64,13 @@ test('a house that shares a wall is drawn upright and keeps what its neighbour d
     assert.deepEqual([...upper.renderTri.slice(i*9,i*9+9)],[...upper.tri.slice(source*9,source*9+9)])
   assert.equal(stand({...house,tri:flat([A,B,C],[A,C,D]),renderTri:undefined,renderSource:undefined},0,0).tri.length,18)
 })
+
+test('an upright half of a front that stands in the wrong plane follows onto the foot',()=>{
+  // The foot runs from (0,0) to (60,-1.8), but the eaves stop at one end 1.8 m before it.
+  const foot:P=[L,0,-180],near:P=[L,H,0],survey=flat([A,near,D],[A,foot,near])
+  assert.ok(slant(survey).area>0)
+  const wall=upright(survey)
+  assert.equal(slant(wall).area,0)
+  assert.deepEqual(open(wall),open(survey))
+  for(const f of corners(wall))for(const [x,y,z] of f)assert.ok(y===H||Math.abs(z+x*180/L)<=1)
+})

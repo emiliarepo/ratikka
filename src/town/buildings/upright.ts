@@ -137,6 +137,10 @@ export function upright<A extends Int16Array|Int32Array>(tri:A,cut:ReadonlySet<n
       const a=normals[i],b=normals[o]
       if(todo.has(o)&&!known.has(o)&&a.x*b.x+a.z*b.z>.9){known.add(o);group.push(o)}
     }
+    // An upright face beyond a slanted seam may stand in the wrong plane itself. It can only follow, and then all of its foot stays.
+    const followers=new Set<number>()
+    for(const i of group)for(const [p,q] of sides(all[i]))if(Math.abs(p[1]-q[1])>100&&Math.hypot(p[0]-q[0],p[2]-q[2])>200)
+      for(const o of beside(p,q))if(!known.has(o)&&!cut.has(o)&&Math.abs(normals[o].y)<UPRIGHT)followers.add(o)
     const fronts:Front[]=[]
     for(const i of group)for(const [p,q] of sides(all[i])){
       for(const o of beside(p,q)){
@@ -151,7 +155,7 @@ export function upright<A extends Int16Array|Int32Array>(tri:A,cut:ReadonlySet<n
     let best:{gain:number;front:Front;set:Set<number>}|undefined
     for(const front of fronts){
       const off=(v:Vertex)=>v[0]*front.x+v[2]*front.z-front.d
-      const set=new Set(group.filter(i=>{
+      const set=new Set([...group,...followers].filter(i=>{
         const low=Math.min(...all[i].map(v=>v[1]))
         return toward(front,normals[i])>.94&&all[i].every(v=>Math.abs(off(v))<=(v[1]<low+100&&low<ground?FOOT:EAVES))
       }))
@@ -166,7 +170,10 @@ export function upright<A extends Int16Array|Int32Array>(tri:A,cut:ReadonlySet<n
           !beside(p,q).some(o=>set.has(o))))set.delete(i)
       }
       let gain=0
-      for(const i of set)gain+=normals[i].area*Math.abs(normals[i].y)
+      for(const i of set)if(followers.has(i)){
+        // What already stands in the front has nothing to follow.
+        if(all[i].every(v=>Math.abs(off(v))<=FLAT))set.delete(i)
+      }else gain+=normals[i].area*Math.abs(normals[i].y)
       if(gain>(best?.gain??0)+1e-6)best={gain,front,set}
     }
     todo.delete(seed)
