@@ -1,5 +1,5 @@
 import type {Object3D} from 'three'
-import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cos,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
@@ -63,12 +63,31 @@ export const satOn=()=>Fn(()=>{
   return vec3(one.add(rubbed.mul(.1)).sub(sat.mul(cracks.mul(.3).add(.07))),one.sub(rubbed.mul(.45)).add(sat.mul(.5)),rubbed.mul(.3).add(sat.mul(.42)))
 })()
 
-/** What shoes carry in, by the weather: X is water that lies on the floor, Y the salt at its edge, Z slush and W sand. `door` is how far away
+/** The soles of whoever came in, 1 in a print. They walk along the aisle, and turn on the way out of a door. */
+const prints=(door:F)=>Fn(()=>{
+  const at=p.xz.div(vec2(.23,.36)).add(whose).toVar(),cell=floor(at).toVar(),own=speck(cell).toVar(),lot=speck(cell.add(57)).toVar()
+  const turn=lot.sub(.5).mul(1.1).add(one.sub(smoothstep(.5,.9,door)).mul(1.4)).toVar(),c=cos(turn).toVar(),s=sin(turn).toVar()
+  const from=fract(at).sub(.5).mul(vec2(.23,.36)).sub(vec2(lot.sub(.5).mul(.05),own.sub(.5).mul(.07))).toVar()
+  const u=from.x.mul(c).sub(from.y.mul(s)).toVar(),v=from.x.mul(s).add(from.y.mul(c)).toVar()
+  const oval=(middle:number,wide:number,long:number)=>one.sub(smoothstep(.93,1.02,length(vec2(u.div(wide),v.sub(middle).div(long)))))
+  const sole=max(oval(-.045,.043,.078),oval(.083,.033,.04)),dried=smoothstep(.27,.33,grain(p.xz.mul(vec2(43,37)))),bars=smoothstep(.14,.24,abs(fract(v.div(.0135)).sub(.5))).mul(.55).add(.45)
+  return sole.mul(dried).mul(bars).mul(step(.5,own))
+})()
+/** Rain that shoes have spread over the floor, from 0 to 1: a thin film, all over at the doors and along the middle of the aisle further in, where
+ * everybody walks. The next soles press it away, and it stands in the grooves of the door step. */
+export const trodden=(door:F)=>Fn(()=>{
+  const at=p.xz,aside=abs(p.x),entry=exp(door.mul(door).mul(-1.15)).toVar(),lane=smoothstep(.2,.6,aside).oneMinus().mul(exp(door.mul(-.17)))
+  const worn=smoothstep(.3,.58,grain(at.mul(vec2(3.7,1.5)).add(whose)).mul(.62).add(grain(at.mul(vec2(9.1,5.3)).add(whose)).mul(.38)))
+  const film=max(entry,lane).mul(worn.mul(.78).add(.22)).mul(prints(door).mul(-.6).add(1)).toVar()
+  const groove=smoothstep(.12,.3,abs(fract(aside.div(.016)).sub(.5))).oneMinus().mul(smoothstep(.9,.93,aside)).mul(smoothstep(.55,.75,door).oneMinus()).mul(one.sub(smoothstep(.003,.009,pixel)))
+  return max(film,groove).mul(smoothstep(.35,1,surfaceWater)).mul(one.sub(lying))
+})()
+/** What shoes carry in, by the weather: X is the water of melted snow, Y the salt at its edge, Z slush and W sand. `door` is how far away
  * the middle of a door is. */
 export const carriedIn=(door:F)=>Fn(()=>{
   const at=p.xz,way=door.mul(1.35),reach=exp(way.mul(way).negate()).mul(smoothstep(-.1,.75,abs(p.x)).mul(.65).add(.35)).toVar()
   const shape=grain(at.mul(vec2(4.7,3.9)).add(whose)).mul(.6).add(grain(at.mul(vec2(13,11))).mul(.3)).add(grain(at.mul(41)).mul(.1)).toVar()
-  const wet=max(lying,smoothstep(.35,1,surfaceWater).mul(.75)).mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
+  const wet=lying.mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
   const water=smoothstep(edge,edge.add(.045),shape).mul(step(.02,wet))
   const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
   // Slush falls off the shoes in crumbs, and half of it has melted.

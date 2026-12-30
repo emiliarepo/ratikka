@@ -7,6 +7,7 @@ import {pair} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {particles} from '../particles.js'
 import type {Over} from '../showers.js'
+import {storm} from '../storm.js'
 import type {Sky} from '../weather.js'
 import {airDrift} from './air.js'
 
@@ -33,8 +34,8 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
       If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
         const veil=shape.z.equal(1),drag=select(veil,.75,1.7).toVar(),slowed=exp(age.mul(drag).negate()).toVar()
         const p=born.xyz.add(motion.xyz.mul(one.sub(slowed)).div(drag)).toVar()
-        // Mist sinks as slowly as it spreads.
-        p.y.subAssign(age.mul(age).mul(.035))
+        // Mist off a street is coarse and settles within seconds.
+        p.y.subAssign(age.mul(age).mul(.12))
         p.xz.addAssign(airDrift.mul(TAKES))
         own.assign(fract(born.w.mul(5.3).add(motion.x.mul(7.31)).add(motion.y.mul(31.7))))
         spent.assign(f)
@@ -49,7 +50,8 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         at.assign(corner.xy.mul(2))
         mv.xy.addAssign(along.mul(corner.y).mul(drawn).add(vec2(along.y.negate(),along.x).mul(corner.x)).mul(size))
         // It comes at once and thins as it spreads. Right before the eye it would only be a flash of grey.
-        thick.assign(shape.w.mul(smoothstep(0,.07,f)).mul(one.sub(f)).mul(one.sub(f.mul(.55))).mul(smoothstep(1,5,ahead)).mul(u.night.mul(.4).oneMinus()))
+        // A cloudburst beats most of it down again.
+        thick.assign(shape.w.mul(smoothstep(0,.07,f)).mul(one.sub(f)).mul(one.sub(f.mul(.55))).mul(smoothstep(1,5,ahead)).mul(u.night.mul(.4).oneMinus()).mul(storm.pour.mul(.88).oneMinus()))
         const sight=normalize(p.sub(cameraPosition)).toVar(),sky=mix(u.skyMid,u.horizon,.45)
         // The open sky lights it from above, and the street below is dark.
         light.assign(sky.mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))

@@ -34,6 +34,10 @@ CARS = {
 PLACES = {'window': (0, 0), 'glass': (.2, 0), 'seats': (0, -.1), 'aisle': (0, -.12), 'wall': (.9, -.3), 'roof': (.25, .45)}
 # Where an eye stands in the first body of a tram: metres from its nose, from the middle and above the rail, the turn from the way ahead, the tip and the field of view.
 STANDS = {'cab': (8.35, 0, 1.72, 0, -.07, 62), 'length': (2.35, 0, 1.72, 3.1416, -.09, 62), 'bench': (6.3, -.35, 1.5, -1.15, -.16, 62), 'map': (7.4, -.55, 1.6, -1.5, .32, 62), 'rider': (6.1, -.5, 1.5, 3.49, -.05, 66), 'floor': (7.15, .1, 1.5, -.5, -.95, 62)}
+# Other cars have their doors, seats and floors in other places.
+OWN_STANDS = {'x34': {'cab': (8.5, 0, 1.95, 0, -.07, 62), 'length': (4.1, 0, 1.95, 3.1416, -.1, 62), 'rider': (4.1, -.35, 1.9, 3.4, -.09, 66), 'floor': (6.6, 0, 1.6, -.5, -.95, 62)},
+    # From the last seats, high above the rails, over the whole tram to its cab.
+    'valmet': {'length': (24.3, .2, 2.5, 0, -.13, 62), 'cab': (9.3, .2, 2.5, 0, -.12, 62), 'rider': (22.4, .22, 2.25, .3, -.12, 66), 'floor': (6.2, .2, 2.3, -.35, -.95, 62)}}
 
 TAKE = """async ([v,quality])=>{
   const a=player,s=a.stage,g=a.game,b=a.subway
@@ -59,6 +63,8 @@ TAKE = """async ([v,quality])=>{
     draw=()=>b.frame(performance.now(),0,{})
     seen={stock:j.stockFor(j.train),s:j.train.s}
   }else{
+    // Or the last view would hold the eye, and with it the streets, at its own place.
+    s.lens.operator=undefined
     await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.stands?'aisle':'saloon',stock:v.stock??undefined,number:v.number})
     g.seat=v.place==='seats'?v.across:v.seat
     if(g.seat>=g.interior.seats.length)throw Error('No such seat')
@@ -73,7 +79,7 @@ TAKE = """async ([v,quality])=>{
         lens.frame(fov)
         return true
       }}
-    }else s.lens.operator=undefined
+    }
     const seat=g.interior.seats[g.seat]
     s.lens.yaw=v.place==='glass'?0:v.place==='seats'?Math.sign(seat.x)*seat.facing:yaw
     s.lens.pitch=pitch
@@ -106,7 +112,7 @@ def view(text):
     hour, *rest = sky.split(',') if sky else ['13']
     more = dict(weather='clear', season='autumn') | dict(zip(('weather', 'season'), rest))
     return text.replace('@', '-').replace(',', '-'), CARS[vehicle] | more | dict(
-        hour=float(hour), place=place, turn=PLACES.get(place, (0, 0)), fixed=STANDS.get(place), stands=place not in ('window', 'glass', 'seats'), station='Kulosaari', ride=34)
+        hour=float(hour), place=place, turn=PLACES.get(place, (0, 0)), fixed=OWN_STANDS.get(vehicle, {}).get(place) or STANDS.get(place), stands=place not in ('window', 'glass', 'seats'), station='Kulosaari', ride=34)
 
 
 def main():

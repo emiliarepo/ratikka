@@ -44,9 +44,9 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
   }
   /** Round lumps, one or none to a square: XY is how they slope, and Z how high they stand in metres. */
   const rolled=(p:V2)=>{
-    const q=p.div(.53).toVar(),cell=floor(q).toVar(),own=still(cell.add(.5).mul(vec2(1,-1)).div(256)).toVar(),wide=own.z.mul(own.z).mul(.11).add(.06).toVar()
+    const q=p.div(.53).toVar(),cell=floor(q).toVar(),own=still(cell.add(.5).mul(vec2(1,-1)).div(256)).toVar(),wide=own.z.mul(own.z).mul(.09).add(.11).toVar()
     const off=q.sub(cell).sub(.5).sub(own.xy.sub(.5).mul(.45)).mul(.53).div(wide).toVar(),inside=max(0,one.sub(dot(off,off))).toVar(),there=step(.62,own.w)
-    return vec3(off.mul(inside).mul(-3),inside.mul(inside).mul(wide).mul(.75)).mul(there)
+    return vec3(off.mul(inside).mul(-1.8),inside.mul(inside).mul(wide).mul(.45)).mul(there)
   }
   const positionNode=Fn(()=>{
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
@@ -66,7 +66,7 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     }
     const here=spot(along,across).toVar(),up=normalize(cross(spot(along,across.add(.1)).sub(here).xyz,spot(along.add(.045),across).sub(here).xyz)).toVar()
     normalLocal.assign(mix(up.mul(sign(up.y)),vec3(0,1,0),.12))
-    const lump=rolled(here.xz).z.mul(smoothstep(-1.75,-1.4,across)).mul(smoothstep(1.9,2.25,across).oneMinus()).mul(min(1,mix(from.w,to.w,along).mul(8))).mul(away.oneMinus()).toVar()
+    const lump=rolled(here.xz).z.mul(smoothstep(-1.75,-1.4,across)).mul(smoothstep(1.9,2.25,across).oneMinus()).mul(min(1,mix(from.w,to.w,along).mul(8))).mul(smoothstep(.01,.07,here.w)).mul(away.oneMinus()).toVar()
     at.assign(here.xyz.add(vec3(0,lump,0)))
     lie.assign(vec4(here.w.add(lump),across,away,here.w.add(lump).add(smoothstep(KERB-.06,KERB+.03,across).mul(STEP))))
     return at

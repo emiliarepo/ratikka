@@ -7,17 +7,31 @@ function below(p:Vertex,h:number):Point{
   return [p[0],p[1]-h,p[2]]
 }
 
+/** The upper edges on the left and the right of a lined tunnel, or nothing for a plain bridge. */
+function liningOf(d:unknown){
+  if(!record(d)||d.lining===undefined)return
+  if(!rows(d.lining,rim)||d.lining.length!==2||
+     d.lining[0].length<2||d.lining[0].length!==d.lining[1].length){
+    throw new Error('Bad passage lining')
+  }
+  return {d,left:d.lining[0],right:d.lining[1]}
+}
+/** How high the roof of these tunnels is above the rails, about. */
+const ROOM=6.6
+/** The middle of the way through every lined tunnel. */
+export const linedTunnels=(paths:unknown)=>crossingRows(paths).flatMap(row=>{
+  const lining=liningOf(row)
+  return lining?[lining.left.map((p,i)=>below(lerp3(p,lining.right[i],.5),ROOM))]:[]
+})
+
 // Luminaires use an unlit material. The baked gradient avoids adding a
 // per-pixel light to every scene material for each fixture in the bore.
 export function addPassageLights(root:Object3D,paths:unknown){
-  const lining=paint(),lamp=new MeshBasicMaterial({vertexColors:true})
-  for(const d of crossingRows(paths)){
-    if(!record(d)||d.lining===undefined)continue
-    if(!rows(d.lining,rim)||d.lining.length!==2||
-       d.lining[0].length<2||d.lining[0].length!==d.lining[1].length){
-      throw new Error('Bad passage lining')
-    }
-    const [left,right]=d.lining
+  const shade=paint(),lamp=new MeshBasicMaterial({vertexColors:true})
+  for(const row of crossingRows(paths)){
+    const lining=liningOf(row)
+    if(!lining)continue
+    const {d,left,right}=lining
     // At Huopalahti the roof steps down over the stop. The tile band stays
     // 90 cm above the platform (17.27 m), even under the lower ceiling.
     const band=(p:Vertex):Point=>d.way==='w1302561872'?[p[0],18.17,p[2]]:below(p,5.88)
@@ -52,7 +66,7 @@ export function addPassageLights(root:Object3D,paths:unknown){
           shell.beam(band(p),band(q),.12,.18,0x28655f)
       }
     }
-    shell.add(root,lining,'Tunnel lining')
+    shell.add(root,shade,'Tunnel lining')
     lamps.add(root,lamp,'Tunnel lights')
   }
 }

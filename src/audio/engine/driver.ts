@@ -5,7 +5,7 @@ const SHIFT=[24,80] as const,SIGH=[150,480] as const
 /** Seconds that the seat stays quiet after it has creaked. */
 const REST=7
 /** Loudness in dB of a sleeve, a creak of the seat, its air spring and a breath, and how much more of that breath one hears when everything else is quiet, at the ears of whoever has them. */
-const CLOTH=69,SEAT=55,CUSHION=62,BREATH=50,HUSH=15
+const CLOTH=57,SEAT=55,CUSHION=62,BREATH=50,HUSH=15
 
 /** Whoever drives wears a jacket, sits on a sprung seat and breathes. All of it is soft, and only a tram that waits at night lets one hear the breath. */
 export class Driver{
@@ -30,8 +30,8 @@ export class Driver{
   /** How hard the last jolts were, for one gets used to them. */
   private used=.12
   constructor(private readonly rate:number,private readonly noise:Noise){
-    this.sleeve=new Band(rate,3100,.6)
-    this.folds=new Band(rate,1300,.9)
+    this.sleeve=new Band(rate,2300,.6)
+    this.folds=new Band(rate,950,.8)
     this.throat=new Band(rate,620,1.3)
     this.nose=new Band(rate,2300,1)
     this.seat=new Modes(rate,4)
@@ -76,7 +76,8 @@ export class Driver{
     }
     this.left-=dt
     const was=this.rub,goal=this.left>0?this.wanted*(.55+.45*this.crumple.step(dt)):0
-    this.rub+=(goal-was)*ease(dt,.03)
+    // Cloth slides and never starts at once.
+    this.rub+=(goal-was)*ease(dt,goal>was?.09:.14)
     if(this.rub>1e-3||was>1e-3){
       const loud=db(CLOTH)*2,slope=(this.rub-was)/BLOCK
       let e=was

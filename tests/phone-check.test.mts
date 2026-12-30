@@ -73,14 +73,14 @@ test('pace and table',()=>{
 })
 
 /** A phone that is only a script: it answers as Safari would, and `strike` can take its page away. */
-async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void;trace(line:string):void})=>void){
+async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void;trace(line:string):void;detour(looks:number):void})=>void){
   let state:Look={here:true,url:'',graphics:'webgpu',loading:false,problem:'',menu:true,riding:false,map:false,saved:true,view:'',size:'',builds:[],held:[],waits:[],rate:'1×',errors:[],gaps:[16,17],now:null,past:[]}
-  let mark='',pages=0,gone=false
+  let mark='',pages=0,gone=false,between=0
   const page=()=>{
     state={...state,problem:'',menu:true,riding:false,map:false,rate:'1×',past:state.now?[state.now,...state.past]:[],now:report('page '+ ++pages,'open',['0.1 page opened'])}
     mark=''
   }
-  const phone={die:page,trace(line:string){state.now?.steps.push(line)},hangUp(){gone=true},fail(why:string){state.problem=why}}
+  const phone={die:page,trace(line:string){state.now?.steps.push(line)},hangUp(){gone=true},fail(why:string){state.problem=why},detour(looks:number){between=looks}}
   const press:Record<string,()=>void>={
     '#journeys [data-do="trip"]'(){Object.assign(state,{map:true})},
     '[data-do="launch"][data-mode="ride"]'(){Object.assign(state,{menu:false,map:false,riding:true})},
@@ -108,6 +108,11 @@ async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(
       strike(args[0],phone)
       return true
     }
+    if(between){
+      if(!--between)page()
+      if(code.includes("'passing'"))return false
+    }
+    if(code.includes("'passing'"))return true
     if(code.includes('lay('))return null
     if(code.includes('clock('))return null
     if(code.includes('timing('))return timed(20,10)
@@ -163,6 +168,15 @@ test('a ride goes on after the page was killed, and says when',async()=>{
     assert.equal(readdirSync(out).length,steps.length,'a picture of every step')
     assert.deepEqual(steps[0].lines,['0.1 page opened'])
     assert.equal(steps[2].lines.length,0,'each line of the log comes once')
+  }finally{stop();rmSync(out,{recursive:true,force:true})}
+})
+
+test('a reload that goes by way of another page is not a page that failed',async()=>{
+  const out=mkdtempSync(join(tmpdir(),'phone-'))
+  const {session,stop}=await pretend((what,phone)=>{if(what.startsWith('/refresh'))phone.detour(3)})
+  try{
+    const {rows,failed}=await compare(session,['https://a','https://b'],1,out,{settle:0,ride:0,wait:5})
+    assert.deepEqual([rows.map(row=>row.length),failed],[[1,1],[]])
   }finally{stop();rmSync(out,{recursive:true,force:true})}
 })
 

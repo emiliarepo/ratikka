@@ -17,6 +17,7 @@ import {clearsSnow} from '../../life/winter/plough.js'
 import {createEvents} from './events.js'
 import {Happenings} from './happenings.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
+import {createThunderEars,type ThunderMoment} from './thunder.js'
 import {createRush,type Hull} from './rush.js'
 import {createOverhead} from './overhead.js'
 import {bend,createRoofs,shade,Survey,type Spot} from './survey.js'
@@ -65,6 +66,8 @@ export interface Hearing {
   train?:PassingSound
   /** Only in a night of rockets: its plan, and seconds after midnight. */
   night?:Pick<MidnightMoment,'plan'|'t'>
+  /** Only while a thunderstorm is on: its plan, and seconds since it began. */
+  thunder?:Pick<ThunderMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
 interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean
@@ -95,6 +98,8 @@ const HULLS:Partial<Record<string,readonly [half:number,wide:number,big:number]>
 const POURS=2.4,DRIPS=.12
 /** Metres from one foot to the next. */
 const STRIDE=.72
+/** Half the length of a tram and of the width of its floor, in metres, how far its passengers are heard through open doors, and their number among the crowds. */
+const HALF=12,ON=1.3,THROUGH=30,ABOARD=7e7
 /** Metres within which a crossing ticks, and a bird that takes off is heard. */
 const TICKS=17,WINGS=32
 /** How hard a bird beats its wings next to a pigeon, and how often in a second they are drawn to. */
@@ -164,7 +169,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   }
   const rush=createRush(city.ground.tiles,happenings.add,stands,city.layers?.bridges)
   const trams=createTrams(bed,put),events=createEvents(put,survey)
-  let midnight:ReturnType<typeof createMidnightEars>|undefined
+  let midnight:ReturnType<typeof createMidnightEars>|undefined,claps:ReturnType<typeof createThunderEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
 
   /** How rough the ground is where somebody rolls, looked up a few times in a second. */
@@ -225,7 +230,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(a.speed>.3&&d<FEET&&feet<PEOPLE){
         const sound=put('steps',a.id,a.x,a.y,a.z,false),row=remember(sound.id)
         feet++
-        sound.type=floor
+        const step=onStep(a)
+        sound.type=step?'wood':floor
         // Nobody walks in a wheelchair.
         if(a.aid!=='chair'&&lands(row,a,dt)){
           sound.foot=a.speed>2.2?1:0
@@ -297,6 +303,34 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.amount=crowd.share
     sound.seed=crowd.id*5
   }
+  /** Whether somebody stands on the floor of a tram with open doors, which sounds hollow. */
+  function onStep({x,z}:Spot){
+    for(const {route,s,doors,far} of cast)if(doors>.3&&far<40){
+      const p=route.pose(s),along=(x-p.x)*p.tx+(z-p.z)*p.tz,near=route.pose(s+along)
+      if(Math.abs(along)<HALF&&Math.abs((x-near.x)*near.tz-(z-near.z)*near.tx)<ON)return true
+    }
+    return false
+  }
+  /** Those who sit in a tram are heard through its open doors, and softly behind whoever drives it. */
+  function riders({view,density}:Hearing){
+    const many=Math.min(1,.15+density*.7)
+    if(view==='cab'){
+      const sound=put('crowd',ABOARD,eye.x-ahead.x*3.5+right.x*.8,eye.y-.2,eye.z-ahead.z*3.5+right.z*.8,false)
+      sound.indoor=true
+      sound.gain=.2
+      sound.cut=900
+      sound.amount=.5*many
+      sound.seed=9
+      return
+    }
+    const tram=view==='saloon'?undefined:cast.find(({doors,far,speed})=>doors>.05&&far<THROUGH&&Math.abs(speed)<.1)
+    if(!tram)return
+    const {x,y,z,tx,tz}=tram.route.pose(tram.s),along=Math.max(-HALF,Math.min(HALF,(eye.x-x)*tx+(eye.z-z)*tz)),at=tram.route.pose(tram.s+along)
+    const sound=put('crowd',ABOARD+1,at.x,y+1.9,at.z,false)
+    sound.gain=.8*tram.doors
+    sound.amount=many
+    sound.seed=4
+  }
   const waiting:Walker[]=[],crowd={x:Infinity,y:0,z:0,share:0,id:0}
   /** Crossings tick slowly while their lamp is red and fast while it is green, softer at night. */
   function crossings({hour}:Hearing){
@@ -342,8 +376,10 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(inside&&!aboard)enclose(sound,own?FLOOR:shell)
     }
   }
-  function nature({season,watery,water,weather,fall}:Hearing){
-    nearest(life.wildlife.visible,WILD,ANIMALS,animals)
+  function nature({season,watery,water,weather,fall,thunder}:Hearing){
+    // Before a thunderstorm no bird sings.
+    if(thunder&&thunder.plan.hushed(thunder.t,eye.x,eye.z))animals.length=0
+    else nearest(life.wildlife.visible,WILD,ANIMALS,animals)
     for(const {seed,species,x,y,z} of animals){
       const call=calls[species]
       if(!call)continue
@@ -438,7 +474,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         if(dist<170**2&&entry.uid!==(game.walking?undefined:game.controlled??'own'))
           cast.push({uid:entry.uid,stock,wheels:body.springs.car.spec,route:body.route,s:entry.s,speed:entry.speed,doors:entry.doors,flip:entry.flip,far:Math.sqrt(dist)})
       cast.sort((a,b)=>a.far-b.far)
-      trams(cast,view,dt)
+      trams(cast,view,dt,eye)
+      if(!deep)riders(now)
       if(!deep){
         traffic(now)
         people(now)
@@ -474,6 +511,9 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(now.night&&!deep&&!hall)rockets=(midnight??=createMidnightEars({put,roofs,routes})).listen({...now.night,eye,ahead,dt,trams:game.mode==='drive'?game.traffic.filter(({uid})=>uid!==game.controlled&&uid!==game.displaced):game.traffic,
         driven:game.mode==='ride'?game.controlled??undefined:undefined,rang:game.lastBellTime})
       else midnight?.rest()
+      // It is heard under a roof as well.
+      if(now.thunder&&!deep)rockets??=(claps??=createThunderEars(roofs)).listen({...now.thunder,eye,ahead,dt})
+      else claps?.rest()
       happenings.pass(dt)
       if(inside)for(const sound of placed)if(!sound.indoor){
         enclose(sound,shell)

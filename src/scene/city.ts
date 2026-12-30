@@ -15,14 +15,14 @@ import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
-import {createRata} from '../stations/rail/index.js'
+import {createRata,trainTunnels} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
 import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
-import {addPassageLights} from '../town/places/jokeri/passages.js'
+import {addPassageLights,linedTunnels} from '../town/places/jokeri/passages.js'
 import {addKansi} from '../town/ground/decks/index.js'
 import {createHalli,hallContact,halliSteps} from '../town/landmarks/halli/index.js'
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
@@ -73,6 +73,7 @@ import {StreetChanges,streetLights} from './street.js'
 import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
+import {underRoof} from '../core/tunnel-sight.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -123,7 +124,7 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall;
+type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
   walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
@@ -299,6 +300,8 @@ export class CityView {
   replacements:ReturnType<typeof cityReplacements>
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
+  /** Whether an eye is in a tunnel or a station below the ground, on any track but the Metro. */
+  roofed:ReturnType<typeof underRoof>
   redi?:ReturnType<typeof createRedi>
   tripla?:ReturnType<typeof createTripla>
   readonly scenery:readonly StationScenery[]
@@ -374,6 +377,7 @@ export class CityView {
     this.piers=base.piers
     this.ground=base.ground
     this.rata=base.rata
+    this.roofed=underRoof([...trainTunnels(paths),...linedTunnels(paths)])
     this.replacements=base.replacements
     this.eastAtlas=base.east?metro:undefined
     this.east=base.east
@@ -1071,7 +1075,7 @@ export class CityView {
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
-    blowing(ctx.time??0,ctx.wind??.5,ctx.squall)
+    blowing(ctx.time??0,ctx.wind??.5,ctx.squall,ctx.towards)
     this.flora.update(ctx)
     this.bridges.update(ctx,camera)
     if(cover!=='bore')this.crossings.update(p)

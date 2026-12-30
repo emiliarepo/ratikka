@@ -1,4 +1,4 @@
-import {diffuseColor,dot,float,normalWorldGeometry,positionWorld,vec3} from 'three/tsl'
+import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
 import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
@@ -10,6 +10,7 @@ import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
+import {straight} from '../render/gpu/lit.js'
 import {LAMPS,LIT,passengersIn,sunOnPeople,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
@@ -214,6 +215,8 @@ export class Fleet{
   private glow=Infinity
   /** Light of the ceiling lamps on the people below them, for an eye in the street. */
   private readonly above=number(0)
+  /** How brightly the lamps of the room around the eye shine back from its walls and its floor. */
+  private readonly within=number(0)
   get player(){
     if(!this.current)throw Error('Missing player tram')
     return this.current
@@ -241,10 +244,17 @@ export class Fleet{
       // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
       const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
       light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
+      light.directDiffuse.mulAssign(straight)
       if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(.85))
       // From the street at night the saloon is several times as bright as to a rider. Its lamps then light people from above, as they
       // light the seats. In even light from all sides, pale faces and coats would burn out.
       if(sharp)light.directDiffuse.addAssign(diffuseColor.rgb.mul(LAMPS).mul(underLamps(normalWorldGeometry.y.mul(.75).add(.25).max(0),float(1.2))).mul(this.above))
+      // The ceiling already lights the riders. Only the grazing reflection
+      // along dark coats and hair comes from the walls of the saloon.
+      if(sharp){
+        const edge=dot(normalView,positionViewDirection).abs().oneMinus().pow(3)
+        light.directDiffuse.addAssign(LAMPS.mul(edge.mul(.03)).mul(this.within))
+      }
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
@@ -365,6 +375,7 @@ export class Fleet{
       this.carriages.group.visible=true
       const glow=Number.isFinite(this.glow)?this.glow:1,{even,above}=onRiders(glow)
       this.above.value=above
+      this.within.value=ctx.night*Math.max(0,1-above/LIT)
       this.carriages.setLamps(lampLevel(ctx.night)*even)
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],

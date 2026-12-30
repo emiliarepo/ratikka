@@ -1,3 +1,4 @@
+import {galeAt,type Storm} from '../core/storm.js'
 import {movers} from '../life/winter/movers.js'
 import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
@@ -24,14 +25,15 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import type {Hold} from '../render/hold.js'
-import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {createSwinging,type Hung} from '../town/streets/swing.js'
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
@@ -69,6 +71,8 @@ const pore=lampLit(),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
+/** The lamps over the streets around the eye. */
+export const swingingLamps=()=>createSwinging(hangingLamp,pore,lamp)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
@@ -323,7 +327,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   }else shade.add(root,contact,'contact shade')
   yield
   const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
-  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
+  // Close by they swing in the wind, and one draw has them all.
+  const hung:Hung[]|undefined=initialLevel.detail===2&&level===0&&tile.lamps?[]:undefined
+  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans,hung)
+  root.userData.hung=hung
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)
   leonkatu(tile,level,root,props,paint)
@@ -689,6 +696,7 @@ export class Neighbours{
       focus,
       forward:fwd,
       season:ctx.season??'summer',
+      gale:ctx.storm&&galeAt(ctx.storm,focus),
       detail:this.detail,
       mobile:this.mobile,
       fronts:this.shops?.fronts,

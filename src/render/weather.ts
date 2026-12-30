@@ -6,6 +6,7 @@ import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
 import {colour,number,pair,triple} from './gpu/nodes.js'
 import {MIRRORS,copyEye} from './depth.js'
+import type {Hollow} from './gpu/cut-map.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
@@ -17,9 +18,11 @@ import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
 import {createClouds,type Clouds} from './clouds.js'
+import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
+import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky,snowCaps} from './gpu/lit.js'
+import {openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
@@ -60,8 +63,12 @@ export interface SkyTime {
   wind?:number
   /** The front of a storm that is on its way over the city. */
   squall?:Squall
+  /** The way that the wind blows, where it is not the usual one. */
+  towards?:readonly [east:number,south:number]
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
+  /** A thunderstorm, while there is one. */
+  storm?:StormNow
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
   /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
@@ -76,6 +83,8 @@ const pi=Math.PI
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
+/** How much of the light of the evening the lamps give under the darkest cloud. */
+const NIGHTFALL=.5
 /** What is left of the light of a clear sky in a picture without an eye. Blue least held back, so it gains colour. */
 const HELD=new T.Color().setRGB(.62,.79,.98)
 
@@ -140,6 +149,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   streetSky:{value:local},
   /** Every cloud, and the shadow it throws. A level without a `sky` and WebGL have none. */
   clouds:{value:undefined as Clouds|undefined},
+  /** The thunderstorm along a view, close by and from its small picture, where there are such clouds. */
+  storm:{value:undefined as {close:StormSky;kept:StormSky}|undefined},
+  /** How far warm ground smokes. */
+  steam:number(),
   /** The sky and its clouds along a mirrored ray, where there are such clouds. */
   mirrored:{value:undefined as ((ray:Node<'vec3'>)=>Node<'vec3'>)|undefined},
   sunDir:triple(0,1,0),
@@ -193,7 +206,8 @@ export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
 
-export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
+/** `seaMask` is the text of the openings in the sea, and `hollows` are those that a level sea looks up. */
+export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:readonly Hollow[]=[]){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
@@ -215,7 +229,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
-  const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined,sky=createDome(u,u.grains.value)
+  const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined
+  const towers=clouds&&webGPU(renderer)?createTowers():undefined,gale=clouds&&towers?createStormSky(u,clouds.shape,towers.look,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale,towers):undefined
+  if(gale&&all)u.storm.value={close:gale,kept:all.look}
+  const sky=createDome(u,u.grains.value)
+  if(all)sky.material.addEventListener('dispose',()=>{all.dispose();towers?.dispose()})
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
@@ -223,7 +241,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -281,7 +299,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -300,7 +318,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
+    const gloom=storm?.gloom??0
+    u.steam.value=storm?.steam??0
+    all?.update()
+    const key=[Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{mist}=look
@@ -324,7 +345,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // keep the lamp curve, so they get no brighter.
       const sundown=smooth((-sunVec.x-.35)/.3)
       const dusk=(1-smooth((h-.18)/.26))*mix(smooth((h+.105)/.14),smooth((h+.15)/.125),sundown)*mix(.22,1,west)
-      const night=u.night.value=1-smooth((h+.16)/.27)
+      // Under a thunderstorm the lamps come on in the middle of the day.
+      const night=u.night.value=Math.max(1-smooth((h+.16)/.27),NIGHTFALL*gloom)
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
@@ -353,6 +375,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         air.cloudShade.lerp(air.top,lid)
         air.cloudLight.lerp(air.away,lid)
       }
+      // Kilometres of cloud leave a tenth of the day, and of that mostly what is blue and green.
+      if(gloom)for(const part of [air.top,air.mid,air.away,air.near,air.cloudLight,air.cloudShade,air.belt])part.multiply(color(0xffffff).setRGB(1-.83*gloom,1-.785*gloom,1-.76*gloom))
       // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
@@ -517,7 +541,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
         if(clouds){
-          closeSky(u,fill,h)
+          closeSky(u,fill,h,1-.785*gloom)
         }else{
           u.horizon.value.multiplyScalar(1+.98*shade)
           u.sunside.value.multiplyScalar(1+.98*shade)
@@ -552,6 +576,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // distance scattering to the continuous fog shared by all surfaces.
       if(lighting?.post)u.air.value=mix(u.air.value*(1-.97*visibility),wet.street,washed)
       streetAir=u.air.value
+      if(gloom){
+        fill.intensity*=1-.74*gloom
+        fill.color.lerp(color(0xa9c4c4),.55*gloom)
+        sun.intensity*=1-.9*gloom
+      }
       const indoors=Math.max(below,platform*night)
       // An eye used to the lamps of a room does not close for the day outside. Dim what gets in of that instead.
       const dim=mix(1,metered(light),clearDay*strength*roof)
@@ -578,6 +607,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Without the light pass, the shaders of a phone apply the curve themselves.
       exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
+    straight.value=1-(lighting?.tunnel??0)
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)

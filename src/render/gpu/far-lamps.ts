@@ -2,6 +2,7 @@ import {DataTexture,DataUtils,HalfFloatType,LinearFilter,LinearMipmapLinearFilte
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Pane} from './panes.js'
+import type {Shape} from './street-pool.js'
 import {number,pair} from './nodes.js'
 
 type F=Node<'float'>
@@ -23,11 +24,9 @@ const HEIGHT=.525
 export const DEEP=[17,24] as const
 /** How far a lamp shines in the coarse map, in texels. */
 const SPREAD=2.6
-const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 
+type Span=(reach:number)=>number
 export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number,pane?:Pane]
-/** Light over level ground, for a lamp at a height and a distance along the ground. */
-type Shape=(high:number,far:number,reach:number)=>number
 
 /** The light of many street lamps, added up on the ground. A texel holds red, green and blue, and red times the height
  * of the lamps, so that every step of the mipmap still knows how high its lamps hang. */
@@ -43,8 +42,8 @@ export class LampMap {
   private readonly node:TextureNode
   private readonly row:number
   readonly half:number
-  /** `least` is the least reach of a lamp, for a map with large texels. */
-  constructor(private readonly texel:number,private readonly shape:Shape,private readonly least=0,upper?:LampMap){
+  /** `span` is how far the light of a lamp goes, for its reach. */
+  constructor(private readonly texel:number,private readonly shape:Shape,private readonly span:Span=reach=>reach,upper?:LampMap){
     // Stack the two scales in one texture. Both fade to zero before
     // the seam, even at mip level two (four texels per sample).
     const size=ACROSS*ACROSS*4,start=upper?size:0
@@ -68,7 +67,7 @@ export class LampMap {
   }
   /** `tint` is what the single lamps of this device multiply their colour by. */
   add([x,y,z,reach,watt,red,green,blue]:Street,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
-    const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=Math.max(reach,this.least)/texel
+    const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=this.span(reach)/texel
     const j0=Math.max(0,Math.ceil(v-wide)),j1=Math.min(ACROSS-1,Math.floor(v+wide))
     const i0=Math.max(0,Math.ceil(u-wide)),i1=Math.min(ACROSS-1,Math.floor(u+wide))
     if(j0>j1||i0>i1)return
@@ -117,9 +116,10 @@ export class FarLamps {
   /** The streets around the eye, `texel` metres to a texel, and those out to the horizon, 16 m to a texel. */
   readonly near:LampMap
   readonly wide:LampMap
-  constructor(shape:Shape,texel=4){
-    this.near=new LampMap(texel,shape)
-    this.wide=new LampMap(16,broad(shape),16*SPREAD,this.near)
+  /** `wall` is how much of the light on the road beside it a wall gets, for how far pools have flowed together. */
+  constructor(shape:Shape,texel=4,span:Span=reach=>reach,private readonly stronger=STRONGER,private readonly wall:(lines:F)=>F|number=()=>.8){
+    this.near=new LampMap(texel,shape,span)
+    this.wide=new LampMap(16,broad(shape,span),reach=>Math.max(span(reach),16*SPREAD),this.near)
   }
   /** Light that reaches `p` on a surface that faces `n`, `away` metres from the eye. `share` is how far the single lamps have faded there. */
   shine(p:V3,n:V3,away:F,share:F,use:(light:V3)=>void){
@@ -137,27 +137,20 @@ export class FarLamps {
         })
         // Roofs stay dark above the lamps, and walls a little higher.
         const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
-        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,STRONGER,lines))).mul(mix(.8,1,flat)))
+        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(this.wall(lines),1,flat)))
       })
     })
   }
 }
 /** As much light in all, but spread over a few texels of the coarse map. */
-function broad(shape:Shape):Shape {
+function broad(shape:Shape,span:Span):Shape {
   const wide=16*SPREAD,soft=(d:number)=>Math.max(0,1-d*d/(wide*wide))**2
   const all=(light:(d:number)=>number,reach:number)=>{let n=0;for(let d=.5;d<reach;d++)n+=light(d)*d;return n}
   const spread=all(soft,wide),known=new Map<number,number>()
   return (high,far)=>{
     const reach=high/HEIGHT
     let share=known.get(reach)
-    if(share===undefined)known.set(reach,share=all(d=>shape(high,d,reach),reach)/spread)
+    if(share===undefined)known.set(reach,share=all(d=>shape(high,d,reach),span(reach))/spread)
     return share*soft(far)
   }
-}
-/** The light of a lamp over level ground, for `FarLamps`. The numbers are those of `Lamplight`. */
-export const over=(power:number,head:number,even:number):Shape=>(high,far,reach)=>{
-  const d=high*high+far*far,left=1-d/(reach*reach)
-  if(left<=0)return 0
-  const up=high/Math.sqrt(d)
-  return left*left*(smooth(-.2,.52,up)*.9+.1)*even/(d+head)*power*up
 }

@@ -87,6 +87,36 @@ def test_a_house_the_client_knows_stays_published(monkeypatch):
     assert stage.same_shell(old | {'id': 'plain', 'sompa': {}}, new, [])
 
 
+def house(name, tilt=0):
+    """A house of 20 by 20 m whose west wall leans in by `tilt` centimetres."""
+    corners = [(0, 0), (2000, 0), (2000, 2000), (0, 2000)]
+    walls = []
+    for (a, b), (c, d) in zip(corners, corners[1:]+corners[:1]):
+        top = [(x+tilt*(x == 0), 1500, z) for x, z in ((a, b), (c, d))]
+        walls += [[(a, 0, b), (c, 0, d), top[1]], [(a, 0, b), top[1], top[0]]]
+    return dict(id=name, base=0, mesh=True, rings=[[[[0, 0], [20, 0], [20, 20], [0, 20]]]],
+                tri=b64encode(np.array(walls, '<i2').tobytes()).decode())
+
+
+def test_a_door_nearby_does_not_bring_leaning_walls_back(monkeypatch):
+    beside = [(21, 10)]
+    assert not stage.same_shell(house('b1', 90), house('b1'), beside)
+    # Neither a new lean nor walls that stood before change what is published.
+    assert stage.same_shell(house('b1'), house('b1', 90), beside)
+    monkeypatch.setattr(stage.house_feet, 'named', lambda: {'b1'})
+    monkeypatch.setattr(stage, 'admitted', lambda name, tri: False)
+    assert stage.same_shell(house('b1', 90), house('b1'), [])
+    monkeypatch.setattr(stage, 'admitted', lambda name, tri: tri == house('b1')['tri'])
+    assert not stage.same_shell(house('b1', 90), house('b1'), beside)
+
+
+def test_a_kept_tile_takes_only_the_houses_that_were_put_upright():
+    published = dict(buildings=[house('b1', 90), house('b2'), house('b3', 90)])
+    fresh = dict(buildings=[house('b1'), house('b2', 90), house('b4')])
+    assert stage.refresh_houses(published, fresh) == {'b1'}
+    assert published['buildings'] == [house('b1'), house('b2'), house('b3', 90)]
+
+
 def test_the_newest_folder_wins_and_the_first_city_has_everything(tmp_path):
     for folder, names in (('coast', ['paths.rc']), ('rail', ['paths.rc', 'tiles.rc']), ('ring', ['paths.rc', 'tiles.rc', 'map.rc'])):
         (tmp_path/folder).mkdir()

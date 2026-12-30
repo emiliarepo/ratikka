@@ -3,6 +3,7 @@ import {perches} from './roost.js'
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
 import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
 import {trackIndex, type Line} from './tracks.js'
+import {isBird} from './models.js'
 import {settle, stepAnimal, type Animal, type WildlifeThreat} from './motion.js'
 import {maxVisible, wildlifeRenderer} from './renderer.js'
 
@@ -19,7 +20,11 @@ export interface WildlifeFrame {
   mobile: boolean
   fronts?: unknown
   threats: readonly WildlifeThreat[]
+  /** The way that a storm blows, while one is over the street. Whoever has wings leaves before it. */
+  gale?: {x: number; z: number}
 }
+/** Seconds in which the birds of a street leave one after another, and after which one is out of sight. */
+const LEAVE = 5, AWAY = 11
 
 export function createWildlife(city: Ground, lines: readonly Line[]) {
   const ground: Habitat & Pick<Ground, 'tiles'> = {
@@ -66,6 +71,19 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
         const dx = a.x - focus.x, dz = a.z - focus.z, dy = a.y - focus.y
         a.d2 = dx * dx + dy * dy + dz * dz
         if (a.d2 > range * range) continue
+        const {gale} = frame
+        if (!gale || a.swimming || !isBird(a.species)) a.left = undefined
+        else {
+          const t = (a.left = (a.left ?? -LEAVE * (a.seed * 7.31 % 1)) + dt)
+          if (t > AWAY) continue
+          if (t > 0) {
+            // Up against the wind first, and then away with it.
+            const run = t * t * .9 - 2 * t * Math.exp(-t), side = Math.sin(a.seed * 40) * t * 1.6, up = t * 2.1 * Math.min(1, t)
+            visible.push({...a, x: a.x + gale.x * run - gale.z * side, y: a.y + up, z: a.z + gale.z * run + gale.x * side, yaw: Math.atan2(gale.x * (run > 0 ? 1 : -1), gale.z * (run > 0 ? 1 : -1)),
+              spread: Math.min(1, t * 5), pitch: -.2, roll: Math.sin(t * 1.7 + a.seed * 9) * .3, phase: a.phase + t * 5})
+            continue
+          }
+        }
         if (dt > 0) stepAnimal(ground, a, dt, frame.threats, list)
         const along = dx * forward.x + dz * forward.z
         if (along < -10 && a.d2 > 144) continue

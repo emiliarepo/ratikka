@@ -9,7 +9,9 @@ import {steady} from '../../render/gpu/nodes.js'
 import {clearedSnow} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {lampLit} from '../../render/lamplight.js'
+import type {Light} from '../../render/gpu/lit.js'
 import {localSurface} from '../ground/spatial.js'
+import {layStones,streetWay} from '../ground/stones.js'
 
 /** Ground of setts, by the numbers of the compiler. */
 const SETTS=new Set([11,13,17,20,22])
@@ -26,6 +28,7 @@ const worn=Fn(()=>{
   const raw=attribute<'vec3'>('color','vec3'),stony=raw.z.lessThan(raw.x.mul(.4)).toVar()
   // White paint has .845 of its red as blue. As a lower bound that also mends corners between marked and unmarked, and leaves zinc its blue.
   const paint=vec3(raw.xy,raw.z.max(raw.x.mul(.845))).toVar()
+  const way=old?streetWay():null
   leans.assign(vec3(0).xy)
   const reach=distance(cameraPosition,positionWorld)
   if(!initialLevel.compact){
@@ -46,11 +49,23 @@ const worn=Fn(()=>{
     }
     If(stony,()=>{
       // Paint does not reach the joints, and wheels rub it off the highest stones first.
-      const {seen,slope}=setts(p,x,y),deep=smoothstep(.12,.5,seen.w).oneMinus()
-      leans.assign(slope)
+      let height:Node<'float'>,deep:Node<'float'>
+      if(way){
+        way.find(place)
+        const laid=layStones({way,p:place,x:px,y:py,speck:rub,patina:rub,water,snow:lying})
+        height=laid.height
+        deep=laid.joint
+        leans.assign(laid.lean)
+        bare.assign(laid.colour)
+      }else{
+        const {seen,slope}=setts(p,x,y)
+        height=seen.w
+        deep=smoothstep(.12,.5,height).oneMinus()
+        leans.assign(slope)
+        bare.assign(seen.rgb.mul(.20/MEAN).mul(mix(1.12,.36,deep)))
+      }
       joint.assign(deep)
-      bare.assign(seen.rgb.mul(.20/MEAN).mul(mix(1.12,.36,deep)))
-      kept.assign(deep.mul(.9).oneMinus().mul(smoothstep(.62,.82,rub.add(seen.w.mul(.12))).mul(.55).oneMinus()))
+      kept.assign(deep.mul(.9).oneMinus().mul(smoothstep(.62,.82,rub.add(height.mul(.12))).mul(.55).oneMinus()))
     }).Else(()=>{
       const worn=rub.add(grit.w.sub(.5).mul(.3))
       if(initialLevel.passes===3){
@@ -67,7 +82,11 @@ const worn=Fn(()=>{
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))
       paint.assign(mix(paint,mix(vec3(...SNOW),lie.tone,.85).mul(grit.w.mul(.12).add(.86)),cover))
       leans.mulAssign(cover.mul(.9).oneMinus())
-      if(cleared)water.mulAssign(cover.oneMinus())
+      if(cleared){
+        water.mulAssign(cover.oneMinus())
+        // Studs, salt and brown slush leave little of its white.
+        paint.mulAssign(mix(vec3(1),vec3(.74,.71,.66).mul(grit.w.mul(.4).add(.8)),lying.mul(cover.oneMinus())))
+      }
     })
   })
   if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(old?.4:.26)).add(1))
@@ -81,7 +100,9 @@ const leaning=Fn(()=>{
 
 /** Lines, zebras and arrows on the ground. */
 export function roadPaint(){
-  const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  // `wetMarking` knows the houses that a wet line mirrors. The sky of the material on top of it would turn every line white.
+  const single=initialLevel.passes===3?({indirectSpecular}:Light)=>{indirectSpecular.mulAssign(water.oneMinus())}:undefined
+  const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1},single)
   Object.assign(material,{colorNode:worn,normalNode:leaning,vertexColors:false})
   if(!initialLevel.compact){
     material.roughnessNode=mix(.72,wear.mul(-.23).add(.37),water)

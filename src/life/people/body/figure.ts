@@ -149,6 +149,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   }
   // Slack collects under one sleeve, where the shirt meets the waist
   // and above the hem. Taper each fold out before it reaches a seam.
+  const adultTee=!!gather&&look.age>=18&&look.top==='tee'
   const jersey=!!gather&&look.top==='tee'&&!tucked
   const drapeAt=(a:number,y:number,shadow=false)=>{
     if(y<=cut.hem||y>=.326)return 0
@@ -190,6 +191,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // Keep a small rise where the clavicle ends above the armhole.
       p[1]-=(.012*side-.006*bump(Math.abs(p[0]),.143,.029))*rise
       p[0]*=1-(.075+.22*Math.max(0,girth-1))*side*rise
+    }
+    if(adultTee&&y>.19&&y<.413){
+      // Two shallow folds fan out from the front of the armhole.
+      // Let them fade into the chest before the centre of the shirt.
+      const x=Math.abs(p[0]),front=Math.max(0,Math.cos(a))
+      const pull=bump(x,.104,.062)*bump(y,.301,.091)*front
+      const u=y-.32-.47*(x-.122)
+      p[2]-=pull*(.008*bump(u,0,.022)-.006*bump(u,-.033,.021)+.005*bump(u,-.061,.016))
     }
     // What is tucked in lies flat under the waistband, and a jacket lies flat under a vest.
     const flat=tucked?ease((y-.05)/.1):look.vest||look.top==='uniform'?.35:1
@@ -233,6 +242,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     // In the hollow a roll blocks part of the sky even when the sun
     // is in front of it. The ridge keeps its original dye.
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
+    if(adultTee&&y>.38){
+      const x=Math.abs(Math.sin(a)),front=Math.max(0,Math.cos(a))
+      return shade(dye,fold-front*x*(.22*bump(y,.414+.031*x,.013)+.19*bump(y,.47,.018)))
+    }
     if(jersey){
       const hollow=drapeAt(a,y,true),pale=ease((dye[1]-.23)/.25)
       return shade(dye,fold*(1-hollow*(.6+.2*pale)))
@@ -293,7 +306,17 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const crease=cloth?(.005*bump(t,.32,.05)*Math.max(0,-Math.cos(a))+.005*bump(t,.49,.048))*Math.sin(139*t+2*Math.cos(a))
       +.004*Math.sin(4*a+11*t)*bump(t,cut.sleeve,.08):0
     const rim=short?ease(t/cut.sleeve)*((rolled?.006:.001)*bump(t,cut.sleeve-.013,.012)):0
-    const x=Math.sin(a)*(r+crease+rim),z=-Math.cos(a)*(d+crease+rim)+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
+    let x=Math.sin(a)*(r+crease+rim),z=-Math.cos(a)*(d+crease+rim)+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
+    if(adultTee&&!cloth){
+      // The upper arm thickens front to back. At the elbow the
+      // tendon narrows in front while the tip projects behind.
+      const front=Math.cos(a),tip=bump(t,UPPER,.018)
+      const muscle=bump(t,.212,.04),forearm=bump(t,.374,.061)
+      x+=Math.sin(a)*(.005*muscle-.004*bump(t,.275,.032)+.003*tip+.006*forearm-.002*bump(t,.485,.053))
+      z-=front*(.008*muscle+.006*forearm)+.003*muscle
+      z+=tip*(front>0?.002*front:-.008*front)
+      x+=side*.003*forearm
+    }
     const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side
     return [side*joints+c*x+q*slant,TORSO+SHOULDER+q*x-c*slant,z]
   }
@@ -303,7 +326,19 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side,v=1-u
     const a=v*v*(1+2*u),b=u*v*v,d=u*u*(1+2*v),e=-u*u*v
     const lead=(gather?.092:.13)*over+.02,fall=(gather?.117:.15)*over+.05
-    return [a*from[0]+b*side*lead+d*to[0]+e*q*fall,a*from[1]-b*lead*(.32+.7*(1-over))+d*to[1]-e*c*fall,a*from[2]+d*to[2]]
+    const p:[number,number,number]=[
+      a*from[0]+b*side*lead+d*to[0]+e*q*fall,
+      a*from[1]-b*lead*(.32+.7*(1-over))+d*to[1]-e*c*fall,
+      a*from[2]+d*to[2],
+    ]
+    if(adultTee){
+      // Carry the cap of the deltoid round the front and back of
+      // the shoulder, fading to the arm before the sleeve ends.
+      const arc=Math.sin(u*Math.PI)
+      p[1]+=.002*arc*over
+      p[2]+=.009*arc*Math.sin(2*Math.PI*k/count)*side
+    }
+    return p
   }
   function sleeve(side:number,ring:readonly number[]){
     const count=ring.length,list=[...domes[detail],...armRows[detail]].filter(t=>t<cut.sleeve-.02)
@@ -323,11 +358,23 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         const cuff=near&&!furry?bump(t,cut.sleeve-.013,.006):0
         const under=near&&!furry?(.5-.5*Math.cos(bend))*bump(t,.15,.23):0
         const puff=near&&cut.quilt?.145*Math.sin(t*70):0
-        return clay.vertex(t<ARM?dome(side,k,count,t/ARM,holes[k],loose):arm(side,k,count,t,loose),shade(colour,1-.3*pinch-.32*cuff-.32*under+puff),armSkin(side,t),limp*sleeveFolds(t))
+        const seam=adultTee?.075*bump(t,.019,.018)+.1*bump(t,.132,.03)*Math.cos(bend)**2:0
+        return clay.vertex(t<ARM?dome(side,k,count,t/ARM,holes[k],loose):arm(side,k,count,t,loose),shade(colour,1-.3*pinch-.32*cuff-.32*under+puff-seam),armSkin(side,t),limp*sleeveFolds(t))
       }),last=rings[rings.length-1]
       if(look.pattern!=='plain'||look.top==='work')clay.sheet([last.map(i=>clay.dye(i,colour)),next],true)
       else clay.sheet([last,next],true)
       rings.push(next)
+    }
+    if(adultTee){
+      // The torso and sleeve share the armhole, but the large panels
+      // pull its normals towards the chest. Let the same rounded arc
+      // carry the light through the first few rings of the sleeve.
+      for(let j=0;j<4;j++)rings[j].forEach((v,k)=>{
+        const a=k*2*Math.PI/count,y=Math.cos(a),front=side*Math.sin(a)
+        const up=Math.max(0,y),dome=up*up
+        const share=(1-ease(j/4))*ease((y+.86)/.45)
+        clay.comb(v,[side*(.35+.09*j),dome*.91+.08,front],.82*share)
+      })
     }
     const hem=rings[rings.length-1]
     if(!short){
@@ -404,6 +451,35 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // The strip above the binding belongs to the neck. Its slope
       // towards the opening must not catch overhead light like a shelf.
       if(!near||quality!=='portrait')collar([bind(.94,.014,skin),ring(.507,.61,shade(skin,.82),-.011)])
+      else if(adultTee)clay.of('skin',()=>{
+        // Join the collar to the throat in a single surface. The two
+        // muscles run down from behind the ears to the notch at the front.
+        const width=lerp(.054,.044,look.form)*lerp(1,girth,.6)
+        const edge=bind(.94,.014,shade(skin,.77))
+        // The throat has half as many points around it as the binding.
+        const angles=cols.filter((_,i)=>i%2===0)
+        const rows=[.477,.492,.511,.535,.566,.619].map(h=>{
+          const row=angles.map((a,i)=>{
+            const side=Math.sin(a),front=Math.cos(a),nose=Math.max(0,front)
+            const [x0,y0,z0]=clay.place(edge[2*i])
+            const y=h<.535?lerp(y0-TORSO,.535,(h-.465)/.07):h
+            const back=ease((.563-y)/.066)*(1-.54*front)
+            const tendon=bump(Math.abs(side),.31+.64*ease((y-.491)/.065),.22)*nose
+            const pit=bump(side,0,.24)*nose*bump(y,.479,.017)
+            const r=width*(1-.07*bump(y,.519,.03)-.22*ease((y-.54)/.08))
+            const t=Math.min(1,(h-.465)/.07)**.7
+            const x=lerp(x0,r*side*(1+.058*back),t)
+            const z=lerp(z0,-r*front-.031,t)+.008*back*Math.max(0,-front)
+            const p:XYZ=[x,TORSO+y,z-.004*tendon-.002*front+.004*pit]
+            const tone=.87-.14*ease((y-.51)/.058)+.11*tendon-.36*pit
+            const v=clay.vertex(p,shade(skin,tone),joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+            return clay.comb(v,[side,0,-front],ease((.54-y)/.026)*ease(front))
+          })
+          return cols.map((_,i)=>row[Math.floor(i/2)])
+        })
+        edge.forEach((v,i)=>clay.comb(v,[Math.sin(cols[i]),0,-Math.cos(cols[i])],ease(Math.cos(cols[i]))))
+        collar([edge,...rows])
+      })
       else clay.of('skin',()=>{
         const rows=[bind(.94,.014,shade(skin,gather?.81:.9)),ring(.507,.61,shade(skin,.86),-.011)]
         for(const row of rows)row.forEach((v,i)=>clay.comb(v,[Math.sin(cols[i]),gather?0:.06,-Math.cos(cols[i])]))
@@ -886,8 +962,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   // Cotton twill that was dyed blue is denim, also when it is black by now.
   clay.of(furry?'cloth':look.bottom==='jeans'||look.bottom==='shorts'&&look.bottomInk%2?'denim':skirt&&look.scarf!==undefined?'wool':'cloth',legs)
   clay.of(!furry&&stuffOf[look.top]||'cloth',top)
-  if(!suit)clay.of('skin',neck)
-  else buildRuff(clay,suit,detail,surface,TORSO,!furry)
+  if(suit)buildRuff(clay,suit,detail,surface,TORSO,!furry)
+  else if(!adultTee)clay.of('skin',neck)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))
   if(suit)buildSuitHead(clay,suit,(seated?1.02:1.12)*look.head*lerp(1,look.height,.35),detail)
   else if(!omit.head)clay.of('skin',()=>buildHead(clay,look,detail,spare,near&&quality==='portrait'))

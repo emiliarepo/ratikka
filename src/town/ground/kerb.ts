@@ -1,5 +1,6 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,max,min,mix,normalize,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {GREY,RED,SAWN} from './stones.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -45,7 +46,7 @@ export interface Kerb {
 }
 /** Granite of the street. `lot` and `tone`, from 0 to 1, tell one stone from the next, and `crystals` and `clouds` are noise 3 mm and 1 cm wide. */
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
-  mix(vec3(.19,.183,.174),vec3(.228,.19,.167),lot).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
+  mix(vec3(...GREY),vec3(...RED),lot).mul(SAWN).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
@@ -121,9 +122,10 @@ export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,
     const wall=mix(granite.mul(.86),vec3(.085,.074,.062),splash.mul(.72).max(rubbed.mul(.62)))
     colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.72).add(1)))
     lean.assign(way.mul(-7))
-    // The sun has to come over the stone to reach the street beside it.
+    // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the map knows the way to the
+    // kerb, so it fades out before that.
     const reached=away.add(dot(way,sun.xz).mul(HEIGHT).div(max(sun.y,.06)))
-    shade.assign(share(reached).mul(share(away).oneMinus()))
+    shade.assign(share(reached).mul(share(away).oneMinus()).mul(smoothstep(-KNOWN,-.3,away)))
     for(const part of [stone,face,shade])part.mulAssign(flush.oneMinus())
   })
   return {away,stone,face,shade,colour,lean,flush}

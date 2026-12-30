@@ -1,6 +1,7 @@
 import {Batch,xyz,type Ink,type LinePose} from '../../../render/mesh.js'
 import {JOINT,railFinish,railHead} from '../groove/index.js'
 import {finite,list} from '../../../core/rc.js'
+import {initialLevel} from '../../../render/levels.js'
 import {complete,type Work} from '../../../core/works.js'
 import type {BufferGeometry,Material,Mesh} from 'three'
 
@@ -24,8 +25,8 @@ export function packedRail(value:unknown):value is PackedRail{
   return true
 }
 
-/** Branches without a line are dull, and only a few trams a day polish them. The blades lie in the way of all. */
-const BRANCH=.3,BLADE=.7
+/** Hardly a tram takes a branch without a line, so it is brown all over. The blades lie in the way of all. */
+const BRANCH=.05,BLADE=.7
 
 // The first three fields are also sufficient to read an older city.
 function frame(points:readonly RailSample[],i:number,side:number):RailFrame{
@@ -48,11 +49,11 @@ function head(m:Batch,a:RailFrame,b:RailFrame,side:number,from:number,to:number,
   const {inner,outer,top,head}=JOINT
   if(a.wing||b.wing){
     band(()=>outer,p=>outer+.078*p.wing,top,0x403936)
-    band(p=>outer+.008*p.wing,p=>outer+.048*p.wing,head,0x5b544c)
+    band(p=>outer+.008*p.wing,p=>outer+.048*p.wing,head,initialLevel.compact?0x5b544c:0x463a31)
   }
   if(a.check||b.check){
     band(p=>inner-.095*p.check,()=>inner,top,0x393434)
-    band(p=>inner-.086*p.check,p=>inner-.046*p.check,head,0x6d675e)
+    band(p=>inner-.086*p.check,p=>inner-.046*p.check,head,initialLevel.compact?0x6d675e:0x4f4238)
   }
 }
 
