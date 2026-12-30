@@ -373,8 +373,8 @@ test('a lane arriving across a tile edge clears only its own level, including sh
 
 /** What one tells apart from across a street: an estate with a taxi light is still that estate, and three whites are one. */
 const looksLike=(x:number,z:number,chance:number)=>{
-  const {sculpt,paint}=parkedLook(x,z,chance),{h,s,l}=new Color(paint).getHSL({h:0,s:0,l:0},SRGBColorSpace)
-  return `${sculpt===7?1:sculpt===5?3:sculpt} ${s>.25?h>.4&&h<.8?'blue':'red':l>.8?'white':l>.5?'silver':l>.33?'grey':l>.2?'dark':'black'}`
+  const {shape,paint}=parkedLook(x,z,chance),{h,s,l}=new Color(paint).getHSL({h:0,s:0,l:0},SRGBColorSpace)
+  return `${shape===5?3:shape} ${s>.25?h>.4&&h<.8?'blue':'red':l>.8?'white':l>.5?'silver':l>.33?'grey':l>.2?'dark':'black'}`
 }
 const chances=(n:number,seed=5)=>Array.from({length:n},()=>seed=Math.imul(seed^seed>>>13,0x5bd1e995)+0x6b43a9b5>>>0)
 

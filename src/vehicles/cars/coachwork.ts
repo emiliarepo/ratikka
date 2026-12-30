@@ -26,7 +26,7 @@ export interface Coachwork {
 // Four colours, five whites and seven shades from silver to charcoal.
 export const carColours=[0x18202b,0xd2d3cf,0x454954,0x620e12,0x235786,0xdcdbd4,0x184637,0xd8d8d4,
   0x8a7458,0x686f76,0xadb0b4,0xcfcec7,0x20344a,0x767d82,0x222428,0xd2d3cf]
-/** What drives on Finnish roads: grey, black and white, some dark blue, a red one now and then. */
+/** What stands and drives on Finnish roads: grey, black and white, some dark blue, a red one now and then. */
 const roadColours=[0x5b6065,0x17191b,0xd4d6d6,0x8b9093,0x1f3560,0x2b2e31,0xcfd0cd,0x74797c,0x111315,0xa4a8aa,0xd6d7d5,0x3a4148,0x6e1216,0x2a4a72,0x44484b,0xc6c8c8]
 /** The paint of a car, by chance. */
 export const colourOf=(chance:number)=>initialLevel.deep?roadColours[chance%roadColours.length]:carColours[chance%carColours.length]
@@ -60,13 +60,6 @@ export const carWheels=({axles,w,r}:Coachwork):Wheels=>({axles,x:w-.012,r,steel:
 /** Which body a car has, by chance. Hatchbacks and estates are common, with occasional taxis, tall vans and older saloons. */
 const common=[0,3,1,2,0,3,1,2,6,4,0,1,3,6,4,5]
 export const bodyOf=(chance:number)=>common[chance%common.length]
-
-/** The electric crossover stands on the floor of the tall one, so traffic and parking know only the one. */
-const ELECTRIC=7
-/** Which sculpted body stands for a shape. */
-export const sculptOf=(shape:number,chance:number)=>shape===1&&chance>>>6&1?ELECTRIC:shape
-/** The shape in traffic whose place a sculpted body fills. */
-export const shapeOf=(sculpt:number)=>sculpt===ELECTRIC?1:sculpt
 /** What one takes for the same from across a street: white, silver, light grey, dark grey, black, blue and red paint, and an estate with or without its taxi light. */
 const alike=[2,4,0,1,5,4,0,2,4,1,0,3,6,5,3,1],kin=(shape:number)=>shape===5?3:shape
 /** The region lies under a honeycomb, and each cell holds one of so many sets of looks. No look is in two sets. Cells with the same set are so far apart that
@@ -83,7 +76,7 @@ const looks=(()=>{
   return sets
 })()
 /** The body and the paint of a car that waits at a place in the world. `chance` picks one of the looks that belong there. */
-export function parkedLook(x:number,z:number,chance:number):{sculpt:number;paint:number}{
+export function parkedLook(x:number,z:number,chance:number):{shape:number;paint:number}{
   // Round to the middle of a cell, in steps along two sides of the honeycomb.
   const r=z/(CELL*.75),q=x/(CELL*Math.sqrt(3)/2)-r/2,s=-q-r
   let i=Math.round(q),k=Math.round(r)
@@ -91,8 +84,15 @@ export function parkedLook(x:number,z:number,chance:number):{sculpt:number;paint
   if(a>b&&a>c)i=-k-Math.round(s)
   else if(b>c)k=-i-Math.round(s)
   const set=looks[((i+17*k)%SETS+SETS)%SETS],[shape,paint]=set[chance%set.length]
-  return {sculpt:sculptOf(shape,chance>>>4),paint}
+  return {shape,paint}
 }
+
+/** The electric crossover stands on the floor of the tall one, so traffic and parking know only the one. */
+const ELECTRIC=7
+/** Which sculpted body stands for a shape. */
+export const sculptOf=(shape:number,chance:number)=>shape===1&&chance>>>6&1?ELECTRIC:shape
+/** The shape in traffic whose place a sculpted body fills. */
+export const shapeOf=(sculpt:number)=>sculpt===ELECTRIC?1:sculpt
 /** How the sculpted bodies stand: on wheels that fill their arches, close to the ends of the car. Traffic and parking keep the plain axles. */
 const stances:readonly Pick<Coachwork,'axles'|'r'>[]=[
   {axles:[-1.28,1.29],r:.33},
