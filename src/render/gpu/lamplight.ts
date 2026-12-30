@@ -24,9 +24,9 @@ const SIZES=FIRST+Math.ceil(ALL*2/WIDE)
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
-const POWER=2.8,STREAK=.36,OPEN=.35
+const POWER=2.8,STREAK=.36,OPEN=.8
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
-const BEAM=26
+const BEAM=80
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5
@@ -291,7 +291,7 @@ export class Lamplight {
                 const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.76,.985,aside).mul(level).mul(BEAM)))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.87,.992,aside).mul(level).mul(BEAM)))
                 near.assign(select(pane,3.5,8))
               })
               const oldShine=shine.toVar()
@@ -309,15 +309,18 @@ export class Lamplight {
           if(initialLevel.passes<3)return lamp(place,light)
           If(light.w.greaterThan(WINDOW),()=>{
             const delta=place.xyz.sub(p).toVar(),turn=light.w.sub(4+WINDOW).toVar(),reach=floor(place.w).div(16),pane=size()
-            const left=float(1).sub(gapTo(delta,turn,pane.x).div(reach.mul(reach))).toVar()
-            If(left.greaterThan(0).and(delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).lessThan(0)),()=>{
+            const gap=gapTo(delta,turn,pane.x).toVar(),left=float(1).sub(gap.div(reach.mul(reach))).toVar()
+            const before=delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).negate().toVar()
+            If(left.greaterThan(0).and(before.greaterThan(0)),()=>{
               const part=seen(delta,normalWorld,turn,pane.x,pane.y).toVar()
               // Leaves glow on both sides.
               if(seesThrough)part.assign(max(part,seen(delta,normalWorld.negate(),turn,pane.x,pane.y)))
               // An awning and the edge above the glass keep the light off the houses opposite.
               const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(max(dot(delta,delta),.0001)))).mul(.9).add(.1)
+              // The frame around the glass shades what lies right beside it.
+              const framed=smoothstep(0,.35,before.mul(inverseSqrt(max(gap,.0001))))
               const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
-              sum.addAssign(own.mul(light.rgb).mul(part.mul(pane.z).mul(left).mul(left).mul(down).div(Math.PI)))
+              sum.addAssign(own.mul(light.rgb).mul(part.mul(pane.z).mul(left).mul(left).mul(down).mul(framed).div(Math.PI)))
             })
           }).Else(()=>lamp(place,light))
         })

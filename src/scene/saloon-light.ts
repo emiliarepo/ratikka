@@ -8,7 +8,7 @@ import {isTrain} from '../vehicles/train-type.js'
 
 interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;length:number}[]}
 /** How brightly the windows shine, a shut door with its narrower glass, and an open one that shows the ceiling lamps. */
-const FACE=12,SHUT=.55,OPEN=1.8
+const FACE=9,SHUT=.6,OPEN=2.6
 /** Metres that this light reaches, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
 const REACH=10,WATT=1/(2.8*Math.PI)
 const at=new T.Vector3(),out=new T.Vector3()

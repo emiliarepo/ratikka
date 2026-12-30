@@ -46,7 +46,7 @@ export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],sha
   return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
 }
 /** How bright the face of a shop window is, for each watt and metre of its lamp. */
-const SHOP=1.5
+const SHOP=2.5
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
@@ -326,7 +326,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   }
 }
 /** How many times as strong street lamps are on Ultra, where each leaves a pool. */
-const POSTS=2
+const POSTS=2.5
 /** Concentrate street lighting under the post, leaving gaps between pools. */
 export const streetPool={reach:.71,power:1.68} as const
 /** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
