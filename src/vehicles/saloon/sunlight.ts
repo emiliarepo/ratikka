@@ -95,13 +95,14 @@ export const sunPatch=Fn(()=>{
   })
   return share
 })()
-/** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. */
-export const sunBeam=vec3(2.9,2.38,1.64).mul(sunPatch).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
+/** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. On
+ * Ultra a seat in the sun is several times as bright as one in the shade, as it is to a camera. */
+export const sunBeam=vec3(2.9,2.38,1.64).mul(initialLevel.passes===3?2.1:1).mul(sunPatch).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
 
 // The patches of the sun light up the room around them. Whatever lies beside a pane sees the most of the sky, above all from below.
 const upward=normalWorldGeometry.y.mul(faceDirection).clamp(0,1)
 const beside=smoothstep(plan.y.sub(.5),plan.y.sub(.06),abs(place.x)).mul(smoothstep(.95,1.35,place.y)).mul(upward.mul(.85).add(.22))
-const bounce=windowSun.mul(openSky).mul(.35).add(1).mul(beside.add(1))
+const bounce=windowSun.mul(openSky).mul(initialLevel.passes===3?.1:.35).add(1).mul(beside.add(1))
 /** A room sees the sky only through its windows, and past streets, walls and seats that take the blue out of it. */
 export const indoors=(indirect:V3)=>{
   const ink=max(diffuseColor.rgb,vec3(.001)),reach=indirect.div(ink).toVar()

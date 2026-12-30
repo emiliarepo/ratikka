@@ -187,10 +187,11 @@ export class Fleet{
     this.group=new T.Group()
     this.group.name='vaunut'
     this.carriages=createLife(undefined,light=>{
-      const side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun)
+      // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
+      const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
       light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
-      if(initialLevel.passes===3)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry))
-      light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).add(vec3(1.48,1.15,.73).mul(side)))
+      if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(1.4))
+      light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.3).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
