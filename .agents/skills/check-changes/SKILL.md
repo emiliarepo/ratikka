@@ -59,6 +59,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
+| A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
 | The shade of a clear day is violet, or sunlit paving, faces and white cloth share one flat white, as the film is tuned against the last build instead of a photograph | `tests/film.test.mts` puts setts, white paint, a face, cloth and a cloud through the eye and the film, and holds their tints and tones to those of photographs of Helsinki streets |
 | A bridge guard closed the way back to the south stair at Malmi | `tests/test_bridge_stairs.py` checks both ends of a guard against a station landing and keeps the guard on other levels. Walk back along both sides of the road in `tests/ring-ways.test.mts`. |
 | A street in the shade of a cloud is almost black, with white dashes along its wires, as something reads the city before the light pass has taken the sun away | `tests/bounce.test.mts` asks the eye for a street before and after that pass, and the wire on Ultra for its mark in every sample of a point. |
