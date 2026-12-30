@@ -39,7 +39,7 @@ function journey(weather:'clear'|'snow'='clear'){
     camera.updateMatrixWorld()
   }}
   const u={cloudPhase:uniform(12.5),night:uniform(0),sunBright:uniform(1),haze:uniform(0),sunlight:uniform(new Color()),skyMid:uniform(new Color())}
-  const stage={camera,lens,scene:new Scene(),sky:{u},relief:()=>4,routes:{'12-0':route},life:{blur:undefined},
+  const stage={camera,lens,scene:new Scene(),sky:{u},relief:()=>4,routes:{'12-0':route},life:{blur:undefined},midnight:{lots:{on:()=>false}},
     table:{routes:{'12-0':route},runs:{'12-0':[[],[],[],[],[],[],[]]},charts:{},at:()=>[]},
     level:levels[levels.length-1],ctx:{season:'autumn',weather,time:33,hour:16.5},city:{ground,prepare:async()=>{},overlook(){},raiseSkyline(){}},
     display:{domElement:new Canvas(),getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},

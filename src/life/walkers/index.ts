@@ -1,3 +1,5 @@
+import type {Midnight} from '../../core/midnight.js'
+import {createSkywatch} from '../people/skywatch.js'
 import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import type {Tile} from '../../town/ground/spatial.js'
 import type {Upright} from '../../town/ground/solids.js'
@@ -41,6 +43,7 @@ interface LoopActor extends Manner {local?:boolean;sniffUntil?:number;sniffSide?
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local(focus:Planar):readonly LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
+  midnight?:Midnight
   waitForBirds?:(p:Point)=>boolean
   season?:string;weather?:string
   roads?:Roads
@@ -438,6 +441,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   const chosen:Candidate[]=[],chosenPool:Candidate[]=[]
   const nearSample:Sample={x:0,z:0,cross:0},aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
+  const skywatch=createSkywatch()
   const lookers=new Map<number,boolean>()
   const places=localPlaces(ground,index.ways)
   /** Whether a house stands between the eye and a place. Two probes in a row, so that a wall or a pillar is not one. */
@@ -451,7 +455,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     }
     return false
   }
-  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,upright,windows=[],rush=false,beside}:Frame){
+  function update({season,weather,clock,midnight,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,upright,windows=[],rush=false,beside}:Frame){
+    const watching=skywatch.begin(midnight,clock)
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)||season!==worn
     const dt=reset?0:delta
@@ -656,7 +661,13 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const on=sampleInto(loop,s+sign*2.4,sign,nearSample),far=Math.hypot(on.x-origin.x,on.z-origin.z)||1
       const kerb=!origin.cross&&!!on.cross,straight=((on.x-origin.x)*dx+(on.z-origin.z)*dz)/far>.97
       const still=quick>1||a.aid==='chair'||origin.cross||on.cross?0:pause(id,clock)
-      const usual=tempo(id,clock)*(kerb?.66:1)*(1-still)
+      // Leave space for people coming out of the doors, including the
+      // companion a step behind and the one at the edge of the pavement.
+      const glance=watching&&away<MINDFUL**2&&!halt&&!hazard&&!still&&!origin.cross&&!ahead.cross&&!behind.cross&&!on.cross&&
+        !a.aid&&!dogOwner&&!a.errand?.routine&&companionPath.has(base.kind)&&
+        !rails.some(b=>Math.abs(b.y-base.y)<2.35&&Math.hypot(base.x-b.x,base.z-b.z)<b.half+4)?
+        skywatch.watch(id,base,path):undefined
+      const usual=glance?0:tempo(id,clock)*(kerb?.66:1)*(1-still)
       if(cut||!(clock<(a.settled??0))){
         a.settled=clock+.9+id%8*.05
         const wish=straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
@@ -691,7 +702,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // Nobody first appears where a tram is about to pass, such as at the start of a journey.
       if(!known&&conflict(groundPoint,0,0,rails,AHEAD))continue
       // Two who stop turn to each other, and one alone turns a little out of the way.
-      const {yaw,speed:walked}=moved(id,groundPoint,path,pace,still>.5?path-(a.errand?.friends?.8:.35*(id%3-1)):undefined)
+      const rest=glance?path+clamp(angle(path,facing(glance.target.x-groundPoint.x,glance.target.z-groundPoint.z))*.55,-.75,.75):
+        still>.5?path-(a.errand?.friends?.8:.35*(id%3-1)):undefined
+      const {yaw,speed:walked}=moved(id,groundPoint,path,pace,rest)
       // The wheels of a pram are about a metre ahead.
       let climb:number|undefined
       if(a.aid==='pram'){
@@ -714,6 +727,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
       if(origin.cross||ahead.cross)person.crossing=true
       if(kerb)person.kerb=true
+      if(glance)person.sky=glance
       if(still&&reads(id)&&!a.errand?.friends)person.reads=true
       if(!season)continue
       if(!a.errand){
@@ -756,7 +770,15 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             return ground.surface(p.x,p.z)
           }
           const good=(p:typeof foot)=>!p.blocked&&!p.missing&&Math.abs(p.y-was.y)<.3
-          foot=follow(along,side)
+          // A pair watching the sky need not shuffle back into formation.
+          // Let the companion brake where they are, if that place is clear.
+          const pause=glance&&walked<.25&&taken.fits&&dist(was,person)>.62**2&&dist(was,person)<1.8**2&&
+            companionPath.has(ground.surface(was.x,was.z).kind)&&
+            !conflict(was,0,0,bodies,1.6)&&!conflict(was,0,0,rails,AHEAD)
+          if(pause){
+            const p=keep(taken,was,was,direction,0,dt)
+            foot=ground.surface(p.x,p.z)
+          }else foot=follow(along,side)
           // Where a wall is in the way they fall in behind the other.
           if(!good(foot)){
             Object.assign(taken,{at:slots.length-1,until:clock+3})
@@ -774,10 +796,11 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             continue
           }
         }
-        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
+        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,glance?rest:still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
         submit(friend,foot,way.yaw,way.speed)
         const companion=people[fellow]
         if(!companion)continue
+        if(glance&&clock>glance.from+.32+n*.18)companion.sky=glance
         companion.leader=id
         companion.aid=undefined
         companion.rank=person.rank+.01

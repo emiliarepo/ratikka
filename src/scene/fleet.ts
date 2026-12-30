@@ -28,6 +28,7 @@ import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
 import {sectionPoint} from '../vehicles/valmet/spec.js'
 import {pathOf,Springs} from '../vehicles/springs.js'
+import type {Midnight} from '../core/midnight.js'
 import type {Trackbed} from '../core/trackbed.js'
 import type {Jolt} from '../core/suspension.js'
 import {createTram as restaurantCar} from '../vehicles/sparakoff/index.js'
@@ -41,6 +42,8 @@ interface Frame {
   season?:string
   metroRide?:boolean
   contactHeight?(p:Position):number
+  /** Only while rockets fly over the town. The riders get it with the rest of the frame. */
+  midnight?:Midnight
   /** Without it cars stand rigidly on the track. */
   ride?:Ride
 }

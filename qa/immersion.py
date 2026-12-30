@@ -45,6 +45,8 @@ SHOP = [110.9, 1.7, -264.3], [103.1, 5.7, -268.7], 62
 SETTS = [120, .6, -262], [94, 3, -210], 62
 ABOVE = [70, 48, -160], [175, 6, -300], 62
 QUAY = [3020, 5, -540], [2948, 13, -610], 52
+# Twenty seconds after it.
+MIDNIGHT = 20/3600
 SCENES = {
     'cab-noon': ride('cab', '12-0', 234, 13),
     'cab-long': ride('cab', '12-0', 1500, 9.5),
@@ -117,6 +119,12 @@ SCENES = {
     # The tram at a stop after rain, with its doors open: from the wet setts ahead of it, and from the platform.
     'hero-still': fly([97.1, 1.1, -241.5], [97.5, 7.6, -230.5], 50, 19.1, 'clear', 'autumn', at=294.8, open=True, wet=.75),
     'hero-doors': fly([100.6, 1.5, -235.2], [94, 7.6, -226], 52, 19.1, 'clear', 'autumn', at=294.8, open=True, wet=.75),
+    # The night when the whole town sends up rockets, from a street, a square, a seat and the bridge to the city.
+    'midnight-street': fly(*STREET, MIDNIGHT, season='winter', midnight=True),
+    'midnight-square': fly(*SQUARE, MIDNIGHT, season='winter', midnight=True),
+    'midnight-saloon': ride('saloon', '12-0', 245, MIDNIGHT, season='winter') | dict(midnight=True),
+    'midnight-cab': ride('cab', '12-0', 1500, MIDNIGHT, season='winter') | dict(midnight=True),
+    'midnight-bridge': ride('cab', '12-1', 3300, MIDNIGHT, season='winter') | dict(midnight=True),
     'menu': dict(menu=True, hour=13, weather='clear', season='summer'),
 }
 
@@ -127,6 +135,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
   s.resize()
   s.damp.before=()=>v.wet??0
+  // The night of rockets comes by lot. Here it is always on or off.
+  s.midnight&&(s.midnight.lots.on=()=>!!v.midnight)
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})

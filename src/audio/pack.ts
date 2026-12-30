@@ -1,6 +1,6 @@
 import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
-import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
@@ -8,9 +8,9 @@ import {machines} from './engine/tram.js'
 import {seeded,unit} from './voices.js'
 import type {Placed,Room,SoundFrame} from './frame.js'
 
-const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,road:wheels,bird:calls,steps:floors}
+const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:103,door:78}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98}
 /** How much of the street comes into a car, and up to which pitch, as its doors open. */
 export function shellOf(view:SoundFrame['view'],doors:number){
   const cab=view==='cab'
@@ -145,6 +145,17 @@ export class Packer{
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
     for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    const {rockets}=frame
+    if(rockets&&!muted){
+      packet[W.rockets]=rockets.busy
+      packet[W.yaw]=rockets.yaw
+      const count=packet[SHOT_AT]=step?Math.min(SHOTS,rockets.shots.length):0
+      for(let i=0;i<count;i++){
+        const o=SHOT_AT+1+i*SHOT,shot=rockets.shots[i]
+        for(const key of ['what','x','y','z','calibre','long','gain','cut','delay'] as const)packet[o+F[key]]=shot[key]
+        packet[o+F.kind]=fires.indexOf(shot.kind)
+      }
+    }
     this.handle(view==='cab'?placed.find(sound=>sound.machine===0&&!sound.other):undefined,step)
     this.place(placed)
     for(let i=0;i<this.voices;i++){
@@ -172,7 +183,7 @@ export class Packer{
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
       if(sound.foot!==undefined)this.event(FOOT,i,packet[o+S.type],sound.foot,.8+.4*this.random())
-      if(sound.ring)this.event(BIKE_BELL,i)
+      if(sound.ring)this.event(BIKE_BELL,i,packet[o+S.type])
     }
     packet[EVENT_AT]=this.count
     return packet
@@ -182,6 +193,7 @@ export class Packer{
     this.count=0
     this.event(bicycle?BIKE_BELL:TRAM_BELL,-1)
     this.packet[EVENT_AT]=1
+    this.packet[SHOT_AT]=0
     return this.packet
   }
 }
