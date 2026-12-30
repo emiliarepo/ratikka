@@ -42,7 +42,9 @@ function face(batch:Batch,a:LinePose,b:LinePose,from:number,to:number,[l,r,y,h]:
   batch.vertex(xyz(a,at('a',r),h-SET),{r:v,g:from,b:tag})
   batch.vertex(xyz(b,at('b',r),h-SET),{r:v,g:to,b:tag})
   batch.vertex(xyz(b,at('b',l),y-SET),{r:u,g:to,b:tag})
-  batch.i.push(i,i+1,i+2,i,i+2,i+3)
+  // A mirrored rail turns the other way round. Its faces have to look outwards all the same, or the sun takes them for a back.
+  if(at('a',1)>0!==wall)batch.i.push(i,i+1,i+2,i,i+2,i+3)
+  else batch.i.push(i,i+2,i+1,i,i+3,i+2)
 }
 
 export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, use=1){
