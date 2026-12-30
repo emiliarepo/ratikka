@@ -60,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -93,6 +93,9 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
   for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
   assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
+
+  const gathered=compile(new Pass('Bounce',steps.gather(34,9)))
+  assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,1,'each of the many taps reads one small picture once')
 })
 
 test('mist skips its 3D compute dispatch when scattering and low mist are both zero',async()=>{

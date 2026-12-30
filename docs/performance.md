@@ -109,6 +109,8 @@ A Metro ride does not see the streets until the train leaves the tunnel. `prepar
 
 Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
 
+**Reads that lie far apart want a small picture.** The light that surfaces hand to each other (`gather` in `src/render/optics/steps.ts`) takes 34 looks around every point, up to a third of the picture away and in another direction for each neighbour. In the whole picture of 2560 × 1440 nearly every look waited for memory: 8.3 ms on a rainy night. The same looks into a copy of a quarter of the width and height take 1.2 ms, and the copy 0.1 ms (30 December 2026). The metres in such a copy need full precision. At half precision they draw rings on the walls. The point that looks still takes its own place from the whole picture.
+
 ## When the graphics context is lost
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
