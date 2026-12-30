@@ -2,7 +2,7 @@ import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,fwidth,int,ivec2,floor,length,max,min,mix,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
-  referenceAttribute,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+  referenceAttribute,renderGroup,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning} from '../../../render/lit-windows.js'
@@ -79,7 +79,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
 
   const baked=attribute<'vec4'>('baked','vec4'),kind=int(baked.z.mul(255).add(.5))
-  const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4') as unknown as {element(i:Node<'int'>):V4}
+  const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
