@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {float,vec3} from 'three/tsl'
+import {float,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
-import {away,seen} from '../web/render/gpu/panes.js'
+import {away,lampWay,left,seen,thrown} from '../web/render/gpu/panes.js'
 import {MOVING,WINDOW} from '../web/render/gpu/lamplight.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {saloonLight} from '../web/scene/saloon-light.js'
 import {interior} from '../web/vehicles/stock.js'
+import {Solids} from '../web/town/ground/solids.js'
 
 type P=readonly [number,number,number]
 const share=(delta:P,normal:P,turn:number,wide:number,tall:number)=>valueOf(seen(vec3(...delta),vec3(...normal),float(turn),float(wide),float(tall)))[0]
@@ -40,6 +41,36 @@ test('the light of a long window fades from its nearest point',()=>{
   assert.ok(Math.abs(gap(7,-4)-25)<1e-6)
 })
 
+/** The patch on the ground `out` metres before a window that faces -z, `u` metres to the side of its middle. */
+function patch(u:number,out:number,[wide,tall,middle,parts]:readonly [number,number,number,number]){
+  const delta=vec3(-u,middle,out),turn=float(Math.PI),before=float(out)
+  return valueOf(thrown(delta,vec3(0,1,0),lampWay(delta,turn,float(tall),before),turn,float(wide),float(tall),float(parts),before))[0]
+}
+test('a door throws a patch with an edge, and windows throw panes with dark posts in between',()=>{
+  const door=[.65,.925,.925,1] as const,windows=[2.25,.6,1.4,3] as const
+  assert.ok(patch(0,.5,door)>8*patch(.95,.5,door),'the edge beside a door')
+  assert.ok(patch(0,.5,door)>3*patch(0,3,door)&&patch(0,3,door)>0,'it fades within a few metres')
+  assert.ok(patch(0,.3,windows)<.01,'the wall below a window keeps the ground beside the tram dark')
+  assert.ok(patch(0,1.2,windows)>2*patch(.98,1.2,windows),'a post')
+  const contrast=(out:number)=>patch(0,out,windows)/patch(.75*(1+out/4),out,windows)
+  assert.ok(contrast(1)>contrast(4),'further away the posts blur')
+})
+
+test('somebody in the light throws a shadow away from the tram and none towards it',()=>{
+  const way=vec3(0,2,3)
+  const share=(x:number,z:number,high=1.74)=>valueOf(left(way,vec2(x,z),float(0),float(high),float(.2)))[0]
+  assert.ok(share(0,.6)<.05)
+  assert.equal(share(0,-.6),1)
+  assert.equal(share(1,.6),1)
+  assert.ok(share(0,1.4,.6)>.95,'the light passes above a low bin')
+})
+
+test('bins and masts are found once around the eye, and thin signs and benches are left out',()=>{
+  const props=[['bin',3,0,4,0,1],['sign',4,0,4,0,1],['light',30,0,0,0,1],['seat',5,0,5,0,1],['bin',90,0,4,0,1]] as const
+  const solids=new Solids({tiles:new Map([['0_0',{props}]]),move:()=>true})
+  assert.deepEqual([...solids.within({x:2,z:2},40)].map(({x,high})=>[x,high]),[[3,.95],[30,undefined]])
+})
+
 test('a tram lights both sides, and the patch before an open door grows',()=>{
   const {lengths,centres}=interior('x54'),root=new Group()
   root.position.set(40,3,-20)
@@ -58,14 +89,20 @@ test('a tram lights both sides, and the patch before an open door grows',()=>{
       return {side:Math.sign(p.x),facing:Math.sin(way),z:p.z,low:p.y-pane![1],wide:pane![0]*2,face:watt*pane![2]}
     })
   }
-  const shut=lit({doors:0,doorSide:1}),open=lit({doors:1,doorSide:1}),half=lit({doors:.5,doorSide:1}),turned=lit({doors:1,doorSide:1,flip:true})
+  const shut=lit({doors:0,doorSide:1}),open=lit({doors:1,doorSide:1}),ajar=lit({doors:.5,doorSide:1}),turned=lit({doors:1,doorSide:1,flip:true})
   for(const {side,facing} of shut)assert.ok(Math.abs(facing-side)<1e-6,'each window faces away from the tram')
   const doors=(list:typeof shut,side:number)=>list.filter(p=>p.side===side&&p.low<.5)
   assert.equal(doors(open,1).length,interior('x54').doors.filter(d=>d.side===1).length)
   for(const [i,door] of doors(open,1).entries()){
-    assert.ok(door.face>doors(half,1)[i].face&&doors(half,1)[i].face>doors(shut,1)[i].face)
+    assert.ok(door.face>doors(ajar,1)[i].face&&doors(ajar,1)[i].face>doors(shut,1)[i].face)
     assert.ok(door.wide<2)
   }
   assert.deepEqual(doors(open,-1),doors(shut,-1),'the doors on the other side stay shut')
   assert.ok(doors(turned,-1)[0].face>doors(turned,1)[0].face)
+  // The cab, the joints and the walls beside the doors stay dark.
+  const half=lengths.reduce((sum,n)=>sum+n,0)/2
+  for(const {z,wide,low} of open)if(low>.5){
+    assert.ok(Math.abs(z)+wide/2<half-1.8)
+    for(const [i,centre] of centres.entries())if(i)assert.ok(Math.abs(z-(centre-lengths[i]/2))>=wide/2+.25)
+  }
 })

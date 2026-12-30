@@ -7,7 +7,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
-import {away as gapTo,seen,type Pane} from './panes.js'
+import {SHADES,away as gapTo,glossWay,lampWay,left as spared,seen,thrown,type Pane} from './panes.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -20,7 +20,7 @@ const MOST=16,ALL=1000
 /** Four lamps to a point of the picture, as each number holds two of them. */
 const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=1023
 /** Row where the sizes of the windows start, after two numbers for each lamp. */
-const SIZES=FIRST+Math.ceil(ALL*2/WIDE)
+const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
@@ -41,7 +41,9 @@ export function lampPool(more:V3,grid:boolean){
   return more.div(shoulder.add(grid?peak.mul(.9).add(1):1))
 }
 /** A window that does not tell its size. */
-const PLAIN:Pane=[1,1,1.5]
+const PLAIN:Pane=[1,1,1.5,1]
+/** How much of the light of a window comes from its whole face, and not from the lamps behind it. */
+const FACE=.4
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
 /** Add this too for the window of a vehicle: two whole turns. */
@@ -141,7 +143,7 @@ export class Lamplight {
   /** The street lamps beyond those. */
   readonly far=new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
-  private readonly data=new Float32Array(WIDE*(SIZES+(initialLevel.passes===3?Math.ceil(ALL/WIDE):0))*4)
+  private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?UPRIGHT+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
   private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
   /** How bright each of them is at most in its square. */
@@ -152,6 +154,7 @@ export class Lamplight {
   private readonly eye=triple()
   private readonly node=texture(this.picture) as TextureNode
   private count=0
+  private standing=0
 
   constructor(){
     this.picture.minFilter=this.picture.magFilter=NearestFilter
@@ -164,7 +167,7 @@ export class Lamplight {
     this.filled.fill(0)
     this.gaps.fill(Infinity)
     this.ways.fill(NONE)
-    this.count=0
+    this.count=this.standing=0
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
    * a window. A lamp without one shines down. */
@@ -177,8 +180,9 @@ export class Lamplight {
     data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?0:ahead+4
     const power=watt*Math.max(r,g,b)
     if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
-      const [wide,tall,face]=pane??PLAIN
-      data.set([wide,tall,face],(SIZES*WIDE+id)*4)
+      const [wide,tall,face,parts,shades=[]]=pane??PLAIN,from=this.standing
+      for(const [x,y,z,high,radius] of shades)if(this.standing<Math.min(WIDE,from+SHADES))data.set([x,y,z,Math.round(high*16)+radius],(UPRIGHT*WIDE+this.standing++)*4)
+      data.set([wide,tall,face,parts+16*(this.standing-from+8*from)],(SIZES*WIDE+id)*4)
       reach+=wide
     }
     if(ahead===undefined)this.spread(id,x,z,reach,power)
@@ -312,15 +316,31 @@ export class Lamplight {
             const gap=gapTo(delta,turn,pane.x).toVar(),left=float(1).sub(gap.div(reach.mul(reach))).toVar()
             const before=delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).negate().toVar()
             If(left.greaterThan(0).and(before.greaterThan(0)),()=>{
-              const part=seen(delta,normalWorld,turn,pane.x,pane.y).toVar()
+              const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,turn,pane.y,before).toVar(),free=float(1).toVar()
+              Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
+                const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
+                free.mulAssign(spared(way,one.xz.sub(p.xz),one.y.sub(p.y),floor(one.w).div(16),fract(one.w)))
+              })
+              const lit=(n:V3)=>seen(delta,n,turn,pane.x,pane.y).mul(free.mul(.7).add(.3)).mul(FACE).add(thrown(delta,n,way,turn,pane.x,pane.y,parts,before).mul(free))
+              const part=lit(normalWorld).toVar()
               // Leaves glow on both sides.
-              if(seesThrough)part.assign(max(part,seen(delta,normalWorld.negate(),turn,pane.x,pane.y)))
+              if(seesThrough)part.assign(max(part,lit(normalWorld.negate())))
               // An awning and the edge above the glass keep the light off the houses opposite.
               const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(max(dot(delta,delta),.0001)))).mul(.9).add(.1)
               // The frame around the glass shades what lies right beside it.
               const framed=smoothstep(0,.35,before.mul(inverseSqrt(max(gap,.0001))))
               const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
-              sum.addAssign(own.mul(light.rgb).mul(part.mul(pane.z).mul(left).mul(left).mul(down).mul(framed).div(Math.PI)))
+              const bright=light.rgb.mul(pane.z.mul(left).mul(left).mul(down)).toVar()
+              sum.addAssign(own.mul(bright).mul(part.mul(framed).div(Math.PI)))
+              // Wet stone and paint that are too rough for a mirror still shine where one would show the window.
+              if(finish)If(roughness.lessThan(.75),()=>{
+                const to=glossWay(delta,normalWorld,normalize3(cameraPosition.sub(p)),turn,pane.x,pane.y,before).toVar(),far=dot(to,to).toVar(),l=to.mul(inverseSqrt(far)).toVar()
+                const kept=sum.toVar(),size=pane.x.mul(pane.y).mul(4).mul(max(dot(l,vec3(sin(turn),0,cos(turn))).negate(),0)).div(far).toVar()
+                // A window wider than the gloss is no brighter in it than it is.
+                const most=roughness.pow(4).mul(4*Math.PI).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+                lights.setupDirectLight(builder,lights,{lightDirection,lightColor:bright.div(Math.PI).mul(size.mul(most).div(size.add(most))).mul(smoothstep(.2,.36,roughness)).mul(free).toVar()})
+                sum.assign(kept)
+              })
             })
           }).Else(()=>lamp(place,light))
         })

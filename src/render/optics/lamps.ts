@@ -50,7 +50,7 @@ const SHOP=2.5
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
-  return initialLevel.passes===3?[x,y,z,10,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
+  return initialLevel.passes===3?[x,y,z,10,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
 }
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
