@@ -8,7 +8,7 @@ import {Steps,floors} from '../web/audio/engine/people.js'
 import {Packer} from '../web/audio/pack.js'
 import {createArcs,type Runner} from '../web/life/winter/arcs.js'
 import {freeze,frost,iceIn,rime,rimeIn,temperature} from '../web/render/frost.js'
-import {HIGH,WIDE,grow} from '../web/vehicles/saloon/flowers.js'
+import {SIDE,grow} from '../web/vehicles/saloon/flowers.js'
 
 const winter={season:'winter',weather:'clear'} as const
 test('Only a clear and still winter night is cold enough for ice in the air',()=>{
@@ -69,10 +69,10 @@ test('A moving tram strikes arcs on a white wire, where its shoe is, and they li
   group.add(shoe)
   group.position.set(30,4,0)
   const runner=(speed:number):Runner[]=>[{uid:1,train:{group},speed}],eye=new Vector3()
-  const ride=(hour:number,speed:number)=>{
-    const arcs=createArcs({puffs,crackle:metres=>heard.push(metres)},Math.random)
-    let lit=0
-    freeze({...winter,hour})
+  const ride=(weather:'clear'|'snow',speed:number)=>{
+    let lit=0,state=5
+    const arcs=createArcs({puffs,crackle:metres=>heard.push(metres)},()=>(state=state*16807%2147483647)/2147483647)
+    freeze({season:'winter',weather,hour:3})
     heard.length=0
     for(let n=0;n<6000;n++){
       group.updateMatrixWorld(true)
@@ -86,18 +86,25 @@ test('A moving tram strikes arcs on a white wire, where its shoe is, and they li
     arcs.dispose()
     return lit
   }
-  assert.ok(ride(3,10)>20)
+  assert.ok(ride('clear',10)>20)
   assert.ok(heard.length>3&&heard.every(metres=>Math.abs(metres-30)<1))
-  assert.equal(ride(3,0),0,'the shoe rests')
-  assert.equal(ride(14,10)<60,true,'the afternoon sun has taken most of the frost')
+  assert.equal(ride('clear',0),0,'the shoe rests')
+  assert.equal(ride('snow',10),0,'milder air keeps the wire clean')
 })
 
-test('Ice flowers grow from the frame and leave the middle of a pane clear',()=>{
-  const ice=grow(),share=(x0:number,x1:number,y0:number,y1:number)=>{
-    let n=0
-    for(let y=Math.floor(y0*HIGH);y<y1*HIGH;y++)for(let x=Math.floor(x0*WIDE);x<x1*WIDE;x++)if(ice[(y*WIDE+x)*2+1])n++
-    return n/((x1-x0)*(y1-y0)*WIDE*HIGH)
+test('A sheet of ice flowers has thin needles, a film around them, and no seam',()=>{
+  const ice=grow(),at=(x:number,y:number,k:number)=>ice[(y*SIDE+x)*2+k]
+  let needles=0,film=0,seam=0,inside=0
+  for(let i=0;i<ice.length;i+=2){
+    needles+=Number(ice[i]>110)
+    film+=Number(ice[i+1]>0)
   }
-  assert.equal(share(.35,.65,.3,.7),0)
-  for(const [x,y] of [[0,0],[.88,0],[0,.88],[.88,.88]] as const)assert.ok(share(x,x+.12,y,y+.12)>.6,`${x} ${y}`)
+  const share=1/(SIDE*SIDE)
+  assert.ok(needles*share>.08&&needles*share<.4,`${needles*share}`)
+  assert.ok(film*share>.6,`${film*share}`)
+  for(let y=0;y<SIDE;y++){
+    seam+=Math.abs(at(SIDE-1,y,1)-at(0,y,1))
+    inside+=Math.abs(at(SIDE/2-1,y,1)-at(SIDE/2,y,1))
+  }
+  assert.ok(seam<inside*2+SIDE,`${seam} ${inside}`)
 })

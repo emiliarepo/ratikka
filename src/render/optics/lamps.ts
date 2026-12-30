@@ -477,6 +477,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       dust.shine.value.copy(sunlight.value).multiplyScalar(glint>.004?glint*sunBright.value*GLINT:0)
       dust.mesh.visible=icy||glint>.004
       dust.night.value=ctx.night
+      dust.room.value=cabin?1.9:.7
       dust.time.value=ctx.time%4096
       dust.begin()
     }

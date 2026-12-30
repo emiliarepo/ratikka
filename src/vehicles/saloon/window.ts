@@ -8,7 +8,7 @@ import {lying,surfaceWater} from '../../render/materials.js'
 import {tones,windowSun} from '../../render/rainlight/shaders.js'
 import {rime} from '../../render/frost.js'
 import {frosts} from '../../render/rime.js'
-import {flowers} from './flowers.js'
+import {SHEET,flowers} from './flowers.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -162,20 +162,24 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const at=place.zy.toVar(),touched=smoothstep(.5,.78,grain(at.mul(vec2(5.3,6.1)).add(vec2(sign(place.x).mul(7),0)))).mul(one.sub(smoothstep(.35,.85,above))).toVar()
     const wiped=grain(vec2(at.x.mul(1.7).add(at.y.mul(2.6)),at.y.mul(58).sub(at.x.mul(37)))).toVar()
     const smear=touched.mul(wiped.mul(.8).add(.35)).add(smoothstep(.55,1,wiped).mul(.13)).toVar()
-    if(fine)smear.addAssign(step(.988,speck(floor(at.mul(330)))).mul(.35).mul(one.sub(smoothstep(.0015,.004,pixel))))
+    if(fine){
+      const cell=at.mul(330).toVar(),dirt=speck(floor(cell)).toVar(),size=fract(dirt.mul(613)).mul(.32).add(.12)
+      smear.addAssign(step(.988,dirt).mul(one.sub(smoothstep(size.mul(.5),size,length(fract(cell).sub(.5))))).mul(.5).mul(one.sub(smoothstep(.0015,.004,pixel))))
+    }
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })
   if(frosts())If(rime.mul(one.sub(driving)).greaterThan(.01).and(above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
-    // Some panes have been cold for longer than others.
-    const at=place.z.div(1.5).add(.5).toVar(),cold=speck(vec2(floor(at),sign(place.x).mul(5).add(9))).mul(.5).add(.5).mul(rime).toVar()
-    const ice=texture(flowers(),vec2(at.add(step(0,place.x)),above.div(lintel.sub(sill)))).toVar(),grown=smoothstep(one.sub(cold),one.sub(cold).add(.12),ice.y).toVar()
-    const needle=smoothstep(.16,.62,ice.x).mul(grown).toVar(),film=max(needle.mul(.8),grown.mul(.24)).toVar()
+    // It starts in the corners and along the frame. The heater below keeps the middle clear, and some panes have been cold for longer than others.
+    const post=abs(fract(place.z.div(1.5)).sub(.5)).mul(1.5),pane=speck(vec2(floor(place.z.div(1.5).add(.5)),sign(place.x).mul(5).add(9))).toVar()
+    const cold=exp(post.div(-.13)).add(exp(above.div(-.11)).mul(.95)).add(exp(lintel.sub(place.y).div(-.06)).mul(.6)).mul(pane.mul(.5).add(.6)).mul(rime).min(1.15).toVar()
+    const ice=texture(flowers(),vec2(place.z,above).div(SHEET).add(vec2(pane.mul(7),pane.mul(13)))).toVar(),grown=smoothstep(one.sub(cold),one.sub(cold).add(.1),ice.y).toVar()
+    const needle=smoothstep(.12,.6,ice.x).mul(grown).toVar()
     // By day it is white against the sky. A low sun behind it sets every barb alight, and after dark it holds the light of the saloon.
-    const lit=vec3(tones.horizon).mul(openSky).mul(one.sub(dark)).mul(needle.mul(.5).add(.55)).add(light.mul(dark).mul(needle.mul(.16).add(.03)))
-      .add(vec3(1,.8,.52).mul(sun).mul(ahead.max(0).pow(6).mul(1.5).add(ahead.max(0).mul(.16))).mul(needle.mul(.9).add(.1)))
-    glow.assign(mix(glow,lit,film))
-    hidden.assign(mix(hidden,1,film))
+    const lit=vec3(tones.horizon).mul(openSky).mul(one.sub(dark)).mul(needle.mul(.6).add(.6)).add(light.mul(dark).mul(vec3(.9,.96,1.06)).mul(needle.mul(.3).add(.05)))
+      .add(vec3(1,.8,.52).mul(sun).mul(ahead.max(0).pow(6).mul(1.4).add(ahead.max(0).mul(.16))).mul(needle.mul(.85).add(.15)))
+    glow.assign(mix(glow,lit,max(needle.mul(.86),grown.mul(.3))))
+    hidden.assign(mix(hidden,1,max(needle.mul(.86),grown.mul(.3)).mul(mix(1,.7,dark))))
   })
   // What the glass gives must fit through what it hides, or a lamp could not be brighter than a wall.
   const peak=max(glow.x,max(glow.y,glow.z)),share=max(hidden,min(.9,peak)).toVar()

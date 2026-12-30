@@ -53,6 +53,8 @@ RIDES = {
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
+    # A clear, still winter night over the sea, with ice in the air.
+    'deep-frost': drive('12-0', 3560, 22.3, 'clear', 'winter', 'cab', 16),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 

@@ -24,7 +24,7 @@ export function createDust(clear?:(ahead:F)=>F){
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
   g.instanceCount=MANY
-  const places=Array.from({length:LAMPS},()=>new T.Vector4()),lights=Array.from({length:LAMPS},()=>new T.Vector4()),count=number(),time=number(),night=number(),share=number(1),sun=triple(),shine=colour3()
+  const places=Array.from({length:LAMPS},()=>new T.Vector4()),lights=Array.from({length:LAMPS},()=>new T.Vector4()),count=number(),time=number(),night=number(),share=number(1),sun=triple(),shine=colour3(),room=number(.7)
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const at=list(places),colour=list(lights),seed=attribute<'vec4'>('seed','vec4'),half=CUBE/2
   const lit=varyingProperty('vec3','dustLit'),deep=varyingProperty('float','dustAhead')
@@ -59,7 +59,7 @@ export function createDust(clear?:(ahead:F)=>F){
       If(strength.greaterThan(.00002),()=>{
         deep.assign(ahead)
         const pixel=clip.w.div(screenSize.y).mul(2)
-        lit.mulAssign(smoothstep(.7,1.8,range).mul(smoothstep(half*.7,half,range).oneMinus()).div(range.add(1.5)))
+        lit.mulAssign(smoothstep(room,room.add(1.1),range).mul(smoothstep(half*.7,half,range).oneMinus()).div(range.add(1.5)))
         clip.xy.addAssign(positionGeometry.xy.mul(pixel).mul(vec2(screenSize.y.div(screenSize.x),1)).mul(2.6))
         place.assign(clip)
       })
@@ -78,7 +78,7 @@ export function createDust(clear?:(ahead:F)=>F){
   mesh.renderOrder=9001
   mesh.visible=false
   const found:{score:number;x:number;y:number;z:number;r:number;g:number;b:number}[]=[]
-  return {mesh,time,night,share,sun,shine,
+  return {mesh,time,night,share,sun,shine,/** Metres around the eye without ice, inside a vehicle. */room,
     begin(){found.length=0},
     /** `x`, `y`, `z` is from the eye. */
     add(x:number,y:number,z:number,watt:number,r:number,g:number,b:number){
