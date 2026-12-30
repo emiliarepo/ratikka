@@ -6,7 +6,7 @@ import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
-import {trial,underLamps} from '../gpu/lamplight.js'
+import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {showing} from './around.js'
 import {cutAt} from '../rain/cut.js'
@@ -310,10 +310,10 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
     const bright=(light:V3)=>max(light.r,max(light.g,light.b))
-    env.assign(env.mul(trial.long.mul(-.7).add(1)).add(groundStreak(normalize(way),float(.4)).mul(trial.long)))
+    env.assign(env.mul(.79).add(groundStreak(normalize(way),float(.4)).mul(.3)))
     const at=(k:F)=>grains.sample(p.mul(2.3).add(k.mul(vec2(.37,.71))).div(256)).level(float(0)).r.mul(.55).add(grains.sample(p.mul(5.7).add(k.mul(vec2(.53,.19))).div(256)).level(float(0)).g.mul(.45))
     const beat=u.t.mul(2.5),turn=floor(beat).toVar(),wave=mix(mix(at(turn),at(turn.add(1)),fract(beat)),.5,smoothstep(.15,.5,footprint)).toVar()
-    const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(trial.shoulder).add(1)).add(min(peak,.25)).div(max(peak,.001))
+    const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(2).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground.

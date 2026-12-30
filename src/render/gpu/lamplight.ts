@@ -31,7 +31,7 @@ export const BODIES=24
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36,OPEN=.8
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
-const CALM=.3
+const CALM=.16
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
@@ -72,7 +72,6 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
-export const trial={leaf:number(5),shoulder:number(3),long:number(.5),calm:number(.16)}
 /** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
 export const WARM=[1,.87,.68] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
@@ -486,7 +485,7 @@ export class Lamplight {
       if(initialLevel.passes<3)this.gleam.addAssign(streaksOn(positionWorld,flat,lamps))
       else{
         const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
-        this.gleam.addAssign(streaksOn(positionWorld,flat.mul(this.passes()),lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:trial.calm}))
+        this.gleam.addAssign(streaksOn(positionWorld,flat.mul(this.passes()),lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM}))
       }
     })
   }
@@ -510,7 +509,7 @@ export class Lamplight {
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
  * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. Where the
  * ripples of the ground are known, `lean` says which way they tilt it, and `most` keeps the streaks so faint that the ripples show in them. */
-export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:F}):V3{
+export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:number}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
@@ -526,7 +525,7 @@ export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,li
   })
   // Bright streaks keep their colour.
   const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
-  return bright.div(max(bright.r,max(bright.g,bright.b)).mul(calm?float(1).div(calm.most):.7).add(1))
+  return bright.div(max(bright.r,max(bright.g,bright.b)).mul(calm?1/calm.most:.7).add(1))
 }
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
 
