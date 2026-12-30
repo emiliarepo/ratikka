@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,select,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,diffuseColor,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,select,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {grey} from '../../../render/overcast.js'
 import {steelReflection} from '../../../render/rainlight/shaders.js'
@@ -212,10 +212,12 @@ function createFinish(){
     if(!initialLevel.compact){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
-      const glancing=smoothstep(.04,.57,ray.y).oneMinus()
+      // In the sun or in the wet a line shines from most sides. Dry in the shade it is a cool grey, and bright only where it shows the low sky ahead.
+      const lit=max(wet,smoothstep(.03,.25,luminance(light.directDiffuse).div(luminance(diffuseColor.rgb).max(.01)))).toVar()
+      const glancing=smoothstep(.04,mix(.34,.57,lit),ray.y).oneMinus()
       // Fine scratches scatter the sky, so the steel shines pale and never as blue as the sky itself.
       const seen=steelReflection(ray),pale=mix(seen,luminance(seen).mul(vec3(1.03,1,.95)),.74)
-      const along=smoothstep(.02,.17,ray.y).oneMinus(),sheen=pale.mul(mix(glancing.mul(.92).add(.2),along.mul(.6).add(.04),dull))
+      const along=smoothstep(.02,.17,ray.y).oneMinus(),sheen=pale.mul(mix(glancing.mul(.92).add(mix(.045,.2,lit)),along.mul(.6).add(.04),dull))
       light.indirectSpecular.addAssign(sheen.mul(ribbon))
     }
   })
