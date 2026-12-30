@@ -531,7 +531,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,
-      {over:ctx.over,time:ctx.time,closed:closedShops(ctx.hour),glows:icy?[...ctx.glows??[],...ctx.dynamicLamps??[]]:undefined})
+      {over:ctx.over,time:ctx.time})
   }
   const dust=city&&display.lamps&&!initialLevel.compact&&initialLevel.detail===2?createDust(shared.over):undefined
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
