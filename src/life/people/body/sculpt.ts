@@ -382,9 +382,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(lift>.001)bone=[bones.head,smile,lift*(x<0?.9:1)]
     }
     if(ear){
-      // The bowl is in shade inside the rolled lip.
-      const bowl=bump(z,.003,.008)*bump(y,.099,.016)
-      paint=shade(blend(skin,rose,.22),.89-.29*bowl)
+      // The outer helix catches light even on the side turned away
+      // from the window. A second, smaller ridge crosses the bowl.
+      // The cap at 20 closes the back of the first twenty-point ring.
+      const ring=i<21?0:1+Math.floor((i-21)/20)
+      const relief=[.79,1.04,1.2,.82,.62,1.03,.86,.54,.48][ring]
+      const lobe=ease((.088-y)/.016)
+      paint=shade(blend(skin,rose,.27),lerp(relief,1.05,lobe))
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -815,7 +819,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(shell){
       // A folded stand, open over the placket. The return is darker
       // where it turns away from the lamps and runs inside the coat.
-      const rows=[[1.403,.094,.084,.56],[1.477,.084,.085,1.07],[1.479,.073,.075,1.4],[1.424,.055,.057,.31]].map(([h,w,d,light],j)=>
+      const rows=[[1.398,.07,.057,.56],[1.477,.084,.085,1.07],[1.479,.073,.075,1.4],[1.424,.055,.057,.31]].map(([h,w,d,light],j)=>
         Array.from({length:15},(_,i)=>{
           const end=Math.min(i,14-i),a=.39+(2*Math.PI-.78)*i/14
           const c=Math.cos(a),tip=end===0
