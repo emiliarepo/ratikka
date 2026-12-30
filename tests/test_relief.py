@@ -478,6 +478,27 @@ def test_quay_walk_keeps_the_seabed_out_of_the_paving():
     assert np.array_equal(relief.quay_walks(h, paint, path, ~at_grade, 100, -20), h)
 
 
+def test_a_wall_can_pull_the_shore_triangle_under_a_previously_dry_walk():
+    from compiler.layout import QUAY
+
+    h = np.full((16, 16), relief.BED)
+    h[:, :8] = 1.25
+    paint = np.full(h.shape, GRASS)
+    paint[4:12, 7] = QUAY
+    path = sh.STRtree([sh.LineString([(106.8, -16), (106.8, -9)])])
+    dx = np.zeros_like(h)
+    dx[6:9, 7] = -.6
+    out = relief.quay_walks(h, paint, path, np.array([True]), 100, -20, shift=(dx, np.zeros_like(h)))
+    assert out[7, 8] == 1.25
+    assert out[10, 8] == relief.BED
+    np.testing.assert_array_equal(out[:, 9:], h[:, 9:])
+
+    # The wet edge of a seawall stays under water even when the path is above it.
+    dx[:, 8] = -.45
+    wet = relief.quay_walks(h, paint, path, np.array([True]), 100, -20, shift=(dx, np.zeros_like(h)))
+    np.testing.assert_array_equal(wet, h)
+
+
 def test_lawn_bank_rounds_a_run_but_keeps_path_verge_and_fixed_ground():
     from compiler.layout import ASPHALT_CYCLE
     paint = np.full((29, 33), GRASS)
