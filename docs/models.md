@@ -5,8 +5,8 @@ Shapes that need true curves, bevels and depth come from Blender. A script in th
 ## Make one
 
 1. Write `scripts/models/NAME.py`. Its function `shapes` returns `{'part': [near, far]}`, where each level of detail is a list of shapes. A part is what the game places, moves or leaves out by itself. Numbers are those of the game: metres, Y up, and the front of a vehicle looks towards negative Z.
-2. Build the shapes with [kit.py](../scripts/models/kit.py): `box`, `sheet`, `lathe`, `tube`, `prism`, `round_edges`, `cut`, `thicken`, `coarse`, `mirrored`, `move`. All of `bpy` and `bmesh` is there too. Put a bevel of 2 to 5 mm on every edge that a hand could touch.
-3. Look at it: `python3 scripts/models/build.py NAME --look .local/look` renders the views of `LOOKS` in grey, with light from the side. Compare with photographs. A wrong shape does not get better in the game.
+2. Build the shapes with [kit.py](../scripts/models/kit.py): `box`, `sheet`, `lathe`, `tube`, `prism`, `round_edges`, `cut`, `thicken`, `coarse`, `mirrored`, `move`. For the body of a vehicle, write its curved skin once as a function and cut every panel out of it with `plate`: it has holes, bevels and thickness, and light runs from one panel to the next without a break. `patch` and `drape` cover a skin without a cut. All of `bpy` and `bmesh` is there too. Put a bevel of 2 to 5 mm on every edge that a hand could touch.
+3. Look at it: `python3 scripts/models/build.py NAME --look .local/look` renders the views of `LOOKS` in grey, with light from the side. Compare with photographs. For lacquer, give a look `strips` of light: they must run clean from end to end. A wrong shape does not get better in the game.
 4. `python3 scripts/models/build.py NAME` writes `web/models/NAME.bin` and prints triangles, bytes and a hash. Commit the script and the file together. A family stays under 1.5 MB, and all of them under 12 MB.
 
 Keep clocks, random numbers and the order of sets out of a script. `tests/test_models.py` builds each file again where Blender is installed, and always checks that a file belongs to its script. The kit is shared, so add to it, and rebuild every model if you change what it does.
@@ -23,7 +23,7 @@ A normal has 16 bits instead of 8, because lacquer that mirrors a street shows s
 
 ## Draw one
 
-`replace(now, 'NAME', make)` shows `now`, the shape in the code, and changes to what `make` builds from the model as soon as that is on the graphics card. It gives a function that lets go. For what is built later in a ride, `replace` changes at once.
+`replace(now, 'NAME', make)` shows `now`, the shape in the code, and changes to what `make` builds from the model as soon as that is on the graphics card. It gives a function that lets go. For what is built later in a ride, `replace` changes at once. `bring` below it is for a model with several levels of detail, which chooses itself what it shows. The outside of the Artic does so in [shell.ts](../src/vehicles/artic/shell.ts): trams of one fleet share their shapes, and a rider sees none of them.
 
 - The file is fetched after the first picture of a ride. `models` in [levels.ts](../src/render/levels.ts) says which steps draw any: Ultra all of them, High only those asked for with `'high'`, phones none.
 - Paint with the materials of the game, so that rain, snow, dirt and lamps go on working. Vehicles use `coated` in [modelled.ts](../src/vehicles/modelled.ts), which gives a model the same lists of points as the shapes in the code. Then no new shader has to be built. Others can start from `geometryOf`, which has `open`, `wear` and the number of the material in the attribute `baked`.

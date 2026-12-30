@@ -96,8 +96,9 @@ const clothes=(p:V3)=>{
 
 const STEPS=18,FAR=110
 const sunward=varying(seated(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz))
-/** The cab along the way from the eye. `day` is what falls on the pane from outside, and `lamp` the light of the saloon. */
-const cabBehind=(day:V3,lamp:V3)=>Fn(()=>{
+/** The cab along the way from the eye. `day` is what falls on the pane from outside, and `lamp` the light of the saloon.
+ * `alone` takes how much of the driver shows there, where the walls and the seat of the cab are real. */
+const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
   const d=normalize(seated(sight)).toVar(),[desk,top]=[room.x,room.y]
   d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
   const from=here.toVar()
@@ -140,13 +141,25 @@ const cabBehind=(day:V3,lamp:V3)=>Fn(()=>{
       const sun=step(.05,sunward.z.negate()).mul(smoothstep(top.sub(.06),top,high).oneMinus()).mul(smoothstep(.98,1.04,abs(wide)).oneMinus())
         .mul(dot(n,sunward).max(0)).mul(windowSun).mul(openSky)
       const screens=vec3(0,-.42,-.78).sub(p).toVar(),glow=dot(n,normalize(screens)).max(0).div(dot(screens,screens).add(.2)).mul(lamp.g)
-      out.assign(ink.mul(day.mul(sky).add(vec3(1.5,1.24,.9).mul(sun)).add(vec3(.17,.24,.32).mul(glow)).add(lamp.mul(.03))))
+      const lit=day.mul(sky).add(vec3(1.5,1.24,.9).mul(sun)).add(vec3(.17,.24,.32).mul(glow)).add(lamp.mul(.03))
+      // A bright saloon behind the driver lights the edges of the hair and the shoulders.
+      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(3).add(.3))):lit))
+      alone?.assign(step(near.y,near.z))
     })
   })
+  if(alone){
+    alone.mulAssign(flat.oneMinus().mul(front.oneMinus()))
+    return out
+  }
   out.assign(mix(out,wood.mul(smoothstep(-1.5,-.7,table)),flat))
   return mix(out,wood.mul(.55),front)
 })()
 
+/** The driver alone, as a colour and how much of it covers what is behind. */
+export const driverIn=(day:V3,lamp:V3)=>{
+  const shown=float(0).toVar(),colour=cabBehind(day,lamp,shown).toVar()
+  return vec4(colour,shown)
+}
 /** The glass of a cab from outside, over what is behind it. It is the same by day and by night, near and far. */
 export const cabGlass=(day:V3,lamp:V3)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
