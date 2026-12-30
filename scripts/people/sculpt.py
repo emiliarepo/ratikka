@@ -138,16 +138,16 @@ def skin(s, x, h):
     width += 6*s.breadth + 4*ramp(h, 229, 199)
     width += (3*mass-4.5*f+age)*jaw + (1.7*mass+1.6*s.cheek)*bell(h, 84, 23)
     width -= (1.7+1.5*f)*bell(h, 15, 19)
-    width += age*(5.3*bell(h, 12, 14)-3.4*bell(h, 35, 14)*ramp(t, .35, .9))
+    width += age*(2.7*bell(h, 12, 14)-1.4*bell(h, 35, 14)*ramp(t, .35, .9))
     width += 1.2*bell(h, 99, 24)
     z = h + rise*t**3.8 + (3.2*f-1.6)*bell(h, 6, 25)
     z += 4.5*t*t*jaw + (4+1.6*f)*ramp(h, 44, 0)
-    z -= age*7.1*bell(a, 40, 16)*bell(h, 18, 19)
+    z -= age*4.3*bell(a, 40, 16)*bell(h, 18, 19)
     d = front*sqrt(max(0, 1-t*t)) + (8-4*jaw)*t*t*(1-t**6)
     d += (6.2-2*f)*bell(a, 10, 22)*bell(h, 16, 12) - 6.4*bell(h, 0, 7)*(1-t*t)
     d -= 2.2*bell(h, 32, 6)*bell(a, 0, 19)
     d += (2.3+1.7*mass+2*age)*bell(a, 42, 16)*bell(h, 34, 24)
-    d -= 2.8*age*bell(a, 25+.27*(44-h), 5)*bell(h, 34, 13)
+    d -= 1.2*age*bell(a, 25+.27*(44-h), 5)*bell(h, 34, 13)
     # Under the chin, carry the jowl into a second roll over the neck.
     z -= age*bell(a, 18, 26)*bell(h, 1, 10)*(3.1+2.3*t)
     d -= age*bell(a, 19, 26)*bell(h, 6, 3.3)*3.1
@@ -188,8 +188,8 @@ def skin(s, x, h):
     # Nasolabial fold runs from the wing past the corner of the mouth,
     # leaving a narrow ridge on the cheek side and a recess at the corner.
     fold = 19+.38*(72-h)
-    d -= (1+4.4*age)*bell(a, fold, 3.8)*bell(h, 59, 20)
-    d += (.45+2.8*age)*bell(a, fold+5, 6)*bell(h, 61, 19)
+    d -= (1+1.6*age)*bell(a, fold, 3.8)*bell(h, 59, 20)
+    d += (.45+1.15*age)*bell(a, fold+5, 6)*bell(h, 61, 19)
     d -= (1.4+1.8*age)*bell(a, 25, 4.4)*bell(h, 47, 4.2)
     d += (.8-1.6*age)*bell(a, 0, 23)*bell(h, 52, 16)
     d += 1.35*bell(a, 5, 3.2)*bell(h, 62, 8)-1.2*bell(a, 0, 3.6)*bell(h, 62, 7)

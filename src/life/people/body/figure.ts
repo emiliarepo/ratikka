@@ -139,6 +139,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
   const lean=look.age<18?.88:1,joints=shoulderOf(look)
   const gather=part==='clothes'?gathers(look,seated):undefined
+  // The throat slopes forwards inside a buttoned collar. Fit the
+  // stand, folded points and shirt front over the same opening.
+  const stand=gather&&cut.collar==='shirt'
+  const fitCollar=(p:[number,number,number],a:number,y:number)=>{
+    const rim=ease((y-.438)/.069)
+    p[0]*=1+rim*(.07+.28*Math.max(0,girth-1))
+    p[2]-=rim*(.015+.009*Math.max(0,Math.cos(a))+.028*Math.max(0,girth-1))
+  }
   // Creases die out before the zip and fan out from the side seam.
   const tuck=(a:number,y:number)=>{
     const side=Math.sin(a),slope=.052*side+.024*Math.sin(2*a+girth)
@@ -148,6 +156,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const surface=(a:number,y:number,lift=0)=>{
     const wave=cut.quilt&&y<.45?cut.quilt*(1-1.6*(2*Math.abs((y/.075%1+1)%1-.5))**2)*ease(Math.abs(Math.sin(a))/.21):0
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
+    if(stand&&y>.438)fitCollar(p,a,y)
     if(cut.collar==='round'&&y>.385){
       const dip=.021+.046*Math.max(0,Math.cos(a))
       if(gather){
@@ -342,6 +351,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     // Collar or ribbing, from the neckline up.
     const ring=(y:number,out:number,colour:Ink,z=0)=>cols.map(a=>{
       const p=trunk(look,a,Math.min(y,.505),.01)
+      if(stand)fitCollar(p,a,y)
       return clay.vertex([p[0]*out,TORSO+y,p[2]*out+z],colour,skinAt(0,y))
     })
     // Named from the neckline up and into the neck. The sheet runs the other way, so that the outside faces out.
@@ -403,6 +413,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const open=cut.collar==='shirt'?.12:.42,m=near?11:7
       const fold=(y:number,out:number,colour:Ink)=>spread(open,2*Math.PI-open,m).map(a=>{
         const p=trunk(look,a,y,.01)
+        if(stand)fitCollar(p,a,y)
         return clay.vertex([p[0]*out,p[1],p[2]*out],colour,skinAt(0,y))
       })
       clay.sheet([fold(cut.collar==='shirt'?.523:.526,1,main),fold(.5,1.2,shade(main,1.05)),fold(.478,1.13,shade(main,.96))],false)
