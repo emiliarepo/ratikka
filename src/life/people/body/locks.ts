@@ -190,7 +190,7 @@ function onShoulder(look:Look,p:XYZ):XYZ{
   const over=look.hair==='long'&&look.face.cheek<.47
   const back=over?ease((p[2]+.039)/.041):1
   const drape=ease((down-.03)/.12)
-  const z=p[2]+back*(.016*out+.068*drape)-Math.max(0,p[2]+.155)*drape*(1-back)
+  const z=p[2]+back*(.016*out+.068*drape)-Math.max(0,p[2]+.159)*drape*(1-back)
   const radius=Math.hypot(x,z*1.38)
   const floor=1.463-.018*ease((radius-.08)/.015)-.81*Math.max(0,radius-.094)-.054*ease((radius-.146)/.091)
   return [x,Math.max(p[1],floor),z]
