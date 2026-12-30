@@ -8,9 +8,10 @@ import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
-import {bodyOf,colourOf,sculptOf,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
+import {bodyOf,colourOf,SCULPTS,sculptOf,sizesOf,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade} from '../../../render/dress.js'
+import {headlit} from '../../../render/overcast.js'
 import {driverReach,initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {register} from '../../../vehicles/cars/plates.js'
@@ -116,6 +117,8 @@ const pulled=round.tractorWheels(PIN)
 const axles:readonly Wheels[]=[...coachworks.map(carWheels),round.VAN,round.LORRY,round.TRAILER,round.BUS,pulled]
 const lights=[...coachworks.map(carLights),round.lamps.van,round.lamps.lorry,round.lamps.artic,round.lamps.bus]
 const gloomy:readonly round.Shade[]=[...coachworks.map(({w,l}):round.Shade=>[w+.06,-l,l]),round.shades.van,round.shades.lorry,round.shades.artic,round.shades.bus,round.tractorShade(PIN)]
+/** The same for the sculpted bodies, which stand on larger wheels. */
+const stands:readonly Wheels[]=Array.from({length:SCULPTS},(_,i)=>carWheels(sizesOf(i)))
 const span=({axles}:Wheels)=>axles[axles.length-1]-axles[0]
 
 /** Three writes the number of places of a crowd into its shader. All crowds of a material have the same number, or a body
@@ -411,7 +414,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       if(!close&&!wholeAll(shape,artic,level))return
       // The body swings on its springs. The wheels and the shade stay on the road, and a trailer only leans.
       const lean=close?.lean??0,tilt=pitch+(artic?0:close?.dive??0)
-      const litLens=T.MathUtils.smoothstep(night,.04,.45)
+      const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45)
       const signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
       const best=close&&type==='car'?sculpt(shape,h,close,a.d):undefined
       if(best){
@@ -421,7 +424,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         if(best.head&&!(driver&&a.d<=reachHead*reachHead&&driven(shape,h,a,tilt,lean,sculpted(sculptOf(shape,h))?.face)))best.head.add(a.x,a.y,a.z,a.yaw,tilt,1,1,plain,1,lean)
       }else drawBody(shape,h,a,a.x,a.y,a.z,a.yaw,tilt,lean,!!close,level)
       if(close){
-        roll(axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel)
+        roll(best?stands[sculptOf(shape,h)]:axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel)
       }
       if(!level&&!(boxed&&close))shade(gloomy[shape],a,a.yaw,pitch,!!close)
       if(type==='bus'){
@@ -477,7 +480,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const dull=night<=.04&&!a.braking
+      const dull=shone<=.04&&!a.braking
       slim=.3+.7*litLens
       if(best&&a.d<BOWLS*BOWLS){
         ink.set(0xff301e).multiplyScalar(1+6*litLens)

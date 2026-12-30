@@ -74,6 +74,8 @@ export interface StreetPerson extends MovingActor {
   drowsy?:boolean
   /** Where the tram that somebody waits for will come from. */
   watch?:Position
+  /** Waiting under a roof or carrying the umbrella from there to the door. */
+  covered?:boolean
   /** One short step away from the platform edge, drawn inside the standing pose. */
   stepBack?:number
   /** The passenger in the other half of a double seat, and on which side. */

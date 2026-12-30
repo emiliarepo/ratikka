@@ -25,6 +25,12 @@ def coachworks():
     return [estate if row.strip() == 'estate,' else read(row, estate if '...estate' in row else None) for row in rows.split('\n')]
 
 
+def stances():
+    """The axles and the wheels of the sculpted bodies."""
+    rows = re.search(r'const stances.*?=\[\n(.*?)\n\]', SOURCE.read_text(), re.S)[1]
+    return [dict(axles=[float(v) for v in a.split(',')], r=float(r)) for a, r in re.findall(r'axles:\[([^\]]*)\],r:([\d.]+)', rows)]
+
+
 def mix(a, b, t):
     return a+(b-a)*t
 
@@ -114,7 +120,7 @@ class Skin:
         # The rear window stands within the shoulder of the tailgate.
         self.heel = min(self.tail+.07, self.l-style.get('hatch', .05)-.07)
         self.top = Plan(self.w-.1, self.foot-.1, self.heel, 4.4, 5)
-        self.arch = self.r+style.get('arch', .052)
+        self.arch = self.r+style.get('arch', .032)
 
     # The lower shape.
 
@@ -156,6 +162,8 @@ class Skin:
         lean = style.get('lean', .05)*(crease((k-line)/.26, style.get('soft', .02))+(k-line)/.26)/2
         plane = style.get('groove', .02)*smooth((line-k)/.05)*smooth((k-line+.44)/.4)
         plane += style.get('groove', .02)*.8*smooth((k-foot)/.06)*smooth((foot+.42-k)/.36)
+        # Right over each line lies a narrow ledge that looks up, so that the sky draws both of them on any paint.
+        plane += style.get('ledge_', .013)*smooth((k-line)/.032)+style.get('sill', .011)*smooth((k-foot)/.034)
         # Nose and tail are smooth.
         plane *= smooth((self.l-abs(z)-.12)/.4)
         flare = style.get('flare', .034)

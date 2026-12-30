@@ -159,7 +159,7 @@ function glazed(parked:boolean){
     const p=spot.xyz.toVar(),{dirt}=registered(marks),own=dirt.div(7).toVar(),cover=kinds.z,red=kinds.w,screen=kinds.x
     // Seats and drivers are shapes in the dark. The front lets in more light than the back.
     const front=smoothstep(.35,-.25,p.z)
-    through.assign(mix(mix(mix(float(.24),.5,front),.74,screen),.93,cover).mul(mix(1,.8,red)))
+    through.assign(mix(mix(mix(float(.07),.42,front),.74,screen),.93,cover).mul(mix(1,.8,red)))
     // The upper half of a windscreen shows the sky over the roofs, and below their line one sees the seats.
     const roofs=sin(p.x.mul(4.1).add(marks.x)).mul(.03).add(sin(p.x.mul(11.3).sub(marks.x)).mul(.014))
     sky.assign(smoothstep(.3,.4,spot.w.add(roofs)).mul(screen.add(kinds.y.mul(.6))))

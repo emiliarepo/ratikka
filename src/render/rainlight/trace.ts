@@ -3,11 +3,10 @@ import type {Node,TextureNode,VarNode} from 'three/webgpu'
 import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
-import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {LAST,around,glassAround,lightAround,lookAround,sheet,showing,smooth,softAround} from './around.js'
+import {LAST,around,glassAround,lightAround,lookAround,pastAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -77,15 +76,12 @@ export function groundMirrors(map:TextureNode){
 const NEAR=26
 const glass=glassAround(around)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
-export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=softAround(around)
+export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=pastAround(around)
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
  * compiles the way through them. */
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
-  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{
-    if(rebuilt)mirrored.assign(20)
-    image.assign(plain())
-  })
+  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
   return image
 }

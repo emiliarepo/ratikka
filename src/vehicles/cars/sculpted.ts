@@ -10,7 +10,7 @@ type Kind=typeof KIND[keyof typeof KIND]
 /** A colour, how rough it is, and whether it is metal. */
 const materials:Readonly<Record<string,readonly [ink:number,rough:number,metal:number,kind:Kind]>>={
   paint:[0xffffff,.2,0,KIND.enamel],trim:[0x1d1f22,.68,0,KIND.plain],gloss:[0x08090b,.14,0,KIND.bowl],rubber:[0x141518,.86,0,KIND.plain],
-  chrome:[0xb4b9bc,.2,.9,KIND.plain],alloy:[0x8b9195,.36,.75,KIND.plain],mirror:[0xc9cfd2,.12,.95,KIND.bowl],void:[0x050506,.95,0,KIND.cloth],
+  chrome:[0xb4b9bc,.2,.9,KIND.plain],alloy:[0x8b9195,.36,.75,KIND.plain],rim:[0x3b3f43,.34,.6,KIND.plain],mirror:[0xc9cfd2,.12,.95,KIND.bowl],void:[0x050506,.95,0,KIND.cloth],
   cloth:[0x17181b,.95,0,KIND.cloth],dash:[0x131417,.8,0,KIND.cloth],lens:[0xaeb9c2,.08,0,KIND.headlamp],drl:[0xdfe6ea,.3,0,KIND.daylight],
   red:[0x4a070b,.2,0,KIND.bowl],glow:[0x8c1015,.25,0,KIND.tail],amber:[0xb35a10,.25,0,KIND.amber],plate:[0xd4d6d0,.5,0,KIND.plate],
   disc:[0x77797a,.4,.8,KIND.plain],skin:[0x8f6a55,.8,0,KIND.cloth],shirt:[0xffffff,.95,0,KIND.shirt],taxi:[0xffbd30,.5,0,KIND.cloth],

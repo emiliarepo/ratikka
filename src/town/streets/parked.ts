@@ -2,7 +2,7 @@ import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 
-import {bodyOf,coachGlass,coachwork,coachworks,colourOf,sculptOf,sizesOf} from '../../vehicles/cars/coachwork.js'
+import {bodyOf,coachGlass,coachwork,coachworks,colourOf,sculptOf,shapeOf,sizesOf} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {register} from '../../vehicles/cars/plates.js'
 import {paintwork,roofSnow,windscreen} from '../../vehicles/cars/paintwork.js'
@@ -41,7 +41,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
     if(type!=='parked_car'||tile.emptyBays?.has(id))continue
-    const h=hash(id),shape=sculptOf(bodyOf(h),h),{w,l,axles}=sizesOf(shape)
+    const h=hash(id),shape=sculptOf(bodyOf(h),h),{w,l,axles}=coachworks[shapeOf(shape)]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.
     const halfWidth=w+.045 // arch flare and handles
@@ -77,7 +77,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
   const group=new T.Group(),paint=paintwork(true),ink=new T.Color()
   group.name='parked cars'
   const kinds=[...rows].flatMap(([own,all])=>Array.from({length:Math.ceil(all.length/PLACES)},(_,i)=>{
-    const cars=all.slice(i*PLACES,(i+1)*PLACES),shape=coachworks.indexOf(sizesOf(own))
+    const cars=all.slice(i*PLACES,(i+1)*PLACES),shape=shapeOf(own)
     const crowd=(geometry:T.BufferGeometry,name:string,material:T.Material=paint)=>{
       const mesh=new T.InstancedMesh(geometry,material,PLACES)
       mesh.name=name

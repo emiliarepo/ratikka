@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,PerspectiveCamera} from 'three'
-import {crackle} from '../web/audio/antics.js'
 import {BLOCK,Band,Noise} from '../web/audio/engine/dsp.js'
 import {S,VOICE_AT} from '../web/audio/engine/packet.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
@@ -88,23 +87,18 @@ test('A far tram carries through still, cold air, and one close by sounds as alw
   assert.equal(gain(240,0),1)
   assert.ok(gain(240,1)>1.8)
 })
-test('The crackle of an arc comes later and duller the further away it is',()=>{
-  const first=(metres:number)=>crackle(metres,.2,()=>.5).reduce((soon,hit)=>Math.min(soon,hit.delay??0),9),loud=(metres:number)=>crackle(metres,.2,()=>.5).reduce((sum,hit)=>sum+hit.level,0)
-  assert.ok(Math.abs(first(331)-1)<.01)
-  assert.ok(loud(5)>loud(300)*8)
-})
 
 /** A track with a crossing every 40 m, and a tram at the same place in the world that passes them. */
 const crossed=new Trackbed('test',Array.from({length:500},(_,i)=>({s:i*40+20,kind:'crossing' as const})))
 const plain=new Trackbed('test'),still={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs']
 /** `trams` arcs of ten minutes: what is heard, and the light in each frame. */
-function minutes(groups:readonly Group[],{hour=5,speed=10,bed=crossed,minutes=10}:{hour?:number;speed?:number;bed?:Trackbed;minutes?:number}={}){
+function minutes(groups:readonly Group[],{hour=5,speed=10,bed=crossed,minutes=10,alone=false}:{hour?:number;speed?:number;bed?:Trackbed;minutes?:number;/** The same trams all the time, and not others at each crossing. */alone?:boolean}={}){
   let state=5
   const heard:number[]=[],watts:number[]=[],lamps:(readonly [number,number,number])[]=[],camera=new PerspectiveCamera()
-  const arcs=createArcs({puffs:still,bed:()=>bed,crackle:metres=>heard.push(metres)},()=>(state=state*16807%2147483647)/2147483647)
+  const arcs=createArcs({puffs:still,bed:()=>bed,happen:(_,at)=>heard.push(Math.hypot(at.x,at.z))},()=>(state=state*16807%2147483647)/2147483647)
   for(const group of groups)group.updateMatrixWorld(true)
   for(let n=0;n<minutes*3600;n++){
-    arcs.update(n/60,1/60,hour,camera,groups.map((group,uid):Runner=>({uid,train:{group},key:'test',s:n/60*speed%2e4,speed})))
+    arcs.update(n/60,1/60,hour,camera,groups.map((group,i):Runner=>({uid:alone?i:i+'/'+Math.floor(n/60*speed/40),train:{group},key:'test',s:n/60*speed%2e4,speed})))
     watts.push(arcs.lamps.reduce((sum,lamp)=>sum+lamp[4],0))
     lamps.push(...arcs.lamps.map(([x,y,z])=>[x,y,z] as const))
   }
@@ -133,6 +127,9 @@ test('An arc needs a crossing under a frosty wire, and lights the street only on
   assert.equal(evening.lamps.length,0,'a spark in the evening lights nothing')
   assert.equal(minutes([group],{bed:plain}).heard.length,0,'nor does a wire without a crossing')
   assert.equal(minutes([group],{speed:0}).heard.length,0,'the shoe rests')
+  // They are rare: at most five for one tram from end to end of the longest line.
+  const one=minutes([group],{alone:true,speed:15.5}).heard.length
+  assert.ok(one>1&&one<=5,`${one}`)
   freeze({season:'winter',weather:'snow',hour:5})
   assert.equal(minutes([group]).heard.length,0,'milder air keeps the wire clean')
 })

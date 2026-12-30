@@ -7,7 +7,7 @@ import {exhaustAll} from '../web/life/winter/exhaust.js'
 import type {Puffs} from '../web/life/winter/puffs.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {readModel} from '../web/render/models.js'
-import {bodyOf,coachworks,sculptOf,sizesOf} from '../web/vehicles/cars/coachwork.js'
+import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicles/cars/coachwork.js'
 import {seed} from '../web/life/people/kit.js'
 import {sculpted} from '../web/vehicles/cars/sculpted.js'
 
@@ -45,7 +45,12 @@ test('only Ultra asks for the sculpted cars, and the electric one shares the siz
   startGraphics(4)
   assert.equal(sculpted(0),undefined)
   startGraphics(before)
-  assert.equal(sizesOf(7),coachworks[1])
+  assert.equal(shapeOf(7),1)
+  for(let i=0;i<SCULPTS;i++){
+    const {l,w,axles:[front,rear],r}=sizesOf(i),plain=coachworks[shapeOf(i)]
+    assert.deepEqual([l,w],[plain.l,plain.w])
+    assert.ok(-front+r<l-.3&&rear+r<l-.3)
+  }
   assert.deepEqual(new Set(Array.from({length:128},(_,h)=>sculptOf(1,h))),new Set([1,7]))
   for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
 })

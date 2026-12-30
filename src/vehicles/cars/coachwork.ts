@@ -65,7 +65,22 @@ export const bodyOf=(chance:number)=>common[chance%common.length]
 const ELECTRIC=7
 /** Which sculpted body stands for a shape. */
 export const sculptOf=(shape:number,chance:number)=>shape===1&&chance>>>6&1?ELECTRIC:shape
-export const sizesOf=(sculpt:number)=>coachworks[sculpt===ELECTRIC?1:sculpt]
+/** The shape in traffic whose place a sculpted body fills. */
+export const shapeOf=(sculpt:number)=>sculpt===ELECTRIC?1:sculpt
+/** How the sculpted bodies stand: on wheels that fill their arches, close to the ends of the car. Traffic and parking keep the plain axles. */
+const stances:readonly Pick<Coachwork,'axles'|'r'>[]=[
+  {axles:[-1.28,1.29],r:.33},
+  {axles:[-1.51,1.48],r:.375},
+  {axles:[-1.52,1.47],r:.345},
+  {axles:[-1.53,1.51],r:.345},
+  {axles:[-1.47,1.44],r:.35},
+  {axles:[-1.53,1.52],r:.345},
+  {axles:[-1.36,1.31],r:.31},
+  {axles:[-1.54,1.5],r:.375},
+]
+const stood=stances.map((stance,i):Coachwork=>({...coachworks[shapeOf(i)],...stance}))
+export const SCULPTS=stood.length
+export const sizesOf=(sculpt:number)=>stood[sculpt]
 
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u
 const clamp=(u:number)=>Math.max(0,Math.min(1,u))

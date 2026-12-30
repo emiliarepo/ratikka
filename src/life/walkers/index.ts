@@ -1,3 +1,5 @@
+import {initialLevel} from '../../render/levels.js'
+import {smallCrowd} from '../people/budget.js'
 import type {Midnight} from '../../core/midnight.js'
 import {createSkywatch,gather,watchingTogether,type Gathering} from '../people/skywatch.js'
 import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
@@ -546,7 +548,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(!hidden&&last.has(id)&&plain(p,d,o))return d*.02
       return (hidden?4:1)*d*(framed(p,d,o)?beside?.2:.47:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
-    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads)
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads,weather==='rain'&&initialLevel.deep&&!smallCrowd())
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
@@ -584,7 +586,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       // Nobody turns up inside the eye or the player. Whoever is there already stays.
@@ -592,7 +594,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
       people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,rank:rank(id,p,d),...watch?{watch}:{}})
+        aboard:riding,hand,grip,sill,rank:rank(id,p,d),...watch?{watch,covered}:{}})
     }
     exchange.platform(submit,dt)
     /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away

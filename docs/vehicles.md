@@ -19,6 +19,18 @@ Use this when you change a train or tram model, its cab, its seats or which line
 
 X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/vehicles/stock.ts`](../src/vehicles/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
 
+## Strange but right
+
+Agents have taken these for faults more than once. Leave them alone. Before you call anything else on a vehicle a fault, find out in the code what draws it, and compare it with a photograph of the real one. When somebody tells you that a detail is right, add it here.
+
+- **Dots on the windows.** A curved line of 15 round stickers runs up each side of both ends of the long Artic, over panels and glass alike. From a seat you see some of them from behind, as a row of green ovals that floats on the pane (turquoise on line 15). They are the `dots` in [`livery.ts`](../src/vehicles/artic/livery.ts), paler towards the top, and no reflection, lamp or stray geometry.
+- **Doors that do not face each other.** The two sides of the long Artic's middle body have their doors at different places.
+- **One pantograph down.** The long Artic has two, and only one touches the wire. The other lies folded.
+- **A side without doors.** The short Artic and the Valmet have doors on the right only, and one cab.
+- **Steps in a Valmet.** Only the low middle part is level with the platform.
+- **Two colours of the same tram.** The long Artic is white and green on lines 11, 12 and 13 and turquoise on 15.
+- **No logo.** Panels are plain where the real ones carry the mark of the operator. See [HSL logo](#hsl-logo).
+
 ## Where the code is
 
 Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/vehicles/valmet`, `src/vehicles/sparakoff`, `src/vehicles/commuter` (Sm5 and Sm7), `src/vehicles/m300` and `src/vehicles/metro-classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/vehicles/saloon` uses it for walking, sitting and the camera.
