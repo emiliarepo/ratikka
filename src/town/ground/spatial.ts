@@ -1,6 +1,7 @@
 import {pasilaDeck} from '../bridges/pasila/surface.js'
 import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
+import {upright} from '../buildings/upright.js'
 import {tunnelBarriers} from '../places/jokeri/barriers.js'
 import {readElevations} from './elevations.js'
 import {fitBedrock,type Bedrock} from './rock/field.js'
@@ -44,6 +45,8 @@ export interface Building extends Record<string,unknown> {
   rings:Polygon[]
   tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>
   wide?:boolean
+  /** Part of a front leans, and `stand` puts it upright before the house is drawn. */
+  leans?:boolean
   renderTri?:Float64Array<ArrayBuffer>
   renderSource?:Uint32Array<ArrayBuffer>
   // Runtime-only cuts can remove generated decorative instances that would
@@ -116,6 +119,9 @@ function reversedAtUpload(row:number[],j:number,cx:number,cz:number){
   return (uy*vz-uz*vy)*(py*qz-pz*qy)+(uz*vx-ux*vz)*(pz*qx-px*qz)+(ux*vy-uy*vx)*(px*qy-py*qx)<0
 }
 
+/** The faces that a list of cuts replaces. */
+export const cutRows=(cuts:unknown):ReadonlySet<number>=>new Set(list(cuts)?cuts.flatMap(row=>numbers(row)?row.slice(0,1):[]):[])
+
 // Each row replaces one source triangle with zero or more triangles, all
 // in tile-local centimetres. Keep the integer input for non-render readers.
 export function renderTriangles(tri:Int16Array|Int32Array,cuts:unknown,cx:number,cz:number){
@@ -156,6 +162,7 @@ function decodeBuilding(b:unknown,cx:number,cz:number):b is Building {
   const repair=!b.wide&&legacyKurviShell(b.id,b.tri,cx,cz)
   const tri=repair?bytes(KURVI_SHELL,Int16Array):b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
   if(tri.length%9)return false
+  if(!repair&&upright(tri,cutRows(b.cuts),b.rings[0]?.[0],cx,cz)!==tri)b.leans=true
   if(b.renderTri!==undefined||b.renderSource!==undefined)return false
   if(repair){
     b.top=52.39

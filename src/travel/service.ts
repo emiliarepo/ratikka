@@ -163,6 +163,15 @@ function bend(route: Route,s: number,curvature: number){
 /** Every so many steps a section notes the time. */
 const MARK=16
 
+interface SectionHint {
+  leg:number
+  sec:RunSection|undefined
+  i:number
+  from:number
+  to:number
+  markEnd:number
+}
+
 export class RunSection {
   start: number
   length: number
@@ -221,16 +230,43 @@ export class RunSection {
     return (from+(from+this.takes(i+1)-from)*(d-i))*duration/this.minimum
   }
 
-  atInto<T extends {s: number; speed: number; acceleration: number}>(elapsed: number,duration: number,out: T): T{
+  atInto<T extends {s: number; speed: number; acceleration: number}>(elapsed: number,duration: number,out: T,hint?: SectionHint): T{
     const scale=this.minimum/duration
     const t=clamp(elapsed*scale,0,this.minimum)
-    const mark=Math.max(0,upperBound(this.marks,t)-1)
     const v=this.v,ds2=2*this.ds,last=v.length-2
-    let i=mark*MARK,from=this.marks[mark],to=from+ds2/(v[i]+v[i+1])
-    while(i<last&&to<=t){
-      from=to
-      i++
-      to+=ds2/(v[i]+v[i+1])
+    let i:number,from:number,to:number
+    if(hint&&hint.sec===this&&t>=hint.from){
+      i=hint.i;from=hint.from;to=hint.to
+      if(to<=t&&i<last){
+        const end=hint.markEnd-1<last?hint.markEnd-1:last
+        while(i<end&&to<=t){
+          from=to
+          i++
+          to+=ds2/(v[i]+v[i+1])
+        }
+        if(to<=t&&i<last){
+          const mark=Math.max(0,upperBound(this.marks,t)-1)
+          i=mark*MARK;from=this.marks[mark];to=from+ds2/(v[i]+v[i+1])
+          while(i<last&&to<=t){
+            from=to
+            i++
+            to+=ds2/(v[i]+v[i+1])
+          }
+          hint.markEnd=(mark+1)*MARK
+        }
+        hint.i=i;hint.from=from;hint.to=to
+      }
+    }else{
+      const mark=Math.max(0,upperBound(this.marks,t)-1)
+      i=mark*MARK;from=this.marks[mark];to=from+ds2/(v[i]+v[i+1])
+      while(i<last&&to<=t){
+        from=to
+        i++
+        to+=ds2/(v[i]+v[i+1])
+      }
+      if(hint){
+        hint.sec=this;hint.i=i;hint.from=from;hint.to=to;hint.markEnd=(mark+1)*MARK
+      }
     }
     const dt=t-from,vi=v[i]
     const a=(v[i+1]-vi)/(to-from)
@@ -368,6 +404,8 @@ export class RunningChart {
     const steps=run.layover,i=steps?.findLastIndex(step=>step.start<=t)??-1
     return !!steps&&i>=0&&i+1<steps.length&&t>=steps[i].start+steps[i].leg.minimum
   }
+  private readonly hints=new WeakMap<BoundRun,SectionHint>()
+
   sampleInto<T extends Sample>(run: BoundRun,t: number,out: T): T{
     if(run.through){
       const {leg,duration}=run.through,elapsed=t-run.start
@@ -377,10 +415,18 @@ export class RunningChart {
       out.active=t>=run.arrive[0]&&t<=lastDeparture(run)
       return out
     }
-    const legs=this.legs,n=legs.length
-    const i=clamp(upperBound(run.arrive,t)-1,0,n)
+    const legs=this.legs,n=legs.length,arrive=run.arrive
+    let hint=this.hints.get(run)
+    let i:number
+    if(hint&&hint.leg<=n&&t>=arrive[hint.leg]&&(hint.leg===n||t<arrive[hint.leg+1])){
+      i=hint.leg
+    }else{
+      i=clamp(upperBound(arrive,t)-1,0,n)
+      if(!hint)this.hints.set(run,hint={leg:i,sec:undefined,i:0,from:0,to:0,markEnd:0})
+      else hint.leg=i
+    }
     const until=run.depart[i]-t
-    const active=t>=run.arrive[0]&&t<=lastDeparture(run)
+    const active=t>=arrive[0]&&t<=lastDeparture(run)
     const stop=this.route.stops[i]
     // At the edge of the map a train keeps the speed of the track beside it.
     if(stop.edge&&(until>=0||i===n)){
@@ -390,7 +436,7 @@ export class RunningChart {
       return out
     }
     if(until>=0 || i===n){
-      const doors=stop.closed?0:clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
+      const doors=stop.closed?0:clamp(Math.min((t-arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
       out.s=stop.s;out.speed=0;out.acceleration=0
       out.doors=doors;out.doorSide=stop.side;out.stop=i;out.until=until;out.active=active
       return out
@@ -402,11 +448,11 @@ export class RunningChart {
       if(!step)throw Error('Missing layover step for '+run.id)
       const {leg,start}=step
       if(t>=start+leg.minimum){out.s=leg.start+leg.length;out.speed=0;out.acceleration=0}
-      else leg.atInto(t-start,leg.minimum,out)
+      else leg.atInto(t-start,leg.minimum,out,hint)
       out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
       return out
     }
-    legs[i].atInto(-until,run.arrive[i+1]-run.depart[i],out)
+    legs[i].atInto(-until,arrive[i+1]-run.depart[i],out,hint)
     out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
     return out
   }

@@ -76,16 +76,24 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   // approximating the curve.
   const span=10
   interface Sweep {first:number;rows:Box[][];axis:Axis;h:number;w:number}
-  const cache=new Map<string,Sweep>()
+  const stockIds=new Map<string|undefined,number>()
+  let nextStockId=0
+  const cacheByRoute=new Map<string,Map<number,Sweep>>()
+  const cacheOrder:{map:Map<number,Sweep>;key:number}[]=[]
+  let cacheHead=0
   // Points on a road and the track stay where they are, so each pair meets at one
   // place. `hit` is that place, and no contact lies between `from` and `to`.
   interface Place {from:number;to:number;hit:number}
   const firsts=new Map<string,[WeakMap<Box,Place>,WeakMap<Box,Place>]>()
   function sweep(train:Train,i:number){
     const first=Math.floor(i/span)*span
-    const id=train.key+'/'+train.stock+'/'+Number(!!train.flip)+'/'+first
-    const saved=cache.get(id)
+    let sid=stockIds.get(train.stock)
+    if(sid===undefined)stockIds.set(train.stock,sid=nextStockId++)
+    const numKey=((sid*2+(train.flip?1:0))*1048576)+(first+524288)
+    let byRoute=cacheByRoute.get(train.key)
+    const saved=byRoute?.get(numKey)
     if(saved)return saved
+    if(!byRoute)cacheByRoute.set(train.key,byRoute=new Map())
     const route=routes[train.key],axis=route.pose((first+span/2)*pitch)
     const rows:Box[][]=[]
     let h=0,w=0
@@ -100,8 +108,17 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       rows.push(body)
     }
     const value={first,axis,rows,h,w}
-    if(cache.size>=512)cache.delete(cache.keys().next().value??id)
-    cache.set(id,value)
+    if(cacheOrder.length-cacheHead>=512){
+      const old=cacheOrder[cacheHead++]
+      old.map.delete(old.key)
+      if(cacheHead>=256){
+        cacheOrder.copyWithin(0,cacheHead)
+        cacheOrder.length-=cacheHead
+        cacheHead=0
+      }
+    }
+    byRoute.set(numKey,value)
+    cacheOrder.push({map:byRoute,key:numKey})
     return value
   }
   function within(p:Box,{axis,h,w}:Sweep,margin:number){
@@ -203,7 +220,16 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
           }
           if(!hitsBuf.length)continue
           const body=block.rows[i-block.first]
-          actor=hitsBuf.find(a=>body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13)))
+          actor=undefined
+          for(let hi=0;hi<hitsBuf.length;hi++){
+            const a=hitsBuf[hi]
+            let hit=false
+            for(let bi=0;bi<body.length;bi++){
+              const b=body[bi]
+              if(contact(a.p,b,.13)||contact(a.prev,b,.13)){hit=true;break}
+            }
+            if(hit){actor=a;break}
+          }
           if(actor){
             // Stop short even when the previous tick was already moving.
             limit=dir*i*pitch-3
@@ -212,9 +238,14 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             // vehicle to turn across the track. Leave room for that turn
             // even when the oncoming lane itself clears the tram's flank.
             const centre=route.pose(i*pitch,0,centreScratch)
-            for(const a of candBuf){
+            for(let ci=0;ci<candBuf.length;ci++){
+              const a=candBuf[ci]
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
-              const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))
+              let direct=false
+              for(let bi=0;bi<body.length;bi++){
+                const b=body[bi]
+                if(contact(a.p,b,.13)||contact(a.prev,b,.13)){direct=true;break}
+              }
               // Crossing marks proximity to any track. An off-sweep
               // turn needs a live exit or must directly block the road
               // user already in the tram's sweep. Otherwise it must not
@@ -234,12 +265,28 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
               // body if it leaves the whole turn clear again.
               if(direct&&d+j>10){
                 const present=boxes(t,start),stop=boxes(t,i-dir*10/pitch)
-                if(path.some(q=>present.some(b=>contact(q,b,.17)))&&
-                  !path.some(q=>stop.some(b=>contact(q,b,.17))))continue
+                let hitsPresent=false
+                for(let pi=0;pi<path.length&&!hitsPresent;pi++){
+                  const q=path[pi]
+                  for(let bi=0;bi<present.length;bi++)if(contact(q,present[bi],.17)){hitsPresent=true;break}
+                }
+                if(hitsPresent){
+                  let hitsStop=false
+                  for(let pi=0;pi<path.length&&!hitsStop;pi++){
+                    const q=path[pi]
+                    for(let bi=0;bi<stop.length;bi++)if(contact(q,stop[bi],.17)){hitsStop=true;break}
+                  }
+                  if(!hitsStop)continue
+                }
               }
               for(let k=Math.max(0,d+j-38);k<d+j;k+=pitch){
                 const approach=boxes(t,start+dir*k/pitch)
-                if(path.some(q=>approach.some(b=>contact(q,b,.17)))){
+                let hitsApproach=false
+                for(let pi=0;pi<path.length&&!hitsApproach;pi++){
+                  const q=path[pi]
+                  for(let bi=0;bi<approach.length;bi++)if(contact(q,approach[bi],.17)){hitsApproach=true;break}
+                }
+                if(hitsApproach){
                   if(dir*start*pitch+k-10<limit){
                     limit=dir*start*pitch+k-10
                     actor=a
