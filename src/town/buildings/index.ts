@@ -4,6 +4,7 @@ import {shopsOf} from './shopfronts/model.js'
 import type {Tile} from '../ground/spatial.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
+import {resolveFacadeSpec} from './residential/districts.js'
 import {modelled} from '../../render/models.js'
 import * as T from 'three'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -1033,7 +1034,12 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   // construction period. Zero keeps an undated elevation unclassified.
   const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
   // Windows that have models close by are painted as those are. The part of the style after the point says how old they look.
-  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,look=typ+(age?AGES.indexOf(age)+1:0)/8
+  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,corner=parts(b.rings)[0]?.[0]?.[0]
+  const belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6&&!!corner&&!!b.kind&&finite(b.year)&&finite(b.floors)&&resolveFacadeSpec({
+    x:corner[0],z:corner[1],kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
+  }).stringCourse
+  // The ledge above the street floor is a model on some houses. The half step after the age says so, and then the wall does not paint one too.
+  const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?1/16:0)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined

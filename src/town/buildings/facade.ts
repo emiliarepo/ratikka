@@ -244,7 +244,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
 
   const relief=property('vec2','wallRelief'),rough=property('float','wallRoughness')
   function walls(wall:V3){
-    const style=(aged?floor(house.x):house.x).toVar(),age=aged?fract(house.x).mul(8).toVar():float(0),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
+    const style=(aged?floor(house.x):house.x).toVar(),age=aged?floor(fract(house.x).mul(8)).toVar():float(0),belted=aged?fract(house.x.mul(8)).greaterThan(.25):bool(false),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
     const known=held(mod(house.y,1024).greaterThan(255.5)),old=mod(house.y,2048).greaterThan(1023.5)
     const rectangular=mod(house.y,16384).greaterThan(8191.5)
     const era=floor(mod(house.y,8192).div(2048)).toVar(),prefab=era.equal(2).toVar()
@@ -818,7 +818,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             ledge(float(.225).sub(y).mul(size.y),float(.13),float(.14),stucco,one)
           })
           // The street floor ends in a string course.
-          If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(aged?.08:.16),aged?held(wall.mul(1.06)):stucco,step(stoneTop,.93))})
+          If(surveyed.not().and(belted.not()).and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,step(stoneTop,.93))})
         })
       }
       If(tower.not().and(wood.not()).and(dist.lessThan(138)).and(deep?grounded.and(surveyed.not()):bool(true)),()=>{
