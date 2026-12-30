@@ -30,6 +30,8 @@ def glide(key, at, speed, hour, weather, season, seconds, path, **more):
     return drive(key, at, hour, weather, season, 'exterior', seconds, speed=speed, path=path) | more
 
 
+# Five seconds before midnight.
+EVE = 24 - 5/3600
 RIDES = {
     # Low over the wet setts while the tram draws in, past its open doors, and on to a shop window that mirrors it.
     'hero': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 20, [
@@ -50,6 +52,10 @@ RIDES = {
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
+    # Through midnight on a winter night with rockets: from the cab on the bridge to the city, a seat, and a pavement.
+    'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
+    'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
+    'midnight-street': walk([94, -210], [182, -331], EVE, 'clear', 'winter', 20, midnight=True, up=.17),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
@@ -81,7 +87,7 @@ START = """async ([v,quality])=>{
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
-    g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=0;g.view='walk'
+    g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=v.up??0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
   if(v.speed)g.train.speed=v.speed
   // The camera passes its points at their times and never jerks at one of them.

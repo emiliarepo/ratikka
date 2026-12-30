@@ -638,7 +638,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const fetchLamps=()=>{
     if(lampsStarted||!meta.extras?.includes('lamps.rc'))return
     lampsStarted=true
-    void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine);homes=homesOf(raw)})
+    void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine);lampsOf=homesOf(raw)})
       // Without it only the streets of loaded tiles are lit.
       .catch(error=>console.warn('Lamp places unavailable',error))
   }
@@ -735,8 +735,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     })().finally(()=>{pendingStreet=undefined;hurryStreet=false})
     await pendingStreet
   }
-  let homes:ReturnType<typeof homesOf>=()=>undefined
-  const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>homes(x,z),height:(x:number,z:number)=>far.land.relief(x,z)}
+  let lampsOf:ReturnType<typeof homesOf>|undefined
+  const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>lampsOf?.homes(x,z),street:(x:number,z:number,roll:number)=>lampsOf?.street(x,z,roll),height:(x:number,z:number)=>far.land.relief(x,z)}
   const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory))
   let show:MidnightShow|undefined
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
