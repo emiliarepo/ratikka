@@ -1,4 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
+import {packPiece} from '../../render/packed.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {seen} from '../../render/gpu/lit.js'
@@ -19,11 +20,13 @@ import {rimed} from '../../render/rime.js'
 import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../../core/route.js'
+import {kerbGranite,soiledFace} from '../ground/kerb.js'
 import {platformProfile,pathPoint,stopPostAlong,offset,type Platform} from '../ground/spatial.js'
 import {createStop,type StopOptions,type SignRow} from '../stops/index.js'
 import type {Timetable} from '../../travel/service.js'
 import type {Turn} from '../../travel/duties.js'
 import type {Camera,Group} from 'three'
+import type {Node} from 'three/webgpu'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../../render/gpu/still.js'
 
 type XZ=Pick<Pose,'x'|'z'>
@@ -137,11 +140,27 @@ const wetSlabs=seen((sum,{indirectSpecular})=>{
   })
 })
 
+/** On Ultra the stones along the edge are the granite of the street kerbs, and dirt lies on the slabs where people stand. */
+function aged(colour:Node<'vec3'>){
+  const own=speck(floor(paving).add(11)),coarse=(scale:number,by:number)=>vec3(grain(metres.mul(scale).add(by)),grain(metres.mul(scale).add(by+37)),.5)
+  // Grains of three millimetres run together far off. Their mean stays.
+  const clear=smoothstep(.0015,.006,pixel).oneMinus(),crystals=mix(vec3(.5),coarse(310,3),clear),clouds=mix(vec3(.5),coarse(88,71),smoothstep(.006,.022,pixel).oneMinus())
+  const spots=grain(metres.mul(17)),granite=kerbGranite(own,own.mul(7.3).fract(),crystals,clouds)
+  const up=pitch.add(7.5).div(.24).clamp(0,1),side=soiledFace(granite,up,spots,trampled)
+  // Soles and bags polish the top a little and leave their dirt towards the joint behind it.
+  const top=granite.mul(trampled.sub(.5).mul(.3).add(1))
+  const stone=mix(top,side,front).mul(soaking.oneMinus()).mul(joint.mul(-.85).add(1)).mul(max(lip.x,lip.y).mul(joint.oneMinus()).mul(.12).add(1))
+  const trodden=colour.mul(mix(1,spots.mul(.3).add(trampled.mul(.3)).add(.68),strip.oneMinus()))
+  // Between the ribs lies what shoes carried there.
+  const strips=colour.mul(relief.mul(.16).add(.92)).mul(trampled.sub(.5).mul(.34).add(1))
+  return mix(mix(trodden,strips,strip),stone,kerb)
+}
+
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
   // Beside worn granite, clean concrete looks like plaster. Its edge is the granite of the kerbs, SAWN in ground/stones.ts.
   const worn=initialLevel.passes===3?stone.mul(mix(vec3(.5,.465,.41),vec3(.235,.21,.205),kerb)):stone
-  let concrete=worn
+  let concrete:Node<'vec3'>=worn
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
@@ -171,6 +190,7 @@ function platformFinish(){
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(cleared?swept:lying.oneMinus())))
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
+  if(initialLevel.passes===3)concrete=aged(concrete)
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   platform.colorNode=cleared?Fn(()=>{
     const p=positionWorld.xz,out=concrete.toVar(),feet=mix(.55,.02,smoothstep(1.3,2.5,pitch.add(trampled.sub(.5).mul(.9))))
@@ -433,7 +453,9 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     }
     for(let i=1;i<points.length;i++)lines.wire(points[i-1],points[i],.016,wire)
     const [x,,z]=via[0]
-    block(lines.mesh(wireFinish,'turnback contact',initialLevel.detail===2),wireLayer,{x,z},472)
+    const contact=lines.mesh(wireFinish,'turnback contact',initialLevel.detail===2)
+    if(contact&&initialLevel.compact)packPiece(contact)
+    block(contact,wireLayer,{x,z},472)
   }
   // These scene meshes share the same residency rules.
   const scenery:Scenery[]=[]
