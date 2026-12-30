@@ -130,7 +130,7 @@ export const daylit=()=>reaching(place,facing).rgb.mul(day).mul(GAIN)
 /** The colour of the lamps to an eye that is used to them. */
 const LAMPLIGHT=vec3(1.13,.98,.75)
 /** What reaches even the narrowest gap, thrown back by coats, bags and glass that the grid does not know. */
-const AMID=.17,AMID_BY_DAY=.04
+const AMID=.11,AMID_BY_DAY=.03
 /** The same with the lamps. `dark` is how dark it is outside, from 0 to 1. */
 export const roomLight=(dark:F)=>{
   const all=reaching(place,facing).toVar()
@@ -216,9 +216,9 @@ export const glancing=(straight:number,along=1)=>pow(one.sub(abs(dot(normalize(s
 /** What the lamps add by day, when they are weaker than the windows: a glow on the ceiling between them, and a little on all that looks up. */
 export const lampsByDay=(dark:F=float(0))=>{
   const {x,y}=place,aside=abs(x),up=facing.y
-  const above=smoothstep(ceilingAt.sub(.09),ceilingAt.sub(.03),y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(lamps.z)).mul(-10))
+  const above=smoothstep(ceilingAt.sub(.09),ceilingAt.sub(.03),y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(lamps.z)).mul(dark.mul(-6).sub(10)))
   const from=vec2(aside.sub(lamps.x),y.sub(ceilingAt).add(.04)).toVar(),below=max(0,up).mul(.1).div(dot(from,from).add(.55))
-  return vec3(1,.76,.45).mul(above).mul(beside).mul(step(.001,lamps.w)).mul(dark.mul(.25).add(.5)).add(LAMPS.mul(below).mul(one.sub(dark)))
+  return vec3(1,.76,.45).mul(above).mul(beside).mul(step(.001,lamps.w)).mul(.5).add(LAMPS.mul(below).mul(one.sub(dark)))
 }
 /** How far the light of the day rules the room, from 0 to 1. */
 export const ruling=(daylight:F)=>smoothstep(.2,.75,daylight).mul(followed).mul(openSky)

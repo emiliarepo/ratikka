@@ -127,7 +127,7 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
       const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
       // Its frame, the band above the door and the posts beside it are black right through.
       const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),flat=max(max(step(2.27,place.y),step(1.0,aside)),post),frame=stable?step(2.3,place.y):flat
-      const share=glancing(.12,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
+      const share=glancing(.045,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
       const own=mix(inside,clear,outdoorsNow).toVar()
       sum.assign(own.xyz)
       diffuseColor.a.assign(own.w)
@@ -218,10 +218,10 @@ const hide=Fn(()=>{
   const seat=p.y.lessThan(.875),fold=grain(vec2(near.mul(4.3).add(floor(p.z.mul(1.24)).mul(3.7)),sewn.y.mul(31).add(near.mul(near).mul(60)))).toVar()
   const where=select(seat,.8,smoothstep(1.2,.92,p.y)).mul(one.sub(smoothstep(half.mul(.45),half.mul(.95),abs(near)))).mul(one.sub(smoothstep(.002,.011,pixel)))
   const creases=smoothstep(.0,.075,abs(fold.sub(.5))).oneMinus().mul(-.2).add(smoothstep(.05,.16,abs(fold.sub(.42))).oneMinus().mul(.07)).mul(where)
-  const gap=smoothstep(.0,.0075,edge).mul(.55).add(.45)
+  const gap=smoothstep(.0,.0075,edge).mul(.35).add(.65)
   return mix(1,leather(sewn,pixel,.05),.8).add(creases).mul(gap).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel.mul(.55)))
     // From farther away the seam is still a soft line.
-    .mul(smoothstep(.001,.007,abs(edge.sub(SEAM))).oneMinus().mul(smoothstep(.0015,.004,pixel)).mul(-.3).add(1))
+    .mul(smoothstep(.001,.007,abs(edge.sub(SEAM))).oneMinus().mul(smoothstep(.0015,.004,pixel)).mul(-.15).add(1))
 })
 /** The woven covers of the X34 and the Valmet: their shade, and their colour with the red lines on it. */
 const woven=()=>{
@@ -271,7 +271,7 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
       side.assign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
     })
     // Between its lamps the ceiling is a light grey, so that their edges show.
-    tone.assign(side.mul(mix(1,artic.mul(dark.mul(.17).sub(.25)).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
+    tone.assign(side.mul(mix(1,mix(artic.mul(-.25).add(.85),.6,dark),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
     const seen=mirrored(mix(.2,max(valmet.mul(.3).add(.012),dark.mul(calm).mul(.55)),smooth),dark,board).toVar()
     // The lacquer over the aisle also shows the seats below it.
@@ -282,7 +282,7 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
       // The rubber of the aisle has ribs along the car.
       const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
       rubber.mulAssign(mix(1,mix(.83,rib.mul(.6).add(.5),near),aisle))
-      tone.assign(rubber.mul(1.4))
+      tone.assign(rubber.mul(mix(1.4,1,dark)))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
       tone.mulAssign(water.mul(-.68).add(1))
       // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
