@@ -10,7 +10,7 @@ import {isTrain} from '../vehicles/train-type.js'
 
 interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;length:number}[]}
 /** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted glass. */
-const FACE=25,GLASS=.2
+const FACE=38,GLASS=.1
 /** Metres that this light reaches from an open door and from the rest, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
 const REACH=9,NEAR=5,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */

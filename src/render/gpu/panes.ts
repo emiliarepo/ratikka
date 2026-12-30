@@ -31,7 +31,7 @@ export function away({x,y,z}:V3,wide:F){
 }
 /** The lamps hang this far behind the glass, in metres. Along the car there are many, so a row of panes throws its patches almost straight ahead,
  * as one lamp `ROW` metres behind it would. Through a single opening they are seen at a slant too, so its patch widens as from a lamp `LONE` metres behind. */
-const DEEP=1.2,ROW=4,LONE=1.7
+const DEEP=1.2,ROW=4,LONE=2.8
 /** How far behind a window with so many parts its light seems to come from. */
 export const behind=(parts:F):F=>select(parts.greaterThan(1.5),ROW,LONE)
 /** Half the width of a post between two panes, and the light of one square metre of lamp. */
