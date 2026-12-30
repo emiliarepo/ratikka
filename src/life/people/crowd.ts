@@ -1,4 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
+import {onPhone} from './aboard.js'
 import {errands,purchase} from './errands.js'
 import {leads,Pet,type Dog} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
@@ -107,7 +108,7 @@ const byRank=(a:CastEntry,b:CastEntry)=>rankOf(a)-rankOf(b)
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
-export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
+export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|undefined=initialLevel.compact?onPhone:undefined){
   const skins=new Skins(group,light),bodies=new Map<number,Body>(),pets=new Map<number,Leashed>(),drawn:readonly Map<number,Drawn>[]=[bodies,pets],spare:number[]=[]
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
