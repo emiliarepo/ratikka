@@ -1336,3 +1336,62 @@ async function boot(shell?:BootShell){
   }
   if(stage.metroUnavailable)tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }
+
+// Throwaway preview: rides line 12 outside at 4x by itself, for a reading of memory without remote control. Never merged.
+async function rideAlone(){
+  if(sessionStorage.getItem('ridden'))return
+  if(!sessionStorage.getItem('laid')){
+    for(const name of Object.keys(localStorage))if(name.startsWith('ratikka.'))localStorage.removeItem(name)
+    localStorage.setItem('ratikka.v1.preferences',JSON.stringify({season:'winter',weather:'clear',live:false,time:77400,reduced:false,muted:true,journeys:'off',inspectors:false,fps:false}))
+    localStorage.setItem('ratikka.v1.look','2')
+    sessionStorage.setItem('laid','1')
+    location.reload()
+    return
+  }
+  sessionStorage.setItem('ridden','1')
+  const nap=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
+  const find=(what:string)=>document.querySelector<HTMLElement>(what)
+  const press=async(what:string)=>{
+    for(let i=0;i<360;i++){const at=find(what);if(at?.getClientRects().length){at.click();return}await nap(500)}
+    throw new Error('not there: '+what)
+  }
+  const sign=document.createElement('div')
+  sign.style.cssText='position:fixed;left:8px;top:45%;z-index:99999;font:700 22px monospace;color:#fff;background:#000;padding:4px'
+  document.body.append(sign)
+  let phase='menu',from=performance.now(),last=from,frames=0,longest=0,second=from,now60=0
+  const tick=(now:number)=>{
+    frames++;now60++
+    if(now-last>longest)longest=now-last
+    last=now
+    if(now-second>=1000){
+      sign.textContent=`${phase} ${Math.round((now-from)/1000)} s ${now60}/s all ${Math.round(frames*1000/(now-from))}/s worst ${Math.round(longest)}`
+      now60=0;second=now
+    }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+  await press('#journeys [data-do="trip"]')
+  await press('#page .line-tile[data-line="12"]')
+  await press('[data-do="launch"][data-mode="ride"]')
+  const hud=()=>find('#hud'),load=()=>find('#load')
+  while(!hud()?.getClientRects().length||load()?.getClientRects().length)await nap(500)
+  const begin=(name:string)=>{phase=name;from=last=second=performance.now();frames=now60=longest=0}
+  begin('1x')
+  await nap(6000)
+  for(let i=0;i<8&&hud()?.dataset.view!=='chase';i++){find('#hud [data-do="camera"]')?.click();await nap(1500)}
+  await nap(6000)
+  for(let i=0;i<8&&find('#rate')?.textContent!=='4×';i++){find('#rate')?.click();await nap(400)}
+  begin((find('#rate')?.textContent??'')+' '+(hud()?.dataset.view??''))
+  const at=find('#world')!,began=performance.now()
+  at.setPointerCapture=()=>{}
+  const move=(type:string,x:number,y:number)=>at.dispatchEvent(new PointerEvent(type,{pointerId:77,pointerType:'touch',isPrimary:true,buttons:1,clientX:x,clientY:y,bubbles:true}))
+  move('pointerdown',200,300)
+  const turn=()=>{
+    const t=(performance.now()-began)/1000,x=200+260*Math.sin(t*.7),y=300+60*Math.min(t,3)+70*Math.sin(t*.45)
+    if(t>90){move('pointerup',x,y);return}
+    move('pointermove',x,y)
+    requestAnimationFrame(turn)
+  }
+  turn()
+}
+if(typeof document!=='undefined')void rideAlone()
