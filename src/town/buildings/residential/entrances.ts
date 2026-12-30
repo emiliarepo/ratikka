@@ -5,7 +5,8 @@ import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
 import {clearance,frame,LAMP,type Instance} from './place.js'
 import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
-import {ageOf,doorPaint,type Fitter} from './units.js'
+import {doorPaint,type Fitter} from './units.js'
+import {ageOf} from './sashes.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51

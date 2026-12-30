@@ -4,9 +4,13 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
 import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
 import {lanes} from '../web/town/buildings/residential/joinery.js'
-import {createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
+import {comesIn,createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
+import {AGES,clothOver,diceOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
+import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {BoxGeometry,Color,MeshBasicMaterial} from 'three'
+import {float,property,vec2,vec3} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
 
 const before=levels.indexOf(initialLevel),HIGH=4,ULTRA=5
 test.afterEach(()=>{startGraphics(before)})
@@ -38,16 +42,16 @@ test('a street sign on Ultra has the size of a real plate at the same height',()
 const wall={dx:1,dz:0,pitch:3,room:0,at:(u:number)=>({x:u,z:0})} as unknown as PaintedWall
 const opening=(width:number,rhythm:number)=>({left:0,right:width,bottom:1,top:2.8,bay:[4,2,rhythm]}) as unknown as Opening
 test('a pair of windows becomes two models with a pier between them, and an odd one none',()=>{
-  const one=[...unitsFor(wall,opening(1.3,.3),'classic',false,7,0xc0b080)],two=[...unitsFor(wall,opening(2.4,.9),'classic',false,7,0xc0b080)]
+  const one=[...unitsFor(wall,opening(1.3,.3),'classic',false,7,{paint:0xc0b080})],two=[...unitsFor(wall,opening(2.4,.9),'classic',false,7,{paint:0xc0b080})]
   assert.equal(one.length,1)
   assert.deepEqual(one[0].size.map(v=>+v.toFixed(3)),[1.3,1.8])
   assert.equal(two.length,2)
   assert.ok(two[0].middle.x+two[0].size[0]/2<two[1].middle.x-two[1].size[0]/2-.1)
-  assert.equal([...unitsFor(wall,opening(.3,.3),'classic',false,7,0xc0b080)].length,0)
+  assert.equal([...unitsFor(wall,opening(.3,.3),'classic',false,7,{paint:0xc0b080})].length,0)
 })
 
 test('an old window has a bench under its sill where nothing hangs below, and never at the pavement',()=>{
-  const parts=(age:'classic'|'modern',bottom:number,free:boolean)=>[...unitsFor({...wall,bottom},opening(1.3,.3),age,false,7,0xc0b080,free)].map(u=>u.part)
+  const parts=(age:'classic'|'modern',bottom:number,free:boolean)=>[...unitsFor({...wall,bottom},opening(1.3,.3),age,false,7,{paint:0xc0b080},free)].map(u=>u.part)
   assert.deepEqual(parts('classic',-3,true),['window-classic','bench-classic'])
   assert.deepEqual(parts('classic',-3,false),['window-classic'])
   assert.deepEqual(parts('classic',.5,true),['window-classic'])
@@ -87,4 +91,68 @@ test('a part leaves room for the places of its copies, so that all parts share a
     const both=Math.floor(made.getZ(i)*32767+.5),worn=Math.floor(both/256)
     return [both-256*worn,Math.round(worn/127*255),Math.floor(made.getW(i)*32767+.5)]
   }),[[0,255,0],[200,0,7],[255,100,29]])
+})
+
+test('the wall paints the bars of a window where its model has them',()=>{
+  const at=vec2(property('float','x'),property('float','y')),size={half:float(.65),high:float(1.8)},age=property('float','age')
+  const wood=woodOf({at,...size,post:postOf(age)},age,vec2(.002))
+  const covered=(name:typeof AGES[number],x:number,y:number)=>valueOf(wood,{x,y,age:AGES.indexOf(name)+1})[0]
+  for(const name of AGES)assert.ok(covered(name,-.62,.5)>.9&&covered(name,.62,.5)>.9)
+  // Two equal leaves, or a wide one beside a narrow one.
+  assert.ok(covered('classic',0,.3)>.9&&covered('functional',0,.3)<.1&&covered('functional',.65*.49,.3)>.9)
+  assert.ok(covered('jugend',-.2,1.8*.66)>.9&&covered('modern',-.2,1.8*.66)<.1)
+})
+
+test('both leaves of a window hang by dice of their own',()=>{
+  const leaf=leafOf({at:vec2(property('float','x'),.9),half:float(.65),high:float(1.8),post:float(.49)}),dice=diceOf(leaf.right,vec3(.1,.2,.3))
+  const thrown=(x:number)=>valueOf(dice,{x})
+  assert.notDeepEqual(thrown(-.3),thrown(.5))
+  assert.deepEqual(thrown(-.3),thrown(.2))
+  for(const x of [-.6,.2,.5])assert.ok(Math.abs(valueOf(leaf.at,{x})[0])<=1)
+})
+
+test('a painted curtain hangs or is let down as its model does',()=>{
+  const at=vec2(property('float','x'),property('float','y')),own=vec3(property('float','tint'),property('float','room'),.5)
+  const cloth=clothOver({at,half:float(.65),high:float(1.8),own,pixel:vec2(.002)}),covers=(x:number,y:number,tint:number,room:number)=>valueOf(cloth,{x,y,tint,room})[0]
+  // Tied back it leaves more of the window free further down.
+  assert.ok(covers(.3,1.7,.9,.3)>.9&&covers(.3,.4,.9,.3)<.1)
+  assert.ok(covers(.6,.4,.2,.3)>.9&&covers(0,.4,.2,.3)<.1)
+  assert.ok(covers(0,1.7,.7,.9)>.9&&covers(0,.3,.7,.9)<.1)
+  assert.equal(covers(.6,.4,.5,.6),0)
+})
+
+test('all parts of a shop come and go together, and its simple front has the same frames',()=>{
+  const fitter=createFitter(),{cuts,entry,middle,reach}=fitOut(fitter,{spot:(u,up=0)=>[10+u,up,0,1,0],width:8,count:3,trade:1,kind:'clothes',seed:3,paint:0x293f56,timber:false,
+    awning:false,door:{wide:1.1,side:-1},shuts:.5})
+  assert.equal(entry,0)
+  assert.deepEqual([cuts[0],cuts.at(-1)],[-4,4])
+  assert.ok(Math.abs(cuts[1]-cuts[0]-1.1)<1e-9)
+  for(const unit of fitter.units){
+    assert.ok(Math.abs(unit.middle.x-middle.x)<1e-6,unit.part)
+    assert.equal(unit.reach,reach)
+    // The shader finds the middle of the shop again by the last number of `bay`.
+    assert.ok(Math.abs(unit.matrix.elements[12]-unit.bay[3]-middle.x)<1e-6)
+  }
+  const bays=fitter.units.filter(u=>u.part==='bay-metal')
+  assert.deepEqual(bays.map(u=>+(u.matrix.elements[12]-10).toFixed(3)),cuts.slice(1,-1).map((from,i)=>+((from+cuts[i+2])/2).toFixed(3)))
+  assert.ok(bays.every(u=>u.size[1]===HEAD))
+})
+
+test('a front keeps its simple shape until its model can be drawn, and has the same colours at every distance',()=>{
+  let shown=0
+  const picture=(tried:boolean,lacking:boolean,unseen=false)=>shown=comesIn(shown,{tried,lacking,unseen})
+  assert.equal(picture(false,false),0,'nobody has asked the graphics card yet')
+  for(let i=0;i<50;i++)assert.equal(picture(true,true),0,'a shader is missing')
+  const steps=Array.from({length:40},()=>{const before=shown;return picture(true,false)-before})
+  assert.ok(steps.every(step=>step<.04)&&shown===1)
+  shown=0
+  assert.equal(picture(false,true,true),1,'behind the loading cover nothing has to fade')
+  for(const timber of [true,false])for(let seed=0;seed<8;seed++){
+    const paint=[0x293f56,0x7d2f2a,0x355342][seed%3],fitter=createFitter()
+    const {coat}=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:6,count:3,trade:0,kind:'cafe',seed,paint,timber,awning:true,door:{wide:1.1,side:1},shuts:.5})
+    const of=(part:string)=>fitter.units.filter(u=>u.part.startsWith(part))
+    for(const unit of [...of('bay-'),...of('entry-')])assert.equal(unit.coat.getHex(),coat.getHex(),unit.part)
+    assert.deepEqual([of('fascia')[0].coat.getHex(),of('awning')[0].trim.getHex()],[paint,paint])
+    if(timber)assert.equal(coat.getHex(),paint)
+  }
 })

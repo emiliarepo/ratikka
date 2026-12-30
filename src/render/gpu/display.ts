@@ -532,6 +532,8 @@ export class Display extends WebGPURenderer {
     if(shape.index)send(shape.index,2)
     return bytes
   }
+  /** Nobody sees the picture that is being drawn, so it may take long and jump. */
+  get unseen(){return !!this.gathered}
   /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
    * after the other. The picture leaves out what waits, even if it is `urgent`, and `missed` counts it. Says, once all are
    * there, whether the next picture will show more. */
