@@ -103,7 +103,7 @@ export function* tramSteps({
   const tip = -sections[0].length / 2;
   const desk = low ? null : articCab(x54Nose, {
     rake: 0.345, bow: 0.196, width: 1.02, blade: { x: hubs(), y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
-  }, 1.65);
+  }, 1.65, 'posts-x54');
   if (desk) {
     desk.position.z = tip;
     sections[0].group.add(desk);

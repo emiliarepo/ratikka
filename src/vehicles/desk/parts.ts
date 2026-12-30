@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {initialLevel} from '../../render/levels.js'
+import {replace} from '../../render/models.js'
+import {fineShape} from './fine.js'
 import type {CabMaterial} from './light.js'
 import type {CabKit,Control,Point,Rest} from './kit.js'
 import {LooseThings} from './loose.js'
@@ -20,8 +22,10 @@ export interface Part extends Control {
   due?:number
   rest:Record<'position'|'normal'|'color',Float32Array>
 }
-/** What a cab has of its kit once it is drawn: what moves, what there is of each fitting, and where the free hand lies. */
-export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>
+/** A file of web/models, and which parts of it a cab takes. */
+export interface ShellModel {name:string;parts:readonly string[]}
+/** What a cab has of its kit once it is drawn: what moves, what there is of each fitting, where the free hand lies, and the model that replaces the shell once somebody sits here. */
+export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>&{shell?:ShellModel&{split:()=>T.BufferGeometry[]}}
 /** Seconds that a hand needs to push the lever most of the way. */
 const PUSH=.11
 const v=new T.Vector3(),facing=new T.Vector3(),ink=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
@@ -32,6 +36,7 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   private time?:number
   private seen?:readonly T.Mesh[]
   private tall=false
+  private modelled=false
   /** Where the free hand lies now. Without a place on the desk it lies in the lap. */
   rest?:Rest
   readonly loose:LooseThings
@@ -54,6 +59,12 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
       this.measure(part)
       return part
     })
+  }
+  private dressed(geometry:T.BufferGeometry){
+    const mesh=new T.Mesh(geometry,this.material)
+    mesh.name='Cab shell'
+    mesh.renderOrder=-3
+    return mesh
   }
   private attribute(name:string){
     const attribute=this.geometry.attributes[name]
@@ -109,6 +120,21 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   look(inside:boolean,tall=this.tall){
     this.stand(tall)
     if(inside&&!this.seen)this.add(...this.seen=this.close())
+    const {shell}=this.made
+    if(inside&&shell&&!this.modelled){
+      this.modelled=true
+      const whole=this.geometry,[rest,plain]=shell.split(),now=this.dressed(plain)
+      this.geometry=rest
+      this.add(now)
+      const leave=replace(now,shell.name,model=>{
+        const shape=fineShape(model,shell.parts)
+        return shape&&this.dressed(shape)
+      })
+      this.material.addEventListener('dispose',()=>{
+        leave()
+        whole.dispose()
+      })
+    }
     for(const thing of this.seen??[])thing.visible=inside
   }
   /** The other end of the tram. */

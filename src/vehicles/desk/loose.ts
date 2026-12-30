@@ -5,7 +5,7 @@ import {clamp} from '../../core/route.js'
 import type {Load} from '../../core/suspension.js'
 
 /** What is not fixed in a cab, by how it gives way. */
-export type Slack='cord'|'keys'|'coat'|'paper'|'coffee'|'stain'
+export type Slack='cord'|'keys'|'coat'|'blind'|'paper'|'coffee'|'stain'
 /** Where coffee lies when more than `after` of a cup has gone over to one side: 0 ahead, 1 right, 2 behind, 3 left, or anywhere. */
 export interface Drop {side?:number;after:number;/** Its points, as large as it gets. */shape:Float32Array}
 /** Points of a cab that hang from the middle of their frame, with the wall behind them along z, or stand there. Paper and stains lie on the ground of their frame. */
@@ -25,8 +25,13 @@ export const DEEP=.055
 const TAPER=.12
 /** Seconds until coffee no longer steams. */
 const HOT=240
-/** Metres that the free edge of a sheet of paper lifts in the draught of the heater. */
-const LIFT=.011
+/** Metres that the free edge of a sheet of paper lifts in the draught of the heater, and in the hand that takes it. */
+const LIFT=.011,TAKEN=.03
+/** Seconds in which the first page of a pile goes under the others, and how much lower each page lies than the one on it. */
+const LEAF=1.8
+export const UNDER=.0007
+/** How fast either end of a blind rattles in rad/s, how soon that dies down, how much of the hops of the car it takes, and how far it is from the window. */
+const RATTLE=[34,41],DULL=.07,SHARE=.3,GAP=.004
 /** Coffee dries in so many seconds, seen in steps, and is this much darker then. A drop is as large as it gets when so much more of a cup lies there. */
 const DRIES=150,STEPS=12,DARKER=.42,GROWS=.02
 const at=new Vector3(),by=new Vector3(),wall=new Vector3()
@@ -100,26 +105,83 @@ class Hanging extends Thing{
     place.add(by)
   }
 }
-class Paper extends Thing{
-  /** How far it reaches down from where it is held. */
-  private readonly tall:number
-  private lift=0
+/** A blind that hangs into the picture from its roll. Its bar knocks against the frame of the window, one end and then the other. */
+class Blind extends Thing{
+  private readonly wide:number
+  private readonly long:number
+  private readonly ends=RATTLE.map(rate=>({rate,off:0,speed:0,seen:0}))
   constructor(loose:Loose,rest:Rest){
     super(loose,rest)
-    let tall=0
-    for(let i=0;i<rest.position.length;i+=3)tall=Math.max(tall,-at.fromArray(rest.position,i).applyMatrix4(this.back).y)
-    this.tall=tall
+    this.wide=Math.abs(at.fromArray(rest.position).applyMatrix4(this.back).x)
+    this.long=reachOf(rest,this.back)
   }
-  protected stir({draught}:LooseThings){return this.lift=draught*LIFT}
+  override push(dt:number,forward:number,_right:number,up:number){
+    for(const end of this.ends){
+      end.speed-=(forward*.1+up*SHARE+end.rate*(end.rate*end.off+2*DULL*end.speed))*dt
+      end.off+=end.speed*dt
+      if(end.off>-GAP)continue
+      end.off=-GAP
+      end.speed*=-.4
+    }
+  }
+  override calm(){for(const end of this.ends)end.off=end.speed=0}
+  protected stir(){
+    const [a,b]=this.ends,moves=Math.abs(a.off)+Math.abs(b.off)>STILL
+    for(const end of this.ends)end.seen=moves?end.off:0
+    return a.seen+2*b.seen
+  }
+  bend(place:Vector3){
+    const [a,b]=this.ends,side=clamp(.5+(place.x-at.setFromMatrixPosition(this.frame).x)/this.wide/2,0,1)
+    place.z+=(a.seen+(b.seen-a.seen)*side)*(at.y-place.y)/this.long
+  }
+}
+/** How far a thing reaches down from where it is held. */
+function reachOf({position}:Rest,back:Matrix4){
+  let tall=0
+  for(let i=0;i<position.length;i+=3)tall=Math.max(tall,-at.fromArray(position,i).applyMatrix4(back).y)
+  return tall
+}
+/** One page of a pile that a clip holds at the top. */
+class Paper extends Thing{
+  private readonly tall:number
+  private readonly wide:number
+  private lift=0
+  /** How far it is on its way below the others, from 0 to 1, and how much higher it lies than it was drawn. */
+  private gone=0
+  private higher=0
+  /** Its place in the pile, from the top. */
+  first=0
+  constructor(loose:Loose,rest:Rest){
+    super(loose,rest)
+    this.tall=reachOf(rest,this.back)
+    this.wide=Math.abs(at.fromArray(rest.position).applyMatrix4(this.back).x)
+  }
+  protected stir({draught,pages,leafed}:LooseThings){
+    const place=pages.indexOf(this),under=clamp((leafed-.5)*9,0,1)
+    this.gone=place?0:leafed
+    this.lift=place||leafed?0:draught*LIFT
+    this.higher=(this.first-(place?place-under:under*(pages.length-1)))*UNDER
+    return this.lift+this.gone+this.higher
+  }
   bend(place:Vector3,facing:Vector3){
+    const {gone,tall}=this
     // It is held at the top, and lifts more towards its lower corners.
     place.applyMatrix4(this.back)
-    const free=Math.max(0,-place.y)/this.tall,corner=1+5*place.x
-    place.z+=this.lift*free*free*corner
+    const free=Math.max(0,-place.y)/tall,corner=1+5*place.x
+    // Whoever takes a page pulls its lower edge up and out, and pushes it back in below the pile.
+    const taken=gone<.5?TAKEN*Math.sin(2*Math.PI*gone):0,out=Math.sin(Math.PI*gone)**2
+    place.y-=out*tall*1.04
+    place.z+=this.lift*free*free*corner+taken*(.2+.8*free)+this.higher
     facing.transformDirection(this.back)
-    facing.y+=2*this.lift*free*corner/this.tall
+    facing.y+=(2*this.lift*free*corner+.8*taken)/tall
     place.applyMatrix4(this.frame)
     facing.transformDirection(this.frame)
+  }
+  /** Where a hand takes it, near a lower corner, and the way down to the pile there. */
+  edge(right:boolean,place:Vector3,down:Vector3){
+    place.set((right?.62:-.62)*this.wide,.01-this.tall,0).applyMatrix4(this.frame)
+    this.bend(place,wall.set(0,0,1))
+    down.setFromMatrixColumn(this.frame,2).negate()
   }
 }
 /** The surface of the coffee in the cup. */
@@ -167,7 +229,9 @@ class Stain extends Thing{
 function thingOf(loose:Loose,rest:Rest):Thing{
   const {slack}=loose
   if(slack==='stain')return new Stain(loose,rest,loose.drop)
-  return slack==='coffee'?new Surface(loose,rest):slack==='paper'?new Paper(loose,rest):new Hanging(loose,rest,pieces[slack])
+  if(slack==='coffee')return new Surface(loose,rest)
+  if(slack==='paper')return new Paper(loose,rest)
+  return slack==='blind'?new Blind(loose,rest):new Hanging(loose,rest,pieces[slack])
 }
 
 /** Everything loose in one cab. It feels the car through its springs, as the driver does. */
@@ -184,19 +248,35 @@ export class LooseThings implements Load{
   private own=new Coffee()
   private time=0
   readonly things:readonly Thing[]
+  /** The pages of the running sheet, from the top of the pile, and how far the first one is on its way below the others. */
+  readonly pages:Paper[]
+  leafed=0
+  leafing=false
   constructor(loose:readonly Loose[],copy:(name:keyof Rest,of:Loose)=>Float32Array){
     this.things=loose.map(one=>thingOf(one,{position:copy('position',one),normal:copy('normal',one),color:copy('color',one)}))
+    this.pages=this.things.filter(thing=>thing instanceof Paper)
+    for(const [i,page] of this.pages.entries())page.first=i
   }
   get coffee(){return this.poured??this.own}
   rest(){
     this.time=0
     this.poured=undefined
     this.own=new Coffee()
+    this.leafed=0
+    this.leafing=false
+    this.pages.sort((a,b)=>a.first-b.first)
     for(const thing of this.things)thing.calm()
   }
+  /** The first page goes below the others. */
+  leaf(){this.leafing=true}
   push(dt:number,forward:number,right:number,up:number){
     this.time+=dt
     if(!this.poured)this.own.push(dt,forward,right,up)
+    if(this.leafing&&(this.leafed+=dt/LEAF)>=1){
+      this.leafing=false
+      this.leafed=0
+      this.pages.push(...this.pages.splice(0,1))
+    }
     for(const thing of this.things)thing.push(dt,forward,right,up)
   }
   /** How much the coffee steams, from 0 to 1. */

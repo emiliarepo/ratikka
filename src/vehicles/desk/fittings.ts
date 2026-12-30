@@ -1,6 +1,7 @@
 import {CLOTH,ENAMEL,GLASS,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point,type Region} from './kit.js'
 import {initialLevel} from '../../render/levels.js'
 import {legend} from './legends.js'
+import {UNDER} from './loose.js'
 
 export const BLACK=0x16181a,GREY=0x35383b,SEAL=0x0c0d0e,METAL=0x9aa0a2
 type Kit=CabKit
@@ -8,6 +9,7 @@ type Kit=CabKit
 /** The frame of a screen, with the pane a little below its rim. The screen itself is a mesh of its own. */
 export function bezel(kit:Kit,w:number,h:number){
   kit.fit('screen')
+  kit.glazed(w,h)
   kit.use(BLACK,SMOOTH,.2)
   kit.slab(w+.026,h+.026,.011,[[0,-.004,.5],[0,.004],[.0012,.0058],[.0035,.0064],[.0095,.0056],[.0115,.003],[.0125,-.0015,.4]],true)
 }
@@ -99,20 +101,21 @@ export function handset(kit:Kit,end:Point){
   kit.use(SEAL,RUBBER)
   kit.tube(path,.0017,5,1)
 }
-/** Paper that is held at its upper edge, over the middle of the frame. */
-export function paper(kit:Kit,w:number,h:number,[left,bottom,right,top]:Region){
+/** Two sheets of paper that are held at their upper edge, over the middle of the frame. A phone has only the first. */
+export function pages(kit:Kit,w:number,h:number,...prints:readonly Region[]){
   const n=initialLevel.compact?2:7
   kit.use(0xa9a69b,CLOTH)
-  kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
+  for(const [k,[left,bottom,right,top]] of (initialLevel.compact?prints.slice(0,1):prints).entries())
+    kit.on([0,0,-k*UNDER],0,()=>kit.loose('paper',()=>kit.sheet(n,n,(i,j)=>[(i/(n-1)-.5)*w,-h*(1-j/(n-1)),0],false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)])))
 }
 /** The sheet with the times of the shift, under a clip. */
 export function runningSheet(kit:Kit,w=.16,h=.07){
   kit.fit('sheet')
   kit.use(0xa9a69b,CLOTH)
   kit.block(w+.002,h+.002,.0012,.0004,.0015)
-  kit.on([0,h/2,.0014],0,()=>paper(kit,w,h,legend.card))
+  kit.on([0,h/2,.0022],0,()=>pages(kit,w,h,legend.card,legend.nextCard))
   kit.use(0x3b3f42,STEEL)
-  kit.on([0,h/2-.003,.0014],0,()=>kit.block(.036,.009,.0028,.0009))
+  kit.on([0,h/2-.003,.0022],0,()=>kit.block(.036,.009,.0028,.0009))
 }
 /** Two strips of tape hold a slip of paper that will not lie flat. */
 export function slip(kit:Kit,w:number,h:number,region:Region){

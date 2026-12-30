@@ -41,7 +41,7 @@ function drawsLight(display:Display){
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
-  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** Called once the lamps around the eye are known. */lit?:()=>void}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.marks=1
@@ -232,6 +232,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
+      roofs?.lit?.()
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun

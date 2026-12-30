@@ -30,17 +30,17 @@ function column(kit:CabKit){
   })
 }
 
-/** The cab of an Artic. It ends at `back`, in metres from the tip. */
-export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hood'>,back:number){
+/** The cab of an Artic or an X34. It ends at `back`, in metres from the tip. The two have the same desk, and `posts` of their own beside the windscreen. */
+export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hood'>,back:number,posts:'posts-x54'|'posts-x34'){
   const kit=cabKit(),desk=bench(kit,nose,articPanel,{desk:GREY,lining:GREY,width:1.05})
-  const posts=pillars(kit,nose),walls=flanks(kit,nose,back)
+  const covers=pillars(kit,nose),walls=flanks(kit,nose,back)
   header(kit,nose,back)
   const [x0,,z0]=nose.at(nose.panes[0],1.72)
   monitor(kit,x0-.085,1.72,z0+.1,driverSeat.z)
   seat(kit,nose.floor)
   walls.on(.7,nose.floor+.36,()=>extinguisher(kit))
   kit.mirror(()=>{
-    posts.hang(()=>lanyard(kit),[1.84,.2])
+    covers.hang(()=>lanyard(kit),[1.84,.2])
     walls.door(2.12,()=>coat(kit,0x1b2433))
   })
   const push=(action:'doors'|'bell'|'reverse',x:number,v:number,draw:()=>void)=>desk.on(x,v,()=>kit.control(action,{travel:[0,0,-.0022]},draw))
@@ -111,5 +111,5 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.block(.62,.076,.0016,.0005,.004)
     kit.on([-.06,0,.0016],0,()=>runningSheet(kit))
   })
-  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]})
+  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]},undefined,{name:'desk-artic',parts:['desk',posts]})
 }
