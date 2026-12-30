@@ -3,3 +3,4 @@ Passengers step hollowly on the floor of the tram, and voices come out of its op
 The clicks of a tram that draws into a stop no longer drown out everything else.
 In the cab the street is to your left and right, the fan before you and the passengers behind.
 The lever no longer hisses at each notch.
+A crossing that ticks beside your ear and a car that brushes past no longer drown out the street.

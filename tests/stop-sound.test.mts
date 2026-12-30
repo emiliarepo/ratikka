@@ -5,6 +5,7 @@ import {Band,Noise} from '../web/audio/engine/dsp.js'
 import {Tram} from '../web/audio/engine/tram.js'
 import {Packer} from '../web/audio/pack.js'
 import {createTrams} from '../web/scene/ears/trams.js'
+import {S,VOICE_AT} from '../web/audio/engine/packet.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import type {Wheels} from '../web/audio/axles.js'
 import type {Route} from '../web/core/route.js'
@@ -113,3 +114,31 @@ test('a brake sings at some stops and not at others, and more often in the wet',
   assert.ok(dry>8&&dry<36&&wet>dry+5&&wet<58,`${dry} ${wet}`)
 })
 test('no more places for a tram that arrives than before, and one for the rails',()=>{assert.equal(most.voices,5)})
+test('a tram that creeps does not sing all the way, and one that always stood there does not sigh',()=>{
+  for(let seed=1;seed<20;seed++){
+    const tram=new Tram(RATE,new Noise(seed)),{motion}=tram,high=new Band(RATE,1100,.8)
+    Object.assign(motion,{type:0,wet:1,brake:.7,speed:5})
+    tram.render()
+    motion.speed=1
+    const loud:number[]=[]
+    for(let b=0;b<RATE*5/128;b++){const parts=tram.render();loud.push(power(parts[0].map((s,i)=>high.high(s+parts[2][i])),0,128/RATE))}
+    assert.ok(Math.max(...loud.slice(-300))<-14,`${seed} ${Math.max(...loud.slice(-300))}`)
+  }
+  const first=(before:number)=>{
+    const tram=new Tram(RATE,new Noise(3)),{motion}=tram
+    Object.assign(motion,{type:0,brake:1,speed:before})
+    tram.render()
+    motion.speed=0
+    let sum=0
+    for(let b=0;b<RATE/128;b++)sum+=10**(tram.render().reduce((all,part)=>Math.max(all,power(part,0,128/RATE)),-99)/10)
+    return 10*Math.log10(sum)
+  }
+  assert.ok(first(4)>first(0)+3,`${first(4)} ${first(0)}`)
+})
+test('what brushes the ear is no click: a beeper and a car stay soft at half a metre',()=>{
+  const packer=new Packer(10),gain=(type:string,x:number)=>{
+    const frame={view:'walk',dt:1/HZ,time:0,city:0,wind:0,wet:0,placed:[{id:1,kind:type==='car'?'road':'thing',type,x,y:0,z:0,gain:1,cut:2e4,pace:1}],room:{tail:1,echo:0,dull:4e3,wide:20,leaves:0,walls:[]}} as unknown as SoundFrame
+    return packer.pack(frame)[VOICE_AT+S.gain]
+  }
+  for(const type of ['beeper','car'])assert.ok(gain(type,.5)<.55&&gain(type,12)>.98,`${type} ${gain(type,.5)} ${gain(type,12)}`)
+})

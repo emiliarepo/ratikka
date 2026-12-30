@@ -260,6 +260,8 @@ class Song{
 class Halt{
   private armed=false
   private from=0
+  /** Seconds that are left of the note. A tram that creeps does not sing all the way. */
+  private left=0
   private hz=1200
   private loud=0
   private phase=0
@@ -273,10 +275,12 @@ class Halt{
     if(this.armed&&v<2.9&&m.brake>.08){
       this.armed=false
       this.from=noise.chance(.38+.37*m.wet-.2*m.snow)?noise.between(1.2,2.7):0
+      this.left=noise.between(1.3,2.6)
       this.hz=nature.squeal[noise.chance(.7)?0:1]*noise.between(.86,1.12)
       this.part=noise.chance(.5)?0:2
     }
-    const sings=this.from&&v<this.from&&v>.09&&m.brake>.02
+    const sings=this.from&&this.left>0&&v<this.from&&v>.09&&m.brake>.02
+    if(sings)this.left-=dt
     if(v<.03||v>4)this.from=0
     const goal=sings?db(HALT)*Math.min(1,.35+1.3*Math.sin(Math.PI*Math.min(1,v/this.from))):0
     this.loud+=(goal-was)*ease(dt,goal>was?.07:.035)
@@ -339,6 +343,8 @@ export class Tram{
   private sliding=0
   private engaged=false
   private held=false
+  /** Whether it has driven since it last stood. A tram that was always there does not sigh. */
+  private rolled=false
   private blow=0
   private rub=0
   private creak=0
@@ -409,7 +415,9 @@ export class Tram{
       this.doors=m.doors
       this.stage=-1
       this.stopped=0
+      this.rolled=false
     }
+    if(v>1)this.rolled=true
     const delta=m.doors-this.doors,way=Math.abs(delta)<1e-5?0:Math.sign(delta)
     this.doors=m.doors
     if(way&&way!==this.sliding){
@@ -451,9 +459,12 @@ export class Tram{
         if(nature.air)this.blow=1
         hits.add({hz:96,end:64,level:db(76),seconds:.2,attack:.006})
         // Then the springs settle, and the air sighs out of them.
-        const sigh=db((nature.air?87:83)+this.near())
-        hits.add({hz:2700,end:1300,q:.5,level:sigh,seconds:2.4,delay:.25,attack:.09})
-        hits.add({hz:640,end:420,q:.7,level:.5*sigh,seconds:1.6,delay:.25,attack:.12})
+        if(this.rolled){
+          const sigh=db((nature.air?87:83)+(m.indoor?-14:9))
+          hits.add({hz:2700,end:1300,q:.5,level:sigh,seconds:2.4,delay:.25,attack:.09})
+          hits.add({hz:640,end:420,q:.7,level:.5*sigh,seconds:1.6,delay:.25,attack:.12})
+        }
+        this.rolled=false
       }else{
         this.blow=nature.air?.7:.28
         hits.add({hz:1240,q:2.5,level:db(71),seconds:.05,attack:.001})
@@ -475,7 +486,7 @@ export class Tram{
     }
   }
   /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In dB. */
-  private near(){return this.motion.indoor?0:6}
+  private near(){return this.motion.indoor?0:9}
   /** In the car a door sounds from everywhere. On the platform each one has its own place. */
   private gate(hit:Hit){
     const {gates,late,motion:{indoor,far}}=this
@@ -483,18 +494,18 @@ export class Tram{
     else for(const [part,gate] of gates.entries())if(!(far&&part===1))gate.add({...hit,level:hit.level*.8,delay:(hit.delay??0)+late[part]})
   }
   private swing(way:number){
-    const {nature,late,luck}=this,near=this.near()
+    const {nature,late,luck}=this,near=this.near(),warns=near*1.6
     for(let part=0;part<3;part++)late[part]=luck.between(0,.09)
     if(nature.air)this.gate({hz:3900,end:2600,q:.6,level:db(80+near),seconds:.42,attack:.012})
     // The lock lets go before the leaves move.
     for(const [hz,level] of [[1240,70],[2100,64]])this.gate({hz,end:hz*.7,level:db(level+near),seconds:.034,attack:.003})
     this.gate({hz:210,end:150,level:db(74+near),seconds:.13,attack:.006})
     if(nature.chime==='bell'){
-      if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])this.gate({hz,level:db(77+near)*level,seconds:.3,delay,attack:.002})
+      if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])this.gate({hz,level:db(77+warns)*level,seconds:.3,delay,attack:.002})
     }else if(nature.chime==='soft'){
-      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+near),seconds:.5,delay,attack:.012})
-      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(76+near),seconds:.3,delay,attack:.008})
-      this.gate({hz:way>0?1480:2240,level:db(62+near),seconds:.18,delay:way>0?.15:0})
+      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+warns),seconds:.5,delay,attack:.012})
+      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(76+warns),seconds:.3,delay,attack:.008})
+      this.gate({hz:way>0?1480:2240,level:db(62+warns),seconds:.18,delay:way>0?.15:0})
     }
   }
   render(){
@@ -668,7 +679,7 @@ export class Tram{
     this.moves+=(Math.sqrt(travel)-moves)*ease(dt,.03)
     if(this.moves>.003){
       this.slide.to(700+900*travel,.8)
-      const near=this.near(),loud=db(70+near*1.6)*2,whirr=db(53+near*1.4),step=(150+130*travel)*(nature.air?.6:1)/this.rate
+      const near=this.near(),loud=db(70+near)*2,whirr=db(53+near),step=(150+130*travel)*(nature.air?.6:1)/this.rate
       let e=moves
       const slope=(this.moves-moves)/BLOCK
       for(let i=0;i<BLOCK;i++){

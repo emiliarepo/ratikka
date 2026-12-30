@@ -40,6 +40,10 @@ export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,br
 /** Over a frozen street the air is warmer the higher it is, which bends sound back down: what is far away is heard as if it were close. */
 const carried=({x,y,z}:Placed,cold:number)=>1+1.3*cold*unit((Math.hypot(x,y,z)-35)/220)
 
+/** Half the size in metres of what is close to the ears. A car sounds from four wheels, so beside it nobody hears all of it from a hand's breadth away. */
+const sizeOf=({kind,type}:Placed)=>kind==='road'?type==='car'||type==='van'?1.9:type==='cycle'||type==='pram'||type==='chair'||type==='case'?.4:3:type==='beeper'?.9:0
+const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return size?r/Math.hypot(r,size):1}
+
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26
 /** Clicks of the lever from its middle to either end. */
@@ -190,7 +194,7 @@ export class Packer{
       packet[o+S.part]=part
       packet[o+S.machine]=machine
       packet[o+S.x]=sound.x;packet[o+S.y]=sound.y;packet[o+S.z]=sound.z
-      packet[o+S.gain]=sound.gain*carried(sound,cold)
+      packet[o+S.gain]=sound.gain*carried(sound,cold)*spread(sound)
       packet[o+S.cut]=sound.cut
       packet[o+S.indoor]=sound.indoor?1:0
       packet[o+S.speed]=sound.speed??sound.pace??0
