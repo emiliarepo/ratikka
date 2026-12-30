@@ -72,7 +72,7 @@ const LOW=2400
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
 /** From this many people around the water on, the town itself pays for the show. It has the great shells, and in the first minute three times as many. */
-const TOWN=.7
+const TOWN=.4
 /** Places in the streets of a block from which rockets go up. */
 const STREETS=8
 /** How many of each a busy block sends up in that time. */

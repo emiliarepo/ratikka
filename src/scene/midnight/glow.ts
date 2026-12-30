@@ -39,7 +39,7 @@ export function createGlow(sky:Sky){
     for(const colour of [u.horizon.value,u.skyMid.value,u.skyTop.value])colour.multiplyScalar(1-.62*black)
     u.hazeTint.value.multiplyScalar(1-.45*black)
     const soft=open/(1+Math.max(r,g,b)*.35)
-    for(const [value,by] of [[fill.color,.3],[fill.groundColor,.16],[u.horizon.value,.012],[u.hazeTint.value,.025],[u.sunside.value,.02],[u.townLight.value,.12]] as const){
+    for(const [value,by] of [[fill.color,.15],[fill.groundColor,.09],[u.horizon.value,.012],[u.hazeTint.value,.025],[u.sunside.value,.02],[u.townLight.value,.12]] as const){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
@@ -48,8 +48,8 @@ export function createGlow(sky:Sky){
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
     const [cr,cg,cb]=SALTS[chosen.salt]
-    sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.1))
-    sun.intensity=level*3.6*open
+    sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.24))
+    sun.intensity=level*1.9*open
   }
   return {restore,light}
 }

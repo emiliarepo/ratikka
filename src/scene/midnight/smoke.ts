@@ -16,8 +16,11 @@ const CLOUDS={deep:[300,110],full:[64,24],compact:[16,8]} as const,LIGHTS=6
 const LASTS=70,NEAR=3200
 /** The same for a veil, which many rockets have made together. */
 const HANGS=210,TOWN=5200
+/** When a veil is born, in seconds after midnight. The wall of the first minute makes many at once. */
+const DENSE=60
+const bornAt=(n:number,every:number)=>n<0?14+n*every:n<DENSE?14+n*.7:14+DENSE*.7+(n-DENSE)*every
 /** Metres by which the wind draws smoke out in a second, as it blows faster above than below. */
-const SHEAR=3.2
+const SHEAR=7
 /** The picture of a cloud: soft lumps, made once. */
 function lumps(){
   const size=128,data=new Uint8Array(size*size*4)
@@ -65,13 +68,16 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
     If(f.x.greaterThan(0).and(age.greaterThan(0)).and(age.lessThan(life)),()=>{
       const at=p.xyz.add(vec3(u.wind.x.mul(age),age.mul(-.1),u.wind.y.mul(age))).toVar()
       // At first it is round. Then the wind draws it out, and it grows no thicker by that.
-      const wide=f.x.mul(mix(.42,.9,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
-      const long=age.sub(3).max(0).mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),0)).toVar()
+      const wide=f.x.mul(mix(.36,.62,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
+      const long=age.mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),wide.mul(1.3))).toVar()
       const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar()
-      thick.assign(smoothstep(.2,2.6,age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.5)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
+      thick.assign(smoothstep(.2,2.6,age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
       If(thick.greaterThan(.004).and(eye.z.lessThan(wide)),()=>{
         // Seen from the side it is a band, and along the wind only its round end.
-        const over=cameraViewMatrix.mul(vec4(flow,0)).xyz.toVar(),flat=length(over.xy).toVar(),along=over.xy.add(vec2(.0001,0)).div(flat.add(.0001)).toVar(),q=positionGeometry.xy
+        // It never blows quite straight, so there is always some width to see.
+        const over=cameraViewMatrix.mul(vec4(flow,0)).xyz.toVar()
+        over.x.assign(select(over.x.lessThan(0),min(over.x,-.5),max(over.x,.5)))
+        const flat=length(over.xy).toVar(),along=over.xy.add(vec2(.0001,0)).div(flat.add(.0001)).toVar(),q=positionGeometry.xy
         const reach=wide.add(long.mul(flat)).toVar(),corner=along.mul(q.x.mul(reach)).add(vec2(along.y.negate(),along.x).mul(q.y.mul(wide))).toVar()
         const tip=at.add(cameraViewMatrix.transpose().mul(vec4(corner,0,0)).xyz.mul(.7)).toVar(),sum=vec3(u.air.r,u.air.g,u.air.b).toVar()
         Loop(LIGHTS,({i})=>{
@@ -80,7 +86,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         })
         // What burns behind a veil over the town is too small to name. Its colours come and go slowly.
         const own=(k:number)=>{const w=cos(u.t.mul(1.9-k*.37).add(f.y.mul(61+k*37))).mul(.5).add(.5);return w.mul(w)}
-        sum.addAssign(vec3(own(0).mul(.8).add(.25),own(1).mul(.5).add(.12),own(2).mul(.7).add(.12)).mul(select(life.greaterThan(LASTS+1),u.busy.mul(.34),0)))
+        sum.addAssign(vec3(own(0).mul(.55).add(.36),own(1).mul(.42).add(.22),own(2).mul(.5).add(.24)).mul(select(life.greaterThan(LASTS+1),u.busy.mul(2),0)))
         lit.assign(sum.mul(exp(far.div(-7000))))
         stretch.assign(reach.div(wide))
         eye.xy.addAssign(corner)
@@ -93,7 +99,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
   mat.fragmentNode=Fn(()=>{
     const r=length(spot).toVar(),uv=vec2(spot.x.mul(min(stretch,7).mul(.085)),spot.y.mul(.3)).add(vec2(own.mul(7.3),own.mul(3.1)))
     const a=texture(map,uv).toVar(),b=texture(map,uv.mul(2.3).add(a.xy.mul(.16))).toVar(),lump=a.r.mul(.6).add(b.g.mul(.4)).toVar()
-    const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(2.4))).mul(smoothstep(1,.8,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
+    const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(3.4))).mul(smoothstep(1,.55,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
     return vec4((lit as V3).mul(cover).mul(mix(.55,1.35,b.b)),cover)
   })()
   const mesh=new T.Mesh(g,mat)
@@ -106,25 +112,25 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
   const seen=new Set<number>(),every=HANGS/veils
   /** One more veil over a quarter where people live, or over the water beside it. The more of them, the more smoke. */
   function veil(n:number,eye:{x:number;z:number}){
-    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=n*every,full=busy(since-12)
+    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=bornAt(n,every),full=busy(since-9)
     let x=0,z=0,homes=0
     for(let k=0;k<8;k++){
-      const way=roll()*Math.PI*2,far=350+(TOWN-350)*roll()**.8
+      const way=roll()*Math.PI*2,far=700+(TOWN-700)*roll()**.8
       x=eye.x+Math.cos(way)*far;z=eye.z+Math.sin(way)*far;homes=ground.homes(x,z)??0
       if(roll()<homes*1.4)break
       homes=0
     }
     place.setXYZW(slot,x,height(x,z)+45+roll()*150,z,since)
-    form.setXYZW(slot,homes&&full>.04?55+roll()*70:0,roll(),(.16+.2*homes)*Math.min(1,full*1.5),HANGS)
+    form.setXYZW(slot,homes&&full>.04?55+roll()*70:0,roll(),(.55+.35*homes)*Math.min(1,full*1.5),Math.min(HANGS,bornAt(n+veils,every)-since))
     place.needsUpdate=form.needsUpdate=true
   }
   return {
     mesh,
     update(flying:readonly (Rocket|undefined)[],{strongest,share:gain}:Firelight,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
       u.share.value=share
-      if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear();born=Math.ceil((t-HANGS)/every)}
+      if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear();born=Math.floor((t-14-HANGS)/every)}
       // It is there already for whoever comes later.
-      for(;born*every<=t;born++)veil(born,eye)
+      for(;bornAt(born,every)<=t;born++)veil(born,eye)
       filled=t
       u.busy.value=Math.min(1,busy(t)*1.4)
       u.t.value=t
@@ -138,7 +144,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         // Small ones far away leave too little to see.
         if(r.size/(away+30)<.032)continue
         place.setXYZW(next,x,height(r.x,r.z)+r.up,z,r.burst)
-        form.setXYZW(next,r.kind==='salute'?11:r.size*.42,r.seed,r.kind==='salute'?.6:r.kind==='willow'?.42:.34,r.size>45?LASTS:LASTS*.55)
+        form.setXYZW(next,r.kind==='salute'?11:r.size*.42,r.seed,r.kind==='salute'?.6:r.kind==='willow'?.85:.72,r.size>45?LASTS:LASTS*.55)
         place.needsUpdate=form.needsUpdate=true
         next=(next+1)%puffs
       }
@@ -148,7 +154,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         if(!one){tints[i].set(0,0,0,0);continue}
         const {r,y}=one,now=one.now*gain,[a,b,c]=SALTS[r.salt]
         spots[i].set(r.x+r.dx,y-2*(t-r.burst)**2*.5,r.z+r.dz,r.size*.75)
-        tints[i].set((a*2.4+.12)*now,(b*2.4+.1)*now,(c*2.4+.08)*now,0)
+        tints[i].set((a*3.6+.25)*now,(b*3.6+.21)*now,(c*3.6+.17)*now,0)
       }
     },
     dispose(){g.dispose();mat.dispose();map.dispose()},

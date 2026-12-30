@@ -22,14 +22,14 @@ const WIDE=5
 const KINDS:readonly Kind[]=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute','crossette','strobe']
 /** What a kind does. `drag` is how fast its stars lose their speed, a second. `tail` is how long their sparks glow, in seconds. `even` is how alike their speeds are. */
 const WAYS:Record<Kind,{drag:number;tail:number;even:number}>={
-  peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.05,tail:1.5,even:.45},palm:{drag:1.5,tail:.85,even:.8},
+  peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.05,tail:1.5,even:.45},palm:{drag:1.5,tail:1.25,even:.55},
   ring:{drag:2.4,tail:.12,even:.98},crackle:{drag:2.5,tail:.12,even:.6},comet:{drag:3,tail:.2,even:.3},salute:{drag:7,tail:.09,even:.5},
   crossette:{drag:1.7,tail:.42,even:1},strobe:{drag:3.2,tail:.03,even:.35},
 }
 /** Nothing is drawn beyond this. What is farther away stands there as small as it is. The camera of a mirror sees less far than the eye. */
 export const edge=()=>cameraFar.mul(.85)
 /** How bright a star is beside the lamps of the town. */
-export const GAIN=2.9
+export const GAIN=4.4
 /** Seconds of the plan that are read at once. */
 const AHEAD=.25
 /** A rocket that leaves the ground this near to the eye shows no way up. Nobody lights one beside a driver. */
@@ -75,7 +75,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         If(is('palm'),()=>{
           // A few thick arms.
           const arm=floor(a.mul(11)),q=arm.mul(2.399963).add(seed.mul(17)),h=hash(arm.add(seed.mul(331))).mul(1.15).sub(.25) as unknown as F
-          way.assign(vec3(cos(q),h,sin(q)).normalize().add(vec3(a.mul(91).fract(),b,c).sub(.5).mul(.1)))
+          way.assign(vec3(cos(q),h,sin(q)).normalize().add(vec3(a.mul(91).fract(),b,c).sub(.5).mul(.03)))
         })
         const aside=vec3(0).toVar()
         If(is('crossette'),()=>{
@@ -97,7 +97,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
         // In the middle all of them lie on top of each other, and there each gives less, or they would melt into one white ball.
-        bright.assign(smoothstep(1,.72,share).mul(mix(.1,1,smoothstep(.04,.34,length(here.sub(burstAt)).div(size)))))
+        bright.assign(smoothstep(1,.72,share).mul(mix(select(is('palm').or(is('willow')),.34,.1) as unknown as F,1,smoothstep(.04,.34,length(here.sub(burstAt)).div(size)))))
         fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
@@ -105,7 +105,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           // Charcoal cools from yellow over orange to red.
           const cool=clamp(share.add(s.mul(.35)),0,1),gold=mix(vec3(1,.66,.3),vec3(.9,.19,.03),cool)
           colour.assign(mix(gold,one.rgb,select(is('chrysanthemum'),float(1).sub(s).mul(.8),0)))
-          bright.mulAssign(select(is('willow'),mix(1,.5,share),1))
+          bright.mulAssign(select(is('willow'),mix(1,.5,share),select(is('palm'),.24,1)))
           // The end of a willow glitters.
           bright.mulAssign(mix(1,select(hash(floor(u.t.mul(19)).add(n)).greaterThan(.45),1.5,.35) as unknown as F,smoothstep(.55,.9,share)))
         })
