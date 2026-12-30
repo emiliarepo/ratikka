@@ -208,6 +208,70 @@ test('nobody takes the hand off the lever of a moving train, except to stop it',
   lookThrough(null)
 })
 
+test('hands that wait at a stop move now and then, stay where they are at speed, and leave the switches alone',()=>{
+  for(const [name,{cab:make}] of Object.entries(desks)){
+    const cab=make(),{live}=sit(cab,name)
+    live(1,undefined,10)
+    const start=both.map(palm),tips=both.map(finger),last=both.map(finger),moves=[0,0]
+    let far=0,fast=0
+    const watch=()=>{
+      for(const hand of both){
+        const tip=finger(hand)
+        far=Math.max(far,palm(hand).distanceTo(start[hand]))
+        fast=Math.max(fast,tip.distanceTo(last[hand])*60)
+        moves[hand]=Math.max(moves[hand],tip.distanceTo(tips[hand]))
+        last[hand]=tip
+      }
+    }
+    live(12,watch,10)
+    assert.ok(Math.max(...moves)<1e-6,`${name}: the hands play while the car moves`)
+    live(45,watch)
+    assert.ok(Math.min(...moves)>.004,`${name}: a hand lies still at the stop, ${moves}`)
+    assert.ok(far<.05&&fast<1.2,`${name}: the hands go ${far} m away, at ${fast} m/s`)
+    assert.ok(cab.parts.every(part=>part.pushed===0),`${name}: a switch goes down`)
+    live(1.5,undefined,10)
+    for(const hand of both)assert.ok(finger(hand).distanceTo(tips[hand])<.002,`${name}: hand ${hand} is not back when the car goes`)
+    lookThrough(null)
+  }
+})
+
+test('when another trip begins, the driver puts the first page of the running sheet below the second',()=>{
+  let sheets=0
+  for(const [name,{cab:make}] of Object.entries(desks)){
+    const cab=make(),{camera}=sit(cab,name),{pages}=cab.loose,{sections}=createTram(),springs=new Springs(sections,'x54'),{position}=cab.geometry.attributes
+    if(!pages.length)continue
+    sheets++
+    const corner=new Vector3(),down=new Vector3(),[first,second]=pages,rest=position.array.slice()
+    const live=(seconds:number,coffee:InstanceType<typeof Coffee>,each?:()=>void)=>{
+      for(let t=0;t<seconds-1e-6;t+=1/60){
+        cab.loose.push(1/60,0,0,0)
+        lookThrough(cab,camera,1/60,{springs,coffee})
+        each?.()
+      }
+    }
+    const old=new Coffee(),fresh=new Coffee()
+    old.age=600
+    live(9,old)
+    assert.deepEqual(pages,[first,second],`${name}: a page is turned on the way`)
+    let near=Infinity,out=0
+    live(9,fresh,()=>{
+      if(!cab.loose.leafing)return
+      first.edge(false,corner,down)
+      near=Math.min(near,...both.map(hand=>finger(hand).distanceTo(corner)))
+      first.edge(true,corner,down)
+      near=Math.min(near,...both.map(hand=>finger(hand).distanceTo(corner)))
+      const {from}=first.loose
+      out=Math.max(out,Math.hypot(position.getX(from)-rest[from*3],position.getY(from)-rest[from*3+1],position.getZ(from)-rest[from*3+2]))
+    })
+    assert.ok(near<.03,`${name}: the page moves by itself, ${near} m from the hand`)
+    assert.ok(out>.05,`${name}: the page comes out by ${out} m`)
+    assert.deepEqual([pages[0]===second,pages[1]===first,cab.loose.leafing],[true,true,false],`${name}: the second page is not on top`)
+    lookThrough(null)
+    for(const [i,at] of rest.entries())assert.ok(Math.abs(position.array[i]-at)<1e-6,`${name}: the pages stay as they were left`)
+  }
+  assert.ok(sheets>=6)
+})
+
 test('on a phone held upright the lever stands beside the knees with the hand on it, and it goes back',()=>{
   for(const [name,make] of [['X54',()=>cabOf(createTram().group)],['X34',()=>cabOf(createX34().group)],['sparakoff',pubCab]] as const){
     const cab=make(),lever=cab.parts.find(part=>part.action==='lever')
@@ -249,7 +313,7 @@ test('what is loose in a cab swings with the car, stays in its place and costs n
     camera.position.copy(cab.localToWorld(new Vector3(...cab.seat)))
     camera.updateMatrixWorld(true)
     const {position}=cab.geometry.attributes,rest=position.array.slice(),{things}=cab.loose
-    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['coat','coffee','cord','keys','paper','stain'])
+    assert.deepEqual([...new Set(things.map(({loose})=>loose.slack))].sort(),['blind','coat','coffee','cord','keys','paper','stain'])
     let s=ahead>0?100:300,speed=8*ahead,most=0,acceleration=0
     const live=(seconds:number,asked:number)=>{
       for(let t=0;t<seconds;t+=1/60){

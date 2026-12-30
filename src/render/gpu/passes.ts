@@ -1,6 +1,6 @@
 import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
-import {cos,float,fract,int,ivec2,max,min,select,sin,sqrt,step,texture,uv,vec2} from 'three/tsl'
+import {cos,float,fract,int,ivec2,max,min,select,sin,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
 import type {Display} from './display.js'
 
 type V2=Node<'vec2'>
@@ -36,6 +36,8 @@ export function lightMap({reversedDepthBuffer}:{reversedDepthBuffer?:boolean}){
   depthTexture.minFilter=depthTexture.magFilter=LinearFilter
   return Object.assign(new RenderTarget(1,1,{format:RedFormat,depthTexture}),{depthTexture})
 }
+/** Draws anything into such a map. The same kind of material as Three's own sun map, so that all share their shaders. */
+export const shadowPaint=()=>Object.assign(new NodeMaterial(),{name:'ShadowMaterial',colorNode:vec4(0,0,0,1),isShadowPassMaterial:true,blending:NoBlending,fog:false})
 export const pictureNode=(map:Texture)=>texture(map) as TextureNode
 
 /** A place for the scene to be drawn into. Three builds the shaders of the whole
