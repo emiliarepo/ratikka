@@ -110,7 +110,8 @@ export const fenniaPublic={
   C:{...c,id:marks.C.id,addr:'Vuorikatu 14',owner:'b741738',tile:'0_-2',faces:86,
     sha256:'7f6cdca0dda229c96e5592c5a558fb5370549c2b34a778f305f0bfb9c37c0929'},
   G:{...g,id:marks.G.id,addr:'Mikonkatu 17 B/C',owner:'b744137',tile:'-1_-2',faces:99,
-    sha256:'3f7c8acae0972f59d65ec415ac3d3eed0187f1f3ce89d4a69c434cad74e78074'},
+    sha256:'3f7c8acae0972f59d65ec415ac3d3eed0187f1f3ce89d4a69c434cad74e78074',
+    upright:{faces:184,sha256:'c18da62cd1d0d8dfd1d656c91a22c5b58e4487feb30797c95c4d8cdc4457b696'}},
   directory:57960,firstJoin:joint,toHall:hall,stairs:'1259067274',streetC:'480369733',streetG:'37777867',
   court:'1259067273',underpass:'219553247',hours:undefined,liftPlayable:false,
 } as const
@@ -141,7 +142,7 @@ async function fit(tile:Tile,k:'C'|'G'){
   const outer=(s:number,w:number)=>xy(p.at(s,w*(p.half(s)+.027)))
   const atrium={vertices:[outer(a,-1),outer(b,-1),outer(b,1),outer(a,1)],y:[1.973,6.628] as const}
   const out=await cutStreetShell(tile,{owner:d.owner,tile:d.tile,sourceFaces:d.faces,sourceSha256:d.sha256,
-    prisms:k==='G'?[entrance,atrium]:[entrance]})
+    upright:k==='G'?fenniaPublic.G.upright:undefined,prisms:k==='G'?[entrance,atrium]:[entrance]})
   return {...out,buildings:out.buildings.map(b=>b.id===d.owner
     ?{...b,ownedStreetFrontOpenings:[...(b.ownedStreetFrontOpenings??[]),{id:d.id,edge:[v(0,-w),v(0,w)] as const}]}:b)}
 }

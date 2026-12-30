@@ -23,6 +23,7 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
     asemaKTerrainCut(x,z,size)+(openL?asemaLTerrainCut(x,z,size):'')+(openRailway?asemaJTerrainCut(x,z,size):'')+(privateQ?centralQFitSurfaceCut(x,z,size)+westWell.surfaceCut(x,z,size)+pCut(x,z,size):'')
   const fitTile=privateQ?(tile:Tile)=>cutStreetShell(tile,{owner:'b740372',tile:'-2_-1',sourceFaces:280,
     sourceSha256:'24a4922c865d228c8c6a19844785d7e683dbab0d9942d03035e14667ec045d9f',
+    upright:{faces:397,sha256:'3fec3f70f8241e0cc1235fccd7498ebf10eaad0e26668f3274739f4ebd5dc9b8'},
     boxes:[[[-202,2.77,-41.15],[-188.9,6.12,-37.95]],[[-192.1,2.77,-37.95],[-190,6.12,-35.8]]] }):undefined
   const seaCut=()=>asemaKSeaCut(openL,openRailway,privateQ)+link.water()+hall.water()+(privateQ?
     '{if(vSurface.x > -203.7 && vSurface.x < -188.9 && vSurface.z > -41.15 && vSurface.z < -33.5)discard;}':'')

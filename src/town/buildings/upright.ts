@@ -25,8 +25,22 @@ const faces=(tri:ArrayLike<number>)=>Array.from({length:tri.length/9},(_,i):Face
   return [at(i*9),at(i*9+3),at(i*9+6)]
 })
 
+/** The points where leaning faces meet from all sides, as at the top of a spire. */
+function spires(all:readonly Face[],normals:readonly Normal[]){
+  const around=new Map<string,number[]>()
+  for(const [i,f] of all.entries())if(leaning(normals[i])){
+    const top=f.reduce((a,b)=>b[1]>a[1]?b:a),k=key(top),known=around.get(k),way=Math.atan2(normals[i].z,normals[i].x)
+    if(known)known.push(way)
+    else around.set(k,[way])
+  }
+  return new Set([...around].filter(([,ways])=>{
+    ways.sort((a,b)=>a-b)
+    return ways.every((way,i)=>(ways[i+1]??ways[0]+2*Math.PI)-way<Math.PI*.9)
+  }).map(([k])=>k))
+}
+
 /** The faces that lean although no neighbour goes on in their plane, with what borders on them.
- * A mansard or a battered wall has at least two faces in one plane, so it is none of these. */
+ * A mansard or a battered wall has at least two faces in one plane, so it is none of these, and neither is a spire. */
 function strays(all:readonly Face[]){
   const normals=all.map(normal)
   if(!normals.some(n=>leaning(n)&&n.area>=6))return
@@ -37,9 +51,9 @@ function strays(all:readonly Face[]){
     else owners.set(k,[i])
   }
   const beside=(p:Vertex,q:Vertex)=>owners.get(edge(q,p))??[]
-  const stray=new Set<number>()
+  const stray=new Set<number>(),tops=spires(all,normals)
   for(const [i,n] of normals.entries()){
-    if(leaning(n)&&n.area>=1&&!sides(all[i]).some(([p,q])=>beside(p,q).some(o=>{
+    if(leaning(n)&&n.area>=1&&!all[i].some(p=>tops.has(key(p)))&&!sides(all[i]).some(([p,q])=>beside(p,q).some(o=>{
       const m=normals[o]
       return m.x*n.x+m.y*n.y+m.z*n.z>.9995
     })))stray.add(i)
