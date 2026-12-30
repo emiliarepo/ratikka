@@ -2,7 +2,7 @@ import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4,ZeroFactor} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
-  referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+  referenceAttribute,renderGroup,screenCoordinate,select,sin,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {withSwap} from '../../../render/gpu/marks.js'
 import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
 import {steady} from '../../../render/gpu/nodes.js'
@@ -12,6 +12,7 @@ import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
+import {billow} from '../shopfronts/cloth.js'
 import {glint,masonryLight} from '../facade.js'
 import {HOME,SHOP,SKYLIT,SUNLIT,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
@@ -131,6 +132,12 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
+  // Of the cloth in a shop, only an awning hangs outside.
+  if(shut){
+    const z=positionGeometry.z,cloth=only('canvas').or(only('linen')).and(z.greaterThan(.25)),hangs=z.greaterThan(1.2)
+    const belly=select(cloth.and(hangs.not()),sin(z.sub(.27).clamp(0,1).mul(Math.PI)),0),hem=select(cloth.and(hangs),positionGeometry.y.add(.43).div(-.2).clamp(0,1),0)
+    solid.positionNode=place(fitted).add(select(cloth.and(share.greaterThan(0)),billow(u)(matrix.mul(vec4(fitted,1)).xz,fitted.x,belly,hem,front),vec3(0)))
+  }
   // Patterns lie on the side of the part that a face belongs to, not on the facet itself, or a chiselled stone would be all streaks.
   const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,fitted.z)) as unknown as V3
   const looks=abs(varying(normalGeometry) as unknown as V3).toVar(),reach=fwidth(spot).toVar(),pixel=max(reach.x,max(reach.y,reach.z)).toVar()

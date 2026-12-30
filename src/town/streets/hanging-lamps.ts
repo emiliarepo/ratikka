@@ -1,6 +1,7 @@
 import {finite,list,numbers} from '../../core/rc.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
+import type {Hung} from './swing.js'
 
 // Lamps without a pole of their own. The compiler ends every wire on a packed
 // wall, and stands a mast lamp on the top of a drawn tram mast, so the
@@ -28,7 +29,16 @@ const lightOf=([,mount,x,y,z]:Row)=>hangingLight(mount,x,y,z)
 /** The light of these lamps alone, for tiles that are too far away to draw them. */
 export const hangingLights=(rows:unknown)=>checked(rows).map(lightOf)
 
-export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[],spans:Batch=props){
+/** The hood and the glass of a lamp that hangs from `at`. */
+export function hangingLamp(props:Batch,lanterns:Batch,at:Point){
+  const [x,y,z]=at
+  props.beam([x,y-.19,z],at,.03,.03,hood)
+  props.post([x,y-.33,z],.29,.15,hood,.07)
+  // A shallow bowl under the hood, seen from the pavement.
+  lanterns.post([x,y-.33,z],.26,-.07,glass,.03)
+}
+/** With a list for what is `hung`, the lamps themselves are left to swing.ts. */
+export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[],spans:Batch=props,hung?:Hung[]){
   for(const own of checked(rows)){
     const [,mount,x,y,z,...anchors]=own
     lights.push(lightOf(own))
@@ -48,9 +58,7 @@ export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batc
       else props.beam(end,at,.05,.05,hood)
       if(level===0)props.beam([end[0],end[1]-.11,end[2]],[end[0],end[1]+.11,end[2]],.12,.12,plate)
     }
-    props.beam([x,y-.19,z],at,.03,.03,hood)
-    props.post([x,y-.33,z],.29,.15,hood,.07)
-    // A shallow bowl under the hood, seen from the pavement.
-    lanterns.post([x,y-.33,z],.26,-.07,glass,.03)
+    if(hung)hung.push({x,y,z,wire:mount==='span'})
+    else hangingLamp(props,lanterns,at)
   }
 }

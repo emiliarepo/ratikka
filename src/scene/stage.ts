@@ -42,13 +42,14 @@ import {pavement} from './pavement.js'
 import {frontWalks} from '../town/buildings/shopfronts/pavement.js'
 import {lampPlaces} from '../render/optics/lamp-places.js'
 import {hangingLight} from '../town/streets/hanging-lamps.js'
-import {shine} from './street.js'
+import {shine,swingingLamps} from './street.js'
 import {createSignals} from '../town/streets/signals/index.js'
 import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
 import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
+import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
 import {createWinter} from '../life/winter/index.js'
 import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
@@ -794,6 +795,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
+  // On High and Ultra a pantograph lifts its wire, and lamps swing from theirs.
+  const gives=level.detail===2,swinging=gives?swingingLamps():undefined
+  if(swinging)objects.add(swinging.group)
+  function contactHeight(p:Parameters<typeof track.clearances.height>[0]){
+    const high=track.clearances.height(p)
+    return gives?high+pressed(high):high
+  }
   /** The trams under a wire. */
   function* runners():Generator<Runner>{
     if(!game.walking&&!isTrain(game.stock))yield {uid:'own',train:fleet.player,key:game.key,s:game.train.s,speed:game.train.speed}
@@ -820,7 +828,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
-    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
+    return {time,contactHeight,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,spell:spells.now(!!settings.live),wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic),covered:screen.covers}
   }
@@ -1040,6 +1048,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     wake.clear()
     litter?.clear()
     arcs.clear()
+    restWires()
     happenings.clear()
     spells.reset()
     damp.reset()
@@ -1142,6 +1151,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     wake.clear()
     litter?.clear()
     arcs.clear()
+    restWires()
     happenings.clear()
     spells.reset()
     passing.reset()
@@ -1161,7 +1171,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
     eastScenery?.updateTracks(eye.position)
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,date:settings.live?new Date:undefined,
-      contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0,
+      contactHeight,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0,
       wet:damp.step(0,settings)}
     eye.getWorldDirection(forward)
     outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt),dt)
@@ -1440,6 +1450,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
+    if(gives&&!covered){
+      pressWires(step,camera.position,runners())
+      swinging?.update(step,camera.position,city.active.values(),settings.reduced)
+    }
     // A phone loads a cab, and makes the inside of a commuter train, when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,indoors))return
     if(!menu&&!foreseeing&&!covered){
