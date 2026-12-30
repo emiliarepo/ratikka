@@ -150,15 +150,18 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   // Slack collects under one sleeve, where the shirt meets the waist
   // and above the hem. Taper each fold out before it reaches a seam.
   const jersey=!!gather&&look.top==='tee'&&!tucked
-  const drapeAt=(a:number,y:number)=>{
+  const drapeAt=(a:number,y:number,shadow=false)=>{
     if(y<=cut.hem||y>=.326)return 0
     const side=Math.sin(a),s=Math.abs(side),reach=ease((y-cut.hem)/.049)*ease((.326-y)/.07)
     const high=y-.146-.136*side*side+.025*side
     const waist=y-.087-.066*side-.017*Math.cos(2*a+.64)
     const low=y-.004+.044*side-.021*Math.sin(2*a)
-    const roll=(u:number,w:number)=>bump(u,0,w)-.83*bump(u,-1.34*w,.83*w)
-    const folds=roll(high,.041)*s+roll(waist,.032)*(.78+.18*side)+roll(low,.026)*(.6-.34*side)
-    return reach*(1-.64*s**6)*Math.max(-1,Math.min(1,folds))
+    // Light falls off across the whole hollow. Where the folds cross,
+    // the same patch of cloth shields both from the sky.
+    const roll=(u:number,w:number)=>shadow?bump(u,-1.34*w,1.06*w):bump(u,0,w)-.83*bump(u,-1.34*w,.83*w)
+    const arm=roll(high,.041)*s,belt=roll(waist,.032)*(.78+.18*side),hip=roll(low,.026)*(.6-.34*side)
+    const folds=shadow?Math.max(arm,belt,hip):Math.max(-1,Math.min(1,arm+belt+hip))
+    return reach*(1-.64*s**6)*folds
   }
   // Creases die out before the zip and fan out from the side seam.
   const tuck=(a:number,y:number)=>{
@@ -231,9 +234,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     // is in front of it. The ridge keeps its original dye.
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
     if(jersey){
-      const hollow=Math.max(0,-drapeAt(a,y))
-      const pale=ease((dye[1]-.23)/.25)
-      return shade(dye,Math.max(.22,fold-hollow*(1.08+.39*pale)))
+      const hollow=drapeAt(a,y,true),pale=ease((dye[1]-.23)/.25)
+      return shade(dye,fold*(1-hollow*(.6+.2*pale)))
     }
     return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }

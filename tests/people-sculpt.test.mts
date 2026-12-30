@@ -73,23 +73,26 @@ test('a pale T-shirt has stronger shading in the waist folds with the same cut a
     const {position:p,color}=sculpt(model,{...look,topInk})!
     const dye=255*Math.sqrt(ink(topInk)[1])
     let hollow=1,ridge=0,hem=0
+    const shaded=new Set<number>()
     for(let i=0;i<p.length;i+=4){
       const y=p[i+1]/UNIT
       if(color[i+3]!==stuffs.cloth||p[i+2]/UNIT>-.06||Math.abs(p[i])/UNIT>.118)continue
       if(y>.856&&y<.906)hem=Math.max(hem,-p[i+2]/UNIT)
       if(y<.945||y>1.135)continue
       const light=color[i+1]/dye
+      if(light<.8)shaded.add(Math.round(p[i]/UNIT/.04))
       hollow=Math.min(hollow,light)
       ridge=Math.max(ridge,light)
     }
-    assert.ok(hem>.12&&hem<.133&&ridge>.98&&hollow>.4&&hollow<.75)
+    assert.ok(hem>.12&&hem<.133&&ridge>.98&&hollow>.54&&hollow<.75)
+    assert.ok(shaded.size>=4)
     return {p,hollow}
   }
   const pale=shirt(0xc4beb1)
   for(const dye of [0x356a9c,0x767a7f]){
     const dark=shirt(dye)
     assert.deepEqual(pale.p,dark.p)
-    assert.ok(pale.hollow<dark.hollow-.1)
+    assert.ok(pale.hollow<dark.hollow-.08)
   }
 })
 
