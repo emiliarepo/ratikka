@@ -1,11 +1,11 @@
 import {AddEquation,BufferGeometry,CustomBlending,Float32BufferAttribute,Mesh,OneFactor,Vector3,ZeroFactor,type Matrix4} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cos,float,floor,fract,fwidth,length,mix,normalize,positionGeometry,sin,smoothstep,step,uv,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,attribute,cos,float,floor,fract,fwidth,length,max,mix,normalize,positionGeometry,reflect,sin,smoothstep,step,uv,varying,vec2,vec3} from 'three/tsl'
 import {openSky} from '../../render/gpu/lit.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {streetSun,windowSun} from '../../render/rainlight/shaders.js'
-import {CabMaterial,beam,daylight,lamp,lampLight,place as p,streetShade,sun,sunLight,type Opening} from './light.js'
+import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {CabMaterial,beam,daylight,eye,lamp,leaves,lampLight,place as p,streetShade,sun,sunLight,type Opening} from './light.js'
 import {clearOf,shadeEdition} from './shade.js'
 
 /** The glass over a screen: its size, and the frame in which it lies. */
@@ -21,6 +21,20 @@ const touched=Fn(([at]:[Node<'vec2'>])=>{
   return smoothstep(1.02,.62,round).mul(ridges).mul(step(mix(.98,.62,smoothstep(.45,.75,grain(cell.mul(.37)))),speck(cell.add(11.7)))).mul(grain(at.mul(310)).mul(.7).add(.45))
 })
 
+/** What the glass of a screen mirrors: the pale ceiling of the cab with its lamp, the head and the shoulders of the driver dark before it, and the side windows.
+ * It is a dull coat that spreads all of this a little, so nothing in it has an edge and the picture below stays easy to read. */
+const room=Fn(([n]:[Node<'vec3'>])=>{
+  const view=normalize(eye.sub(p)).toVar(),ray=reflect(view.negate(),n).toVar(),face=n.dot(view).clamp(0,1),glass=face.oneMinus().pow(5).mul(.96).add(.04).toVar()
+  const up=float(2.6).sub(p.y).div(ray.y.max(.05)).toVar(),above=p.add(ray.mul(up)).toVar()
+  const lining=smoothstep(3.4,1,above.z).mul(.55).add(.3).mul(smoothstep(.02,.3,ray.y)),panel=smoothstep(.24,.14,above.x.abs()).mul(smoothstep(.14,.05,above.z.sub(1.15).abs()))
+  // How far the ray passes from the head, and from the shoulders below it.
+  const to=eye.sub(p).add(vec3(0,.02,.09)).toVar(),along=to.dot(ray).max(0).toVar(),off=ray.mul(along).sub(to).toVar()
+  const head=smoothstep(.075,.15,length(off.div(vec3(.85,1.15,1)))),low=smoothstep(.1,.26,length(off.add(vec3(0,.33,0)).div(vec3(1.9,1,1))))
+  const out=leaves(p,ray,float(.07)),day=(tones.horizon as unknown as Node<'vec3'>).mul(.34).add(vec3(.16,.13,.09).mul(windowSun)).mul(openSky)
+  const inside=day.mul(.8).add(vec3(.02,.017,.013)).mul(lining).mul(panel.mul(.5).add(1)).mul(head.mul(.8).add(.2)).mul(low.mul(.75).add(.25))
+  return inside.add(day.mul(1.6).mul(max(out.x,out.y)).mul(head)).mul(glass)
+})
+
 /** What light shows on the glass of the screens: a veil of dust, the marks of fingers, the trace of a cloth, and the shadow of all that stands before them. */
 const film=Fn(()=>{
   const at=uv(),n=normalize(facing).toVar(),got=light.toVar()
@@ -32,7 +46,13 @@ const film=Fn(()=>{
   // Whoever cleaned them last wiped from side to side.
   const wiped=vec2(at.x.add(at.y.mul(.35)),at.y.sub(at.x.mul(.12))),cloth=smoothstep(.5,.95,grain(wiped.mul(vec2(7,560)))).mul(smoothstep(.3,.8,grain(at.mul(19))))
   const near=smoothstep(.0004,.0011,length(fwidth(at))).oneMinus(),grit=floor(at.mul(1900)).toVar(),dust=step(.988,speck(grit)).mul(speck(grit.add(5.1))).mul(near)
-  return got.mul(touched(at).mul(.011).add(cloth.mul(.0035)).add(grain(at.mul(47)).mul(.0022)).add(dust.mul(.02)).add(.0022)).mul(mix(one,vec3(.93,.98,1.06),openSky))
+  // The sun on the coat is a broad pale patch around the place where a mirror would show it.
+  const view=normalize(eye.sub(p)).toVar(),spread=(ray:Node<'vec3'>)=>{
+    const k=normalize(view.add(ray)).dot(n).max(0).toVar()
+    return float(.05).div(k.mul(k).mul(-.95).add(1).pow(2)).mul(.011)
+  }
+  const patch=sunLight().mul(direct).mul(spread(sun)).add(lampLight().mul(passed).mul(clear.y).mul(spread(lamp)))
+  return room(n).add(patch).add(got.mul(touched(at).mul(.011).add(cloth.mul(.0035)).add(grain(at.mul(47)).mul(.0022)).add(dust.mul(.02)).add(.0022)).mul(mix(one,vec3(.93,.98,1.06),openSky)))
 })
 
 /** All that lies on the glass of the screens, as one mesh. It adds its light to theirs. */

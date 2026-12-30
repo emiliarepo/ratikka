@@ -1,10 +1,11 @@
 import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
-import {BLACK,GREY,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip} from '../desk/fittings.js'
+import {BLACK,GREY,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip,tape} from '../desk/fittings.js'
 import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {coffee,paperCup} from '../desk/cup.js'
 import {consoles} from '../desk/knees.js'
-import {legend} from '../desk/legends.js'
+import {initialLevel} from '../../render/levels.js'
+import {legend,type Word} from '../desk/legends.js'
 import {tile} from '../desk/switches.js'
 import {cabMesh} from '../desk/trim.js'
 import type {Opening} from '../desk/light.js'
@@ -68,6 +69,10 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   push('bell',.747,.14,()=>key(kit,0x26292b,legend.bell,.027))
   for(const [x,v,sign] of [[.747,.36,legend.speak],[.785,.14,legend.warn],[.785,.36,legend.heat],[.823,.14,legend.light],[.823,.36,legend.sand]] as const)
     desk.on(x,v,()=>key(kit,0x26292b,sign,.027))
+  // On Ultra the eye can read what the switches do.
+  const LONG=.2165,named=(x:number,v:number,below:number,name:Word,w?:number)=>{if(initialLevel.deep)desk.on(x,v-below/LONG,()=>kit.on([0,0,.0019],0,()=>tape(kit,name,w)))}
+  for(const [x,v,name] of [[.747,.14,'KELLO'],[.747,.36,'KUULUTUS'],[.785,.14,'TURVA'],[.785,.36,'LÄMMITYS'],[.823,.14,'OHJAAMO'],[.823,.36,'HIEKKA'],[-.537,.7,'SUUNTA'],[-.537,.26,'KELLO']] as const)named(x,v,.0212,name,.03)
+  for(const [x,v,name] of [[.562,.72,'AUKI'],[.648,.72,'KIINNI'],[.557,.25,'PYYHIN'],[.609,.25,'VALOT'],[-.722,.27,'AUKI'],[-.808,.27,'KIINNI'],[-.717,.75,'VALOT'],[-.769,.75,'PESIN']] as const)named(x,v,.0262,name)
   desk.on(.872,.22,()=>ignition(kit))
   desk.on(.872,.74,()=>round(kit,amber,.0105))
   desk.on(.94,.5,()=>handset(kit,[.045,-.05,-.02]))
@@ -78,7 +83,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   const knees=consoles(kit,desk,GREY,nose.floor)
   kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125],tall:knees.frame(-.345,1.06,.1,.06)},()=>lever(kit,.125),
     // The scale beside the slot of the lever.
-    ()=>kit.on([.062,.017,.0014],-.067,()=>{
+    ()=>kit.on([.062,.017,initialLevel.deep?.0042:.0014],-.067,()=>{
       kit.use(BLACK,GRAINED)
       kit.print(0,0,.032,.1,.0006,legend.scale)
     },.237)),.1)

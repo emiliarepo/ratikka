@@ -1,6 +1,6 @@
 import {Mesh,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,dot,float,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
+import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
   step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
@@ -12,7 +12,7 @@ import {Steam} from './steam.js'
 import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
 import {cabPane} from './pane.js'
-import {clearOf,shadeEdition} from './shade.js'
+import {clearOf,openTo,shadeEdition} from './shade.js'
 import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
@@ -34,6 +34,27 @@ function folds(drawn:V3){
   const wide=max(.00034,pixel.mul(.6)).toVar()
   const line=(middle:number)=>smoothstep(wide.mul(2),0,abs(at.sub(middle)))
   return line(-.0021).mul(.7).add(line(0)).add(line(.0019).mul(.8)).mul(creased).mul(one.sub(smoothstep(.0012,.003,pixel))).min(1)
+}
+/** The grain that is pressed into plastic: small round cushions with creases between them. Gives which way a cushion leans at a place, and how deep in a crease
+ * that is. The cushions are one unit wide. */
+const cushions=Fn(([at]:[Node<'vec2'>])=>{
+  const cell=floor(at).toVar(),q=fract(at).toVar(),first=float(9).toVar(),second=float(9).toVar(),way=vec2(0).toVar()
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+    const own=cell.add(vec2(i,j)).toVar(),r=vec2(i,j).add(vec2(speck(own),speck(own.add(19.7))).mul(.72).add(.14)).sub(q).toVar(),d=dot(r,r).toVar()
+    If(d.lessThan(first),()=>{
+      second.assign(first)
+      first.assign(d)
+      way.assign(r)
+    }).ElseIf(d.lessThan(second),()=>{second.assign(d)})
+  }
+  const crease=smoothstep(.34,.02,second.sqrt().sub(first.sqrt())).toVar()
+  return vec3(way.negate().mul(crease.mul(1.1).add(.35)),crease)
+})
+/** What a small bright light gives back in a face that is `rough`, beside what it lights. `flat` is what the face gives back when one looks straight at it. */
+const highlight=(n:V3,view:V3,ray:V3,rough:F,flat:V3)=>{
+  const h=normalize(view.add(ray)).toVar(),nh=dot(n,h).max(0).toVar(),lh=dot(ray,h).max(.12).toVar(),a2=rough.mul(rough).toVar(),k=nh.mul(nh).mul(a2.sub(1)).add(1).toVar()
+  const bent=one.sub(lh).pow(5)
+  return flat.mul(bent.oneMinus()).add(bent).mul(a2.div(k.mul(k)).min(60)).mul(.25).div(lh.mul(lh).max(.1)).div(rough.mul(2).add(.5))
 }
 /** What the eye sees of a face at `at` that looks along `facing`, both at the corners of the mesh. On a `limb` the grain and the folds of the skin move with it. A phone has only the colour of the skin. */
 function surface(at:V3,facing:V3,limb=false){
@@ -67,7 +88,17 @@ function surface(at:V3,facing:V3,limb=false){
     // Grain of a millimetre, gone before it could shimmer, and worn flat where hands lie.
     const laid=(fine?drawn.xy:select(abs(n.y).greaterThan(.6),p.xz,select(abs(n.x).greaterThan(.6),p.yz,p.xy))).mul(780).toVar()
     const near=one.sub(smoothstep(.35,1.1,length(fwidth(laid)))).toVar()
-    const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(1.3,isKind(SKIN).select(.8,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
+    const {deep}=initialLevel,crease=float(0).toVar()
+    // Hands leave some places duller than others, and nobody wipes the corners.
+    const smudge=deep?grain(p.xz.mul(vec2(13,17))).mul(.6).add(grain(p.xz.add(p.y).mul(61)).mul(.4)).toVar():float(.5)
+    const rough=isKind(GRAINED).or(isKind(RUBBER)).select(one,isKind(CLOTH).select(initialLevel.deep?.4:1.3,isKind(SKIN).select(initialLevel.deep?.5:.8,0))).mul(one.sub(worn.mul(.7))).mul(near).toVar()
+    if(deep)If(isKind(GRAINED).and(near.greaterThan(.01)),()=>{
+      const grained=cushions(laid.mul(.74)).toVar(),depth=near.mul(one.sub(worn.mul(.6))).toVar(),lean=grained.xy.mul(depth).mul(.34).toVar()
+      crease.assign(grained.z.mul(depth))
+      n.assign(normalize(n.add(select(abs(n.y).greaterThan(.6),vec3(lean.x,0,lean.y),select(abs(n.x).greaterThan(.6),vec3(0,lean.x,lean.y),vec3(lean,0))))))
+      base.mulAssign(crease.mul(-.6).add(.78))
+      rough.assign(0)
+    })
     If(rough.greaterThan(.01),()=>{
       const a=grain(laid),b=grain(laid.yx.add(17.3))
       n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
@@ -82,17 +113,32 @@ function surface(at:V3,facing:V3,limb=false){
     base.assign(max(base,skyLight.mul(openSky).mul(isKind(GLASS).select(0,.012))))
     // Corners of a model are dark because they see little of the panes.
     const open=initialLevel.deep?kind.sub(kind.add(.05).floor()).div(SHUT).clamp(0,1).oneMinus():one
-    const got=soft.mul(open).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+    const around=deep?openTo(p,normalize(normal)).toVar():one,got=soft.mul(open).mul(deep?around.mul(.78).add(.22):one).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
-    got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
+    if(!deep)got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
+    // Dust lies on what looks up, most of all where no cloth gets into a corner.
+    if(deep)If(isKind(CLOTH).or(isKind(SKIN)).or(isKind(LAMP)).not(),()=>{
+      const lies=smoothstep(.35,.9,normalize(normal).y).mul(one.sub(worn.mul(.8))).toVar()
+      base.assign(mix(base,vec3(.2,.19,.17),lies.mul(open.oneMinus().mul(.3).add(smudge.sub(.35).max(0).mul(.1)).add(crease.mul(.05)))))
+    })
     // On Ultra everything in the cab throws a real shadow. Elsewhere only the hood and the arms do.
-    const {deep}=initialLevel,clear=vec2(1).toVar()
+    const clear=vec2(1).toVar()
     const direct=beam(p,n,sun,deep).mul(windowSun).toVar(),passed=beam(p,n,lamp,deep).toVar()
     if(deep)If(direct.add(passed).greaterThan(.001),()=>{clear.assign(clearOf(p,normalize(normal)))})
     else clear.assign(vec2(smoothstep(.026,.044,pastArm(p,sun)),smoothstep(.02,.055,pastArm(p,lamp))).oneMinus().mul(arm).oneMinus())
     direct.mulAssign(clear.x)
-    If(direct.greaterThan(.001),()=>{got.addAssign(sunLight().mul(direct).mul(streetShade(p)))})
-    got.addAssign(lampLight().mul(passed).mul(clear.y))
+    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(.17,isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
+      .mul(one.sub(worn.mul(.4))).mul(smudge.mul(.5).add(.75)).toVar(),flat=isKind(STEEL).select(base,vec3(.042)) as unknown as V3
+    If(direct.greaterThan(.001),()=>{
+      const all=sunLight().mul(direct).mul(streetShade(p)).toVar()
+      got.addAssign(all)
+      if(deep)shine.addAssign(all.mul(highlight(n,view,sun,hard,flat)).mul(isKind(GRAINED).select(.35,1)))
+    })
+    const lamps=lampLight().mul(passed).mul(clear.y).toVar()
+    got.addAssign(lamps)
+    if(deep)shine.addAssign(lamps.mul(highlight(n,view,lamp,hard,flat)))
+    // Dark wool takes up little of the blue of the sky.
+    if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))),isKind(CLOTH).select(.6,0)))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it. Eyes that are used to street lamps
     // see little of their colour on a hand.
     If(isKind(SKIN),()=>{
@@ -102,15 +148,22 @@ function surface(at:V3,facing:V3,limb=false){
     // The panes mirror in the plastic, long and dull along the grain, small and clear in glass and paint.
     const ray=reflect(view.negate(),n).toVar(),face=dot(view,n).clamp(0,1).toVar()
     const dull=isKind(GLASS).select(.02,isKind(SMOOTH).or(isKind(LAMP)).select(.1,isKind(STEEL).select(.14,.3))).mul(one.sub(worn.mul(.45))).toVar()
-    const out=leaves(p,ray,dull),seen=max(out.x,out.y).mul(shaded(p,ray).oneMinus()).mul(open).toVar()
+    const out=leaves(p,ray,dull),seen=max(out.x,out.y).mul(shaded(p,ray).oneMinus()).mul(open).mul(deep?around.mul(.6).add(.4):one).toVar()
     const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
+    // At night the lit walls and the wet street outside still show in every edge.
+    if(deep)beyond.addAssign(vec3(.3,.205,.11).mul(dusk).mul(smoothstep(-.5,.1,ray.y)).mul(smoothstep(.75,.2,ray.y)))
     // Matt plastic mixes the blue above with the grey around it.
     const outside=mix(vec3(dot(beyond,vec3(.3,.5,.2))),beyond,isKind(GLASS).select(1,.55)).mul(openSky)
     const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
-    const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(.08,isKind(SKIN).select(one.sub(fold).mul(.2),.36))))).add(worn.mul(.3)).min(1)
+    const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(deep?.012:.08,isKind(SKIN).select(one.sub(fold).mul(deep?.42:.2),deep?.5:.36))))).add(worn.mul(.3)).mul(deep?smudge.mul(.7).add(.65).mul(crease.mul(-.5).add(1)):one).min(1)
     const mirror=outside.mul(seen).add(got.mul(.02)).toVar()
     const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss)).toVar()
     If(isKind(STEEL),()=>{colour.assign(base.mul(mirror.mul(.8).add(got.mul(.35))))})
+    if(deep){
+      colour.addAssign(shine)
+      // The nap of wool catches light along the edge of a sleeve.
+      colour.addAssign(got.mul(vec3(.02,.021,.024)).mul(isKind(CLOTH).select(one.sub(face).pow(3),0)))
+    }
     // Dust shows where the sun comes in low over the desk.
     const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
     colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
