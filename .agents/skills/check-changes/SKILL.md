@@ -114,6 +114,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
 | A lost phone session keeps its last known loading step | `tests/phone-check.test.mts` checks the last live poll, a matching saved trace and an unrelated new session. |
+| Edges of passing cars run in steps on Ultra, because last picture's places were kept as references to rows that traffic fills again | `tests/optics-dead-work.test.mts` drives the real traffic and asks for the past of every car in the picture. |
 | A phone test leaves the game before ending the session | `tests/phone-check.test.mts` checks the blank page, a failed navigation and closing a mismatched session without navigating it. |
 | The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
 | Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
