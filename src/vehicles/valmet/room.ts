@@ -28,7 +28,7 @@ function chair(b: Batch, p: Place, up: boolean) {
   b.surface(3);
   b.box(black, ...p(0, 0.2, 0.06), 0.07, 0.4, 0.07);
   b.surface(4);
-  pad(b, 0x666a69, { across: 0.193, along: 0.245, corner: 0.03, thick: 0.012, bends: 3 }, moulded, (u, v, w) => p(u, 0.665 + v, lean(0.665 + v) + 0.022 + w));
+  pad(b, 0x6b6a66, { across: 0.193, along: 0.245, corner: 0.03, thick: 0.012, bends: 3 }, moulded, (u, v, w) => p(u, 0.665 + v, lean(0.665 + v) + 0.022 + w));
   b.surface(3);
   pipe(b, curved([[-0.2, 0.4], [-0.202, 0.7], [-0.2, 0.96], [-0.186, 1.045], [-0.1, 1.062], [0.1, 1.062], [0.186, 1.045], [0.2, 0.96], [0.202, 0.7], [0.2, 0.4]]
     .map(([u, v]) => p(u, v, lean(v) + 0.012))), 0.0185, rim, 14);
@@ -97,8 +97,8 @@ function cover(b: Batch, from: number, to: number, low: number) {
   const shape: Vector2Tuple[] = [[1.07, low], [0.93, low], [0.905, low + 0.006], [0.89, low + 0.022], [0.884, low + 0.045], [0.835, HIGH]];
   const row = (z: number) => shape.map(([x, y]): Vector3Tuple => [x, y, z]);
   b.surface(5);
-  b.grid(0x8f938e, 2, shape.length, (i, j) => [...shape[j], i ? to : from]);
-  for (const z of [from, to]) b.strip(0x858984, row(z), row(z).map(([, y]): Vector3Tuple => [1.07, y, z]));
+  b.grid(0x93938a, 2, shape.length, (i, j) => [...shape[j], i ? to : from]);
+  for (const z of [from, to]) b.strip(0x888880, row(z), row(z).map(([, y]): Vector3Tuple => [1.07, y, z]));
   b.surface(3);
   for (const t of [0.2, 0.8]) b.rod(0x1c1f21, [0.93, low + 0.07, from + (to - from) * t], [0.872, low + 0.07, from + (to - from) * t], 0.0105, 'paint', 14);
 }
@@ -117,6 +117,23 @@ function bin(b: Batch, p: Place) {
   b.box(0x1b1d1e, ...p(0, high - 0.05, (near + far) / 2), 2 * wide - 0.006, 0.002, far - near - 0.03);
   pipe(b, [p(-wide, high, far), p(wide, high, far)], 0.0035, ink, 8);
   for (const s of sides) b.rod(0x1b1d1e, p(s * 0.08, high + 0.035, near + 0.001), p(s * 0.08, high + 0.035, near + 0.006), 0.009, 'paint', 10);
+}
+/** One tube behind its cover of ribbed plastic: warm at the sides, dimmer towards its ends, and held by a grey cap at each. */
+function lamp(b: Batch, from: number, to: number) {
+  const facets = 14, cap = 0.026, dim = 0.11;
+  const edge = (k: number): Vector2Tuple => { const u = (2 * k) / facets - 1; return [LAMP[1] * u, HIGH - 0.03 - 0.03 * Math.sqrt(1 - 0.92 * u * u)]; };
+  const rows = [[from + cap, from + cap + dim / 2, 0.45], [from + cap + dim / 2, from + dim, 0.72], [from + dim, to - dim, 1], [to - dim, to - cap - dim / 2, 0.72], [to - cap - dim / 2, to - cap, 0.45]];
+  for (let k = 0; k < facets; k++) {
+    const off = Math.abs((2 * k + 1) / facets - 1), rib = k % 2 ? 0.8 : 1;
+    for (const [start, stop, share] of rows) {
+      const light = rib * share * (1 - 0.4 * off * off), ink = [0xe8, 0xc4 - 0x26 * off, 0x8c - 0x38 * off].map((v) => Math.round(v * light));
+      const line = (j: number): Vector3Tuple[] => { const [x, y] = edge(j); return [[x, y, start], [x, y, stop]]; };
+      b.strip((ink[0] << 16) | (ink[1] << 8) | ink[2], line(k), line(k + 1), 'glow');
+    }
+  }
+  b.surface(3);
+  for (const z of [from + cap / 2, to - cap / 2]) b.box(0x8b8c88, 0, HIGH - 0.043, z, 2 * LAMP[1] + 0.008, 0.042, cap);
+  b.surface(5);
 }
 const POLES = [[-2.537, -1.053, 0.431, 1.915], [-1.535, 1.535], [-2.086, -0.602, 0.882, 2.366]] as const;
 
@@ -138,7 +155,7 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
   for (const s of sides) b.grid(0x969998, 5, 2, (k, j) => [s * [0.155, 0.146, 0.112, 0.082, 0.078][k], [HIGH, HIGH - 0.016, HIGH - 0.052, HIGH - 0.056, HIGH - 0.03][k], j ? end : start]);
   for (let z = start + 0.05; z < end - 0.1; z += 1.36) {
     const d = Math.min(end - 0.04 - z, 1.345);
-    b.box(0xffe8c0, 0, HIGH - 0.043, z + d / 2, 2 * LAMP[1], 0.022, d, 'glow');
+    lamp(b, z, z + d);
   }
   for (const s of sides) {
     const x = s < 0 ? -0.188 : 0.59;

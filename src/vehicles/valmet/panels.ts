@@ -24,7 +24,7 @@ export const green = 0x007245,
   lining = 0xd2d8d2,
   glass = 0x395661;
 /** The laminate inside, which is a light grey on Ultra. */
-export const lined = () => follows() ? 0x9a9f99 : lining;
+export const lined = () => follows() ? 0x9d9e95 : lining;
 
 // Tile one opening with a painted surround and radiused rubber gasket.
 // u runs to the viewer's right when looking at the exterior.
