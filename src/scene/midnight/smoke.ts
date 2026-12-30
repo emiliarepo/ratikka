@@ -68,10 +68,10 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
     If(f.x.greaterThan(0).and(age.greaterThan(0)).and(age.lessThan(life)),()=>{
       const at=p.xyz.add(vec3(u.wind.x.mul(age),age.mul(-.1),u.wind.y.mul(age))).toVar()
       // At first it is round. Then the wind draws it out, and it grows no thicker by that.
-      const wide=f.x.mul(mix(.36,.62,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
-      const long=age.mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),wide.mul(1.3))).toVar()
+      const wide=f.x.mul(mix(.5,.72,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
+      const long=age.mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),0)).toVar()
       const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar()
-      thick.assign(smoothstep(.2,2.6,age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
+      thick.assign(mix(smoothstep(.3,12,age),smoothstep(0,9,age),select(life.greaterThan(LASTS+1),1,0)).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
       If(thick.greaterThan(.004).and(eye.z.lessThan(wide)),()=>{
         // Seen from the side it is a band, and along the wind only its round end.
         // It never blows quite straight, so there is always some width to see.
@@ -87,7 +87,9 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         // What burns behind a veil over the town is too small to name. Its colours come and go slowly.
         const own=(k:number)=>{const w=cos(u.t.mul(1.9-k*.37).add(f.y.mul(61+k*37))).mul(.5).add(.5);return w.mul(w)}
         sum.addAssign(vec3(own(0).mul(.55).add(.36),own(1).mul(.42).add(.22),own(2).mul(.5).add(.24)).mul(select(life.greaterThan(LASTS+1),u.busy.mul(2),0)))
-        lit.assign(sum.mul(exp(far.div(-7000))))
+        // However near the fire, thin smoke never shines like a lamp.
+        const most=max(sum.r,max(sum.g,sum.b)).toVar()
+        lit.assign(sum.div(most.mul(.75).add(1)).mul(exp(far.div(-7000))))
         stretch.assign(reach.div(wide))
         eye.xy.addAssign(corner)
         eye.mulAssign(min(1,edge().div(far)))
@@ -97,9 +99,9 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
     return out
   })()
   mat.fragmentNode=Fn(()=>{
-    const r=length(spot).toVar(),uv=vec2(spot.x.mul(min(stretch,7).mul(.085)),spot.y.mul(.3)).add(vec2(own.mul(7.3),own.mul(3.1)))
+    const r=length(spot).toVar(),uv=vec2(spot.x.mul(min(stretch,7).mul(.085)),spot.y.mul(.2)).add(vec2(own.mul(7.3),own.mul(3.1)))
     const a=texture(map,uv).toVar(),b=texture(map,uv.mul(2.3).add(a.xy.mul(.16))).toVar(),lump=a.r.mul(.6).add(b.g.mul(.4)).toVar()
-    const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(3.4))).mul(smoothstep(1,.55,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
+    const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(4.2))).mul(smoothstep(1,.55,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
     return vec4((lit as V3).mul(cover).mul(mix(.55,1.35,b.b)),cover)
   })()
   const mesh=new T.Mesh(g,mat)
