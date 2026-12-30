@@ -7,6 +7,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Rule | Where | What it does |
 | --- | --- | --- |
 | Shore banks | `relief.banks` | Soft shores fall to the water over 6 m. Paved quays stay. |
+| Quay paths | `relief.quay_walks` | After the wall fit, check the six triangles around each wet corner again. Carry paving under a mapped walk where a dry corner moved. Leave the shifted water face of a wall submerged. |
 | Inland water | `relief.inland_level` | Ponds and rivers above 1.2 m N2000 keep their surveyed level and get ground id 255. Lower readings stay on the sea plane, because pontoons in harbours read the same. |
 | Culverts | `relief.culverts` | A road across a narrow stream without a mapped bridge stays on dry ground. |
 | Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. The point beside paving may only come nearer to its height, so no edge tilts. Beside a building soil may only rise. |

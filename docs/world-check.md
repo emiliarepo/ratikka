@@ -20,7 +20,7 @@ Keep the report of the released city as the baseline: `--against REPORT.json` sa
 | Group | Checks |
 | --- | --- |
 | `get through` | Opens the tiles with the code of the game and names those it cannot open. Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop, and walks from platforms and Metro entrances to a street. Walks every end of a bridge both ways, from 5 m on the bridge to 8 m past it, with room to step 1.2 m aside |
-| `vehicle clearance` | Room for trams, commuter trains, the Metro and lorries, every two metres |
+| `vehicle clearance` | Room for trams, commuter trains, the Metro and lorries, every two metres. The check places roadside posts with the same tracks and signal heads as the game. |
 | `height` | Ground against the survey at its own resolution, without bridges, tunnels, cuttings and houses. The totals give the whole distribution, not only outliers. Streets that tilt or climb too much, and rails that run up a bank |
 | `structure` | Bridges without a deck, with a step at the end or too low, filled underpasses, ground over tracks, steps at the edge of a path, and water on a slope or above its shore |
 | `looks` | Floating and buried houses, leaning walls, kerbs with teeth, jagged railings, scraps of paving, and trees and furniture in streets or water |

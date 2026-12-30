@@ -541,6 +541,19 @@ def test_a_box_that_holds_two_lanes_apart_keeps_both(monkeypatch):
     assert all(place(d.id) for d in decks) and any(place(d.id)[1] for d in decks)
 
 
+def test_a_side_link_only_opens_its_own_width_on_an_unsplit_bridge():
+    deck, = build(BRIDGE)
+    edge = deck.g.bounds[3]
+    link = way('link', [(28, 30), (28, edge)], highway='footway', bridge='yes', layer='2')
+    joined = next(d for d in build(BRIDGE, link) if d.id == 'bridge')
+    assert joined.g.equals(deck.g)
+    rim = joined.get('rim')
+    rails = sh.union_all([sh.LineString([a[:3:2], b[:3:2]]) for a, b in zip(rim, rim[1:]) if a[3]])
+    assert rails.distance(sh.Point(28, edge)) > .8
+    assert rails.distance(sh.Point(14, edge)) < .01
+    assert rails.distance(sh.Point(28, -edge)) < .01
+
+
 def test_a_bridge_that_touches_one_corner_leaves_the_railing_of_the_rest(monkeypatch):
     fork = [way(name, [(0, z), (size, z)], highway='primary', bridge='yes', layer='1', lanes='1', oneway='yes')
             for name, z, size in (('left', -5, 30), ('right', 5, 30), ('middle', 0, 10))]

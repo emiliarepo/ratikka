@@ -1022,6 +1022,7 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
             return np.interp(at, s, y)+4*t*(1-t)*crest
 
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
+        touching = [neighbours.buffer(.3)] if not neighbours.is_empty else []
         open_ends = entrances(members, ways)
         pavements = [openings[f.id] for f in members if openings and f.id in openings]
         if pavements:
@@ -1071,8 +1072,6 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
                 rest = ROAD if any(map(is_road, on)) else PAVE
                 faces = [[rest if src == 'infill' else kind, src, tri]
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
-                # Beside the gap in a wide road another bridge often only touches the corner of a long side.
-                touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
                 edge = piece.exterior.segmentize(2.4) if rise else piece.exterior
                 ring = with_cuts(edge, paths+touching+mouths).round(2)
                 # At a fork, rounding three edges separately can leave a slit
@@ -1084,7 +1083,7 @@ def models(slabs, ways, streets, land, ground=(), openings=None):
                 d = np.diff(ring, axis=0)
                 rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
                 rail &= sh.distance(middles, shape.boundary) < .1
-                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, middles if mouths else sides)):
+                for gap, at_side in ((neighbours, middles), (open_ends, middles if mouths else sides)):
                     if not gap.is_empty:
                         rail &= ~sh.dwithin(at_side, gap, .3)
                 for area in paths:

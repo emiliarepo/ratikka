@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {outline} from '../web/vehicles/artic/seat.js'
-import {gasket} from '../web/vehicles/artic/geometry.js'
+import {Group,Mesh,MeshBasicMaterial,Vector3} from 'three'
+import {outline,places,seat} from '../web/vehicles/artic/seat.js'
+import {batch,gasket} from '../web/vehicles/artic/geometry.js'
 
 /** The sharpest turn along a closed line, in degrees. */
 function sharpest(points:readonly (readonly [number,number])[]){
@@ -25,4 +26,25 @@ test('the rubber of a tram window turns its corners in small steps',()=>{
   gasket((_,lower,upper)=>{for(const line of [lower,upper])rings.push(line.slice(0,-1).map(([,y,z])=>[z,y]))},1,1.19,0,1.4,1.17,2.37,.022)
   assert.equal(rings.length,4)
   for(const ring of rings)assert(sharpest(ring)<=12,`${sharpest(ring)}`)
+})
+
+test('no fold runs over the hollow back of a seat',()=>{
+  const group=new Group(),paint=new MeshBasicMaterial(),b=batch(group,{paint}),[middle,half]=places[0]
+  seat(b,0xffffff,1,places[0],0,1)
+  b.finish()
+  const [mesh]=group.children
+  assert(mesh instanceof Mesh)
+  const {position,normal}=mesh.geometry.attributes,at=new Vector3(),n=new Vector3()
+  let face=0
+  for(let i=0;i<position.count;i++){
+    at.fromBufferAttribute(position,i)
+    n.fromBufferAttribute(normal,i)
+    const u=at.x-middle
+    // The leather in front of the shell, inside of its round rim.
+    if(Math.abs(u)>half-.05||at.y<.9||at.y>1.35||at.z>.18)continue
+    assert(n.z<0,'the face looks backwards')
+    assert(Math.abs(n.x/n.z-.052*u/half**2)<.01,`${at.toArray()} faces ${n.toArray()}`)
+    face++
+  }
+  assert(face>8)
 })
