@@ -1,9 +1,10 @@
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,materialEmissive,max,mix,mod,normalWorldGeometry,positionWorld,property,select,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {shopGlazing,tones} from '../../../render/rainlight/shaders.js'
-import {showing,streetSeen} from '../../streets/furniture/shader.js'
+import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
-import {speck} from '../../../render/gpu/grain.js'
+import {grain,speck} from '../../../render/gpu/grain.js'
+import {initialLevel} from '../../../render/levels.js'
 import {SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
 import {shopRoom} from './room.js'
 
@@ -39,16 +40,16 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
       day.assign(mix(room.day.mul(reveal),day,far))
       lamps.assign(mix(room.lamps.mul(reveal),lamps,far))
     })
-    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))).mul(glazed)
+    const [dirt,run]=initialLevel.compact?[speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))]
+      :[grain(place.xy.mul(vec2(6.1,9.7)).add(own)),grain(vec2(place.x.mul(17),place.y.mul(.8).add(own)))]
+    const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),dirt,run).mul(glazed)
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
   const mirror=Fn(()=>{
     const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y)
     const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(own,3)),speck(vec2(own,19)),speck(vec2(own,41))),old:float(.12),metres}).toVar()
-    const ray=thrown(eye(),n,by).toVar(),image=shopGlazing(ray,positionWorld,n,by.mul(1.3)).toVar()
-    If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
-      image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
-    })
+    const ray=thrown(eye(),n,by).toVar()
+    const image=trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n,by.mul(1.3)))
     return image.mul(gloss).mul(glazed)
   })()
   // A shop that has shut keeps a dim light on.
