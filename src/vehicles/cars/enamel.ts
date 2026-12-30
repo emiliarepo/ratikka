@@ -56,7 +56,7 @@ function enamelled(use:Use){
   const spot=varyingProperty('vec4','sculptSpot'),way=varyingProperty('vec3','sculptWay'),marks=varyingProperty('vec3','sculptMarks'),shine=varyingProperty('vec3','sculptShine')
   const film=property('float','sculptFilm'),pixel=length(fwidth(spot.xyz)).toVar('sculptPixel')
   const enamel=kinds.x,bowl=kinds.y,cloth=kinds.z,plate=kinds.w,flake=max(coat.w,0),tyre=step(coat.w,-.5)
-  const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})),enamel.mul(film.oneMinus()).mul(finish.z.mul(finish.z)).mul(carRain))
+  const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})))
   // A thin sheet of the cabin shows both of its sides.
   paint.side=T.DoubleSide
   paint.positionNode=Fn(()=>{

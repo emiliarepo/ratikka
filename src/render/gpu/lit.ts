@@ -35,8 +35,7 @@ class ShapedLight extends PhongLightingModel {
   }
 }
 export class ShapedSheen extends PhysicalLightingModel {
-  /** `polish` is how clearly a surface shows the lamps of the street on a wet night, from 0 to 1. */
-  constructor(private readonly shape?:Shape,readonly polish?:Node<'float'>){super()}
+  constructor(private readonly shape?:Shape){super()}
   override start(builder:NodeBuilder){
     super.start(builder)
     this.shape?.(lightOf(builder))
@@ -80,9 +79,9 @@ export class GlossMaterial extends MeshPhongNodeMaterial {
 }
 /** Three's standard material, for metal and roughness. */
 export class SheenMaterial extends MeshStandardNodeMaterial {
-  constructor(private readonly _shape?:Shape,private readonly _polish?:Node<'float'>){super()}
-  override setupLightingModel(){return new ShapedSheen(this._shape,this._polish)}
-  override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)+(this._polish?'-polished':'')}
+  constructor(private readonly _shape?:Shape){super()}
+  override setupLightingModel(){return new ShapedSheen(this._shape)}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
 }
 
 /** How deep the snow lies on the roofs of models that know nothing of winter. Only an eye above the roofs can see it, and in
