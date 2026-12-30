@@ -1,4 +1,4 @@
-import {rutCentre,rutSpan,wheelMarks} from './ruts.js'
+import {rutCentre,rutDepth,rutFresh,rutSpan,wheelMarks} from './ruts.js'
 import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {cameraPosition,clamp,float,max,min,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
@@ -50,7 +50,10 @@ export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
 /** The scans lie a little askew, so that no row runs along the edges of the tiles. */
 export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998)))
 /** Wheel pressure and footfall at a place. */
-export const rutAt=(p:V2)=>wheelMarks.sample(p.sub(rutCentre).div(rutSpan).add(.5)).level(float(0))
+export const rutAt=(p:V2)=>{
+  const at=wheelMarks.sample(p.sub(rutCentre).div(rutSpan).add(.5)).level(float(0))
+  return rutDepth===2?at:vec4(at.rg.mul(rutFresh.oneMinus().mul(at.a).oneMinus()),at.ba)
+}
 /** The same worn tyre paths show through dry tar, puddles and slush. */
 export function tyrePaths(p:V2,x:V2,y:V2){
   const marks=rutAt(p)
