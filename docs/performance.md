@@ -113,15 +113,14 @@ Three drops a shader with its last material. So what a tile draws anew at anothe
 
 **Reads that lie far apart want a small picture.** The light that surfaces hand to each other (`gather` in `src/render/optics/steps.ts`) takes 34 looks around every point, up to a third of the picture away and in another direction for each neighbour. In the whole picture of 2560 × 1440 nearly every look waited for memory: 8.3 ms on a rainy night. The same looks into a copy of a quarter of the width and height take 2.1 ms, and the copy 0.1 ms (30 December 2026). Keep the light at half precision and the metres in a picture of their own at full precision. Metres at half precision draw rings on the walls, and light and metres together in four channels of full precision take 2.75 ms to read. Contact shade (`field`) reads the same copies for every look farther than 16 points away, and falls from 2.1 to 0.8 ms. The point that looks still takes its own place from the whole picture.
 
-**Fewer points on Ultra.** Ultra draws three quarters of the points along each side and finds the rest in the pictures before (`optics/rebuild.ts`). GPU milliseconds for a picture of 2560 × 1440, measured alone, both builds on the main of 30 December 2026 (3d8809ef5). The new passes in the last row are `Rebuilt picture`, `Motion` and the smaller copies of the picture for mirrors, which the half views of the street need.
+**Fewer points on Ultra.** Ultra draws three quarters of the points along each side and finds the rest in the pictures before (`optics/rebuild.ts`). GPU milliseconds for a picture of 2560 × 1440, as read from the canvas, measured alone on 30 December 2026: main at e623ed77e against the same with #2379. 5/6 of each side was timed earlier that day and took 1.6 to 1.9 ms more than 3/4.
 
-| Scene | All points | 3/4 | 5/6 |
-| --- | ---: | ---: | ---: |
-| `street-rain-night` | 25.0 to 25.2 | 17.5 to 17.6 | 19.3 to 19.5 |
-| `hero` at 4 s | 23.1 | 16.5 | 18.2 to 18.4 |
-| `hero` at 9 s | 23.0 | 16.6 to 16.9 | 18.4 to 18.5 |
-| `hero` at 14 s | 24.5 | 17.4 to 18.0 | 19.3 to 19.6 |
-| New passes, rainy night | 0 | 1.4 to 1.7 | 1.5 to 1.7 |
+| Scene | All points | 3/4 |
+| --- | ---: | ---: |
+| `street-rain-night` | 20.3 | 15.0 to 15.6 |
+| `hero` at 4 s | 20.2 to 20.3 | 15.6 to 15.8 |
+| `hero` at 9 s | 19.9 to 20.3 | 15.8 to 16.1 |
+| `hero` at 14 s | 21.5 to 21.7 | 16.7 to 17.0 |
 
 ## When the graphics context is lost
 

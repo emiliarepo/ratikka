@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import distance_transform_edt
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'qa'))
@@ -45,8 +46,20 @@ def paintings(seasons):
         kit(page, url)
         for season in seasons:
             pixels = np.array(Image.open(io.BytesIO(base64.b64decode(page.evaluate(PAINT, season)))).convert('RGBA'))
-            pixels[(pixels == RED).all(-1)] = BROWN
-            yield season, pixels
+            yield season, traced(pixels)
+
+
+def traced(pixels):
+    """Blocks of the packer hold one tint. Trunks came out orange in autumn and green in spring from the trace of leaves beside them,
+    so near a trunk the trace gets the tint of the wood and stays as bright."""
+    pixels[(pixels == RED).all(-1)] = BROWN
+    crowns = pixels[len(pixels)//2:]
+    far, nearest = distance_transform_edt(crowns[..., 3] < 128, return_indices=True)
+    wood, trace = crowns[tuple(nearest)][..., :3].astype(int), crowns[..., :3].astype(int)
+    tinted = np.clip(wood+((trace-wood)@[.299, .587, .114])[..., None], 0, 255)
+    beside = (crowns[..., 3] == 7) & (np.ptp(trace, -1) > 40) & (np.ptp(wood, -1) < 30) & (far < 12)
+    crowns[beside, :3] = tinted[beside]
+    return pixels
 
 
 def smaller(pixels):
