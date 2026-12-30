@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -150,6 +150,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const hair=look.hairLeft===1?dye:blend(silver,ink(look.hairBase),look.hairLeft)
   const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
+  // The hand key includes the shoulder shift. Match the size used by the
+  // rig even when a child's face and shoulders follow different curves.
+  const hand=handSize(look),handForm=(1.02-hand)/.11
   let base=0
   const eyes:XYZ[]=[],water:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
   function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
@@ -157,7 +160,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const {rest,keys,triangles,groups}=part,points=new Float32Array(rest.length)
     for(let i=0;i<rest.length;i++)points[i]=rest[i]/16
     for(const {axis,scale,offset} of keys){
-      const shape=axis===0&&(name==='head'||name==='brows')?form*grown:axes[axis]
+      const shape=name==='hands'&&axis===0?handForm:axis===0&&(name==='head'||name==='brows')?form*grown:axes[axis]
       const amount=scale*(name==='hair'&&axis===0?(cropped?.04:long?1:form):shape)
       for(let i=0;i<rest.length;i++)points[i]+=amount*offset[i]
     }
@@ -587,7 +590,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       crease=.052*sleeveFolds(t)
       if(t>.54)colour=shade(top,.64)
       const quilt=padded?.5+.5*Math.cos((t-.11)*67+z*9):0
-      const add=along*(padded?(.06+.22*quilt)*(1-ease((t-.50)/.04)):.07)
+      // The return of the cuff closes inside the wrist even on a bent arm.
+      const add=i>=32*32?-.5:along*(padded?(.06+.22*quilt)*(1-ease((t-.50)/.04)):.07)
       x+=add*(x-side*(jointAt+t*Math.sin(SPREAD)));z*=1+add
       if(work&&t>.39&&t<.45)colour=ink(0xc9cfbc)
       if(padded)colour=shade(colour,.59+.48*quilt)
@@ -698,14 +702,26 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone,.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07))
   })
   const gloves=look.gloves!==undefined
-  part('hands',gloves?'knit':'skin',(x,y,z,group)=>{
-    const side=Math.sign(x)
-    x+=side*extension
-    const t=armDistance(x,y)-.577
-    const bone:Skin=group.startsWith('thumb')?[limb(side,'hand'),limb(side,'thumb'),ease((t-.018)/.035)]:
-      group.startsWith('finger')?joint(t-.096,.029,limb(side,'hand'),limb(side,'fingers'),limb(side,'tips')):
+  const handStart=base,pad=blend(rose,ink(0xe4aa8e),.1)
+  part('hands',gloves?'knit':'skin',(x,y,z,group,i)=>{
+    const side=Math.sign(x),thumb=group.startsWith('thumb'),finger=group.startsWith('finger')
+    x+=side*(jointAt-(.153-.021*handForm))
+    const t=(armDistance(x,y)-.577)/hand
+    const bone:Skin=thumb?[limb(side,'hand'),limb(side,'thumb'),ease((t-.015)/.034)]:
+      finger?joint(t-.096,.023,limb(side,'hand'),limb(side,'fingers'),limb(side,'tips')):
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
-    clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
+    // Warm pads and a crease at the middle joint.
+    const tip=finger||thumb,back=tip&&i>6&&(i-1)%6<3
+    const pigment=thumb&&t<.026?skin:tip?back?rose:pad:blend(skin,rose,bump(t,.072,.013))
+    const crease=finger?.055*bump(t,.11,.008):0
+    const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.96-crease),bone,0,tip?.13:0)
+    // Let the highlight flow across the webs into each finger.
+    if(tip?t<(thumb?.053:.104):t>.058){
+      const out=(Math.abs(x)-jointAt)*Math.cos(SPREAD)+(y-1.362)*Math.sin(SPREAD)
+      const normal=Math.tanh((out+.004)/.007)
+      const share=thumb?.78*ease((.053-t)/.025):finger?.92*ease((.104-t)/.02):.85*ease((t-.058)/.022)
+      clay.comb(v,[side*normal*Math.cos(SPREAD),normal*Math.sin(SPREAD),z*14],share)
+    }
   })
   if(!lightClothes&&look.shoes==='boots')part('shoes','hard',(x,y,z,group,i)=>{
     const leather=ink(look.shoeInk),side=Math.sign(x)
@@ -853,6 +869,27 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(fine)disc(0,0,.00492+.00026*child,.00105,shade(ink(look.iris),1.07),14)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
     disc(.00162,.00132,.00065,.00156,ink(0xf8faff),fine?9:6)
+  })
+  // The nail arches between the two outer edges of the last joint.
+  // Both ends ride on that joint even when the fingertip curls.
+  if(!gloves&&clay.freeVertices>=bagVertices+60&&clay.freeFaces>=bagFaces+40)clay.of('hard',()=>{
+    const nail=blend(rose,ink(0xf1c8b7),.38)
+    for(const {name,start} of model.get('hands')!.groups){
+      if(name.startsWith('palm'))continue
+      const thumb=name.startsWith('thumb'),side=Math.sign(clay.place(handStart+start)[0])
+      const end=limb(side,thumb?'thumb':'tips'),bone:Skin=[end,end,0]
+      const rows=[3,4].map(row=>{
+        const i=handStart+start+1+row*6
+        const a=clay.place(i+1),b=clay.place(i+2)
+        return [-1,0,1].map(k=>{
+          const u=.5+k*side*(row===3?.4:.45),r=k?.0002:.00095
+          const d=thumb?.5*r:r,edge=k?(row===3?-.0013:.00085):0
+          return clay.vertex([lerp(a[0],b[0],u)+side*(d*Math.cos(SPREAD)-edge*Math.sin(SPREAD)),lerp(a[1],b[1],u)+d*Math.sin(SPREAD)+edge*Math.cos(SPREAD),
+            lerp(a[2],b[2],u)-(thumb?.87*r:0)],shade(nail,row===3?.92:1.13),bone)
+        })
+      })
+      clay.sheet(rows,false)
+    }
   })
   if(roots.length)growBeard(clay,look,roots,beardInk)
   if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)

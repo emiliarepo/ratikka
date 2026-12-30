@@ -433,7 +433,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }else if(sitting&&fit){
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
-      bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.018).applyMatrix4(thigh[i])
+      bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.009).applyMatrix4(thigh[i])
       goal=[bar.x-inset,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
@@ -496,7 +496,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         goal=[lerp(reach(0),bar.x,adjust),lerp(reach(1),bar.y,adjust),lerp(reach(2),bar.z,adjust)]
         // A hand coming out of a pocket needs the same wrist and
         // elbow as one that was hanging by the side.
-        palm=lerp(palm,.52,adjust);curl=lerp(curl,.8,adjust)
+        palm=lerp(palm,.52,adjust);curl=lerp(curl,1.18,adjust)
         elbowOut=lerp(elbowOut,.75,adjust);elbowBack=lerp(elbowBack,.4,adjust)
         share=lerp(share,1,adjust);pocket*=1-adjust
       }
@@ -532,9 +532,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }
     // The knuckles bend a little less than the next joints, and the thumb closes over them.
     const close=phoning?.55:ease((curl-.45)/.8),down=THUMB[1]*palmed,ox=s*THUMB[0]*palmed,oz=THUMB[2]*palmed-.006
-    transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*(phoning?.16:.74*curl),1,1,1,fingers[i])
-    transform(fingers[i],0,(KNUCKLE-TIPS)*palmed,0,0,0,-s*(phoning?.75:1.05*curl),1,1,1,tips[i])
-    transform(hand[i],ox,-down,oz,0,s*(.12+1.05*close+(s===1?.36*scroll:0)),-s*.42*close,1,1,1,thumb[i])
+    const grasp=fit?ease((curl-.7)/.5):0
+    const flat=fit&&phoning
+    const knuckle=flat?.052:phoning?.16:(fit?lerp(.46,.79,grasp):.74)*curl
+    const end=flat?-.04:phoning?.75:(fit?lerp(.83,1.06,grasp):1.05)*curl
+    transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*knuckle,1,1,1,fingers[i])
+    transform(fingers[i],0,(KNUCKLE-TIPS)*palmed,0,0,0,-s*end,1,1,1,tips[i])
+    // Reach over the rim from the thumb side, then slide along the glass.
+    const thumbTurn=flat?.855+.06*scroll:.12+1.05*close+(s===1?.36*scroll:0)
+    transform(hand[i],ox,-down,oz,flat?.08-.1*scroll:0,s*thumbTurn,-s*(flat?.02:.42*close),1,1,1,thumb[i])
     putArm(out,at,on.upper,upper[i],s,joint,0)
     putArm(out,at,on.fore,fore[i],s,joint,UPPER)
     putArm(out,at,on.hand,hand[i],s,joint,UPPER+FORE)
@@ -546,8 +552,17 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const c=Math.cos(SPREAD),q=s*Math.sin(SPREAD)
     halve(out,at,on.shoulder,bones.torso,on.upper,h,s*joint,HIP+SHOULDER,0)
     halve(out,at,on.elbow,on.upper,on.fore,h,s*joint+q*UPPER,HIP+SHOULDER-c*UPPER,0)
-    if(phoning){
-      // It lies on the fingers with its top up, and its face is where the palm looks.
+    if(flat){
+      // In the hand frame the case lies diagonally across the pads.
+      // Keep that contact as the wrist turns to the eyes or the ear.
+      const c=Math.cos(.555),u=Math.sin(.555)
+      phoneAt.set(0,0,-s,-s*.0227*palmed,
+        s*u,-c,0,(-.107+.006*u)*palmed,
+        -s*c,-u,0,-.006*c*palmed,
+        0,0,0,1)
+      phoneAt.scale(bar.setScalar(palmed))
+      stance.phone=phoneAt.premultiply(hand[i])
+    }else if(phoning){
       const e=hand[i].elements,under=.096*palmed
       face.set(-s*e[0],-s*e[1],-s*e[2]).normalize()
       high.set(0,1,texting?-.75:-.45).addScaledVector(face,-high.dot(face)).normalize()
