@@ -122,7 +122,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
-      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(1.5),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
+      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
       now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
