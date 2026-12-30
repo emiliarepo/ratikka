@@ -1,4 +1,5 @@
 import {openingData} from '../solid/openings.js'
+import {modelled} from '../../../render/models.js'
 import type {BufferGeometry,Mesh} from 'three'
 
 type Point={x:number;y:number;z:number}
@@ -134,7 +135,7 @@ export function survey<B extends SurveyBuilding>(builder:SurveyBuilder<B>){
   }
 }
 
-// Two marks a surveyed front, whose sashes lie in the masonry plane.
-export function sashFlag(b:Omit<SurveyBuilding,'base'>){
-  return b.ratu!=null&&streets[b.ratu]&&!b.landmark&&b.year&&b.year<=1990?2:1
-}
+/** Whether the front of a house was measured, and has thick trim of its own. */
+export const measured=(b:Omit<SurveyBuilding,'base'>)=>b.ratu!=null&&!!streets[b.ratu]&&!b.landmark&&!!b.year&&b.year<=1990
+// Two marks a surveyed front, whose sashes lie in the masonry plane. Where windows have models, they are like those of any house.
+export const sashFlag=(b:Omit<SurveyBuilding,'base'>)=>measured(b)&&!modelled()?2:1

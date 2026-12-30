@@ -20,6 +20,7 @@ import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {outputMode} from './beyond.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
+import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -320,6 +321,8 @@ export class Display extends WebGPURenderer {
   surroundings:Surroundings|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
+  /** Keeps the records of each picture apart, on a computer. */
+  apart:ReturnType<typeof ownRecords>|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
   /** Leaves out what Three need not do for a shape that only moved. */
@@ -699,6 +702,7 @@ export class Display extends WebGPURenderer {
     this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
+    this.apart?.step()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -729,6 +733,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   }
   display.adjust(display.limitedMemory)
   if(display.limitedMemory)display.gathers=false
+  // A phone has no room for more records, and few pictures beside the street.
+  if(!initialLevel.compact)display.apart=ownRecords(display as unknown as Keeping)
   return display
 }
 

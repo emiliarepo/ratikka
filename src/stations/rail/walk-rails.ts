@@ -5,6 +5,9 @@ export type Floor=(x:number,z:number,y:number)=>boolean
 /** One strip of a walk or of stairs. */
 export interface Strip {points:readonly Point[],width:number}
 
+/** Leave the full 1.3 m lift opening between walkers' shoulders and the two inset rails. */
+export const liftLandingWidth=2
+
 /** Metres between two looks over the edge, how far over it, and the highest kerb between two floors. */
 const STEP=.1,OUT=.2,KERB=.5
 /** Shorter gaps between floors need no railing. */
