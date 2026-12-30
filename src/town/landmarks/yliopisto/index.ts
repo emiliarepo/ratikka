@@ -1,12 +1,15 @@
 import * as T from 'three'
-import {Fn,If,attribute,float,floor,fract,fwidth,max,min,mix,mod,smoothstep,uv as place,vec2,vec3} from 'three/tsl'
+import {Fn,If,attribute,float,floor,fract,fwidth,materialEmissive,max,min,mix,mod,smoothstep,uv as place,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {spend} from '../../../render/panels.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {campusSigns} from './signs.js'
 import type {StationParts} from '../station-parts.js'
 
-import {D,rise,top,point} from '../../buildings/vuorikatu.js'
+import {cityGlass} from '../../buildings/glass.js'
+import {initialLevel} from '../../../render/levels.js'
+import {paint} from '../../../render/mesh.js'
+import {D,oldHouse,rise,top,point} from '../../buildings/vuorikatu.js'
 export {replacedIds} from '../../buildings/vuorikatu.js'
 type Point = ReturnType<typeof point>
 type Ring = readonly (readonly [number,number])[]
@@ -23,6 +26,12 @@ const courses=Fn(()=>{
   return colour
 })()
 
+const panes=[0x304350,0x243b48,0x506671,0x71909c,0x435762]
+/** What else is glass: the slopes under the ridge, the dormers, the arcade and the great arches. */
+const glazing=new Set([...panes,0x96b6c4,0x7d9196,0x42616a,0x4a6067,0x26373e,0x31464b,0x293d41])
+/** A lamp burns behind about two windows in five at night. */
+const lamps=materialEmissive.mul(attribute<'float'>('lamp','float'))
+
 export function createYliopisto(parts:StationParts=new Set()){
   const openMetroA=parts.has('university-a')
   const group=new T.Group(),pos: number[]=[],rgb: number[]=[],uv: number[]=[],lit: T.MeshBasicMaterial[]=[],textures: T.Texture[]=[],brickwork: number[]=[]
@@ -30,8 +39,19 @@ export function createYliopisto(parts:StationParts=new Set()){
   let seed=369
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const color=new T.Color()
+  // Phones paint their glass on the wall.
+  const glass=initialLevel.compact?undefined:{pos:[] as number[],rgb:[] as number[],lamp:[] as number[]}
+  function pane(corners: readonly Point[],window: boolean){
+    if(!glass)return
+    const [x,y,z]=corners[0],own=Math.abs(Math.sin(Math.round(x*9)*12.99+Math.round(y*3)*78.23+Math.round(z*9)*37.72)*43758.55)%1
+    for(const v of corners){
+      glass.pos.push(...v);glass.rgb.push(color.r,color.g,color.b)
+      glass.lamp.push(!window?.1:own<.4?.45+own:.02)
+    }
+  }
   function quad(a: Point,b: Point,c: Point,d: Point,tint: number){
     color.set(tint)
+    if(glass&&glazing.has(tint)){pane([a,b,c,a,c,d],panes.includes(tint));return}
     const flat=Math.abs(b[0]-a[0])>Math.abs(b[2]-a[2])
     for(const v of [a,b,c,a,c,d]){
       pos.push(...v);rgb.push(color.r,color.g,color.b)
@@ -57,7 +77,6 @@ export function createYliopisto(parts:StationParts=new Set()){
     quad(e[0],e[1],e[2],e[3],c)
   }
   const metal=0x9ca5a5,iron=0x39464a,stone=0xaf887b,shadow=0x654e49
-  const panes=[0x304350,0x243b48,0x506671,0x71909c,0x435762]
   const pick=(a: readonly number[])=>a[Math.floor(rand()*a.length)]
   // Granite forecourt and raised promenade
   for(let i=0;i<16;i++)for(let j=0;j<10;j++){
@@ -161,9 +180,7 @@ export function createYliopisto(parts:StationParts=new Set()){
   const kaisa: Ring=[[164.52,-186.48],[166.16,-156.35],[130.31,-154.36],[131.91,-124.59],
     [96.11,-122.57],[94.33,-156.6],[94.13,-163.35],[94.3,-169.52],[95.13,-178.59],
     [95.69,-182.36],[148.68,-185.12],[148.65,-185.62]]
-  const west: Ring=[[78.28,-159.04],[80.03,-156.92],[82.14,-156.93],[82.38,-151.69],
-    [80.18,-151.59],[81.56,-121.46],[69.39,-120.81],[69.31,-134.3],[67.31,-134.32],
-    [51.73,-121.88],[51.79,-119.87],[37.9,-119.13],[34.26,-124.94],[55.54,-140.16],[66.36,-148.77]]
+  const west: Ring=oldHouse.ring
   function cap(ring: Ring,y: number,c: number){
     for(const tri of T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[])){
       const [a,b,d]=tri.map((i): Point=>[ring[i][0],y,ring[i][1]])
@@ -219,7 +236,8 @@ export function createYliopisto(parts:StationParts=new Set()){
           for(const d of [-.26,.26])rect(s+d,s+d+.055,h,h+2.1,.09,0xb29a7a)
           bar(at(s-.88,h,.09),at(s+.88,h,.09),.103,0x958573)
         }
-        if(old&&i>=12){
+        // Elsewhere the city puts its shops here.
+        if(old&&i>=12&&initialLevel.compact){
           rect(s-1.42,s+1.42,5,10,.06,0x453731)
           rect(s-1.3,s+1.3,5.45,9.25,.1,pick(panes))
           rect(s-.05,s+.05,5.45,9.25,.13,0x988875)
@@ -305,8 +323,21 @@ export function createYliopisto(parts:StationParts=new Set()){
   steady(dress(mat,{colorNode:courses}))
   const mesh=new T.Mesh(geo,mat)
   mesh.castShadow=mesh.receiveShadow=true
+  const windows=glass&&cityGlass(paint(),lamps)
+  if(windows){
+    const sheet=new T.BufferGeometry()
+    for(const [key,data,size] of [['position',glass.pos,3],['color',glass.rgb,3],['lamp',glass.lamp,1]] as const)
+      sheet.setAttribute(key,new T.Float32BufferAttribute(data,size))
+    spend(glass.pos,glass.rgb,glass.lamp)
+    sheet.computeVertexNormals()
+    group.add(new T.Mesh(sheet,windows))
+  }
   group.add(mesh)
-  return {group,update({night}: {night: number}){for(const m of lit)m.color.setScalar(.95+.62*night)},
+  return {group,
+    update({night}: {night: number}){
+      for(const m of lit)m.color.setScalar(.95+.62*night)
+      windows?.emissive.setHex(0xffc58a).multiplyScalar(night)
+    },
     dispose(){
       for(const m of group.children){
         if(!(m instanceof T.Mesh))continue

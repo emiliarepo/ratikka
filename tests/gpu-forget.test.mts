@@ -15,13 +15,13 @@ function setup(){
     if(pipelines.get(of).pipeline)for(const used of [shader,shader.vertexProgram,shader.fragmentProgram])used.usedTimes--
     pipelines.delete(of)
   }
-  const objects={createRenderObject(geometry:BufferGeometry,material:Material,drawn:boolean,ready=drawn,object=new Object3D()){
-    const record={object,geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey:1,onGeometryDispose(){},onObjectDispose(){},onDispose(){},
+  const objects={createRenderObject(geometry:BufferGeometry,material:Material,drawn:boolean,ready=drawn,object=new Object3D(),text=state,initialCacheKey=1){
+    const record={object,geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey,onGeometryDispose(){},onObjectDispose(){},onDispose(){},
       dispose(){
         record.onDispose()
         alive.delete(record)
         for(const group of record._bindings??[shared])group.usedTimes--
-        release(record);if(nodes.get(record).nodeBuilderState)state.usedTimes--;nodes.delete(record)}}
+        release(record);books._nodes.delete(record)}}
     alive.add(record)
     if(drawn){
       bindings.get(record).initialized=true
@@ -29,14 +29,14 @@ function setup(){
     }
     if(ready){
       pipelines.get(record).pipeline=shader
-      nodes.get(record).nodeBuilderState=state
-      for(const used of [shader,shader.vertexProgram,shader.fragmentProgram,state])used.usedTimes++
+      nodes.get(record).nodeBuilderState=text
+      for(const used of [shader,shader.vertexProgram,shader.fragmentProgram,text])used.usedTimes++
     }
     return record
   }}
   const held=new Map<object,{onDispose():void}>()
   const books={_geometries:{has:(of:object)=>held.has(of),get:(of:object)=>held.get(of)},_objects:objects,_bindings:{get:bindings.get,getForRender:(_:object):object[]=>[shared]},_pipelines:{get:pipelines.get,getForRender:(_:object):object|undefined=>shader,delete:release},
-    _nodes:{get:nodes.get,delete(of:object){if(nodes.get(of).nodeBuilderState)state.usedTimes--;nodes.delete(of)}}}
+    _nodes:{get:nodes.get,nodeBuilderCache:new Map([[1,state]]),delete(of:object){const {nodeBuilderState:text}=nodes.get(of) as {nodeBuilderState?:{usedTimes:number}};if(text)text.usedTimes--;nodes.delete(of)}}}
   const letGo=forgetWithShape(books as unknown as Records,record=>gone.push(record))
   return {letGo,held,books,objects,alive,gone,shader,state,shared}
 }
@@ -54,6 +54,19 @@ test('a tile that goes takes its record along, and leaves its shader for the nex
   material.dispose()
   assert.equal(shader.usedTimes,0)
   assert.equal(state.usedTimes,0)
+})
+
+test('two kinds of shape with one shader both leave their text, and a text for one object goes with it',()=>{
+  const {books,objects,shader,state}=setup(),material=new MeshBasicMaterial(),other={usedTimes:0}
+  books._nodes.nodeBuilderCache.set(2,other)
+  for(const [text,key] of [[state,1],[other,2],[state,1],[other,2]] as const)
+    objects.createRenderObject(new BoxGeometry(),material,true,true,undefined,text,key).geometry.dispose()
+  assert.deepEqual([state.usedTimes,other.usedTimes,shader.usedTimes],[1,1,2])
+  const once={usedTimes:0}
+  objects.createRenderObject(new BoxGeometry(),material,true,true,undefined,once,3).geometry.dispose()
+  assert.equal(once.usedTimes,0)
+  material.dispose()
+  assert.deepEqual([state.usedTimes,other.usedTimes,shader.usedTimes],[0,0,0])
 })
 
 test('street fades keep one shader until the original paint goes',()=>{

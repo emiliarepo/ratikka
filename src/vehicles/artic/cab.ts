@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
 import { steady } from '../../render/gpu/nodes.js';
+import { hubs } from '../../render/optics/cinema.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
@@ -188,11 +189,12 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   for (const s of sides) {
     panel(0x48535a, 1.15, 2.59, s * 0.65, s * 0.715, 'paint', -0.037);
     for (const t of [0.65, 0.714]) rod(rubber, point(s * t, 1.18, -0.04), point(s * t, 2.57, -0.04), 0.025);
-    rod(dark, point(s * 0.335, 1.32, 0.015), point(s * 0.335, 1.32, 0.069), 0.032);
+    const hub = (hubs() / 0.547) * 0.335;
+    rod(dark, point(s * hub, 1.32, 0.015), point(s * hub, 1.32, 0.069), 0.032);
     if (low && !rear) {
-      const elbow = point(s * 0.613, 1.437, 0.029);
-      rod(rubber, point(s * 0.335, 1.32, 0.05), elbow, 0.016, 'paint', 6);
-      rod(rubber, point(s * 0.613, 1.342, 0.029), point(s * 0.613, 2.188, 0.029), 0.017, 'paint', 6);
+      const elbow = point(s * (hub + 0.278), 1.437, 0.029);
+      rod(rubber, point(s * hub, 1.32, 0.05), elbow, 0.016, 'paint', 6);
+      rod(rubber, point(s * (hub + 0.278), 1.342, 0.029), point(s * (hub + 0.278), 2.188, 0.029), 0.017, 'paint', 6);
     }
   }
   if (low) return;
@@ -248,9 +250,9 @@ export function wipers(parent: THREE.Group, tip: number) {
       }
     }
     for (const s of sides) {
-      const x = s * (0.547 + dx),
+      const x = s * (hubs() + dx),
         y = 1.32 + dy;
-      for (const q of [-0.015, 0.015]) strip(s * (0.547 + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
+      for (const q of [-0.015, 0.015]) strip(s * (hubs() + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
       strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
       strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
     }

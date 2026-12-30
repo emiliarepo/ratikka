@@ -46,6 +46,8 @@ export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyT
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
 export const skyAt=(sky:Tones,ray:V3)=>
   rimmed(sky as Record<keyof Tones,V3>,ray,mix(mix(sky.horizon,sky.skyMid,smoothstep(-.05,.32,ray.y)),sky.skyTop,smoothstep(.22,.96,ray.y)) as V3)
+/** The same with the clouds of the moment, for panes and wet ground. */
+export const skySeen=(u:SkyUniforms,ray:V3)=>u.mirrored.value?.(ray)??skyAt(tones,ray)
 const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 
 /** What a probe shows at a point of the world. Its outer edge fades into the
@@ -118,27 +120,33 @@ export function slopeOf({high}:SkyUniforms):V3{
   })
   return up
 }
-/** Drops that burst on the stone: a crown that opens and sinks, with a few beads thrown over it. Each stands upright, so the ground
- * behind it, seen from the eye, shows it. That needs no height and no geometry. */
+/** Drops that burst on the stone: a thin sheet that opens for a few hundredths of a second, uneven and half transparent, with a few beads
+ * that fly on. Most drops are too small to have a shape. Each splash stands upright, so the ground behind it, seen from the eye, shows it.
+ * That needs no height and no geometry. */
 function crowns(grains:TextureNode,p:V2,view:V3,time:F,footprint:F){
   const away=view.xz.negate().div(max(.001,length(view.xz))).toVar(),rise=view.y.div(max(.05,length(view.xz))).toVar(),sum=float(0).toVar()
   for(const [scale,rate,shift] of [[3.7,2.3,.19],[5.3,2.9,.61]] as const){
     // The crown of a drop shows on the ground up to 9 cm / rise behind it, which is about one square further.
     for(const back of [0,1]){
       const cell=floor(p.mul(scale).sub(away.mul(back*.7))).toVar(),own=grains.sample(cell.add(.5).div(256).add(shift)).level(float(0)) as unknown as Node<'vec4'>
-      const clock=time.mul(rate).add(own.b.mul(7.3)).toVar(),turn=floor(clock),age=fract(clock).mul(2.4).toVar()
-      const pick=fract(own.rg.mul(vec2(3.7,5.3)).add(vec2(turn.mul(.618),turn.mul(.414)))).toVar()
-      const off=p.sub(cell.add(pick.mul(.8).add(.1)).div(scale)).toVar(),far=dot(off,away),side=off.x.mul(away.y).sub(off.y.mul(away.x)).toVar(),high=far.mul(rise).toVar()
-      const size=own.a.mul(own.a).mul(.017).add(.0075).toVar(),open=size.mul(age.sqrt().mul(.8).add(.25)).toVar(),tall=size.mul(age.mul(age.oneMinus()).mul(4)).mul(1.15).toVar()
-      // More than half of the time no drop falls here.
+      const clock=time.mul(rate).add(own.b.mul(7.3)).toVar(),turn=floor(clock),age=fract(clock).mul(4.5).toVar()
+      // Most of the time no drop falls here.
       If(age.lessThan(1),()=>{
-        const blur=footprint.mul(.7).add(.0016)
-        // The wall of the crown is a thin sheet, brightest at its two sides, with spikes along its rim.
-        const lip=tall.mul(sin(side.div(open.max(.001)).mul(own.g.mul(5).add(3)).add(own.r.mul(40))).mul(.22).add(.78))
-        const wall=smoothstep(blur.negate(),blur,lip.sub(high)).mul(smoothstep(-.004,0,high)).mul(smoothstep(open.add(blur),open.sub(blur),side.abs())).mul(side.div(open.max(.001)).pow2().mul(.75).add(.25))
-        const bead=(x:F,y:F)=>one.sub(smoothstep(.0014,blur.add(.0026),length(vec2(side.sub(x),high.sub(y)))))
-        const thrown=age.mul(age.mul(-1.35).add(1.55)).mul(size).mul(2.9),beads=bead(open.mul(1.5),thrown).add(bead(open.mul(-1.2),thrown.mul(.75))).add(bead(open.mul(.25),thrown.mul(1.25)))
-        sum.addAssign(wall.add(beads).mul(age.oneMinus().mul(.7).add(.3)))
+        // Another place, size and outline for every drop.
+        const pick=fract(vec4(own.rg.mul(vec2(3.7,5.3)),own.ga.mul(vec2(7.1,6.7))).add(turn.mul(vec4(.618,.414,.732,.236)))).toVar()
+        const off=p.sub(cell.add(pick.xy.mul(.5).add(.25)).div(scale)).toVar(),far=dot(off,away),side=off.x.mul(away.y).sub(off.y.mul(away.x)).toVar(),high=far.mul(rise).toVar()
+        const size=pick.w.pow2().mul(.02).add(.006).toVar(),open=size.mul(age.sqrt().mul(.9).add(.3)).toVar(),tall=size.mul(age.mul(age.oneMinus()).mul(4)).mul(pick.z.add(.5)).toVar()
+        const blur=footprint.mul(.7).add(.0012),turned=side.div(open.max(.001)).toVar()
+        const torn=sin(turned.mul(pick.z.mul(4).add(2)).add(pick.x.mul(40))).mul(.3).add(sin(turned.mul(pick.w.mul(6).add(7)).add(pick.y.mul(40))).mul(.22)).add(.62)
+        const wall=smoothstep(blur.negate(),blur,tall.mul(torn).sub(high)).mul(smoothstep(-.004,0,high)).mul(smoothstep(open.add(blur),open.sub(blur),side.abs()))
+        // The sheet is seen edge-on at its two sides and at the rim.
+        const sheet=turned.pow2().mul(.7).add(smoothstep(0,1,high.div(tall.max(.001))).mul(.5)).add(.12)
+        const bead=(x:F,y:F)=>one.sub(smoothstep(.0006,blur.add(.0014),length(vec2(side.sub(x),high.sub(y)))))
+        const thrown=age.mul(age.mul(-1.2).add(1.5)).mul(size).mul(2.4),beads=bead(open.mul(pick.x.add(1)),thrown).add(bead(open.mul(pick.y.add(.7)).negate(),thrown.mul(pick.z)))
+        // The ring it leaves on the water, wider than the crown.
+        const ring=one.sub(smoothstep(0,blur.add(.0012),length(off).sub(size.mul(age.sqrt().mul(1.9).add(.2))).abs()))
+        // A drop thinner than a pixel is only a flicker.
+        sum.addAssign(wall.mul(sheet).add(beads.mul(.8)).add(ring.mul(.3)).mul(age.oneMinus()).mul(smoothstep(0,footprint.mul(2.5),size)))
       })
     }
   }
@@ -179,7 +187,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(tones,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
+  const env=seenIn(street,skySeen(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
@@ -195,9 +203,18 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
+  let glitter:F=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
   // After the rain the sky is far brighter than the street. Seen from above, water then shows the dark stone below it.
-  shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
-  const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
+  if(initialLevel.compact)shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
+  else{
+    // By day the angle decides. Still water is a mirror towards the horizon only. The round top of a stone leans every way and shares a
+    // broken part of that shine, and the joint between two stones is the darkest place.
+    const level=one.sub(clamp(ray.y,0,1)),tilt=lean?dot(lean,view.xz).mul(-.8).mul(one.sub(pool)):0
+    const top=clamp(level.add(tilt),0,1).pow3().mul(.42).add(.035).mul(mix(.4,1,film)).mul(tile.mul(.6).add(.7))
+    const bright=mix(top,level.pow(5).mul(.98).add(.02),pool).mul(one.sub(recess.mul(near).mul(.9)))
+    shine.assign(mix(bright,shine,night))
+    glitter=glitter.mul(night.mul(.7).add(.3))
+  }
   const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
@@ -210,7 +227,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   if(!initialLevel.compact)If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
     // Broken water throws the light of the place back in all directions.
     const burst=crowns(grains,p,view,u.t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint)))
-    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.72)))
+    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.6)))
   })
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
