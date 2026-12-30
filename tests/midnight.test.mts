@@ -122,7 +122,8 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
       light.step(burning,t,1/hz,eye,()=>0,calm)
       // A tenth of the full strength in a tenth of a second, while creeping stays far below that.
       const quick=(light.all-last)*hz>1
-      if(quick&&!steep)rises.push(t)
+      // One rise lasts for up to .15 s, and may stop for a picture in it.
+      if(quick&&!steep&&!(t-rises[rises.length-1]<.16))rises.push(t)
       steep=quick
       last=light.all
       most=Math.max(most,last)
