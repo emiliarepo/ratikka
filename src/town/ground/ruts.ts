@@ -11,6 +11,7 @@ import {DECK,ground,streetsOf,type Street} from '../streets/roads/record.js'
 import {deckTops,type DeckTop} from './deck-tops.js'
 import {drips,packMarks,slabs,type Mark} from './repairs.js'
 import {shelters} from './shelter.js'
+import {packWays,trackWays} from './ways.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
@@ -440,22 +441,25 @@ function* besideRails(rails:Iterable<{a:Point;b:Point}>){
   })))
 }
 let laid=new Map<string,Tile|undefined>()
-/** Only Ultra shows what was repaired in the street, and only without snow on it. */
+/** Only Ultra knows the stones of a street and what was repaired in it. The second lies below the snow. */
 const mended=(winter:boolean)=>initialLevel.passes===3&&!winter
-function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails,stops:Walks['stops']=[]){
+function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails,stops:Walks['stops']=[]){
   const reach=MARK_CELL*MARK_SIDE/2
   laid=new Map()
   for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++)
     laid.set(i+'_'+k,tiles.get(i+'_'+k))
   const near=[...rails?.(x,z,reach)??[]]
   yield
+  const streets=Array.from(laid.values()).filter(tile=>tile!==undefined)
+  yield* packWays(data,streets,x,z,trackWays(near))
+  if(winter)return
   const track=[...slabs(near)]
   for(const {d} of stops){
     const [px,,pz]=d.points[0]??[Infinity,0,0]
     if(Math.hypot(px-x,pz-z)<reach*1.5+80)track.push(...drips(d.points))
   }
   yield
-  yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,yield* besideRails(near),track)
+  yield* packMarks(data,streets,x,z,yield* besideRails(near),track)
 }
 let hasTread=false
 /** Seconds in which marks appear that were not there before. */
@@ -511,7 +515,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
       })
     }
   })
-  if(mended(winter))yield* layMarks(tiles,x,z,rails,walks?.stops)
+  if(initialLevel.passes===3)yield* layMarks(tiles,x,z,winter,rails,walks?.stops)
   else laid.clear()
   if(layers)for(let k=0;k<layers.length;k++){
     if(k%16384===0)yield

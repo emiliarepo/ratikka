@@ -84,6 +84,8 @@ export function rideBegun(){
   near()
   begin()
 }
+/** Whether a player sees the ride, so that nothing may change its shape before their eyes. */
+export const rideShown=()=>riding
 /** Whether models that the ride asked for are still on their way. */
 export const modelsComing=()=>riding&&coming>0
 
@@ -160,18 +162,4 @@ export function bring<T extends Object3D>(parent:Object3D,name:string,make:(mode
     show(made)
   }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error)).finally(()=>{coming--})
   return ()=>{left=true}
-}
-/** Put what `make` builds from a model in the place of `now`, between two pictures. Nothing changes if the model is missing, or if `make`
- * gives nothing. Gives a function that lets go of it. */
-export function replace(now:Object3D,name:string,make:(model:Model)=>Object3D|undefined,least?:Least){
-  const here=there.get(name),made=here&&make(here)
-  if(here){
-    if(made&&now.parent){
-      now.parent.add(made)
-      now.visible=false
-    }
-    return ()=>{}
-  }
-  const {parent}=now
-  return parent?bring(parent,name,function*(model){return make(model)},()=>{now.visible=false},least):()=>{}
 }
