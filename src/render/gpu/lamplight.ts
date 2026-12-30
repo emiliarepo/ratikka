@@ -310,7 +310,7 @@ export class Lamplight {
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
                 // A dipped beam is brightest a little below its lamp and faint before the nose. It does not reach a station below.
-                const steep=max(l.y.sub(.06),0).div(.08).toVar()
+                const steep=max(l.y.sub(.06),0).div(.105).toVar()
                 const level=smoothstep(-.015,.03,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1)).mul(smoothstep(6,3,delta.y))
                 const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
