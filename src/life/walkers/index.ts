@@ -684,10 +684,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(safe&&party){
         const group=a.gathering??={check:clock,changed:clock}
         gather(group,party,id,last.get(id)??base,path,clock,openSky)
-      }else if(a.gathering)a.gathering=undefined
+      }else if(a.gathering&&!a.gathering.departed)a.gathering=undefined
       const group=a.gathering?.current?a.gathering:undefined
       const glance=group&&near?watchingTogether(group,clock):
-        safe&&near&&watching&&!still?skywatch.watch(id,last.get(id)??base,path):undefined
+        safe&&near&&watching&&!still&&!a.gathering?.departed?skywatch.watch(id,last.get(id)??base,path):undefined
       const usual=glance?0:tempo(id,clock)*(kerb?.66:1)*(1-still)
       if(cut||!(clock<(a.settled??0))){
         a.settled=clock+.9+id%8*.05

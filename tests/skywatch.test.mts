@@ -206,3 +206,22 @@ test('when a wall cuts off the view, people keep walking',()=>{
   walkers.dispose()
   assert.ok(near>0)
 })
+
+test('alternating clear and hidden bursts make one stop, then six seconds of empty sky send the group home',()=>{
+  const visible={x:10,y:55,z:-10},hidden={x:0,y:68,z:20}
+  let clock=0,stops=0,going=0,watching=false
+  const party={crowd:()=>1,brightest:()=>clock>=40||clock<30&&Math.floor(clock/2)%2===0?visible:hidden}
+  const group:Gathering={check:0,changed:0}
+  for(let i=0;i<125*15;i++){
+    clock=i/15
+    gather(group,party,742932976,focus,0,clock,(_,p)=>p===visible)
+    const look=watchingTogether(group,clock)
+    if(look){
+      assert.equal(look.target,visible)
+      if(!watching)stops++
+    }else if(watching)going=clock
+    watching=!!look
+  }
+  assert.equal(stops,1)
+  assert.ok(going>=36&&going<38,String(going))
+})

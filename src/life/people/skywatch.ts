@@ -62,35 +62,40 @@ export function createSkywatch(clear?:Clear){
 export interface Gathering {
   check:number
   changed:number
+  leave?:number
+  departed?:boolean
   current?:Glance
   previous?:Glance
 }
 
 export function gather(group:Gathering,party:Party,id:number,p:Burst,yaw:number,clock:number,clear:Clear){
-  if(clock<group.check)return
-  const lot=seed(id+193)
   const held=group.current
-  if(held&&clock>=held.until){
+  if(held&&(clock>=held.until||clock>=(group.leave??Infinity))){
     // Once on their way they leave the square before they stop again.
     group.current=group.previous=undefined
+    group.leave=undefined
+    group.departed=true
     group.check=clock+90
     return
   }
+  if(clock<group.check)return
+  group.departed=false
   group.check=clock+1.6
+  const lot=seed(id+193)
   if(lot%100>=party.crowd(p.x,p.z)*82){
     group.current=group.previous=undefined
+    group.leave=undefined
     return
   }
   const target=party.brightest(p.x,p.z)
-  if(!target||target.y<=p.y+2){
-    if(held)held.until=Math.min(held.until,clock+1.4)
+  // One burst behind a roof need not send anybody home. Keep the
+  // last clear view until several consecutive looks have failed.
+  if(!target||target.y<=p.y+2||!clear(p,target)){
+    if(held)group.leave??=clock+6.2
     return
   }
+  group.leave=undefined
   if(held?.target===target)return
-  if(!clear(p,target)){
-    group.current=group.previous=undefined
-    return
-  }
   const turn=angle(yaw,Math.atan2(p.x-target.x,p.z-target.z))
   const from=held?.from??clock+.18+(lot>>>8)%58/100
   const until=held?.until??from+60+(lot>>>16)%61
