@@ -357,7 +357,10 @@ def test_a_row_returns_only_at_the_two_outer_ends_and_tapers_without_a_verge(tmp
     tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
     runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
     assert len(cars) == 5
-    assert len([r for r in runs if np.ptp(r[:, 0]) == 0]) == 2
+    returns = [r for r in runs if np.ptp(r[:, 0]) == 0]
+    assert len(returns) == 2
+    front = max(r[0, 1] for r in runs if np.ptp(r[:, 0]) > 0)
+    assert all(max(r[:, 1]) == front+20 for r in returns)
     assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11, 11, 11]
     (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 28)]))
     city(tmp_path, ways=(ROAD_LINE,))

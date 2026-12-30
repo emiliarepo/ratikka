@@ -83,7 +83,10 @@ def finish(street, places, roads, paving):
                 if depth >= .8:
                     taper[i] = False
                     end = q-depth*out
-                    distribute(tiles, None, sh.LineString([end, q] if not i else [q, end]), material,
+                    # Runs record the front edge. Carry the return across
+                    # the full 20 cm top of the long stone to close the corner.
+                    back = q+.20*out
+                    distribute(tiles, None, sh.LineString([end, back] if not i else [back, end]), material,
                                (not i, bool(i)))
             # The face is continuous where adjacent stalls meet.
             lip = sh.LineString(corners[:2])
