@@ -677,3 +677,17 @@ test('a computer shows a street scene as ever',()=>{
   s.hold.begin(0)
   assert.equal(s.hold.entire(group),true)
 })
+
+test('a phone that moves builds what would leave a large gap in view',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>false},{speed:0})
+  s.hold.begin(0)
+  for(const [name,size,material] of [['house',60,new T.MeshLambertMaterial()],['box',1,new T.MeshPhongMaterial()]] as const){
+    const o=s.mesh(name,material)
+    o.geometry=new T.BoxGeometry(size,size,size)
+    o.geometry.computeBoundingSphere()
+    o.position.x=150
+  }
+  s.scene.updateMatrixWorld()
+  for(let i=0;i<5;i++)s.frame()
+  assert.deepEqual(s.orders.flatMap(({shapes})=>shapes.map(({name})=>name)),['house'])
+})

@@ -116,6 +116,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   /** Does the player reach this within three seconds? What is `spare`, such as a street scene that comes up by chance, is never worth a stop. */
   const close=(o:Drawn)=>!phone?.spare?.(o)&&distance(o)<30+3*(display.sending?.speed??0)
+  /** Would a gap show at once? */
+  const large=(o:Drawn)=>{
+    const {boundingSphere}=o instanceof T.InstancedMesh?o:o.geometry
+    return !phone?.spare?.(o)&&!!boundingSphere&&boundingSphere.radius>=.2*(distance(o)+boundingSphere.radius)
+  }
   const soon=(item:Wanted)=>!!display.sending&&(!!item.soon||close(item.o))
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
@@ -277,8 +282,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const halt=!calm||!display.sending||calm.still()
     // Many at once would delay the frames behind them.
     while(queue.length&&now()<end){
-      // On a phone that moves, only what the player is about to reach is worth a stop of the picture. The rest is built at the next halt.
-      const ready=halt?queue:queue.filter(item=>soon(item)||!calm!.slow(item.material,item.key))
+      // On a phone that moves, only what the player is about to reach, or a large gap in view, is worth a stop of the picture. The rest is built at the next halt.
+      const ready=halt?queue:queue.filter(item=>soon(item)||item.seen&&large(item.o)||!calm!.slow(item.material,item.key))
       if(!ready.length)break
       const item=ready.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
       if(some.length>=4||phone&&some.some(item=>item.order))break
