@@ -77,7 +77,12 @@ export function createSteam(){
       mesh.name='Chimney steam'
       mesh.renderOrder=19
       mesh.visible=rime.value>0
-      mesh.userData.dispose=()=>{all.delete(mesh);g.dispose()}
+      mesh.userData.dispose=()=>{
+        all.delete(mesh)
+        // Every chimney shares the quad. Disposing of it here would take it from the others too.
+        g.deleteAttribute('position').setIndex(null)
+        g.dispose()
+      }
       all.add(mesh)
       return mesh
     },

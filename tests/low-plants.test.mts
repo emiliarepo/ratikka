@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Mesh,type BufferGeometry} from 'three'
 import {complete} from '../web/core/works.js'
 import {thicketSteps} from '../web/town/flora/thicket.js'
+import {createLow} from '../web/town/flora/low.js'
+import {floraUniforms} from '../web/town/flora/shader.js'
 
 const FACTOR=3,DIM=192*FACTOR+2
 type Paint=(x:number,z:number)=>number
@@ -50,4 +53,24 @@ test('weeds stay in lawns, along kerbs and at the foot of walls',()=>{
   assert.ok(found>5,`${found}`)
   const {weeds}=grow(tile(()=>7))
   assert.equal(weeds.reduce((sum,{n})=>sum+n,0),0,'none on the carriageway')
+})
+
+// Three frees every row that is still on a shape when it goes, also those that other shapes draw with.
+test('a bed that is left behind keeps its hands off the leaves of the others',()=>{
+  const low=createLow(floraUniforms()),street=tile((_,z)=>z>29&&z<30.4?3:6)
+  const [left,kept]=[2,3].map(i=>{
+    const bed=complete(low.plant(street,i,2,[],()=>false))
+    assert.ok(bed)
+    return bed
+  })
+  const shapes=(of:typeof left)=>of.group.children.flatMap(o=>o instanceof Mesh?[o.geometry as BufferGeometry]:[])
+  const needed=new Set(shapes(kept).flatMap(g=>Object.values(g.attributes)))
+  assert.ok(shapes(left).some(g=>Object.values(g.attributes).some(row=>needed.has(row))),'the beds share a leaf')
+  let gone=0
+  for(const g of shapes(left))g.addEventListener('dispose',()=>{
+    gone++
+    assert.ok(!Object.values(g.attributes).some(row=>needed.has(row)))
+  })
+  left.dispose()
+  assert.equal(gone,left.group.children.length)
 })
