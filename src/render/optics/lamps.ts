@@ -22,7 +22,7 @@ import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'time'|'weather'|'wet'|'turning'|'over'> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'>,Partial<Pick<SkyTime,'time'>> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],/** What shines without lighting the street, such as signals. Ice in the air mirrors it too. */glows?:readonly Lamp[],cabin?:{front:boolean}|null}

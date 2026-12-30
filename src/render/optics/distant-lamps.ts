@@ -68,7 +68,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
   let dotted=-1,x0=0,z0=0,all=false,iced=false,shutters=-1
   return {dots:dots.mesh,
     /** Call it in every frame. `night` is 0 by day and under ground. A look `over` the city shows a dot for every lamp, as the posts are too thin. */
-    update(eye:{x:number;z:number},night:number,{over,time=0,closed=0,glows=[]}:{over?:Overlook;time?:number;closed?:number;glows?:readonly Lamp[]}){
+    update(eye:{x:number;z:number},night:number,{over,time=0,closed=0,glows=[]}:{over?:Overlook;time?:number;closed?:number;glows?:readonly Lamp[]}={}){
       const {x,z}=over??eye
       far.level.value=night*(over?.pools??1)
       far.above.value=over?.above??0

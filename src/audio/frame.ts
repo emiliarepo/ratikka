@@ -89,4 +89,6 @@ export interface SoundFrame {
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */
+  cold?:number
 }

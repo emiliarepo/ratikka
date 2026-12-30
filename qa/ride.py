@@ -97,7 +97,7 @@ START = """async ([v,quality])=>{
   }
   let clock=0
   const sound=s.sound
-  for(const name of ['update','bell','antic']){
+  for(const name of ['update','bell','antic','crackle']){
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }
