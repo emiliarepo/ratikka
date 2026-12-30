@@ -1841,6 +1841,10 @@ function besides(p:RoadSample,b:Foreign){
 function blocksReturn(p:RoadSample,b:Foreign){
   const dx=p.x-b.x,dz=p.z-b.z
   if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
+  // A driver already in a bend cannot leave it if an opposing rider
+  // returns inside the remaining turn, even with room to brake now.
+  if(b.turn&&b.through&&b.id!==undefined&&dx*dx+dz*dz<=(b.turn+b.h+p.h+2)**2&&
+    b.through(b.id).some(q=>q.tx*p.tx+q.tz*p.tz<-.7&&overlaps(p,q,.35)))return true
   if(!b.speed||dx*b.tx+dz*b.tz<=0)return false
   // On a bend the driver may already be committed to the rider’s lane.
   // Leave both of them room to stop, including the rider's front wheel

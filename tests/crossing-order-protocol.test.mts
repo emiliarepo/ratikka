@@ -908,3 +908,29 @@ test('a stopped driver leaves the planned route open to the bicycle queue ahead'
     assert.equal(flow.through(2,88+count).length,0)
   }
 })
+
+test('a driver leaves a bicycle room to cross behind the rider ahead',()=>{
+  for(const speed of [3,6,9])for(const reverse of [false,true])for(const count of [1,2,3]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{})
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',835,speed))
+    const rider={x:-27,z:1.675,y:10,h:1,w:.38,speed:0,tx:1,tz:0,cycle:true}
+    const queue=Array.from({length:count},(_,j)=>({...rider,id:89+j,x:rider.x+4*j,waitingFor:90+j as number|undefined}))
+    const crossing={...rider,id:89+count,x:rider.x-4,z:6,tx:0,tz:-1,waitingFor:2 as number|undefined}
+    queue.push(crossing)
+    streets.others=reverse?queue.reverse():queue
+    for(let i=1;i<=180;i++)streets.advance(.1,[],focus,at+i/10)
+    const [car]=flow.visible(at+18,0,0)
+    assert.ok(!overlaps(covers(car)[0],{...crossing,z:rider.z},.35))
+    assert.equal(car.speed,0)
+    // The front rider has a way out now. The last rider is still
+    // waiting for them, so the car must not take that space back.
+    crossing.waitingFor=undefined
+    for(let i=181;i<=240;i++)streets.advance(.1,[],focus,at+i/10)
+    const [waiting]=flow.visible(at+24,0,0)
+    assert.ok(!overlaps(covers(waiting)[0],{...crossing,z:rider.z},.35))
+    streets.others=[]
+    for(let i=241;i<=290;i++)streets.advance(.1,[],focus,at+i/10)
+    assert.ok(flow.visible(at+29,0,0)[0].x>rider.x)
+  }
+})

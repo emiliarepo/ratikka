@@ -57,6 +57,7 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 - Vary the length of a short block and the approach speed. A cyclist sees the second turn while it belongs to the driver's crossing. Repeat without rails to check the grant stops at the first exit.
 - Vary approach distance, speed and route for a single turn. Check that riders see the grant when the driver can no longer return it.
 - Stop a car behind one to three bicycles in either insertion order. Its planned turn must leave the queue free to move. Repeat with a car occupying the far crossing and with an unrelated rider. Both still have to stop.
+- Give a queue of one to three bicycles a crossing behind the last rider. Vary order and approach speed. A driver they need to move must leave room for that crossing. A rider returning to view must stay clear of a reserved oncoming turn. Repeat on a separate path and with a stopped car.
 - Block two turns with riders waiting for the driver. Vary their order, position and the approach speed. Check that the driver uses the third exit without contact.
 - Introduce the waiting rider after the exit has been reserved. Check that the driver gives it back and clears another turn without contact.
 - Give two side roads the same exit. Let the main road wait for a rider who needs one of those drivers to move. Vary all three drivers' insertion order, rider position and queue length.

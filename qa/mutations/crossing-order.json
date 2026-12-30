@@ -334,5 +334,21 @@
     "to": "b.waitingFor !== undefined",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "the first rider in a queue clears a planned turn but never a parked bonnet"
+  },
+  {
+    "name": "a car stops across the path needed by the first bicycle",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.bodies.some(b => b.cycle && b.id === o.waitingFor)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver leaves a bicycle room to cross behind the rider ahead"
+  },
+  {
+    "name": "a bicycle rejoins inside an opposing turn",
+    "file": "life/traffic/index.js",
+    "from": "b.turn && b.through && b.id",
+    "to": "false && b.through && b.id",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a returning cyclist leaves a moving driver braking room"
   }
 ]

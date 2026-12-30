@@ -2155,7 +2155,14 @@ export class Flow{
           // both paths. Riders test their way ahead in metre steps.
           // A lorry cannot swing across the path once the cyclist has
           // stopped at its nose. Keep a vehicle length clear before it.
-          const space=longTurn?2*o.h+2*c.half[i]:oncoming&&!yielding?2*o.h+(this.kind[k]===LANE?interval+1:0):0
+          // A rider ahead may need another bicycle to cross behind
+          // them. Leave its length and both sampling intervals clear
+          // before the bonnet blocks the only way out of the queue.
+          // The first rider may have started while the last still waits.
+          const queue=o.cycle&&o.waitingFor!==undefined&&
+            this.bodies.some(b=>b.cycle&&b.id===o.waitingFor)
+          const space=longTurn?2*o.h+2*c.half[i]:queue?2*o.h+interval+1:
+            oncoming&&!yielding?2*o.h+(this.kind[k]===LANE?interval+1:0):0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
