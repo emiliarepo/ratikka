@@ -32,6 +32,8 @@ for(const a of islands){
   }
   assert.ok(atStreet(0,-17.96),a.name+' wall opposite the stairs')
   assert.ok(!atStreet(-1.27,-14),a.name+' stair foot')
+  assert.ok(atStreet(.1,-8),a.name+' wall under the stairs')
+  assert.ok(!atStreet(.1,-15),a.name+' turn from the stairs to the lift')
   for(let s=-16;s<=-3.5;s+=.2)assert.ok(!atStreet(1.48,s),a.name+' lift approach')
   for(const hz of [15,60]){
     const [x,y,z]=xyz(p,1.48,0,-2.1),walker={x,y,z}
