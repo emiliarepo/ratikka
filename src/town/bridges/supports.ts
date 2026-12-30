@@ -1,7 +1,7 @@
 import type {RenderBridge} from './profile.js'
 import type {BridgeBatch} from './mesh.js'
 import {frame} from './mesh.js'
-import {length,profile} from './profile.js'
+import {length,profile,stations} from './profile.js'
 
 const concrete=0xbbbdb7, shade=0x797e80, steel=0x425465, dark=0x293848
 const sides=[-1,1]
@@ -54,12 +54,21 @@ function vaults(b:RenderBridge,m:BridgeBatch) {
 
 function abutment(b:RenderBridge,m:BridgeBatch,s:number,dir:number,depth:number) {
   const p=frame(b,s), mid=(b.right-b.left)/2, w=b.right+b.left
-  const h=-frame(b,s)(0)[1]-1
-  m.box(p,mid,(h+depth)/2,-dir*1.115,w-.12,depth-h,2.2,0x858585)
+  // The concrete is level. The deck can climb along it and its cycle path
+  // can be lower than the tracks. Keep the top below every strip.
+  const reach=2.2, inset=.015, y=p(0)[1],h=-y-1
+  const back=Math.max(0,Math.min(length(b),s-dir*(reach+inset)))
+  let lip=-.23 // Leave at least 8 cm below the paving, including the overlap at the joint.
+  for(const at of [s,back,...stations(b).filter(t=>(t-s)*(t-back)<0)]){
+    const base=frame(b,at)(0)[1]-y
+    for(const strip of profile(b,at).strips)lip=Math.min(lip,base+Math.min(strip.low,strip.high)-.08)
+  }
+  depth=Math.min(depth,lip)
+  m.box(p,mid,(h+depth)/2,-dir*(reach/2+inset),w-.12,depth-h,reach,0x858585)
   m.quad(p(-b.left,h),p(b.right,h),p(b.right,depth),p(-b.left,depth),0x989287,'stone',[0,h/4,w/8,h/4,w/8,depth/4,0,depth/4])
   for(const side of sides){
     const x=side<0?-b.left:b.right
-    m.quad(p(x,h),p(x,h,-dir*2.2),p(x,-.23,-dir*2.2),p(x,-.23),0x928e87,'stone',[0,h/4,.3,h/4,.3,0,0,0])
+    m.quad(p(x,h),p(x,h,-dir*reach),p(x,lip,-dir*reach),p(x,lip),0x928e87,'stone',[0,h/4,.3,h/4,.3,0,0,0])
   }
 }
 

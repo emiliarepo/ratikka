@@ -149,6 +149,28 @@ test('bridge batches retain graded faces and linear tint within six shading byte
   mat.dispose()
 })
 
+test('a level abutment stays below the lower cycle path across a rising deck',()=>{
+  const b:RenderBridge={...span,kind:'cable',left:4.65,right:10.65,b:520,pylon:260,
+    points:[[0,8,0,1,0],[520,34,0,1,0]]}
+  const group=new Group(),mat=new MeshStandardMaterial()
+  const m=batch(b.name,group,{plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
+  supports(b,m)
+  m.finish()
+  let first=-Infinity,last=-Infinity
+  for(const mesh of group.children){
+    assert.ok(mesh instanceof Mesh)
+    const p:BufferAttribute=mesh.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      if(p.getX(i)<2.1)first=Math.max(first,p.getY(i))
+      if(p.getX(i)>517.9)last=Math.max(last,p.getY(i))
+    }
+    mesh.geometry.dispose()
+  }
+  mat.dispose()
+  assert.ok(first>7&&first<7.465)
+  assert.ok(Math.abs(last-(33.9-.23))<.001)
+})
+
 test('cable deck, supports and tower pack matching vertex channels and valid indices',()=>{
   const b:RenderBridge={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
     points:Array.from({length:53},(_,i)=>[i*10,8,0,1,0])}
