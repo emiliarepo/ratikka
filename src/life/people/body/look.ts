@@ -187,6 +187,9 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     }else if(woman&&age>=55&&cut()<.17+.5*(face.width-1)){
       look.hair=cut()<.55?'waves':'long'
     }
+    if(age>=13&&(look.hair==='waves'||look.hair==='long'||look.hair==='braids')){
+      look.hair=draw(dice(id,8),[[13,'bun'],[19,'ponytail'],[68,look.hair]] as const)
+    }
   }
   if(role.proportions&&!grown&&!role.suit&&!role.wears&&!role.dress){
     // Use the same build at every distance. The coat can change mesh,

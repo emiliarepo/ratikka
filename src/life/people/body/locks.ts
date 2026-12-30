@@ -95,17 +95,18 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const fall=ease((r-(tucked?1.57:1.04))/.57)
     const strand=.57*Math.cos(11*a)+.43*Math.sin(17*a+face.chin*4)
     const split=bump(i,part,.82)*front
-    const line=(bob?166:180)+5*split-(part===20?4:14)*bump(a,-dir*.62,.59)+2*strand
+    const crown=part===20?186:178,temples=bump(r,.86,.484)
+    const line=crown+7*split-12*temples+(part===20?0:14*dir*Math.sin(a*2.7))+3*strand
     const temple=lerp(line,tucked?141:125,ease((r-.61)/.76))
     const end=bob?-.004-.034*face.chin:wave?-.081-.042*face.chin:plait?-.107:-.155
-    const height=lerp(temple,1000*end+10*strand+14*Math.cos(a*2),fall)
+    const height=lerp(temple,1000*end+18*strand+15*Math.cos(a*2)+11*Math.sin(5*a+face.lids*5),fall)
     // Keep enough rings across the crown, even above the longest locks.
     const shoulder=8-4*ease((160-height)/166)
     const cap=lerp(227,Math.max(145,height),Math.min(1,j/shoulder)**1.68)
     const h=height>=145?cap:cap+(height-145)*Math.max(0,(j-shoulder)/(8-shoulder))
     const low=ease((145-h)/146),swing=side>0&&over?bump(r,1.58,.5):0
     const bend=(wave?.016:.006)*Math.sin(48*h*.001+2*a)*low
-    const theta=a+front*dir*(part===20?.07:.29)*Math.sin(Math.PI*v)+low*Math.sin(a)*(.16+.12*strand)
+    const theta=a+front*dir*(part===20?.03:.43)*Math.sin(Math.PI*v)+low*Math.sin(a)*((tucked?.42:.12)+.12*strand)
     const lift=12+v*(3*strand+4*front-5*split)+7*bump(a,-dir*.63,.58)*(part===20?.35:1)
     let [x,y,z]=scalp(Math.max(h,115),theta,width,lift)
     if(h<115){
@@ -115,6 +116,11 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
       if(tucked)z+=.025*low
       if(plait)x*=1-.16*flare
       y=h*.001
+    }
+    // Taper both the outline and the lining towards each point.
+    if(j===8&&h<65){
+      x*=.94+.045*strand
+      z*=.94+.045*strand
     }
     const p:XYZ=[x,y,z]
     sweep[40*j+i]=p
@@ -129,7 +135,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
   const inside=[rows[8]]
   for(const j of [8,5]){
     inside.push(rows[j].map((_,i)=>{
-      const [x,y,z]=sweep[40*j+i],t=j===8?.91:.84
+      const [x,y,z]=sweep[40*j+i],t=j===8?.97:.84
       const p=hairPoint(look,[x*t,y+.006,z*t])
       const ink=shade(colour,.25+.09*Math.sin(i*3.4))
       return clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],i*.012,0)
@@ -140,7 +146,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
 }
 
 function parting({hair,face}:Look){
-  const side=hair==='side'||hair==='bob'&&face.bridge<.5||hair==='waves'||hair==='long'&&face.cheek>.47
+  const side=hair==='side'||hair==='bob'&&face.bridge<.5||hair==='waves'&&face.bridge<.3||hair==='long'&&face.cheek>.47
   return side?(face.bridge>.5?23:17):20
 }
 
@@ -168,6 +174,42 @@ export function knot(clay:Clay,look:Look,colour:Ink){
   }
 }
 
+// The largest backpack and both straps are built after the hair.
+const bagVertices=268,bagFaces=424
+
+/** Short tufts sit on the shaped jaw, including the edge of the cheek.
+ * Keep the root on the same joint as the skin when the mouth moves. */
+export interface Whisker {p:XYZ;bone:Skin;paint:Ink;coverage:number;lip:boolean}
+export function growBeard(clay:Clay,look:Look,roots:Whisker[],colour:Ink){
+  const full=look.beard==='full',shaved=look.beard==='stubble'
+  const random=dice(look.hairBase,Math.floor(look.face.chin*991))
+  // Retain at least half the loose hair allowance for the scalp.
+  const count=Math.floor(Math.min(full?320:185,roots.length,(clay.freeVertices-bagVertices)/6,(clay.freeFaces-bagFaces)/2))
+  clay.of('hair',()=>{
+    for(let i=0;i<count;i++){
+      const {p:[x,y,z],bone,paint,coverage,lip}=roots[Math.floor((i+random())*roots.length/count)]
+      const side=Math.sign(x),across=random()-.5
+      const length=(lip?.0039:shaved?.0015:full?.0076:.0047)*(.52+.86*random())*(.63+.37*coverage)
+      const width=(shaved?.00045:lip?.00077:.00127)*(.68+.58*random())
+      const angle=Math.atan2(x,headPivot[2]-z),nx=Math.sin(angle),nz=-Math.cos(angle)
+      const drift=(lip?side*.87:-.32*nx)+across*.47
+      // The short hairs catch more direct sun than the skin between them.
+      // Keep pale tips close to the jaw colour instead of bright streaks.
+      const shadeAtRoot=(.68+.46*random())*(1-.46*ease(paint[0]/.35)),start=.002+.008*random()
+      const fibre=blend(paint,colour,.11+.24*coverage)
+      const height=length*(lip?.35:.23+.15*random())
+      const vertex=(t:number,s:number)=>{
+        const travel=drift*length*t+width*s
+        const rise=t*height+.00026
+        const point:XYZ=[x+rise*nx-travel*nz,y-t*length,z+rise*nz+travel*nx]
+        const v=clay.vertex(point,shade(fibre,shadeAtRoot*(.8+.21*t)),bone,start+s*width,t?.43:.11)
+        return clay.comb(v,[nx-s*.21*nz,-.24+.29*across,nz+s*.21*nx])
+      }
+      clay.face(vertex(0,-1),vertex(0,1),vertex(1,0))
+    }
+  })
+}
+
 /** The forty columns of the sweep in scripts/people/groom.py run from
  * the nape, over the left temple, across the brow and back to the nape.
  * A loose lock starts inside the fitted sweep. Its neighbours can share
@@ -175,7 +217,7 @@ export function knot(clay:Clay,look:Look,colour:Ink){
 export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:Ink){
   // Reserve the largest backpack and both straps. Each lock uses nine
   // vertices and ten triangles, up to 1,500 extra triangles per head.
-  const limit=Math.floor(Math.min(150,(clay.freeVertices-268)/9,(clay.freeFaces-424)/10))
+  const limit=Math.floor(Math.min(150,(clay.freeVertices-bagVertices)/9,(clay.freeFaces-bagFaces)/10))
   if(limit<=0)return
   const part=parting(look)
   const {hair,head,hat}=look,covered=hat!=='none'
@@ -246,7 +288,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(clipped&&tight&&(!front||edge))return
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+.006*long+front*(fringe+.008+.007*b))*fall:0
+    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*fall:0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -260,7 +302,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const [x,y,z]=point(col,lerp(start,end,t))
       const radial=Math.hypot(x,z)||1,up=Math.max(0,y-.139)*1.13
       const norm=Math.hypot(radial,up),nx=x/norm,ny=up/norm,nz=z/norm
-      const out=j===0?-.001:lift*(arc+(edge?t*.78:.06))
+      const out=j===0?-.001:lift*(arc+(edge?t*.78:.06))+(parted&&edge?.0027*arc*(a+.42):0)
       const curl=curly?.003*Math.sin(t*7+a*3):0
       const h=y+ny*out-drop*t*t*t
       const wide=width*(j===0?.21:j===1?.8:j===2?1:j===3?.43:0)
@@ -292,7 +334,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     for(let i=0;i<edge;i++){
       const u=(i+.5+noise()*.43)/edge
       const col=covered?(u*27+26.5)%40:u*40
-      lock(col,parted&&point(col,8)[1]>.11?'crown':'edge')
+      lock(col,parted&&point(col,8)[1]>.11&&Math.abs(col-20)<6?'crown':'edge')
     }
     if(covered)return
     const split=tight||curly?0:Math.min(16,limit-edge)
