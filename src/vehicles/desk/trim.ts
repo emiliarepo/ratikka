@@ -13,7 +13,7 @@ import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading
 import {screenFilm} from './film.js'
 import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
-import {skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {arms,carriedFace,carriedPlace} from './arm.js'
 import {driverSeat} from './console.js'
 import {SHUT} from './fine.js'
@@ -172,7 +172,7 @@ function surface(at:V3,facing:V3,limb=false){
     const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
     colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
     // The blind is thin enough for the sky behind it.
-    return colour.add(glow).add(vec3(tones.horizon).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
+    return colour.add(glow).add(vec3(skyIn).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
   })()
 }
 const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace,true)

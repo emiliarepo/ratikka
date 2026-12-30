@@ -11,7 +11,8 @@ interface Game {routes:Routes;traffic:readonly {key:string;s:number;speed:number
 export interface PassingSound {x:number;y:number;z:number;speed:number}
 interface Shown {group:T.Group;coaches:{coach:Coach;high:boolean;turn:string}[];cars:string}
 
-const EARSHOT=260
+/** On a still night one hears a train from the other side of the park. The houses and the noise of the day decide how much is left. */
+const EARSHOT=900
 /** Metres a second of a train that will not stop, and seconds between the warning and the train. */
 const PASSING=20,WARNING=12
 

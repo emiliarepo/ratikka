@@ -129,7 +129,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   carve.setName('Cloud shapes')
 
   // As they were when the picture that is being drawn was begun.
-  const heaps=number(),deck=number(),fall=number(),low=number(),drift=pair(),clock=number(),sun=triple(),spent=number(),picture=number(),row=number()
+  const heaps=number(),deck=number(),calm=number(),fall=number(),low=number(),drift=pair(),clock=number(),sun=triple(),spent=number(),picture=number(),row=number()
   const thick=float(TOP)
 
   /** The plan of the heaps, seen from above. Each is a handful of balls, and it swells and shrinks in its own time. Kept are
@@ -237,7 +237,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
         const k=float(i),d=unfold(cell.add(vec2(k.add(.5).div(RAYS),fract(k.mul(.5).add(floor(k.div(2)).mul(.25)).add(.625)))).div(across)).toVar()
         const s=float(0).toVar(),q=vec3(0).toVar(),depth=float(0).toVar()
         const meet=(hang:F)=>{
-          s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(340))),FAR))
+          s.assign(min(reach(d.y,floorAt.sub(hang.sub(.5).mul(mix(340,70,calm)))),FAR))
           q.assign(vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)))
           depth.assign(layer(q))
         }
@@ -252,7 +252,8 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
         meet(at.add(max(0,inside).div(max(inside.sub(before),.001)).div(6)))
         depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
         const part=smoothstep(0,.25,depth.add(deck.mul(2.1)).sub(1.35)).toVar()
-        sum.addAssign(vec3(exp(depth.mul(-2.2)).mul(1.65),lift(float(1.1).sub(depth)),1).mul(part))
+        // Even cloud has no dark undersides, only places that are a little thinner.
+        sum.addAssign(vec3(exp(depth.mul(-2.2)).mul(1.65),mix(lift(float(1.1).sub(depth)),lift(float(.8).sub(depth.mul(.6))),calm),1).mul(part))
       })
       sum.mulAssign(left.div(RAYS))
       sunny.addAssign(sum.x.mul(glow))
@@ -315,6 +316,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     spent.value=y<-.13?0:afterglow(y)
     fall.value=u.deck.value
     deck.value=deckOf(cloud)
+    calm.value=1-u.folds.value
     // Heaps of fair weather grow over warm ground, and few are left at night. Under rain hang rags.
     const day=between(1,between(.45,1,smooth((y+.03)/.22)),smooth((.5-cloud)/.2))
     heaps.value=Math.max(heapsOf(cloud)*day,.85*fall.value)

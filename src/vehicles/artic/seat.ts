@@ -10,11 +10,11 @@ const fine = !initialLevel.compact;
 const sharp = initialLevel.passes === 3;
 const turns = fine ? 4 : 2;
 // From the back of a pad over its rim to the middle of its face.
-const padded: readonly Ring[] = fine
+export const padded: readonly Ring[] = fine
   ? [[0.012, 0, 0.42], [0.002, 0.2, 0.58], [0, 0.48, 0.82], [0.006, 0.75, 0.94], [0.019, 0.93, 1], [0.055, 1, 1],
     ...(sharp ? ([[0.12, 1, 1]] as const) : []), [1, 1, 1]]
   : [[0.01, 0, 0.45], [0, 0.45, 0.84], [0.02, 0.95, 1], [1, 1, 1]];
-const moulded: readonly Ring[] = fine
+export const moulded: readonly Ring[] = fine
   ? [[0.012, 0, 0.62], [0, 0.45, 0.84], [0.02, 1, 1], [1, 1, 1]]
   : [[0.01, 0, 0.62], [0, 0.4, 0.86], [1, 1, 1]];
 
@@ -36,7 +36,7 @@ export function outline({ across, along, corner, bends = 0 }: Pad, inset: number
   return points;
 }
 
-function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[], place: (u: number, v: number, w: number) => Vector3Tuple) {
+export function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[], place: (u: number, v: number, w: number) => Vector3Tuple) {
   const rows = rings.map(([inset]) => outline(shape, inset, rings === moulded ? Math.min(turns, 3) : fine && shape.corner > 0.08 ? 6 : turns));
   grid(color, rows[0].length, rings.length, (i, j) => {
     const [u, v] = rows[j][i], [, lift, shade] = rings[j];

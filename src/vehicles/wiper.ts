@@ -3,7 +3,7 @@ import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Fn,cameraPosition,dot,fwidth,normalize,normalWorld,positionWorld,vec4} from 'three/tsl'
 import {steady} from '../render/gpu/nodes.js'
 import {initialLevel} from '../render/levels.js'
-import {tones} from '../render/rainlight/shaders.js'
+import {skyIn,tones} from '../render/rainlight/shaders.js'
 
 /** Puts a place on the glass of a windscreen, `off` metres in front of it, into the given vector. */
 export type Glass=(at:Vector3,x:number,y:number,off:number)=>Vector3
@@ -113,7 +113,7 @@ export const barPoints=(rows:number)=>(rows+3)*8,turnedPoints=(rings:number)=>ri
 // Black rubber takes its light from the street, so it is not grey at night.
 function plain(){
   const material=steady(new MeshBasicNodeMaterial({side:DoubleSide}))
-  material.fragmentNode=vec4(tones.horizon.mul(.02),1)
+  material.fragmentNode=vec4(skyIn.mul(.02),1)
   return material
 }
 /** Black steel and rubber. It has only the light of the street, and the sky along its edges. */
@@ -123,7 +123,7 @@ function rubber(){
     const n=normalize(normalWorld).toVar(),view=normalize(cameraPosition.sub(positionWorld)).toVar(),face=dot(n,view).toVar()
     const edge=face.max(0).oneMinus().pow(4),up=n.y.max(0)
     // Four samples in a pixel leave steps where black crosses a lamp. A round edge turns away from the eye, and there it fades.
-    return vec4(tones.horizon.mul(up.mul(.03).add(.014)).add(tones.skyMid.mul(edge).mul(.09)),face.div(fwidth(face).mul(1.5).max(1e-4)).clamp(0,1))
+    return vec4(skyIn.mul(up.mul(.03).add(.014)).add(tones.skyMid.mul(edge).mul(.09)),face.div(fwidth(face).mul(1.5).max(1e-4)).clamp(0,1))
   })()
   return material
 }

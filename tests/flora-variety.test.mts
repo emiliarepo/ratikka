@@ -138,7 +138,7 @@ test('all species and undergrowth build in every season and LOD without leaks',(
     const flora=createFlora()
     const plants=stand([...trees,...undergrowth])
     for(const season of seasons){
-      flora.update({season,time:3,wind:.5})
+      flora.update({season,time:3})
       for(const level of [0,2] as const){
         const group=flora.makeTile(plants,level)
         const meshes=group.children

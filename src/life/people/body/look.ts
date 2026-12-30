@@ -75,6 +75,8 @@ const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
 const grey=[0xcfcac2,0xb0aca6,0xd3cec5,0x928e89,0xc0b7a8]
 const dyed=[0x8a3f4a,0x3d596e,0xb58795,0x54445f,0xb6a366]
 const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26282b,0x2c3b4a,0x584048,0x565c48,0x1d2530]
+// The same swatches as muted, dyed for summer T-shirts.
+const jersey=[0x243b59,0x446051,0x78483d,0x737475,0x285b65,0xac8254,0x546d90,0x382b3e,0x30516c,0x863e52,0x58683f,0x372e4b]
 const bright=[0x853d37,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
 // Washed cotton and wool. In the sun, anything lighter burns out to plain white.
 const pale=[0xc4beb1,0xaeb5bb,0xb9a88f,0x9eaaa0,0xb5a2aa,0xcac7bf]
@@ -183,6 +185,13 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   // The cut has its own draw. Changing it must leave the face,
   // the outfit and the same passenger in another season intact.
   if(role.proportions){
+    // Keep the draw for when each person greys, but let the first
+    // grey strands come in gradually, with the brows following later.
+    if(hairLeft<1){
+      look.hairLeft=lerp(1,hairLeft,ease((age-43)/29))
+      if(look.hairLeft===1)look.hairInk=look.hairBase
+      if(aged)look.browInk=mixHex(browInk,mixHex(natural,0x3a2a20,.45),look.hairLeft)
+    }
     const cut=dice(id,7)
     if(!woman&&age>=40){
       const temples=ease((age-39)/31)+.75*(1-face.width)
@@ -221,7 +230,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
       look.girth+=.125*heavy**3
       look.belly+=.21*heavy**3
-      look.shoulders=.036*wide+.021*heavy**2
+      look.shoulders=.036*wide+.021*heavy**2-.010
       look.legs=1+.088*length+.046*spread
       // Account for the new hip height before scaling the whole rig.
       const stature=1.76+.88*(look.legs-1)
@@ -237,7 +246,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       const young=ease((17-age)/11)
       look.legs=1-.177*young+.038*length
       look.head+=.16*young
-      look.shoulders=.018*wide
+      look.shoulders=.018*wide-.006
     }
     look.manner.step*=look.legs
   }
@@ -271,6 +280,14 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
         bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
       ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
   }
+  // Choose the dye once the final garment is known. A raincoat can
+  // replace a T-shirt, and prescribed colours take precedence.
+  if(warm&&role.proportions&&look.top==='tee'&&!role.dress){
+    const swatch=muted.indexOf(look.topInk)
+    if(swatch>=0)look.topInk=jersey[swatch]
+  }
+  if(role.rain&&role.proportions&&!role.dress&&!role.robe&&!role.towel&&!role.driving)
+    look.shoeInk=mixHex(look.shoeInk,0x10151b,.38)
   return look
 }
 function mixHex(a:number,b:number,t:number){

@@ -3,6 +3,7 @@ import {Balance} from '../../core/balance.js'
 import {Coffee} from '../../core/coffee.js'
 import {clamp} from '../../core/route.js'
 import type {Load} from '../../core/suspension.js'
+import type {Stir} from '../straps.js'
 
 /** What is not fixed in a cab, by how it gives way. */
 export type Slack='cord'|'keys'|'coat'|'blind'|'paper'|'coffee'|'stain'
@@ -16,6 +17,11 @@ type Rest=Record<'position'|'normal'|'color',Float32Array>
 type Piece=readonly [rate:number,damping:number,long?:number]
 const pieces:Record<'cord'|'keys'|'coat',readonly Piece[]>={cord:[[7.6,.05]],keys:[[6.6,.05,.2],[16,.07]],coat:[[4.4,.2]]}
 const GRAVITY=9.81
+/** Keys that turn back this far out of line with their band strike each other, as loud as they get at `FULL`, and not again for so many seconds. */
+const STRIKES=.12,FULL=.45,APART=1.6
+/** On a fast straight track they swing to and fro in one rhythm and hang together. They strike only when they go this many times farther than they
+ * did in the last seconds. */
+const MORE=1.4,LAST=5
 /** The most that anything leans, how near it comes to the wall behind it in metres, and what is too small to see. */
 const MOST=.45,NEAR=.014,STILL=2e-4
 /** Rings in a cup of this radius: how high for each metre that the car hops, and the most of it. */
@@ -46,6 +52,8 @@ abstract class Thing{
     this.frame=loose.frame.clone()
     this.back.copy(this.frame).invert()
   }
+  /** How hard its parts struck each other in this moment, from 0 to 1. */
+  struck=0
   push(_dt:number,_forward:number,_right:number,_up:number){}
   calm(){}
   protected abstract stir(all:LooseThings):number
@@ -74,7 +82,28 @@ class Hanging extends Thing{
     super(loose,rest)
     this.swings=parts.map(([rate,damping,long=Infinity])=>({rate,long,lean:{x:0,z:0},balance:new Balance({fore:rate,side:rate*1.03,damping,brace:0,after:1})}))
   }
-  override push(dt:number,forward:number,right:number,up:number){for(const {balance} of this.swings)balance.push(dt,forward,right,up)}
+  private bent=0
+  private opens=false
+  private usual=0
+  private quiet=0
+  override push(dt:number,forward:number,right:number,up:number){
+    for(const {balance} of this.swings)balance.push(dt,forward,right,up)
+    this.struck=0
+    const [band,keys]=this.swings
+    if(!keys)return
+    const lean=(way:'forward'|'right')=>(keys.balance[way]*keys.rate**2-band.balance[way]*band.rate**2)/GRAVITY,bent=Math.hypot(lean('forward'),lean('right'))
+    this.quiet-=dt
+    this.usual*=Math.exp(-dt/LAST)
+    if(this.opens&&bent<this.bent){
+      if(this.bent>Math.max(STRIKES,MORE*this.usual)&&this.quiet<=0){
+        this.struck=Math.min(1,this.bent/FULL)
+        this.quiet=APART
+      }
+      this.usual=Math.max(this.usual,this.bent)
+    }
+    this.opens=bent>this.bent
+    this.bent=bent
+  }
   override calm(){for(const {balance} of this.swings)balance.rest()}
   protected stir({way}:LooseThings){
     let sum=0
@@ -246,6 +275,10 @@ export class LooseThings implements Load{
   /** Whether it is cold outside. */
   cold=false
   private own=new Coffee()
+  /** Whoever hears the keys and the coffee. */
+  stir?:Stir
+  private cupful?:Coffee
+  private spilt=0
   private time=0
   readonly things:readonly Thing[]
   /** The pages of the running sheet, from the top of the pile, and how far the first one is on its way below the others. */
@@ -277,8 +310,18 @@ export class LooseThings implements Load{
       this.leafed=0
       this.pages.push(...this.pages.splice(0,1))
     }
-    for(const thing of this.things)thing.push(dt,forward,right,up)
+    for(const thing of this.things){
+      thing.push(dt,forward,right,up)
+      if(thing.struck)this.tell('keys',thing.frame,thing.struck,.24)
+    }
+    const {coffee,cup}=this
+    if(coffee!==this.cupful)this.spilt=coffee.spills
+    this.cupful=coffee
+    if(coffee.spills>this.spilt&&cup)this.tell('spill',cup,.8)
+    this.spilt=coffee.spills
   }
+  /** `down` metres below the middle of its frame. */
+  private tell(type:'keys'|'spill',{elements:e}:Matrix4,strong:number,down=0){this.stir?.(type,{x:e[12],y:e[13]-down,z:e[14]},strong,{aboard:true})}
   /** How much the coffee steams, from 0 to 1. */
   get steam(){return this.cold?clamp(1.6*(1-this.coffee.age/HOT),0,1):0}
   /** Where the cup stands. */

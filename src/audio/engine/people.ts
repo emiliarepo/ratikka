@@ -173,6 +173,29 @@ export class Breath{
 }
 
 const vowels=[[310,2250,2900],[400,2000,2600],[700,1150,2500],[520,900,2450],[340,700,2350],[620,1650,2500],[420,1520,2300]] as const
+/** Many who wait at a stop or stand on a square. Nobody of them can be told from the others. */
+export class Crowd{
+  private readonly out=new Float32Array(BLOCK)
+  private readonly mouths:readonly Talk[]
+  private readonly soft:Low
+  constructor(rate:number,noise:Noise){
+    this.mouths=Array.from({length:4},()=>new Talk(rate,noise))
+    this.soft=new Low(rate,1500)
+  }
+  reset(){for(const mouth of this.mouths)mouth.reset()}
+  /** `share` is how many there are, from 0 to 1. */
+  render(seed:number,share:number){
+    const {out,mouths,soft}=this,n=Math.min(mouths.length,2+Math.round(share*2))
+    out.fill(0)
+    for(let k=0;k<n;k++){
+      const one=mouths[k].render(seed+k*3,.3)
+      for(let i=0;i<BLOCK;i++)out[i]+=one[i]
+    }
+    const loud=.34+.2*share
+    for(let i=0;i<BLOCK;i++)out[i]=loud*soft.run(out[i])
+    return out
+  }
+}
 /** Somebody talks too far away for words. */
 export class Talk{
   readonly out=new Float32Array(BLOCK)
