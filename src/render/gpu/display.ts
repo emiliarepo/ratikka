@@ -19,6 +19,7 @@ import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
+import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -77,23 +78,6 @@ interface Internals {_geometries:{has(shape:BufferGeometry):boolean;initGeometry
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
-interface Contexts {get(target:RenderTarget|null,mrt?:object|null,depth?:number,camera?:Camera|null):object}
-/** Three keeps one record of a draw for all pictures of one kind, such as the street and what mirrors see of it. Each picture
- * then undoes what the one before found out, every shape in both is prepared anew each time, and none is ever recorded.
- * This gives each scene picture records of its own. The shaders stay shared. */
-export function ownRecords(contexts:Contexts){
-  const {get}=contexts,numbers=new WeakMap<RenderTarget,number>()
-  let last=0
-  contexts.get=(target=null,mrt=null,depth=0,camera=null)=>{
-    let own=0
-    // Four samples mark a picture of a scene. Three only tells contexts apart by the depth, and never nests a thousand of them.
-    if(target?.samples){
-      own=numbers.get(target)??0
-      if(!own)numbers.set(target,own=++last*1000)
-    }
-    return get.call(contexts,target,mrt,depth+own,camera)
-  }
-}
 /** The name of a shape for the session report, or of what it belongs to. */
 function nameOf({object,material}:Drawn){
   let named:Object3D|null=object
@@ -326,6 +310,8 @@ export class Display extends WebGPURenderer {
   surroundings:Surroundings|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
+  /** Keeps the records of each picture apart, on a computer. */
+  apart:ReturnType<typeof ownRecords>|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
   /** Leaves out what Three need not do for a shape that only moved. */
@@ -704,6 +690,7 @@ export class Display extends WebGPURenderer {
     this.sending?.step(performance.now())
     this.idlePictures?.step(performance.now())
     this.tally?.frame()
+    this.apart?.step()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -735,7 +722,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   display.adjust(display.limitedMemory)
   if(display.limitedMemory)display.gathers=false
   // A phone has no room for more records, and few pictures beside the street.
-  if(!initialLevel.compact)ownRecords((display as unknown as {_renderContexts:Contexts})._renderContexts)
+  if(!initialLevel.compact)display.apart=ownRecords(display as unknown as Keeping)
   return display
 }
 
