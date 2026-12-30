@@ -354,14 +354,15 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     base+=3*lashes.length
   })
-  part('brows','hair',(x,y,z,group,i)=>{
+  // These fine ribbons lie flat against the skin. A hair highlight
+  // or a gap in their coverage can erase half a pale brow in sunlight.
+  part('brows','skin',(x,y,z,group,i)=>{
     const fade=ease((Math.abs(x)-.038)/.014)
     const strand=group==='strays',edge=!strand&&i%3!==1
-    const fibre=blend(browInk,skin,(edge?.32:.04)+.18*fade+.39*child)
+    const fibre=blend(browInk,skin,(edge?.26:.03)+.14*fade+.19*child)
     // Let the tail rise with the arch, not just the inner end.
     const rise:Skin=[bones.head,smile,.48+.34*ease((Math.abs(x)-.012)/.039)]
-    clay.vertex(up(x,y-eyeDrop*.6+.0013*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown),shade(fibre,strand?.48:.78),rise,
-      Math.abs(x)+.004*(i%3),.07+.2*fade+(edge?.28:0))
+    clay.vertex(up(x,y-eyeDrop*.6+.0013*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown),shade(fibre,strand?.44:.64),rise)
   })
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0

@@ -72,7 +72,7 @@ test('full sun leaves more headroom on pale skin without dimming clothes or shad
   assert.equal(sun(0,.7,4),4)
   assert.equal(sun(1,.7,.8),.8)
   assert.equal(sun(1,.2,4),sun(1,.2,4,false))
-  assert.ok(sun(1,.7,4)<.8*sun(1,.7,4,false))
+  assert.ok(sun(1,.7,4)<.9*sun(1,.7,4,false))
   assert.ok(sun(1,.7,4)>sun(1,.7,2))
 })
 
@@ -81,8 +81,9 @@ test('bright sky fill leaves room for sunlight on a pale cheek and keeps the res
   assert.equal(fill(0,.7,.25),1)
   assert.equal(fill(1,.7,.06),1)
   assert.equal(fill(1,.25,.25),1)
-  assert.ok(fill(1,.6,.25)<.7&&fill(1,.6,.25)>.66)
-  assert.ok(fill(1,.46,.25)>fill(1,.6,.25))
+  assert.ok(fill(1,.6,.25)<.85&&fill(1,.6,.25)>.8)
+  assert.equal(fill(1,.6,.25),fill(1,.44,.12))
+  assert.ok(fill(1,.36,.25)>fill(1,.6,.25))
 })
 
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{

@@ -22,7 +22,7 @@ import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
+import {UNIT,boneCount,bones,gazing,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -150,6 +150,20 @@ test('the headscarf clears a dress neckline and a broad shirt collar at the nape
     const ray=new Ray(new Vector3(0,headPivot[1]-.024*look.head,.4),new Vector3(0,0,-1))
     assert.ok((blue(ray,true)??0)>100)
   }
+})
+
+test('a pale child keeps two continuous brows darker than the forehead',()=>{
+  const look=lookOf(16304914,'summer',{proportions:true})
+  const {color,grain,skin,position}=sculpt(model,look)!
+  const count=[0,0]
+  for(let i=0;i<position.length;i+=4){
+    if(skin[i+1]!==smile||position[i+1]/UNIT<headPivot[1]+.11*look.head)continue
+    count[Number(position[i]>0)]++
+    assert.equal(color[i+3],stuffs.skin)
+    assert.equal(grain[i/2+1],0)
+    assert.ok(color[i]<.85*color[landmark(16,151)])
+  }
+  assert.ok(count.every(n=>n>=33))
 })
 
 test('a stooping passenger can look level or down, and a quiet smile moves only a little',()=>{
@@ -1399,9 +1413,9 @@ test('the whole brow and both corners rise together for some of the people looki
   const change=(id:number,child=false)=>{
     const look=lookOf(id,'summer',{proportions:true,stage:child?'child':undefined})
     const form=sculpt(model,look)!
-    const brow=form.color.findIndex((kind,i)=>i%4===3&&kind===stuffs.hair&&form.position[i-2]/UNIT>headPivot[1]+.12*look.head)
+    const brow=form.skin.findIndex((joint,i)=>i%4===1&&joint===smile&&form.position[i]/UNIT>headPivot[1]+.12*look.head)
     assert.ok(brow>=0)
-    const start=(brow-3)/4
+    const start=(brow-1)/4
     const verts=[landmark(-22,48)/4,landmark(22,48)/4,start,start+15,landmark(0,20)/4]
     const height=(watch:boolean)=>{
       const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',heed:[0,.54,1],sky:watch?sky:undefined}

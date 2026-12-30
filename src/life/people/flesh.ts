@@ -28,17 +28,17 @@ export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>,deep:boolean){
   }
 }
 
-// When the pavement reflects daylight into the shadow of the nose,
-// keep some modelling from the direct light. The green channel here
-// already includes the pigment, so dim interiors fall below the ramp.
+// Use the same plateau for the cheek, neck, ears and hands, including
+// the parts turned away from the sun. The lower ramp leaves dim
+// interiors and the weak light of the sky at night alone.
 export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>){
-  return smoothstep(.08,.21,green).mul(smoothstep(.29,.57,red)).mul(skin).mul(-.32).add(1)
+  return smoothstep(.06,.12,green).mul(smoothstep(.25,.43,red)).mul(skin).mul(-.17).add(1)
 }
 
 // Pale cheeks lose their shape first in full sun. Leave the light
 // from the sky, lamps and weak sun unchanged.
 export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean){
-  const roll=close?smoothstep(.35,.68,red).mul(.27).add(.42):float(.42)
+  const roll=close?smoothstep(.35,.68,red).mul(.11).add(.42):float(.42)
   return skin.mul(max(green.sub(1),0)).mul(roll).add(1)
 }
 
