@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground} from '../web/scene/midnight/plan.js'
+import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
 
 /** A town north of an open sea. */
@@ -102,4 +103,27 @@ test('a winter night keeps its lot, and the real New Year always comes',()=>{
   assert.equal(newYearsNight(new Date('2027-01-01T01:00:00Z')),true)
   assert.equal(newYearsNight(new Date('2026-12-30T22:30:00Z')),false)
   assert.equal(new Lots({seen:true,rest:3},()=>{},()=>1).on({...winter(midnight),date:eve}),true)
+})
+
+test('the light on street, sky, smoke and water rises steeply at most twice in a second, all night long',()=>{
+  const islands:Ground={water:(x,z)=>(Math.floor(x/600)+Math.floor(z/600))%2===0,homes(x,z){return this.water(x,z)?0:.8}}
+  const eye={x:300,y:20,z:900}
+  // The wall of the first minute, the waves after it, and pieces of all that follows.
+  for(const [from,to] of [[-20,130],[400,430],[1200,1230]] as const)for(const [hz,calm] of [[60,false],[15,false],[60,true]] as const){
+    const plan=new Plan(islands),all=plan.launched(from-12,to,eye.x,eye.z,1300,5200),light=new Firelight(),rises:number[]=[]
+    let last=0,steep=false,most=0
+    for(let i=0;i<(to-from)*hz;i++){
+      const t=from+i/hz
+      light.step(all.filter(r=>r.burst<=t&&r.burst+r.burn>t),t,1/hz,eye,()=>0,calm)
+      // A tenth of the full strength in a tenth of a second, while creeping stays far below that.
+      const quick=(light.all-last)*hz>1
+      if(quick&&!steep)rises.push(t)
+      steep=quick
+      last=light.all
+      most=Math.max(most,last)
+    }
+    for(let i=2;i<rises.length;i++)assert.ok(rises[i]-rises[i-2]>=1,`three rises from ${rises[i-2]} to ${rises[i]} at ${hz} Hz`)
+    if(calm)assert.equal(rises.length,0,'with less motion it only swells')
+    else if(from<0)assert.ok(rises.length>40&&most>1,`${rises.length} rises, up to ${most}`)
+  }
 })

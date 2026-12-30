@@ -1,0 +1,86 @@
+import {clamp,smooth} from '../../core/route.js'
+import {SALTS,type Rocket} from './plan.js'
+
+/** How bright a burst is at an age, from 0 to 1. It swells and fades, and never switches. */
+export function shining({burst,burn,kind}:Pick<Rocket,'burst'|'burn'|'kind'>,t:number){
+  const age=t-burst
+  if(age<=0||age>=burn)return 0
+  return smooth(age/.14)*(1-age/burn)**(kind==='willow'?1.6:1.1)
+}
+
+/** Seconds from the beginning of one quick rise to that of the next, and for which one lasts. More than three flashes a second over much of the
+ * picture can harm people with photosensitive epilepsy, so there are never more than two, however many shells open. */
+const APART=.52,QUICK=.15
+/** What each light may gain in a second at any other time, and lose at most, as a share of its full strength. */
+const CREEP=.12,FALL=1.1
+
+/** Several lights that rise only together. They follow what they are asked for: quickly in the moments when all of them may, slowly at all others. */
+export class Swell {
+  readonly now:Float64Array
+  private since=Infinity
+  constructor(private readonly full:readonly number[]){this.now=new Float64Array(full.length)}
+  step(wanted:ArrayLike<number>,dt:number,calm:boolean){
+    const {now,full}=this
+    this.since+=dt
+    if(!calm&&this.since>=APART&&full.some((f,i)=>wanted[i]-now[i]>.08*f))this.since=0
+    const quick=!calm&&this.since<QUICK
+    full.forEach((f,i)=>{
+      const gap=wanted[i]-now[i]
+      now[i]+=gap>0?Math.min(gap,quick?Math.max(gap*Math.min(1,dt*16),f*CREEP*dt):f*CREEP*dt):Math.max(gap,-f*FALL*(calm?.4:1)*dt)
+    })
+  }
+}
+
+interface Eye {x:number;y:number;z:number}
+interface Lit {r:Rocket;y:number;/** Its own strength now. */now:number;/** What of it matters here. */got:number}
+/** How much of its light arrives. */
+const strengthOf=(r:Rocket,away:number)=>Math.min(1.6,(r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))
+const LIGHTS=8
+
+/** All that the rockets of a moment throw on large parts of the picture: on the street, the sky, the smoke and the water. */
+export class Firelight {
+  /** The burst that lights the street from its side and throws the shadows. */
+  chosen?:Rocket
+  /** The strongest ones, for the smoke and the water. */
+  readonly strongest:Lit[]=[]
+  /** By which their strengths count together. */
+  share=0
+  private readonly swell=new Swell([1.6,2,2,2,3])
+  private readonly wanted=new Float64Array(5)
+  /** How strong the chosen one is. */
+  get level(){return this.swell.now[0]}
+  /** The colour of all of them together. */
+  get town(){const {now}=this.swell;return [now[1],now[2],now[3]] as const}
+  /** All of it, for the check that it never flickers. */
+  get all(){const {now}=this.swell;return now[0]/1.6+(now[1]+now[2]+now[3])/6+now[4]/3}
+  step(flying:Iterable<Rocket|undefined>,t:number,dt:number,eye:Eye,height:(x:number,z:number)=>number,calm:boolean){
+    const {wanted,strongest,swell}=this
+    let best:Rocket|undefined,most=0
+    wanted.fill(0)
+    strongest.length=0
+    for(const r of flying){
+      if(!r)continue
+      const now=shining(r,t)
+      if(!now)continue
+      const x=r.x+r.dx-eye.x,z=r.z+r.dz-eye.z,away=Math.hypot(x,r.up,z),got=strengthOf(r,away)
+      if(got>most&&t-r.burst<r.burn*.5){most=got;best=r}
+      const share=now*Math.min(1,got)*.5+now*r.size*r.size/(away+500)**2*.6
+      SALTS[r.salt].forEach((c,i)=>{wanted[1+i]+=c*share})
+      if(now>.02&&away<4000)strongest.push({r,y:height(r.x,r.z)+r.up,now,got:now*r.size/(away+120)})
+    }
+    for(let i=1;i<4;i++)wanted[i]=Math.min(2,wanted[i])
+    strongest.sort((a,b)=>b.got-a.got)
+    if(strongest.length>LIGHTS)strongest.length=LIGHTS
+    const asked=strongest.reduce((sum,{got})=>sum+got,0)
+    // What burns down takes its light along.
+    swell.now[4]=Math.min(swell.now[4],asked)
+    wanted[4]=Math.min(3,asked)
+    // One burst at a time throws the shadows. Another takes over when this one is nearly out.
+    const {chosen}=this,away=chosen&&Math.hypot(chosen.x+chosen.dx-eye.x,chosen.up,chosen.z+chosen.dz-eye.z)
+    const own=chosen?shining(chosen,t):0,mine=chosen?strengthOf(chosen,away!):0,next=best&&best!==chosen&&most>mine*(own<.3?.4:2.5)
+    wanted[0]=next?0:mine*own
+    if(next&&swell.now[0]<.06){this.chosen=best;wanted[0]=most*shining(best!,t)}
+    swell.step(wanted,clamp(dt,0,.1),calm)
+    this.share=asked?swell.now[4]/asked:0
+  }
+}

@@ -4,8 +4,8 @@ import {Fn,If,Loop,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,e
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
 import {edge} from './fire.js'
-import {shining} from './glow.js'
 import {SALTS,type Rocket} from './plan.js'
+import type {Firelight} from './swell.js'
 
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
@@ -92,35 +92,30 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
   const seen=new Set<number>()
   return {
     mesh,
-    update(flying:readonly (Rocket|undefined)[],t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
+    update(flying:readonly (Rocket|undefined)[],{strongest,share:gain}:Firelight,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
       u.share.value=share
       if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear()}
       filled=t
       u.t.value=t
       u.wind.value.set(wind.x,wind.z)
       u.air.r.value=air.r;u.air.g.value=air.g;u.air.b.value=air.b
-      const bright:{r:Rocket;y:number;now:number;got:number}[]=[]
       for(const r of flying){
         if(!r||t<r.burst)continue
         const x=r.x+r.dx,z=r.z+r.dz,away=Math.hypot(x-eye.x,z-eye.z)
-        if(away>NEAR*2)continue
-        const y=height(r.x,r.z)+r.up,now=shining(r,t)
-        if(now>.02)bright.push({r,y,now,got:now*r.size/(away+80)})
         if(away>NEAR||seen.has(r.id)||r.kind==='comet')continue
         seen.add(r.id)
         // Small ones far away leave too little to see.
         if(r.size/(away+30)<.022)continue
-        place.setXYZW(next,x,y,z,r.burst)
+        place.setXYZW(next,x,height(r.x,r.z)+r.up,z,r.burst)
         form.setXYZW(next,r.size*.42,r.seed,r.kind==='willow'?.36:.25,0)
         place.needsUpdate=form.needsUpdate=true
         next=(next+1)%count
       }
       if(seen.size>4000)seen.clear()
-      bright.sort((a,b)=>b.got-a.got)
       for(let i=0;i<LIGHTS;i++){
-        const one=bright[i]
+        const one=strongest[i]
         if(!one){tints[i].set(0,0,0,0);continue}
-        const {r,y,now}=one,[a,b,c]=SALTS[r.salt]
+        const {r,y}=one,now=one.now*gain,[a,b,c]=SALTS[r.salt]
         spots[i].set(r.x+r.dx,y-2*(t-r.burst)**2*.5,r.z+r.dz,r.size*.75)
         tints[i].set((a*1.5+.1)*now,(b*1.5+.08)*now,(c*1.5+.06)*now,0)
       }

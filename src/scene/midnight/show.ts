@@ -6,6 +6,7 @@ import {GAIN,createFire} from './fire.js'
 import {createFar} from './far.js'
 import {createGlow} from './glow.js'
 import {createSmoke} from './smoke.js'
+import {Firelight} from './swell.js'
 import {busy,type Ground} from './plan.js'
 import {mix,smooth} from '../../core/route.js'
 
@@ -19,7 +20,7 @@ export const powder=(t:number)=>smooth(t/600)*(1-smooth((t-2100)/2400))
 
 /** The picture of the night: rockets, and the light that they throw. */
 export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:Sky,level:Level,ground:Ground,land:{relief(x:number,z:number):number|undefined}){
-  const height=(x:number,z:number)=>Math.max(0,land.relief(x,z)??0),fire=createFire(level,height),glow=createGlow(sky),far=createFar(level,ground,height,fire.u),smoke=createSmoke(level,height)
+  const height=(x:number,z:number)=>Math.max(0,land.relief(x,z)??0),fire=createFire(level,height),glow=createGlow(sky),far=createFar(level,ground,height,fire.u),smoke=createSmoke(level,height),lit=new Firelight()
   fire.group.add(far.mesh,smoke.mesh)
   scene.add(fire.group)
   return {
@@ -38,9 +39,10 @@ export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:
       fire.update(night.plan,t,eye,blows)
       far.update(eye)
       fire.u.gain.value=GAIN*share
-      glow.light(fire.flying,t,dt,eye,height,open*share,calm)
+      lit.step(fire.flying,t,dt,eye,height,calm)
+      glow.light(lit,t,eye,height,open*share)
       const {r,g,b}=sky.u.horizon.value
-      smoke.update(fire.flying,t,eye,blows,{r:r*.4,g:g*.4,b:b*.4},share)
+      smoke.update(fire.flying,lit,t,eye,blows,{r:r*.4,g:g*.4,b:b*.4},share)
     },
     dispose(){scene.remove(fire.group);fire.dispose();far.dispose();smoke.dispose()},
   }
