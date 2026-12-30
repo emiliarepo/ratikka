@@ -154,3 +154,19 @@ test('where many people live around the water, the town sends up great shells cl
   assert.ok(seen[20]>=6,seen[20]+' at once')
   assert.ok(all.some(r=>r.kind==='willow'&&r.up>210&&r.burst<16),'no willow high over the water in the first seconds')
 })
+
+test('one shell at a time lights the street, no longer than it burns, and the next one has another colour more often than not',()=>{
+  const crowd:Ground={water:()=>false,homes:()=>.8},eye={x:0,y:2,z:0},all=new Plan(crowd).launched(-10,60,0,0,900).sort((a,b)=>a.burst-b.burst),light=new Firelight(),lit:{salt:string;long:number}[]=[]
+  let burning:Rocket[]=[],n=0,since=NaN
+  for(let i=0;i<60*60;i++){
+    const t=i/60
+    while(n<all.length&&all[n].burst<=t)burning.push(all[n++])
+    burning=burning.filter(r=>r.burst+r.burn>t)
+    light.step(burning,t,1/60,eye,()=>0,false)
+    if(light.level>.06){if(Number.isNaN(since))since=t}
+    else if(!Number.isNaN(since)){lit.push({salt:light.chosen!.salt,long:t-since});since=NaN}
+  }
+  assert.ok(lit.length>12,lit.length+' lights')
+  assert.ok(lit.every(({long})=>long<5.2),'one lasts '+Math.max(...lit.map(l=>l.long)))
+  assert.ok(lit.filter((l,i)=>i&&l.salt===lit[i-1].salt).length<lit.length/3,lit.map(l=>l.salt).join(' '))
+})

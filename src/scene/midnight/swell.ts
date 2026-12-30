@@ -37,6 +37,8 @@ interface Lit {r:Rocket;y:number;/** Its own strength now. */now:number;/** What
 /** How much of its light arrives. The eye makes little of a difference between strong lights, so a small near one still colours a house front. */
 const strengthOf=(r:Rocket,away:number)=>Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
 const LIGHTS=8
+/** Seconds without any before the next burst lights the street. */
+const DARK=.35
 
 /** All that the rockets of a moment throw on large parts of the picture: on the street, the sky, the smoke and the water. */
 export class Firelight {
@@ -46,6 +48,8 @@ export class Firelight {
   readonly strongest:Lit[]=[]
   /** By which their strengths count together. */
   share=0
+  /** Seconds since the last one went out. */
+  private rest=DARK
   private readonly swell=new Swell([1.6,2,2,2,3])
   private readonly wanted=new Float64Array(5)
   /** How strong the chosen one is. */
@@ -56,7 +60,7 @@ export class Firelight {
   get all(){const {now}=this.swell;return now[0]/1.6+(now[1]+now[2]+now[3])/6+now[4]/3}
   step(flying:Iterable<Rocket|undefined>,t:number,dt:number,eye:Eye,height:(x:number,z:number)=>number,calm:boolean){
     const {wanted,strongest,swell}=this
-    let best:Rocket|undefined,most=0
+    let best:Rocket|undefined,most=0,first=0
     wanted.fill(0)
     strongest.length=0
     for(const r of flying){
@@ -64,7 +68,9 @@ export class Firelight {
       const now=shining(r,t)
       if(!now)continue
       const x=r.x+r.dx-eye.x,z=r.z+r.dz-eye.z,away=Math.hypot(x,r.up,z),got=strengthOf(r,away)
-      if(got>most&&t-r.burst<r.burn*.5){most=got;best=r}
+      // Rather another colour than the same one again.
+      const wins=got*(r.salt===this.chosen?.salt?.3:1)
+      if(wins>first&&t-r.burst<r.burn*.35){first=wins;most=got;best=r}
       const share=now*Math.min(1,got)*.5+now*r.size*r.size/(away+500)**2*.6
       SALTS[r.salt].forEach((c,i)=>{wanted[1+i]+=c*share})
       if(now>.02&&away<4000)strongest.push({r,y:height(r.x,r.z)+r.up,now,got:now*r.size/(away+120)})
@@ -80,7 +86,9 @@ export class Firelight {
     const {chosen}=this,away=chosen&&Math.hypot(chosen.x+chosen.dx-eye.x,chosen.up,chosen.z+chosen.dz-eye.z)
     const own=chosen?shining(chosen,t):0,mine=chosen?strengthOf(chosen,away!):0,next=best&&best!==chosen&&most>mine*(own<.3?.4:2.5)
     wanted[0]=next?0:mine*own
-    if(next&&swell.now[0]<.06){this.chosen=best;wanted[0]=most*shining(best!,t)}
+    // Between two of them the street is dark for a moment.
+    this.rest=swell.now[0]<.06?this.rest+dt:0
+    if(next&&this.rest>DARK){this.chosen=best;wanted[0]=most*shining(best!,t)}
     swell.step(wanted,clamp(dt,0,.1),calm)
     this.share=asked?swell.now[4]/asked:0
   }

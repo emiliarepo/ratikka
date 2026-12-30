@@ -262,7 +262,7 @@ export class Plan {
         const roll=random(own)
         roll()
         const calibre=mix(50,70,roll()),up=mix(72,118,(calibre-50)/20*.6+roll()*.4)
-        add(made({id:own,at,x:place[0]+n%5*.4,z:place[1]},pick(LOWER,roll()),calibre,n%2?other:salt,pick(LIT,roll()),up,mix(50,90,(calibre-50)/20),roll()*.1,roll()*Math.PI*2,.86*Math.sqrt(2*up/9.81),roll()))
+        add(made({id:own,at,x:place[0]+n%5*.4,z:place[1]},pick(LOWER,roll()),calibre,n%3?n%3>1?other:salt:pick(LIT,roll()),pick(LIT,roll()),up,mix(50,90,(calibre-50)/20),roll()*.1,roll()*Math.PI*2,.86*Math.sqrt(2*up/9.81),roll()))
       }
     }
   }
