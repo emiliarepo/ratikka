@@ -27,16 +27,30 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
   if(pillars)dots.mesh.add(pillars.mesh)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
-  /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
-  function* around(x:number,z:number,reach:number):Generator<readonly [lamp:Lamp,far:boolean]>{
-    for(let k=Math.floor((z-reach)/TILE);k<=(z+reach)/TILE;k++)for(let i=Math.floor((x-reach)/TILE);i<=(x+reach)/TILE;i++){
+  /** Visit all street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
+  function eachAround(x:number,z:number,reach:number,visit:(lamp:Lamp,far:boolean)=>void){
+    const k0=Math.floor((z-reach)/TILE),k1=(z+reach)/TILE
+    const i0=Math.floor((x-reach)/TILE),i1=(x+reach)/TILE
+    for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){
       const key=i+'_'+k,row=city.active.get(key)
       if(row?.lights)seen.set(key,row.lights)
-      for(const lamp of city.places?.(key)??seen.get(key)??[])yield [lamp,!row||(row.level??0)>1]
+      const list=city.places?.(key)??seen.get(key)
+      if(!list)continue
+      const isFar=!row||(row.level??0)>1
+      for(let n=0;n<list.length;n++)visit(list[n],isFar)
     }
     // The heads on the poles of the wires are drawn this far.
-    for(const lamp of city.poles??[])yield [lamp,Math.hypot(lamp[0]-x,lamp[2]-z)>550]
-    for(const lamp of [...city.rata?.lamps??[],...city.square.flatMap(({lamps})=>lamps??[])])yield [lamp,false]
+    const poles=city.poles
+    if(poles)for(let n=0;n<poles.length;n++){
+      const lamp=poles[n],dx=lamp[0]-x,dz=lamp[2]-z
+      visit(lamp,dx*dx+dz*dz>550*550)
+    }
+    const rata=city.rata?.lamps
+    if(rata)for(let n=0;n<rata.length;n++)visit(rata[n],false)
+    for(let s=0;s<city.square.length;s++){
+      const list=city.square[s].lamps
+      if(list)for(let n=0;n<list.length;n++)visit(list[n],false)
+    }
   }
   /** Draws its lamps again when the eye has gone `apart` metres or the city has changed. */
   function sheet(map:LampMap,apart:number){
@@ -50,10 +64,13 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
         drawn=changed
         since=0
         map.begin(x,z)
-        left=Array.from(around(x,z,map.half),([lamp])=>lamp)
+        left=[]
+        eachAround(x,z,map.half,lamp=>left!.push(lamp))
       }
       // A few in each frame, so that a ride never waits for them. After a jump all at once.
-      for(const lamp of left.splice(jumped?0:-EACH))map.add(lamp,tint)
+      const from=jumped?0:Math.max(0,left.length-EACH)
+      for(let i=from;i<left.length;i++)map.add(left[i],tint)
+      left.length=from
       if(left.length)return
       left=undefined
       map.end()
@@ -61,6 +78,7 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
     }
   }
   const near=sheet(far.near,far.near.half*.075),wide=sheet(far.wide,200)
+  const sight2=sight*sight,across2=ACROSS*ACROSS,towers2=TOWERS*TOWERS
   let dotted=-1,x0=0,z0=0,all=false,iced=false
   return {dots:dots.mesh,
     /** Call it in every frame. `night` is 0 by day and under ground. A look `over` the city shows a dot for every lamp, as the posts are too thin. */
@@ -87,16 +105,20 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       dotted=changed;x0=x;z0=z;all=!!over
       dots.begin()
       sea?.begin()
-      for(const [lamp,alone] of around(x,z,sight)){
-        const away=Math.hypot(lamp[0]-x,lamp[2]-z)
-        if((alone||all)&&away<sight)dots.add(lamp)
-        if(away<ACROSS)sea?.add(lamp,eye)
-      }
+      eachAround(x,z,sight,(lamp,alone)=>{
+        const dx=lamp[0]-x,dz=lamp[2]-z,d2=dx*dx+dz*dz
+        if((alone||all)&&d2<sight2)dots.add(lamp)
+        if(d2<across2)sea?.add(lamp,eye)
+      })
       dots.end()
       sea?.end()
       if(!pillars||!icy)return
       pillars.begin()
-      for(const [[lx,y,lz,,watt,r,g,b]] of around(x0,z0,TOWERS))if(Math.hypot(lx-x0,lz-z0)<TOWERS)pillars.add(lx,y,lz,watt,r*tint[0],g*tint[1],b*tint[2])
+      const tr=tint[0],tg=tint[1],tb=tint[2]
+      eachAround(x0,z0,TOWERS,lamp=>{
+        const dx=lamp[0]-x0,dz=lamp[2]-z0
+        if(dx*dx+dz*dz<towers2)pillars.add(lamp[0],lamp[1],lamp[2],lamp[4],lamp[5]*tr,lamp[6]*tg,lamp[7]*tb)
+      })
       pillars.end()
     },
     off(){far.level.value=0;dots.mesh.visible=false},

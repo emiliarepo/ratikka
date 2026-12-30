@@ -2,6 +2,7 @@ import {burning} from '../../render/lit-windows.js'
 import {lowSkyline} from '../buildings/heights.js'
 import type {SkylineCell,SkylineSquares} from './skyline-squares.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
+import {upright} from '../buildings/upright.js'
 import {openingMap} from '../buildings/solid/openings.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
@@ -13,7 +14,7 @@ import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min
 import {SQUARE} from './far-ground.js'
 import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
-import {bytes,renderTriangles,SIZE} from './spatial.js'
+import {bytes,cutRows,renderTriangles,SIZE} from './spatial.js'
 import {packSurface} from '../../render/packed.js'
 import {dress,neighbours,outlines,type Row,type Finish} from '../buildings/residential/dress.js'
 import type {RegisterFacts} from '../buildings/residential/typology.js'
@@ -284,7 +285,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       }
       if(raw){
         const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
-        const tri=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const survey=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const tri=repair?survey:upright(survey,cutRows(cuts),pairs(ring),row.x,row.z)
         const patch=repair||cuts==null?undefined:renderTriangles(tri,cuts,row.x,row.z)
         const src=patch?.renderTri??tri
         // The skyline base includes a 1.8 m foundation skirt. Use the

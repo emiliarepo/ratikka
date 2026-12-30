@@ -1,0 +1,135 @@
+import {ClampToEdgeWrapping,Data3DTexture,DataUtils,HalfFloatType,LinearFilter,RGBAFormat,Vector3,Vector4,type Object3D} from 'three'
+import {Fn,If,abs,dot,exp,faceDirection,float,max,min,mix,modelWorldMatrix,normalWorldGeometry,normalize,pow,select,sign,smoothstep,step,texture3D,uniform,vec2,vec3,vec4} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import type {Work} from '../../core/works.js'
+import {initialLevel} from '../../render/levels.js'
+import {openSky} from '../../render/gpu/lit.js'
+import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {ACROSS,CELL,UP,corner,gather,slices,type Hall} from './gather.js'
+import {place,sight} from './glass.js'
+import {LAMPS,clearance,leaving,paneAt} from './sunlight.js'
+import {pixel} from './wear.js'
+
+type F=Node<'float'>
+type V3=Node<'vec3'>
+const one=float(1)
+
+/** Room for the grids of so many slices of car bodies, one behind the other. */
+const DEEP=128,WIDE=ACROSS*6
+let map:Data3DTexture|undefined,used=0
+const known=new Map<string,Vector4>(),none=new Vector4(-1,0,0,0)
+/** All the grids. Materials that stand still have to watch it. */
+export const sheet=()=>{
+  if(map)return map
+  map=new Data3DTexture(new Uint16Array(initialLevel.passes===3?WIDE*UP*DEEP*4:4),...(initialLevel.passes===3?[WIDE,UP,DEEP] as const:[1,1,1] as const))
+  Object.assign(map,{format:RGBAFormat,type:HalfFloatType,minFilter:LinearFilter,magFilter:LinearFilter,wrapS:ClampToEdgeWrapping,wrapT:ClampToEdgeWrapping,wrapR:ClampToEdgeWrapping,needsUpdate:true})
+  return map
+}
+/** Whether the daylight of a room is followed through it, or only guessed from the height. */
+export const follows=()=>initialLevel.passes===3
+/** Work out how the day lights this body, once for all bodies like it. */
+export function* dayIn(body:Object3D,hall:Hall):Work{
+  if(!follows())return
+  const key=JSON.stringify(hall),own=known.get(key)
+  if(own){body.userData.daylit=own;return}
+  const deep=slices(hall),light=yield* gather(hall)
+  // Another car may have worked it out meanwhile.
+  const twin=known.get(key)
+  if(twin){body.userData.daylit=twin;return}
+  if(used+deep>DEEP)throw Error('No room for the daylight of another car')
+  const {image}=sheet(),cells=image.data as unknown as Uint16Array
+  for(let k=0;k<deep;k++)for(let j=0;j<UP;j++)for(let i=0;i<ACROSS;i++)for(let d=0;d<6;d++){
+    const from=((k*UP+j)*ACROSS+i)*18+d*3,to=(((used+k)*UP+j)*WIDE+d*ACROSS+i)*4
+    for(let c=0;c<3;c++)cells[to+c]=DataUtils.toHalfFloat(light[from+c])
+  }
+  sheet().needsUpdate=true
+  const plan=new Vector4(used,hall.from,deep,hall.to)
+  used+=deep
+  known.set(key,plan)
+  body.userData.daylit=plan
+}
+const planOf=(o:Object3D|null|undefined):Vector4=>{
+  for(;o;o=o.parent)if(o.userData.daylit instanceof Vector4)return o.userData.daylit
+  return none
+}
+/** Where the grid of this body begins, the end of the room that it starts from, how many slices it has, and the other end. */
+const plan=uniform(none,'vec4').onObjectUpdate(({object})=>planOf(object))
+/** 1 where the daylight of the room is known. */
+export const followed=step(0,plan.x)
+
+/** The share of the open sky that reaches a face at `p` that looks along `n`, with the colours of all that it was thrown back by. */
+export const reaching=(p:V3,n:V3)=>{
+  const q=p.add(n.mul(CELL*.55)).sub(vec3(corner[0],corner[1],plan.y.sub(CELL))).div(CELL).toVar()
+  const at=vec3(q.x.clamp(.5,ACROSS-.5),q.y.div(UP),q.z.clamp(.5,plan.z.sub(.5)).add(plan.x).div(DEEP)).toVar(),share=n.mul(n).toVar()
+  const face=(way:number,towards:F)=>(texture3D(sheet(),vec3(at.x.add(select(towards.greaterThan(0),way,way+1).mul(ACROSS)).div(WIDE),at.yz),float(0)) as unknown as Node<'vec4'>).rgb
+  return face(0,n.x).mul(share.x).add(face(2,n.y).mul(share.y)).add(face(4,n.z).mul(share.z))
+}
+
+const grey=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
+/** The day outside of the windows. The eye of a rider is used to the room, so the room is brighter than a camera set for the street has it. */
+const GAIN=3.7
+const outdoors=vec3(tones.horizon).mul(.6).add(vec3(tones.skyMid).mul(.4)).toVar()
+/** The sky without most of its blue, which streets and walls take out of it. */
+export const day=mix(vec3(grey(outdoors)),outdoors,.35).mul(openSky).mul(windowSun.mul(.12).add(1)).toVar()
+
+/** Of the car body, and turned to the side that shows. */
+export const facing=normalize(vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.mul(faceDirection)).toVar()
+/** The light of the day on this face, for its colour to throw back. */
+export const daylit=()=>reaching(place,facing).mul(day).mul(GAIN)
+
+/** Two slim lamps and the warmer lines of light beside them, as X and half the width. */
+export const WHITE=[.565,.029] as const,WARM=[.462,.009] as const
+const LAMPS_AT=2.65,CEILING=2.69,FLOOR=.36,HALF=1.12
+const PANEL=vec3(.6,.62,.62)
+/** What the lamps give the panels after dark. */
+const EVENING=vec3(.62,.52,.37)
+/** Even light on the walls that a mirror shows. `dark` is how dark it is outside, from 0 to 1. */
+const around=(p:V3,n:V3,dark:F)=>reaching(p,n).mul(day).mul(GAIN).add(EVENING.mul(dark))
+/** The displays at both ends of a body, half as wide as they are, their lower and upper edge, and how far they hang before its end. */
+const BOARD=[.465,2.344,2.535,.098] as const
+/** What a display shows at a place across it and up it, from 0 to 1. */
+export type Shown=(u:F,v:F)=>V3
+/** What a ray from `p` meets in the room: panes with the day behind them, lamps, panels and the floor. `rough` is how far a point of it spreads for each metre. */
+export const roomSeen=(p:V3,towards:V3,rough:F|number,dark:F=float(0),shown?:Shown)=>Fn(()=>{
+  const way=towards.add(step(vec3(0),towards).mul(2).sub(1).mul(1e-4)).toVar()
+  const side=float(HALF).sub(p.x.mul(sign(way.x))).div(abs(way.x)).max(0).toVar()
+  const end=select(way.y.greaterThan(0),float(CEILING),float(FLOOR)).sub(p.y).div(way.y).max(0).toVar(),far=min(min(side,end),9).toVar()
+  const at=p.add(way.mul(far)).toVar(),soft=far.mul(rough).add(pixel).add(.004).toVar(),out=vec3(0).toVar()
+  If(side.lessThanEqual(end),()=>{
+    const inner=vec3(sign(way.x).negate(),0,0),panel=PANEL.mul(around(at,inner,dark))
+    const leaves=leaving(p,way,float(HALF)).toVar(),open=smoothstep(soft.negate(),soft,clearance(leaves,paneAt(leaves,way)))
+    // The street below the edge of the sky is darker than the sky.
+    const street=day.mul(mix(.55,1.15,smoothstep(-.12,.3,way.y)))
+    out.assign(mix(panel,street,open))
+  }).ElseIf(way.y.greaterThan(0),()=>{
+    const aside=abs(at.x),strip=([x,half]:readonly [number,number])=>smoothstep(soft.negate(),soft,float(half).sub(abs(aside.sub(x)))).mul(min(1,float(half).div(soft)))
+    const ceiling=vec3(.72).mul(around(at,vec3(0,-1,0),dark))
+    out.assign(ceiling.add(vec3(2.4,2.05,1.6).mul(strip(WHITE))).add(vec3(2.6,1.8,1).mul(strip(WARM))))
+  }).Else(()=>{out.assign(vec3(.03).mul(around(at,vec3(0,1,0),dark)))})
+  if(shown){
+    const end=select(way.z.greaterThan(0),plan.w.sub(BOARD[3]),plan.y.add(BOARD[3])).sub(p.z).div(way.z).toVar(),q=p.add(way.mul(end)).toVar()
+    If(end.greaterThan(0).and(end.lessThan(far.add(.05))).and(abs(q.x).lessThan(BOARD[0])).and(q.y.greaterThan(BOARD[1])).and(q.y.lessThan(BOARD[2])),()=>{
+      out.assign(shown(q.x.mul(sign(way.z)).div(-2*BOARD[0]).add(.5),q.y.sub(BOARD[1]).div(BOARD[2]-BOARD[1])))
+    })
+  }
+  return out
+})()
+/** The room as this face mirrors it. */
+export const mirrored=(rough:F|number,dark?:F,shown?:Shown)=>{
+  const view=normalize(sight)
+  return roomSeen(place.add(facing.mul(.004)),view.sub(facing.mul(dot(view,facing).mul(2))),rough,dark,shown)
+}
+/** The share that a smooth face mirrors, which grows as the eye looks along it. */
+export const glancing=(straight:number,along=1)=>pow(one.sub(abs(dot(normalize(sight),facing))).clamp(0,1),4).mul(along-straight).add(straight)
+
+/** What the lamps add by day, when they are weaker than the windows: a glow on the ceiling between them, and a little on all that looks up. */
+export const lampsByDay=()=>{
+  const {x,y}=place,aside=abs(x),up=facing.y
+  const above=smoothstep(2.6,2.66,y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(WARM[0])).mul(-10))
+  const from=vec2(aside.sub(WHITE[0]),y.sub(LAMPS_AT)).toVar(),below=max(0,up).mul(.1).div(dot(from,from).add(.55))
+  return vec3(1,.76,.45).mul(above).mul(beside).mul(.5).add(LAMPS.mul(below))
+}
+/** How far the light of the day rules the room, from 0 to 1. */
+export const ruling=(daylight:F)=>smoothstep(.2,.75,daylight).mul(followed).mul(openSky)
+/** The light on a print in the room. */
+export const chartLight=(daylight:F)=>mix(EVENING.mul(1.25),daylit().add(lampsByDay()),ruling(daylight)).mul(.86)
