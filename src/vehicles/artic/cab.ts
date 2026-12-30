@@ -6,6 +6,8 @@ import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wip
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
 import { CLEAR } from '../saloon/glass.js';
+import { follows } from '../saloon/daylit.js';
+import { cabWall } from './fittings.js';
 import type { VehicleState } from './index.js';
 import { sign, type AtlasRegion } from './finishes.js';
 import type { Batch, Finish } from './geometry.js';
@@ -224,7 +226,8 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   const open = modelled(), lintel = open ? 2.55 : 2.35;
   room(dark, 0, (lintel + 2.63) / 2, tip + 1.69, 2.3, 2.63 - lintel, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) room(dark, x, (1.32 + lintel + 0.03) / 2, tip + 1.69, open ? 0.045 : 0.062, lintel + 0.03 - 1.32, 0.08);
-  room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
+  if (open && follows() && !classic) cabWall(inside, tip + 1.745, CLEAR);
+  else room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
 }
 
 const arm = 0.483;

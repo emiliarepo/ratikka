@@ -1,6 +1,6 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {ceiling,heater,moulded,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
+import {ceiling,heater,moulded,moulding,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -15,7 +15,8 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
-import {places} from './seat.js'
+import {daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet} from '../saloon/daylit.js'
+import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -36,6 +37,7 @@ const GLOW=3
 export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
 export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
+const outdoorsNow=ownNumber<TramMaterial>(m=>m.coat.outdoors.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
 const one=float(1),surface=varying(attribute<'float'>('surfaceId','float'))
@@ -106,8 +108,21 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
   }
   if(!modelled()||stable)street()
   else If(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)).lessThan(.001),()=>{
-    sum.assign(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)))
-    diffuseColor.a.assign(.08)
+    const clear=vec4(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)),.08)
+    if(follows()){
+      // From the saloon the wall of the cab is black glass, which mirrors the room and shows the driver as a dark shape. From the street it stays clear.
+      const dark=one.sub(ruling(daylight)).toVar(),way=reflect(normalize(sight),normalFacing).toVar()
+      const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
+      // Its frame, the band above the door and the posts beside it are black right through.
+      const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),frame=max(max(step(2.27,place.y),step(1.0,aside)),post)
+      const share=glancing(.12,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
+      const own=mix(inside,clear,outdoorsNow).toVar()
+      sum.assign(own.xyz)
+      diffuseColor.a.assign(own.w)
+    }else{
+      sum.assign(clear.xyz)
+      diffuseColor.a.assign(clear.w)
+    }
   }).Else(street)
 })
 const liveGlass=glass(false),stableGlass=glass(true)
@@ -168,6 +183,65 @@ const coachLight=Fn(()=>{
   const night=modelled()?mix(1.09,LIT,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
   return vec3(.6,.79,1).mul(sky).add(LAMPS.mul(tube).mul(night))
 })
+/** The leather of the seats: its grain and creases, its seams, and the stitches beside them. */
+const hide=Fn(()=>{
+  const p=place,aside=abs(p.x).toVar(),inner=abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))).toVar(),near=select(inner,aside.sub(row.x),aside.sub(row.y)).toVar()
+  const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),half=select(inner,places[0][1],places[1][1])
+  const back=near.div(one.sub(p.y.sub(TAPER.from).div(TAPER.to-TAPER.from).clamp(0,1).mul(TAPER.by)))
+  // One more seam runs across the back below the shoulders.
+  const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
+    rim(vec2(near,p.y.sub(headrest.y)),vec2(.15,headrest.along),headrest.corner),min(rim(vec2(back,p.y.sub(1.1025)),vec2(half,.3025),.07),abs(p.y.sub(1.285).add(near.mul(near).mul(.7))).add(SEAM))))
+  // It is new and smooth, with a grain that only shows from close by.
+  return mix(1,leather(sewn,pixel,.012),.35).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
+})
+/** The displays, as smooth panels mirror them. */
+const board=(u:Node<'float'>,v:Node<'float'>)=>(atlas.sample(vec2(u,v.mul(.25))) as unknown as {level(l:Node<'float'>):Node<'vec4'>}).level(float(2)).rgb.mul(1.6)
+/** Until the walls and the ceiling are lit by what comes in, their cove is painted darker towards the panes. */
+const COVE=[[.669,.63],[.696,1.14],[.738,1.1],[.819,.94],[1.019,.79],[1.119,.45]] as const
+const coved=()=>{
+  const x=abs(place.x)
+  let tone:Node<'float'>=float(COVE[0][1])
+  for(let i=1;i<COVE.length;i++)tone=mix(tone,COVE[i][1],x.sub(COVE[i-1][0]).div(COVE[i][0]-COVE[i-1][0]).clamp(0,1))
+  return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed))
+}
+const WORN=vec3(.58,.71,1.5)
+/** The same leather under the lamps, which are warmer and nearer than the windows. */
+const EVENING_WORN=vec3(.46,.6,1.6)
+/** The panels below the windows are a darker grey than those above. */
+const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
+/** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
+const byDay=(floor:Node<'float'>)=>Fn(()=>{
+  const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
+  If(surface.lessThan(2.5),()=>{
+    tone.assign(hide())
+    worn.assign(WORN)
+    shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone))
+  }).ElseIf(surface.lessThan(3.5),()=>{
+    tone.assign(moulding.sub(1).mul(.08).add(1))
+    shine.assign(mirrored(.22).mul(glancing(.04,.5)))
+  }).ElseIf(surface.lessThan(4.5),()=>{
+    // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
+    matt.assign(.24)
+    shine.assign(mirrored(.11).mul(rgb).mul(brushing).mul(vec3(1,.96,.9)))
+  }).Else(()=>{
+    const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
+    If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
+    // Between its lamps the ceiling is a light grey, so that their edges show.
+    tone.assign(side.mul(mix(1,.6,smooth)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(shady(floor)))
+    // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
+    shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
+    If(floor.greaterThan(.5),()=>{
+      const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
+      // The rubber of the aisle has ribs along the car.
+      const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
+      rubber.mulAssign(mix(1,mix(.72,rib.mul(.9).add(.27),near),aisle))
+      tone.assign(rubber.mul(.75))
+      shine.assign(mirrored(.16).mul(glancing(.04,.9)).mul(rubber))
+    })
+  })
+  const shown=rgb.mul(tone).mul(worn).toVar(),beams=shown.mul(sunBeam).toVar()
+  return shown.mul(light).mul(matt).add(shine).add(beams.div(beams.mul(.3).add(1)))
+})()
 /** The share of even light that is left between the lamps at night. */
 const EVEN=.38
 const saloon=seen((sum,light)=>{
@@ -306,6 +380,12 @@ const saloon=seen((sum,light)=>{
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
       sum.addAssign(shown.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })
+    if(follows()){
+      sum.mulAssign(coved())
+      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),EVENING_WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor).mul(smoothstep(2.4,2.5,p.y).mul(-.3).add(1)),followed))})
+      const bright=ruling(daylight).toVar()
+      If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
+    }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
@@ -379,5 +459,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight,outdoors,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight,outdoors)}
+  return {paint:steady(paint,atlas,daylight,outdoors,...initialLevel.compact?[]:[streetSun.edition],...follows()?[sheet()]:[]),glass:steady(glass,atlas,daylight,outdoors)}
 }

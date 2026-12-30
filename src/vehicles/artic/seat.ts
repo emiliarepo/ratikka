@@ -49,12 +49,20 @@ function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[],
   } : undefined);
 }
 
+/** The headrest of a seat: its middle, half its height and its round corners. On Ultra it stands clear of the back on two stems. */
+export const headrest = sharp ? { y: 1.552, along: 0.077, corner: 0.074, stem: 1.512 } : { y: 1.535, along: 0.1, corner: 0.084, stem: 1.47 };
+/** So much thinner are the pads on Ultra, in metres. */
+const thin = sharp ? 0.028 : 0;
 /** The seats by the aisle and by the window: how far their middle is from that of the car, and half their width. */
 export const places = [[0.495, 0.187], [0.904, 0.16]] as const;
 const shell = 0xa7aeb0;
-const back = 1.1025, top = 1.535, bends = sharp ? 5 : fine ? 3 : 1;
+const back = 1.1025, top = headrest.y, bends = sharp ? 5 : fine ? 3 : 1;
 /** How far behind the middle of its row the back of a seat is. */
-const lean = (y: number) => 0.197 + 0.095 * (y - 0.85);
+const lean = (y: number) => 0.197 - thin + 0.095 * (y - 0.85);
+
+/** How much narrower the back of a seat is at a height, as a share of its width at the cushion. */
+export const TAPER = { from: 0.95, to: 1.4, by: sharp ? 0.17 : 0 } as const;
+const narrow = (y: number) => 1 - TAPER.by * Math.max(0, Math.min(1, (y - TAPER.from) / (TAPER.to - TAPER.from)));
 
 /** One seat in leather cloth with a round edge, a moulded shell behind it and an almost oval headrest. */
 export function seat(b: Batch, color: number, side: number, [middle, half]: typeof places[number], z: number, facing: number) {
@@ -62,22 +70,22 @@ export function seat(b: Batch, color: number, side: number, [middle, half]: type
   const wrap = (u: number) => 0.026 * (u / half) ** 2;
   // Points run anticlockwise as seen from the side that shows.
   const front = (y: number, thicker: (y: number) => number) => (u: number, v: number, w: number): Vector3Tuple =>
-    [x - facing * u, y + v, z + facing * (lean(y + v) - w * thicker(y + v) - wrap(u))];
+    [x - facing * u * narrow(y + v), y + v, z + facing * (lean(y + v) - w * thicker(y + v) - wrap(u))];
   surface(5);
-  pad(b, shell, { across: half + 0.011, along: 0.334, corner: 0.082, thick: 0.058, bends }, moulded, (u, v, w) =>
-    [x + facing * u, 1.085 + v, z + facing * (lean(1.085 + v) - 0.02 + w - wrap(u))]);
-  pad(b, shell, { across: 0.144, along: 0.093, corner: 0.078, thick: 0.03 }, moulded, (u, v, w) =>
+  pad(b, shell, { across: half + 0.011, along: 0.334, corner: 0.082, thick: 0.058 - thin, bends }, moulded, (u, v, w) =>
+    [x + facing * u * narrow(1.085 + v), 1.085 + v, z + facing * (lean(1.085 + v) - 0.02 + w - wrap(u))]);
+  pad(b, shell, { across: 0.144, along: sharp ? 0.07 : 0.093, corner: sharp ? 0.068 : 0.078, thick: 0.03 }, moulded, (u, v, w) =>
     [x + facing * u, top + v, z + facing * (0.288 + w)]);
   surface(2);
   // The back swells towards the small of the back.
-  pad(b, color, { across: half, along: 0.3025, corner: 0.07, thick: 0.082, bends }, padded,
+  pad(b, color, { across: half, along: 0.3025, corner: 0.07, thick: 0.082 - thin, bends }, padded,
     front(back, (y) => 1 + 0.27 * Math.exp(-(((y - 0.985) / 0.13) ** 2))));
-  pad(b, color, { across: 0.15, along: 0.1, corner: 0.084, thick: 0.1 }, padded, (u, v, w) =>
+  pad(b, color, { across: 0.15, along: headrest.along, corner: headrest.corner, thick: 0.1 - 1.3 * thin }, padded, (u, v, w) =>
     [x - facing * u, top + v, z + facing * (0.3 - w - 0.5 * u * u)]);
   // The cushion rolls down in front of the knees.
-  pad(b, color, { across: half, along: 0.197, corner: 0.056, thick: 0.107 }, padded, (u, v, w) =>
-    [x - facing * u, 0.757 + w * (1 - 0.16 * Math.max(0, (-0.1 - v) / 0.097) ** 2), z + facing * (v - 0.047)]);
+  pad(b, color, { across: half, along: 0.197, corner: 0.056, thick: 0.107 - thin }, padded, (u, v, w) =>
+    [x - facing * u, 0.757 + thin + w * (1 - 0.16 * Math.max(0, (-0.1 - v) / 0.097) ** 2), z + facing * (v - 0.047)]);
   surface(4);
   for (const u of [-0.061, 0.061])
-    rod(0xb3c2ca, [x + u, 1.391, z + facing * 0.246], [x + u, 1.47, z + facing * 0.262], 0.011, 'paint', 5);
+    rod(0xb3c2ca, [x + u, 1.391, z + facing * 0.246], [x + u, headrest.stem, z + facing * 0.262], 0.011, 'paint', 5);
 }
