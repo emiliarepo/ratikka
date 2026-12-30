@@ -125,7 +125,7 @@ function createFinish(){
       const score=seen.sample(vec2(x.mul(.42),s.mul(2.7)).div(128)).r
       // Wheels keep a line of the head bright, 1 to 2 cm wide with a ragged edge. Beside it the steel is dull, and rust starts at the edges.
       // Where hardly a tram comes, the whole head is brown.
-      const use=place.b.add(1.4).mul(2.5).clamp().toVar(),ragged=rust.sub(.5).mul(5),kept=initialLevel.compact?null:smoothstep(.1,.3,use).toVar()
+      const use=place.b.add(1.4).mul(2.5).clamp().toVar(),ragged=rust.sub(.5).mul(5).add(initialLevel.compact?0:grit.sub(.5).mul(2.5)),kept=initialLevel.compact?null:smoothstep(.1,.3,use).toVar()
       const band=(kept?strip(ragged.sub(use.mul(6)).add(526),ragged.mul(.6).add(use.mul(10)).add(532)).mul(kept)
         :strip(ragged.sub(use.mul(5)).add(519),ragged.mul(.6).add(use.mul(8)).add(540))).toVar()
       const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
@@ -174,14 +174,15 @@ function createFinish(){
       part(ink(INK.rim),strip(506,510).mul(detail))
       part(ink(INK.foot),strip(559,563).mul(detail))
       colour.mulAssign(one.sub(wet.mul(float(initialLevel.compact?.28:.52).sub(band.mul(initialLevel.compact?.22:0)))))
-      // Snow stays beside the head, broken where shoes and sand reach it.
-      colour.assign(mix(colour,vec3(.5,.53,.57),snowCover.mul(contact.add(seal)).mul(smoothstep(.16,.62,rust).mul(.86))))
+      // Snow stays beside the head, broken where shoes and sand reach it. An even strip of it would look like steel.
+      colour.assign(mix(colour,vec3(.5,.53,.57),snowCover.mul(contact.add(seal)).mul(kept?smoothstep(.56,.74,rust).mul(.7):smoothstep(.16,.62,rust).mul(.86))))
       // Even at a grazing angle the running face catches a ribbon of
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
+      const scuffed=smoothstep(.2,.7,score.mul(.5).add(rust.mul(.3)).add(grit.mul(.2))).mul(.4).add(.22)
       const line=strip(ragged.mul(.5).add(526),ragged.mul(.4).add(536))
-      if(clean&&kept)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)).add(beside.mul(.1)),line.mul(clean),wet).mul(mix(.45,1,use)).mul(kept))
+      if(clean&&kept)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)).mul(scuffed).add(beside.mul(.06)),line.mul(clean),wet).mul(mix(.45,1,use)).mul(kept))
       if(initialLevel.passes===3)If(wet.greaterThan(.3),()=>{
         // Rain breaks the shine of the head. It fills the groove, runs along it, and only here and there catches the sky.
         const flow=seen.sample(vec2(x.mul(.11).add(rust.mul(3)),s.mul(1.3).sub(rainClock.mul(.62))).div(128)).r.toVar(),glint=smoothstep(.5,.78,flow).mul(.3).add(.05)
