@@ -37,6 +37,24 @@ test('a few stop, lift their heads and walk on, in the same order at 15 and 60 H
   for(const [id,t] of slow)assert.ok(Math.abs((fast.get(id)??0)-t)<=1/15+.001)
 })
 
+for(const hz of [15,60])test(`at ${hz} Hz companions settle beside a sky watcher instead of shuffling into line`,()=>{
+  const walkers=createWalkers({version:1,loops},ground,{},{platforms:[]})
+  const stopped=new Set<number>()
+  for(let i=0;i<5*hz;i++){
+    const clock=86400+i/hz,people=walkers.update({clock,focus,midnight,season:'winter',weather:'clear',limit:80})
+    for(const p of people){
+      if(!p.sky||p.leader===undefined||clock-p.sky.from<1.6)continue
+      const other=people.find(q=>q.id===p.leader)
+      if(other?.pose!=='stand')continue
+      assert.equal(p.pose,'stand')
+      assert.ok(Math.hypot(p.x-other.x,p.z-other.z)>.6)
+      stopped.add(p.id)
+    }
+  }
+  walkers.dispose()
+  assert.ok(stopped.size>=2)
+})
+
 test('no extra stop on a crossing, a road, the rails or beside open tram doors',()=>{
   const length=160,points=Array.from({length:length+1},(_,x):[number,number,number]=>[x-80,0,0])
   const route=new Route('4-0',{length,first:0,last:length,points,speed:points.map(()=>20),stops:[]})
