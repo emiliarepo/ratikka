@@ -6,7 +6,6 @@ import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
-import {viewing} from '../../../render/rainlight/around.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {lift} from './lift.js'
@@ -282,10 +281,7 @@ export class WireRibbons extends Batch {
   }
   finish(name:string){
     const mesh=batchMesh(this,ribbon??=wireMaterial(),name)
-    if(!mesh)return mesh
-    mesh.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))
-    // A mirror looks for the street in the views around the eye. A wire with a distance in there would stop it like a wall.
-    if(initialLevel.passes===3)mesh.onBeforeRender=(_renderer,_scene,_camera,_geometry,material)=>{material.depthWrite=!viewing.value}
+    mesh?.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))
     return mesh
   }
 }
