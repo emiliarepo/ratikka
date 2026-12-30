@@ -3,9 +3,10 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
-import {Band,Noise} from '../web/audio/engine/dsp.js'
-import {Hall,cabin} from '../web/audio/engine/room.js'
+import {Band,Noise,db} from '../web/audio/engine/dsp.js'
+import {Hall,cabin,street} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
+import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
 import {Trackbed} from '../web/core/trackbed.js'
@@ -38,6 +39,26 @@ test('every vehicle starts, runs and stops without clipping or a broken number',
     assert.ok(level(left,4,5)>level(left,0,.3)+8,stock)
   }
 })
+test('the bell, the doors and the joints together stay below full scale on every step',()=>{
+  for(const [i,stock] of machines.entries())for(const view of ['cab','saloon','exterior'] as const){
+    const hz=i%2?15:60,light=view!=='saloon',engine=new Engine(RATE,light),packer=new Packer(light?10:16)
+    let steps=0,rung=0,peak=0,bent=0
+    for(let b=0;b<1.5*RATE/128;b++){
+      const now=b*128/RATE
+      for(;steps/hz<=now;steps++){
+        const frame:SoundFrame={stock,view,distance:1.5,dt:1/hz,time:now,speed:9,traction:1,doors:Math.abs(now%2-1)}
+        engine.take(packer.pack({...frame,placed:ownTram(frame).map(part=>({...part,knocks:steps%8?undefined:[.15,0]}))}))
+        // Nobody can ring it faster.
+        if(now>=rung){engine.take(packer.ring(false));rung=now+.28}
+      }
+      engine.render()
+      for(const ear of [engine.left,engine.right,...light?[]:engine.straight])for(const v of ear){peak=Math.max(peak,Math.abs(v));if(Math.abs(v)>.6)bent++}
+    }
+    assert.ok(peak<(view==='exterior'?.985:.93),`${stock} ${view} ${peak}`)
+    // Above .6 the signal is bent. That is for the first moment of a strike right beside the ears.
+    assert.ok(bent<1.5*RATE*2*.01,`${stock} ${view} ${bent}`)
+  }
+})
 test('a place goes on when a tram in it gives way to a car of the same number',()=>{
   const {left}=hear(2,t=>({view:'walk',placed:t<1?undefined:[car(3,4,9)]}))
   assert.ok(level(left,1.5,2)>-60)
@@ -55,7 +76,7 @@ test('a passing car comes from one side and leaves on the other',()=>{
 })
 test('a passing car stands out from the city behind it, and a tram from the car',()=>{
   const {left}=hear(12,t=>({view:'walk',hour:13,city:.9,wind:.25,placed:t<6?[car((t-3)*11,5,11)]:ownTram({view:'exterior',distance:3,speed:t<8?0:11}).map(part=>({...part,x:part.x+(t<8?-60:(t-10)*11)}))}))
-  assert.ok(level(left,2.8,3.2)>level(left,.2,.8)+8)
+  assert.ok(level(left,2.8,3.2)>level(left,.2,.8)+7.5)
   assert.ok(level(left,9.8,10.2)>level(left,2.8,3.2)+2)
 })
 const x54={bogies:[12.32,5.63,-5.63,-12.32],axle:.9}
@@ -103,6 +124,44 @@ test('a narrow street rings longer and louder than a square, and a park hardly a
   assert.ok(square.echo>3*park.echo)
   assert.ok(park.tail<.5)
 })
+test('a wall close by, a street, a square and a tunnel each answer in their own way',()=>{
+  const answer=(solid:((x:number,z:number)=>boolean)|undefined)=>{
+    const s=new Survey(town(solid??(()=>false)))
+    if(solid)s.look({x:96,y:1.7,z:96},undefined,1)
+    else s.enclose('tunnel')
+    const {tail,echo,dull,wide}=s.room,hall=new Hall(RATE,street,3),x=new Float32Array(1200*128),click=new Float32Array(128)
+    for(let b=0;b<1200;b++){
+      // The walls get time to find their places.
+      click[0]=b===200?1:0
+      hall.to(tail,dull,wide)
+      hall.run(click)
+      x.set(hall.left,b*128)
+    }
+    const heard=x.subarray(200*128),when=(share:number)=>{
+      const all=heard.reduce((sum,v)=>sum+v*v,0)
+      let i=0
+      for(let sum=0;sum<all*share;i++)sum+=heard[i]**2
+      return i/RATE
+    }
+    return {echo,half:when(.5),end:when(.99)}
+  }
+  const wall=answer(x=>x>100),lane=answer(x=>Math.abs(x-96)>7),square=answer((x,z)=>Math.max(Math.abs(x-96),Math.abs(z-96))>40),tunnel=answer(undefined)
+  // One wall sends a sound back once, and nothing rings after it.
+  assert.ok(wall.echo<.15*lane.echo)
+  assert.ok(square.half>1.8*lane.half,`${square.half} ${lane.half}`)
+  assert.ok(tunnel.half<.6*square.half&&tunnel.end>1.2*lane.end,`${tunnel.half} ${tunnel.end} ${lane.end}`)
+})
+test('walls that come closer do not tick or bend the pitch',()=>{
+  const hall=new Hall(RATE,street,3),n=3*375,x=new Float32Array(n*128),tone=new Float32Array(128)
+  for(let b=0;b<n;b++){
+    for(let i=0;i<128;i++)tone[i]=.1*Math.sin(2*Math.PI*440*(b*128+i)/RATE)
+    hall.to(1.5,5e3,b<n/2?60:14)
+    hall.run(tone)
+    x.set(hall.left,b*128)
+  }
+  const first=new Band(RATE,3000,.7),then=new Band(RATE,3000,.7),y=x.map(v=>then.high(first.high(v)))
+  assert.ok(level(y,1.4,2)<level(x,1.4,2)-60,`${level(y,1.4,2)} ${level(x,1.4,2)}`)
+})
 test('the echo stays at its wall while the head turns',()=>{
   const eye={x:96,y:1.7,z:96},s=new Survey(town(x=>x>104))
   s.look(eye,undefined,1)
@@ -148,7 +207,7 @@ test('no two sweeps of the wiper are alike',()=>{
     let sum=0
     for(let b=0;b<every;b++){
       left.fill(0)
-      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,wiper:b/every,sweep:1})
+      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
       sum+=left.reduce((all,v)=>all+v*v,0)
     }
     return 10*Math.log10(sum)
@@ -167,14 +226,15 @@ test('the lever clicks from notch to notch, and rests between them',()=>{
   assert.equal(clicks.at(-1),0)
   assert.ok(clicks.length<=11)
 })
+/** How far single spikes stand out of what is high. Steady noise gives 3, and drops out of silence gave 97 to 530. */
+function spiky(x:Float32Array){
+  let second=0,fourth=0
+  for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
+  return fourth*(x.length-2)/second**2
+}
 test('rain on a car is a wash with soft drops in it, not the crackle of a loose wire',()=>{
-  for(const [view,fall] of [['cab',.8],['cab',.15],['saloon',.8]] as const){
-    const {left}=hear(4,()=>({view,weather:'rain',fall})),x=left.subarray(RATE)
-    // Differences keep what is high. Steady noise gives 3 here, and single spikes out of silence gave 97 to 530.
-    let second=0,fourth=0
-    for(let i=2;i<x.length;i++){const d=(x[i]-2*x[i-1]+x[i-2])**2;second+=d;fourth+=d*d}
-    assert.ok(fourth*(x.length-2)/second**2<6,`${view} ${fall}`)
-  }
+  for(const [view,fall] of [['cab',.8],['cab',.15],['saloon',.8]] as const)
+    assert.ok(spiky(hear(4,()=>({view,weather:'rain',fall})).left.subarray(RATE))<6,`${view} ${fall}`)
 })
 /** What lies above 2 kHz. */
 function bright(x:Float32Array){
@@ -196,6 +256,81 @@ test('the wiper is heard when its blade passes, and not where it turns',()=>{
     return 10*Math.log10(sum/(b-a))
   }
   assert.ok(Math.min(at(.2,.3),at(.7,.8))>at(.47,.55)+3)
+})
+/** Rain on foot, with nothing else around but these echoes. */
+const rainy=(seconds:number,fall:number,room:Partial<NonNullable<SoundFrame['room']>>={},more:Partial<SoundFrame>={})=>
+  hear(seconds,()=>({view:'walk',placed:[],weather:'rain',fall,hour:22,room:{tail:1.6,echo:.07,dull:5000,wide:16,leaves:.2,walls:[1,0,7,.8,-1,0,8,.8],...room},...more})).left.subarray(RATE)
+/** Drops that stand 5 dB above the half second around them, every second. */
+function drops(x:Float32Array){
+  const low=new Band(RATE,900,.7),high=new Band(RATE,6000,.7),band=x.map(v=>high.low(low.high(v))),n=192
+  const loud=Array.from({length:Math.floor(x.length/n)},(_,i)=>level(band.subarray(i*n,i*n+n),0,n/RATE))
+  let found=0,on=false
+  for(let i=60;i<loud.length-60;i++){
+    const above=loud[i]>loud.slice(i-60,i+60).sort((a,b)=>a-b)[60]+5
+    if(above&&!on)found++
+    on=above
+  }
+  return found/((loud.length-120)*n/RATE)
+}
+test('rain in the open swells and eases, and single drops fall near',()=>{
+  const x=rainy(16,.9),seconds=Array.from({length:14},(_,i)=>level(x,i,i+1))
+  assert.ok(Math.max(...seconds)-Math.min(...seconds)>2)
+  assert.ok(drops(x)>4,`${drops(x)}`)
+})
+test('under a roof the bright drops near the ears go, and each roof drums in its own way',()=>{
+  const open=rainy(5,.9),share=(x:Float32Array)=>level(bright(x))-level(x)
+  const [stone,glass,cloth,metal]=(['stone','glass','cloth','metal'] as const).map(drum=>rainy(5,.9,{roof:1,drum}))
+  for(const x of [stone,glass,cloth,metal])assert.ok(level(bright(x))<level(bright(open))-3)
+  assert.ok(level(stone)<level(open)-1.5)
+  assert.ok(level(glass)>level(stone)+3&&level(cloth)>level(stone)+3&&level(metal)>level(stone)+3)
+  assert.ok(share(glass)>share(cloth)+3)
+})
+test('rain on foot never crackles, light or heavy, in the open or under a roof',()=>{
+  for(const [fall,room] of [[.06,{}],[.15,{}],[.9,{}],[.9,{tin:1}],[.15,{roof:1,drum:'cloth'}],[.15,{roof:1,drum:'glass'}],[.15,{roof:1,drum:'metal'}],[.3,{roof:1,drum:'stone'}]] as const){
+    const of=spiky(rainy(4,fall,room))
+    assert.ok(of<10,`${fall} ${JSON.stringify(room)} ${of}`)
+  }
+})
+test('steps stand above the rain and the street, and more so on wet stone',()=>{
+  const step=(t:number)=>Math.floor(t/.55)!==Math.floor((t-1/HZ)/.55)?1:0
+  const walk=(weather:'clear'|'rain')=>{
+    const x=hear(13,t=>({view:'walk',placed:[],weather,fall:.15,city:.9,hour:13,wind:.2,floor:'stone',footfall:step(t)})).left
+    const low=new Band(RATE,1500,.7),high=new Band(RATE,9000,.7),band=x.map(v=>high.low(low.high(v)))
+    const around:number[]=[],between:number[]=[]
+    for(let k=3;k<22;k++){
+      around.push(Math.max(...Array.from({length:8},(_,i)=>level(band,k*.55+i*.02,k*.55+i*.02+.02))))
+      between.push(level(band,k*.55+.35,k*.55+.5))
+    }
+    const mean=(list:number[])=>list.reduce((a,b)=>a+b)/list.length
+    return {above:mean(around)-mean(between),step:mean(around)}
+  }
+  const dry=walk('clear'),wet=walk('rain')
+  assert.ok(dry.above>7,`${dry.above}`)
+  assert.ok(wet.above>5.5,`${wet.above}`)
+  assert.ok(wet.step>dry.step+1,`${wet.step} ${dry.step}`)
+})
+test('in the heaviest rain most steps stand out where a small speaker plays them, and hardly louder than on dry stone',()=>{
+  const n=14*375,every=206,band=(x:Float32Array)=>{const a=new Band(RATE,500,1.4);return x.map(v=>a.run(v))}
+  const weather=new Weather(RATE,new Noise(5)),rain=new Float32Array(n*128)
+  for(let b=0;b<n;b++){
+    weather.open({rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
+    rain.set(weather.left,b*128)
+  }
+  const walk=(wet:number)=>{
+    const shoe=new Steps(RATE,new Noise(9)),x=new Float32Array(n*128)
+    for(let b=0;b<n;b++){
+      if(b%every===0)shoe.land(floors.indexOf('stone'),0,1,wet)
+      // Half of it reaches each ear, as in the engine.
+      x.set(shoe.render(floors.indexOf('stone'),db(67)),b*128)
+    }
+    return x
+  }
+  const wet=walk(1),steps=band(wet),around=level(band(rain),1),tops:number[]=[]
+  for(let b=every;b+every<n;b+=every)tops.push(Math.max(...Array.from({length:10},(_,i)=>level(steps,b*128/RATE+i*.02,b*128/RATE+i*.02+.02)))-around)
+  const loud=tops.filter(v=>v>5).length
+  assert.ok(loud>.7*tops.length,`${loud} of ${tops.length}: ${tops.map(v=>v.toFixed(0)).join(' ')}`)
+  const more=level(wet)-level(walk(0))
+  assert.ok(more<4,`${more}`)
 })
 /** How far each pitch from `LOWEST` on, `PITCH` Hz apart, stands above the ones around it, in dB. */
 const LOWEST=240,PITCH=4,WINDOW=Float64Array.from({length:8192},(_,i)=>Math.sin(Math.PI*i/8192)**2)

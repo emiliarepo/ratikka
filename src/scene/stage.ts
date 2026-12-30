@@ -16,6 +16,7 @@ import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {rideBegun} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
@@ -64,7 +65,7 @@ import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
-import {createSurroundings} from '../town/streets/furniture/index.js'
+import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
@@ -579,10 +580,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The others are built on the way there.
     builder.built.add(packStationLighting)
   }
+  const stationShapes=()=>[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
+    ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])
   /** What stands still. */
-  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
-    ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
-      ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
+  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,...stationShapes()]
   /** On a phone these shapes wait packed. Those that building has read again do so too. */
   async function restShapes(roots:readonly T.Object3D[]){
     if(!limitedMemory)return
@@ -676,7 +677,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
     return new Neighbours(city,routes,paths,await loadStreets(traffic),walkers,metroTracks)
   })()
-  const ears=createEars({city,fleet,life,bed})
+  const ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed})
   game.roads=life.traffic??undefined
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
@@ -762,7 +763,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group]
-  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
+  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -1283,6 +1284,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metroNetwork.surface((lens.bird?.hours?.shown??game).clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
+    if(!menu&&!covered)rideBegun()
     display.behind?.begin(camera,covered,onTram&&!lens.free)
     display.sheets?.step(camera,display.behind?.above)
     // The camera can fly across a covered area while the timetable is paused.

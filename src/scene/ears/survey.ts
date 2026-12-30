@@ -48,7 +48,7 @@ export function roll(x:number,z:number,salt=0){
 
 /** Looks around from the ears, and finds how the walls there answer and what hangs on them. */
 export class Survey{
-  readonly room:Room&{walls:number[]}={tail:.4,echo:.02,dull:5200,walls:new Array<number>(WALLS*4).fill(0),leaves:0}
+  readonly room:Room&{walls:number[]}={tail:.4,echo:.02,dull:5200,wide:20,walls:new Array<number>(WALLS*4).fill(0),leaves:0}
   /** Trees near the ears, and spots on the walls of houses. */
   readonly trees:Still[]=[]
   readonly spots:Still[]=[]
@@ -77,8 +77,13 @@ export class Survey{
     const tall=hits?high/hits:8,closed=this.closed=hits/RAYS
     // The sky and the ends of the street take everything, and stone gives nearly everything back.
     const lost=area+open*tall+.06*sides+.04*area,all=2*area+sides+open*tall,mean=Math.min(.95,lost/all)
-    room.tail=clamp(.161*area*tall/(-all*Math.log(1-mean)),.12,3)*mix(.35,1,closed)
-    room.echo=Math.sqrt(16*Math.PI/lost)*closed
+    // A sound only goes to and fro where walls face each other. One alone sends it back once.
+    let pairs=0,often=0
+    for(let i=0;i<RAYS/2;i++)if(tops[i]&&tops[i+RAYS/2]){pairs++;often+=1/(gaps[i]+gaps[i+RAYS/2])}
+    const facing=pairs/RAYS*2
+    room.tail=clamp(.161*area*tall/(-all*Math.log(1-mean)),.12,3)*mix(.2,1,facing)
+    room.echo=Math.sqrt(16*Math.PI/lost)*mix(.3*closed,1,facing)
+    if(pairs)room.wide=pairs/often
     this.face()
     this.green(eye,tile,leafy)
     this.hung(eye)
@@ -136,9 +141,10 @@ export class Survey{
     walls.length=0
     this.trees.length=this.spots.length=this.parked.length=0
     this.closed=1
-    room.tail=tunnel?2.3:1.9
+    room.tail=tunnel?2:1.9
     room.echo=tunnel?.3:.2
     room.dull=tunnel?2700:3600
+    room.wide=tunnel?5.2:18
     room.leaves=0
     for(const [x,z] of [[1,0],[-1,0]])walls.push({x,y:0,z,gap:tunnel?2.6:9,share:.85})
   }

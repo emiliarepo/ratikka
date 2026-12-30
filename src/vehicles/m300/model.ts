@@ -390,7 +390,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
   yield* kit.finishing();
   const open = yield* slidingDoors(body, materials, near, doors, lights);
   if (near) letIn(body, 1.531, lights);
-  return { body, partition, open };
+  return { body, shell: body, partition, open };
 }
 
 // Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its

@@ -3,7 +3,7 @@ import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
-import type {FrontRow} from '../solid/fronts.js'
+import {BOARD,type FrontRow} from '../solid/fronts.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
@@ -83,6 +83,19 @@ export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStr
   })
 }
 
+/** A number that belongs to the address of a house, for what its shops look like. */
+export function addressOf({address,id}:Building){
+  let number=0
+  for(const c of String(address||id))number=(Math.imul(number,31)+c.charCodeAt(0))>>>0
+  return number
+}
+export const styleOf=(id:string,address:number)=>(address+Number(id.slice(1))%5)%5
+/** How far a cloth awning reaches out from the wall, and how high its front edge hangs above the shop. */
+export const AWNING={out:1.21,high:2.49}
+/** Whether one hangs over the window of this shop. A small screen draws fewer. */
+export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
+  detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */
@@ -135,7 +148,7 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
     !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
     !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
-  const rows:StreetRow[]=[]
+  const rows:StreetRow[]=[],taken=new Set<string>()
   for(const [ring] of b.rings){
     let signed=0
     for(let i=0;i<ring.length;i++){
@@ -184,7 +197,11 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
           const p=at(1.16,f*width)
           return p.blocked||Math.abs(p.y-kerb.y)>.33
         }))continue
-        const [kind,name]=traders[key%traders.length]
+        // No house has the same shop twice while another one is free.
+        let n=key%traders.length
+        if(taken.size<traders.length)while(taken.has(traders[n][1]))n=(n+1)%traders.length
+        const [kind,name]=traders[n]
+        taken.add(name)
         shops.push({x:u,y:kerb.y,width,kind,name,id:'v'+key})
       }
       // Do not leave an isolated pane or a second entrance across a gap.
@@ -235,4 +252,29 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   const rows=block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]
   generated.set(b,rows)
   return rows
+}
+
+/** The shops that the street shows at a building: the ones the city names, or else its own. */
+export function shopsOf(records:unknown,tile:Tile,b:Building){
+  const mapped=frontsOf(records,b)
+  return mapped.length?mapped:generatedRows(tile,b)
+}
+
+/** The shops of a house with a model of its own, which leaves its walls free for them up to a height, and the door of the house in the widest gap. */
+export function modelRows(tile:Tile,b:Building,{ring,top}:{readonly ring:[number,number][];readonly top:number}):readonly StreetRow[]{
+  const rows=generatedRows(tile,{...b,rings:[[ring]]}).filter(row=>row.shops.every(s=>s.y+BOARD<top))
+  let widest=2.2,at:{row:StreetRow;x:number}|undefined
+  for(const row of rows){
+    const [x,z,u,v]=row.wall
+    let from=0
+    for(const {x:middle,width} of [...row.shops,{x:Math.hypot(u-x,v-z),width:0}]){
+      const gap=middle-width/2-from
+      if(gap>widest){widest=gap;at={row,x:from+gap/2}}
+      from=middle+width/2
+    }
+  }
+  if(!at)return rows
+  const {row,x}=at,[a,c,u,v]=row.wall,length=Math.hypot(u-a,v-c),dx=(u-a)/length,dz=(v-c)/length
+  const door={x,y:localSurface(tile,a+dx*x-dz,c+dz*x+dx).y,label:/\d+\w*/.exec(String(b.address))?.[0]??''}
+  return rows.map(r=>r===row?{...r,doors:[door]}:r)
 }

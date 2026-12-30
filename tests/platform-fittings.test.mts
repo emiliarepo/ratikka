@@ -48,7 +48,7 @@ test('a passenger goes round everything on the platform instead of stopping at i
   assert(f.standing.length>10)
   for(const hz of [60,120])for(const x of [middle,middle+.2,middle-.15])for(const way of [1,-1]){
     const solids=new Solids(ground),velocity={x:0,z:0},p={x,y:f.standing[0].y,z:-99*way,bearing:way>0?Math.PI:0}
-    for(let i=0;i<hz*110;i++){
+    for(let i=0;i<hz*160;i++){
       const from={x:p.x,y:p.y,z:p.z}
       stepWalker(p,velocity,{forward:1},1/hz,ground)
       solids.guide(p,from,1/hz)

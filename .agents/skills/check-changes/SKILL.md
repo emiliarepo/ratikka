@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
 | A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
 | Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
@@ -268,3 +269,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Phones cut holes in the hems of long coats, because they read a number of hair on cloth too | `python -m qa.lineup --phone --only 103,104,107,110 --season winter --rows 1 --away 3 --fov 46` shows four people in long wool coats without a gap above the knees. Look at a phone picture whenever a number on the points of a person gets a new meaning. |
 | A sound made of many small events crackles like a loose wire, though its level and spectrum look right | `tests/street-sound.test.mts` measures how spiky the rain on a car is. `python -m qa.flaws` finds clicks and crackle in any recording. Run it on every ride before you call a sound finished. |
 | Grass grows through a platform, because the station is drawn lower than the map packs it | `tests/station-grass.test.mts` plants the lawn under every railway and Metro platform where it is drawn. Ask `platformOver` with the stations as they are now, never with a copy of the packed heights. |
+| Test pictures of High and Ultra show the materials and signs of a lower step, because the step was raised after the page had opened | `keep_step` in `qa/regional_rooms.py` refuses another step on an open page. Give `open_game` the `level`, or call `start_on` before the page is opened |

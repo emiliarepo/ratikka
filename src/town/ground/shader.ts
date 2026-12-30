@@ -968,12 +968,14 @@ export function createGround(u:GroundUniforms){
     })
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
-    const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
+    // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
+    // then stays pale, or granite beside snow turns black.
+    const contact=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)).toVar()
     // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
     // The foot of a wall sees less sky, but no less sun.
-    look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near))))
+    look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo
@@ -993,7 +995,7 @@ export function createGround(u:GroundUniforms){
     light.indirectDiffuse.mulAssign(above.xyz.mul(look.contact))
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
-    const {spec,moisture,patina,near,snow:lies}=look
+    const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))
     If(lies.greaterThan(.01),()=>{
       snowFill(light,lies,u)
     })
@@ -1004,10 +1006,10 @@ export function createGround(u:GroundUniforms){
       // visible under skylight, but leave lamps and the film of rain alone.
       const shelter=max(look.binder,look.granite.mul(.69)).mul(one.sub(smoothstep(.005,.046,luminance(light.directDiffuse))))
         .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(lies)).toVar()
-      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter).mul(one.sub(u.clearDay)).toVar()
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter).mul(guessed).toVar()
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
-      sky.mulAssign(shelter.mul(.81).mul(one.sub(u.clearDay)).add(1))
+      sky.mulAssign(shelter.mul(.81).mul(guessed).add(1))
       if(street){
         // At either end of a passage the roof occupies less of the sky.
         // Return soft daylight to dry asphalt only where the sun misses it.
@@ -1063,7 +1065,7 @@ export function createGround(u:GroundUniforms){
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
     const low=u.horizon.mul(above.w)
-    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.bounced.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
+    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one

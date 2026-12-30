@@ -294,7 +294,7 @@ test('moving on mobile keeps the street and evicts the trailing scenery',async()
 /** Lets one tile arrive while its shaders are missing, and writes down what becomes of the ground and the distant view. */
 async function newTile(eye:number){
   const {view}=streamingCity(true),marked:string[]=[],hidden:string[]=[],shaders={ready:false}
-  view.hold={ready:()=>shaders.ready}
+  view.hold={able:()=>true,ready:()=>shaders.ready}
   view.terrain.mark=(tile,on)=>void marked.push(tile.i+'_'+tile.k+on)
   view.horizon.hide=key=>void hidden.push(key)
   Object.assign(view.terrain,{distant:new Group()})

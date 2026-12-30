@@ -1,8 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget,type Vector2} from 'three'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
+import {aroundEye,eyes,sheet,showing} from '../web/render/rainlight/around.js'
+import {createSurroundings} from '../web/render/rainlight/views.js'
 import {floorBelow,reflectFloor,spread,type PolishedHall} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
 import {hall,mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
@@ -30,7 +32,7 @@ function stand(){
   const city={rata,terminus,active:new Map([['near',{...row(-96,'near'),props}],['far',{...row(96,'far'),props:empty}]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
   const tram={group:car,sections:[{group:new Group(),length:20}]}
   const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
-  const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=3)=>{
+  const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=2)=>{
     camera.position.set(x,4,0)
     camera.updateMatrixWorld()
     drawn.length=0
@@ -73,13 +75,13 @@ test('the mirror in the panes keeps its side while the eye crosses the middle of
 
 test('only rain draws the street in the ground, and new sizes reach steady materials',()=>{
   const {frame,rebound}=stand()
-  assert.ok(!frame(3).includes(street.target))
+  assert.ok(!frame(3,'clear',1).includes(street.target))
   assert.equal(street.live.value,0)
   const before=rebound()
-  assert.ok(frame(3.5,'rain').includes(street.target))
+  assert.ok(frame(3.5,'rain',1).includes(street.target))
   assert.equal(street.live.value,1)
   assert.equal(rebound(),before+1)
-  frame(4,'rain')
+  frame(4,'rain',1)
   assert.equal(rebound(),before+1)
   assert.ok(pane.live.value>0)
 })
@@ -95,19 +97,28 @@ test('a new photo can take both reflections on its first frame, even in rain',()
   assert.deepEqual(frame(4,'rain'),[])
 })
 
-test('moving beside a tram on Ultra keeps both wet paving and windows up to date',()=>{
+test('moving beside a tram keeps both wet paving and windows up to date',()=>{
   const {frame,car}=stand()
   frame(3,'rain')
   const draws=(weather:Weather)=>Array.from({length:12},(_,i)=>{
     const targets=frame(3.1+i*.1,weather)
-    assert.equal(targets.length,1)
-    return targets[0]===pane.target?'glass':'street'
-  })
+    assert.ok(targets.length<=1)
+    return targets.map(target=>target===pane.target?'glass':'street')
+  }).flat()
   const wet=draws('rain')
   assert.ok(wet.includes('glass')&&wet.includes('street'),wet.join(' '))
   assert.ok(draws('clear').every(pass=>pass==='glass'))
   car.visible=false
   assert.ok(draws('rain').every(pass=>pass==='street'))
+})
+
+test('Ultra traces the street and draws no picture of it for the ground or a tram',()=>{
+  const {frame}=stand()
+  assert.deepEqual(frame(3,'rain',3),[])
+  assert.equal(street.live.value,1,'the ground no longer knows that it is wet')
+  assert.equal(pane.live.value,0)
+  assert.deepEqual(frame(3.5,'clear',3),[])
+  assert.equal(street.live.value,0)
 })
 
 test('the wet street mirrors at the deck below the eye, not at a bridge overhead or the ground far below',()=>{
@@ -151,7 +162,7 @@ test('compact mirrors skip trees and distant blocks while keeping the nearest ho
   frame(4,'rain',levels[1].rainlight)
   assert.ok(seen.has('near'))
   assert.ok(!seen.has('tree')&&!seen.has('far'))
-  frame(4,'rain',3)
+  frame(4,'rain',2)
   assert.ok(seen.has('tree')&&seen.has('far'))
 })
 
@@ -164,7 +175,7 @@ test('a shop borrows the compact mirror only when its glass faces the viewer and
   shop(6,1)
   assert.deepEqual(frame(0,'clear',0),[])
   shop(-6,1)
-  assert.deepEqual(frame(0,'clear',3),[],'Ultra already captures the whole street')
+  assert.deepEqual(frame(0,'clear',3),[],'Ultra traces the whole street')
   assert.deepEqual(frame(0,'clear',0),[pane.target])
   assert.deepEqual(shopPlane.value.toArray(),[0,1,6.05,1])
   assert.deepEqual(frame(0,'clear',0),[])
@@ -200,4 +211,42 @@ test('a reflection takes on many new shapes over several pictures',()=>{
   }
   assert.deepEqual(picture(),['ab',2,null])
   assert.deepEqual(picture(),['abcd',0,null])
+})
+
+test('Ultra redraws one side of the street a frame, most often the one behind the eye, and all of them after a jump',()=>{
+  const drawn:Vector3[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[],shrunk:boolean[]=[]
+  let target:RenderTarget|null=null
+  const display={api:'WebGPU',reversedDepthBuffer:false,autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:false},rebind(){},initRenderTarget(){},getDrawingBufferSize:(out:Vector2)=>out.set(1280,720),
+    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},
+    render(what:unknown,eye:PerspectiveCamera){
+      if(target===sheet)shrunk.push(sheet.texture.generateMipmaps&&sheet.texture.mipmapsAutoUpdate)
+      if(what!==scene)return
+      drawn.push(eye.getWorldDirection(new Vector3()))
+      live.push(showing.value)
+    }}
+  const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1}})
+  const step=(x:number)=>{
+    drawn.length=shrunk.length=0
+    camera.position.set(x,2,0)
+    camera.updateMatrixWorld()
+    update(camera,true,0,[])
+    assert.equal(shrunk.indexOf(true),drawn.length-1,'a pane sees a new side with the blur of the old one')
+    assert.ok(!sheet.texture.mipmapsAutoUpdate&&shrunk.filter(Boolean).length===1,'the smaller copies are made twice a frame')
+    return drawn.slice()
+  }
+  assert.equal(step(0).length,6)
+  const seen:Vector3[]=[]
+  for(let i=1;i<=40;i++){
+    const one=step(i*.2)
+    assert.equal(one.length,1)
+    seen.push(...one)
+    assert.ok(eyes.every(({value})=>value.distanceTo(aroundEye.value)<4),'a side stays behind while the eye moves on')
+  }
+  // The camera looks along -z.
+  const share=(x:number,y:number,z:number)=>seen.filter(way=>way.dot(new Vector3(x,y,z))>.9).length
+  assert.ok(share(0,0,1)>share(1,0,0)&&share(1,0,0)>share(0,1,0)&&share(0,1,0)>0&&share(0,0,-1)>0)
+  assert.equal(step(60).length,6)
+  assert.ok(live.every(value=>value===0),'a pane in the mirror looks into the mirror')
+  update(camera,false,0,[])
+  assert.equal(showing.value,0)
 })

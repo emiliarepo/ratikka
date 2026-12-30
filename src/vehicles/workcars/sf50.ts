@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {batch,type Batch} from '../artic/geometry.js'
 import {collector} from '../artic/running.js'
+import {wheel} from '../wheel.js'
 import {truck} from '../valmet/running.js'
 import {pane} from '../valmet/panels.js'
 import {amber,black,dark,driver,numberPlate,roller,steel,yellow,type Build,type Kit} from './parts.js'
@@ -86,7 +87,7 @@ function flank(b:Batch,s:number,low:boolean){
 function workBogie(k:Kit,parent:T.Group,brush:boolean){
   const g=new T.Group(),b=batch(g,k.materials)
   for(const t of [-1,1])for(const s of [-1,1]){
-    b.rod(steel,[s*.44,.2,t*.93],[s*.56,.2,t*.93],.2,'paint',k.low?8:18)
+    wheel(b,s,.2,t*.93,k.low)
     b.box(dark,s*.68,.38,t*.93,.12,.3,.52)
   }
   b.box(dark,0,.52,0,1.5,.16,2.1)
