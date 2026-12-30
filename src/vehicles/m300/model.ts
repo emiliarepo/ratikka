@@ -8,6 +8,13 @@ import * as T from 'three';
 import type { Work } from '../../core/works.js';
 import { batch, gasket, type Batch } from '../artic/geometry.js';
 import { letIn, type Opening } from '../saloon/sunlight.js';
+import { dayIn, follows } from '../saloon/daylit.js';
+import { leftBehind } from '../saloon/leftbehind.js';
+import { insides, lined } from '../saloon/railroom.js';
+import { notices } from '../metro-screens/notices.js';
+import { fits } from '../metro-classic/room.js';
+import { inRoom } from '../saloon/railparts.js';
+import * as furnished from './room.js';
 
 const orange = 0xff4c15,
   edge = 0xc82f0c,
@@ -209,6 +216,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
   const moving = new T.Group();
   body.add(moving);
   const { box, rod, strip, finishing } = batch(moving, materials);
+  const inner = near && follows() ? batch(moving, insides(furnished.fit, notices(), materials.print)) : undefined;
   for (const side of sides)
     for (const centre of doors)
       for (const dir of sides) {
@@ -225,7 +233,8 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         lights.push({side,left:z-.155,right:z+.155,base:1.505,top:2.844});
         box(0x42474c,side*1.599,1.225,z,.006,.173,.573);
         box(steel,side*1.599,1.117,z,.008,.024,.607);
-        if (near) {
+        if (inner) furnished.leaf(inner, side, centre, dir);
+        else if (near) {
           const inside = side*1.526;
           for(const [y,h] of [[1.292,.371],[3.004,.243]])box(0xe5e2d9,inside,y,z,.005,h,.618,'glow');
           for(const k of sides)box(0xe5e2d9,inside,2.18,z+k*.252,.005,1.4,.124,'glow');
@@ -237,6 +246,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         }
       }
   yield* finishing();
+  if (inner) yield* inner.finishing();
   yield;
   return doorMotion(moving, doors);
 }
@@ -277,6 +287,8 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
     kit = batch(body, materials),
     lights: Opening[] = [];
   const { box, strip, grid } = kit;
+  /** On Ultra the room is made on its own, with its own light. */
+  const furnish = near && follows(), plain = near && !furnish;
   const start = cabEnd === -1 ? -10.08 : cabEnd ? -10.6 : -10.655,
     end = cabEnd === 1 ? 10.08 : cabEnd ? 10.6 : 10.655;
   const mid = (start + end) / 2,
@@ -300,7 +312,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
         for (let j = 0; j < 14; j++) box(0x633526, side * 1.278, 3.685, centre - 1.17 + j * 0.18, 0.161, 0.014, 0.091);
       }
     box(orange, side * 1.54, 3.264, mid, 0.094, 0.28, len);
-    if (near) {
+    if (plain) {
       box(0xacb7bd, side * 1.46, 3.204, mid, 0.072, 0.167, len - 0.01, 'glow');
       for (let z = -7; z <= 7; z += 2) box(0x929ca2, side * 0.54, 3.145, z, 0.032, 0.268, 0.07, 'glow');
     }
@@ -345,11 +357,13 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
         box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
         box(orange,side*1.59,1.731,c,.010,.038,step-.3);
         if (near) {
-          box(0xe0e2e2, side * 1.4655, 1.445, c, 0.023, 0.679, step, 'glow');
+          const lined = plain || cabWindow;
+          if(lined) box(0xe0e2e2, side * 1.4655, 1.445, c, 0.023, 0.679, step, 'glow');
           if(!cabWindow){
             box(0x4c4845,side*1.57,3.076,c,.024,.218,1.27);
             for(let k=-13;k<=13;k++)box(0xb72d13,side*1.5845,3.076,c+k*.047,.009,.222,.036);
           }
+          if(!lined) continue;
           box(0xc9d1d6, side * 1.4655, 3.083, c, 0.023, 0.409, step, 'glow');
           for(const dir of sides)box(0xe0e2e2,side*1.4655,2.322,c+dir*(step/2-.078),.023,1.113,.156,'glow');
           box(0x919ca0, side * 1.431, 1.786, c, 0.111, 0.049, step + 0.018, 'glow');
@@ -360,7 +374,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
     for (const z of doors) {
       box(steel, side * 1.47, 1.078, z, 0.26, 0.044, 1.31);
       if (near) {
-        for (const dir of sides) {
+        if (plain) for (const dir of sides) {
           box(0xc9d1d2, side * 1.468, 2.365, z + dir * 0.732, 0.04, 1.51, 0.128, 'glow');
           box(0x81949d, side * 1.439, 2.178, z + dir * 0.732, 0.034, 0.15, 0.082, 'glow');
         }
@@ -368,7 +382,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
         box(edge,side*1.588,3.147,z,.018,.024,2.62);
         box(rubber,side*1.595,3.13,z,.009,.010,2.62);
         for (const dir of sides) box(rubber, side * 1.532, 2.114, z + dir * 0.667, 0.117, 2.028, 0.034);
-        box(0xafc0cb, side * 1.43, 3.114, z, 0.112, 0.14, 1.36, 'glow');
+        if (plain) box(0xafc0cb, side * 1.43, 3.114, z, 0.112, 0.14, 1.36, 'glow');
       }
       box(rubber, side * 1.58, 3.215, z, 0.026, 0.13, 0.206);
       box(0xf7f0c5, side * 1.594, 3.215, z, 0.012, 0.075, 0.136, 'glow');
@@ -387,7 +401,8 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
     }
   }
   yield;
-  if (near) yield* saloon(kit, doors, cabEnd === -1 ? -8.14 : start, cabEnd === 1 ? 8.14 : end);
+  const from = cabEnd === -1 ? -8.14 : start, to = cabEnd === 1 ? 8.14 : end;
+  if (plain) yield* saloon(kit, doors, from, to);
   yield;
   if (cabEnd) cab(kit, cabEnd, near);
   if (near && cabEnd) yield;
@@ -397,6 +412,15 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
   if (near) {
     yield;
     letIn(body, 1.531, lights);
+  }
+  if (furnish) {
+    const inner = new T.Group(), own = batch(inner, insides(furnished.fit, notices(), materials.print));
+    inner.name = 'Room';
+    const { hall, look } = yield* furnished.room(own, i, doors, from, to, cabEnd, lights.filter(o => o.left > from - 0.1 && o.right < to + 0.1));
+    yield* own.finishing();
+    leftBehind(inner, { paint: lined(furnished.fit) }, { from: from + 1, to: to - 1, aside: 0.4, floor: furnished.FLOOR }, 300 + i)('');
+    body.add(inner);
+    yield* dayIn(body, hall, look);
   }
   return { body, shell: body, partition, open };
 }
@@ -411,7 +435,9 @@ export function cabPartition(body: T.Group, materials: Materials, cabEnd: number
   if(cabEnd>0)partition.rotation.y=Math.PI;
   body.add(partition);partition.add(hinge);
   hinge.position.set(l.left,0,l.partitionZ);
-  const skin=batch(partition,materials),moving=batch(hinge,materials);
+  const furnish=follows(),fit=stock==='M300'?furnished.fit:fits[stock];
+  const kits=[partition,hinge].map(o=>batch(o,furnish?insides(fit,notices(),materials.print):materials));
+  const [skin,moving]=furnish?kits.map(k=>{k.surface(5);return inRoom(k);}):kits;
   const wall=(a:number,b:number,y0:number,y1:number)=>skin.box(0xb3babf,
     (a+b)/2,(y0+y1)/2,l.partitionZ,b-a,y1-y0,l.bulkDepth*2,'glow');
   wall(-1.525,l.left,l.floor,l.roof);wall(l.right,1.525,l.floor,l.roof);wall(l.left,l.right,l.header,l.roof);
@@ -433,6 +459,15 @@ export function cabPartition(body: T.Group, materials: Materials, cabEnd: number
 export function buildGangway(materials: Materials, near: boolean) {
   const group = new T.Group(),
     { box, finish } = batch(group, materials);
+  if (near && follows()) {
+    const own = batch(group, insides(furnished.fit, notices(), materials.print));
+    furnished.gangway(own);
+    own.finish();
+    for (const side of sides) box(0x474e54, side * 0.93, 2.121, 0, 0.06, 2.121, 0.98);
+    box(0x494e54, 0, 3.25, 0, 2.03, 0.06, 0.98);
+    finish();
+    return group;
+  }
   box(0x635f59, 0, 1.06, 0, 1.49, 0.072, 0.97, 'glow');
   if (near) for (let i = -7; i <= 7; i++) box(steel, i * 0.088, 1.0985, 0, 0.016, 0.008, 0.752, 'glow');
   box(0x494e54, 0, 3.19, 0, 2.03, 0.162, 0.98);
