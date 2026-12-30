@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,acos,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
+import {Fn,If,abs,acos,atan,attribute,clamp,cross,dot,exp,exp2,float,floor,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
   screenCoordinate,select,smoothstep,sqrt,step,texture,uint,uvec2,uvec4,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {four,number,triple} from '../gpu/nodes.js'
@@ -11,7 +11,7 @@ import {closedLight,closedShops,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
@@ -29,21 +29,25 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
   pane?:Pane]
-const beamReach=45
+const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
-/** The leading body can already be through a bend while the centre is still on the straight. */
-export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
+/** The leading body can already be through a bend while the centre is still on the straight. `full` is the share of the full beam, from 0 to 1. */
+export function cabBeams(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false,full=0):Lamp[]{
   const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
   group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
   // The compact map spreads the beam across a long pool. On lit
   // materials the same energy at one point would wash out wet rails.
-  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
+  if(compact)return [headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,510)]
+  // Close to the nose each headlight has its own pool of light.
+  const beams=[-.85,.85].map(side=>headlight(nose.x+forward.z*side,nose.y,nose.z-forward.x*side,forward.x,forward.z,share/2))
+  if(full>0)beams.push([nose.x,nose.y,nose.z,fullReach,share*full*300,1,.97,.9,Math.atan2(forward.x,forward.z)])
+  return beams
 }
 /** How bright the face of a shop window is, for each watt and metre of its lamp. */
 const SHOP=1.8
@@ -151,9 +155,20 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
  * so seen from less than 10 m, it looks as it does from there. */
 export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
 
+/** Places around a point, in points of half the picture. Every row and column has one, so that no wire fits between them. */
+export const AROUND:readonly (readonly [x:number,y:number])[]=[[0,0],[2,1],[-2,-1],[-1,2],[1,-2],[2,2],[-2,-2],[2,-2],[-2,2]]
+/** The farthest metres around each point, at half resolution. The next step takes the nearest of these around each point. So whatever has no room for
+ * all places of `AROUND` disappears as a whole, wires that cross too, and what is larger stays as it is up to its edge. */
+function farthestNode({pixel,size,rangeAt}:Space){
+  return Fn(()=>{
+    const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
+    return vec4(AROUND.map(([x,y])=>rangeAt(uv.add(vec2(x,y).mul(pixel).mul(2)))).reduce<F>((far,at)=>max(far,at),float(0)),0,0,1)
+  })()
+}
 /** How far the air reaches in each pixel, past thin wires, and how the rain in it shines. Resolved once at half resolution,
  * so that glows which overlap need one load each. */
-function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:N}){
+function airMetresNode({pixel,size,ray}:Space,farthest:T.Texture,{past,gone}:{past:V4;gone:N}){
+  const far=pictureNode(farthest)
   // Rain that falls past the eye along one way comes from one point of the picture and goes to another. Streaks lie on
   // the lines between the two, and near ones go by faster.
   const noise=texture(grit)
@@ -168,12 +183,9 @@ function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:
   }
   return Fn(()=>{
     const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
-    const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar(),metres=z.toVar()
-    // The air glows evenly past a wire, as `surfaceNode` does it for light.
-    for(const [x,y] of [[2,0],[0,2],[0,4]]){
-      const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
-      If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
-    }
+    // The air glows evenly past a wire. Without that the few points of one lose the glow behind them, and a broken dark band runs up the sky.
+    const last=floor(size.mul(.5)).sub(1).max(0).toVar()
+    const metres=AROUND.map(([x,y])=>(far.load(ivec2(screenCoordinate.xy.floor().add(vec2(x,y)).clamp(vec2(0),last))) as unknown as V4).r).reduce<F>((near,at)=>min(near,at),float(1e9)).toVar()
     const streaks=one.toVar()
     If(past.w.greaterThan(0).and(metres.greaterThan(5)),()=>{streaks.addAssign(past.w.mul(curtain(uv).mul(.85).sub(.29)))})
     return vec4(metres,streaks,0,1)
@@ -307,6 +319,8 @@ export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>{
     const facing=ahead-WINDOW
     return give(x+Math.sin(facing),y,z+Math.cos(facing),reach*.73,watt*.42,r,g,b)
   }
+  // A driver only has the full beam on in clear air.
+  if(reach>FULL)return
   give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
 }
 /** Service lights are independent of street lighting and the clock. */
@@ -395,10 +409,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     map.dispose()
     surface.dispose()
     airMetres.dispose()
+    farthest.dispose()
   }
   const settle=new Pass('Lit surface',surfaceNode(shared.space))
   const rain={past:four(),gone:number()}
-  const airDepth=new Pass('Air metres',airMetresNode(shared.space,rain))
+  const farthest=numberPicture({type:T.FloatType,format:T.RedFormat}),spread=new Pass('Farthest metres',farthestNode(shared.space))
+  const airDepth=new Pass('Air metres',airMetresNode(shared.space,farthest.texture,rain))
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
   const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -506,6 +522,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       v.copy(way).transformDirection(camera.matrixWorldInverse)
       rain.past.value.set(v.x,v.y,v.z,amount)
       rain.gone.value=gone
+      farthest.setSize(width,height)
+      spread.draw(display,farthest)
       airDepth.draw(display,airMetres)
       mesh.material=airShader
     }else{
@@ -541,10 +559,11 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     map.dispose()
     surface.dispose()
     airMetres.dispose()
+    farthest.dispose()
   }
   function dispose(){
     clearTimeout(timer)
-    for(const resource of [g,shader,airShader,map,surface,airMetres,settle,airDepth])resource.dispose()
+    for(const resource of [g,shader,airShader,map,surface,airMetres,farthest,settle,spread,airDepth])resource.dispose()
     distant?.dispose()
   }
   return {map,light,draw,dispose,release,dots:distant?.dots}
