@@ -47,8 +47,8 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
   /** Where the nearest surface around each point was in the last picture, seen from here. Z and W are the metres to it and to
    * the farthest one, at that time. An edge moves with what stands in front. */
   const motion=Fn(()=>{
-    const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar()
-    for(const [x,y] of CORNERS){
+    const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar(),thick=float(0).toVar()
+    const means=CORNERS.map(([x,y])=>{
       const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
       // A wire may lie between the points, but one of the four samples of a point meets it.
       const [a,b,c,d]=[0,1,2,3].map(i=>depth.load(ivec2(q)).level(int(i)).r as unknown as F)
@@ -58,14 +58,21 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
         where.assign(q)
       })
       far.assign(reversed?min(far,back):max(far,back))
-    }
+      if(!x)thick.assign(hi.sub(lo))
+      return a.add(b).add(c).add(d).mul(.25).toVar()
+    })
+    // On one flat surface the depth itself grows evenly over the screen. The nearest point there would always be the one towards the
+    // eye, which moves a little faster, and ten pictures in a row would smear the paving by half a point.
+    const [own,a,b,c,d]=means as unknown as [F,F,F,F,F],tilt=abs(b.add(d).sub(a).sub(c)).add(abs(c.add(d).sub(a).sub(b))).mul(.25),least=abs(own.add(metres.y)).mul(.002).toVar()
+    const flat=abs(near.sub(own)).lessThan(tilt.mul(1.7).add(least)).and(thick.lessThan(tilt.mul(1.2).add(least))).toVar()
+    where.assign(select(flat,at,where))
     const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
-    const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
+    const z=reach(select(flat,own,near)).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
     const p=space.ray(seen).mul(z).toVar(),then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar(),old=then(p)
     // What shows in a pane lies behind it, and slips along the glass.
     const image=then(p.mul(metresBeyond(read(source,where).a).div(length(p).max(.1)).add(1)))
     const to=image.xy.div(max(image.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
-    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
+    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w.sub(z).add(reach(near)),reach(far).add(old.w.sub(z)))
   })()
 
   /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before, and with the

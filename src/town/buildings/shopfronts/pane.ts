@@ -62,7 +62,8 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     const image=shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(gloss).mul(glazed)
     if(!rebuilt)return image
     const seen=image.toVar()
-    beyond.assign(select(seen.g.greaterThan(burning.g.add(day.g.mul(clear).mul(sky?.skyMid.g??0))),mirrored,deep))
+    // The dark letters of a notice stay on their paper, and do not follow the street in the glass.
+    beyond.assign(select(taped,0,select(seen.g.greaterThan(burning.g.add(day.g.mul(clear).mul(sky?.skyMid.g??0))),mirrored,deep)))
     return seen
   })()
   return {colour,glow:burning.add(mirror),there:taped.not().or(ink.greaterThan(.5))}
