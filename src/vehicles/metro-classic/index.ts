@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Work} from '../../core/works.js'
 import {batch,type Batch} from '../artic/geometry.js'
 import {stockGeometry,type ClassicStock} from '../metro-stock.js'
 import {printSide,type Materials} from '../m300/finishes.js'
@@ -32,15 +33,17 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
     }
   }
   yield* kit.finishing()
+  yield
   return doorMotion(moving,doors,leafTravel,modern?.085:0)
 }
 
-function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boolean,start:number,end:number,lights:Opening[]){
+function* sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boolean,start:number,end:number,lights:Opening[]):Work{
   const {box,grid}=kit,centre=(start+end)/2,len=end-start
   const [first,mid,last]=doors
   box(orange,0,3.637,centre,2.14,.086,len)
   box(orange,0,.963,centre,3.192,.229,len)
   for(const side of sides){
+    yield
     grid(orange,9,2,(k,j)=>{
       const t=k*Math.PI/16
       return [side*(1.07+.53*Math.cos(t)),3.302+.378*Math.sin(t),j?end:start]
@@ -122,7 +125,7 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   const geometry=stockGeometry(stock),modern=stock==='M200'
   const front=modern?-10.85:-10.7,end=modern?10.55:10.70
   const kit=batch(car,materials),lights:Opening[]=[]
-  sidesAndRoof(kit,local,i,near,modern,front+(modern?.48:.35),end,lights)
+  yield* sidesAndRoof(kit,local,i,near,modern,front+(modern?.48:.35),end,lights)
   yield
   face(kit,modern,near,i,front)
   underframe(kit,geometry.bogie,near,front,modern?11:11.05,geometry.centres[3]-geometry.length/2)
@@ -136,6 +139,9 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   const partition=near?cabPartition(car,materials,-1,geometry.cab,stock):undefined
   yield
   const open=yield* slidingDoors(car,materials,near,stock,local,lights)
-  if(near)letIn(car,1.546,lights)
+  if(near){
+    yield
+    letIn(car,1.546,lights)
+  }
   return {body,shell:car,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
 }
