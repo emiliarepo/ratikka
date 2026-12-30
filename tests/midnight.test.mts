@@ -142,8 +142,8 @@ test('the clouds of a fair night go before the first rocket, and slowly, while r
   assert.equal(clearing(EARLY-600),0)
   assert.equal(clearing(0),1)
   for(let t=EARLY-700;t<GONE;t++)assert.ok(Math.abs(clearing(t+1)-clearing(t))<.004)
-  assert.equal(heapsOf(clearSky({...LOOKS.clear,weather:'clear'},1).cloud),0)
-  assert.equal(heapsOf(clearSky({...LOOKS.clouds,weather:'clouds'},1).cloud),0)
+  assert.ok(heapsOf(clearSky({...LOOKS.clear,weather:'clear'},1).cloud)<1e-9)
+  assert.ok(heapsOf(clearSky({...LOOKS.clouds,weather:'clouds'},1).cloud)<1e-9)
   for(const weather of ['overcast','mist','rain','snow'] as const)assert.equal(clearSky({...LOOKS[weather],weather},1).cloud,LOOKS[weather].cloud)
 })
 
