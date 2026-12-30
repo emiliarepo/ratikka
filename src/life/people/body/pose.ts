@@ -285,7 +285,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // The upper lid follows the iris down. A blink covers what is still open.
     const rest=.018+.073*(1-look.face.lids)+.15*lowered
     const shut=Math.max(doze,lerp(rest,1,(1-open)/1.7))
-    transform(head,0,-fit.blink*shut,-.0058*shut*look.head,0,0,0,1,1,1,eyes)
+    transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   if(fit){

@@ -4,7 +4,7 @@ from dataclasses import fields
 from math import dist
 from pathlib import Path
 
-from scripts.people.sculpt import Shape, head
+from scripts.people.sculpt import Shape, head, skin
 
 
 def test_closed_heads():
@@ -72,8 +72,21 @@ def test_lids_and_folds_have_depth():
         assert old.vertices[corner][1] > young.vertices[corner][1]+1
 
 
+def test_child_has_a_shallow_socket_and_a_full_cheek():
+    child = Shape(child=1)
+    # Projection from the orbit to the brow and from the cheek to
+    # the tip of the nose, in millimetres on the unscaled head.
+    assert 0 < skin(child, 31, 128)[1]-skin(child, 31, 112)[1] < 4
+    assert 12 < skin(child, 0, 82)[1]-skin(child, 40, 82)[1] < 18
+    assert skin(child, 40, 63)[1] > skin(Shape(), 40, 63)[1]+3
+    mesh = head(child)
+    for side in (-1, 1):
+        i = mesh.parts[f'eye {side}']+8
+        assert mesh.vertices[i+32*4][1] < mesh.vertices[i][1]
+
+
 def test_no_folds_across_the_face():
-    for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1),
+    for shape in [Shape(), Shape(child=1), Shape(feminine=1), Shape(age=1), Shape(weight=1),
                   Shape(feminine=1, breadth=-.32, cheek=.56, weight=.31, bridge=-.14),
                   Shape(age=.66, breadth=.44, bridge=.18, cheek=-.22, weight=.29)]:
         mesh = head(shape)

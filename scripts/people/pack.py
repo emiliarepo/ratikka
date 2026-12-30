@@ -96,7 +96,7 @@ def encode(name, points, keys, triangles, groups):
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out = Path(sys.argv[sys.argv.index('--')+1])
-    payload = bytearray(b'RAT3')
+    payload = bytearray(b'RAT4')
     parts = [source(make) for make in [head, neck, brows, hair, beanie, sweater, facing, trousers, hands, shoes, scarf]]
     reduced = json.loads(subprocess.check_output(
         ['node', str(Path(__file__).with_name('reduce.mjs'))],

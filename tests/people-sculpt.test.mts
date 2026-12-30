@@ -256,7 +256,7 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
   }
 })
 
-for(const [age,who,stage] of [['child',184,'child'],['adult',184],['middle age',37],['senior',43]] as const)
+for(const [age,who,stage] of [['younger child',108,'child'],['school age',144,'child'],['child',184,'child'],['adult',184],['middle age',37],['senior',43]] as const)
 test('the lids cover both irises during a blink and rest above the pupils at '+age,()=>{
   const id=184,look=lookOf(who,'winter',{proportions:true,stage}),form=sculpt(model,look)
   assert.ok(form?.fit)

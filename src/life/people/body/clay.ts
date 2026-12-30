@@ -81,8 +81,9 @@ export interface Fit {
   lap:number
   /** Pivot for the arc that the two irises follow, behind the chin. */
   eyePivot:number
-  /** Travel of the upper eyelid over the cornea at a full blink. */
+  /** Travel down and out over the cornea at a full blink. */
   blink:number
+  blinkOut:number
 }
 
 export interface Form {

@@ -57,6 +57,7 @@ class Shape:
     breadth: float = 0
     bridge: float = 0
     cheek: float = 0
+    child: float = 0
 
 
 # Height, half width, depth of the front plane, depth of the occiput and underside.
@@ -103,10 +104,33 @@ LIPS = [(33, -1.6), (37, -.5), (40, 2.7), (43, 4.9), (45, 4.6), (46.5, 2.9),
         (47.5, .15), (48.5, 3), (50, 4.4), (53, 3.6), (55, 2.1), (58, .6), (62, 0)]
 
 
+def young_face(x, h, width, front, rise):
+    """A continuous round cheek from the lower lid to a short chin."""
+    a, t = abs(x), abs(x)/70
+    width += 3*bell(h, 83, 22)-3*bell(h, 22, 24)
+    z = h + rise*t**3.8 + 4*t*t*bell(h, 32, 29) + 5*ramp(h, 44, 0)
+    d = front*sqrt(max(0, 1-t*t)) + 7*t*t*(1-t**6)
+    d += 2.4*bell(a, 0, 18)*bell(h, 15, 11)-5*bell(h, 0, 7)*(1-t*t)
+    # One soft pad in place of the adult cheekbone and hollow. Neither
+    # a ridge over the eye nor a fold from the nose to the mouth.
+    d += 9*bell(a, 40, 22)*bell(h, 82, 27) + 3*bell(a, 29, 21)*bell(h, 53, 24)
+    d -= 1.3*bell(a, 31, 19)*bell(h, 113, 12)
+    d += 2*bell(a, 0, 10)*bell(h, 99, 16)
+    d += 11*bell(a, 0, 10)*bell(h, 83, 9) + 4*bell(a, 10, 5)*bell(h, 77, 5)
+    d -= 1.8*bell(a, 7, 3)*bell(h, 74, 2.4)
+    d += .7*bell(a, 4, 3)*bell(h, 62, 7)
+    if 33 <= h <= 62:
+        d += section(LIPS, h)[0]*(1-ramp(a, 7, 24))
+        z += .7*bell(a, 5, 4)*bell(h, 54, 4)
+    return t*width*(-1 if x < 0 else 1), d, z
+
+
 def skin(s, x, h):
     """Sculpt one vertical section from the underside of the jaw to the vault."""
     f, age, mass = s.feminine, s.age, s.weight
     width, front, _, rise = section(SKULL, h)
+    if s.child and h < 149:
+        return young_face(x, h, width, front, rise)
     t, a = abs(x)/70, abs(x)
     # The ramus rises behind the jowl. Keep the point of the chin forward
     # even where the loose skin beneath it runs back almost to the throat.
@@ -275,7 +299,7 @@ def socket(mesh, s, side, rim):
     n = len(rim)
     cx = 31.7 + 1.3*s.breadth - .9*f
     half = 15.3 + .52*f
-    peak = 79.6 + .65*f - .55*age
+    peak = 79.6 + .65*f - .55*age + 2.5*s.child
     height = 112.5 + .4*side
     mesh.mark(f'eye {side}')
 
@@ -283,7 +307,7 @@ def socket(mesh, s, side, rim):
         tilt = (.64+.55*f-.57*age)*t
         curve = max(0, 1-t*t)**.77
         if above:
-            aperture = (4.65+.6*f-.8*age)*(1-.32*t) - .55*age*bell(t, .5, .28)
+            aperture = (4.65+.6*f-.8*age+1.05*s.child)*(1-.32*t) - .55*age*bell(t, .5, .28)
         else:
             aperture = -(3.95+.55*f+.12*age)*(1+.29*t)
         return height + tilt + curve * aperture
@@ -294,7 +318,7 @@ def socket(mesh, s, side, rim):
     # From the brow or cheek to the wet margin. The hood turns back on
     # itself at the crease. Below the lash line a narrow roll sits over
     # a second, wider one which grows more pronounced with age.
-    upper = [(4.2, 7.6, 6+age), (3.4, 5.3, 4.4+age), (2.7, 3.8, -.3),
+    upper = [(4.2, 7.6-1.6*s.child, 6+age), (3.4, 5.3, 4.4+age), (2.7, 3.8, -.3),
              (1.7, 2.45, 1.65), (.52, .55, 2.1), (0, 0, -.2)]
     lower = [(4.2, 10.1, -2.6), (3.4, 7.1, 1.4+3.8*age), (2.7, 4.1, -.65),
              (1.7, 2.1, 1.5), (.52, .5, 1.1), (0, 0, -.2)]
@@ -314,7 +338,7 @@ def socket(mesh, s, side, rim):
             d = globe(t, edge) + depth*abs(u) - dx*.85*t + .5*side*u
             if layer <= 2:
                 skin_depth = skin(s, x*70/skin(s, 70, z)[0], z)[1]
-                d = lerp(d, skin_depth, [.78, .28, .08][layer])
+                d = lerp(d, skin_depth, ([.94, .78, .6] if s.child else [.78, .28, .08])[layer])
             loop.append(mesh.point(x*side, d, z))
         mesh.join(rim, loop, True, side < 0)
         rim = loop
