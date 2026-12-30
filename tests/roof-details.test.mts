@@ -103,4 +103,6 @@ test('chimneys that are left behind keep their hands off the quad of the others'
   left.userData.dispose()
   assert.equal(gone,1)
   assert.ok(quad.index&&quad.attributes.position)
+  // The shader has multiplied the colour by its share already. Once more, and the steam stands dark before a dawn.
+  assert.ok(!Array.isArray(kept.material)&&!kept.material.premultipliedAlpha)
 })

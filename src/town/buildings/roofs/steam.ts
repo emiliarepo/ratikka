@@ -51,11 +51,13 @@ export function createSteam(){
       const sun=vec3(tones.sunDir),turned=vec3(side.x.mul(nx),small.a.sub(.5).mul(.5),side.y.mul(nx)).add(vec3(toEye.x,0,toEye.z).mul(out)),facing=clamp(dot(turned,sun).mul(.6).add(.4),0,1).toVar()
       const before=max(dot(toEye,sun).negate(),0).pow(8),low=smoothstep(.5,.05,sun.y),gold=mix(vec3(1,.95,.88),vec3(1,.74,.47),low)
       const colour=vec3(skyIn).mul(.85).add(.008).add(gold.mul(windowSun).mul(facing.mul(.85).add(before.mul(1.5).mul(thick.oneMinus().mul(.6).add(.4)))))
-      look.assign(vec4(colour.mul(thick),thick))
+      // Drops as fine as these throw the light behind them on towards the eye. Until the sun outshines the sky they hide nothing of it.
+      look.assign(vec4(colour.mul(thick),thick.mul(smoothstep(.5,1,windowSun))))
     })
     return look
   })()
-  Object.assign(material,{name:'Chimney steam',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,premultipliedAlpha:true,
+  // Without `premultipliedAlpha`, which would multiply the colour by its share once more and leave the steam dark.
+  Object.assign(material,{name:'Chimney steam',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   const all=new Set<T.Mesh>()
   return {time,
