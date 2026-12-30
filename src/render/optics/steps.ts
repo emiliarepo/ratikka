@@ -3,7 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
-import {thin} from '../gpu/marks.js'
+import {swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
@@ -233,9 +233,24 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // pole takes little and nothing gets a halo. The trams and cars around count as boxes, seen or not.
   const LINES=2,LOOKS=8,PARTS=32
   const surround=(reach:number)=>Fn(()=>{
-    const small=picture('small'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
+    const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
+      // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
+      const comes=(q:V2)=>swapping(pick(marks,q,space.size).a),own=comes(uv).toVar()
+      const mixed=([[0,1],[0,-1],[1,0],[-1,0]] as const).reduce<Node<'bool'>>((any,way)=>any.or(comes(uv.add(vec2(...way).mul(pixel)))),own).toVar()
+      If(mixed,()=>{
+        // Nor does one say which way the other faces. A normal from both looked up the light inside the wall, which is black.
+        const along=(by:V2)=>{
+          const best=vec3(0).toVar(),least=float(1e9).toVar()
+          for(const far of [1,-1,2,-2,3,-3]){
+            const q=uv.add(by.mul(far)).toVar(),step=eyeAt(q).sub(p).div(far).toVar(),bend=abs(step.z).add(select(comes(q).xor(own),1e3,0)).toVar()
+            If(bend.lessThan(least),()=>{least.assign(bend);best.assign(step)})
+          }
+          return best
+        }
+        n.assign(normalize(cross(along(vec2(pixel.x,0)),along(vec2(0,pixel.y)))))
+      })
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(float(reach).div(metres),float(.36).div(pixel.y)).toVar()
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
       const seed=fract(float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).add(u.turn)).toVar()
@@ -267,6 +282,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const first=uint(clamp(low.mul(PARTS),0,PARTS-1)).toVar(),some=uint(clamp(ceil(high.sub(low).mul(PARTS)),0,PARTS)).toVar()
           const mask=select(some.greaterThan(uint(0)),uint(0xffffffff).shiftRight(uint(PARTS).sub(some)).shiftLeft(first),uint(0)).toVar()
           const fresh=mask.bitAnd(taken.bitNot()).toVar()
+          If(mixed,()=>{If(comes(q).xor(own),()=>{fresh.assign(uint(0))})})
           If(fresh.greaterThan(uint(0)).and(dot(d,d).lessThan(fine.mul(fine))),()=>{
             light.addAssign(min(pick(small,q,sizes.small).rgb,vec3(4)).mul(float(countOneBits(fresh) as unknown as Node<'uint'>)).mul(size.div(PARTS)))
             taken.assign(taken.bitOr(mask))

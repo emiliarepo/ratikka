@@ -1,16 +1,14 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,floor,float,fract,max,mix,normalize,positionGeometry,smoothstep,sqrt,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
-import {rime} from '../../../render/frost.js'
+import {STEAMING,steaming} from '../../../render/frost.js'
 import {number} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
 import {skyIn,tones,windowSun} from '../../../render/rainlight/shaders.js'
 
 type V2=Node<'vec2'>
 /** Metres to which the tallest columns stand, and metres that they rise in a second. */
-const TALL=46,RISE=2.6
-/** One chimney in so many has a fire or a warm shaft below it. */
-const WARM=.55
+const TALL=24,RISE=2.6
 /** Smooth noise with cells of `metres`, turned against the column, or its cells would show as blocks. */
 const puffy=(at:V2,metres:number,turn:number)=>{
   const c=Math.cos(turn)/metres,s=Math.sin(turn)/metres,p=vec2(at.x.mul(c).sub(at.y.mul(s)),at.x.mul(s).add(at.y.mul(c))).toVar()
@@ -18,24 +16,26 @@ const puffy=(at:V2,metres:number,turn:number)=>{
   return texture(grit,cell.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).level(float(0))
 }
 
-/** Steam over the chimneys. On a still, freezing day it stands up straight from every roof, turns over as it cools, and dries up high above the street. */
+/** Steam over the chimneys. On a still, freezing day it stands up straight from a few roofs, turns over as it cools, and dries up high above the street. */
 export function createSteam(){
   const quad=new T.BufferGeometry(),time=number(),material=new NodeMaterial()
   quad.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3))
   quad.setIndex([0,1,2,2,1,3])
-  const at=varyingProperty('vec2','steamAt'),own=varyingProperty('vec2','steamOwn'),side=varyingProperty('vec2','steamSide'),place=varyingProperty('vec3','steamPlace')
+  const at=varyingProperty('vec2','steamAt'),own=varyingProperty('vec2','steamOwn'),side=varyingProperty('vec2','steamSide'),place=varyingProperty('vec3','steamPlace'),warm=varyingProperty('float','steamWarm')
   material.vertexNode=Fn(()=>{
     const flue=attribute<'vec4'>('flue','vec4'),to=cameraPosition.xz.sub(flue.xz).toVar(),across=normalize(vec2(to.y,to.x.negate()).add(1e-4)).toVar()
-    const tall=flue.w.mul(.7).add(.3).mul(TALL).toVar(),high=positionGeometry.y.mul(tall).toVar(),wide=high.mul(.17).add(1.1)
+    const tall=fract(flue.w.mul(97)).mul(.45).add(.55).mul(TALL).toVar(),high=positionGeometry.y.mul(tall).toVar(),wide=high.mul(.17).add(1.1)
     at.assign(vec2(positionGeometry.x.mul(wide),high))
     own.assign(vec2(flue.w.mul(211),tall))
     side.assign(across)
+    // Each has its own frost from which it steams, and comes in thin.
+    warm.assign(smoothstep(0,.02,steaming.sub(flue.w)))
     place.assign(flue.xyz.add(vec3(across.x.mul(at.x),high,across.y.mul(at.x))))
     return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))
   })()
   material.fragmentNode=Fn(()=>{
     const {x,y}=at,look=vec4(0).toVar()
-    If(rime.greaterThan(.01),()=>{
+    If(warm.greaterThan(.01),()=>{
       const rises=y.sub(time.mul(RISE)).toVar(),big=puffy(vec2(x.add(own.x),rises),2.7,.7).toVar(),curl=vec2(x.add(own.x),rises).add(big.gb.sub(.5).mul(1.9)).toVar()
       const mid=puffy(curl,1.15,2.1).toVar(),small=puffy(curl.add(mid.gb.sub(.5).mul(.7)),.46,1.2).toVar()
       // It leans to and fro a little with its height, as one long rope.
@@ -44,7 +44,7 @@ export function createSteam(){
       // Lumpy at the edges, and one unbroken rope inside.
       const edge=r.mul(r).toVar(),body=smoothstep(.02,.8,float(1).sub(edge).mul(.8).add(lumps.sub(.5).mul(edge.mul(1.6).add(.7)))).toVar()
       const share=y.div(own.y).toVar(),dries=smoothstep(share.mul(1.1).sub(.42),share.mul(1.1).add(.12),lumps.mul(.8).add(.1))
-      const thick=body.mul(dries).mul(smoothstep(0,.7,y)).mul(exp(share.mul(-1.5))).mul(smoothstep(1,.8,share)).mul(rime).mul(.86).toVar()
+      const thick=body.mul(dries).mul(smoothstep(0,.7,y)).mul(exp(share.mul(-1.5))).mul(smoothstep(1,.8,share)).mul(warm).mul(.86).toVar()
       thick.lessThan(.004).discard()
       // Round lumps of cloud: one side in the sun, the other in the blue of the sky, and all of it aglow before the sun.
       const nx=clamp(r.mul(.8).add(big.b.sub(.5).mul(.7)).add(mid.b.sub(.5).mul(.7)).add(small.b.sub(.5).mul(.4)),-1,1).toVar(),toEye=normalize(cameraPosition.sub(place)).toVar(),out=sqrt(max(float(1).sub(nx.mul(nx)),0))
@@ -61,10 +61,10 @@ export function createSteam(){
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   const all=new Set<T.Mesh>()
   return {time,
-    /** `flues` has x, y, z and a number of its own from 0 to 1 for each chimney. */
+    /** `flues` has x, y, z and a number of its own from 0 to 1 for each chimney. The lowest numbers steam first. */
     over(flues:readonly number[]){
       const warm:number[]=[]
-      for(let i=0;i<flues.length;i+=4)if(flues[i+3]!<WARM)warm.push(flues[i]!,flues[i+1]!,flues[i+2]!,flues[i+3]!/WARM)
+      for(let i=0;i<flues.length;i+=4)if(flues[i+3]!<STEAMING)warm.push(...flues.slice(i,i+4))
       if(!warm.length)return
       const g=new T.InstancedBufferGeometry(),rows=new T.InstancedBufferAttribute(new Float32Array(warm),4)
       g.index=quad.index
@@ -78,7 +78,7 @@ export function createSteam(){
       const mesh=new T.Mesh(g,material)
       mesh.name='Chimney steam'
       mesh.renderOrder=19
-      mesh.visible=rime.value>0
+      mesh.visible=steaming.value>0
       mesh.userData.dispose=()=>{
         all.delete(mesh)
         // Every chimney shares the quad. Disposing of it here would take it from the others too.
@@ -90,7 +90,7 @@ export function createSteam(){
     },
     update(clock:number){
       time.value=clock%4096
-      for(const mesh of all)mesh.visible=rime.value>.01
+      for(const mesh of all)mesh.visible=steaming.value>0
     },
     dispose(){quad.dispose();material.dispose()}}
 }

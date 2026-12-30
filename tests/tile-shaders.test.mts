@@ -11,7 +11,8 @@ import {createSky} from '../web/render/weather.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {develop} from '../web/render/film.js'
 import {floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
-import {boxOf,handedOn,uniformsOf} from './fixtures/shader-uniforms.mjs'
+import {boxOf,fragmentOf,handedOn,uniformsOf} from './fixtures/shader-uniforms.mjs'
+import {valueOf} from './tsl-value.mjs'
 
 type V3=Node<'vec3'>
 const {u}=createSky(new Scene(),{toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},getRenderTarget:()=>null,setRenderTarget(){},render(){}})
@@ -44,6 +45,18 @@ test('only Ultra asks for the traced light in its walls, its ground and its leav
   try{
     assert.deepEqual(asks(5),[true,true,true,true])
     assert.deepEqual(asks(4),[false,false,false,false])
+  }finally{startGraphics(before)}
+})
+
+// At night the sun is below the ground, so its shade behind a kerb covers half a metre of the street. It once took the light of the lamps as well.
+test('a kerb keeps the sun off the street beside it, and never a lamp',()=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(5)
+  try{
+    const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)})
+    const tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false) as unknown as MeshBasicNodeMaterial&{receivedShadowNode:(shadow:V3)=>V3}
+    assert.deepEqual(valueOf(tile.receivedShadowNode(vec3(1)),{groundShaded:.75}),[.25,.25,.25])
+    assert.ok(!fragmentOf(boxOf(tile)).includes('groundShaded'),'nothing but the shadow of the sun reads it')
   }finally{startGraphics(before)}
 })
 

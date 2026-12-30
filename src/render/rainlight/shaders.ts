@@ -312,8 +312,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // A tyre leaves a dull dark track with a bright rim, and beside it the water tosses for a while. Along a kerb it runs in long threads.
   const {cut,toss,stream}=moving(u,grains,wetness,pool,film,footprint)
   const joint=recess.mul(near).mul(one.sub(pool)).toVar()
-  // A film runs down the street, but water that stands is level. On a hill it would show the sky where the houses are.
-  const lie=normalize(mix(up,vec3(0,1,0),pool)).toVar(),level=reflect(view.negate(),normalize(lie.add(vec3(toss.x,0,toss.y)))).toVar()
+  const level=reflect(view.negate(),normalize(up.add(vec3(toss.x,0,toss.y)))).toVar()
   level.y.assign(max(level.y,.012))
   const tilt=(lean??vec2(0)).mul(away.mul(.9).oneMinus()).mul(mix(.65,.5,damp)).add(toss.mul(.6)),facet=normalize(up.add(vec3(tilt.x,0,tilt.y))).toVar(),way=reflect(view.negate(),facet).toVar()
   // The side that falls away from the eye shows only the next stone.
@@ -346,7 +345,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     stone.mulAssign(mix(1,chips.mul(.9).add(.15),down.mul(.6)))
     if(worn)stone.mulAssign(mix(1,smoothstep(.04,.3,worn).mul(.9).add(.2),down.mul(.55).mul(step(0,worn))))
   })
-  const shine=mix(stone,pow(one.sub(clamp(dot(view,lie),0,1)),5).mul(.98).add(.02),pool).toVar()
+  const shine=mix(stone,pow(one.sub(clamp(dot(view,up),0,1)),5).mul(.98).add(.02),pool).toVar()
   // Lamps graze the street, and part of their light stays on the water. Wet stone is dark in them too, but never black.
   // Water also takes the grey out of stone and leaves its colour.
   const rich=mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4)),wet=mix(rich.mul(mix(.94,mix(.5,.43,night).sub(pour.mul(.12)).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(pool.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()

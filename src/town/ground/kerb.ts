@@ -122,9 +122,10 @@ export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,
     const wall=mix(granite.mul(.86),vec3(.085,.074,.062),splash.mul(.72).max(rubbed.mul(.62)))
     colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.72).add(1)))
     lean.assign(way.mul(-7))
-    // The sun has to come over the stone to reach the street beside it.
+    // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the map knows the way to the
+    // kerb, so it fades out before that.
     const reached=away.add(dot(way,sun.xz).mul(HEIGHT).div(max(sun.y,.06)))
-    shade.assign(share(reached).mul(share(away).oneMinus()))
+    shade.assign(share(reached).mul(share(away).oneMinus()).mul(smoothstep(-KNOWN,-.3,away)))
     for(const part of [stone,face,shade])part.mulAssign(flush.oneMinus())
   })
   return {away,stone,face,shade,colour,lean,flush}
