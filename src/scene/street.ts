@@ -58,7 +58,7 @@ import {createAttention,type Scene as Goings} from '../life/people/attention.js'
 import {playerPose} from '../life/people/steps.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
-import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
+import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
 import type {Line} from '../life/wildlife/tracks.js'
 import type {Streets} from '../life/traffic/flow/streets.js'
 import {createFleet} from '../life/traffic/flow/fleet.js'
@@ -468,6 +468,10 @@ export class StreetChanges{
   }
 }
 
+/** The tracks that animals keep off. */
+export const wildlifeLines=(rata:{tracks:readonly Line[]}|null|undefined,routes:Routes,metro:readonly Line[])=>
+  [...Object.values(routes).map(r=>r.points),...rata?.tracks??[],...metro]
+
 export class Neighbours{
   readonly routes:Routes
   traffic?:Streets|null
@@ -483,7 +487,7 @@ export class Neighbours{
   private readonly movers:ReturnType<typeof movers>
   lastMovers?:Point
   lastSofa?:Point
-  readonly wildlife:ReturnType<typeof createWildlife>
+  readonly wildlife:Wildlife
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
   people:(StreetPerson&{d:number})[]=[]
@@ -528,7 +532,7 @@ export class Neighbours{
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
-    metro:readonly Line[]=[]){
+    metro:readonly Line[]=[],wildlife:Wildlife=complete(wildlifeSteps(city.ground,wildlifeLines(city.rata,routes,metro)))){
     this.routes=routes
     this.traffic=traffic
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
@@ -538,7 +542,7 @@ export class Neighbours{
     this.waiting=createWaiting(paths,surface,this.wheels.roomAt,routes)
     this.life=createLife(this.glide,streetLight())
     this.life.setShadows(true)
-    this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
+    this.wildlife=wildlife
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true)
