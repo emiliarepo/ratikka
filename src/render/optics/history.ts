@@ -91,8 +91,8 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine
   /** The picture at the size of the screen, from `from` and the pictures before. */
   function gather(display:Display,continuous:boolean,from:Texture,size:Vector2){
     const target=frames[index]
-    follow.draw(display,moves)
     source.value=from
+    follow.draw(display,moves)
     own.keep.value=ready&&continuous?1:0
     own.screen.value.copy(size)
     past.value=frames[1-index].texture

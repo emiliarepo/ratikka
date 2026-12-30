@@ -3,6 +3,7 @@ import type {Node,TextureNode,VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,bool,cameraPosition,distance,dot,float,int,ivec2,length,log2,max,min,mix,select,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
+import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
@@ -126,6 +127,7 @@ export function streetMirrors(map:TextureNode,glass=true){
       const hit=vec4(0).toVar(),close=smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus()
       if(glass)If(close.greaterThan(0),()=>{hit.assign(walked(p,r).mul(vec4(1,1,1,close)))})
       If(hit.w.lessThan(.5),()=>{hit.assign(kept(p,r,t))})
+      if(rebuilt)mirrored.assign(select(hit.w.lessThan(.5),t,hit.z))
       const at=inSheet(hit.xy).toVar(),blur=wide&&log2(max(1,wide.mul(hit.z).mul(smooth(map,at).a).div(last.texel)))
       return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
     },
@@ -139,6 +141,9 @@ export const streetMirror=streetMirrors(around)
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
-  If(showing.greaterThan(0).and(near),()=>{image.assign(streetMirror(p,r).light())}).Else(()=>{image.assign(plain())})
+  If(showing.greaterThan(0).and(near),()=>{image.assign(streetMirror(p,r).light())}).Else(()=>{
+    if(rebuilt)mirrored.assign(20)
+    image.assign(plain())
+  })
   return image
 }

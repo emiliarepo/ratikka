@@ -38,7 +38,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
-  hdr.texture.userData.markSigns=true
+  hdr.texture.userData.marks=1
   hdr.texture.name='City'
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
@@ -202,6 +202,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     display.getDrawingBufferSize(size)
     if(tier!==next||!size.equals(made)){
       tier=next
+      hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
     try{

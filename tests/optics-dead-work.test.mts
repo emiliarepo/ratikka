@@ -321,8 +321,8 @@ test('Ultra puts its picture together from smaller ones and starts anew after a 
   assert.notEqual(first,second)
   assert.equal(first,frame())
   assert.equal(first.image.width,96)
-  // The four samples of a point and of the four at its corners.
-  assert.ok(shaders.some(text=>text.split('textureLoad(').length===21))
+  // The four samples of a point and of the four at its corners, and how far behind the nearest its image lies.
+  assert.ok(shaders.some(text=>text.split('textureLoad(').length===22))
   history.reset()
   assert.equal(history.picture,raw.texture)
   display.setRenderTarget(null)

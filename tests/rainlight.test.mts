@@ -213,39 +213,46 @@ test('a reflection takes on many new shapes over several pictures',()=>{
   assert.deepEqual(picture(),['abcd',0,null])
 })
 
-test('Ultra redraws one side of the street a frame, most often the one behind the eye, and all of them after a jump',()=>{
-  const drawn:Vector3[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[],shrunk:boolean[]=[]
+test('Ultra redraws half a side of the street a frame, most often of the one behind the eye, and all of them after a jump',()=>{
+  const drawn:{way:Vector3;from:Vector3;half:number}[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[]
+  let written=0,shrunk=0,late=0
   let target:RenderTarget|null=null
   const display={api:'WebGPU',reversedDepthBuffer:false,autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:false},rebind(){},initRenderTarget(){},getDrawingBufferSize:(out:Vector2)=>out.set(1280,720),
-    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},
+    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},backend:{generateMipmaps(){shrunk++}},
     render(what:unknown,eye:PerspectiveCamera){
-      if(target===sheet)shrunk.push(sheet.texture.generateMipmaps&&sheet.texture.mipmapsAutoUpdate)
+      // The streaks are drawn from the smaller copies.
+      if(target===sheet&&!shrunk)written++
       if(what!==scene)return
-      drawn.push(eye.getWorldDirection(new Vector3()))
+      if(shrunk)late++
+      drawn.push({way:eye.getWorldDirection(new Vector3()),from:eye.position.clone(),half:eye.view!.offsetX})
       live.push(showing.value)
     }}
   const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1}})
   const step=(x:number)=>{
-    drawn.length=shrunk.length=0
+    drawn.length=written=shrunk=late=0
     camera.position.set(x,2,0)
     camera.updateMatrixWorld()
     update(camera,true,0,[])
-    assert.equal(shrunk.indexOf(true),drawn.length-1,'a pane sees a new side with the blur of the old one')
-    assert.ok(!sheet.texture.mipmapsAutoUpdate&&shrunk.filter(Boolean).length===1,'the smaller copies are made twice a frame')
+    assert.ok(shrunk===1&&!late&&!sheet.texture.mipmapsAutoUpdate,'the smaller copies are made once a frame, after the new side')
     return drawn.slice()
   }
-  assert.equal(step(0).length,6)
+  assert.equal(step(0).length,12)
+  assert.equal(written,12)
   const seen:Vector3[]=[]
   for(let i=1;i<=40;i++){
-    const one=step(i*.2)
-    assert.equal(one.length,1)
-    seen.push(...one)
+    const before=eyes.map(({value})=>value.clone()),[left,...more]=step(i*.2)
+    assert.ok(!more.length&&left.half===0&&!written,'a side with only half of it new')
+    assert.ok(eyes.every(({value},i)=>value.equals(before[i])))
+    const [right,...rest]=step((i+.5)*.2)
+    assert.ok(!rest.length&&right.half===1&&written===2)
+    assert.ok(right.way.equals(left.way)&&right.from.equals(left.from)&&eyes.some(({value})=>value.equals(left.from)),'two halves of one side seen from two places')
+    seen.push(right.way)
     assert.ok(eyes.every(({value})=>value.distanceTo(aroundEye.value)<4),'a side stays behind while the eye moves on')
   }
   // The camera looks along -z.
   const share=(x:number,y:number,z:number)=>seen.filter(way=>way.dot(new Vector3(x,y,z))>.9).length
   assert.ok(share(0,0,1)>share(1,0,0)&&share(1,0,0)>share(0,1,0)&&share(0,1,0)>0&&share(0,0,-1)>0)
-  assert.equal(step(60).length,6)
+  assert.equal(step(60).length,12)
   assert.ok(live.every(value=>value===0),'a pane in the mirror looks into the mirror')
   update(camera,false,0,[])
   assert.equal(showing.value,0)

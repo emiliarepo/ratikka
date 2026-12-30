@@ -2,6 +2,7 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
+import {metresBeyond} from '../gpu/beyond.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
@@ -60,8 +61,10 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     }
     const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
-    const old=cinema.lastClip.mul(vec4(cinema.motion.before(space.ray(seen).mul(z)),1)).toVar()
-    const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
+    const p=space.ray(seen).mul(z).toVar(),then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar(),old=then(p)
+    // What shows in a pane lies behind it, and slips along the glass.
+    const image=then(p.mul(metresBeyond(read(source,where).a).div(length(p).max(.1)).add(1)))
+    const to=image.xy.div(max(image.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
     return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
 
