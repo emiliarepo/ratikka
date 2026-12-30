@@ -2,7 +2,8 @@
 
 python3 qa/turn.py browser .venv/bin/python -m qa.saloons STAGE --out DIR [--web OLD] [names...]
 Name a view as VEHICLE-PLACE@hour[,weather[,season]], such as x54-window@21.5,rain,autumn. The vehicles and
-places are listed below. An older build gives matching pictures, and qa/pair_sheet.py joins the two folders.
+places are listed below. `cab` looks from the middle door of a tram towards its cab, `length` the other way along the car,
+`bench` across the seats behind that door, and `map` up at the panel above it. An older build gives matching pictures, and qa/pair_sheet.py joins the two folders.
 """
 import argparse
 import base64
@@ -31,6 +32,8 @@ CARS = {
 }
 # How far the head turns from the usual view, or for `glass` from straight out of the window, and tips.
 PLACES = {'window': (0, 0), 'glass': (.2, 0), 'seats': (0, -.1), 'aisle': (0, -.12), 'floor': (.35, -.75), 'wall': (.9, -.3), 'roof': (.25, .45)}
+# Where an eye stands in the first body of a tram: metres from its nose, from the middle and above the rail, the turn from the way ahead, the tip and the field of view.
+STANDS = {'cab': (8.35, 0, 1.72, 0, -.07, 62), 'length': (2.35, 0, 1.72, 3.1416, -.09, 62), 'bench': (6.3, -.35, 1.5, -1.15, -.16, 62), 'map': (7.4, -.55, 1.6, -1.5, .32, 62)}
 
 TAKE = """async ([v,quality])=>{
   const a=player,s=a.stage,g=a.game,b=a.subway
@@ -60,6 +63,17 @@ TAKE = """async ([v,quality])=>{
     g.seat=v.place==='seats'?v.across:v.seat
     if(g.seat>=g.interior.seats.length)throw Error('No such seat')
     g.train.speed=8
+    if(v.fixed){
+      const [z,x,y,turned,tip,fov]=v.fixed,{group,length}=s.fleet.player.sections[0]
+      s.lens.operator={place(lens){
+        group.updateWorldMatrix(true,false)
+        group.localToWorld(lens.eye.position.set(x,y,z-length/2))
+        lens.eye.rotation.set(tip,turned,0,'YXZ')
+        lens.eye.quaternion.premultiply(group.quaternion)
+        lens.frame(fov)
+        return true
+      }}
+    }else s.lens.operator=undefined
     const seat=g.interior.seats[g.seat]
     s.lens.yaw=v.place==='glass'?0:v.place==='seats'?Math.sign(seat.x)*seat.facing:yaw
     s.lens.pitch=pitch
@@ -87,12 +101,12 @@ TAKE = """async ([v,quality])=>{
 def view(text):
     look, _, sky = text.partition('@')
     vehicle, _, place = look.partition('-')
-    if vehicle not in CARS or place not in PLACES:
-        raise argparse.ArgumentTypeError(f'Expected one of {", ".join(CARS)} and one of {", ".join(PLACES)}')
+    if vehicle not in CARS or place not in PLACES | STANDS:
+        raise argparse.ArgumentTypeError(f'Expected one of {", ".join(CARS)} and one of {", ".join(PLACES | STANDS)}')
     hour, *rest = sky.split(',') if sky else ['13']
     more = dict(weather='clear', season='autumn') | dict(zip(('weather', 'season'), rest))
     return text.replace('@', '-').replace(',', '-'), CARS[vehicle] | more | dict(
-        hour=float(hour), place=place, turn=PLACES[place], stands=place not in ('window', 'glass', 'seats'), station='Kulosaari', ride=34)
+        hour=float(hour), place=place, turn=PLACES.get(place, (0, 0)), fixed=STANDS.get(place), stands=place not in ('window', 'glass', 'seats'), station='Kulosaari', ride=34)
 
 
 def main():

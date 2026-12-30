@@ -50,6 +50,7 @@ import {aaltoSteps,createAalto} from '../town/landmarks/aalto/index.js'
 import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.js'
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
+import {stand} from '../town/buildings/upright.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
 import {abutments} from '../town/bridges/abutments.js'
 import {list} from '../core/rc.js'
@@ -687,7 +688,10 @@ export class CityView {
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
     const terminal=this.rata?.fitTerminal?.(street)
-    const fitted=terminal?await terminal:street
+    const joined=terminal?await terminal:street
+    // A house whose doorway a station has cut stays as it was surveyed, because the doorway was fitted to that.
+    const plain=new Set(raw.buildings.filter(b=>b.leans))
+    const fitted=plain.size?{...joined,buildings:joined.buildings.map(b=>plain.has(b)?stand(b,joined.x+96,joined.z+96):b)}:joined
     for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
     if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
     for(const other of [fitted,...this.loaded.values(),...this.ground.tiles.values()])this.openWalls(other)

@@ -61,6 +61,8 @@ export interface StreetPerson extends MovingActor {
   heed?:readonly [turn:number,nod:number,share:number,eyes?:number]
   /** The burst they have stopped to watch. */
   sky?:Glance
+  /** One person draws the others’ attention to the light. */
+  pointing?:boolean
   /** Whoever they walk with, and how much they talk to them just now, from 0 to 1. */
   mate?:Position
   talks?:number
@@ -143,6 +145,7 @@ export function createLife(glide?:Glide,light?:Shape) {
   const steps=odometer(), wheels=odometer()
   return {
     group,pedestrians,
+    footfalls:people.footfalls,
     update({time,clock=time,midnight,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)

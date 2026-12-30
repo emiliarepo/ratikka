@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.12.0 · 2026-12-30
+
+- Daylight on Ultra now travels through the street as it does outdoors. A sunlit wall lights the houses across, shade is blue under the open sky, and gateways, balconies and the ground below cars are dark.
+- On a clear day Ultra exposes the picture like a camera, with deep shade beside warm walls and a sky that pales above the end of the street. Streets under a passing cloud are no longer almost black.
+- Passengers on Ultra have more varied faces, and age shows in them. Wool coats have rolled lapels, down jackets puff out between the seams, and passengers keep their detailed faces under a headscarf or a rain hood. Faces and hands look natural in shade and under street lamps.
+- The saloon of the Artic is bright by day on Ultra. Light from the windows spreads over seats and floor, steel hoops stand by the doors, maps show every stop of the line, and the driver sits behind a wall of black glass.
+- Wheel tracks in the snow are there from the first moment of a ride. On the skerries the wind packs the snow into drifts, and spray freezes on the bare rock.
+- Some winter nights are worth staying up for. Drive over midnight, and turn the sound up.
+
 ## 3.11.0 · 2026-12-30
 
 - One winter ride in four has a deep frost on High and Ultra. Trees and wires turn white, the open sea smokes, ice flowers grow on the tram windows, and now and then a pantograph throws a small blue spark.

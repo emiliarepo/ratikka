@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Ground} from '../web/town/ground/spatial.js'
-import {createWalkers} from '../web/life/walkers/index.js'
+import {ageOf} from '../web/life/people/body/look.js'
+import {createWalkers,roomToStop} from '../web/life/walkers/index.js'
 import {createAttention} from '../web/life/people/attention.js'
 import {createSkywatch,gather,watchingTogether,type Gathering} from '../web/life/people/skywatch.js'
 import {Route} from '../web/core/route.js'
@@ -175,6 +176,12 @@ for(const hz of [15,60])test(`neighbours come out and turn to a local light at $
     if(i!==4*hz)continue
     assert.ok(people.length>empty.length&&people.length<=input.limit)
     const groups=people.filter(p=>p.sky&&p.leader===undefined).map(p=>[p,...people.filter(q=>q.leader===p.id)])
+    assert.ok(groups.some(g=>g.some(p=>p.pointing)))
+    for(const group of groups){
+      const raising=group.filter(p=>p.pointing)
+      assert.ok(raising.length<=1)
+      if(group.some(p=>ageOf(p.id)<13)&&raising.length)assert.ok(ageOf(raising[0].id)<13)
+    }
     assert.ok(groups.some(g=>g.length===1)&&groups.every(g=>g.length<=5))
     const friends=groups.find(g=>g.length>=4)!
     assert.ok(friends)
@@ -224,4 +231,16 @@ test('alternating clear and hidden bursts make one stop, then six seconds of emp
   }
   assert.equal(stops,1)
   assert.ok(going>=36&&going<38,String(going))
+})
+
+test('leave half a metre at the station railing, its end and the post behind a group',()=>{
+  const tiles=new Map([['-2_-1',{x:-384,z:-192,barriers:[[0,75,[9426,9918,-1155,71]]]}]])
+  const place={x:-300.23,y:4.37,z:-92.05}
+  assert.equal(roomToStop(tiles,place),false)
+  assert.equal(roomToStop(tiles,{...place,z:-91.61}),true)
+  assert.equal(roomToStop(tiles,{...place,x:-301.7}),false)
+  assert.equal(roomToStop(tiles,{...place,x:-301.85}),true)
+  assert.equal(roomToStop(undefined,place,()=>[{ahead:.04,along:.1,across:0,wide:.1}]),false)
+  const deck=new Map([['-2_-1',{x:-384,z:-192,barriers:[[0,75,[9426,9918,-1155,71],[1150,1150]]]}]])
+  assert.equal(roomToStop(deck,place),true)
 })
