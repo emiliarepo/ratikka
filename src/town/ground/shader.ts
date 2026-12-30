@@ -810,7 +810,7 @@ export function createGround(u:GroundUniforms){
       // taller clumps rise through it, in groups rather than single tips.
       const soil=vec3(.076,.047,.029).mul(light)
       const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
-      const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),vec3(1.06,.9,.86),autumn))
+      const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),vec3(1.06,.9,.86),autumn)).mul(initialLevel.passes===3?.72:1)
       albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),.61,.92))))
     })
     // Alternating mower passes bend the turf towards and away from the light.

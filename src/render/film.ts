@@ -24,12 +24,15 @@ export interface Film<V=Share>{
   meet:V
   /** How far light above `KNEE` is held back, all channels alike, so that plaster in the sun keeps its colour. */
   bend:V
+  /** The foot of the curve, as light. Far above it nothing changes, and below it light falls to black twice as fast, as in a camera. Without it the
+   * gap under a car was dark grey on a clear day, where a photograph has black. */
+  toe:V
 }
 const part=.21,KNEE=.3
-export const filmOf=(contrast:number,meet=.27,bend=0):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,bend})
+export const filmOf=(contrast:number,meet=.27,bend=0,toe=0):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,bend,toe})
 /** How far the white of the picture goes to that of the shade: where the view lies in the shade, and where it lies in the sun. All the way would turn
  * granite yellow, as a film multiplies what is left. In photographs paving in the sun is warm, so there is no white for the sun. */
-export const WHITE=[.6,.15] as const
+export const WHITE=[.4,.15] as const
 /** What a camera multiplies the picture by, as powers of two, to come `share` of the way to a white that is white in this `light`. Blue light gets more
  * red and less blue. Warm light only gets more blue: less red too would turn cream plaster into mint. */
 export const whiteIn=(light:V3,share:Share)=>{
@@ -38,13 +41,14 @@ export const whiteIn=(light:V3,share:Share)=>{
 }
 const plain=filmOf(1.55)
 /** Ultra changes its film with the light. Nobody else does, so there the numbers are written into the shaders. */
-const loaded={contrast:number(plain.contrast),half:number(plain.half),meet:number(plain.meet),bend:number()}
+const loaded={contrast:number(plain.contrast),half:number(plain.half),meet:number(plain.meet),bend:number(),toe:number()}
 const inside=():Film=>initialLevel.passes===3?loaded:plain
 export function loadFilm(film:Film<number>){
   loaded.contrast.value=film.contrast
   loaded.half.value=film.half
   loaded.meet.value=film.meet
   loaded.bend.value=film.bend
+  loaded.toe.value=film.toe
 }
 
 const node=(share:Share)=>typeof share==='number'?float(share):share
@@ -62,16 +66,28 @@ const straight=(c:V3,bend:Share)=>{
   const more=sqrt(b.mul(b).add(left.mul(max(l.sub(KNEE),0)).mul(4*KNEE))).sub(b).div(left.mul(2))
   return c.mul(select(l.greaterThan(KNEE),more.add(KNEE).div(max(l,1e-4)),1))
 }
-export const develop=(light:V3,{contrast,half,meet,bend}:Film=inside())=>{
-  const plain=pow(together(bent(light,bend),meet).div(node(half)).toVar(),vec3(node(contrast))).toVar(),lit=plain.mul(plain.mul(lift).add(1)).toVar()
+/** Middle grey stays where it is. */
+const footed=(c:V3,toe:Share)=>{
+  if(toe===0)return c
+  const l=max(dot(c,weights),1e-6).toVar()
+  return c.mul(l.mul(node(toe).div(grey).add(1)).div(l.add(node(toe))))
+}
+/** The light that `footed` turns into `c`. */
+const unfooted=(c:V3,toe:Share)=>{
+  if(toe===0)return c
+  const l=max(dot(c,weights),1e-6).toVar(),more=node(toe).div(grey).add(1).toVar()
+  return c.mul(l.add(sqrt(l.mul(l).add(l.mul(node(toe)).mul(more).mul(4)))).div(more.mul(2).mul(l)))
+}
+export const develop=(light:V3,{contrast,half,meet,bend,toe}:Film=inside())=>{
+  const plain=pow(together(footed(bent(light,bend),toe),meet).div(node(half)).toVar(),vec3(node(contrast))).toVar(),lit=plain.mul(plain.mul(lift).add(1)).toVar()
   return clamp(apart(lit.mul(white).div(lit.add(1)).toVar(),part),0,1)
 }
 const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(max(colour,0).mul(exposure).toVar()))
 /** The colour that the film turns into `wanted`, for signs that keep their own. */
-export const exposedBeforeFilm=(wanted:V3,{contrast,half,meet,bend}:Film=inside())=>{
+export const exposedBeforeFilm=(wanted:V3,{contrast,half,meet,bend,toe}:Film=inside())=>{
   const shown=together(clamp(wanted,0,.97).toVar(),part).toVar()
   const plain=sqrt(shown.div(vec3(white).sub(shown)).mul(4*lift).add(1)).sub(1).div(2*lift)
-  return straight(max(0,apart(pow(plain,vec3(one.div(contrast))).mul(node(half)).toVar(),meet)).toVar(),bend)
+  return straight(unfooted(max(0,apart(pow(plain,vec3(one.div(contrast))).mul(node(half)).toVar(),meet)).toVar(),toe).toVar(),bend)
 }
 export const beforeFilm=Fn(([wanted]:[V3])=>exposedBeforeFilm(wanted).div(toneMappingExposure as unknown as Node<'float'>))
 
