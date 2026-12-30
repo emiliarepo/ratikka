@@ -89,6 +89,7 @@ import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
+import {driverSeat} from '../vehicles/desk/console.js'
 import {enter,lookThrough,seated} from '../vehicles/desk/driver.js'
 import {createDeskShade} from '../vehicles/desk/shade.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
@@ -833,7 +834,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
   let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
-  const settled=new T.Vector3(Infinity,0,0)
+  const settled=new T.Vector3(Infinity,0,0),windscreen=new T.Vector3()
   let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
@@ -1390,7 +1391,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.roof=roof
     show?.restore()
     thunder.restore()
-    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset,onBoard?metroNetwork?.roof:0),elapsed)
+    const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
+    let pane:T.Vector3|undefined
+    if(aboard&&game.view==='cab'){
+      const {tx,tz}=nearCar(game.route,game.car.s,camera.position),ahead=driverSeat.z*(game.train.direction===-1?-1:1)
+      pane=windscreen.copy(camera.position).add({x:tx*ahead,y:0,z:tz*ahead})
+    }
+    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset,onBoard?metroNetwork?.roof:0,pane),elapsed)
     if(menu)ctx.midnight=undefined
     else{
       // A photo can have another hour than the journey, in the same night.
@@ -1618,7 +1625,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps,...settings.reduced?[]:arcs.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
     ctx.hours=!!lapse
     if(!menu&&life.group.visible)ctx.glows=life.signalled
     ctx.road=passes===3?life.roadUsers:undefined
