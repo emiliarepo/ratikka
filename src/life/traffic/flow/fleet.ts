@@ -148,13 +148,13 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       /** All of them are drawn alike, so one speaks for the others. */
       first:meshes[0],
       reset(){count=0;for(const m of meshes)m.count=0},
-      // Yaw and pitch only, written straight into the instance buffer.
-      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1){
+      // Yaw, pitch and lean, written straight into the instance buffer.
+      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0){
         const k=Math.floor(count++/places),mesh=meshes[k]??more()
         owners[k][mesh.count]=glide?.slot??-1
-        const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
-        m[o]=c*sx;m[o+1]=0;m[o+2]=-s*sx;m[o+3]=0
-        m[o+4]=s*p*sy;m[o+5]=q*sy;m[o+6]=c*p*sy;m[o+7]=0
+        const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch),a=Math.sin(lean),b=Math.cos(lean)
+        m[o]=(c*b+s*p*a)*sx;m[o+1]=q*a*sx;m[o+2]=(c*p*a-s*b)*sx;m[o+3]=0
+        m[o+4]=(s*p*b-c*a)*sy;m[o+5]=q*b*sy;m[o+6]=(c*p*b+s*a)*sy;m[o+7]=0
         m[o+8]=s*q*sz;m[o+9]=-p*sz;m[o+10]=c*q*sz;m[o+11]=0
         m[o+12]=x;m[o+13]=y;m[o+14]=z;m[o+15]=1
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
@@ -231,12 +231,12 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
   // By day only the line of daylight at the top of a headlamp is lit. The rest is glass with a bowl behind it.
   let slim=1
   /** Lamps at one end of a round body. They look a little to the side. */
-  function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number,blur=-1){
+  function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number,blur=-1,lean=0){
     // On a light shape they lie flat on its ends, and grow to one patch each.
     if(blur>=0){turn=0;l+=.06;wide+=(1-wide)*blur;high+=(1-high)*blur}
     const s=Math.sin(yaw),c=Math.cos(yaw)
     const put=(side:number,w:number,l:number,h:number,sx:number,sy:number,ink:T.Color)=>
-      light.add(x-s*l*dir+c*w*side,y+h+Math.sin(pitch)*l*dir,z-c*l*dir-s*w*side,yaw-side*dir*turn,0,sx,sy,ink)
+      light.add(x-s*l*dir+c*(w*side-lean*h),y+h+Math.sin(pitch)*l*dir+lean*w*side,z-c*l*dir-s*(w*side-lean*h),yaw-side*dir*turn,0,sx,sy,ink)
     for(const side of [-1,1]){
       put(side,w,l,h,wide*glare,high*glare*(dir>0?slim:1),ink)
       if(side!==signal)continue
@@ -267,9 +267,11 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       const ready=a.d<(reach*AHEAD)**2&&bodies.map(shape=>whole(shape)).every(Boolean),state=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach)
       const close=ready?state:undefined
       if(!close&&!bodies.map(shape=>whole(shape,level)).every(Boolean))return
+      // The body swings on its springs. The wheels and the shade stay on the road, and a trailer only leans.
+      const lean=close?.lean??0,tilt=pitch+(type==='artic'?0:close?.dive??0)
       const body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
-        (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
-        if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
+        (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,tilt,1,1,ink,1,lean)
+        if(close)windows.get(shape)?.add(x,y,z,yaw,tilt,1,1,smoke,1,lean)
       }
       body(shape,a.x,a.y,a.z,a.yaw)
       if(close){
@@ -280,9 +282,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         const lit=T.MathUtils.smoothstep(night,.12,.4)
         if(close){
           warmth.setRGB(.61+1.5*lit,.62+1.25*lit,.64+.9*lit)
-          for(const m of [saloon,riders[passengerLoad(now)]])m.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth)
+          for(const m of [saloon,riders[passengerLoad(now)]])m.add(a.x,a.y,a.z,a.yaw,tilt,1,1,warmth,1,lean)
           mist.opacity=.8*lit
-          if(lit)backdrop.add(a.x,a.y,a.z,a.yaw,pitch,.93,1,warmth.setScalar(.62))
+          if(lit)backdrop.add(a.x,a.y,a.z,a.yaw,tilt,.93,1,warmth.setScalar(.62),1,lean)
         }else if(lit>.5)panels.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth.setScalar(.24*lit))
       }
       count++
@@ -328,10 +330,10 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
         ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
-        lamp(front,x,a.y,z,a.yaw+bend,pitch,1,glare,signal)
+        lamp(front,x,a.y,z,a.yaw+bend,tilt,1,glare,signal,-1,lean)
         ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518).multiplyScalar(1+6*litLens)
-        if(!dull||signal)lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
-        if(a.braking&&type==='car')third(a,shape,pitch,1)
+        if(!dull||signal)lamp(back,a.x,a.y,a.z,a.yaw,tilt,-1,glare,signal,-1,lean)
+        if(a.braking&&type==='car')third(a,shape,tilt,1)
         return
       }
       const dir=front?1:-1,far=Math.sqrt(a.d)

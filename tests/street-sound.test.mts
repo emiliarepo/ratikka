@@ -59,6 +59,15 @@ test('the bell, the doors and the joints together stay below full scale on every
     assert.ok(bent<1.5*RATE*2*.01,`${stock} ${view} ${bent}`)
   }
 })
+test('whoever waits on the platform hears the doors over the fans on the roof',()=>{
+  for(const stock of machines){
+    const doors=(t:number)=>t<3?0:t<4.2?(t-3)/1.2:t<6?1:Math.max(0,1-(t-6)/1.2),{left}=hear(8,t=>({stock,view:'exterior',distance:5,speed:0,brake:.9,doors:doors(t)}))
+    // A moment is a twentieth of a second. The loudest of a movement stands out from the loudest while nothing moves.
+    const loudest=(a:number,b:number)=>Math.max(...Array.from({length:Math.round((b-a)*20)},(_,i)=>level(left,a+i/20,a+(i+1)/20))),still=loudest(1.5,2.9)
+    assert.ok(loudest(3,4.2)>still+4,`${stock} opens ${loudest(3,4.2)-still}`)
+    assert.ok(loudest(6,7.4)>still+6,`${stock} closes ${loudest(6,7.4)-still}`)
+  }
+})
 test('a place goes on when a tram in it gives way to a car of the same number',()=>{
   const {left}=hear(2,t=>({view:'walk',placed:t<1?undefined:[car(3,4,9)]}))
   assert.ok(level(left,1.5,2)>-60)

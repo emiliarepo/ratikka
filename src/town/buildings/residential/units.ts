@@ -49,7 +49,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
-  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
+  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11
@@ -71,7 +71,8 @@ const dice=(x:number,y:number)=>{
 }
 
 const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.205,.105,.052),green=new Color(.085,.135,.105),grey=new Color(.4,.385,.35)
-const pale=new Color(.94,.895,.807)
+/** Lime that has stood in the street for years. Fresh white would outshine the wall by three. */
+const pale=new Color(.72,.67,.58)
 
 /** The age of a house as its joiner saw it. */
 export function ageOf(kind:string,year?:number|null):Age|undefined{
@@ -85,7 +86,7 @@ export function ageOf(kind:string,year?:number|null):Age|undefined{
 }
 
 /** The colour of what is moulded in plaster on a wall of this paint. */
-export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.3)
+export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.5)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
@@ -240,7 +241,7 @@ export function createUnits(u:SkyUniforms){
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
     if(thing<3)put(`plant-${thing} 0`,unit)
-    else if(thing===3)put('inside-lamp 0',unit)
+    else if(thing<6)put('inside-lamp 0',unit)
   }
 
   /** Choose the parts around the camera. Nothing happens while it stands still. */

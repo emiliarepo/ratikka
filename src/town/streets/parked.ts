@@ -21,7 +21,7 @@ const hash=(id:string|number)=>{
 
 /** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
  * On a phone it is as near as for those that drive. */
-const closeTo=()=>initialLevel.compact?35:60,KEEP=1.1
+const closeTo=()=>initialLevel.compact?35:initialLevel.deep?110:60,KEEP=1.1
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
 
