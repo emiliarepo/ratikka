@@ -42,7 +42,9 @@ function face(batch:Batch,a:LinePose,b:LinePose,from:number,to:number,[l,r,y,h]:
   batch.vertex(xyz(a,at('a',r),h-SET),{r:v,g:from,b:tag})
   batch.vertex(xyz(b,at('b',r),h-SET),{r:v,g:to,b:tag})
   batch.vertex(xyz(b,at('b',l),y-SET),{r:u,g:to,b:tag})
-  batch.i.push(i,i+1,i+2,i,i+2,i+3)
+  // A mirrored rail turns the other way round. Its faces have to look outwards all the same, or the sun takes them for a back.
+  if(at('a',1)>0!==wall)batch.i.push(i,i+1,i+2,i,i+2,i+3)
+  else batch.i.push(i,i+2,i+1,i,i+3,i+2)
 }
 
 export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, use=1){
@@ -160,8 +162,8 @@ function createFinish(){
   })()
   const material=new SheenMaterial(light=>{
     addLamplight(light,positionWorld,vec3(0,1,0))
-    // Where the true mirror shows, the lamps are in it already.
-    light.directSpecular.mulAssign(initialLevel.compact?gloss:gloss.mul(select(showing.greaterThan(0),.2,1)))
+    // On a wet street the true mirror shows the lamps already. Dry steel keeps its sun.
+    light.directSpecular.mulAssign(initialLevel.compact?gloss:gloss.mul(mix(1,select(showing.greaterThan(0),.2,1),smoothstep(0,.35,wet))))
     if(!initialLevel.compact){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)

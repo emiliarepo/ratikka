@@ -86,6 +86,20 @@ test('a rail lies in the street: its head is a finger above the paving and its s
   assert.ok(shoulders.length&&shoulders.every(h=>h-paving<.007))
 })
 
+test('both rails turn their faces outwards, so neither lies with its back to the sun',()=>{
+  const street=new Batch(),a=linePose(0,0,0,0),b=linePose(1,0,0,0)
+  railPair(street,a,b,0,1)
+  const corner=(i:number)=>{const at=street.i[i]*3;return [street.p[at],street.p[at+1],street.p[at+2]] as const}
+  for(let i=0;i<street.i.length;i+=3){
+    const [o,p,q]=[corner(i),corner(i+1),corner(i+2)],u=p.map((v,k)=>v-o[k]),v=q.map((w,k)=>w-o[k])
+    const out=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...out)
+    // Metres from the axis of the track, and from there to the middle of the rail.
+    const across=(-a.tz*o[0]+a.tx*o[2]),side=Math.sign(Math.abs(across)-.51)*Math.sign(across)
+    const wall=Math.abs(out[1]/size)<.5
+    assert.ok(wall?(-a.tz*out[0]+a.tx*out[2])/size*side>.9:out[1]/size>.9,`${i} ${out}`)
+  }
+})
+
 test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
   const a={...linePose(-234,3.98,-58,-.05),blade:1},b={...linePose(-233,3.97,-58.05,-.04),blade:.2}
   const line=new Batch(),plain=new Batch(),blade=new Batch()

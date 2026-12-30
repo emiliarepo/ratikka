@@ -1,6 +1,6 @@
 import {LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,mix,sin,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,sin,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {FAR,HIGH,ROWS,WIDE,around,aroundEye,sheet,smooth,viewOf} from './around.js'
@@ -70,7 +70,8 @@ export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
   }
   // Near its foot a lamp post is mirrored sharply, as the smear grows with the way from the stone.
   const wide=log2(tall.mul(t).mul(length(ahead)).div(length(d).max(.3)).div(HEIGHT/ROWS)).clamp(1,LEVELS-1).toVar()
-  const level=floor(wide).toVar(),even=mix(at(level).rgb,at(level.add(1)).rgb,fract(wide))
-  // Few stones lean far. Those carry the ends of the line.
-  return mix(even,at(level.add(2).min(LEVELS)).rgb,.35)
+  const level=floor(wide).toVar(),part=fract(wide).toVar(),last=part.mul(part).mul(.5).toVar()
+  // Few stones lean far. Those carry the ends of the line. A lamp is so much brighter than the street that a copy may only come or go at
+  // no weight at all, or the line ends in a straight cut.
+  return at(level).rgb.mul(last.sub(part).add(.5)).add(at(level.add(1)).rgb.mul(part.sub(last.mul(2)).add(.5))).add(at(level.add(2).min(LEVELS)).rgb.mul(last))
 }
